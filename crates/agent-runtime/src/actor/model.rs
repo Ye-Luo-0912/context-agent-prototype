@@ -738,7 +738,7 @@ impl VerifiedCloseoutReceipt {
         });
         let next = if self.supports_direct_delivery() {
             format!(
-                "Report the observed values and units if this covers the request. For a remaining gap, use a permitted check. With task.manage, use an execution_disposition object with kind ready_for_review and current-turn evidence_call_ids {ids}.",
+                "Report the observed values and gaps. For ready_for_review in task.manage, cite evidence_call_ids {ids}.",
             )
         } else {
             "Test coverage is partial or unconfirmed. Use the reported counts for the observed result and check any uncovered requirement before claiming complete verification.".to_owned()
@@ -1086,7 +1086,12 @@ impl RuntimeActor {
                 turn.turn_id,
                 turn.model_round,
                 turn.turn_frame.user_message.clone(),
-                turn.turn_frame.clone(),
+                {
+                    let mut frame = turn.turn_frame.clone();
+                    turn.reply_evidence
+                        .label_unconfirmed_file_reads(&mut frame, &turn.execution);
+                    frame
+                },
             )
         };
 
@@ -2475,14 +2480,27 @@ impl RuntimeActor {
         // Reserve the parent's packed evidence before optional review and
         // discovery. A trusted wire quote also covers escaping and overhead.
         let extra_note_limit = max_input_budget.min(run_input_pack_target.unwrap_or(usize::MAX));
+        let compact_review_parent = self.uses_compact_review_parent();
+        if compact_review_parent {
+            for view in final_inputs.views_mut() {
+                if super::evidence_review::compact_review_parent_schema(&mut view.input) {
+                    view.total = assembled_input_total(&view.input);
+                }
+            }
+        }
         let mut wire = Box::pin(self.closeout_wire_room(&final_inputs.actual.input)).await;
         // Quote the already packed parent and its minimum advisory before
         // spending a decision on the child. Materialization stays a preview
         // until an actual parent request consumes it.
         if materialized.required_misses.is_empty()
-            && let Some(review) =
-                Box::pin(self.prepare_evidence_review(&final_inputs.actual.input, extra_note_limit))
-                    .await
+            && let Some(review) = Box::pin(self.prepare_evidence_review(
+                &final_inputs.actual.input,
+                extra_note_limit,
+                reserve_current_receipt
+                    && self.report_only_directive().is_some()
+                    && !self.unresolved_procedural_verification(),
+            ))
+            .await
         {
             if !self.yield_to_steering(0, op_tx).await {
                 self.dispatch_evidence_review(review, op_tx).await;
@@ -2772,6 +2790,11 @@ impl RuntimeActor {
                     .current_state_frame
                     .extend_from_slice(&input.current_state_frame[late_state_start..]);
                 baseline_counterfactual.context_frame.extend(restored_notes);
+                if compact_review_parent {
+                    super::evidence_review::compact_review_parent_schema(
+                        &mut baseline_counterfactual,
+                    );
+                }
                 (&baseline_counterfactual, &input)
             } else {
                 let Some(treatment_input) = packing_input.as_ref() else {
@@ -3718,7 +3741,7 @@ impl RuntimeActor {
             });
         low.then(|| {
             format!(
-                "RUN BUDGET CLOSEOUT remaining_requests={remaining} remaining_input_tokens={} remaining_output_tokens={}. If the current verification covers the requested deliverable, use its receipt and deliver the final answer now. Reopen a needed result by reference. Spend a new check only on a concrete evidence gap or changed input. Report any unmet requirements accurately. Existing permissions and hard budget limits still apply.",
+                "RUN BUDGET CLOSEOUT remaining_requests={remaining} remaining_input_tokens={} remaining_output_tokens={}. Deliver with the current receipt when it covers the request. Check only concrete gaps or changed inputs. Report remaining gaps.",
                 snapshot.input_remaining().map_or_else(|| "unreported".into(), |value| value.to_string()),
                 snapshot.output_remaining().map_or_else(|| "unreported".into(), |value| value.to_string()),
             )

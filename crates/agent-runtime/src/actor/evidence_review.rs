@@ -16,6 +16,7 @@ pub(super) struct EvidenceReview {
     report: Option<ReviewReport>,
     skipped_call: Option<String>,
     included_with: Option<OperationId>,
+    compact_parent: bool,
 }
 
 #[derive(Clone)]
@@ -137,6 +138,7 @@ pub(super) struct ReviewPacket {
     input: ModelInput,
     output_cap: u32,
     basis: ReviewBasis,
+    compact_parent: bool,
 }
 
 pub(super) struct ParentEvidenceReview {
@@ -328,10 +330,24 @@ impl RuntimeActor {
         tracing::debug!(%parent, "parent model returned after receiving evidence review");
     }
 
+    pub(super) fn uses_compact_review_parent(&self) -> bool {
+        self.state.turn.as_ref().is_some_and(|turn| {
+            turn.evidence_review.compact_parent
+                && turn
+                    .evidence_review
+                    .started
+                    .as_ref()
+                    .is_some_and(|(_, basis)| {
+                        basis.directive_revision == turn.execution.directive_revision
+                    })
+        })
+    }
+
     pub(super) async fn prepare_evidence_review(
         &mut self,
         packed_parent: &ModelInput,
         parent_context_limit: usize,
+        can_project_report_schema: bool,
     ) -> Option<ReviewPacket> {
         if !self.services.evidence_review() || self.state.task_id.is_none() {
             return None;
@@ -371,8 +387,14 @@ impl RuntimeActor {
         } else if later_source_uncertain {
             Err("later_workspace_effect")
         } else {
-            self.review_packet(output, facts, packed_parent, parent_context_limit)
-                .await
+            self.review_packet(
+                output,
+                facts,
+                packed_parent,
+                parent_context_limit,
+                can_project_report_schema,
+            )
+            .await
         };
         match packet {
             Ok(packet) => Some(packet),
@@ -393,6 +415,7 @@ impl RuntimeActor {
         facts: Option<&ToolExecutionFacts>,
         packed_parent: &ModelInput,
         parent_context_limit: usize,
+        can_project_report_schema: bool,
     ) -> Result<ReviewPacket, &'static str> {
         let turn = self.state.turn.as_ref().ok_or("turn_unavailable")?;
         let facts = facts.ok_or("native_facts_unavailable")?;
@@ -485,30 +508,56 @@ impl RuntimeActor {
         if output_cap == 0 || input_window == 0 {
             return Err("review_context_budget");
         }
+        // Price both layouts against the same ledger observation. Keep the
+        // ordinary schema whenever it allows a complete parent/child exchange.
+        let snapshot = transport
+            .cumulative_budget_feedback()
+            .map(|feedback| {
+                let feedback = feedback.sanitized();
+                feedback
+                    .snapshot
+                    .filter(|_| feedback.state == agent_contracts::CumulativeBudgetState::Current)
+                    .ok_or("shared_budget_unconfirmed")
+            })
+            .transpose()?;
+        let price_parent = |parent: &ModelInput| {
+            if super::model::assembled_input_total(parent) > parent_context_limit {
+                return Err("parent_handoff_context_budget");
+            }
+            if let Some(snapshot) = &snapshot {
+                parent_review_room(
+                    snapshot,
+                    parent_dispatches,
+                    capabilities.max_output_tokens as u64,
+                    output_cap as u64,
+                    self.closeout_body_bytes(parent).map(|n| n as u64),
+                )
+            } else {
+                Ok(None)
+            }
+        };
         let mut parent = packed_parent.clone();
         parent
             .current_state_frame
             .push(ParentEvidenceReview::minimum_note(&basis));
-        if super::model::assembled_input_total(&parent) > parent_context_limit {
-            return Err("parent_handoff_context_budget");
-        }
-        // A configured ledger also meters physical forwards and reservations.
-        let ledger = if let Some(feedback) = transport.cumulative_budget_feedback() {
-            let feedback = feedback.sanitized();
-            let snapshot = feedback
-                .snapshot
-                .filter(|_| feedback.state == agent_contracts::CumulativeBudgetState::Current)
-                .ok_or("shared_budget_unconfirmed")?;
-            parent_review_room(
-                &snapshot,
-                parent_dispatches,
-                capabilities.max_output_tokens as u64,
-                output_cap as u64,
-                self.closeout_body_bytes(&parent).map(|n| n as u64),
-            )?
+        let ordinary_price = price_parent(&parent);
+        let report_price = if can_project_report_schema
+            && parent_dispatches == 1
+            && snapshot
+                .as_ref()
+                .is_some_and(|snapshot| snapshot.input_limit.is_some())
+            && compact_review_parent_schema(&mut parent)
+        {
+            Some(price_parent(&parent))
         } else {
             None
         };
+        if let Err(reason) = ordinary_price
+            && !(reason == "parent_input_reserved"
+                && report_price.is_some_and(|price| price.is_ok()))
+        {
+            return Err(reason);
+        }
 
         let (prefix, capture_bytes) = tokio::time::timeout(
             Duration::from_millis(250),
@@ -534,36 +583,50 @@ impl RuntimeActor {
         if body.is_none() {
             source["excerpt_omitted"] = serde_json::json!("non_text_capture");
         }
-        let input = fit_review_input(source, body, capture_bytes, |input| {
-            let estimated = crate::budget::model_message_tokens(&input.into_messages());
-            if estimated > input_window {
-                return Err("review_context_budget");
-            }
-            if let Some((room, overhead)) = ledger {
-                let mut request = input
-                    .clone()
-                    .into_request(Default::default(), CancellationToken::new());
-                request.max_output_tokens = Some(output_cap as u32);
-                if let (Some(routing), Some(task)) =
-                    (self.services.cache_routing(), self.state.task_id)
-                {
-                    request.prompt_cache_key =
-                        Some(routing.key_for(&task.to_string(), "evidence-review"));
+        let fit = |ledger: Option<(u64, u64)>| {
+            fit_review_input(source.clone(), body, capture_bytes, |input| {
+                let estimated = crate::budget::model_message_tokens(&input.into_messages());
+                if estimated > input_window {
+                    return Err("review_context_budget");
                 }
-                let cost = (transport
-                    .closeout_request_body_bytes(&request)
-                    .ok_or("shared_budget_unconfirmed")? as u64)
-                    .saturating_add(overhead);
-                if cost > room {
-                    return Err("parent_input_reserved");
+                if let Some((room, overhead)) = ledger {
+                    let mut request = input
+                        .clone()
+                        .into_request(Default::default(), CancellationToken::new());
+                    request.max_output_tokens = Some(output_cap as u32);
+                    if let (Some(routing), Some(task)) =
+                        (self.services.cache_routing(), self.state.task_id)
+                    {
+                        request.prompt_cache_key =
+                            Some(routing.key_for(&task.to_string(), "evidence-review"));
+                    }
+                    let cost = (transport
+                        .closeout_request_body_bytes(&request)
+                        .ok_or("shared_budget_unconfirmed")?
+                        as u64)
+                        .saturating_add(overhead);
+                    if cost > room {
+                        return Err("parent_input_reserved");
+                    }
                 }
-            }
-            Ok(())
-        })?;
+                Ok(())
+            })
+        };
+        let (input, compact_parent) = match ordinary_price.and_then(fit) {
+            Ok(input) => (input, false),
+            Err("parent_input_reserved") if report_price.is_some() => (
+                report_price
+                    .expect("report price was checked")
+                    .and_then(fit)?,
+                true,
+            ),
+            Err(reason) => return Err(reason),
+        };
         Ok(ReviewPacket {
             input,
             output_cap: output_cap as u32,
             basis,
+            compact_parent,
         })
     }
 
@@ -595,6 +658,7 @@ impl RuntimeActor {
             return;
         };
         let receipt = review.basis.receipt.clone();
+        turn.evidence_review.compact_parent = review.compact_parent;
         turn.evidence_review.started = Some((operation_id, review.basis));
         turn.op = Some(InFlightOp {
             operation_id,
@@ -729,6 +793,46 @@ impl RuntimeActor {
             })
         }
     }
+}
+
+/// The final-report action uses these existing fields and their original
+/// constraints. This changes only the advertised schema for a priced parent
+/// request. Core still validates any invocation against the native tool.
+pub(super) fn compact_review_parent_schema(input: &mut ModelInput) -> bool {
+    let Some(spec) = input
+        .tool_schemas
+        .iter_mut()
+        .find(|spec| spec.name == "task.manage")
+    else {
+        return false;
+    };
+    let schema = &mut spec.input_schema;
+    let Some(required) = schema["required"].as_array() else {
+        return false;
+    };
+    if required.len() != 1 || required[0].as_str() != Some("base_anchor_revision") {
+        return false;
+    }
+    let Some(properties) = schema
+        .get_mut("properties")
+        .and_then(serde_json::Value::as_object_mut)
+    else {
+        return false;
+    };
+    let fields = [
+        "base_anchor_revision",
+        "execution_disposition",
+        "final_answer",
+    ];
+    if properties.len() <= fields.len() || !fields.iter().all(|name| properties.contains_key(*name))
+    {
+        return false;
+    }
+    properties.retain(|name, _| fields.contains(&name.as_str()));
+    schema["description"] = serde_json::json!(
+        "Report the outcome using the current anchor revision and evidence from this turn."
+    );
+    true
 }
 
 fn parent_review_room(
@@ -1089,6 +1193,44 @@ mod tests {
             .unwrap();
         assert_eq!(fields(&omitted)["unverified_omitted"], true);
         assert_eq!(fields(&omitted)["report"], "");
+    }
+
+    #[test]
+    fn compressed_parent_schema_preserves_report_fields_and_other_tools() {
+        let check = json!({"type":"object","additionalProperties":false});
+        let mut input = ModelInput {
+            tool_schemas: vec![
+                ToolSpec {
+                    name: "task.manage".into(),
+                    input_schema: json!({
+                        "type":"object","additionalProperties":false,"required":["base_anchor_revision"],
+                        "properties":{
+                           "base_anchor_revision":{"type":"integer"},
+                           "execution_disposition":check,
+                           "final_answer":{"type":"string"},
+                           "validation_checks":{"type":"array"}
+                        }
+                    }),
+                    ..Default::default()
+                },
+                ToolSpec {
+                    name: "fs.read".into(),
+                    input_schema: check.clone(),
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+        assert!(compact_review_parent_schema(&mut input));
+        let schema = &input.tool_schemas[0].input_schema;
+        assert_eq!(schema["required"], json!(["base_anchor_revision"]));
+        assert_eq!(schema["properties"]["execution_disposition"], check);
+        assert_eq!(
+            schema["properties"]["final_answer"],
+            json!({"type":"string"})
+        );
+        assert!(schema["properties"].get("validation_checks").is_none());
+        assert_eq!(input.tool_schemas[1].input_schema, check);
     }
 
     #[test]

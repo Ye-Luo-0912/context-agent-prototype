@@ -42,6 +42,43 @@ impl ReplyEvidence {
             .is_some_and(|reference| !reference.body_visible)
     }
 
+    /// A replan still has the original tool exchange in its protocol tail.
+    /// Distinguish that earlier body from a fresh read without losing it
+    /// for explicit comparisons or breaking the tool-call/result pairing.
+    pub(super) fn label_unconfirmed_file_reads(
+        &self,
+        frame: &mut TurnFrame,
+        execution: &crate::execution::ExecutionState,
+    ) {
+        if self.pending_files.is_empty() {
+            return;
+        }
+        for step in &mut frame.steps {
+            let TurnFrameStep::ToolResult { output, .. } = step else {
+                continue;
+            };
+            let Some(path) = output.file_path() else {
+                continue;
+            };
+            let Some(revision) = output.file_revision() else {
+                continue;
+            };
+            if output.tool_name == "fs.read"
+                && output.ok
+                && self.pending_files.contains(path)
+                && !execution.checked_files.iter().any(|fact| {
+                    fact.path == path
+                        && fact.digest == revision
+                        && fact.freshness == ResourceFreshness::Fresh
+                })
+            {
+                output.model_content.insert_str(0,
+                    "Earlier file observation. Confirm the current file before reporting its contents.\n",
+                );
+            }
+        }
+    }
+
     pub(in crate::actor) fn recovering_suite(&self) -> bool {
         self.suite_recovery.is_some()
     }
