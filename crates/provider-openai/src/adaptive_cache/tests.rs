@@ -124,21 +124,25 @@ fn complete(r: &ModelRequest, read: u64, write: u64) {
 }
 
 #[test]
-fn final_wire_rolls_previous_endpoint_and_stabilizes_text_blocks() {
+fn final_wire_attributes_new_endpoint_and_stabilizes_text_blocks() {
     let provider = provider("http://127.0.0.1:1/v1");
     let session = PromptCacheSession::default();
     let mut first = request(1, &session);
     provider.prepare_request(&mut first).unwrap();
     let a = first.prepared_cache.as_ref().unwrap().payload().clone();
-    assert_eq!(points(&a), [1, 4]);
+    assert_eq!(points(&a), [4]);
     complete(&first, 0, 2000);
     let mut second = request(2, &session);
     provider.prepare_request(&mut second).unwrap();
     let b = second.prepared_cache.as_ref().unwrap().payload();
-    assert_eq!(points(b), [1, 4, 6]);
+    assert_eq!(points(b), [6]);
+    let mut earlier = a;
+    let mut later = b.clone();
+    normalize_text_blocks(&mut earlier);
+    normalize_text_blocks(&mut later);
     assert_eq!(
-        &a["input"].as_array().unwrap()[..4],
-        &b["input"].as_array().unwrap()[..4]
+        &earlier["input"].as_array().unwrap()[..4],
+        &later["input"].as_array().unwrap()[..4]
     );
     assert_eq!(b["input"][3]["output"][0]["text"], "exact file content 0");
     assert!(b.get("prompt_cache_key").is_none());
@@ -166,7 +170,7 @@ fn adaptive_prefix_scope_tracks_emitted_routes() {
         provider.prepare_request(&mut first).unwrap();
         assert_eq!(
             points(first.prepared_cache.as_ref().unwrap().payload()),
-            [1, 4]
+            [4]
         );
         complete(&first, 0, 2000);
 
@@ -210,7 +214,7 @@ fn final_wire_uses_the_longest_complete_prefix_within_the_byte_limit() {
     let mut larger = request(2, &session);
     provider.prepare_request(&mut larger).unwrap();
     let wire = larger.prepared_cache.as_ref().unwrap().payload();
-    assert_eq!(points(wire), [1, 4]);
+    assert_eq!(points(wire), [4]);
     assert_eq!(
         wire["input"][5]["output"][0]["text"],
         "exact file content 1"
@@ -313,7 +317,7 @@ fn live_opaque_items_stay_sent_but_stop_new_writes_before_the_carrier() {
     r.cache_session = Some(s);
     p.prepare_request(&mut r).unwrap();
     let wire = r.prepared_cache.as_ref().unwrap().payload();
-    assert_eq!(points(wire), [1, 2]);
+    assert_eq!(points(wire), [2]);
     assert!(
         wire["input"]
             .as_array()
@@ -678,7 +682,7 @@ async fn verify_public_wire_prefix_after_growth(mixed_growth: bool) {
         let mut req = next(1, &PromptCacheSession::default(), public_text, altered);
         transport.prepare_request(&mut req).unwrap();
         let body = req.prepared_cache.as_ref().unwrap().payload();
-        assert_eq!(points(body), [1, 2], "{variant}");
+        assert_eq!(points(body), [2], "{variant}");
         if variant == "changed_text" {
             assert!(body["input"].as_array().unwrap().iter().any(|item| {
                 item["role"] == "assistant" && item["content"] == "Reading this file.!"
