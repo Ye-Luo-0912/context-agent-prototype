@@ -10,6 +10,19 @@ pub(in crate::actor) struct ReplyEvidence {
     /// That cannot by itself make an unfinished check go away.
     pending_files: BTreeSet<String>,
     suite_recovery: Option<SuiteRecovery>,
+    indirect: Option<IndirectFileReference>,
+}
+
+#[derive(Default)]
+pub(super) struct ReplyFiles {
+    versions: BTreeMap<String, String>,
+    indirect: Option<IndirectFileReference>,
+}
+
+struct IndirectFileReference {
+    directive_revision: u64,
+    path: Option<String>,
+    body_visible: bool,
 }
 
 struct SuiteRecovery {
@@ -18,8 +31,15 @@ struct SuiteRecovery {
 }
 
 impl ReplyEvidence {
-    pub(in crate::actor) fn set_files(&mut self, files: BTreeMap<String, String>) {
-        self.files = files;
+    pub(super) fn set_files(&mut self, files: ReplyFiles) {
+        self.files = files.versions;
+        self.indirect = files.indirect;
+    }
+
+    fn indirect_unconfirmed(&self) -> bool {
+        self.indirect
+            .as_ref()
+            .is_some_and(|reference| !reference.body_visible)
     }
 
     pub(in crate::actor) fn recovering_suite(&self) -> bool {
@@ -34,7 +54,9 @@ impl ReplyEvidence {
     }
 
     fn is_pending(&self) -> bool {
-        self.pending_suite().is_some() || !self.pending_files.is_empty()
+        self.pending_suite().is_some()
+            || !self.pending_files.is_empty()
+            || self.indirect_unconfirmed()
     }
 
     pub(in crate::actor) fn recovery_note(&self) -> Option<ModelMessage> {
@@ -54,6 +76,14 @@ impl ReplyEvidence {
                 serde_json::json!(self.pending_files),
             ));
         }
+        if self.indirect_unconfirmed() {
+            if !note.is_empty() {
+                note.push('\n');
+            }
+            note.push_str(
+                "Before reporting current contents for the file referred to indirectly, identify its path and confirm its current body.",
+            );
+        }
         (!note.is_empty()).then(|| ModelMessage::user(note))
     }
 
@@ -72,6 +102,9 @@ impl ReplyEvidence {
                 " The current file contents are unconfirmed for {}.",
                 serde_json::json!(self.pending_files),
             ));
+        }
+        if self.indirect_unconfirmed() {
+            message.push_str(" The current file referred to indirectly could not be confirmed.");
         }
         message
     }
@@ -203,18 +236,91 @@ fn has_current_qualifier(clause: &str) -> bool {
         .any(|cue| clause.contains(cue))
 }
 
+/// Detect a request for a current value that points back to a file without
+/// spelling its path. Historical-only clauses never create a new dependency.
+fn asks_for_indirect_current_file(directive: &str) -> bool {
+    let prose = directive.to_ascii_lowercase();
+    let prose = prose
+        .replace(" together with ", "\n")
+        .replace(" along with ", "\n")
+        .replace(" and ", "\n")
+        .replace("以及", "\n");
+    prose
+        .split(['\n', ';', '；', '。', '!', '！', '?', '？'])
+        .any(|clause| {
+            if !has_current_qualifier(clause) {
+                return false;
+            }
+            if [
+                "同一文件",
+                "那个文件",
+                "这个文件",
+                "该文件",
+                "刚才看",
+                "刚才读",
+                "刚才查",
+                "刚刚看",
+                "刚刚读",
+                "刚改的",
+                "刚编辑",
+                "上次查过",
+                "上次读过",
+                "上次看过",
+                "之前看过",
+                "之前读过",
+                "之前查过",
+            ]
+            .iter()
+            .any(|reference| clause.contains(reference))
+            {
+                return true;
+            }
+            let file_word = clause
+                .split(|c: char| !c.is_ascii_alphanumeric())
+                .any(|word| matches!(word, "file" | "source" | "module" | "script" | "config"));
+            let reference = [
+                "this file",
+                "that file",
+                "same file",
+                "this source",
+                "that source",
+                "same source",
+                "you inspected",
+                "we inspected",
+                "you read",
+                "we read",
+                "you opened",
+                "we opened",
+                "previously inspected",
+                "just read",
+                "just edited",
+                "you just changed",
+                "we just changed",
+            ]
+            .iter()
+            .any(|cue| clause.contains(cue));
+            file_word && reference
+        })
+}
+
+fn only_path<'a>(paths: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
+    let mut paths = paths.into_iter();
+    let first = paths.next()?;
+    paths.all(|path| path == first).then_some(first)
+}
+
 impl RuntimeActor {
     pub(super) fn current_reply_files(
         &self,
         context: &MaterializedContext,
         stats: &crate::prompt::ProtocolBodyAssemblyStats,
-    ) -> BTreeMap<String, String> {
+    ) -> ReplyFiles {
         use crate::execution::ResourceFactKind;
         let Some(turn) = self.state.turn.as_ref() else {
-            return BTreeMap::new();
+            return ReplyFiles::default();
         };
         if self.services.resource_version_oracle().is_none() {
-            return BTreeMap::new();
+            return ReplyFiles::default();
         }
         let directive = self
             .state
@@ -243,18 +349,72 @@ impl RuntimeActor {
                                 && item.source.as_deref() == Some("tool:fs.read"))
                 })
         };
-        turn.execution
-            .checked_files
-            .iter()
-            .filter(|fact| {
-                fact.kind == ResourceFactKind::FileBody
-                    && fact.freshness == ResourceFreshness::Fresh
-                    && agent_contracts::file_body_identity(&fact.path, &fact.digest).is_some()
-                    && current_files.contains(fact.path.as_str())
-                    && visible_file(&fact.path, &fact.digest)
-            })
+        let body_facts = turn.execution.checked_files.iter().filter(|fact| {
+            fact.kind == ResourceFactKind::FileBody
+                && fact.freshness == ResourceFreshness::Fresh
+                && agent_contracts::file_body_identity(&fact.path, &fact.digest).is_some()
+                && visible_file(&fact.path, &fact.digest)
+        });
+        let mut versions = body_facts
+            .clone()
+            .filter(|fact| current_files.contains(fact.path.as_str()))
             .map(|fact| (fact.path.clone(), fact.digest.clone()))
-            .collect()
+            .collect::<BTreeMap<_, _>>();
+
+        let indirect = asks_for_indirect_current_file(directive).then(|| {
+            let eligible =
+                |path: &str| !agent_contracts::path_exactly_in_directive(directive, path);
+            let revision = turn.execution.directive_revision;
+            let previous = turn
+                .reply_evidence
+                .indirect
+                .as_ref()
+                .filter(|reference| reference.directive_revision == revision)
+                .and_then(|reference| reference.path.as_deref());
+            let mut reads = turn
+                .turn_frame
+                .steps
+                .iter()
+                .filter_map(|step| match step {
+                    TurnFrameStep::ToolResult {
+                        output,
+                        facts: Some(facts),
+                        ..
+                    } if output.ok && output.tool_name == "fs.read" => {
+                        Some(facts.resource_touches())
+                    }
+                    _ => None,
+                })
+                .flatten()
+                .map(|touch| touch.path.as_str())
+                .filter(|path| eligible(path))
+                .peekable();
+            // An actual native read in this turn resolves a previously
+            // unseen file. Historical materialization is a fallback only
+            // when there is exactly one other visible source.
+            let path = previous.or_else(|| {
+                if reads.peek().is_some() {
+                    only_path(reads)
+                } else {
+                    only_path(
+                        body_facts
+                            .clone()
+                            .map(|fact| fact.path.as_str())
+                            .filter(|path| eligible(path)),
+                    )
+                }
+            });
+            let body = path.and_then(|path| body_facts.clone().find(|fact| fact.path == path));
+            if let Some(fact) = body {
+                versions.insert(fact.path.clone(), fact.digest.clone());
+            }
+            IndirectFileReference {
+                directive_revision: revision,
+                path: path.map(str::to_owned),
+                body_visible: body.is_some(),
+            }
+        });
+        ReplyFiles { versions, indirect }
     }
 
     /// Apply a bounded workspace revision check. Keep the old versions as
@@ -338,7 +498,7 @@ impl RuntimeActor {
 
 #[cfg(test)]
 mod tests {
-    use super::current_file_mentions;
+    use super::{asks_for_indirect_current_file, current_file_mentions, only_path};
 
     fn asks_for_current_file(directive: &str, path: &str) -> bool {
         current_file_mentions(directive, [path]).contains(path)
@@ -378,6 +538,27 @@ mod tests {
             )
             .is_empty()
         );
+    }
+
+    #[test]
+    fn current_indirect_references_keep_history_and_ambiguous_paths_separate() {
+        assert!(asks_for_indirect_current_file(
+            "Report the current handler in the routing source you inspected, together with the recorded incident in reports/previous.txt."
+        ));
+        assert!(asks_for_indirect_current_file(
+            "报告刚才查过的路由源码里当前的处理函数，以及旧事件记录。"
+        ));
+        assert!(!asks_for_indirect_current_file(
+            "Report the recorded value in the source you inspected."
+        ));
+        assert!(!asks_for_indirect_current_file(
+            "Inspect src/router.rs and report the exact current evidence."
+        ));
+        assert_eq!(
+            only_path(["src/router.rs", "src/router.rs"]),
+            Some("src/router.rs")
+        );
+        assert_eq!(only_path(["src/router.rs", "src/other.rs"]), None);
     }
 
     #[test]
