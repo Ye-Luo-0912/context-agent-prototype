@@ -170,6 +170,29 @@ struct RevalidatedRound {
     )>,
 }
 
+type RecipeScanKey = (std::path::PathBuf, agent_contracts::VerificationSourceScope);
+
+static ACTIVE_RECIPE_SCANS: std::sync::LazyLock<
+    std::sync::Mutex<std::collections::HashSet<RecipeScanKey>>,
+> = std::sync::LazyLock::new(Default::default);
+
+struct ActiveRecipeScan(RecipeScanKey);
+
+impl ActiveRecipeScan {
+    fn try_start(key: RecipeScanKey) -> Option<Self> {
+        let mut active = ACTIVE_RECIPE_SCANS.lock().ok()?;
+        active.insert(key.clone()).then(|| Self(key))
+    }
+}
+
+impl Drop for ActiveRecipeScan {
+    fn drop(&mut self) {
+        if let Ok(mut active) = ACTIVE_RECIPE_SCANS.lock() {
+            active.remove(&self.0);
+        }
+    }
+}
+
 pub(crate) async fn scan_recipe_sources(
     source_root: Option<&std::path::Path>,
     scopes: std::collections::HashSet<agent_contracts::VerificationSourceScope>,
@@ -178,26 +201,56 @@ pub(crate) async fn scan_recipe_sources(
     agent_contracts::VerificationSourceScope,
     Option<ContentDigest>,
 )> {
-    let mut results = Vec::with_capacity(scopes.len());
-    for scope in scopes {
-        let digest = if let Some(root) = source_root.filter(|_| Instant::now() < deadline) {
-            let root = root.to_owned();
-            tokio::time::timeout_at(
-                deadline,
-                tokio::task::spawn_blocking(move || {
-                    agent_workspace::Workspace::verification_source_digest(&root, scope)
-                }),
-            )
-            .await
-            .ok()
-            .and_then(Result::ok)
-            .and_then(Result::ok)
-        } else {
-            None
-        };
-        results.push((scope, digest));
-    }
-    results
+    scan_recipe_sources_with(
+        source_root,
+        scopes,
+        deadline,
+        agent_workspace::Workspace::verification_source_digest,
+    )
+    .await
+}
+
+async fn scan_recipe_sources_with(
+    source_root: Option<&std::path::Path>,
+    scopes: std::collections::HashSet<agent_contracts::VerificationSourceScope>,
+    deadline: Instant,
+    read: impl Fn(
+        &std::path::Path,
+        agent_contracts::VerificationSourceScope,
+    ) -> AgentResult<ContentDigest>
+    + Clone
+    + Send
+    + 'static,
+) -> Vec<(
+    agent_contracts::VerificationSourceScope,
+    Option<ContentDigest>,
+)> {
+    futures_util::future::join_all(scopes.into_iter().map(|scope| {
+        let read = read.clone();
+        async move {
+            let Some(root) = source_root.filter(|_| Instant::now() < deadline) else {
+                return (scope, None);
+            };
+            // A running filesystem scan may outlive the async deadline.
+            // Keep its permit with that worker. A later decision records the
+            // busy scope as unconfirmed rather than borrowing its digest.
+            let Some(flight) = ActiveRecipeScan::try_start((root.to_owned(), scope)) else {
+                return (scope, None);
+            };
+            let job =
+                tokio_util::task::AbortOnDropHandle::new(tokio::task::spawn_blocking(move || {
+                    let active = flight;
+                    read(&active.0.0, scope)
+                }));
+            let digest = tokio::time::timeout_at(deadline, job)
+                .await
+                .ok()
+                .and_then(Result::ok)
+                .and_then(Result::ok);
+            (scope, digest)
+        }
+    }))
+    .await
 }
 
 fn carried_read_candidates(execution: &ExecutionState, relevant: &[String]) -> Vec<usize> {
