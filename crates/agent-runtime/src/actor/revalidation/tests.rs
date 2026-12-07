@@ -780,3 +780,138 @@ async fn admitted_tail_leaves_slow_lookup_the_rest_of_the_round() {
             .all(|f| f.freshness == ResourceFreshness::Fresh)
     );
 }
+
+#[tokio::test]
+async fn verification_scopes_finish_independently_without_duplicate_blocked_scans() {
+    use agent_contracts::VerificationSourceScope::{CtestBuild, Project};
+    use std::sync::{
+        Condvar, Mutex,
+        atomic::{AtomicUsize, Ordering},
+    };
+
+    let directory = tempfile::tempdir().unwrap();
+    let gate = Arc::new((Mutex::new(false), Condvar::new()));
+    let blocked_calls = Arc::new(AtomicUsize::new(0));
+    let healthy_calls = Arc::new(AtomicUsize::new(0));
+    let scopes = std::collections::HashSet::from([Project, CtestBuild]);
+    let project_digest = ContentDigest::sha256_bytes(b"project");
+    let build_digest = ContentDigest::sha256_bytes(b"build");
+    let read = {
+        let gate = gate.clone();
+        let blocked_calls = blocked_calls.clone();
+        let healthy_calls = healthy_calls.clone();
+        move |_: &std::path::Path, scope| {
+            if scope == CtestBuild {
+                blocked_calls.fetch_add(1, Ordering::SeqCst);
+                let released = gate.0.lock().unwrap();
+                drop(gate.1.wait_while(released, |released| !*released).unwrap());
+                Ok(build_digest)
+            } else {
+                healthy_calls.fetch_add(1, Ordering::SeqCst);
+                Ok(project_digest)
+            }
+        }
+    };
+    let mut rounds = Vec::new();
+    for _ in 0..2 {
+        rounds.push(
+            scan_recipe_sources_with(
+                Some(directory.path()),
+                scopes.clone(),
+                Instant::now() + Duration::from_millis(250),
+                RecipeScanWait::ReturnPending,
+                read.clone(),
+            )
+            .await
+            .into_iter()
+            .collect::<std::collections::HashMap<_, _>>(),
+        );
+    }
+    let started_before_release = blocked_calls.load(Ordering::SeqCst);
+    {
+        *gate.0.lock().unwrap() = true;
+        gate.1.notify_all();
+    }
+    assert_eq!(started_before_release, 1);
+    assert_eq!(healthy_calls.load(Ordering::SeqCst), 2);
+    for round in &rounds {
+        assert_eq!(round[&Project], Some(project_digest));
+        assert_eq!(round[&CtestBuild], None);
+    }
+
+    let released = tokio::time::timeout(Duration::from_secs(2), async {
+        loop {
+            let round = scan_recipe_sources_with(
+                Some(directory.path()),
+                [CtestBuild].into(),
+                Instant::now() + Duration::from_millis(200),
+                RecipeScanWait::ReturnPending,
+                read.clone(),
+            )
+            .await;
+            if round[0].1.is_some() {
+                break round[0].1;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(released, Some(build_digest));
+    assert_eq!(blocked_calls.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
+async fn reply_scan_waits_for_busy_scope_then_confirms_its_own_inputs() {
+    use agent_contracts::VerificationSourceScope::Project;
+
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().to_owned();
+    let source = path.join("probe.py");
+    std::fs::write(&source, b"old").unwrap();
+    let (first_read, first_ready) = tokio::sync::oneshot::channel();
+    let (release_first, keep_first_busy) = tokio::sync::oneshot::channel();
+    let started = Arc::new(std::sync::Mutex::new(Some((first_read, keep_first_busy))));
+    let read = move |root: &std::path::Path, _| {
+        let digest = ContentDigest::sha256_bytes(&std::fs::read(root.join("probe.py")).unwrap());
+        let first = started.lock().unwrap().take();
+        if let Some((observed, wait)) = first {
+            let _ = observed.send(());
+            let _ = wait.blocking_recv();
+        }
+        Ok(digest)
+    };
+    let deadline = Instant::now() + Duration::from_secs(2);
+    let first = tokio::spawn({
+        let path = path.clone();
+        let read = read.clone();
+        async move {
+            scan_recipe_sources_with(
+                Some(&path),
+                [Project].into(),
+                deadline,
+                RecipeScanWait::ReturnPending,
+                read,
+            )
+            .await
+        }
+    });
+    first_ready.await.unwrap();
+    std::fs::write(&source, b"new").unwrap();
+    let reply = scan_recipe_sources_with(
+        Some(&path),
+        [Project].into(),
+        deadline,
+        RecipeScanWait::UntilDeadline,
+        read,
+    );
+    tokio::pin!(reply);
+    let was_waiting = futures_util::poll!(&mut reply).is_pending();
+    release_first.send(()).unwrap();
+    assert!(was_waiting);
+    assert_eq!(
+        first.await.unwrap()[0].1,
+        Some(ContentDigest::sha256_bytes(b"old"))
+    );
+    assert_eq!(reply.await[0].1, Some(ContentDigest::sha256_bytes(b"new")));
+}

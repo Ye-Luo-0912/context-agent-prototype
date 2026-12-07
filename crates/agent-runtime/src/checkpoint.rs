@@ -51,6 +51,7 @@ pub enum CheckpointDebtReason {
     TaskAnchorChanged,
     TaskNotesChanged,
     ReadWindowsChanged,
+    EvidenceReviewRecorded,
     DurableWorkspaceMutation,
     VerificationChanged,
     /// Consumed regeneration allowance is operational history, not tool work.
@@ -87,6 +88,7 @@ impl CheckpointDebtReason {
             Self::TaskAnchorChanged => "task_anchor_changed",
             Self::TaskNotesChanged => "task_notes_changed",
             Self::ReadWindowsChanged => "read_windows_changed",
+            Self::EvidenceReviewRecorded => "evidence_review_recorded",
             Self::DurableWorkspaceMutation => "durable_workspace_mutation",
             Self::VerificationChanged => "verification_changed",
             Self::ModelOutputRecoveryChanged => "model_output_recovery_changed",

@@ -215,6 +215,7 @@ impl RuntimeActor {
                 self.services.verification_source_root(),
                 std::collections::HashSet::from([scope]),
                 deadline,
+                super::RecipeScanWait::ReturnPending,
             )
             .await;
             let current = scans.first().and_then(|(_, digest)| *digest);
@@ -238,6 +239,7 @@ impl RuntimeActor {
                             root.as_deref(),
                             std::collections::HashSet::from([scope]),
                             deadline,
+                            super::RecipeScanWait::ReturnPending,
                         )
                         .await;
                         scanned.first().and_then(|(_, digest)| *digest) == Some(expected)
@@ -1683,18 +1685,7 @@ impl RuntimeActor {
                     return;
                 }
                 if !structurally_empty {
-                    let plain_answer = tool_calls.is_empty()
-                        && !content.trim().is_empty()
-                        && !response_state
-                            .as_ref()
-                            .is_some_and(|state| state.needs_continuation(&content));
-                    let submitted_answer = matches!(tool_calls.as_slice(), [call]
-                        if call.name == "task.manage"
-                            && call.arguments["final_answer"].as_str().is_some_and(|text| !text.trim().is_empty()));
-                    self.settle_packed_evidence_review(
-                        completion.operation.operation_id,
-                        plain_answer || submitted_answer,
-                    );
+                    self.settle_packed_evidence_review(completion.operation.operation_id);
                 }
                 if let Some(ack) = context_ack
                     && let Err(error) = self.core.acknowledge_context_consumption(ack).await

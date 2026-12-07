@@ -116,6 +116,7 @@ struct PrefixHistory {
     static_survival: VecDeque<bool>,
     previous: Option<CachePrefix>,
     previous_static: Option<CachePrefix>,
+    growth_probes: VecDeque<CachePrefix>,
     profile: Option<ContentDigest>,
 }
 
@@ -313,6 +314,33 @@ impl PromptCacheSession {
             add(new_prefix.clone());
         }
         points.sort_by_key(|p| p.end);
+        // Reuse a confirmed prefix while the intended new point is moving.
+        // Some backends only look up the points offered on this request.
+        // Once the frontier settles, try a new point in isolation so an
+        // aggregate pure write can confirm precisely that point.
+        let confirmed = |point: &CachePrefix| {
+            state
+                .anchors
+                .iter()
+                .any(|anchor| matches_anchor(anchor) && &anchor.prefix == point)
+        };
+        if points.last().is_some_and(|point| !confirmed(point)) {
+            let deepest = points.pop().expect("one unconfirmed point");
+            let has_reusable_point = points.iter().any(confirmed);
+            let settled_growth = history.previous.as_ref() == Some(&deepest)
+                && !history.growth_probes.contains(&deepest);
+            if !has_reusable_point || settled_growth {
+                if has_reusable_point {
+                    push_bounded(&mut history.growth_probes, deepest.clone(), ANCHORS);
+                }
+                points.clear();
+                points.push(deepest);
+            } else {
+                points.retain(confirmed);
+            }
+        } else {
+            points.retain(confirmed);
+        }
         let reserve = if points.is_empty() {
             Some(0)
         } else {
@@ -456,30 +484,31 @@ impl PromptCacheSession {
         if let Some(history) = &decision.history {
             state.history.clone_from(history);
         }
-        // Start the local lifetime at an attempt that reported writes
-        // without a hit. Mixed aggregate feedback has no position for the
-        // write, so it cannot renew or create any individual breakpoint.
-        let Some(started_at) = feedback.last_write_only_started_ms else {
+        // An aggregate write can confirm a point only when the attempt
+        // offered one point and reported no simultaneous read. Its premium
+        // is settled above, even when it cannot prove an endpoint's lifetime.
+        let ([point], Some(started_at)) = (
+            decision.endpoints.as_slice(),
+            feedback.last_write_only_started_ms,
+        ) else {
             return;
         };
         let expires_ms = started_at.saturating_add(1_800_000);
         if started_at > now_ms || expires_ms <= now_ms {
             return;
         }
-        for point in &decision.endpoints {
-            state
-                .anchors
-                .retain(|a| a.profile != decision.profile || a.prefix != *point);
-            push_bounded(
-                &mut state.anchors,
-                Anchor {
-                    profile: decision.profile,
-                    prefix: point.clone(),
-                    expires_ms,
-                },
-                ANCHORS,
-            );
-        }
+        state
+            .anchors
+            .retain(|a| a.profile != decision.profile || a.prefix != *point);
+        push_bounded(
+            &mut state.anchors,
+            Anchor {
+                profile: decision.profile,
+                prefix: point.clone(),
+                expires_ms,
+            },
+            ANCHORS,
+        );
     }
 }
 

@@ -124,21 +124,25 @@ fn complete(r: &ModelRequest, read: u64, write: u64) {
 }
 
 #[test]
-fn final_wire_rolls_previous_endpoint_and_stabilizes_text_blocks() {
+fn final_wire_attributes_new_endpoint_and_stabilizes_text_blocks() {
     let provider = provider("http://127.0.0.1:1/v1");
     let session = PromptCacheSession::default();
     let mut first = request(1, &session);
     provider.prepare_request(&mut first).unwrap();
     let a = first.prepared_cache.as_ref().unwrap().payload().clone();
-    assert_eq!(points(&a), [1, 4]);
+    assert_eq!(points(&a), [4]);
     complete(&first, 0, 2000);
     let mut second = request(2, &session);
     provider.prepare_request(&mut second).unwrap();
     let b = second.prepared_cache.as_ref().unwrap().payload();
-    assert_eq!(points(b), [1, 4, 6]);
+    assert_eq!(points(b), [4]);
+    let mut earlier = a;
+    let mut later = b.clone();
+    normalize_text_blocks(&mut earlier);
+    normalize_text_blocks(&mut later);
     assert_eq!(
-        &a["input"].as_array().unwrap()[..4],
-        &b["input"].as_array().unwrap()[..4]
+        &earlier["input"].as_array().unwrap()[..4],
+        &later["input"].as_array().unwrap()[..4]
     );
     assert_eq!(b["input"][3]["output"][0]["text"], "exact file content 0");
     assert!(b.get("prompt_cache_key").is_none());
@@ -166,11 +170,17 @@ fn adaptive_prefix_scope_tracks_emitted_routes() {
         provider.prepare_request(&mut first).unwrap();
         assert_eq!(
             points(first.prepared_cache.as_ref().unwrap().payload()),
-            [1, 4]
+            [4]
         );
         complete(&first, 0, 2000);
 
-        let mut second = request(2, &session);
+        // Use the remaining bootstrap opportunity on a shorter request.
+        // The next call measures route-bound reuse without proposing growth.
+        let mut shorter = request(0, &session);
+        provider.prepare_request(&mut shorter).unwrap();
+        complete(&shorter, 0, 0);
+
+        let mut second = request(1, &session);
         second.prompt_cache_key = Some("another-route".into());
         provider.prepare_request(&mut second).unwrap();
         let payload = second.prepared_cache.as_ref().unwrap().payload();
@@ -210,7 +220,7 @@ fn final_wire_uses_the_longest_complete_prefix_within_the_byte_limit() {
     let mut larger = request(2, &session);
     provider.prepare_request(&mut larger).unwrap();
     let wire = larger.prepared_cache.as_ref().unwrap().payload();
-    assert_eq!(points(wire), [1, 4]);
+    assert_eq!(points(wire), [4]);
     assert_eq!(
         wire["input"][5]["output"][0]["text"],
         "exact file content 1"
@@ -313,7 +323,7 @@ fn live_opaque_items_stay_sent_but_stop_new_writes_before_the_carrier() {
     r.cache_session = Some(s);
     p.prepare_request(&mut r).unwrap();
     let wire = r.prepared_cache.as_ref().unwrap().payload();
-    assert_eq!(points(wire), [1, 2]);
+    assert_eq!(points(wire), [2]);
     assert!(
         wire["input"]
             .as_array()
@@ -552,7 +562,7 @@ async fn verify_public_wire_prefix_after_growth(mixed_growth: bool) {
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move {
         let mut bodies = Vec::new();
-        for round in 0..3 {
+        for round in 0..4 {
             let (mut socket, _) = listener.accept().await.unwrap();
             bodies.push(read_wire_body(&mut socket).await);
             let output = if round == 0 {
@@ -567,16 +577,25 @@ async fn verify_public_wire_prefix_after_growth(mixed_growth: bool) {
             };
             let event = json!({"type":"response.completed","response":{"output":output,
                 "usage":{"input_tokens":4000,"output_tokens":15,"input_tokens_details":{
-                    "cached_tokens":if round == 0 || round == 1 && !mixed_growth {0} else {1000},
-                    "cache_write_tokens":500,
-                    "cache_write_tokens_details":{"ttl_30m_tokens":500,"ttl_12h_tokens":0}}}}});
+                    "cached_tokens":if round == 0 || round == 2 && !mixed_growth {0} else {1000},
+                    "cache_write_tokens":if round == 0 || round == 2 {500} else {0},
+                    "cache_write_tokens_details":{"ttl_30m_tokens":if round == 0 || round == 2 {500} else {0},"ttl_12h_tokens":0}}}}});
             socket.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\ndata: {event}\n\n").as_bytes()).await.unwrap();
             socket.shutdown().await.unwrap();
         }
         bodies
     });
 
-    let transport = provider(&format!("http://{address}/v1"));
+    let mut transport = provider(&format!("http://{address}/v1"));
+    // Allow the two bootstrap requests. With two settled samples the
+    // lower bound is still below the growth threshold, so the last wire
+    // distinguishes a confirmed point from a new speculative write.
+    transport
+        .adaptive_cache
+        .as_mut()
+        .unwrap()
+        .policy
+        .hit_probability_lower_ppm = 500_000;
     let session = PromptCacheSession::default();
     let first = transport.complete(request(0, &session)).await.unwrap();
     let state = first.response_state.as_ref().unwrap();
@@ -602,8 +621,8 @@ async fn verify_public_wire_prefix_after_growth(mixed_growth: bool) {
         req.cache_session = Some(session.clone());
         req
     };
-    for round in 1..=2 {
-        let req = next(round, &session, first.content.clone(), state.clone());
+    for _ in 0..3 {
+        let req = next(1, &session, first.content.clone(), state.clone());
         assert_eq!(req.protocol_reuse_boundary().unwrap().stable_end(), 2);
         transport.complete(req).await.unwrap();
     }
@@ -618,11 +637,17 @@ async fn verify_public_wire_prefix_after_growth(mixed_growth: bool) {
         wire[1]["input"][4]["output"][0]["text"],
         "exact file content 0"
     );
-    assert!(points(&wire[1]).contains(&5));
-    assert_eq!(points(&wire[2]).contains(&5), !mixed_growth);
+    assert_eq!(points(&wire[1]), [2]);
+    assert_eq!(points(&wire[2]), [5]);
+    assert_eq!(
+        points(&wire[3]).contains(&5),
+        !mixed_growth,
+        "wire markers: {:?}",
+        wire.iter().map(points).collect::<Vec<_>>()
+    );
     let items = wire[1]["input"].as_array().unwrap();
-    let mut previous = wire[1].clone();
-    let mut current = wire[2].clone();
+    let mut previous = wire[2].clone();
+    let mut current = wire[3].clone();
     normalize_text_blocks(&mut previous);
     normalize_text_blocks(&mut current);
     assert_eq!(
@@ -678,7 +703,7 @@ async fn verify_public_wire_prefix_after_growth(mixed_growth: bool) {
         let mut req = next(1, &PromptCacheSession::default(), public_text, altered);
         transport.prepare_request(&mut req).unwrap();
         let body = req.prepared_cache.as_ref().unwrap().payload();
-        assert_eq!(points(body), [1, 2], "{variant}");
+        assert_eq!(points(body), [2], "{variant}");
         if variant == "changed_text" {
             assert!(body["input"].as_array().unwrap().iter().any(|item| {
                 item["role"] == "assistant" && item["content"] == "Reading this file.!"

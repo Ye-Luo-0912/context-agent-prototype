@@ -119,6 +119,9 @@ jobs:
       - name: Conditional verification dispatch and reviewer budget
         run: python -B scripts/conditional_verification_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/conditional-verification"
 
+      - name: Native answer evidence and reviewer recovery
+        run: python -B scripts/context_evidence_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/context-evidence"
+
       - name: Cold resume after long file histories
         run: python -B scripts/long_context_resume_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/long-context-resume" --seed paired-routing-42
 

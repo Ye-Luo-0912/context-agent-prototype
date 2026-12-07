@@ -1,5 +1,6 @@
 //! Narrow, per-turn evidence attached to an ordinary model reply.
 use super::*;
+use agent_contracts::VerificationSourceScope;
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Default)]
@@ -10,6 +11,83 @@ pub(in crate::actor) struct ReplyEvidence {
     /// That cannot by itself make an unfinished check go away.
     pending_files: BTreeSet<String>,
     suite_recovery: Option<SuiteRecovery>,
+    receipts: Vec<ReceiptReplyBasis>,
+    pending_receipts: BTreeSet<String>,
+    indirect_unconfirmed: bool,
+}
+
+#[derive(Default)]
+pub(super) struct ReplyFiles {
+    versions: BTreeMap<String, String>,
+    indirect_unconfirmed: bool,
+}
+
+/// Typed provenance for a current ordinary receipt shown to the parent.
+pub(super) struct ReceiptReplyBasis {
+    recipe: String,
+    reference: String,
+    scope: VerificationSourceScope,
+    digest: ContentDigest,
+    window: (u64, u64),
+    directive_revision: u64,
+}
+
+impl ReceiptReplyBasis {
+    fn from_fact(fact: &crate::execution::VerificationFact) -> Option<Self> {
+        let observation = fact.recipe_observation.as_deref()?;
+        (observation.exited && observation.source_read_only).then_some(())?;
+        Some(Self {
+            recipe: observation.probe.recipe_id.clone(),
+            reference: fact.evidence_ref.clone()?,
+            scope: observation.source_scope,
+            digest: observation.source_digest?,
+            window: fact.observation_window_ms?,
+            directive_revision: fact.directive_revision,
+        })
+    }
+
+    fn appears_in_tool_result(&self, step: &TurnFrameStep, ok: bool) -> bool {
+        let TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            ..
+        } = step
+        else {
+            return false;
+        };
+        output.tool_name == "verify.run"
+            && output.ok == ok
+            && output.artifact_ref.as_deref() == Some(&self.reference)
+            && output.metadata["pipes_drained"] == true
+            && output.metadata["artifact_truncated"] == false
+            && facts.verification_source_digest() == Some(self.digest)
+            && facts.verification_source_scope() == self.scope
+            && facts.observation_window_ms() == Some(self.window)
+            && facts.process_outcome().is_some_and(|process| {
+                process.state == agent_contracts::ExecutionProcessState::Exited
+                    && process.exit_code.is_some()
+                    && process.success == Some(ok)
+                    && !process.output_pending
+            })
+    }
+
+    fn is_current(&self, execution: &crate::execution::ExecutionState) -> bool {
+        self.directive_revision == execution.directive_revision
+            && execution
+                .latest_recipe_fact(&self.recipe)
+                .is_some_and(|fact| {
+                    fact.evidence_ref.as_deref() == Some(&self.reference)
+                        && fact.observation_window_ms == Some(self.window)
+                        && fact
+                            .recipe_observation
+                            .as_deref()
+                            .is_some_and(|observation| {
+                                observation.source_scope == self.scope
+                                    && observation.source_digest == Some(self.digest)
+                            })
+                        && execution.verification_fact_basis_is_current(fact)
+                })
+    }
 }
 
 struct SuiteRecovery {
@@ -18,8 +96,71 @@ struct SuiteRecovery {
 }
 
 impl ReplyEvidence {
-    pub(in crate::actor) fn set_files(&mut self, files: BTreeMap<String, String>) {
-        self.files = files;
+    pub(super) fn set_files(&mut self, files: ReplyFiles) {
+        self.files = files.versions;
+        self.indirect_unconfirmed = files.indirect_unconfirmed;
+    }
+
+    pub(super) fn set_receipts(&mut self, receipts: Vec<ReceiptReplyBasis>) {
+        self.receipts = receipts;
+    }
+
+    pub(in crate::actor) fn receipt_scopes(
+        &self,
+    ) -> impl Iterator<Item = VerificationSourceScope> + '_ {
+        self.receipts.iter().map(|basis| basis.scope)
+    }
+
+    pub(in crate::actor) fn recheck_receipts(
+        &mut self,
+        execution: &crate::execution::ExecutionState,
+    ) -> bool {
+        let mut invalidated = false;
+        for basis in &self.receipts {
+            if basis.is_current(execution) {
+                self.pending_receipts.remove(&basis.recipe);
+            } else {
+                invalidated |= self.pending_receipts.insert(basis.recipe.clone());
+            }
+        }
+        invalidated
+    }
+
+    /// A replan still has the original tool exchange in its protocol tail.
+    /// Distinguish that earlier body from a fresh read without losing it
+    /// for explicit comparisons or breaking the tool-call/result pairing.
+    pub(super) fn label_unconfirmed_file_reads(
+        &self,
+        frame: &mut TurnFrame,
+        execution: &crate::execution::ExecutionState,
+    ) {
+        if self.pending_files.is_empty() {
+            return;
+        }
+        for step in &mut frame.steps {
+            let TurnFrameStep::ToolResult { output, .. } = step else {
+                continue;
+            };
+            let Some(path) = output.file_path() else {
+                continue;
+            };
+            let Some(revision) = output.file_revision() else {
+                continue;
+            };
+            if output.tool_name == "fs.read"
+                && output.ok
+                && self.pending_files.contains(path)
+                && !execution.checked_files.iter().any(|fact| {
+                    fact.path == path
+                        && fact.digest == revision
+                        && fact.freshness == ResourceFreshness::Fresh
+                })
+            {
+                output.model_content.insert_str(0,
+                    "Earlier file observation. Confirm the current file before reporting its contents.\n",
+                );
+            }
+        }
     }
 
     pub(in crate::actor) fn recovering_suite(&self) -> bool {
@@ -34,7 +175,10 @@ impl ReplyEvidence {
     }
 
     fn is_pending(&self) -> bool {
-        self.pending_suite().is_some() || !self.pending_files.is_empty()
+        self.pending_suite().is_some()
+            || !self.pending_files.is_empty()
+            || !self.pending_receipts.is_empty()
+            || self.indirect_unconfirmed
     }
 
     pub(in crate::actor) fn recovery_note(&self) -> Option<ModelMessage> {
@@ -54,6 +198,23 @@ impl ReplyEvidence {
                 serde_json::json!(self.pending_files),
             ));
         }
+        if self.indirect_unconfirmed {
+            if !note.is_empty() {
+                note.push('\n');
+            }
+            note.push_str(
+                "Before reporting current contents for the file referred to indirectly, identify its path and confirm its current body.",
+            );
+        }
+        if !self.pending_receipts.is_empty() {
+            if !note.is_empty() {
+                note.push('\n');
+            }
+            note.push_str(&format!(
+                "Earlier verification no longer confirms the current source for {}. Recheck the current inputs before reporting a current result.",
+                serde_json::json!(self.pending_receipts),
+            ));
+        }
         (!note.is_empty()).then(|| ModelMessage::user(note))
     }
 
@@ -71,6 +232,15 @@ impl ReplyEvidence {
             message.push_str(&format!(
                 " The current file contents are unconfirmed for {}.",
                 serde_json::json!(self.pending_files),
+            ));
+        }
+        if self.indirect_unconfirmed {
+            message.push_str(" The current file referred to indirectly could not be confirmed.");
+        }
+        if !self.pending_receipts.is_empty() {
+            message.push_str(&format!(
+                " Current verification could not be confirmed for {}.",
+                serde_json::json!(self.pending_receipts),
             ));
         }
         message
@@ -203,18 +373,108 @@ fn has_current_qualifier(clause: &str) -> bool {
         .any(|cue| clause.contains(cue))
 }
 
+/// A request about what a named invocation did can report that historical
+/// observation even after an external edit. Current claims in any clause
+/// still require a current basis. The broader reporting syntax does not
+/// select the fast suite-only tool surface.
+fn observed_run_recipe<'a>(
+    directive: &str,
+    probes: &'a [agent_contracts::VerificationProbe],
+) -> Option<&'a str> {
+    if has_current_qualifier(&directive.to_ascii_lowercase()) {
+        return None;
+    }
+    if let Some(recipe) = requested_report_recipe(directive, probes) {
+        return Some(recipe);
+    }
+    let request = directive
+        .trim()
+        .trim_end_matches(['.', '。', '!', '！', '?', '？']);
+    let report = request.rsplit(". ").next().unwrap_or(request);
+    let (action, object) = report.split_once(" and report ")?;
+    if !matches!(
+        object,
+        "its results" | "what it checked" | "what it executed"
+    ) {
+        return None;
+    }
+    let action = action.strip_suffix(" once").unwrap_or(action);
+    requested_report_recipe(&format!("{action} and report the results"), probes)
+}
+
+/// Recognize a file-valued current clause even when its reference is a
+/// paraphrase. A known path in the same clause already names the dependency.
+fn asks_for_unnamed_current_source(directive: &str, paths: &BTreeSet<&str>) -> bool {
+    let prose = directive.to_ascii_lowercase();
+    let prose = prose
+        .replace(" together with ", "\n")
+        .replace(" along with ", "\n")
+        .replace(" and ", "\n")
+        .replace("以及", "\n");
+    prose
+        .split(['\n', ';', '；', '。', '!', '！', '?', '？'])
+        .any(|clause| {
+            has_current_qualifier(clause)
+                && (clause
+                    .split(|c: char| !c.is_ascii_alphanumeric())
+                    .any(|word| matches!(word, "file" | "source" | "module" | "script" | "config"))
+                    || ["文件", "源码", "脚本", "配置", "模块"]
+                        .iter()
+                        .any(|word| clause.contains(word)))
+                && !paths.iter().any(|path| {
+                    agent_contracts::path_exactly_in_directive(clause, &path.to_ascii_lowercase())
+                })
+                && !contains_file_spelling(clause)
+        })
+}
+
 impl RuntimeActor {
+    pub(super) fn current_reply_receipts(
+        &self,
+        input: &ModelInput,
+        closeout: Option<&str>,
+        review: Option<&str>,
+    ) -> Vec<ReceiptReplyBasis> {
+        let Some(turn) = self.state.turn.as_ref() else {
+            return Vec::new();
+        };
+        // A dedicated run-and-report directive asks what the execution
+        // observed. Keep its existing suite/structured closeout checks;
+        // an ordinary historical report is still meaningful after an edit.
+        let report_run = self.report_only_directive().and_then(|directive| {
+            observed_run_recipe(directive, self.services.verification_recipe_probes()?)
+        });
+        turn.execution
+            .verifications
+            .iter()
+            .filter_map(|fact| {
+                let basis = ReceiptReplyBasis::from_fact(fact)?;
+                if report_run == Some(&basis.recipe) || !basis.is_current(&turn.execution) {
+                    return None;
+                }
+                (closeout == Some(&basis.reference)
+                    || review == Some(&basis.reference)
+                    || input
+                        .turn_frame
+                        .steps
+                        .iter()
+                        .any(|step| basis.appears_in_tool_result(step, fact.ok)))
+                .then_some(basis)
+            })
+            .collect()
+    }
+
     pub(super) fn current_reply_files(
         &self,
         context: &MaterializedContext,
         stats: &crate::prompt::ProtocolBodyAssemblyStats,
-    ) -> BTreeMap<String, String> {
+    ) -> ReplyFiles {
         use crate::execution::ResourceFactKind;
         let Some(turn) = self.state.turn.as_ref() else {
-            return BTreeMap::new();
+            return ReplyFiles::default();
         };
         if self.services.resource_version_oracle().is_none() {
-            return BTreeMap::new();
+            return ReplyFiles::default();
         }
         let directive = self
             .state
@@ -243,18 +503,72 @@ impl RuntimeActor {
                                 && item.source.as_deref() == Some("tool:fs.read"))
                 })
         };
-        turn.execution
+        let body_facts = turn.execution.checked_files.iter().filter(|fact| {
+            fact.kind == ResourceFactKind::FileBody
+                && fact.freshness == ResourceFreshness::Fresh
+                && agent_contracts::file_body_identity(&fact.path, &fact.digest).is_some()
+                && visible_file(&fact.path, &fact.digest)
+        });
+        let mut versions = body_facts
+            .clone()
+            .filter(|fact| current_files.contains(fact.path.as_str()))
+            .map(|fact| (fact.path.clone(), fact.digest.clone()))
+            .collect::<BTreeMap<_, _>>();
+
+        // Generic requests about the workspace do not create a file
+        // dependency before any file body has been observed.
+        let has_file_observation = turn
+            .execution
             .checked_files
             .iter()
-            .filter(|fact| {
-                fact.kind == ResourceFactKind::FileBody
-                    && fact.freshness == ResourceFreshness::Fresh
-                    && agent_contracts::file_body_identity(&fact.path, &fact.digest).is_some()
-                    && current_files.contains(fact.path.as_str())
-                    && visible_file(&fact.path, &fact.digest)
-            })
-            .map(|fact| (fact.path.clone(), fact.digest.clone()))
-            .collect()
+            .any(|fact| fact.kind == ResourceFactKind::FileBody);
+        let indirect_needed =
+            has_file_observation && asks_for_unnamed_current_source(directive, &current_files);
+        let indirect_unconfirmed = indirect_needed && {
+            let reads: BTreeSet<_> = turn
+                .turn_frame
+                .steps
+                .iter()
+                .filter_map(|step| match step {
+                    TurnFrameStep::ToolResult {
+                        output,
+                        facts: Some(facts),
+                        ..
+                    } if output.ok && output.tool_name == "fs.read" => {
+                        Some(facts.resource_touches())
+                    }
+                    _ => None,
+                })
+                .flatten()
+                .map(|touch| touch.path.as_str())
+                .filter(|path| {
+                    !agent_contracts::path_exactly_in_directive(directive, path)
+                        || current_files.contains(path)
+                })
+                .collect();
+            let mut visible = false;
+            // An unnamed reference can depend on several files, including a
+            // file discovered through an index. Check the observed versions
+            // from this turn which are still visible, or visible prior
+            // bodies if no current read has narrowed the set.
+            for fact in body_facts {
+                let path = fact.path.as_str();
+                if if reads.is_empty() {
+                    !agent_contracts::path_exactly_in_directive(directive, path)
+                        || current_files.contains(path)
+                } else {
+                    reads.contains(path)
+                } {
+                    versions.insert(fact.path.clone(), fact.digest.clone());
+                    visible = true;
+                }
+            }
+            !visible
+        };
+        ReplyFiles {
+            versions,
+            indirect_unconfirmed,
+        }
     }
 
     /// Apply a bounded workspace revision check. Keep the old versions as
@@ -338,7 +652,29 @@ impl RuntimeActor {
 
 #[cfg(test)]
 mod tests {
-    use super::current_file_mentions;
+    use super::{asks_for_unnamed_current_source, current_file_mentions, observed_run_recipe};
+
+    #[test]
+    fn observing_a_named_run_does_not_remove_an_explicit_current_requirement() {
+        let probes = [agent_contracts::VerificationProbe {
+            recipe_id: "python.unittest".into(),
+            recipe_revision: "v2".into(),
+            definition_digest: String::new(),
+        }];
+        assert_eq!(
+            observed_run_recipe(
+                "CASE. Run python.unittest once and report what it checked.",
+                &probes
+            ),
+            Some("python.unittest"),
+        );
+        for directive in [
+            "Report CURRENT behavior. Run python.unittest once and report what it checked.",
+            "Read rationale.txt, run python.unittest, and report what the test and that file establish.",
+        ] {
+            assert_eq!(observed_run_recipe(directive, &probes), None);
+        }
+    }
 
     fn asks_for_current_file(directive: &str, path: &str) -> bool {
         current_file_mentions(directive, [path]).contains(path)
@@ -378,6 +714,33 @@ mod tests {
             )
             .is_empty()
         );
+    }
+
+    #[test]
+    fn unnamed_current_references_support_paraphrases_and_merge_named_targets() {
+        let paths = ["src/router.rs"].into_iter().collect();
+        for directive in [
+            "Report the current handler in the routing source you inspected, together with the recorded incident in reports/previous.txt.",
+            "Report the current handler in the routing source you looked at.",
+            "报告上次翻过的路由文件当前的处理函数，以及旧事件记录。",
+            "Report the current value in src/router.rs and the current value in the other source.",
+        ] {
+            assert!(
+                asks_for_unnamed_current_source(directive, &paths),
+                "{directive}"
+            );
+        }
+        for directive in [
+            "Report the recorded value in the source you inspected.",
+            "Report the current handler in the source you inspected (src/router.rs).",
+            "报告刚才看过的路由文件 (src/router.rs) 当前的处理函数。",
+            "Inspect src/router.rs and report the exact current evidence.",
+        ] {
+            assert!(
+                !asks_for_unnamed_current_source(directive, &paths),
+                "{directive}"
+            );
+        }
     }
 
     #[test]

@@ -201,6 +201,25 @@ pub struct CompletionCommitFailure {
     pub attempts: u32,
 }
 
+pub(crate) const MAX_HISTORICAL_REVIEWS: usize = 4;
+pub(crate) const MAX_HISTORICAL_REVIEW_CHARS: usize = 1536;
+
+/// Earlier reviewer advice only. This does not affect verification, scope
+/// validity, authorization, or completion during restore or later turns.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct HistoricalEvidenceReview {
+    pub(crate) turn_id: agent_contracts::TurnId,
+    pub(crate) directive_revision: u64,
+    pub(crate) recipe_id: String,
+    pub(crate) call_id: String,
+    pub(crate) receipt: String,
+    pub(crate) scope: agent_contracts::VerificationSourceScope,
+    pub(crate) source_digest: ContentDigest,
+    pub(crate) observation_window_ms: Option<(u64, u64)>,
+    pub(crate) excerpt: String,
+    pub(crate) partial: bool,
+}
+
 /// Bounded operational cache bound to `task_id + anchor_revision +
 /// workspace_revision`. Serialized as `resume` on `TaskRecord`.
 #[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
@@ -248,6 +267,10 @@ pub struct ExecutionState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file_revalidation_cursor: Option<String>,
     pub verifications: Vec<VerificationFact>,
+    /// Task-local, bounded historical review notes. Never consulted by gates.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[doc(hidden)]
+    pub historical_evidence_reviews: Vec<HistoricalEvidenceReview>,
     /// Bounded diagnostic history for ordinary verification and cold review.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comparisons: Option<Box<agent_contracts::ComparisonHistory>>,
@@ -4092,6 +4115,21 @@ pub(crate) fn validate_execution_state(state: &ExecutionState) -> Result<(), Str
         return Err("comparison history exceeds its bounds".into());
     }
     state.task_notes.validate(None)?;
+    if state.historical_evidence_reviews.len() > MAX_HISTORICAL_REVIEWS
+        || state.historical_evidence_reviews.iter().any(|review| {
+            review.directive_revision > state.directive_revision
+                || review.excerpt.is_empty()
+                || review.excerpt.chars().count() > MAX_HISTORICAL_REVIEW_CHARS
+                || [&review.call_id, &review.recipe_id].iter().any(|id| {
+                    id.is_empty()
+                        || id.chars().count() > agent_contracts::MAX_TASK_ANCHOR_ITEM_CHARS
+                })
+                || !agent_contracts::ArtifactLocator::parse_sealed(&review.receipt)
+                    .is_ok_and(|locator| locator.owner() == "process")
+        })
+    {
+        return Err("historical evidence reviews are invalid or exceed their bounds".into());
+    }
     if state.next_action_basis.as_ref().is_some_and(|basis| {
         basis.verifier.as_ref().is_some_and(|(id, _)| {
             id.is_empty() || id.chars().count() > agent_contracts::MAX_TASK_ANCHOR_ITEM_CHARS

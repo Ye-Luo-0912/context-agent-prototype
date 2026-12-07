@@ -755,7 +755,7 @@ impl PromptAssembler {
             body_stats.task_notes_context_index = Some(context_frame.len());
             context_frame.push(notes);
         }
-        if let Some(suite) = review_suite {
+        if let Some(suite) = &review_suite {
             let receipt = &suite.output.call_id;
             let tests = &suite.evidence;
             let note = if suite_in_request {
@@ -798,6 +798,15 @@ impl PromptAssembler {
                     task_anchor,
                     task_progress,
                     Some(&turn_frame.user_message),
+                    review_suite
+                        .as_ref()
+                        .filter(|_| suite_in_request)
+                        .and_then(|suite| {
+                            Some((
+                                suite.output.call_id.as_str(),
+                                suite.output.artifact_ref.as_deref()?,
+                            ))
+                        }),
                 ),
                 context_frame,
                 turn_frame,
@@ -870,25 +879,49 @@ impl ReportedSuite<'_> {
             return false;
         }
 
-        let mut steps = retained.steps.iter().rev().skip_while(|step|
-            matches!(step, TurnFrameStep::AssistantToolCalls { calls, .. } if calls.is_empty()));
-        let (
-            Some(TurnFrameStep::ToolResult {
-                output,
-                facts: Some(facts),
-                disposition: ToolResultDisposition::PersistObservation,
-                ..
-            }),
-            Some(TurnFrameStep::AssistantToolCalls { calls, .. }),
-        ) = (steps.next(), steps.next())
+        let mut results =
+            retained
+                .steps
+                .iter()
+                .enumerate()
+                .filter_map(|(index, step)| match step {
+                    TurnFrameStep::ToolResult {
+                        output,
+                        facts: Some(facts),
+                        disposition: ToolResultDisposition::PersistObservation,
+                        ..
+                    } if output.call_id == self.output.call_id => Some((index, output, facts)),
+                    _ => None,
+                });
+        let Some((index, output, facts)) = results.next() else {
+            return false;
+        };
+        if retained.steps[index + 1..].iter().any(|step| match step {
+            TurnFrameStep::AssistantToolCalls { calls, .. } => !calls.is_empty(),
+            TurnFrameStep::ToolResult { facts, .. } => facts
+                .as_ref()
+                .is_none_or(|facts| facts.may_mutate_workspace() != Some(false)),
+        }) {
+            // A later exchange needs its own decision projection. In a
+            // shared batch, other results must be known read-only.
+            return false;
+        }
+        let Some(batch) = retained.steps[..index]
+            .iter()
+            .rev()
+            .find_map(|step| match step {
+                TurnFrameStep::AssistantToolCalls { calls, .. } if !calls.is_empty() => Some(calls),
+                _ => None,
+            })
         else {
             return false;
         };
-        let ([call], Some(invocation), Some(artifact)) = (
-            calls.as_slice(),
-            facts.invocation(),
-            output.artifact_ref.as_deref(),
-        ) else {
+        let Some(call) = batch.iter().find(|call| call.id == output.call_id) else {
+            return false;
+        };
+        let (Some(invocation), Some(artifact)) =
+            (facts.invocation(), output.artifact_ref.as_deref())
+        else {
             return false;
         };
         let id = &self.output.call_id;
@@ -917,12 +950,19 @@ impl ReportedSuite<'_> {
             && facts.verification_source_scope() == self.facts.verification_source_scope()
             && ArtifactLocator::parse_sealed(artifact)
                 .is_ok_and(|a| a.owner() == "process" && a.run_id() == invocation.identity.run_id)
-            && !steps.any(|step| match step {
-                TurnFrameStep::ToolResult { output, .. } => output.call_id == *id,
-                TurnFrameStep::AssistantToolCalls { calls, .. } => {
-                    calls.iter().any(|call| call.id == *id)
-                }
-            })
+            && results.next().is_none()
+            && retained
+                .steps
+                .iter()
+                .filter_map(|step| match step {
+                    TurnFrameStep::AssistantToolCalls { calls, .. } => Some(calls.iter()),
+                    _ => None,
+                })
+                .flatten()
+                .filter(|call| call.id == *id)
+                .take(2)
+                .count()
+                == 1
     }
 }
 
@@ -2770,7 +2810,7 @@ fn runtime_state_tokens(
     progress: Option<&TaskProgressView>,
     current_input: Option<&str>,
 ) -> usize {
-    render_focus_frame(focus, task, progress, current_input)
+    render_focus_frame(focus, task, progress, current_input, None)
         .map(|text| agent_contracts::tokens::approx_tokens(&text))
         .unwrap_or(0)
         + task_origin_tokens(focus, task, current_input)
@@ -2864,7 +2904,9 @@ pub(crate) fn prompt_layer_costs_from_input(
         runtime_facts_tokens: assembler.runtime_facts_tokens() as u64,
         task_anchor_tokens: task
             .filter(|view| !view.is_empty())
-            .map(|view| agent_contracts::tokens::approx_tokens(&render_task_anchor(view)) as u64)
+            .map(|view| {
+                agent_contracts::tokens::approx_tokens(&render_task_anchor(view, None)) as u64
+            })
             .unwrap_or(0)
             + user_directive_tokens(task) as u64
             + task_origin_tokens(focus, task, Some(&assembled.turn_frame.user_message)) as u64,
@@ -2938,6 +2980,7 @@ fn render_focus_frame(
     task: Option<&TaskAnchorView>,
     progress: Option<&TaskProgressView>,
     current_input: Option<&str>,
+    retained_receipt: Option<(&str, &str)>,
 ) -> Option<String> {
     if focus.is_none()
         && task.is_none_or(TaskAnchorView::is_empty)
@@ -2947,7 +2990,7 @@ fn render_focus_frame(
     }
     let mut out = String::new();
     if let Some(task) = task.filter(|view| !view.is_empty()) {
-        out.push_str(&render_task_anchor(task));
+        out.push_str(&render_task_anchor(task, retained_receipt));
     }
     if let Some(progress) = progress.filter(|view| !view.is_empty()) {
         if !out.is_empty() {
@@ -2964,7 +3007,7 @@ fn render_focus_frame(
     Some(out)
 }
 
-fn render_task_anchor(task: &TaskAnchorView) -> String {
+fn render_task_anchor(task: &TaskAnchorView, retained_receipt: Option<(&str, &str)>) -> String {
     let mut out = format!("TASK ORIGIN rev={}\n", task.revision);
     if let Some(evidence) = &task.continuation {
         out.push_str(&format!(
@@ -2981,7 +3024,12 @@ fn render_task_anchor(task: &TaskAnchorView) -> String {
             }
             out.push_str(&format!("Recorded edit {evidence}\n"));
         }
-        if let Some(verification) = &evidence.verification {
+        if let Some(verification) = &evidence.verification
+            && retained_receipt.is_none_or(|(call, reference)| {
+                verification.call_id != call
+                    || verification.evidence_ref.as_deref() != Some(reference)
+            })
+        {
             let info =
                 serde_json::to_string(verification).expect("serializable verifier observation");
             if info.chars().count() <= 900 {

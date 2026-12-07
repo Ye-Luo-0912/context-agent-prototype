@@ -170,34 +170,128 @@ struct RevalidatedRound {
     )>,
 }
 
+type RecipeScanKey = (std::path::PathBuf, agent_contracts::VerificationSourceScope);
+
+type ActiveRecipeScans = std::collections::HashMap<RecipeScanKey, tokio::sync::watch::Sender<()>>;
+static ACTIVE_RECIPE_SCANS: std::sync::LazyLock<std::sync::Mutex<ActiveRecipeScans>> =
+    std::sync::LazyLock::new(Default::default);
+
+#[derive(Clone, Copy)]
+pub(crate) enum RecipeScanWait {
+    ReturnPending,
+    UntilDeadline,
+}
+
+struct ActiveRecipeScan(RecipeScanKey);
+
+impl ActiveRecipeScan {
+    async fn acquire(key: RecipeScanKey, deadline: Instant, wait: RecipeScanWait) -> Option<Self> {
+        loop {
+            let mut released = {
+                use std::collections::hash_map::Entry;
+                if Instant::now() >= deadline {
+                    return None;
+                }
+                let mut active = ACTIVE_RECIPE_SCANS.lock().ok()?;
+                match active.entry(key.clone()) {
+                    Entry::Vacant(entry) => {
+                        entry.insert(tokio::sync::watch::channel(()).0);
+                        return Some(Self(key));
+                    }
+                    Entry::Occupied(entry) if matches!(wait, RecipeScanWait::UntilDeadline) => {
+                        entry.get().subscribe()
+                    }
+                    Entry::Occupied(_) => return None,
+                }
+            };
+            // A worker releases its claim by dropping the channel. Wait for
+            // that release, then scan our own source instead of reusing its digest.
+            let _ = tokio::time::timeout_at(deadline, released.changed())
+                .await
+                .ok()?;
+        }
+    }
+}
+
+impl Drop for ActiveRecipeScan {
+    fn drop(&mut self) {
+        if let Ok(mut active) = ACTIVE_RECIPE_SCANS.lock() {
+            active.remove(&self.0);
+        }
+    }
+}
+
+struct RecipeScanJob(tokio::task::JoinHandle<AgentResult<ContentDigest>>);
+
+impl Drop for RecipeScanJob {
+    fn drop(&mut self) {
+        // A queued job can be cancelled. A running job owns its scope
+        // permit until completion, even if this caller has timed out.
+        self.0.abort();
+    }
+}
+
 pub(crate) async fn scan_recipe_sources(
     source_root: Option<&std::path::Path>,
     scopes: std::collections::HashSet<agent_contracts::VerificationSourceScope>,
     deadline: Instant,
+    wait: RecipeScanWait,
 ) -> Vec<(
     agent_contracts::VerificationSourceScope,
     Option<ContentDigest>,
 )> {
-    let mut results = Vec::with_capacity(scopes.len());
-    for scope in scopes {
-        let digest = if let Some(root) = source_root.filter(|_| Instant::now() < deadline) {
-            let root = root.to_owned();
-            tokio::time::timeout_at(
-                deadline,
-                tokio::task::spawn_blocking(move || {
-                    agent_workspace::Workspace::verification_source_digest(&root, scope)
-                }),
-            )
-            .await
-            .ok()
-            .and_then(Result::ok)
-            .and_then(Result::ok)
-        } else {
-            None
-        };
-        results.push((scope, digest));
-    }
-    results
+    scan_recipe_sources_with(
+        source_root,
+        scopes,
+        deadline,
+        wait,
+        agent_workspace::Workspace::verification_source_digest,
+    )
+    .await
+}
+
+async fn scan_recipe_sources_with(
+    source_root: Option<&std::path::Path>,
+    scopes: std::collections::HashSet<agent_contracts::VerificationSourceScope>,
+    deadline: Instant,
+    wait: RecipeScanWait,
+    read: impl Fn(
+        &std::path::Path,
+        agent_contracts::VerificationSourceScope,
+    ) -> AgentResult<ContentDigest>
+    + Clone
+    + Send
+    + 'static,
+) -> Vec<(
+    agent_contracts::VerificationSourceScope,
+    Option<ContentDigest>,
+)> {
+    futures_util::future::join_all(scopes.into_iter().map(|scope| {
+        let read = read.clone();
+        async move {
+            let Some(root) = source_root.filter(|_| Instant::now() < deadline) else {
+                return (scope, None);
+            };
+            // A running filesystem scan may outlive the async deadline.
+            // Keep its claim with the worker through filesystem completion.
+            let Some(flight) =
+                ActiveRecipeScan::acquire((root.to_owned(), scope), deadline, wait).await
+            else {
+                return (scope, None);
+            };
+            let mut job = RecipeScanJob(tokio::task::spawn_blocking(move || {
+                let active = flight;
+                read(&active.0.0, scope)
+            }));
+            let digest = tokio::time::timeout_at(deadline, &mut job.0)
+                .await
+                .ok()
+                .and_then(Result::ok)
+                .and_then(Result::ok);
+            (scope, digest)
+        }
+    }))
+    .await
 }
 
 fn carried_read_candidates(execution: &ExecutionState, relevant: &[String]) -> Vec<usize> {
@@ -592,8 +686,12 @@ impl RuntimeActor {
                     })
                 }
             };
-            let sources =
-                scan_recipe_sources(services.verification_source_root(), scopes, deadline);
+            let sources = scan_recipe_sources(
+                services.verification_source_root(),
+                scopes,
+                deadline,
+                RecipeScanWait::ReturnPending,
+            );
             let (resources, recipe_sources) = tokio::join!(resources, sources);
             *task_result.lock().await = Some(RevalidatedRound {
                 resources,

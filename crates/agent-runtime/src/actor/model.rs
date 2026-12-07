@@ -738,7 +738,7 @@ impl VerifiedCloseoutReceipt {
         });
         let next = if self.supports_direct_delivery() {
             format!(
-                "Report the observed values and units if this covers the request. For a remaining gap, use a permitted check. With task.manage, use an execution_disposition object with kind ready_for_review and current-turn evidence_call_ids {ids}.",
+                "Report the observed values and units and any gaps. In task.manage use an execution_disposition object (kind ready_for_review, evidence_call_ids {ids}).",
             )
         } else {
             "Test coverage is partial or unconfirmed. Use the reported counts for the observed result and check any uncovered requirement before claiming complete verification.".to_owned()
@@ -1086,7 +1086,12 @@ impl RuntimeActor {
                 turn.turn_id,
                 turn.model_round,
                 turn.turn_frame.user_message.clone(),
-                turn.turn_frame.clone(),
+                {
+                    let mut frame = turn.turn_frame.clone();
+                    turn.reply_evidence
+                        .label_unconfirmed_file_reads(&mut frame, &turn.execution);
+                    frame
+                },
             )
         };
 
@@ -1979,7 +1984,7 @@ impl RuntimeActor {
             turn_id,
             model_round,
             turn_frame,
-            retained_turn_exchanges,
+            mut retained_turn_exchanges,
             budget_repack_passes,
             run_input_pack_target,
             runtime_focus,
@@ -2072,12 +2077,59 @@ impl RuntimeActor {
                 settlement_projection_diagnostics,
             ),
         );
+        // Use spare capacity only after the Context preview. Keeping a
+        // small earlier exchange can preserve the wire prefix for the next
+        // few requests. The selected Context bodies, all recent exchanges,
+        // and the final admission checks still apply.
+        if budget_repack_passes == 0
+            && materialized.required_misses.is_empty()
+            && verified_closeout.is_none()
+            && let Some(extended_keep) = crate::budget::extend_protocol_segment(
+                &turn_frame,
+                retained_turn_exchanges,
+                self.services.prompt_layout(),
+            )
+        {
+            let extended = self.reassemble_final_pack_inputs(
+                runtime_focus.as_ref(),
+                task_view.as_ref(),
+                progress_view.as_ref(),
+                packing_progress_view.as_ref(),
+                &materialized,
+                &turn_frame,
+                extended_keep,
+                surface_plan.specs().to_vec(),
+                include_read_feedback,
+                true,
+                external_refs_kept,
+                restored_body_limit,
+                settlement_packing_requires_counterfactual(
+                    settlement_candidate,
+                    project_settlement,
+                    settlement_projection_diagnostics,
+                ),
+            );
+            // Bound additional input even when the provider window is large.
+            let old_total = final_inputs.actual.total.max(final_inputs.packed_total());
+            let extended_total = extended.actual.total.max(extended.packed_total());
+            if extended_total <= max_input_budget.min(old_total.saturating_add(384)) {
+                retained_turn_exchanges = extended_keep;
+                final_inputs = extended;
+            }
+        }
         // COST-3 (D04): the tracked totals are derived ONCE per assembly and
         // tracked inside `final_inputs` — the loop below never re-serializes
         // the message list outside the recompute step, and `approx_tokens`
         // remains the engine's own heuristic while the final refusal keeps
         // its conservative margin.
         let mut packed_now = final_inputs.packed_total();
+        let evidence_review = self.current_evidence_review_report();
+        let complete_limits = evidence_review
+            .as_ref()
+            .and_then(|review| review.complete_limits_note());
+        let limits_tokens = complete_limits.as_ref().map_or(0, |note| {
+            crate::budget::model_message_tokens(std::slice::from_ref(note))
+        });
         // Reserve the compact verified note only when it can support direct
         // delivery. Required evidence still has the full provider budget.
         let compact_closeout = verified_closeout
@@ -2100,6 +2152,7 @@ impl RuntimeActor {
         } else {
             max_input_budget
         }
+        .saturating_sub(limits_tokens)
         .min(run_input_pack_target.unwrap_or(usize::MAX));
         let repacking_for_wire = run_input_pack_target.is_some();
         // Keep the interval obligations even after their duplicate descriptors
@@ -2430,7 +2483,11 @@ impl RuntimeActor {
             return;
         }
         let late_state_start = final_inputs.actual.input.current_state_frame.len();
-        let evidence_review = self.current_evidence_review_report();
+        let review_receipt = evidence_review
+            .as_ref()
+            .and_then(|review| review.current_receipt())
+            .map(str::to_owned);
+        let mut closeout_reference = None;
         if evidence_review
             .as_ref()
             .is_none_or(|review| review.source_current())
@@ -2445,10 +2502,14 @@ impl RuntimeActor {
             let included = final_inputs.append_message_if_fits(&note, max_input_budget, |input| {
                 &mut input.current_state_frame
             });
-            if !included && let Some(compact) = &compact_closeout {
-                final_inputs.append_message_if_fits(compact, max_input_budget, |input| {
-                    &mut input.current_state_frame
-                });
+            if included
+                || compact_closeout.as_ref().is_some_and(|compact| {
+                    final_inputs.append_message_if_fits(compact, max_input_budget, |input| {
+                        &mut input.current_state_frame
+                    })
+                })
+            {
+                closeout_reference = Some(receipt.reference);
             }
         }
         // Packing may have removed a large optional body after temporarily
@@ -2474,15 +2535,34 @@ impl RuntimeActor {
         }
         // Reserve the parent's packed evidence before optional review and
         // discovery. A trusted wire quote also covers escaping and overhead.
-        let extra_note_limit = max_input_budget.min(run_input_pack_target.unwrap_or(usize::MAX));
+        // The local repack target only sizes optional context. Price the
+        // handoff against the provider window and the actual remaining wire budget.
+        let extra_note_limit = max_input_budget;
+        let compact_review_parent = self.uses_compact_review_parent()
+            && reserve_current_receipt
+            && review_receipt.is_some()
+            && self.report_only_directive().is_some()
+            && !self.unresolved_procedural_verification();
+        if compact_review_parent {
+            for view in final_inputs.views_mut() {
+                if super::evidence_review::compact_review_parent_schema(&mut view.input) {
+                    view.total = assembled_input_total(&view.input);
+                }
+            }
+        }
         let mut wire = Box::pin(self.closeout_wire_room(&final_inputs.actual.input)).await;
         // Quote the already packed parent and its minimum advisory before
         // spending a decision on the child. Materialization stays a preview
         // until an actual parent request consumes it.
         if materialized.required_misses.is_empty()
-            && let Some(review) =
-                Box::pin(self.prepare_evidence_review(&final_inputs.actual.input, extra_note_limit))
-                    .await
+            && let Some(review) = Box::pin(self.prepare_evidence_review(
+                &final_inputs.actual.input,
+                extra_note_limit,
+                reserve_current_receipt
+                    && self.report_only_directive().is_some()
+                    && !self.unresolved_procedural_verification(),
+            ))
+            .await
         {
             if !self.yield_to_steering(0, op_tx).await {
                 self.dispatch_evidence_review(review, op_tx).await;
@@ -2490,12 +2570,23 @@ impl RuntimeActor {
             return;
         }
         let has_review = evidence_review.is_some();
-        let report = evidence_review.and_then(|review| {
-            review.fit(|note| {
-                final_inputs.price_state_note(note, extra_note_limit, wire.as_ref(), |input| {
-                    self.closeout_body_bytes(input)
-                })
+        let review_source_current = evidence_review
+            .as_ref()
+            .is_some_and(|review| review.source_current());
+        let mut price_review = |note| {
+            final_inputs.price_state_note(note, extra_note_limit, wire.as_ref(), |input| {
+                self.closeout_body_bytes(input)
             })
+        };
+        let complete_report = evidence_review
+            .as_ref()
+            .and_then(|review| review.fit_preserving_limits(&mut price_review));
+        let limits_need_room = complete_report.is_none() && complete_limits.is_some();
+        let retry_for_limits = limits_need_room && wire.is_some() && budget_repack_passes == 0;
+        let report = complete_report.or_else(|| {
+            (!retry_for_limits)
+                .then(|| evidence_review.as_ref()?.fit(price_review))
+                .flatten()
         });
         let review_included =
             final_inputs.append_priced_state_note(report, extra_note_limit, wire.as_mut());
@@ -2515,13 +2606,28 @@ impl RuntimeActor {
             let body_bytes = room.body_bytes;
             let reservation = body_bytes.saturating_add(room.overhead);
             let fits = room.admits(body_bytes);
-            if !fits && budget_repack_passes < MAX_BUDGET_REPACK_PASSES {
-                let target_bytes = room.available_body_bytes();
-                let next_keep = next_budget_repack_keep(
-                    &turn_frame,
-                    retained_turn_exchanges,
-                    budget_repack_passes,
-                );
+            if (!fits || retry_for_limits) && budget_repack_passes < MAX_BUDGET_REPACK_PASSES {
+                let limit_bytes = if retry_for_limits {
+                    let note = complete_limits.as_ref().expect("missing complete review");
+                    let mut measured = final_inputs.actual.input.clone();
+                    measured.current_state_frame.push(note.clone());
+                    self.closeout_body_bytes(&measured)
+                        .map_or(0, |total| total.saturating_sub(body_bytes))
+                } else {
+                    0
+                };
+                let target_bytes = room.available_body_bytes().saturating_sub(limit_bytes);
+                // First make space for the joint handoff with the same
+                // native file and verification exchanges still in the view.
+                let next_keep = (!retry_for_limits)
+                    .then(|| {
+                        next_budget_repack_keep(
+                            &turn_frame,
+                            retained_turn_exchanges,
+                            budget_repack_passes,
+                        )
+                    })
+                    .flatten();
                 let packed_tokens = final_inputs.actual.total;
                 let next_pass = budget_repack_passes + 1;
                 let target_tokens = if next_pass == MAX_BUDGET_REPACK_PASSES {
@@ -2769,6 +2875,11 @@ impl RuntimeActor {
                     .current_state_frame
                     .extend_from_slice(&input.current_state_frame[late_state_start..]);
                 baseline_counterfactual.context_frame.extend(restored_notes);
+                if compact_review_parent {
+                    super::evidence_review::compact_review_parent_schema(
+                        &mut baseline_counterfactual,
+                    );
+                }
                 (&baseline_counterfactual, &input)
             } else {
                 let Some(treatment_input) = packing_input.as_ref() else {
@@ -2851,6 +2962,11 @@ impl RuntimeActor {
             .then(|| self.current_suite_reply_basis())
             .flatten();
         let reply_files = self.current_reply_files(&materialized, &body_cache_stats);
+        let reply_receipts = self.current_reply_receipts(
+            &input,
+            closeout_reference.as_deref(),
+            review_receipt.as_deref().filter(|_| review_included),
+        );
         let tool_surface = surface_plan.into_snapshot(surface_revision);
         let operation_id = OperationId::new();
         if let Err(error) = self
@@ -2924,6 +3040,7 @@ impl RuntimeActor {
         turn.model_finalization = model_finalization;
         turn.suite_reply_basis = suite_reply_basis;
         turn.reply_evidence.set_files(reply_files);
+        turn.reply_evidence.set_receipts(reply_receipts);
         turn.op = Some(InFlightOp {
             operation_id,
             turn_id,
@@ -3028,7 +3145,10 @@ impl RuntimeActor {
         request_metadata["turn_id"] = serde_json::json!(turn_id);
         request_metadata["operation_id"] = serde_json::json!(operation_id);
         request_metadata["generation"] = serde_json::json!(generation);
-        if review_included && let Some(child) = self.mark_packed_evidence_review(operation_id) {
+        if review_included
+            && review_source_current
+            && let Some(child) = self.mark_packed_evidence_review(operation_id)
+        {
             request_metadata["evidence_review_operation_id"] = serde_json::json!(child);
             tracing::debug!(%operation_id, %child, "packed evidence review for parent request");
         }
@@ -3368,6 +3488,9 @@ impl RuntimeActor {
             .as_ref()
             .and_then(|turn| turn.reply_evidence.recovery_note())
         {
+            input.current_state_frame.push(note);
+        }
+        if let Some(note) = self.historical_evidence_review_note(&turn_frame.user_message) {
             input.current_state_frame.push(note);
         }
         (input, stats)
@@ -3712,7 +3835,7 @@ impl RuntimeActor {
             });
         low.then(|| {
             format!(
-                "RUN BUDGET CLOSEOUT remaining_requests={remaining} remaining_input_tokens={} remaining_output_tokens={}. If the current verification covers the requested deliverable, use its receipt and deliver the final answer now. Reopen a needed result by reference. Spend a new check only on a concrete evidence gap or changed input. Report any unmet requirements accurately. Existing permissions and hard budget limits still apply.",
+                "RUN BUDGET CLOSEOUT remaining_requests={remaining} remaining_input_tokens={} remaining_output_tokens={}. Deliver with the current receipt when it covers the request. Check only concrete gaps or changed inputs. Report remaining gaps.",
                 snapshot.input_remaining().map_or_else(|| "unreported".into(), |value| value.to_string()),
                 snapshot.output_remaining().map_or_else(|| "unreported".into(), |value| value.to_string()),
             )

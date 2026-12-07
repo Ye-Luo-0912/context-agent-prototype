@@ -338,8 +338,10 @@ pub async fn scenario_protocol_body() -> anyhow::Result<ConvergenceBenchReport> 
         "fs.read",
         serde_json::json!({ "path": "src/main.rs" }),
     )];
-    // 填充交换把第一次读取挤出保留尾（TURN_FRAME_KEEP_EXCHANGES=6）。
-    for index in 1..8 {
+    // Cross the rolling window even when spare capacity retains a full
+    // four-exchange segment. The first body must leave the protocol tail.
+    const SCRIPT_READS: usize = 12;
+    for index in 1..SCRIPT_READS {
         script.push(tool_call(
             &format!("c{index}"),
             "fs.read",
@@ -353,8 +355,7 @@ pub async fn scenario_protocol_body() -> anyhow::Result<ConvergenceBenchReport> 
     let dir = seed_workspace(&[("src/main.rs", body), ("src/filler.md", "filler\n")]).await?;
     let events = run_session(dir.path(), probe.clone(), &["inspect main"]).await?;
     let rereads = count_started(&events, "fs.read");
-    // 脚本共 8 次读取：首次 + 7 个填充交换把首次挤出保留尾。
-    let passed = probe.restored_seen() && rereads == 8;
+    let passed = probe.restored_seen() && rereads == SCRIPT_READS;
     Ok(ConvergenceBenchReport::new(
         "protocol_body",
         passed,

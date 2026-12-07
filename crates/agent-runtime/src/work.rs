@@ -615,6 +615,7 @@ pub(crate) async fn task_verification_view(
         services.verification_source_root(),
         scopes,
         tokio::time::Instant::now() + crate::actor::REVALIDATION_TIMEOUT,
+        crate::actor::RecipeScanWait::ReturnPending,
     )
     .await;
     for &(scope, digest) in &digests {

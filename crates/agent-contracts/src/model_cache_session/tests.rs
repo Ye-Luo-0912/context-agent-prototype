@@ -90,21 +90,49 @@ fn tb154_unknown_started_attempt_keeps_its_reservation_not_unused_retry_slots() 
 }
 
 #[test]
-fn old_explicit_endpoint_is_kept_while_new_stable_prefix_grows() {
+fn moving_frontier_reuses_confirmed_endpoint_until_growth_settles() {
     let session = PromptCacheSession::default();
     let first = prepared(&session, 0, 1);
     assert!(first.begin_attempt());
     first.observe_attempt(Some(&usage(0, 1000)));
     first.finish(true, 0);
-    let next = prepared(&session, 1, 1);
+    for round in 1..=4 {
+        let next = prepared(&session, round, 1);
+        assert_eq!(
+            next.decision
+                .endpoints
+                .iter()
+                .map(|p| p.end)
+                .collect::<Vec<_>>(),
+            [2]
+        );
+        assert!(next.begin_attempt());
+        next.observe_attempt(Some(&usage(1000, 0)));
+        next.finish(true, round as u64);
+    }
+    let settled = prepared(&session, 4, 1);
+    assert_eq!(
+        settled
+            .decision
+            .endpoints
+            .iter()
+            .map(|p| p.end)
+            .collect::<Vec<_>>(),
+        [6]
+    );
+    assert!(settled.begin_attempt());
+    settled.observe_attempt(Some(&usage(1000, 100)));
+    settled.finish(true, 5);
+    let next = prepared(&session, 4, 1);
     assert_eq!(
         next.decision
             .endpoints
             .iter()
             .map(|p| p.end)
             .collect::<Vec<_>>(),
-        [1, 2, 3]
+        [2]
     );
+    assert!(!session.ledger().suspended);
 }
 
 #[test]
@@ -114,6 +142,32 @@ fn returned_profile_can_offer_its_exact_prefix_until_expiry() {
     assert!(first.begin_attempt());
     first.observe_attempt(Some(&usage(0, 1000)));
     first.finish(true, 10);
+    let mut narrow_view = view(0);
+    narrow_view.stable_end = 1;
+    let request = ModelRequest {
+        cache_session: Some(session.clone()),
+        cache_attempt_limit: 1,
+        ..Default::default()
+    };
+    let short = PreparedPromptCache::new(
+        json!({}),
+        &request,
+        narrow_view.profile,
+        policy(),
+        session.plan(&narrow_view, &policy(), 1, 10),
+    );
+    assert_eq!(
+        short
+            .decision
+            .endpoints
+            .iter()
+            .map(|p| p.end)
+            .collect::<Vec<_>>(),
+        [1]
+    );
+    assert!(short.begin_attempt_at(10));
+    short.observe_attempt(Some(&usage(0, 100)));
+    short.finish(true, 10);
 
     let select = |view: &CachePreparedView, now| {
         let request = ModelRequest {
@@ -153,7 +207,7 @@ fn unforwarded_different_profile_cannot_erase_settled_prefix_survival() {
     for now in 0..6 {
         let first = prepared(&session, usize::from(now > 0), 1);
         assert!(first.begin_attempt());
-        let read = if now < 2 { 0 } else { 1500 };
+        let read = if now == 0 || now == 2 { 0 } else { 1500 };
         first.observe_attempt(Some(&usage(read, 100)));
         first.finish(true, now);
     }
@@ -174,11 +228,24 @@ fn unforwarded_different_profile_cannot_erase_settled_prefix_survival() {
         session.plan(&discarded, &policy(), 1, 7),
     ));
 
-    let extended = session.plan(&view(2), &policy(), 1, 8);
+    let extended = prepared(&session, 2, 1);
     assert_eq!(
-        extended.endpoints.iter().map(|p| p.end).collect::<Vec<_>>(),
-        [1, 3, 4],
-        "six settled samples justify continued prefix growth"
+        extended
+            .decision
+            .endpoints
+            .iter()
+            .map(|p| p.end)
+            .collect::<Vec<_>>(),
+        [3]
+    );
+    assert!(extended.begin_attempt_at(8));
+    extended.observe_attempt(Some(&usage(1500, 0)));
+    extended.finish(true, 8);
+    let grown = session.plan(&view(2), &policy(), 1, 9);
+    assert_eq!(
+        grown.endpoints.iter().map(|p| p.end).collect::<Vec<_>>(),
+        [4],
+        "settled matching requests still justify a single growth probe"
     );
 }
 
@@ -209,6 +276,12 @@ fn read_only_feedback_leaves_anchor_coverage_and_expiry_unchanged() {
     first.observe_attempt(Some(&usage(0, 500)));
     first.finish(true, 10);
 
+    let reused = prepared(&session, 1, 1);
+    assert_eq!(reused.decision.endpoints[0].end, 2);
+    assert!(reused.begin_attempt_at(11));
+    reused.observe_attempt(Some(&usage(1000, 0)));
+    reused.finish(true, 12);
+
     let extended = view(1);
     let request = ModelRequest {
         cache_session: Some(session.clone()),
@@ -227,7 +300,7 @@ fn read_only_feedback_leaves_anchor_coverage_and_expiry_unchanged() {
             .iter()
             .map(|p| p.end)
             .collect::<Vec<_>>(),
-        [1, 2, 3]
+        [3]
     );
     assert!(next.begin_attempt());
     next.observe_attempt(Some(&usage(1500, 0)));
@@ -241,7 +314,7 @@ fn read_only_feedback_leaves_anchor_coverage_and_expiry_unchanged() {
         .iter()
         .map(|anchor| (anchor.prefix.end, anchor.expires_ms))
         .collect();
-    assert_eq!(anchors, [(1, 1_800_010), (2, 1_800_010)]);
+    assert_eq!(anchors, [(2, 1_800_010)]);
 
     let mut no_new_writes = extended;
     no_new_writes.growth_allowed = false;
@@ -261,6 +334,11 @@ fn mixed_aggregate_write_keeps_old_expiry_and_settles_its_cost() {
     first.observe_attempt(Some(&usage(0, 500)));
     first.finish(true, 10);
 
+    let reused = prepared(&session, 1, 1);
+    assert_eq!(reused.decision.endpoints[0].end, 2);
+    assert!(reused.begin_attempt_at(1_600_000));
+    reused.observe_attempt(Some(&usage(1000, 0)));
+    reused.finish(true, 1_600_000);
     let extended = prepared(&session, 1, 1);
     assert_eq!(
         extended
@@ -269,7 +347,7 @@ fn mixed_aggregate_write_keeps_old_expiry_and_settles_its_cost() {
             .iter()
             .map(|p| p.end)
             .collect::<Vec<_>>(),
-        [1, 2, 3]
+        [3]
     );
     assert!(extended.begin_attempt_at(1_700_000));
     extended.observe_attempt(Some(&usage(1000, 100)));
@@ -282,7 +360,7 @@ fn mixed_aggregate_write_keeps_old_expiry_and_settles_its_cost() {
         .iter()
         .map(|a| (a.prefix.end, a.expires_ms))
         .collect();
-    assert_eq!(anchors, [(1, 1_800_010), (2, 1_800_010)]);
+    assert_eq!(anchors, [(2, 1_800_010)]);
     assert_eq!(
         session.ledger().premium_committed_or_reserved,
         600 * 250_000
@@ -292,6 +370,100 @@ fn mixed_aggregate_write_keeps_old_expiry_and_settles_its_cost() {
     read_only.growth_allowed = false;
     let after_expiry = session.plan(&read_only, &policy(), 1, 1_800_011);
     assert!(after_expiry.endpoints.is_empty());
+}
+
+#[test]
+fn write_only_feedback_without_an_endpoint_preserves_known_expiries() {
+    let session = PromptCacheSession::default();
+    for expected in [2, 1] {
+        let mut current = view(0);
+        current.stable_end = expected;
+        let request = ModelRequest {
+            cache_session: Some(session.clone()),
+            cache_attempt_limit: 1,
+            ..Default::default()
+        };
+        let write = PreparedPromptCache::new(
+            json!({}),
+            &request,
+            current.profile,
+            policy(),
+            session.plan(&current, &policy(), 1, 10),
+        );
+        assert_eq!(
+            write
+                .decision
+                .endpoints
+                .iter()
+                .map(|p| p.end)
+                .collect::<Vec<_>>(),
+            [expected]
+        );
+        assert!(write.begin_attempt_at(10));
+        write.observe_attempt(Some(&usage(0, 100)));
+        write.finish(true, 10);
+    }
+    let client = ModelRequest {
+        cache_session: Some(session.clone()),
+        cache_attempt_limit: 1,
+        ..Default::default()
+    };
+    let policy = policy();
+    let mut known = view(0);
+    known.growth_allowed = false;
+    let mut one = known.clone();
+    one.stable_end = 1;
+    let read = PreparedPromptCache::new(
+        json!({}),
+        &client,
+        one.profile,
+        policy.clone(),
+        session.plan(&one, &policy, 1, 20),
+    );
+    assert!(read.begin_attempt_at(20));
+    read.observe_attempt(Some(&usage(150, 0)));
+    read.finish(true, 20);
+
+    let written = PreparedPromptCache::new(
+        json!({}),
+        &client,
+        known.profile,
+        policy.clone(),
+        session.plan(&known, &policy, 1, 1_700_000),
+    );
+    assert_eq!(
+        written
+            .decision
+            .endpoints
+            .iter()
+            .map(|p| p.end)
+            .collect::<Vec<_>>(),
+        [1, 2]
+    );
+    assert!(written.begin_attempt_at(1_700_000));
+    written.observe_attempt(Some(&usage(0, 1)));
+    written.finish(true, 1_700_000);
+    let mut expiries: Vec<_> = session
+        .0
+        .lock()
+        .unwrap()
+        .anchors
+        .iter()
+        .map(|a| (a.prefix.end, a.expires_ms))
+        .collect();
+    expiries.sort_unstable();
+    assert_eq!(expiries, [(1, 1_800_010), (2, 1_800_010)]);
+    assert_eq!(
+        session.ledger().premium_committed_or_reserved,
+        201 * 250_000
+    );
+    assert!(!session.ledger().suspended);
+    assert!(
+        session
+            .plan(&known, &policy, 1, 1_800_011)
+            .endpoints
+            .is_empty()
+    );
 }
 
 #[test]
@@ -373,8 +545,8 @@ fn a_confirmed_later_retry_write_uses_its_own_dispatch_time() {
     call.observe_attempt(Some(&usage(0, 100)));
     call.finish(true, 1_800_001);
     let state = session.0.lock().unwrap();
-    assert_eq!(state.anchors.len(), 2);
-    assert!(state.anchors.iter().all(|a| a.expires_ms == 3_590_000));
+    assert_eq!(state.anchors.len(), 1);
+    assert_eq!(state.anchors[0].expires_ms, 3_590_000);
     assert_eq!(state.ledger.premium_committed_or_reserved, 600 * 250_000);
 }
 

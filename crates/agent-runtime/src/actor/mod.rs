@@ -72,7 +72,7 @@ mod restore;
 #[cfg(test)]
 mod restore_tests;
 mod revalidation;
-pub(crate) use revalidation::{REVALIDATION_TIMEOUT, scan_recipe_sources};
+pub(crate) use revalidation::{REVALIDATION_TIMEOUT, RecipeScanWait, scan_recipe_sources};
 mod safepoint;
 mod steering;
 mod task_notes;
