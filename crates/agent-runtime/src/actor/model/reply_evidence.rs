@@ -373,6 +373,35 @@ fn has_current_qualifier(clause: &str) -> bool {
         .any(|cue| clause.contains(cue))
 }
 
+/// A request about what a named invocation did can report that historical
+/// observation even after an external edit. Current claims in any clause
+/// still require a current basis. The broader reporting syntax does not
+/// select the fast suite-only tool surface.
+fn observed_run_recipe<'a>(
+    directive: &str,
+    probes: &'a [agent_contracts::VerificationProbe],
+) -> Option<&'a str> {
+    if has_current_qualifier(&directive.to_ascii_lowercase()) {
+        return None;
+    }
+    if let Some(recipe) = requested_report_recipe(directive, probes) {
+        return Some(recipe);
+    }
+    let request = directive
+        .trim()
+        .trim_end_matches(['.', '。', '!', '！', '?', '？']);
+    let report = request.rsplit(". ").next().unwrap_or(request);
+    let (action, object) = report.split_once(" and report ")?;
+    if !matches!(
+        object,
+        "its results" | "what it checked" | "what it executed"
+    ) {
+        return None;
+    }
+    let action = action.strip_suffix(" once").unwrap_or(action);
+    requested_report_recipe(&format!("{action} and report the results"), probes)
+}
+
 /// Recognize a file-valued current clause even when its reference is a
 /// paraphrase. A known path in the same clause already names the dependency.
 fn asks_for_unnamed_current_source(directive: &str, paths: &BTreeSet<&str>) -> bool {
@@ -413,16 +442,7 @@ impl RuntimeActor {
         // observed. Keep its existing suite/structured closeout checks;
         // an ordinary historical report is still meaningful after an edit.
         let report_run = self.report_only_directive().and_then(|directive| {
-            let probes = self.services.verification_recipe_probes()?;
-            requested_report_recipe(directive, probes).or_else(|| {
-                let request = directive
-                    .trim()
-                    .trim_end_matches(['.', '。', '!', '！', '?', '？']);
-                // A possessive points to the observed invocation. It does
-                // not opt that ordinary request into the fast suite surface.
-                let action = request.strip_suffix(" and report its results")?;
-                requested_report_recipe(&format!("{action} and report the results"), probes)
-            })
+            observed_run_recipe(directive, self.services.verification_recipe_probes()?)
         });
         turn.execution
             .verifications
@@ -623,7 +643,29 @@ impl RuntimeActor {
 
 #[cfg(test)]
 mod tests {
-    use super::{asks_for_unnamed_current_source, current_file_mentions};
+    use super::{asks_for_unnamed_current_source, current_file_mentions, observed_run_recipe};
+
+    #[test]
+    fn observing_a_named_run_does_not_remove_an_explicit_current_requirement() {
+        let probes = [agent_contracts::VerificationProbe {
+            recipe_id: "python.unittest".into(),
+            recipe_revision: "v2".into(),
+            definition_digest: String::new(),
+        }];
+        assert_eq!(
+            observed_run_recipe(
+                "CASE. Run python.unittest once and report what it checked.",
+                &probes
+            ),
+            Some("python.unittest"),
+        );
+        for directive in [
+            "Report CURRENT behavior. Run python.unittest once and report what it checked.",
+            "Read rationale.txt, run python.unittest, and report what the test and that file establish.",
+        ] {
+            assert_eq!(observed_run_recipe(directive, &probes), None);
+        }
+    }
 
     fn asks_for_current_file(directive: &str, path: &str) -> bool {
         current_file_mentions(directive, [path]).contains(path)
