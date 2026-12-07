@@ -243,6 +243,46 @@ async def resume_checks(binary, out):
         print(case[0], row, flush=True)
     return rows
 
+async def reopened_search(binary, root, no_hit):
+    project = root / "project"
+    project.mkdir(parents=True)
+    target = project / "settings.txt"
+    target.write_text("other=1\n" if no_hit else "route=PRIOR-586\n", encoding="utf8")
+    args = {"path": "settings.txt", "pattern": "^route="}
+    marker = "no matches" if no_hit else "PRIOR-586"
+    answer = "There is no current route." if no_hit else "The current route is PRIOR-586."
+    plans = {"warm": ([("search_grep", args)], "The search ran."), "cold": ([], answer)}
+    changed = False
+
+    def observe(mode, _index, request):
+        nonlocal changed
+        if mode == "cold" and not changed:
+            recalled = [m["content"] for m in request["messages"] if m["role"] == "user" and marker in m["content"]]
+            assert recalled, "the final question must receive a real earlier search observation"
+            target.write_text("route=LATEST-922\n", encoding="utf8")
+            changed = True
+
+    with local_model(plans, inspect_request=observe) as (server, url):
+        profile = native_profile(root, project, url, "local", extra_tools=("search.grep",))
+        write_json(profile, dict(json.loads(profile.read_bytes()), context="append", final_reviews=1, max_decisions=8))
+        for phase in ("first", "second"):
+            (root / phase).mkdir()
+        server.update(mode="warm")
+        first = await native_turn(binary, root / "first", project, profile, "loopback", "search",
+                                 "Search settings.txt for a route and report that the search ran.",
+                                 lambda tool, a: tool == "search.grep" and a == args)
+        server.update(mode="cold", round=0)
+        second = await native_turn(binary, root / "second", project, profile, "loopback", "search",
+                                  "Using the previous search, what is the current route in settings.txt?",
+                                  lambda *_: False, expected_task=first["task_id"])
+        result = await inspect(binary, project, profile, "--session=search", "--review", "--jsonl")
+    assert changed and second["ready"]["resumed_from_checkpoint"]
+    assert result["delivery"] == "not_delivered" and not (result.get("answer") or {}).get("addresses_current_instruction"), result
+    assert any("Earlier search no longer confirms" in line or "Current search results are unconfirmed" in line
+               for line in (root / "second/native.jsonl").read_text(encoding="utf8").splitlines())
+    return {"phase": "restored", "no_hit": no_hit, "delivery": result["delivery"]}
+
+
 async def scope_controls(binary, root):
     root.mkdir(parents=True)
     # A navigation read does not turn an unrelated edit into a failure of
@@ -315,6 +355,10 @@ async def scope_controls(binary, root):
                 assert "PLUM-994" in response and len(outputs) == 2, row
         results[label] = row
         print("scope", label, row, flush=True)
+    for no_hit in (False, True):
+        name = "reopened-zero-hit" if no_hit else "reopened-hit"
+        results[name] = await reopened_search(binary, root / name, no_hit)
+        print("scope", name, results[name], flush=True)
     return results
 
 

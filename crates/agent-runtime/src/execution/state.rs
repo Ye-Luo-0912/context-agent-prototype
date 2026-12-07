@@ -220,6 +220,16 @@ pub struct HistoricalEvidenceReview {
     pub(crate) partial: bool,
 }
 
+/// Native search version stamp indexed by the observed model-facing body.
+#[doc(hidden)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct RetainedSearch {
+    pub(crate) body_digest: ContentDigest,
+    pub(crate) observation: agent_contracts::SearchObservation,
+}
+
+pub(crate) const MAX_RETAINED_SEARCHES: usize = 4;
+
 /// Bounded operational cache bound to `task_id + anchor_revision +
 /// workspace_revision`. Serialized as `resume` on `TaskRecord`.
 #[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
@@ -239,6 +249,10 @@ pub struct ExecutionState {
     /// materializes a body after checking the current file revision.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub carried_reads: Vec<super::body_cache::CarriedReadBody>,
+    /// Bounded scope stamps for tool observations that Context can recall.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[doc(hidden)]
+    pub retained_searches: Vec<RetainedSearch>,
     /// Observation only: live autonomous admission requires the owning
     /// Actor's monotonic budget record and explicit host opt-in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -4139,6 +4153,14 @@ pub(crate) fn validate_execution_state(state: &ExecutionState) -> Result<(), Str
         })
     }) {
         return Err("invalid next action verification identity".into());
+    }
+    if state.retained_searches.len() > MAX_RETAINED_SEARCHES
+        || state
+            .retained_searches
+            .iter()
+            .any(|row| !row.observation.is_bounded())
+    {
+        return Err("invalid retained search evidence".into());
     }
     if state.carried_reads.len() > super::body_cache::MAX_CARRIED_READS
         || state.carried_reads.iter().any(|read| !read.validate())

@@ -229,6 +229,25 @@ impl ExecutionState {
         // progress probe: capture the before-state so one
         // deterministic classification can answer "did this round move
         // the world or our knowledge of it?"
+        if output.ok
+            && output.tool_name == "search.grep"
+            && let Some(facts) = output.native_execution_facts()
+            && let Some(observation) = facts.search_observation()
+            && (!observation.files.is_empty() || !observation.directories.is_empty())
+        {
+            let body_digest =
+                agent_contracts::ContentDigest::sha256_bytes(output.model_content.as_bytes());
+            let history = &mut self.retained_searches;
+            history.retain(|row| row.observation.query != observation.query);
+            history.insert(
+                0,
+                super::state::RetainedSearch {
+                    body_digest,
+                    observation: observation.clone(),
+                },
+            );
+            history.truncate(super::state::MAX_RETAINED_SEARCHES);
+        }
         let before_failures = self.unresolved_failed_command_count();
         let before_verifications = self.verifications.len();
         let before_last_evidence = self

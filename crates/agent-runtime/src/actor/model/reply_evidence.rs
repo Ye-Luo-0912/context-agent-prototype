@@ -859,19 +859,43 @@ impl RuntimeActor {
         // It does not force an extra read just to report that operation.
         let mut written = BTreeMap::new();
         for step in &turn.turn_frame.steps {
-            if let TurnFrameStep::ToolResult {
+            let TurnFrameStep::ToolResult {
                 output,
                 facts: Some(facts),
                 ..
             } = step
-                && output.ok
-                && let agent_contracts::MutationFootprint::Known(touches) =
-                    facts.mutation_footprint(true, output.may_mutate_workspace())
-            {
-                for touch in touches {
-                    if let Some(revision) = touch.revision {
-                        written.insert(touch.path, revision);
+            else {
+                continue;
+            };
+            if !output.ok {
+                continue;
+            }
+            let native = output.native_execution_facts();
+            let facts = native.as_ref().unwrap_or(facts);
+            if output.tool_name == "fs.read" {
+                if facts.resource_touches().is_empty() {
+                    if let Some(path) = output.file_path() {
+                        written.remove(path);
                     }
+                } else {
+                    for touch in facts.resource_touches() {
+                        written.remove(&touch.path);
+                    }
+                }
+                continue;
+            }
+            // Legacy dispatchers can forward a settled builtin result
+            // without a native facts envelope. Use the same fallback as
+            // ExecutionState when classifying that previous observation.
+            let footprint =
+                if facts.may_mutate_workspace().is_some() || !facts.resource_touches().is_empty() {
+                    facts.mutation_footprint(true, output.may_mutate_workspace())
+                } else {
+                    output.mutation_footprint()
+                };
+            if let agent_contracts::MutationFootprint::Known(touches) = footprint {
+                for touch in touches {
+                    written.insert(touch.path, touch.revision);
                 }
             }
         }
@@ -899,11 +923,10 @@ impl RuntimeActor {
             }
         }
         for (path, windows) in &mut sources.files {
+            if !needs_current_contents && let Some(replacement) = written.get(path) {
+                windows.retain(|window| replacement.is_some() && window.revision == *replacement);
+            }
             if let Some(fact) = turn.execution.fact_for(path) {
-                if !needs_current_contents && written.get(path) == Some(&fact.digest) {
-                    windows
-                        .retain(|window| window.revision.as_deref() == Some(fact.digest.as_str()));
-                }
                 // A newer on-wire observation supersedes old coverage only
                 // for the same range. An unrelated new read can't discharge it.
                 let fresh = windows
@@ -920,6 +943,38 @@ impl RuntimeActor {
 
         sources.files.retain(|_, windows| !windows.is_empty());
         if !history_only {
+            // A retrieved search can be used after a different process
+            // restores the task. Associate only complete, rendered bodies
+            // with the durable native observation.
+            for item in context.foreground.iter().chain(&context.items) {
+                if item.partial_body {
+                    continue;
+                }
+                let body = match item.source.as_deref() {
+                    Some("tool:search.grep") => item.content.as_str(),
+                    Some("tool search.grep") => item
+                        .content
+                        .strip_prefix("[search.grep] ")
+                        .unwrap_or(&item.content),
+                    _ => continue,
+                };
+                let digest = ContentDigest::sha256_bytes(body.as_bytes());
+                let artifact_suffix = body
+                    .rsplit_once("\nartifact: ")
+                    .filter(|(_, reference)| ArtifactLocator::parse(reference).is_ok())
+                    .map(|(content, _)| ContentDigest::sha256_bytes(content.as_bytes()));
+                for retained in &turn.execution.retained_searches {
+                    let row = &retained.observation;
+                    if (retained.body_digest == digest
+                        || artifact_suffix == Some(retained.body_digest))
+                        && (named.is_empty()
+                            || named.contains(row.scope.as_str())
+                            || row.files.keys().any(|path| named.contains(path.as_str())))
+                    {
+                        sources.searches.insert(row.query, row.clone());
+                    }
+                }
+            }
             // These are the tool results in the priced final request. A saved
             // page or a producer's display text cannot mint new scan evidence.
             for step in &input.turn_frame.steps {

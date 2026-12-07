@@ -4471,7 +4471,8 @@ impl RuntimeActor {
             && let Some(task) = self.state.tasks.get(task_id)
             && !self.state.recovery_required
             && task.resume.directive_revision == execution.directive_revision
-            && task.resume.carried_reads != execution.carried_reads
+            && (task.resume.carried_reads != execution.carried_reads
+                || task.resume.retained_searches != execution.retained_searches)
         {
             // The read artifacts were sealed from accepted outcomes and
             // ingested above. The cancelled call itself supplies no evidence.

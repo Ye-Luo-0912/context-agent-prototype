@@ -51,7 +51,7 @@ def configure(root, project, url, model, *, before=False, local_weights=False):
     profile = native_profile(root, project, url, model, state=root.parent / "state",
                              extra_tools=tools, system_policy=policy)
     data = json.loads(profile.read_bytes())
-    data.update(final_reviews=1, max_decisions=14, timeout_secs=360)
+    data.update(final_reviews=1, max_decisions=14, timeout_secs=600 if local_weights else 360)
     env = data["environment"]
     env.pop("OPENAI_CHAT_THINKING", None)
     env.update(OPENAI_CONTEXT_WINDOW="8192", OPENAI_MAX_OUTPUT_TOKENS="256",
@@ -66,7 +66,7 @@ def captured_state(body):
 
 
 @contextmanager
-def local_provider(endpoints, history, guide_prefix):
+def local_provider(endpoints, history, guided_requests):
     """Capture local provider requests. Optionally constrain the two seed calls."""
     addresses = {name: urlsplit(endpoint) for name, endpoint in endpoints.items()}
     for address in addresses.values():
@@ -80,7 +80,7 @@ def local_provider(endpoints, history, guide_prefix):
             assert 0 < size <= 384 * 1024 and len(history) < 18
             data = self.rfile.read(size)
             request = json.loads(data)
-            if guide_prefix and len(history) < 2:
+            if len(history) < guided_requests:
                 index = len(history)
                 name = "fs_read" if index == 0 else "fs_write"
                 path = SOURCE if index == 0 else OPTIONAL
@@ -120,11 +120,13 @@ def local_provider(endpoints, history, guide_prefix):
         thread.join()
 
 
-async def seed(binary, root, project, url, model, local_weights):
+async def seed(binary, root, project, url, model, local_weights, committed):
     profile = configure(root, project, url, model, before=True, local_weights=local_weights)
-    return await native_turn(binary, root, project, profile, "local-fixture", "handoff", START,
+    instruction = ("Read routing/active.txt and report the current rollout identifier in one line."
+                   if committed else START)
+    return await native_turn(binary, root, project, profile, "local-fixture", "handoff", instruction,
                              lambda t, a: t == "fs.read" and a.get("path") == SOURCE,
-                             cancel_before_write=True, timeout=320)
+                             cancel_before_write=not committed, timeout=320)
 
 
 async def resume(binary, root, project, task, url, model, change, local_weights):
@@ -138,7 +140,7 @@ async def resume(binary, root, project, task, url, model, change, local_weights)
 
 
 async def run_case(binary, root, changed, upstream=None, *, authorized=False, deterministic_switch=False,
-                   guide_prefix=False):
+                   guide_prefix=False, committed_prefix=False):
     old, new = ("ROLLOUT-N74Q", "ROLLOUT-K09X") if changed else ("ROLLOUT-V83R", None)
     project = root / "project"
     for p in [SOURCE, OPTIONAL]:
@@ -181,7 +183,8 @@ async def run_case(binary, root, changed, upstream=None, *, authorized=False, de
 
     if upstream:
         before_name, before_url, after_name, after_url = upstream
-        link = local_provider({before_name: before_url, after_name: after_url}, history, guide_prefix)
+        guided = (1 if committed_prefix else 2) if guide_prefix else 0
+        link = local_provider({before_name: before_url, after_name: after_url}, history, guided)
     else:
         before_name = "model-one"
         after_name = "model-two" if deterministic_switch else before_name
@@ -195,7 +198,7 @@ async def run_case(binary, root, changed, upstream=None, *, authorized=False, de
         else:
             server, url = route
             server.update(mode="warm", round=0)
-        first = await seed(binary, warm, project, url, before_name, bool(upstream))
+        first = await seed(binary, warm, project, url, before_name, bool(upstream), committed_prefix)
         warm_requests = len(history)
         events = [e["event"] for e in first["events"]]
         cancelled = [e for e in events if e["type"] == "turn_cancelled" and e["task_id"] == first["task_id"]]
@@ -209,8 +212,10 @@ async def run_case(binary, root, changed, upstream=None, *, authorized=False, de
                        read_window_checkpoint=any(
                            e["type"] == "task_resume_committed" and "read_windows_changed" in e["debt"] for e in events),
                        events=dict(Counter(e["type"] for e in events)))
-        if not (initial["cancelled"] and initial["reads"] == [SOURCE]):
-            return stopped("interruption_not_reached")
+        initial["prefix_committed"] = any(e["type"] == "turn_completed" for e in events)
+        reached = initial["prefix_committed"] if committed_prefix else initial["cancelled"]
+        if not (reached and initial["reads"] == [SOURCE]):
+            return stopped("interruption_not_reached" if not committed_prefix else "read_checkpoint_not_reached")
         if changed:
             (project / SOURCE).write_bytes(f"rollout_id={new}\n".encode())
         if not upstream:
@@ -316,7 +321,8 @@ async def main(args):
                 for label, binary in builds:
                     phase = f"{label}-{after[0]}-{'changed' if changed else 'unchanged'}"
                     row = await run_case(binary.resolve(strict=True), work / phase, changed, (*before, *after),
-                                         authorized=label == "candidate", guide_prefix=args.guide_prefix)
+                                         authorized=label == "candidate", guide_prefix=args.guide_prefix,
+                                         committed_prefix=args.committed_prefix)
                     rows.append(dict(case=phase, **row))
                     write_json(work / "summary.json", rows)
                     print(phase, row["status"], row.get("correct"), row.get("requests"), row.get("reads"), flush=True)
@@ -363,6 +369,8 @@ if __name__ == "__main__":
     parser.add_argument("--model", action="append", metavar="MODEL=http://127.0.0.1:PORT/v1")
     parser.add_argument("--scenario", choices=("changed", "unchanged"), help="Select one local-weights scenario.")
     parser.add_argument("--candidate-only", action="store_true", help="Run local weights only on the candidate.")
+    parser.add_argument("--committed-prefix", action="store_true",
+                        help="Use an earlier committed read-only turn for a local-weights takeover.")
     parser.add_argument("--guide-prefix", action="store_true",
                         help="Constrain the first two local requests to the fixture's known tool and path. "
                              "Leave all takeover requests unmodified.")
