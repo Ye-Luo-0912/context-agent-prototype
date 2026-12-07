@@ -449,8 +449,11 @@ async def check_historical_review(binary, out):
             purpose=first.get("check_purpose"),
             call_ids={k: v["call_id"] for k, v in children.items()},
         ))
-        assert all(not row["targets"] and row["tools"] == 0
+        assert all(row["targets"] == [k] and row["tools"] == 0
                    for k in targets for row in rows[k]["wire"] if row["child"])
+        for k in targets:
+            child = [row for row in rows[k]["wire"] if row["child"]]
+            assert len(child) == 1 and k in child[0]["targets"], rows[k]
         expected = {"by-call": first["call_id"], "by-receipt": first["call_id"],
                     "latest": children["second"]["call_id"], "chinese": children["second"]["call_id"]}
         for name, call_id in expected.items():

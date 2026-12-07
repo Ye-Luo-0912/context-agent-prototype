@@ -88,6 +88,7 @@ pub struct PromptAssembler {
     system_prompt: String,
     runtime_facts: RuntimeFactsView,
     layout: PromptLayout,
+    stable_optional_order: bool,
     compact_verification_receipts: bool,
 }
 
@@ -256,6 +257,7 @@ impl PromptAssembler {
         Self {
             system_prompt: system_prompt.into(),
             runtime_facts: capture_host_runtime_facts(),
+            stable_optional_order: false,
             layout: PromptLayout::CurrentStateLast,
             compact_verification_receipts: false,
         }
@@ -263,6 +265,11 @@ impl PromptAssembler {
 
     /// Select only message placement. Both layouts use the same evidence,
     /// focus rendering, tool surface, and hard packing limits.
+    pub(crate) fn with_stable_optional_order(mut self, enabled: bool) -> Self {
+        self.stable_optional_order = enabled;
+        self
+    }
+
     pub fn with_layout(mut self, layout: PromptLayout) -> Self {
         self.layout = layout;
         self
@@ -516,7 +523,28 @@ impl PromptAssembler {
                 working.push('\n');
                 working.push_str(notice);
             }
-            for item in &history.items {
+            let mut render_order: Vec<_> = history.items.iter().collect();
+            if self.stable_optional_order {
+                let slots = render_order
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(index, item)| {
+                        (item.file_path.is_some()
+                            && item.retention != agent_contracts::ContextRetention::Pinned
+                            && !history.required_item_ids.contains(&item.item_id))
+                        .then_some(index)
+                    })
+                    .collect::<Vec<_>>();
+                let mut files = slots
+                    .iter()
+                    .map(|&index| render_order[index])
+                    .collect::<Vec<_>>();
+                files.sort_by(|a, b| (&a.file_path, a.item_id.0).cmp(&(&b.file_path, b.item_id.0)));
+                for (index, item) in slots.into_iter().zip(files) {
+                    render_order[index] = item;
+                }
+            }
+            for item in render_order {
                 if reference_earlier_replies
                     && let Some(reference) = earlier_reply_reference(item, history)
                 {
@@ -575,8 +603,11 @@ impl PromptAssembler {
             // context.fetch) is how a ref comes back on demand — this is
             // the on-demand half of the lifecycle: externalized is not
             // deleted, and the agent knows how to pull it back.
-            let external =
-                render_external_refs(history.external.as_slice(), history.external.len());
+            let external = render_external_refs(
+                history.external.as_slice(),
+                history.external.len(),
+                self.stable_optional_order,
+            );
             context_frame.push(ModelMessage::user(external));
         }
 
@@ -725,6 +756,7 @@ impl PromptAssembler {
             task_notes_context_index: None,
             external_context_index,
             external_refs_kept: history.external.len(),
+            stable_optional_order: self.stable_optional_order,
             referenced_replies,
             read_feedback: agent_contracts::ReadExposureFeedbackStats::default(),
             file_body_windows: visible_body_windows,
@@ -1849,6 +1881,7 @@ pub struct ProtocolBodyAssemblyStats {
     pub(crate) task_notes_context_index: Option<usize>,
     pub(crate) external_context_index: Option<usize>,
     pub(crate) external_refs_kept: usize,
+    stable_optional_order: bool,
     /// Selected assistant replies rendered only as fetchable references.
     pub(crate) referenced_replies: HashMap<ContextItemId, usize>,
     pub read_feedback: agent_contracts::ReadExposureFeedbackStats,
@@ -1901,20 +1934,31 @@ impl ProtocolBodyAssemblyStats {
         self.external_refs_kept = 0;
         if let Some(index) = self.external_context_index {
             self.external_refs_kept = keep.min(entries.len());
-            input.context_frame[index] =
-                ModelMessage::user(render_external_refs(entries, self.external_refs_kept));
+            input.context_frame[index] = ModelMessage::user(render_external_refs(
+                entries,
+                self.external_refs_kept,
+                self.stable_optional_order,
+            ));
         }
     }
 }
 
-fn render_external_refs(entries: &[agent_contracts::ExternalizedContext], keep: usize) -> String {
+fn render_external_refs(
+    entries: &[agent_contracts::ExternalizedContext],
+    keep: usize,
+    stable_order: bool,
+) -> String {
     let kept = keep.min(entries.len());
     let omitted = entries.len() - kept;
     let mut text = String::from("EXTERNAL CONTEXT (refs only)");
     if omitted > 0 {
         text.push_str(&format!(" shown={kept} budget_omitted={omitted}"));
     }
-    for entry in entries.iter().take(kept) {
+    let mut visible: Vec<_> = entries[..kept].iter().collect();
+    if stable_order {
+        visible.sort_by(|a, b| a.context_ref.uri.cmp(&b.context_ref.uri));
+    }
+    for entry in visible {
         let path = entry
             .file_path
             .as_deref()
@@ -7584,7 +7628,7 @@ stale={stale_bytes:?}"
         ref_entry.context_ref.uri = format!("context://run/{id}");
         ref_entry.context_ref.item_id = id;
         ref_entry.file_path = Some("controls.csv".into());
-        let text = render_external_refs(&[ref_entry], 1);
+        let text = render_external_refs(&[ref_entry], 1, false);
         assert_eq!(text.matches(&id.to_string()).count(), 1);
         assert!(text.contains("path=controls.csv"));
         assert!(text.contains("control source"));

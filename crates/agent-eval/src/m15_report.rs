@@ -1663,12 +1663,22 @@ mod tests {
         let failing = cells
             .iter()
             .find(|path| {
-                path.to_string_lossy().contains("retry_policy_dev-resume")
-                    && path.to_string_lossy().contains("r2")
+                path.parent()
+                    .and_then(Path::file_name)
+                    .is_some_and(|name| name == "r2")
+                    && path
+                        .parent()
+                        .and_then(Path::parent)
+                        .and_then(Path::file_name)
+                        .is_some_and(|name| name == "m15-retry_policy_dev-resume")
             })
             .expect("failing cell must exist");
         let verify_path = failing.join("verify.json");
         let mut verify: serde_json::Value = read_json(&verify_path).unwrap();
+        assert_eq!(
+            verify["passed"], false,
+            "the chosen cell must be a failing fixture"
+        );
         verify["passed"] = serde_json::json!(true);
         std::fs::write(&verify_path, serde_json::to_vec_pretty(&verify).unwrap()).unwrap();
         let error = persist_window(

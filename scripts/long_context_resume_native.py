@@ -110,7 +110,8 @@ def native_read_paths(events, project, allowed):
     return paths
 
 
-async def run_arm(binary, root, seed, changed, context, *, edit_during_answer=False):
+async def run_arm(binary, root, seed, changed, context, *, edit_during_answer=False,
+                  compact_background=None, capture=None, recall_archived=False):
     project = root / "project"
     root.mkdir()
     project.mkdir()
@@ -121,15 +122,35 @@ async def run_arm(binary, root, seed, changed, context, *, edit_during_answer=Fa
     warm_instruction = (
         "Inspect the routing source and recorded incident, then read each change note in order. "
         "Confirm the inspection without quoting the identifiers. "
-        + " ".join(order)
+        + " ".join(order if compact_background is None else [SOURCE, INCIDENT])
     )
     warm = "I inspected the routing source, incident record and change notes."
     plans = {"warm": ([("fs_read", {"path": path}) for path in order], warm), "cold": ([], "")}
     wire = {"warm": [], "cold": []}
     phase = "warm"
+    archive = None
+    archive_observed = False
 
     def on_request(mode, ordinal, payload):
+        nonlocal archive, archive_observed
         observation = observe_wire(payload)
+        if capture is not None:
+            capture.append({"phase": phase, "request": payload})
+        if phase == "warm" and recall_archived and compact_background:
+            for message in payload["messages"]:
+                body = message.get("content") or ""
+                if body.startswith("Earlier read window. Body available with artifact.read."):
+                    item = json.loads(body.split("\n", 1)[1])
+                    if archive is None:
+                        archive = item
+            if archive and ordinal == len(order):
+                plans["warm"] = (
+                    plans["warm"][0] + [("artifact_read", {"reference": archive["reference"]})], warm
+                )
+            if archive and ordinal > len(order):
+                expected = (project / archive["path"]).read_text(encoding="utf8").splitlines()[1]
+                archive_observed |= any(m["role"] == "tool" and expected in (m.get("content") or "")
+                                        for m in payload["messages"])
         if phase == "cold":
             missing, answer = answer_from_wire(observation)
             if edit_during_answer and ordinal == 0:
@@ -148,19 +169,26 @@ async def run_arm(binary, root, seed, changed, context, *, edit_during_answer=Fa
         wire[phase].append(observation)
 
     with local_model(plans, inspect_request=on_request) as (model, endpoint):
-        settings = native_profile(root, project, endpoint, "local", extra_tools=("fs.read",))
+        extra = ("fs.read", "artifact.read") if compact_background is not None else ("fs.read",)
+        settings = native_profile(root, project, endpoint, "local", extra_tools=extra)
         config = json.loads(settings.read_bytes())
         config.update(context=context, final_reviews=1, max_decisions=32)
         config["environment"].update(OPENAI_CONTEXT_WINDOW=str(WINDOW), OPENAI_MAX_OUTPUT_TOKENS="1024")
+        if compact_background:
+            config["environment"]["FOCUS_AGENT_COMPACT_BACKGROUND_READS"] = "1"
         write_json(settings, config)
         model.update(mode="warm")
         def permit(tool, args):
+            if tool == "artifact.read":
+                return archive is not None and args.get("reference") == archive["reference"]
             return tool == "fs.read" and args.get("path") in order
         first = await native_turn(binary, root / "warm", project, settings, "loopback",
                                   "refactor", warm_instruction, permit, timeout=100)
         warm_reads = native_read_paths(first["events"], project, order)
         if first["code"] or warm_reads != order:
             raise AssertionError(f"Warm stage did not complete the {len(order)} native reads")
+        if recall_archived and compact_background:
+            assert archive_observed, "The verified archived background text was not recovered"
         seen_noise = {x for row in wire["warm"] for x in row["noise"]}
         if len(seen_noise) != len(NOISE):
             raise AssertionError(f"Only {len(seen_noise)} distinct note bodies reached the model")
@@ -184,7 +212,8 @@ async def run_arm(binary, root, seed, changed, context, *, edit_during_answer=Fa
               "edit_during_answer": edit_during_answer, "window": WINDOW, "seed": seed,
               "task_id": first["task_id"], "warm_reads": warm_reads, "cold_reads": cold_reads,
               "requested_cold_reads": rereads,
-              "answer": answer, "expected": expected, "wire": wire, "delivery": review["delivery"]}
+              "answer": answer, "expected": expected, "wire": wire, "delivery": review["delivery"],
+              "archived_background_fetched": archive_observed}
     failures = []
     # The first current value in the late-edit case was correct when sent.
     if any(set(row["current_handlers"]) - {current[1]}
@@ -203,7 +232,7 @@ async def run_arm(binary, root, seed, changed, context, *, edit_during_answer=Fa
     return {"changed": changed or edit_during_answer, "edit_during_answer": edit_during_answer,
             "warm_requests": len(wire["warm"]), "cold_requests": len(wire["cold"]),
             "warm_final_noise_notes": len(wire["warm"][-1]["noise"]), "cold_reads": cold_reads,
-            "delivery": review["delivery"], "failures": failures}
+            "delivery": review["delivery"], "archived_background_fetched": archive_observed, "failures": failures}
 
 
 async def main(args):

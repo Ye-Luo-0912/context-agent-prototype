@@ -400,6 +400,8 @@ mod recovery_surface_tests {
 const MAX_REPEATED_EXHAUSTED_GRANT_DENIALS: u8 = 16;
 
 struct ActiveTurn {
+    /// A real packed request already removed at least one tool exchange.
+    background_roll_seen: bool,
     autonomous_deadline: Option<tokio::time::Instant>,
     autonomous_report: Option<Box<autonomy::BoundExecutionReport>>,
     autonomous_review_pending: bool,
@@ -943,6 +945,7 @@ mod edit_attempt_tests {
 
     fn turn_with_fact(path: &str, digest: &str, freshness: ResourceFreshness) -> ActiveTurn {
         let mut turn = ActiveTurn {
+            background_roll_seen: false,
             autonomous_deadline: None,
             autonomous_report: None,
             autonomous_review_pending: false,
@@ -1739,6 +1742,7 @@ impl RuntimeActor {
             assembler: {
                 let assembler = PromptAssembler::new(services.system_prompt())
                     .with_layout(services.prompt_layout())
+                    .with_stable_optional_order(services.compact_background_reads)
                     .with_compact_verification_receipts(services.compact_receipts);
                 match services.artifact_workspace() {
                     Some(workspace) => assembler.with_runtime_facts(workspace.runtime_facts()),

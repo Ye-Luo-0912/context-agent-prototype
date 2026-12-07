@@ -2303,6 +2303,23 @@ impl RuntimeActor {
                     .turn
                     .as_ref()
                     .is_some_and(|turn| turn.autonomous_review_pending);
+            let evidence_already_reviewed_under_budget = !stale_final_answer
+                && !material_gap
+                && report.is_none()
+                && self.report_only_directive().is_some()
+                && self.state.tasks.get(task_id).is_some_and(|task| {
+                    task.anchor.open_loops.is_empty()
+                        && task.anchor.acceptance_criteria.is_empty()
+                        && task.anchor.validation_checks.is_empty()
+                        && task.anchor.completion_policy
+                            == crate::task::TaskCompletionPolicy::OperatorClosureOnly
+                        && !self.state.autonomous_require_verified_completion
+                })
+                && transport
+                    .cumulative_budget_feedback()
+                    .is_some_and(|feedback| {
+                        self.review_parent_has_no_room_for_optional_repeat(&feedback.sanitized())
+                    });
             let requested_continue = report
                 .as_ref()
                 .is_some_and(|report| report.kind == ExecutionDispositionKind::Continue);
@@ -2337,7 +2354,7 @@ impl RuntimeActor {
                 Some(b) if b.decisions_used >= self.decision_round_limit() => {
                     Some(AutonomousStopReason::DecisionBudget)
                 }
-                Some(_) if deliver_reviewed_reply => {
+                Some(_) if deliver_reviewed_reply || evidence_already_reviewed_under_budget => {
                     Some(AutonomousStopReason::ModelReadyForReview)
                 }
                 Some(_) => report.as_ref().and_then(|r| match r.kind {

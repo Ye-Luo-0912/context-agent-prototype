@@ -118,6 +118,7 @@ pub struct RuntimeServices {
     /// Product surface choice: message placement only; Context selection
     /// and focus policy are unchanged.
     prompt_layout: PromptLayout,
+    pub(crate) compact_background_reads: bool,
     pub(crate) compact_receipts: bool,
     /// Product gate (default off, promotion-gated): when false the gate
     /// never runs the proof-refresh transaction even with a verifier
@@ -319,6 +320,7 @@ impl RuntimeServices {
             task_runtime_lease: None,
             context_pressure_policy: None,
             system_policy_pin: None,
+            compact_background_reads: false,
             compact_receipts: false,
             provider_profile_digest,
             cache_routing,
@@ -721,6 +723,12 @@ impl RuntimeServices {
 
     pub fn with_project_task_progress(mut self, project: bool) -> Self {
         self.project_task_progress = project;
+        self
+    }
+
+    /// Opt-in prompt projection of recoverable background read windows.
+    pub fn with_compact_background_reads(mut self, enabled: bool) -> Self {
+        self.compact_background_reads = enabled;
         self
     }
 

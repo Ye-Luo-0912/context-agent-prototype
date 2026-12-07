@@ -117,6 +117,7 @@ struct PrefixHistory {
     previous: Option<CachePrefix>,
     previous_static: Option<CachePrefix>,
     growth_probes: VecDeque<CachePrefix>,
+    growth_cooldown: u8,
     profile: Option<ContentDigest>,
 }
 
@@ -324,19 +325,42 @@ impl PromptCacheSession {
                 .iter()
                 .any(|anchor| matches_anchor(anchor) && &anchor.prefix == point)
         };
+        history.growth_cooldown = history.growth_cooldown.saturating_sub(1);
+        let mut tried_growth = None;
         if points.last().is_some_and(|point| !confirmed(point)) {
             let deepest = points.pop().expect("one unconfirmed point");
-            let has_reusable_point = points.iter().any(confirmed);
-            let settled_growth = history.previous.as_ref() == Some(&deepest)
-                && !history.growth_probes.contains(&deepest);
-            if !has_reusable_point || settled_growth {
-                if has_reusable_point {
-                    push_bounded(&mut history.growth_probes, deepest.clone(), ANCHORS);
+            points.retain(confirmed);
+            if let Some(anchor) = points.last() {
+                let previously_sent = history.previous.as_ref();
+                let settled_growth = previously_sent == Some(&deepest);
+                // During steady append, try the previous complete boundary
+                // once its exact bytes have survived continued growth and
+                // it materially deepens the current anchor. The probe uses
+                // one marker, so even mixed feedback cannot renew two points.
+                let long_growth = history.growth_cooldown == 0
+                    && history
+                        .survival
+                        .iter()
+                        .rev()
+                        .take(5)
+                        .filter(|same| **same)
+                        .count()
+                        == 5;
+                let probe = previously_sent.filter(|candidate| {
+                    candidate.end > anchor.end
+                        && matches(candidate)
+                        && !history.growth_probes.contains(candidate)
+                        && (settled_growth
+                            || long_growth
+                                && candidate.bytes >= anchor.bytes.saturating_add(anchor.bytes / 2))
+                });
+                if let Some(probe) = probe {
+                    tried_growth = Some(probe.clone());
+                    points.clear();
+                    points.push(probe.clone());
                 }
-                points.clear();
-                points.push(deepest);
             } else {
-                points.retain(confirmed);
+                points.push(deepest);
             }
         } else {
             points.retain(confirmed);
@@ -376,6 +400,10 @@ impl PromptCacheSession {
         {
             state.ledger.bootstrap_requests += 1;
             reason = "bounded_bootstrap";
+        }
+        if let Some(probe) = tried_growth.filter(|probe| points.contains(probe)) {
+            push_bounded(&mut history.growth_probes, probe, ANCHORS);
+            history.growth_cooldown = 5;
         }
         state.ledger.premium_committed_or_reserved += reserve;
         state.active = true;
@@ -621,6 +649,16 @@ impl PreparedPromptCache {
         f.attempts += 1;
         true
     }
+    /// Release a slot only after the trusted transport confirms no upstream dispatch.
+    pub fn rollback_unforwarded_attempt(&self) {
+        let Ok(mut feedback) = self.feedback.lock() else {
+            return;
+        };
+        if !feedback.finished && feedback.attempts > feedback.observed {
+            feedback.attempts -= 1;
+        }
+    }
+
     pub fn observe_attempt(&self, usage: Option<&ModelUsage>) {
         let Ok(mut f) = self.feedback.lock() else {
             return;

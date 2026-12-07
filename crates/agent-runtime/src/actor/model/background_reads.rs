@@ -1,0 +1,199 @@
+//! Projection of old, recoverable read windows. The authoritative tool
+//! transcript, task evidence and Context retention are unchanged.
+use super::*;
+
+use crate::execution::body_cache::covers_read_window;
+use agent_contracts::path_exactly_in_directive;
+
+const MIN_BODY_BYTES: usize = 1_024;
+const RECENT_EXCHANGES: usize = 3;
+
+fn read_descriptor(
+    read: &crate::execution::body_cache::CarriedReadBody,
+    window: &agent_contracts::FileBodyWindow,
+) -> String {
+    format!(
+        "Earlier read window. Body available with artifact.read. Use a current read if the source changed.\n{}",
+        serde_json::json!({
+            "path": window.path, "revision": window.revision,
+            "start_line": window.start_line, "end_line": window.end_line,
+            "reference": read.artifact_ref,
+        }),
+    )
+}
+
+impl RuntimeActor {
+    pub(super) fn compact_background_read_history(
+        &self,
+        turn: &super::super::ActiveTurn,
+        frame: &mut TurnFrame,
+    ) {
+        if !self.services.compact_background_reads
+            || !self.services.prompt_layout().protocol_first()
+            || frame.steps.iter().any(|step| matches!(step,
+                TurnFrameStep::AssistantToolCalls { response_state: Some(state), .. } if !state.items.is_empty()))
+            || !self.services.tool_specs().iter().any(|tool| tool.name == "artifact.read")
+        {
+            return;
+        }
+        let Some(task) = self.state.task_id.and_then(|id| self.state.tasks.get(id)) else {
+            return;
+        };
+        let (directive, _) = turn.verification_directives(task);
+        let protected = turn
+            .execution
+            .validation_source_paths(&task.anchor.validation_checks, turn.model_round);
+        // Leave provider-owned continuation carriers and the paired tool ids
+        // intact. Only change the text of complete older native read results.
+        let Some((older, _)) = frame
+            .steps
+            .iter()
+            .enumerate()
+            .rev()
+            .filter(|(_, step)| matches!(step, TurnFrameStep::AssistantToolCalls { .. }))
+            .nth(RECENT_EXCHANGES - 1)
+        else {
+            return;
+        };
+        for step in &mut frame.steps[..older] {
+            let TurnFrameStep::ToolResult {
+                output,
+                facts: Some(facts),
+                ..
+            } = step
+            else {
+                continue;
+            };
+            if output.tool_name != "fs.read"
+                || !output.ok
+                || output.model_content.len() < MIN_BODY_BYTES
+                || output.artifact_ref.is_some()
+                || facts.may_mutate_workspace() != Some(false)
+            {
+                continue;
+            }
+            let [touch] = facts.resource_touches() else {
+                continue;
+            };
+            let Some(window) = agent_contracts::file_read_window_from_output(output, touch) else {
+                continue;
+            };
+            let Some(revision) = &window.revision else {
+                continue;
+            };
+            if !window.complete
+                || protected.contains(&window.path)
+                || path_exactly_in_directive(directive, &window.path)
+                || path_exactly_in_directive(&task.anchor.next_action, &window.path)
+                || !turn.execution.fact_for(&window.path).is_some_and(|fact| {
+                    fact.freshness == ResourceFreshness::Fresh && fact.digest == *revision
+                })
+            {
+                continue;
+            }
+            let Some(read) = turn
+                .execution
+                .carried_reads
+                .iter()
+                .find(|read| read.validate() && covers_read_window(&read.window, &window))
+            else {
+                continue;
+            };
+            let descriptor = read_descriptor(read, &window);
+            if descriptor.len() < output.model_content.len() {
+                output.model_content = descriptor;
+                // An exact identity alone must not satisfy a request for
+                // the literal source window on this projected wire.
+                output.metadata["window_truncated"] = serde_json::json!(true);
+                output.metadata["background_reference_projected"] = serde_json::json!(true);
+            }
+        }
+    }
+
+    pub(super) fn compact_optional_background_context(
+        &self,
+        frame: &TurnFrame,
+        materialized: &mut MaterializedContext,
+    ) -> std::collections::HashSet<agent_contracts::ContextItemId> {
+        let mut projected = std::collections::HashSet::new();
+        if !frame.steps.iter().any(|step| matches!(step,
+            TurnFrameStep::ToolResult { output, .. } if output.metadata["background_reference_projected"] == true))
+        {
+            return projected;
+        }
+        let (Some(turn), Some(task)) = (
+            self.state.turn.as_ref(),
+            self.state.task_id.and_then(|id| self.state.tasks.get(id)),
+        ) else {
+            return projected;
+        };
+        let (directive, _) = turn.verification_directives(task);
+        let protected = turn
+            .execution
+            .validation_source_paths(&task.anchor.validation_checks, turn.model_round);
+        for item in &mut materialized.items {
+            if item.retention == agent_contracts::ContextRetention::Pinned
+                || materialized.required_item_ids.contains(&item.item_id)
+                || item.partial_body
+                || item.content.len() < MIN_BODY_BYTES
+                || item.source.as_deref() != Some("tool:fs.read")
+            {
+                continue;
+            }
+            let (Some(path), Some(revision), Some(first), Some(last)) = (
+                &item.file_path,
+                &item.file_revision,
+                item.file_start_line,
+                item.file_end_line,
+            ) else {
+                continue;
+            };
+            if protected.contains(path)
+                || path_exactly_in_directive(directive, path)
+                || path_exactly_in_directive(&task.anchor.next_action, path)
+                || !turn.execution.fact_for(path).is_some_and(|fact| {
+                    fact.freshness == ResourceFreshness::Fresh && fact.digest == *revision
+                })
+            {
+                continue;
+            }
+            let window = agent_contracts::FileBodyWindow {
+                path: path.clone(),
+                revision: Some(revision.clone()),
+                start_line: Some(first),
+                end_line: Some(last),
+                covers_file: false,
+                complete: true,
+            };
+            let Some(read) = turn
+                .execution
+                .carried_reads
+                .iter()
+                .find(|read| read.validate() && covers_read_window(&read.window, &window))
+            else {
+                continue;
+            };
+            let descriptor = read_descriptor(read, &window);
+            let body_tokens = agent_contracts::tokens::approx_tokens(&descriptor);
+            if descriptor.len() >= item.content.len() {
+                continue;
+            }
+            item.content = descriptor;
+            item.partial_body = true;
+            projected.insert(item.item_id);
+            if let Some(selected) = materialized
+                .selected
+                .iter_mut()
+                .find(|row| row.item_id == item.item_id)
+            {
+                let priced = selected.approx_tokens.min(body_tokens);
+                materialized.approx_tokens = materialized
+                    .approx_tokens
+                    .saturating_sub(selected.approx_tokens - priced);
+                selected.approx_tokens = priced;
+                selected.reason = "Recoverable background read projected as a reference".into();
+            }
+        }
+        projected
+    }
+}

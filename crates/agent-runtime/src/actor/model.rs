@@ -3,6 +3,7 @@ use super::*;
 use crate::task::COMPLETION_REPAIR_VIEW_CHARS;
 use agent_contracts::ModelMessage;
 
+mod background_reads;
 mod continuation;
 mod reply_evidence;
 mod suite_sequence;
@@ -1079,7 +1080,7 @@ impl RuntimeActor {
         op_tx: &mpsc::Sender<OperationCompletion>,
         has_external_context: bool,
     ) {
-        let (turn_id, model_round, current_input, turn_frame) = {
+        let (turn_id, model_round, current_input, mut turn_frame) = {
             let Some(turn) = self.state.turn.as_ref() else {
                 return;
             };
@@ -1848,6 +1849,16 @@ impl RuntimeActor {
                 }
             }
         }
+        // Only shorten old text after a previous packed request actually
+        // rolled. The first retained prefix can keep growing unchanged.
+        if let Some(turn) = self
+            .state
+            .turn
+            .as_ref()
+            .filter(|turn| turn.background_roll_seen)
+        {
+            self.compact_background_read_history(turn, &mut turn_frame);
+        }
         let turn_frame_tokens = crate::budget::model_message_tokens(
             &turn_frame.checkpointed_messages(retained_turn_exchanges),
         );
@@ -2013,6 +2024,8 @@ impl RuntimeActor {
         // silently over-budget send.
         let max_input_budget = send_window.saturating_sub(output_reserve);
         let mut materialized = materialized;
+        let background_reference_ids =
+            self.compact_optional_background_context(&turn_frame, &mut materialized);
         // A miss discovered by this exact final materialization invalidates
         // the pre-materialization settlement observation for the request
         // being prepared. Packing may still reserve the line, but neither
@@ -2584,6 +2597,7 @@ impl RuntimeActor {
             .and_then(|review| review.fit_preserving_limits(&mut price_review));
         let limits_need_room = complete_report.is_none() && complete_limits.is_some();
         let retry_for_limits = limits_need_room && wire.is_some() && budget_repack_passes == 0;
+        let review_scope_complete = complete_report.is_some() && complete_limits.is_some();
         let report = complete_report.or_else(|| {
             (!retry_for_limits)
                 .then(|| evidence_review.as_ref()?.fit(price_review))
@@ -2603,7 +2617,7 @@ impl RuntimeActor {
                 });
             final_inputs.append_priced_state_note(hint, extra_note_limit, wire.as_mut());
         }
-        if let Some(room) = wire {
+        if let Some(room) = wire.as_ref() {
             let body_bytes = room.body_bytes;
             let reservation = body_bytes.saturating_add(room.overhead);
             let fits = room.admits(body_bytes);
@@ -2990,7 +3004,8 @@ impl RuntimeActor {
             item_ids: materialized
                 .items
                 .iter()
-                .filter(|item| !body_cache_stats.referenced_replies.contains_key(&item.item_id))
+                .filter(|item| !body_cache_stats.referenced_replies.contains_key(&item.item_id)
+                    && !background_reference_ids.contains(&item.item_id))
                 .map(|item| item.item_id)
                 .collect(),
             external_item_ids: materialized
@@ -3038,6 +3053,16 @@ impl RuntimeActor {
         let Some(turn) = self.state.turn.as_mut() else {
             return;
         };
+        if self.services.compact_background_reads {
+            let exchanges = |frame: &TurnFrame| {
+                frame
+                    .steps
+                    .iter()
+                    .filter(|step| matches!(step, TurnFrameStep::AssistantToolCalls { .. }))
+                    .count()
+            };
+            turn.background_roll_seen |= exchanges(&input.turn_frame) < exchanges(&turn.turn_frame);
+        }
         turn.tool_surface = Some(tool_surface);
         turn.model_finalization = model_finalization;
         turn.suite_reply_basis = suite_reply_basis;
@@ -3151,7 +3176,12 @@ impl RuntimeActor {
         request_metadata["generation"] = serde_json::json!(generation);
         if review_included
             && review_source_current
-            && let Some(child) = self.mark_packed_evidence_review(operation_id)
+            && let Some(child) = self.mark_packed_evidence_review(
+                operation_id,
+                wire.as_ref()
+                    .filter(|_| review_scope_complete)
+                    .map(|room| room.body_bytes.saturating_add(room.overhead) as u64),
+            )
         {
             request_metadata["evidence_review_operation_id"] = serde_json::json!(child);
             tracing::debug!(%operation_id, %child, "packed evidence review for parent request");
@@ -3526,7 +3556,7 @@ impl RuntimeActor {
             .map(|sequence| sequence.basis())
     }
 
-    fn report_only_directive(&self) -> Option<&str> {
+    pub(super) fn report_only_directive(&self) -> Option<&str> {
         let task = self.state.tasks.get(self.state.task_id?)?;
         let turn = self.state.turn.as_ref()?;
         if !self.autonomous_enabled()

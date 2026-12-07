@@ -77,6 +77,7 @@ async def exercise(
     child_allowed,
     rerun=False,
     admission_order=None,
+    reviewer_input=500,
 ):
     project = root / "project"
     write_project(project, admission_order is not None)
@@ -153,7 +154,7 @@ async def exercise(
         elif admission_order:
             answer = CURRENT_ANSWER
             if (
-                final_review
+                (final_review or reviewer_input != 500)
                 and requests[-1]["reviewer_basis"] == verifier_id
                 and BOUND in data
             ):
@@ -183,7 +184,7 @@ async def exercise(
                 return {"prompt_tokens": 2413, "completion_tokens": 84}
             if not row["child"] and parent_count == 2:
                 return {"prompt_tokens": 3863, "completion_tokens": 857}
-            return {"prompt_tokens": 500, "completion_tokens": 50}
+            return {"prompt_tokens": reviewer_input if row["child"] else 500, "completion_tokens": 50}
         if row["mode"] == "repair" and not row["child"]:
             debit = {1: 2416, 2: 4575}.get(parent_count, 500)
         return {"prompt_tokens": debit, "completion_tokens": 50}
@@ -268,7 +269,7 @@ async def exercise(
                 "--jsonl",
                 process_env=env,
             )
-            final = next(r for r in requests if r["final_review"])
+            final = requests[-1] if reviewer_input != 500 else next(r for r in requests if r["final_review"])
             assert final["current_receipt"], requests
             assert sum(r["child"] for r in requests) == int(child_allowed), requests
             if admission_order:
@@ -276,12 +277,11 @@ async def exercise(
                     outcome["delivery"] == "delivered"
                     and BOUND in outcome["answer"]["text"]
                 ), outcome
-                assert [row["child"] for row in requests] == [
-                    False,
-                    True,
-                    False,
-                    False,
-                ], requests
+                expected_roles = [[False, True, False, False]] if reviewer_input == 500 else [
+                    [False, True, False, False], [False, True, False],
+                ]
+                assert [row["child"] for row in requests] in expected_roles, requests
+                assert final["limit_visible"], requests
                 assert all(
                     row["exact_file_window"]
                     and row["suite_call"] == row["reviewer_basis"] == verifier_id
@@ -298,7 +298,7 @@ async def exercise(
                     root / "attempts.jsonl", include_attempts=True
                 )
                 assert (
-                    len(ledger["attempt_records"]) == 4 and not ledger["not_forwarded"]
+                    len(ledger["attempt_records"]) == len(requests) and not ledger["not_forwarded"]
                 ), ledger
             elif rerun:
                 assert changed and rechecked and outcome["delivery"] == "delivered", (
@@ -377,9 +377,22 @@ async def main(args):
         )
         print(f"long-id-{order}", "OK", flush=True)
 
+    if args.pressure:
+        for debit in (2000, 2500, 3000):
+            await exercise(
+                args.binary.resolve(),
+                args.work / f"review-usage-{debit}",
+                edit_after_request=False,
+                child_allowed=True,
+                admission_order="read-first",
+                reviewer_input=debit,
+            )
+            print(f"review-usage-{debit} OK", flush=True)
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", required=True, type=Path)
     parser.add_argument("--work", required=True, type=Path)
+    parser.add_argument("--pressure", action="store_true", help="Exercise tight budget delivery with larger settled child input.")
     asyncio.run(main(parser.parse_args()))

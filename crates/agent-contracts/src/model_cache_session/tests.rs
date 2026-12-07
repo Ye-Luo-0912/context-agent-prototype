@@ -136,6 +136,55 @@ fn moving_frontier_reuses_confirmed_endpoint_until_growth_settles() {
 }
 
 #[test]
+fn advancing_prefix_can_probe_a_surviving_intermediate_boundary() {
+    let session = PromptCacheSession::default();
+    let first = prepared(&session, 0, 1);
+    assert!(first.begin_attempt());
+    first.observe_attempt(Some(&usage(0, 600)));
+    first.finish(true, 0);
+    let mut confirmed = 2;
+    let mut advanced = false;
+    for round in 1..=18 {
+        let request = prepared(&session, round, 1);
+        let [point] = request.decision.endpoints.as_slice() else {
+            panic!("one confirmed endpoint or one isolated probe");
+        };
+        assert!(request.begin_attempt_at(round as u64));
+        if point.end > confirmed {
+            assert!(
+                point.end < round + 2,
+                "probe must have appeared on an earlier request"
+            );
+            assert!(point.end >= confirmed * 3 / 2);
+            confirmed = point.end;
+            request.observe_attempt(Some(&usage(0, 250)));
+            advanced = true;
+        } else {
+            assert_eq!(point.end, confirmed);
+            request.observe_attempt(Some(&usage(1000, 0)));
+        }
+        request.finish(true, round as u64);
+    }
+    assert!(advanced && confirmed > 2 && !session.ledger().suspended);
+}
+
+#[test]
+fn local_pause_releases_only_its_unforwarded_slot() {
+    let session = PromptCacheSession::default();
+    let pending = prepared(&session, 0, 2);
+    assert!(pending.begin_attempt_at(10));
+    pending.rollback_unforwarded_attempt();
+    assert!(pending.begin_attempt_at(11));
+    pending.observe_attempt(None);
+    pending.finish(false, 12);
+    assert_eq!(
+        session.ledger().premium_committed_or_reserved,
+        10_000 * 250_000
+    );
+    assert!(session.ledger().suspended);
+}
+
+#[test]
 fn returned_profile_can_offer_its_exact_prefix_until_expiry() {
     let session = PromptCacheSession::default();
     let first = prepared(&session, 0, 1);

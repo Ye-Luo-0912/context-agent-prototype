@@ -153,6 +153,33 @@ fn final_wire_attributes_new_endpoint_and_stabilizes_text_blocks() {
 }
 
 #[test]
+fn continuously_growing_wire_reuses_a_deeper_exact_marker() {
+    let provider = provider("http://127.0.0.1:1/v1");
+    let session = PromptCacheSession::default();
+    let mut confirmed = 0;
+    let mut hits = Vec::new();
+    for round in 1..=16 {
+        let mut r = request(round, &session);
+        provider.prepare_request(&mut r).unwrap();
+        let offered = points(r.prepared_cache.as_ref().unwrap().payload());
+        let [end] = offered.as_slice() else {
+            panic!("an exact warm point or one isolated probe, got {offered:?}");
+        };
+        if *end == confirmed {
+            hits.push(*end);
+            complete(&r, 1000, 0);
+        } else {
+            assert!(*end > confirmed);
+            confirmed = *end;
+            // Model a gateway that can read only repeated marker positions.
+            complete(&r, 0, 250);
+        }
+    }
+    assert_eq!(hits.first(), Some(&4));
+    assert!(hits.last().is_some_and(|&end| end > 4), "{hits:?}");
+}
+
+#[test]
 fn adaptive_prefix_scope_tracks_emitted_routes() {
     for (mode, wire_key, keeps_anchor) in [
         (crate::GatewaySession::Disabled, false, true),

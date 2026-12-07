@@ -644,6 +644,7 @@ impl RuntimeActor {
             tokio::time::Instant::now() + Duration::from_millis(remaining_ms)
         });
         self.state.turn = Some(ActiveTurn {
+            background_roll_seen: false,
             autonomous_deadline,
             autonomous_report: None,
             autonomous_review_pending: false,
