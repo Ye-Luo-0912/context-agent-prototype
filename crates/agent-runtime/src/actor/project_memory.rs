@@ -32,14 +32,26 @@ impl RuntimeActor {
 
     /// Surface the existing search tool when a published record may be
     /// relevant. Contents, source validity and use still depend on a search.
-    pub(super) async fn offer_project_recall(&self, directive: &str) -> bool {
-        self.services.project_recall
-            && self
+    pub(super) async fn offer_project_recall(&mut self, round: usize, directive: &str) -> bool {
+        const INITIAL_RECALL_DECISIONS: usize = 4;
+        if !self.services.project_recall || round > INITIAL_RECALL_DECISIONS {
+            return false;
+        }
+        if round == 1 {
+            let related = self
                 .services
                 .tools()
                 .inspect_tool(PROJECT_MEMORY_TOOL)
                 .is_some()
-            && self.project_memory_index_match(directive).await
+                && self.project_memory_index_match(directive).await;
+            if let Some(turn) = self.state.turn.as_mut() {
+                turn.project_recall_lease = related;
+            }
+        }
+        self.state
+            .turn
+            .as_ref()
+            .is_some_and(|turn| turn.project_recall_lease)
     }
 
     pub(super) async fn project_memory_discovery_hint(

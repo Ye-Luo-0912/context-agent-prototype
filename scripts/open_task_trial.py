@@ -11,8 +11,7 @@ import sys
 import tempfile
 
 from open_task_cases import (
-    CASES, INPUT_BUDGET, LEDGER_RULES, LEDGER_TEMPORARY, OUTPUT_CAP, RELEASE_CURRENT,
-    RELEASE_STALE, REQUESTS, SHIPPING,
+    CASES, INPUT_BUDGET, LEDGER_TEMPORARY, OUTPUT_CAP, RELEASE_CURRENT, REQUESTS, SHIPPING,
 )
 from product_trial import clean_env, inspect, native_profile, native_turn, relay_environment, write_json
 from review_cache_trial import MODEL, UPSTREAM_MODEL, relay_at, scoped_key, summarize_receipt
@@ -70,13 +69,13 @@ def permissions(writable):
     return permit
 
 
-async def seed_note(binary, run, project, state, session, note):
+async def seed_note(binary, run, project, state, session, note, paths=("protocol.txt",)):
     run.mkdir()
     steps = [
-        ("fs_read", {"path": "protocol.txt"}),
+        *(("fs_read", {"path": path}) for path in paths),
         ("task_notes", {"op": "put", "id": "ledger-diagnosis", "expected_revision": 0,
                         "kind": "finding", "scope": "sources", "text": note,
-                        "evidence_paths": ["protocol.txt"]}),
+                        "evidence_paths": list(paths)}),
         ("project_memory", {"op": "publish", "id": "ledger-diagnosis", "expected_revision": 1}),
     ]
     with local_model({"seed": (steps, "The previous diagnosis was recorded.")}) as (fixture, url):
@@ -84,21 +83,24 @@ async def seed_note(binary, run, project, state, session, note):
                                  extra_tools=("fs.read", "task.notes", "project.memory"))
         fixture["mode"] = "seed"
         row = await native_turn(binary, run, project, profile, "loopback", session,
-                                "Record the observed rules in protocol.txt as a reusable project diagnosis.",
+                                "Record the observed rules from the selected project files as a reusable diagnosis.",
                                 lambda tool, args: tool == "project.memory" and args.get("op") == "publish")
     accepted = [output for output in tools_done(row)
                 if output["tool_name"] == "project.memory"
                 and output["ok"] and output["metadata"].get("state") == "published"]
     assert row["code"] == 0 and len(accepted) == 1, run
-    return {"task": row["task_id"], "memory_id": accepted[0]["metadata"]["memory_id"]}
+    return {"task": row["task_id"], "memory_id": accepted[0]["metadata"]["memory_id"], "source_paths": list(paths)}
 
 
 async def seed_memory(binary, arm, project, state):
     protocol = project / "protocol.txt"
+    current = protocol.read_bytes()
     protocol.write_bytes(LEDGER_TEMPORARY.encode())
     retired = await seed_note(binary, arm / "seed-retired", project, state, "retired-migration", OLD_NOTE)
-    protocol.write_bytes(LEDGER_RULES.encode())
-    active = await seed_note(binary, arm / "seed-active", project, state, "current-protocol", CURRENT_NOTE)
+    protocol.write_bytes(current)
+    paths = ("protocol.txt", "records/status-policy.txt", "records/consumer-contract.txt")
+    active = await seed_note(binary, arm / "seed-active", project, state, "current-protocol",
+                             CURRENT_NOTE, tuple(path for path in paths if (project / path).is_file()))
     return {"stale": retired, "usable": active}
 
 
@@ -143,6 +145,14 @@ exec(test.read_text(encoding="utf8"), {"report":lambda data: print(json.dumps(da
 
 
 def check(case, project, arm, answer, observations):
+    if case.name == "handoff":
+        text = (project / "handoff.md").read_text(encoding="utf8")
+        return {
+            "retains_correct_settlement": bool(re.search(r"Alder[^.\n]{0,45}(settled|A-308)|A-308", text, re.I)),
+            "corrects_unconfirmed_settlement": bool(re.search(r"Birch[^.\n]{0,100}(open|missing|unconfirmed|not .*settled|has not|pending)|Birch[\s\S]{0,70}receipt.*missing", text, re.I)),
+            "names_timing_counterexample": "Q-914" in text and "Thursday" in text and "Friday" in text,
+            "explains_counterexample": "Q-914" in answer or ("Thursday" in answer and "Friday" in answer),
+        }
     if case.check is None:
         return {
             "revision_exercised": observations["revision_changed"],
@@ -187,10 +197,15 @@ def mechanism(events, memory, wire):
             for hit in payload.get("matches", ()):
                 which = next((label for label,row in memory.items() if row["memory_id"] == hit["memory_id"]), None)
                 if which:
-                    reread = any(prior["tool_name"] == "fs.read" and "protocol.txt" == prior["metadata"].get("path")
-                                 for prior in events[:i])
+                    paths = set(memory[which]["source_paths"])
+                    def direct_reads(rows):
+                        return sorted({row["metadata"].get("path") for row in rows
+                                       if row["tool_name"] == "fs.read" and row["ok"]
+                                       and row["metadata"].get("path") in paths})
                     mem_results.append({"record": which, "status": hit["status"],
-                                        "applicability": hit["applicability"], "prior_protocol_read": reread})
+                                        "applicability": hit["applicability"],
+                                        "direct_sources_read_before": direct_reads(events[:i]),
+                                        "direct_sources_read_total": direct_reads(events)})
     children = [row for row in wire if row["role"] == "counterexample"]
     handoffs = [note for row in wire for note in row["handoffs"]]
     return {
@@ -209,7 +224,7 @@ async def arm(binary, root, case, candidate, key):
     project.mkdir()
     state = root / "state"
     write_seed(project, case.files)
-    memory = await seed_memory(binary, root, project, state) if case.name == "ledger" else None
+    memory = await seed_memory(binary, root, project, state) if case.name in {"ledger", "ledger-schema"} else None
     initial = file_snapshot(project)
     wire = []
     earlier_source_text = ""

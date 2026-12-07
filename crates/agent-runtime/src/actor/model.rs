@@ -1190,6 +1190,7 @@ impl RuntimeActor {
             }
         }
 
+        let offer_project_recall = self.offer_project_recall(model_round, &current_input).await;
         let active_task = self
             .state
             .task_id
@@ -1401,14 +1402,7 @@ impl RuntimeActor {
                 reason: "optional scoped counterexample investigation".into(),
             });
         }
-        if self.offer_counterexample_review() {
-            requirements.push(ToolSurfaceRequirement {
-                tool_name: agent_contracts::COUNTEREXAMPLE_TOOL.into(),
-                demand: ToolSurfaceDemand::PreferSurface,
-                reason: "optional investigation over scoped files".into(),
-            });
-        }
-        if model_round == 1 && self.offer_project_recall(&current_input).await {
+        if offer_project_recall {
             requirements.push(ToolSurfaceRequirement {
                 tool_name: agent_contracts::PROJECT_MEMORY_TOOL.into(),
                 demand: ToolSurfaceDemand::PreferSurface,
@@ -3641,8 +3635,12 @@ impl RuntimeActor {
             input.current_state_frame.push(note);
         }
         if let Some(note) = self.state.turn.as_ref().and_then(|turn| {
-            turn.reply_evidence
-                .recovery_note(&turn.execution, &stats.file_body_windows)
+            turn.reply_evidence.recovery_note(
+                &turn.execution,
+                &stats.file_body_windows,
+                &turn.turn_frame,
+                &input.turn_frame,
+            )
         }) {
             input.current_state_frame.push(note);
         }

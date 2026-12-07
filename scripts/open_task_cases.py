@@ -143,7 +143,54 @@ report({name: label(text) == expected for name, text, expected in cases})
 """,
 )
 
-CASES = (SHIPPING, LEDGER, RELEASE, LABELS)
+# The first ledger fixture omitted the concrete sequence-field spelling.
+# Keep it as a diagnostic fixture. The paired score uses a visible wire sample.
+LEDGER_SCHEMA = Case(
+    "ledger-schema",
+    LEDGER.goal,
+    {
+        **LEDGER.files,
+        "README.md": "ledger.py produces monthly invoice balances. The export sample shows the input shape; reconciliation records are in protocol.txt and records/.\n",
+        "protocol.txt": (
+            "The export contains full invoice snapshots. The identity is (tenant, invoice). "
+            "Select the greatest sequence for each identity regardless of delivery order.\n"
+        ),
+        "records/status-policy.txt": (
+            "At equal sequence numbers a void outranks a payable snapshot. Only the latest payable snapshot contributes its amount.\n"
+        ),
+        "records/consumer-contract.txt": "Preserve every tenant in the totals, including tenants with zero due.\n",
+        "export-sample.json": '[{"tenant":"N","invoice":"38","seq":17,"status":"payable","amount":700}]\n',
+    },
+    LEDGER.writable,
+    LEDGER.check,
+)
+
+HANDOFF = Case(
+    "handoff",
+    "Update the reconciliation handoff so it can go out. Correct the claims the records contradict and explain your strongest counterexample.",
+    {
+        "handoff.md": (
+            "# Reconciliation handoff\nBoth batch Alder and batch Birch have settled.\n"
+            "Every service Q ticket is confirmed on the same day.\n"
+            "The evidence is in the operations records.\n"
+        ),
+        "records/settlement.txt": (
+            "Batch Alder settled; receipt A-308 was archived.\n"
+            "Batch Birch: OPEN. Receipt missing; settlement has not been confirmed.\n"
+        ),
+        "records/service.txt": (
+            "Ticket Q-912: submitted Monday; confirmed Monday.\n"
+            "Ticket Q-914: submitted Thursday; confirmed Friday.\n"
+            "Ticket Q-918: submitted Wednesday; confirmed Wednesday.\n"
+        ),
+        "records/coverage.txt": (
+            "These are spot-check records. Do not infer whole-service coverage from the three tickets.\n"
+        ),
+    },
+    ("handoff.md",),
+)
+
+CASES = (SHIPPING, LEDGER_SCHEMA, RELEASE, LABELS, HANDOFF)
 
 # Same limits for both arms. Actual use and prefix hits come from the relay.
 REQUESTS = 12

@@ -388,6 +388,8 @@ impl ReplyEvidence {
         &self,
         execution: &crate::execution::ExecutionState,
         exposed: &[FileBodyWindow],
+        frame: &TurnFrame,
+        rendered_frame: &TurnFrame,
     ) -> Option<ModelMessage> {
         let mut note = String::new();
         if let Some(suite) = self.pending_suite() {
@@ -430,14 +432,48 @@ impl ReplyEvidence {
                 serde_json::json!(file_paths),
             ));
         }
-        if !self.pending_searches.is_empty() {
+        let pending_searches = self
+            .pending_searches
+            .values()
+            .filter(|prior| {
+                !rendered_frame.steps.iter().any(|step| match step {
+                    TurnFrameStep::ToolResult {
+                        output,
+                        facts: Some(facts),
+                        ..
+                    } if output.ok && output.tool_name == "search.grep" => {
+                        facts.search_observation().is_some_and(|row| {
+                            row.query == prior.query
+                                && row != *prior
+                                && (!prior.complete || row.complete)
+                        })
+                    }
+                    _ => false,
+                })
+            })
+            .collect::<Vec<_>>();
+        if !pending_searches.is_empty() {
             if !note.is_empty() {
                 note.push('\n');
             }
             note.push_str(&format!(
                 "Earlier search no longer confirms the current result. Repeat the relevant query in these scopes or report the limits of the earlier search: {}.",
-                serde_json::json!(self.pending_searches.values().map(|row| &row.scope).collect::<BTreeSet<_>>()),
+                serde_json::json!(pending_searches.iter().map(|row| &row.scope).collect::<BTreeSet<_>>()),
             ));
+            let original = pending_searches
+                .iter()
+                .take(2)
+                .filter_map(|row| {
+                    exact_prior_search_arguments(frame, &row.query)
+                        .filter(|arguments| arguments.to_string().len() <= 512)
+                })
+                .collect::<Vec<_>>();
+            if !original.is_empty() {
+                note.push_str(&format!(
+                    "\nExact earlier search.grep arguments: {}.",
+                    serde_json::json!(original)
+                ));
+            }
         }
         if !self.pending_receipts.is_empty() {
             if !note.is_empty() {
@@ -487,6 +523,46 @@ impl ReplyEvidence {
         }
         message
     }
+}
+
+fn exact_prior_search_arguments<'a>(
+    frame: &'a TurnFrame,
+    query: &ContentDigest,
+) -> Option<&'a serde_json::Value> {
+    let (result_index, call_id) =
+        frame
+            .steps
+            .iter()
+            .enumerate()
+            .rev()
+            .find_map(|(index, step)| {
+                let TurnFrameStep::ToolResult {
+                    output,
+                    facts: Some(facts),
+                    ..
+                } = step
+                else {
+                    return None;
+                };
+                (output.ok
+                    && output.tool_name == "search.grep"
+                    && facts
+                        .search_observation()
+                        .is_some_and(|observation| &observation.query == query))
+                .then_some((index, output.call_id.as_str()))
+            })?;
+    let mut calls = frame.steps[..result_index]
+        .iter()
+        .filter_map(|step| {
+            let TurnFrameStep::AssistantToolCalls { calls, .. } = step else {
+                return None;
+            };
+            Some(calls.iter())
+        })
+        .flatten()
+        .filter(|call| call.name == "search.grep" && call.id == call_id);
+    let call = calls.next()?;
+    calls.next().is_none().then_some(&call.arguments)
 }
 
 fn opts_out_of_source_refresh(text: &str) -> bool {
