@@ -271,6 +271,9 @@ pub struct ExecutionState {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[doc(hidden)]
     pub historical_evidence_reviews: Vec<HistoricalEvidenceReview>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[doc(hidden)]
+    pub historical_reviews_truncated: Option<bool>,
     /// Bounded diagnostic history for ordinary verification and cold review.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comparisons: Option<Box<agent_contracts::ComparisonHistory>>,
@@ -755,7 +758,7 @@ pub(crate) struct ProceduralVerificationReceipt {
 }
 
 impl VerificationRecipeObservation {
-    fn source_inputs_unconfirmed(&self) -> bool {
+    pub(crate) fn source_inputs_unconfirmed(&self) -> bool {
         self.source_unconfirmed || self.source_digest.is_none()
     }
 

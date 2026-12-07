@@ -48,6 +48,7 @@ pub enum RuntimeCommand {
     /// Local host enables persistence of autonomous decisions before opening a named session.
     EnableDurableAutonomousBudget {
         resume_with_unknown_usage: Option<TaskId>,
+        resume_with_model_change: Option<TaskId>,
         reply: Reply<AgentResult<()>>,
     },
     /// Explicit host policy for a fresh Native execution; never model-routable.
@@ -362,6 +363,7 @@ impl RuntimeHandle {
     pub async fn enable_durable_autonomous_budget(&self) -> AgentResult<()> {
         self.call(|reply| RuntimeCommand::EnableDurableAutonomousBudget {
             resume_with_unknown_usage: None,
+            resume_with_model_change: None,
             reply,
         })
         .await
@@ -377,6 +379,21 @@ impl RuntimeHandle {
     ) -> AgentResult<()> {
         self.call(|reply| RuntimeCommand::EnableDurableAutonomousBudget {
             resume_with_unknown_usage: Some(task_id),
+            resume_with_model_change: None,
+            reply,
+        })
+        .await
+    }
+
+    /// Operator-authorized model change for one active Task with a
+    /// checkpoint-matched, settled decision-and-time budget.
+    pub async fn enable_durable_autonomous_budget_with_model_change(
+        &self,
+        task_id: TaskId,
+    ) -> AgentResult<()> {
+        self.call(|reply| RuntimeCommand::EnableDurableAutonomousBudget {
+            resume_with_unknown_usage: None,
+            resume_with_model_change: Some(task_id),
             reply,
         })
         .await

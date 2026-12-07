@@ -1,25 +1,25 @@
 //! Narrow, per-turn evidence attached to an ordinary model reply.
 use super::*;
-use agent_contracts::VerificationSourceScope;
+use agent_contracts::{FileBodyWindow, SearchObservation, VerificationSourceScope};
+use futures_util::{StreamExt, stream};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Default)]
 pub(in crate::actor) struct ReplyEvidence {
-    /// Current file versions shown on the final packed request.
-    files: BTreeMap<String, String>,
-    /// A later request may lose the previous body while it replans.
-    /// That cannot by itself make an unfinished check go away.
-    pending_files: BTreeSet<String>,
+    observed: ReplySources,
+    // A subsequent assembly may omit a stale body, or include a different
+    // window of the same file. Neither repairs an invalidated dependency.
+    pending_files: BTreeMap<String, Vec<FileBodyWindow>>,
+    pending_searches: BTreeMap<ContentDigest, SearchObservation>,
     suite_recovery: Option<SuiteRecovery>,
     receipts: Vec<ReceiptReplyBasis>,
     pending_receipts: BTreeSet<String>,
-    indirect_unconfirmed: bool,
 }
 
 #[derive(Default)]
-pub(super) struct ReplyFiles {
-    versions: BTreeMap<String, String>,
-    indirect_unconfirmed: bool,
+pub(super) struct ReplySources {
+    files: BTreeMap<String, Vec<FileBodyWindow>>,
+    searches: BTreeMap<ContentDigest, SearchObservation>,
 }
 
 /// Typed provenance for a current ordinary receipt shown to the parent.
@@ -96,12 +96,37 @@ struct SuiteRecovery {
 }
 
 impl ReplyEvidence {
-    pub(super) fn set_files(&mut self, files: ReplyFiles) {
-        self.files = files.versions;
-        self.indirect_unconfirmed = files.indirect_unconfirmed;
+    pub(super) fn set_sources(&mut self, sources: ReplySources, reviewing_draft: bool) {
+        if reviewing_draft {
+            // The next answer can reuse the draft even when a late pack
+            // removed the corresponding tool exchange.
+            for (path, windows) in sources.files {
+                let previous = self.observed.files.entry(path).or_default();
+                previous.retain(|old| !replacement_covers(&windows, old));
+                for window in windows {
+                    if !previous.contains(&window) {
+                        previous.push(window);
+                    }
+                }
+            }
+            self.observed.searches.extend(sources.searches);
+        } else {
+            self.observed = sources;
+        }
     }
 
-    pub(super) fn set_receipts(&mut self, receipts: Vec<ReceiptReplyBasis>) {
+    pub(super) fn set_receipts(
+        &mut self,
+        mut receipts: Vec<ReceiptReplyBasis>,
+        reviewing_draft: bool,
+    ) {
+        if reviewing_draft {
+            for prior in std::mem::take(&mut self.receipts) {
+                if !receipts.iter().any(|new| new.recipe == prior.recipe) {
+                    receipts.push(prior);
+                }
+            }
+        }
         self.receipts = receipts;
     }
 
@@ -134,13 +159,21 @@ impl ReplyEvidence {
         frame: &mut TurnFrame,
         execution: &crate::execution::ExecutionState,
     ) {
-        if self.pending_files.is_empty() {
-            return;
-        }
         for step in &mut frame.steps {
-            let TurnFrameStep::ToolResult { output, .. } = step else {
+            let TurnFrameStep::ToolResult { output, facts, .. } = step else {
                 continue;
             };
+            if output.tool_name == "search.grep"
+                && let Some(observed) = facts
+                    .as_deref()
+                    .and_then(|facts| facts.search_observation())
+                && self.pending_searches.get(&observed.query) == Some(observed)
+            {
+                output.model_content.insert_str(0,
+                    "Earlier search result. Repeat the relevant search before using this result as current evidence.\n",
+                );
+                continue;
+            }
             let Some(path) = output.file_path() else {
                 continue;
             };
@@ -149,7 +182,7 @@ impl ReplyEvidence {
             };
             if output.tool_name == "fs.read"
                 && output.ok
-                && self.pending_files.contains(path)
+                && self.pending_files.contains_key(path)
                 && !execution.checked_files.iter().any(|fact| {
                     fact.path == path
                         && fact.digest == revision
@@ -161,6 +194,71 @@ impl ReplyEvidence {
                 );
             }
         }
+    }
+
+    fn recheck_sources(
+        &mut self,
+        execution: &mut crate::execution::ExecutionState,
+        checks: &crate::execution::ResourceRevisionChecks,
+        memberships: &BTreeMap<String, ContentDigest>,
+    ) -> bool {
+        let current = |path: &str| match checks.get(path) {
+            Some(Ok(Some(version))) => Some(version.as_str()),
+            _ => None,
+        };
+        let mut changed = false;
+        for (path, windows) in &self.observed.files {
+            let revision = current(path);
+            if revision.is_some()
+                && windows
+                    .iter()
+                    .all(|window| window.revision.as_deref() == revision)
+            {
+                if self.pending_files.get(path).is_some_and(|pending| {
+                    pending.iter().all(|old| {
+                        old.revision.as_deref() == revision || replacement_covers(windows, old)
+                    })
+                }) {
+                    self.pending_files.remove(path);
+                }
+            } else {
+                let pending = self.pending_files.entry(path.clone()).or_default();
+                for window in windows.iter().filter(|w| w.revision.as_deref() != revision) {
+                    if !pending.contains(window) {
+                        pending.push(window.clone());
+                        changed = true;
+                    }
+                }
+                for fact in &mut execution.checked_files {
+                    if fact.path == *path && Some(fact.digest.as_str()) != revision {
+                        fact.freshness = ResourceFreshness::NeedsRevalidation;
+                    }
+                }
+            }
+        }
+        for (query, search) in &self.observed.searches {
+            let valid = search
+                .files
+                .iter()
+                .all(|(path, digest)| current(path) == Some(digest.to_string().as_str()))
+                && search
+                    .directories
+                    .iter()
+                    .all(|(path, digest)| memberships.get(path) == Some(digest));
+            if valid {
+                if self
+                    .pending_searches
+                    .get(query)
+                    .is_some_and(|prior| !prior.complete || search.complete)
+                {
+                    self.pending_searches.remove(query);
+                }
+            } else if !self.pending_searches.contains_key(query) {
+                self.pending_searches.insert(*query, search.clone());
+                changed = true;
+            }
+        }
+        changed
     }
 
     pub(in crate::actor) fn recovering_suite(&self) -> bool {
@@ -178,7 +276,7 @@ impl ReplyEvidence {
         self.pending_suite().is_some()
             || !self.pending_files.is_empty()
             || !self.pending_receipts.is_empty()
-            || self.indirect_unconfirmed
+            || !self.pending_searches.is_empty()
     }
 
     pub(in crate::actor) fn recovery_note(&self) -> Option<ModelMessage> {
@@ -195,16 +293,17 @@ impl ReplyEvidence {
             }
             note.push_str(&format!(
                 "Before reporting a current result, use confirmed file versions in this request or read the current files at these paths: {}.",
-                serde_json::json!(self.pending_files),
+                serde_json::json!(self.pending_files.keys().collect::<Vec<_>>()),
             ));
         }
-        if self.indirect_unconfirmed {
+        if !self.pending_searches.is_empty() {
             if !note.is_empty() {
                 note.push('\n');
             }
-            note.push_str(
-                "Before reporting current contents for the file referred to indirectly, identify its path and confirm its current body.",
-            );
+            note.push_str(&format!(
+                "Earlier search no longer confirms the current result. Repeat the relevant query in these scopes or report the limits of the earlier search: {}.",
+                serde_json::json!(self.pending_searches.values().map(|row| &row.scope).collect::<BTreeSet<_>>()),
+            ));
         }
         if !self.pending_receipts.is_empty() {
             if !note.is_empty() {
@@ -231,11 +330,19 @@ impl ReplyEvidence {
         if !self.pending_files.is_empty() {
             message.push_str(&format!(
                 " The current file contents are unconfirmed for {}.",
-                serde_json::json!(self.pending_files),
+                serde_json::json!(self.pending_files.keys().collect::<Vec<_>>()),
             ));
         }
-        if self.indirect_unconfirmed {
-            message.push_str(" The current file referred to indirectly could not be confirmed.");
+        if !self.pending_searches.is_empty() {
+            message.push_str(&format!(
+                " Current search results are unconfirmed for {}.",
+                serde_json::json!(
+                    self.pending_searches
+                        .values()
+                        .map(|row| &row.scope)
+                        .collect::<BTreeSet<_>>()
+                ),
+            ));
         }
         if !self.pending_receipts.is_empty() {
             message.push_str(&format!(
@@ -250,9 +357,10 @@ impl ReplyEvidence {
 /// Attach a freshness requirement to a named file's own clause. Resolve
 /// path spans before reading time qualifiers so filenames are opaque and
 /// a separate historical observation cannot veto a current dependency.
-fn current_file_mentions<'a>(
+fn qualified_file_mentions<'a>(
     directive: &str,
     paths: impl IntoIterator<Item = &'a str>,
+    qualifies: fn(&str) -> bool,
 ) -> BTreeSet<&'a str> {
     const SENTENCE: &[char] = &['\n', ';', '；', '。', '?', '？', '!', '！'];
     const COORDINATORS: &[&str] = &[
@@ -269,7 +377,7 @@ fn current_file_mentions<'a>(
     let mut mentions: Vec<_> = paths
         .into_iter()
         .flat_map(|path| {
-            agent_contracts::path_mentions_in_directive(directive, path)
+            observed_path_mentions(directive, path)
                 .into_iter()
                 .map(move |span| (span, path))
         })
@@ -314,12 +422,60 @@ fn current_file_mentions<'a>(
             .unwrap_or(right.len());
         if [&left[left_cut..], &right[..right_cut]]
             .into_iter()
-            .any(has_current_qualifier)
+            .any(qualifies)
         {
             current.insert(*path);
         }
     }
     current
+}
+
+fn current_file_mentions<'a>(
+    directive: &str,
+    paths: impl IntoIterator<Item = &'a str>,
+) -> BTreeSet<&'a str> {
+    qualified_file_mentions(directive, paths, has_current_qualifier)
+}
+
+// These matches concern already-observed sources. They carry no authority
+// to resolve tool paths, grant access or choose between duplicate basenames.
+fn observed_path_mentions(directive: &str, path: &str) -> Vec<std::ops::Range<usize>> {
+    let separated = directive.replace(['?', '!'], " ");
+    let normalized = separated.replace('\\', "/");
+    let mut spans = agent_contracts::path_mentions_in_directive(&separated, path);
+    if !path.is_ascii() {
+        return spans;
+    }
+    let attached = |ch: char| !ch.is_ascii() && ch.is_alphabetic();
+    for (start, _) in normalized.match_indices(path) {
+        let end = start + path.len();
+        let left = normalized[..start].chars().next_back();
+        let right = normalized[end..].chars().next();
+        if !left.is_some_and(attached) && !right.is_some_and(attached) {
+            continue;
+        }
+        let continues_path = |ch: char| ch.is_ascii_alphanumeric() || "_-./".contains(ch);
+        if !left.is_some_and(continues_path) && !right.is_some_and(continues_path) {
+            spans.push(start..end);
+        }
+    }
+    spans.sort_unstable_by_key(|span| (span.start, span.end));
+    spans.dedup();
+    spans
+}
+
+fn historical_qualifier(clause: &str) -> bool {
+    clause
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|word| {
+            matches!(
+                word,
+                "historical" | "recorded" | "initially" | "earlier" | "originally"
+            )
+        })
+        || ["历史", "原先", "当时", "最初", "原来记载", "记载的"]
+            .iter()
+            .any(|cue| clause.contains(cue))
 }
 
 /// An unobserved file can separate two clauses. This heuristic only
@@ -428,12 +584,123 @@ fn asks_for_unnamed_current_source(directive: &str, paths: &BTreeSet<&str>) -> b
         })
 }
 
+pub(super) fn uses_prior_file(prose: &str) -> bool {
+    [
+        "you inspected",
+        "you looked",
+        "you read",
+        "previously inspected",
+        "earlier read",
+        "we looked",
+        "we inspected",
+        "we read",
+        "刚才",
+        "上次",
+        "之前",
+        "此前",
+        "看过",
+        "读过",
+        "再看",
+        "继续",
+        "continue",
+        "resume",
+    ]
+    .iter()
+    .any(|cue| prose.contains(cue))
+}
+
+#[derive(Default)]
+pub(in crate::actor) struct ContinuationFiles {
+    pub paths: Vec<String>,
+    pub alternatives: Vec<String>,
+}
+
+pub(in crate::actor) fn continuation_file_paths(
+    execution: &crate::execution::ExecutionState,
+    directive: &str,
+) -> ContinuationFiles {
+    let paths = execution
+        .carried_reads
+        .iter()
+        .map(|row| row.window.path.as_str())
+        .collect::<BTreeSet<_>>();
+    let mut result = ContinuationFiles::default();
+    let mut by_span = BTreeMap::<(usize, usize), Vec<&str>>::new();
+    for path in &paths {
+        for span in observed_path_mentions(directive, path) {
+            by_span
+                .entry((span.start, span.end))
+                .or_default()
+                .push(path);
+        }
+    }
+    for (span, candidates) in &by_span {
+        if by_span
+            .keys()
+            .any(|other| other != span && other.0 <= span.0 && other.1 >= span.1)
+        {
+            continue;
+        }
+        if let [path] = candidates.as_slice() {
+            result.paths.push((*path).to_owned());
+        } else {
+            result
+                .alternatives
+                .extend(candidates.iter().map(|path| (*path).to_owned()));
+        }
+    }
+    let directive = directive.to_ascii_lowercase();
+    let direct = !result.paths.is_empty() || !result.alternatives.is_empty();
+    if !direct
+        && (uses_prior_file(&directive)
+            || asks_for_unnamed_current_source(&directive, &BTreeSet::new()))
+    {
+        let tokens = agent_contracts::tokenize(&directive);
+        let score = |path: &str| {
+            let basename = path.rsplit('/').next().unwrap_or(path);
+            let stem = basename.rsplit_once('.').map_or(basename, |(stem, _)| stem);
+            agent_contracts::tokenize(stem)
+                .iter()
+                .filter(|word| {
+                    word.chars().count() > 2 && tokens.iter().any(|token| token == *word)
+                })
+                .count()
+        };
+        let best = paths.iter().map(|path| score(path)).max().unwrap_or(0);
+        let mut matches = paths.into_iter().filter(|path| score(path) == best);
+        match (matches.next(), matches.next()) {
+            (Some(path), None) => result.paths.push(path.to_owned()),
+            (Some(a), Some(b)) => result
+                .alternatives
+                .extend([a, b].into_iter().chain(matches).take(4).map(str::to_owned)),
+            _ => {}
+        }
+    }
+    result.paths.sort_unstable();
+    result.paths.dedup();
+    result.alternatives.sort_unstable();
+    result.alternatives.dedup();
+    result
+        .alternatives
+        .retain(|path| !result.paths.contains(path));
+    result
+}
+
+fn replacement_covers(available: &[FileBodyWindow], prior: &FileBodyWindow) -> bool {
+    available.iter().any(|window| {
+        window.complete && (window.covers_file
+            || !prior.covers_file && matches!((window.start_line, window.end_line, prior.start_line, prior.end_line),
+                (Some(start), Some(end), Some(lo), Some(hi)) if start <= lo && end >= hi))
+    })
+}
+
 impl RuntimeActor {
     pub(super) fn current_reply_receipts(
         &self,
         input: &ModelInput,
         closeout: Option<&str>,
         review: Option<&str>,
+        continuation: Option<&str>,
     ) -> Vec<ReceiptReplyBasis> {
         let Some(turn) = self.state.turn.as_ref() else {
             return Vec::new();
@@ -454,6 +721,7 @@ impl RuntimeActor {
                 }
                 (closeout == Some(&basis.reference)
                     || review == Some(&basis.reference)
+                    || continuation == Some(&basis.reference)
                     || input
                         .turn_frame
                         .steps
@@ -464,17 +732,17 @@ impl RuntimeActor {
             .collect()
     }
 
-    pub(super) fn current_reply_files(
+    pub(super) fn current_reply_sources(
         &self,
+        input: &ModelInput,
         context: &MaterializedContext,
         stats: &crate::prompt::ProtocolBodyAssemblyStats,
-    ) -> ReplyFiles {
-        use crate::execution::ResourceFactKind;
+    ) -> ReplySources {
         let Some(turn) = self.state.turn.as_ref() else {
-            return ReplyFiles::default();
+            return ReplySources::default();
         };
         if self.services.resource_version_oracle().is_none() {
-            return ReplyFiles::default();
+            return ReplySources::default();
         }
         let directive = self
             .state
@@ -483,133 +751,254 @@ impl RuntimeActor {
             .map_or(turn.turn_frame.user_message.as_str(), |task| {
                 turn.verification_directives(task).0
             });
-        let current_files = current_file_mentions(
-            directive,
-            turn.execution
-                .checked_files
-                .iter()
-                .map(|fact| fact.path.as_str()),
-        );
-        let visible_file = |path: &str, digest: &str| {
-            stats
-                .file_body_windows
-                .iter()
-                .any(|window| window.path == path && window.revision.as_deref() == Some(digest))
-                || context.foreground.iter().chain(&context.items).any(|item| {
-                    item.file_path.as_deref() == Some(path)
-                        && item.file_revision.as_deref() == Some(digest)
-                        && (item.kind == agent_contracts::ContextKind::FileObservation
-                            || item.kind == agent_contracts::ContextKind::ToolObservation
-                                && item.source.as_deref() == Some("tool:fs.read"))
-                })
-        };
-        let body_facts = turn.execution.checked_files.iter().filter(|fact| {
-            fact.kind == ResourceFactKind::FileBody
-                && fact.freshness == ResourceFreshness::Fresh
-                && agent_contracts::file_body_identity(&fact.path, &fact.digest).is_some()
-                && visible_file(&fact.path, &fact.digest)
-        });
-        let mut versions = body_facts
-            .clone()
-            .filter(|fact| current_files.contains(fact.path.as_str()))
-            .map(|fact| (fact.path.clone(), fact.digest.clone()))
-            .collect::<BTreeMap<_, _>>();
-
-        // Generic requests about the workspace do not create a file
-        // dependency before any file body has been observed.
-        let has_file_observation = turn
+        let paths = turn
             .execution
             .checked_files
             .iter()
-            .any(|fact| fact.kind == ResourceFactKind::FileBody);
-        let indirect_needed =
-            has_file_observation && asks_for_unnamed_current_source(directive, &current_files);
-        let indirect_unconfirmed = indirect_needed && {
-            let reads: BTreeSet<_> = turn
-                .turn_frame
-                .steps
-                .iter()
-                .filter_map(|step| match step {
-                    TurnFrameStep::ToolResult {
-                        output,
-                        facts: Some(facts),
-                        ..
-                    } if output.ok && output.tool_name == "fs.read" => {
-                        Some(facts.resource_touches())
+            .map(|fact| fact.path.as_str())
+            .collect::<BTreeSet<_>>();
+        let named = paths
+            .iter()
+            .copied()
+            .filter(|path| !observed_path_mentions(directive, path).is_empty())
+            .collect::<BTreeSet<_>>();
+        let current = current_file_mentions(directive, named.iter().copied());
+        let historical =
+            qualified_file_mentions(directive, named.iter().copied(), historical_qualifier);
+        let mut prose = directive.to_ascii_lowercase();
+        for path in &named {
+            // Path names are data. For example, historic/first.txt may be
+            // explicitly requested as current.
+            prose = prose.replace(&path.to_ascii_lowercase(), " ");
+        }
+        let history_only = !has_current_qualifier(&prose)
+            && (historical == named && !named.is_empty()
+                || named.is_empty() && historical_qualifier(&prose)
+                || ["initially read", "originally read", "最初读到", "当时读到"]
+                    .iter()
+                    .any(|cue| prose.contains(cue)));
+        let indirect = asks_for_unnamed_current_source(directive, &current)
+            || has_current_qualifier(&prose) && uses_prior_file(&prose);
+        let related = continuation_file_paths(&turn.execution, directive);
+        let relevant = |path: &str| {
+            !history_only
+                && (!historical.contains(path) || current.contains(path))
+                && (named.is_empty()
+                    || named.contains(path)
+                    || indirect
+                    || related.paths.iter().any(|candidate| candidate == path))
+        };
+
+        let mut sources = ReplySources::default();
+        for window in &stats.file_body_windows {
+            if window.revision.as_ref().is_some_and(|revision| {
+                revision.parse::<ContentDigest>().is_ok()
+                    && agent_contracts::file_body_identity(&window.path, revision).is_some()
+            }) && relevant(&window.path)
+            {
+                sources
+                    .files
+                    .entry(window.path.clone())
+                    .or_default()
+                    .push(window.clone());
+            }
+        }
+        // Some engines render a selected body directly rather than through
+        // the protocol cache. Match that visible item against a native fact.
+        for item in context.foreground.iter().chain(&context.items) {
+            let (Some(path), Some(revision)) = (&item.file_path, &item.file_revision) else {
+                continue;
+            };
+            if revision.parse::<ContentDigest>().is_err()
+                || !relevant(path)
+                || !turn.execution.checked_files.iter().any(|fact| {
+                    fact.kind == crate::execution::ResourceFactKind::FileBody
+                        && fact.path == *path
+                        && fact.digest == *revision
+                })
+                || !(item.kind == agent_contracts::ContextKind::FileObservation
+                    || item.kind == agent_contracts::ContextKind::ToolObservation
+                        && item.source.as_deref() == Some("tool:fs.read"))
+            {
+                continue;
+            }
+            let windows = sources.files.entry(path.clone()).or_default();
+            let window = agent_contracts::FileBodyWindow {
+                path: path.clone(),
+                revision: Some(revision.clone()),
+                start_line: item.file_start_line,
+                end_line: item.file_end_line,
+                // Context metadata can describe a range. Only native complete
+                // windows above can attest whole-file coverage.
+                covers_file: false,
+                complete: !item.partial_body
+                    && item.file_start_line.is_some()
+                    && item.file_end_line.is_some(),
+            };
+            if !windows.contains(&window) {
+                windows.push(window);
+            }
+        }
+        // The task can point to an earlier native window even if this
+        // request only exposes its descriptor. Losing the body on restore
+        // cannot let a model republish a known older value as current.
+        if !history_only && has_current_qualifier(&prose) {
+            for read in &turn.execution.carried_reads {
+                let window = &read.window;
+                if read.validate() && relevant(&window.path) && related.paths.contains(&window.path)
+                {
+                    let windows = sources.files.entry(window.path.clone()).or_default();
+                    if !windows.contains(window) && !replacement_covers(windows, window) {
+                        windows.push(window.clone());
                     }
-                    _ => None,
-                })
-                .flatten()
-                .map(|touch| touch.path.as_str())
-                .filter(|path| {
-                    !agent_contracts::path_exactly_in_directive(directive, path)
-                        || current_files.contains(path)
-                })
-                .collect();
-            let mut visible = false;
-            // An unnamed reference can depend on several files, including a
-            // file discovered through an index. Check the observed versions
-            // from this turn which are still visible, or visible prior
-            // bodies if no current read has narrowed the set.
-            for fact in body_facts {
-                let path = fact.path.as_str();
-                if if reads.is_empty() {
-                    !agent_contracts::path_exactly_in_directive(directive, path)
-                        || current_files.contains(path)
-                } else {
-                    reads.contains(path)
-                } {
-                    versions.insert(fact.path.clone(), fact.digest.clone());
-                    visible = true;
                 }
             }
-            !visible
-        };
-        ReplyFiles {
-            versions,
-            indirect_unconfirmed,
         }
+        // Provenance is settled by the native dispatcher and Core. A
+        // pre-edit read is an observation of the input to an applied write.
+        // It does not force an extra read just to report that operation.
+        let mut written = BTreeMap::new();
+        for step in &turn.turn_frame.steps {
+            if let TurnFrameStep::ToolResult {
+                output,
+                facts: Some(facts),
+                ..
+            } = step
+                && output.ok
+                && let agent_contracts::MutationFootprint::Known(touches) =
+                    facts.mutation_footprint(true, output.may_mutate_workspace())
+            {
+                for touch in touches {
+                    if let Some(revision) = touch.revision {
+                        written.insert(touch.path, revision);
+                    }
+                }
+            }
+        }
+        let needs_current_contents = has_current_qualifier(&prose);
+        if needs_current_contents {
+            for step in &input.turn_frame.steps {
+                if let TurnFrameStep::ToolResult {
+                    output,
+                    facts: Some(facts),
+                    ..
+                } = step
+                    && facts.may_mutate_workspace() == Some(true)
+                {
+                    for body in agent_contracts::observed_file_bodies(output, facts) {
+                        let window = body.window();
+                        if relevant(&window.path) {
+                            sources
+                                .files
+                                .entry(window.path.clone())
+                                .or_default()
+                                .push(window);
+                        }
+                    }
+                }
+            }
+        }
+        for (path, windows) in &mut sources.files {
+            if let Some(fact) = turn.execution.fact_for(path) {
+                if !needs_current_contents && written.get(path) == Some(&fact.digest) {
+                    windows
+                        .retain(|window| window.revision.as_deref() == Some(fact.digest.as_str()));
+                }
+                // A newer on-wire observation supersedes old coverage only
+                // for the same range. An unrelated new read can't discharge it.
+                let fresh = windows
+                    .iter()
+                    .filter(|w| w.revision.as_deref() == Some(fact.digest.as_str()))
+                    .cloned()
+                    .collect::<Vec<_>>();
+                windows.retain(|prior| {
+                    prior.revision.as_deref() == Some(fact.digest.as_str())
+                        || !replacement_covers(&fresh, prior)
+                });
+            }
+        }
+
+        sources.files.retain(|_, windows| !windows.is_empty());
+        if !history_only {
+            // These are the tool results in the priced final request. A saved
+            // page or a producer's display text cannot mint new scan evidence.
+            for step in &input.turn_frame.steps {
+                if let TurnFrameStep::ToolResult {
+                    output,
+                    facts: Some(facts),
+                    ..
+                } = step
+                    && output.tool_name == "search.grep"
+                    && let Some(observation) = facts.search_observation()
+                    && (!observation.files.is_empty() || !observation.directories.is_empty())
+                {
+                    sources
+                        .searches
+                        .insert(observation.query, observation.clone());
+                }
+            }
+        }
+        sources
     }
 
-    /// Apply a bounded workspace revision check. Keep the old versions as
-    /// historical observations and let normal model preparation refresh the
-    /// facts before a replan. A missing lookup or missing body in a later
-    /// request does not discharge an already invalidated file dependency.
+    /// Revalidate the assembled evidence, sharing one deadline across file
+    /// versions and directory membership. This never reruns a tool or grants
+    /// authority. Missing and failed lookups leave a visible obligation.
     pub(in crate::actor) async fn recheck_reply_files(&mut self) -> bool {
         let Some(turn) = self.state.turn.as_ref() else {
             return false;
         };
-        if turn.reply_evidence.files.is_empty() {
+        let observed = &turn.reply_evidence.observed;
+        if observed.files.is_empty() && observed.searches.is_empty() {
             return false;
         }
-        let checks = if let Some(oracle) = self.services.resource_version_oracle() {
-            let paths = turn.reply_evidence.files.keys().cloned().collect();
+        let Some(oracle) = self.services.resource_version_oracle() else {
+            return false;
+        };
+        let deadline =
+            tokio::time::Instant::now() + super::super::revalidation::REVALIDATION_TIMEOUT;
+        let paths = observed
+            .files
+            .keys()
+            .chain(observed.searches.values().flat_map(|row| row.files.keys()))
+            .cloned()
+            .collect::<BTreeSet<_>>();
+        let directories = observed
+            .searches
+            .values()
+            .flat_map(|row| row.directories.keys().cloned())
+            .collect::<BTreeSet<String>>();
+        let membership = async {
+            let mut results = BTreeMap::new();
+            let lookups = stream::iter(directories)
+                .map(move |path| async move {
+                    let result = oracle.directory_membership(&path).await;
+                    (path, result)
+                })
+                .buffer_unordered(4);
+            tokio::pin!(lookups);
+            while let Ok(Some((path, result))) =
+                tokio::time::timeout_at(deadline, lookups.next()).await
+            {
+                if let Ok(Some(digest)) = result {
+                    results.insert(path, digest);
+                }
+            }
+            results
+        };
+        let (checks, memberships) = tokio::join!(
             crate::execution::check_resource_revisions_until(
                 oracle,
-                paths,
-                tokio::time::Instant::now() + super::super::revalidation::REVALIDATION_TIMEOUT,
-            )
-            .await
-        } else {
-            Default::default()
-        };
+                paths.into_iter().collect(),
+                deadline
+            ),
+            membership,
+        );
         let Some(turn) = self.state.turn.as_mut() else {
             return false;
         };
-        let mut changed = false;
-        for (path, digest) in &turn.reply_evidence.files {
-            if matches!(checks.get(path), Some(Ok(Some(current))) if current == digest) {
-                turn.reply_evidence.pending_files.remove(path);
-            } else {
-                changed |= turn.reply_evidence.pending_files.insert(path.clone());
-                for fact in &mut turn.execution.checked_files {
-                    if fact.path == *path && fact.digest == *digest {
-                        fact.freshness = ResourceFreshness::NeedsRevalidation;
-                    }
-                }
-            }
-        }
-        changed
+        turn.reply_evidence
+            .recheck_sources(&mut turn.execution, &checks, &memberships)
     }
 
     pub(in crate::actor) fn recheck_suite_reply_basis(&mut self) -> bool {
@@ -653,6 +1042,70 @@ impl RuntimeActor {
 #[cfg(test)]
 mod tests {
     use super::{asks_for_unnamed_current_source, current_file_mentions, observed_run_recipe};
+
+    #[test]
+    fn duplicate_basenames_are_candidates_until_the_path_is_resolved() {
+        use super::*;
+        let rows = ["a/settings.txt", "b/settings.txt"]
+            .into_iter()
+            .map(|path| crate::execution::body_cache::CarriedReadBody {
+                window: FileBodyWindow {
+                    path: path.into(),
+                    ..Default::default()
+                },
+                artifact_ref: String::new(),
+            })
+            .collect();
+        let state = crate::execution::ExecutionState {
+            carried_reads: rows,
+            ..Default::default()
+        };
+        let choice = continuation_file_paths(&state, "Continue. Check settings.txt");
+        assert!(choice.paths.is_empty());
+        assert_eq!(choice.alternatives, ["a/settings.txt", "b/settings.txt"]);
+        let choice = continuation_file_paths(&state, "继续。查一下 b/settings.txt。");
+        assert_eq!(choice.paths, ["b/settings.txt"]);
+        assert!(choice.alternatives.is_empty());
+    }
+
+    #[test]
+    fn unconfirmed_ranges_survive_repacking_and_require_covering_evidence() {
+        use super::*;
+        let path = "main.rs";
+        let window = |lo, hi, revision: &str| FileBodyWindow {
+            path: path.into(),
+            revision: Some(revision.into()),
+            start_line: Some(lo),
+            end_line: Some(hi),
+            covers_file: false,
+            complete: true,
+        };
+        let sources = |w| ReplySources {
+            files: BTreeMap::from([(path.into(), vec![w])]),
+            ..Default::default()
+        };
+        let mut evidence = ReplyEvidence::default();
+        let mut execution = crate::execution::ExecutionState::default();
+        let mut versions = crate::execution::ResourceRevisionChecks::new();
+        evidence.set_sources(sources(window(4, 9, "old")), false);
+        // The oracle did not finish this path.
+        assert!(evidence.recheck_sources(&mut execution, &versions, &BTreeMap::new()));
+        evidence.set_sources(ReplySources::default(), true);
+        assert!(evidence.is_pending());
+        versions.insert(path.into(), Ok(Some("new".into())));
+        evidence.set_sources(sources(window(12, 14, "new")), false);
+        assert!(!evidence.recheck_sources(&mut execution, &versions, &BTreeMap::new()));
+        assert!(
+            evidence.is_pending(),
+            "reading another range repaired nothing"
+        );
+        evidence.set_sources(sources(window(3, 11, "new")), false);
+        assert!(!evidence.recheck_sources(&mut execution, &versions, &BTreeMap::new()));
+        assert!(
+            !evidence.is_pending(),
+            "a current covering window must clear the debt"
+        );
+    }
 
     #[test]
     fn observing_a_named_run_does_not_remove_an_explicit_current_requirement() {

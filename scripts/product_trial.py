@@ -145,13 +145,15 @@ def run_id_events(rows):
 
 async def native_turn(binary, directory, project, profile, nonce, name, instruction, permits,
                       *, expected_task=None, cancel_before_write=False, continued=False, isolated=False,
-                      process_env=None, timeout=495):
+                      process_env=None, timeout=495, resume_with_model_change=None):
     """Use a positional first instruction and the operator's typed continuation lane."""
     start = monotonic()
     argv = [str(binary)]
     if profile is not None:
         argv.append(f"--settings={profile}")
     argv.extend([f"--session={name}", "--jsonl", "--interactive-approvals"])
+    if resume_with_model_change is not None:
+        argv.append(f"--resume-with-model-change={resume_with_model_change}")
     if isolated:
         argv.append("--isolated")
     if continued:

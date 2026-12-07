@@ -827,6 +827,11 @@ impl RuntimeActor {
                 let history = &mut turn.execution.historical_evidence_reviews;
                 if history.len() >= MAX_HISTORICAL_REVIEWS {
                     history.remove(0);
+                    turn.execution.historical_reviews_truncated = Some(true);
+                } else {
+                    turn.execution
+                        .historical_reviews_truncated
+                        .get_or_insert(false);
                 }
                 history.push(HistoricalEvidenceReview {
                     turn_id: turn.turn_id,
@@ -853,34 +858,17 @@ impl RuntimeActor {
 
     pub(super) fn historical_evidence_review_note(&self, directive: &str) -> Option<ModelMessage> {
         let turn = self.state.turn.as_ref()?;
-        let asked = directive.to_ascii_lowercase();
-        let wants_review = [
-            "reviewer",
-            "independent review",
-            "previous review",
-            "review report",
-            "子复核",
-            "子审阅",
-            "子代理",
-            "复核报告",
-            "审阅报告",
-        ]
-        .iter()
-        .any(|phrase| asked.contains(phrase));
-        let mut historical = turn
+        let historical = turn
             .execution
             .historical_evidence_reviews
             .iter()
-            .rev()
-            .filter(|row| row.turn_id != turn.turn_id);
-        let review = historical
-            .clone()
-            .find(|row| directive.contains(&row.receipt))
-            .or_else(|| wants_review.then(|| historical.next()).flatten())?;
-        Some(ModelMessage::user(format!(
-            "Historical independent review. Advisory for its recorded run only. It cannot confirm the current source.\n{}",
-            serde_json::to_string(review).ok()?,
-        )))
+            .filter(|row| row.turn_id != turn.turn_id)
+            .collect::<Vec<_>>();
+        let truncated = turn
+            .execution
+            .historical_reviews_truncated
+            .unwrap_or(historical.len() == crate::execution::MAX_HISTORICAL_REVIEWS);
+        historical_review_message(directive, &historical, truncated)
     }
 
     pub(super) fn is_evidence_review_operation(&self, operation_id: OperationId) -> bool {
@@ -927,6 +915,144 @@ impl RuntimeActor {
             })
         }
     }
+}
+
+fn historical_review_message(
+    directive: &str,
+    history: &[&crate::execution::HistoricalEvidenceReview],
+    truncated: bool,
+) -> Option<ModelMessage> {
+    let asked = directive.to_ascii_lowercase();
+    let wants_review = [
+        "reviewer",
+        "independent review",
+        "previous review",
+        "review report",
+        "子复核",
+        "子审阅",
+        "子代理",
+        "复核报告",
+        "审阅报告",
+        "独立复查",
+        "独立复核",
+        "上次复查",
+        "上次复核",
+    ]
+    .iter()
+    .any(|phrase| asked.contains(phrase));
+    // Identifiers are case-sensitive. Accept punctuation around them but
+    // never match a prefix of a longer call or sealed receipt.
+    let mut tokens = directive
+        .split(|ch: char| {
+            ch.is_whitespace()
+                || matches!(
+                    ch,
+                    '`' | '\''
+                        | '"'
+                        | '('
+                        | ')'
+                        | '['
+                        | ']'
+                        | '<'
+                        | '>'
+                        | ','
+                        | '，'
+                        | '。'
+                        | '；'
+                        | '？'
+                        | '！'
+                        | '（'
+                        | '）'
+                        | '【'
+                        | '】'
+                )
+        })
+        .map(|word| word.trim_end_matches(['.', '?', '!', ';', ':']))
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>();
+    tokens.sort_unstable();
+    tokens.dedup();
+    let selectors = tokens
+        .iter()
+        .copied()
+        .filter(|word| {
+            history
+                .iter()
+                .any(|row| row.call_id == *word || row.receipt == *word)
+                || wants_review
+                    && (word.starts_with("artifact://")
+                        || word.starts_with("call_")
+                        || word.starts_with("call-")
+                        || word.starts_with("toolu_")
+                        || word.parse::<agent_contracts::TurnId>().is_ok())
+        })
+        .collect::<Vec<_>>();
+    if !wants_review && selectors.is_empty() {
+        return None;
+    }
+
+    let ordinal = [
+        ("first ", "第一次"),
+        ("second ", "第二次"),
+        ("third ", "第三次"),
+        ("fourth ", "第四次"),
+    ]
+    .iter()
+    .position(|(en, zh)| asked.contains(en) || asked.contains(zh));
+    let explicit_id = [
+        "call id",
+        "call_id",
+        "调用 id",
+        "调用标识",
+        "turn id",
+        "回合 id",
+    ]
+    .iter()
+    .any(|cue| asked.contains(cue));
+    let select = |word: &str, row: &crate::execution::HistoricalEvidenceReview| {
+        row.receipt == word
+            || row.call_id == word
+            || word.parse::<agent_contracts::TurnId>().ok() == Some(row.turn_id)
+    };
+    let selected = if selectors.is_empty() {
+        if explicit_id {
+            None
+        } else if let Some(index) = ordinal {
+            (!truncated).then(|| history.get(index).copied()).flatten()
+        } else {
+            history.last().copied()
+        }
+    } else {
+        let mut matches = history
+            .iter()
+            .copied()
+            .filter(|row| selectors.iter().all(|word| select(word, row)));
+        let first = matches.next();
+        if matches.next().is_some() {
+            None
+        } else {
+            first
+        }
+    };
+    Some(if let Some(review) = selected {
+        ModelMessage::user(format!(
+            "Historical independent review. Advisory for its recorded run only. It cannot confirm the current source.\n{}",
+            serde_json::to_string(review).ok()?,
+        ))
+    } else {
+        let retained = history
+            .iter()
+            .map(|row| {
+                serde_json::json!({
+                    "turn_id": row.turn_id, "call_id": row.call_id, "receipt": row.receipt,
+                })
+            })
+            .collect::<Vec<_>>();
+        ModelMessage::user(format!(
+            "The requested historical review cannot be uniquely identified from retained reviews. Use an exact turn and call or a sealed receipt. Retained references (historical only): {}",
+            serde_json::json!(retained),
+        ))
+    })
 }
 
 /// The final-report action uses these existing fields and their original
@@ -1130,6 +1256,43 @@ mod tests {
             digest,
             observation_window: None,
         }
+    }
+
+    #[test]
+    fn explicit_historical_selector_never_falls_back_to_another_review() {
+        let row = |call: &str, excerpt: &str| crate::execution::HistoricalEvidenceReview {
+            turn_id: agent_contracts::TurnId::new(),
+            directive_revision: 1,
+            recipe_id: "suite".into(),
+            call_id: call.into(),
+            receipt: format!("artifact://{call}/receipt"),
+            scope: VerificationSourceScope::Project,
+            source_digest: ContentDigest::sha256_bytes(b"test"),
+            observation_window_ms: Some((1, 2)),
+            excerpt: excerpt.into(),
+            partial: false,
+        };
+        let first = row("call-one", "OLD-LIMIT");
+        let second = row("call-one-more", "NEW-LIMIT");
+        let history = [&first, &second];
+        for query in ["First reviewer, call-one?", "第一次独立复查（call-one）"] {
+            let rendered = historical_review_message(query, &history, false).unwrap();
+            assert!(rendered.content.contains("OLD-LIMIT"), "{rendered:?}");
+            assert!(!rendered.content.contains("NEW-LIMIT"));
+        }
+        let duplicate = row("call-one", "OTHER-LIMIT");
+        for (query, history) in [
+            ("Most recent reviewer, use call-unknown.", [&first, &second]),
+            ("Reviewer for call-one?", [&first, &duplicate]),
+        ] {
+            let rendered = historical_review_message(query, &history, true).unwrap();
+            assert!(rendered.content.contains("cannot be uniquely identified"));
+            assert!(!rendered.content.contains("LIMIT"));
+        }
+        let rendered = historical_review_message("First reviewer", &history, true).unwrap();
+        assert!(rendered.content.contains("cannot be uniquely identified"));
+        let rendered = historical_review_message("上次独立复查", &history, true).unwrap();
+        assert!(rendered.content.contains("NEW-LIMIT"));
     }
 
     #[test]

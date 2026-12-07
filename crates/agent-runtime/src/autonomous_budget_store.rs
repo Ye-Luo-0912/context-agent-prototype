@@ -19,8 +19,23 @@ pub(crate) type Publisher = fn(&Path, &Path) -> AgentResult<()>;
 pub(crate) struct BudgetBinding {
     pub journal: AuthorityJournalId,
     pub provider_profile: String,
+    /// Legacy records may not know whether the provider enforced a separate
+    /// cumulative budget. Only known decision-and-time records can switch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cumulative_usage_limited: Option<bool>,
     pub transport_recovery_limit: u8,
     pub verified_completion: bool,
+}
+
+impl BudgetBinding {
+    pub fn same_budget_scope(&self, binding: &Self) -> bool {
+        self.journal == binding.journal
+            && self.transport_recovery_limit == binding.transport_recovery_limit
+            && self.verified_completion == binding.verified_completion
+            && self
+                .cumulative_usage_limited
+                .is_none_or(|old| binding.cumulative_usage_limited == Some(old))
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -47,6 +62,20 @@ impl BudgetRecord {
             binding,
             budget,
         }
+    }
+
+    pub fn allows_model_change(
+        &self,
+        binding: &BudgetBinding,
+        observed: &AutonomousRunBudget,
+    ) -> bool {
+        self.binding.same_budget_scope(binding)
+            && self.binding.provider_profile != binding.provider_profile
+            && !self.binding.provider_profile.is_empty()
+            && !binding.provider_profile.is_empty()
+            && self.binding.cumulative_usage_limited == Some(false)
+            && binding.cumulative_usage_limited == Some(false)
+            && self.covers(observed)
     }
 
     pub fn covers(&self, observed: &AutonomousRunBudget) -> bool {
@@ -237,6 +266,7 @@ mod tests {
             BudgetBinding {
                 journal: AuthorityJournalId::new(),
                 provider_profile: "fixture".into(),
+                cumulative_usage_limited: None,
                 transport_recovery_limit: 3,
                 verified_completion: false,
             },
@@ -257,6 +287,32 @@ mod tests {
                 }),
             },
         )
+    }
+
+    #[test]
+    fn model_change_needs_settled_budget_and_known_local_policy() {
+        let mut old = record();
+        old.binding.provider_profile = "old-profile".into();
+        old.binding.cumulative_usage_limited = Some(false);
+        let mut new_binding = BudgetBinding {
+            provider_profile: "new-profile".into(),
+            journal: old.binding.journal,
+            ..record().binding
+        };
+        let mut observed = old.budget.clone();
+        new_binding.cumulative_usage_limited = Some(false);
+        assert!(old.allows_model_change(&new_binding, &observed));
+        new_binding.journal = AuthorityJournalId::new();
+        assert!(!old.allows_model_change(&new_binding, &observed));
+        new_binding.journal = old.binding.journal;
+        for state in [Some(true), None] {
+            old.binding.cumulative_usage_limited = state;
+            assert!(!old.allows_model_change(&new_binding, &observed));
+        }
+        old.binding.cumulative_usage_limited = Some(false);
+        observed.durable_receipt.as_mut().unwrap().pending_usage = true;
+        old.budget.durable_receipt.as_mut().unwrap().pending_usage = true;
+        assert!(!old.allows_model_change(&new_binding, &observed));
     }
 
     #[test]

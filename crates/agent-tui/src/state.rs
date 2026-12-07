@@ -1061,6 +1061,7 @@ impl AppState {
         match envelope.event {
             RuntimeEvent::AutonomousDispatchAccounted { .. }
             | RuntimeEvent::AutonomousUsageGapResumeAuthorized { .. }
+            | RuntimeEvent::AutonomousModelChangeAuthorized { .. }
             | RuntimeEvent::ModelAttempt { .. }
             | RuntimeEvent::TaskNoteRecorded { .. } => {}
             RuntimeEvent::RunStarted => self.status = "ready".into(),

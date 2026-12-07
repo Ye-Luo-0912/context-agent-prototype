@@ -255,6 +255,7 @@ pub async fn configure_operator_autonomy(
     settings: &Settings,
     named: bool,
     resume_with_unknown_usage: Option<TaskId>,
+    resume_with_model_change: Option<TaskId>,
 ) -> anyhow::Result<()> {
     let handle = runtime.handle();
     let policy = AutonomousExecutionPolicy {
@@ -274,8 +275,16 @@ pub async fn configure_operator_autonomy(
     handle
         .configure_settled_probe_completion(settings.retain_settled_probe_failures)
         .await?;
+    anyhow::ensure!(
+        resume_with_unknown_usage.is_none() || resume_with_model_change.is_none(),
+        "choose either usage-gap recovery or a model change"
+    );
     if named {
-        if let Some(task_id) = resume_with_unknown_usage {
+        if let Some(task_id) = resume_with_model_change {
+            handle
+                .enable_durable_autonomous_budget_with_model_change(task_id)
+                .await?;
+        } else if let Some(task_id) = resume_with_unknown_usage {
             handle
                 .enable_durable_autonomous_budget_with_unknown_usage(task_id)
                 .await?;

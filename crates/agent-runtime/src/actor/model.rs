@@ -3,10 +3,11 @@ use super::*;
 use crate::task::COMPLETION_REPAIR_VIEW_CHARS;
 use agent_contracts::ModelMessage;
 
+mod continuation;
 mod reply_evidence;
 mod suite_sequence;
 
-pub(super) use reply_evidence::ReplyEvidence;
+pub(super) use reply_evidence::{ReplyEvidence, continuation_file_paths};
 
 #[derive(Clone, PartialEq, Eq)]
 pub(super) struct SuiteReplyBasis {
@@ -2961,11 +2962,12 @@ impl RuntimeActor {
             .is_empty()
             .then(|| self.current_suite_reply_basis())
             .flatten();
-        let reply_files = self.current_reply_files(&materialized, &body_cache_stats);
+        let reply_sources = self.current_reply_sources(&input, &materialized, &body_cache_stats);
         let reply_receipts = self.current_reply_receipts(
             &input,
             closeout_reference.as_deref(),
             review_receipt.as_deref().filter(|_| review_included),
+            body_cache_stats.continuation_receipt.as_deref(),
         );
         let tool_surface = surface_plan.into_snapshot(surface_revision);
         let operation_id = OperationId::new();
@@ -3039,8 +3041,10 @@ impl RuntimeActor {
         turn.tool_surface = Some(tool_surface);
         turn.model_finalization = model_finalization;
         turn.suite_reply_basis = suite_reply_basis;
-        turn.reply_evidence.set_files(reply_files);
-        turn.reply_evidence.set_receipts(reply_receipts);
+        turn.reply_evidence
+            .set_sources(reply_sources, turn.autonomous_review_pending);
+        turn.reply_evidence
+            .set_receipts(reply_receipts, turn.autonomous_review_pending);
         turn.op = Some(InFlightOp {
             operation_id,
             turn_id,
@@ -3489,6 +3493,10 @@ impl RuntimeActor {
             .and_then(|turn| turn.reply_evidence.recovery_note())
         {
             input.current_state_frame.push(note);
+        }
+        if let Some((note, receipt)) = self.continuation_evidence_note(turn_frame, &stats) {
+            input.current_state_frame.push(note);
+            stats.continuation_receipt = receipt;
         }
         if let Some(note) = self.historical_evidence_review_note(&turn_frame.user_message) {
             input.current_state_frame.push(note);

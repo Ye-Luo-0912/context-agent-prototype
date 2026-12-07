@@ -943,7 +943,7 @@ async fn serve_operator_session(args: &Args, settings: Settings) -> anyhow::Resu
     } = compose_operator_session(&settings, approval, Some(&plan), system_policy).await?;
     let _events = composed.subscribe();
     composed.instance.start().await?;
-    configure_operator_autonomy(&composed, &settings, true, None).await?;
+    configure_operator_autonomy(&composed, &settings, true, None, None).await?;
     session
         .boot(&composed.instance, &composed.workspace, plan.checkpoint)
         .await?;

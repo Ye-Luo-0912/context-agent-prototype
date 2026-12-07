@@ -454,6 +454,7 @@ impl RuntimeActor {
     pub(super) fn configure_durable_autonomous_budget(
         &mut self,
         resume_with_unknown_usage: Option<TaskId>,
+        resume_with_model_change: Option<TaskId>,
     ) -> AgentResult<()> {
         self.ensure_idle()?;
         if self.state.autonomous_policy.is_none() || !self.state.tasks.list().is_empty() {
@@ -469,16 +470,26 @@ impl RuntimeActor {
                 "durable autonomous budget requires an event journal".into(),
             ));
         }
-        if resume_with_unknown_usage.is_some()
+        if resume_with_unknown_usage.is_some() && resume_with_model_change.is_some() {
+            return Err(AgentError::InvalidRequest(
+                "choose either usage-gap recovery or a model change".into(),
+            ));
+        }
+        if (resume_with_unknown_usage.is_some() || resume_with_model_change.is_some())
             && self
                 .services
                 .model_transport()
                 .cumulative_budget_feedback()
                 .is_some()
         {
-            return Err(AgentError::InvalidRequest(
-                "resuming with unknown usage requires a decision-and-time budget without a host cumulative usage ledger".into(),
-            ));
+            let action = if resume_with_unknown_usage.is_some() {
+                "resuming with unknown usage"
+            } else {
+                "resuming with a model change"
+            };
+            return Err(AgentError::InvalidRequest(format!(
+                "{action} requires a decision-and-time budget without a host cumulative usage ledger"
+            )));
         }
         self.autonomous_budget_publisher()?;
         let authority = self.core.authority_checkpoint_marker()?.ok_or_else(|| {
@@ -486,6 +497,7 @@ impl RuntimeActor {
         })?;
         self.state.autonomous_budget_journal = Some(authority.journal_id);
         self.state.autonomous_resume_with_unknown_usage = resume_with_unknown_usage;
+        self.state.autonomous_resume_with_model_change = resume_with_model_change;
         Ok(())
     }
 
@@ -552,6 +564,12 @@ impl RuntimeActor {
                 .into(),
             transport_recovery_limit: self.state.autonomous_transport_recovery_limit,
             verified_completion: self.state.autonomous_require_verified_completion,
+            cumulative_usage_limited: Some(
+                self.services
+                    .model_transport()
+                    .cumulative_budget_feedback()
+                    .is_some(),
+            ),
         })
     }
 
@@ -604,7 +622,8 @@ impl RuntimeActor {
             match autonomous_budget_store::load(path.clone(), task.id).await {
                 Ok(Some(mut record)) => {
                     blocked = record.budget.recovery_view(task.id);
-                    if record.binding != self.autonomous_budget_binding()?
+                    let binding = self.autonomous_budget_binding()?;
+                    if !record.binding.same_budget_scope(&binding)
                         || record.budget.decision_limit != self.services.max_tool_rounds()
                         || record.budget.review_limit != policy.max_final_reviews
                         || record.budget.deadline_ms - record.budget.started_at_ms
@@ -612,6 +631,31 @@ impl RuntimeActor {
                     {
                         blocked.phase = AutonomousRecoveryPhase::PolicyMismatch;
                         recovery.blocked.insert(task.id, blocked);
+                        continue;
+                    }
+                    if record.binding.provider_profile != binding.provider_profile {
+                        if checkpoint.tasks.active == Some(task.id)
+                            && self.state.autonomous_resume_with_model_change == Some(task.id)
+                            && record.allows_model_change(&binding, observed)
+                        {
+                            // Keep the same spent budget. The new provider binding is
+                            // persisted by the normal admission path, after restore.
+                            self.core
+                                .emit_event_durable(RuntimeEvent::AutonomousModelChangeAuthorized {
+                                    task_id: task.id,
+                                    checkpoint_sequence: checkpoint.snapshot_sequence,
+                                    previous_profile: record.binding.provider_profile,
+                                    current_profile: binding.provider_profile,
+                                    decisions_used: record.budget.decisions_used,
+                                    deadline_ms: record.budget.deadline_ms,
+                                })
+                                .await?;
+                            record.budget.stop_reason = observed.stop_reason;
+                            recovery.budgets.insert(task.id, record.budget);
+                        } else {
+                            blocked.phase = AutonomousRecoveryPhase::PolicyMismatch;
+                            recovery.blocked.insert(task.id, blocked);
+                        }
                         continue;
                     }
                     let retained_usage = self

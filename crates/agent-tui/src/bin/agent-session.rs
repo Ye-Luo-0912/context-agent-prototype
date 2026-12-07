@@ -67,6 +67,7 @@ struct SessionOptions {
     sessions_after: Option<String>,
     interactive_approvals: bool,
     resume_with_unknown_usage: Option<TaskId>,
+    resume_with_model_change: Option<TaskId>,
     delivery: Option<DeliveryCommand>,
     recipe: Option<String>,
     backend_url: Option<String>,
@@ -93,6 +94,7 @@ impl SessionOptions {
         let mut sessions_after = None;
         let mut interactive_approvals = false;
         let mut resume_with_unknown_usage = None;
+        let mut resume_with_model_change = None;
         let mut delivery = None;
         let mut recipe = None;
         let mut backend_url = None;
@@ -166,6 +168,13 @@ impl SessionOptions {
                     .context("pass the exact Task ID for usage-gap recovery")?;
                 if resume_with_unknown_usage.replace(task_id).is_some() {
                     bail!("pass one Task ID for usage-gap recovery");
+                }
+            } else if let Some(value) = arg.strip_prefix("--resume-with-model-change=") {
+                let task_id = value
+                    .parse()
+                    .context("pass the exact Task ID for a model change")?;
+                if resume_with_model_change.replace(task_id).is_some() {
+                    bail!("pass one Task ID for a model change");
                 }
             } else if let Some(path) = arg.strip_prefix("--export-delivery=") {
                 if delivery
@@ -257,6 +266,7 @@ impl SessionOptions {
                 || search_sessions.is_some()
                 || interactive_approvals
                 || resume_with_unknown_usage.is_some()
+                || resume_with_model_change.is_some()
                 || delivery.is_some())
         {
             bail!(
@@ -294,6 +304,21 @@ impl SessionOptions {
         {
             bail!(
                 "--resume-with-unknown-usage requires reopening one named session without a new goal"
+            );
+        }
+        if resume_with_model_change.is_some()
+            && (session.is_none()
+                || goal.is_some()
+                || goal_file.is_some()
+                || check_only
+                || delivery.is_some()
+                || list_sessions
+                || search_sessions.is_some()
+                || isolated
+                || resume_with_unknown_usage.is_some())
+        {
+            bail!(
+                "--resume-with-model-change requires an existing named session without a new goal or usage-gap recovery"
             );
         }
         if delivery.is_some()
@@ -359,6 +384,7 @@ impl SessionOptions {
             sessions_after,
             interactive_approvals,
             resume_with_unknown_usage,
+            resume_with_model_change,
             delivery,
             recipe,
             backend_url,
@@ -939,6 +965,7 @@ async fn run(
         isolated,
         interactive_approvals,
         resume_with_unknown_usage,
+        resume_with_model_change,
         ..
     } = options;
     let plain = (instruction_entry || continue_goal) && !jsonl;
@@ -975,6 +1002,15 @@ async fn run(
             != Some(task_id)
     {
         bail!("usage-gap authorization does not match the active Task in this checkpoint");
+    }
+    if let Some(task_id) = resume_with_model_change
+        && plan
+            .as_ref()
+            .and_then(|plan| plan.checkpoint.as_ref())
+            .and_then(|checkpoint| checkpoint.current_task_id)
+            != Some(task_id)
+    {
+        bail!("model change does not match the active Task in this checkpoint");
     }
     let resumed = plan.as_ref().is_some_and(|plan| plan.checkpoint.is_some());
     if continue_goal && !resumed {
@@ -1033,6 +1069,7 @@ async fn run(
         &settings,
         named.is_some(),
         resume_with_unknown_usage,
+        resume_with_model_change,
     )
     .await?;
     let store = CheckpointStore::new(runtime.workspace.state_dir().join("checkpoints"));
@@ -1313,6 +1350,9 @@ fn main() -> anyhow::Result<()> {
         );
         println!(
             "Use --resume-with-unknown-usage=<Task ID> with an existing named session to retain unknown usage while continuing. The latest dispatch must match the checkpoint and have known usage or a verified failed terminal without accepted output."
+        );
+        println!(
+            "Use --resume-with-model-change=<Task ID> with the new operator profile and an existing named session. The settled decision limit, used decisions and deadline are retained."
         );
         println!(
             "Use --validate-delivery=<absolute directory> --recipe=<id> to run a declared acceptance recipe, or --check-delivery-acceptance=<absolute directory> --recipe=<id> to check its latest local receipt."
@@ -1711,6 +1751,7 @@ fn run_via_backend(options: &SessionOptions, backend_url: &str) -> anyhow::Resul
         settings,
         options.isolated,
         options.resume_with_unknown_usage,
+        options.resume_with_model_change,
         options.goal.as_deref(),
         options.continue_goal,
         options.instruction_entry || options.continue_goal,

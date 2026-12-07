@@ -1698,13 +1698,11 @@ mod tests {
             let native = output
                 .native_execution_facts()
                 .expect("migrated builtin must stamp native facts");
-            let derived = BuiltinToolDispatcher::translate_stamped_execution_facts(&output);
-            assert_eq!(
-                serde_json::to_value(&native).unwrap(),
-                serde_json::to_value(&derived).unwrap(),
-                "native facts diverge for {}",
-                output.tool_name
-            );
+            crate::tools::assert_native_facts_match_derivation(&output);
+            if output.tool_name == "search.grep" {
+                let observation = native.search_observation().expect("native search basis");
+                assert!(observation.complete && observation.directories.contains_key("."));
+            }
             checked += 1;
         }
         assert_eq!(checked, 3);

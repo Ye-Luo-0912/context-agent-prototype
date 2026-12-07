@@ -71,6 +71,8 @@ pub struct OpenSessionRequest {
     pub read_only: bool,
     #[serde(default)]
     pub resume_with_unknown_usage: Option<TaskId>,
+    #[serde(default)]
+    pub resume_with_model_change: Option<TaskId>,
 }
 
 /// Live summary of one managed session in the daemon registry.
@@ -383,8 +385,10 @@ impl BackendDaemon {
                         bail!("operator profile conflicts with the active session");
                     }
                 }
-                if request.resume_with_unknown_usage.is_some() {
-                    bail!("unknown usage recovery applies when opening a closed session");
+                if request.resume_with_unknown_usage.is_some()
+                    || request.resume_with_model_change.is_some()
+                {
+                    bail!("resume options apply when opening a closed session");
                 }
                 return Ok(existing.info.clone());
             }
@@ -395,6 +399,9 @@ impl BackendDaemon {
 
         let binding =
             self.resolve_binding(request.workspace.as_deref(), request.settings.as_deref())?;
+        if request.resume_with_model_change.is_some() && binding.settings.is_none() {
+            bail!("model change requires the operator profile for the named session");
+        }
         let active = if binding.settings.is_some() {
             self.compose_settings_session(&request, binding, read_only)
                 .await?
@@ -425,6 +432,15 @@ impl BackendDaemon {
         let plan = named
             .plan_with_scope(request.isolated, binding.scope.clone())
             .await?;
+        if let Some(task_id) = request.resume_with_model_change
+            && plan
+                .checkpoint
+                .as_ref()
+                .and_then(|checkpoint| checkpoint.current_task_id)
+                != Some(task_id)
+        {
+            bail!("model change does not match the active Task in this checkpoint");
+        }
         let resumed = plan.checkpoint.is_some();
         let isolated = request.isolated || plan.binding().is_some();
         let system_policy = settings.system_policy(plan.checkpoint.as_ref())?;
@@ -455,8 +471,14 @@ impl BackendDaemon {
         .await?;
         let _events = runtime.subscribe();
         runtime.instance.start().await?;
-        configure_operator_autonomy(&runtime, settings, true, request.resume_with_unknown_usage)
-            .await?;
+        configure_operator_autonomy(
+            &runtime,
+            settings,
+            true,
+            request.resume_with_unknown_usage,
+            request.resume_with_model_change,
+        )
+        .await?;
         named
             .boot(&runtime.instance, &runtime.workspace, plan.checkpoint)
             .await?;

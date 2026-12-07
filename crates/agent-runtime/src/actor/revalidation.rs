@@ -548,6 +548,10 @@ impl RuntimeActor {
         let retrying = &turn.protocol_bodies.carried_read_retries;
         let revisit_reads = !turn.execution.carried_reads.is_empty()
             && (entering || turn.execution.has_pending_file_revalidation() || !retrying.is_empty());
+        if revisit_reads {
+            related_paths
+                .extend(super::model::continuation_file_paths(&turn.execution, directive).paths);
+        }
         let groups = if revisit_reads {
             agent_contracts::mentioned_file_group_paths(directive, carried_paths.clone())
         } else {

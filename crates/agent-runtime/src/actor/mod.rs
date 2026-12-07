@@ -1488,6 +1488,7 @@ struct ActorState {
     autonomous_budget_journal: Option<agent_contracts::AuthorityJournalId>,
     /// Explicit local operator permission, scoped to the checkpoint's active Task.
     autonomous_resume_with_unknown_usage: Option<TaskId>,
+    autonomous_resume_with_model_change: Option<TaskId>,
     /// Local host policy, not checkpoint/task truth or a model directive.
     durable_turn_admission: bool,
     /// Admission tail parked behind an existing idle boundary owner.

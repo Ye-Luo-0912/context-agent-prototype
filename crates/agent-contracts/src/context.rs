@@ -88,6 +88,15 @@ pub trait ResourceVersionOracle: Send + Sync {
     /// SHA-256 hex of the current workspace bytes, or `None` if the path
     /// is absent. Other I/O errors propagate so the caller can skip.
     async fn revision(&self, key: &str) -> crate::AgentResult<Option<String>>;
+
+    /// A bounded immediate membership check for a directory already observed
+    /// by a native search. A backend that cannot check it returns no stamp.
+    async fn directory_membership(
+        &self,
+        _path: &str,
+    ) -> crate::AgentResult<Option<crate::ContentDigest>> {
+        Ok(None)
+    }
 }
 
 /// Slash-normalize a workspace path for identity (`\` → `/`, trim, strip

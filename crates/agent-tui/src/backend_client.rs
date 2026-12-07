@@ -242,6 +242,7 @@ impl BackendClient {
         isolated: bool,
         settings: Option<&Path>,
         resume_with_unknown_usage: Option<TaskId>,
+        resume_with_model_change: Option<TaskId>,
     ) -> anyhow::Result<Value> {
         let mut body = json!({
             "name": name,
@@ -255,6 +256,9 @@ impl BackendClient {
         }
         if let Some(task_id) = resume_with_unknown_usage {
             body["resume_with_unknown_usage"] = json!(task_id);
+        }
+        if let Some(task_id) = resume_with_model_change {
+            body["resume_with_model_change"] = json!(task_id);
         }
         self.json_request("POST", "/v1/sessions", Some(&body)).await
     }
@@ -452,6 +456,7 @@ impl BackendClient {
         settings: Option<&Path>,
         isolated: bool,
         resume_with_unknown_usage: Option<TaskId>,
+        resume_with_model_change: Option<TaskId>,
         goal: Option<&str>,
         continue_goal: bool,
         accept_delivery: bool,
@@ -465,6 +470,7 @@ impl BackendClient {
                 isolated,
                 settings,
                 resume_with_unknown_usage,
+                resume_with_model_change,
             )
             .await?;
         if jsonl {

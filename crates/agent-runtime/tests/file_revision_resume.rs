@@ -51,7 +51,10 @@ impl ModelTransport for CapturedModel {
         let mut requests = self.requests.lock().unwrap();
         let round = requests.len();
         requests.push(request.messages);
-        assert!(round < 2, "one set of native reads followed by one answer");
+        assert!(
+            round < 3,
+            "one read batch and at most one freshness recovery decision"
+        );
 
         let paths = if self.cold {
             [READY, NEW_CHANGED, BLOCKED]
@@ -275,12 +278,41 @@ async fn stalled_revision_does_not_force_a_cold_reread_of_an_unchanged_sibling()
         .unwrap();
     let mut events = cold.handle().subscribe();
     assert_eq!(cold.handle().continue_active_task().await.unwrap(), task);
-    let reads = read_paths(&mut events).await;
+    let mut reads = Vec::new();
+    let mut source_unconfirmed = false;
+    tokio::time::timeout(Duration::from_secs(30), async {
+        loop {
+            match events.recv().await.unwrap().event {
+                RuntimeEvent::ToolFinished { output, .. } if output.tool_name == "fs.read" => {
+                    assert!(output.ok);
+                    reads.push(output.metadata["path"].as_str().unwrap().to_owned());
+                }
+                RuntimeEvent::Failure { message, .. } => {
+                    source_unconfirmed |=
+                        message.contains("unconfirmed") && message.contains(BLOCKED.0);
+                }
+                RuntimeEvent::TurnFailed {
+                    class: agent_contracts::RuntimeFailureClass::Runtime,
+                    ..
+                } => break,
+                RuntimeEvent::AssistantMessage { .. } | RuntimeEvent::TurnCompleted => {
+                    panic!("a source still timed out at publication cannot be reported as current");
+                }
+                _ => {}
+            }
+        }
+    })
+    .await
+    .unwrap();
     let saved = cold.checkpoint().await.unwrap();
     cold.shutdown().await.unwrap();
     assert_eq!(saved.current_task_id, Some(task));
 
     let requests = cold_model.requests.lock().unwrap();
+    assert!(
+        source_unconfirmed,
+        "the terminal must name the stalled source"
+    );
     let restored = requests[0]
         .iter()
         .find(|message| message.content.starts_with(RESTORED_BODIES));

@@ -728,6 +728,7 @@ impl PromptAssembler {
             referenced_replies,
             read_feedback: agent_contracts::ReadExposureFeedbackStats::default(),
             file_body_windows: visible_body_windows,
+            continuation_receipt: None,
         };
         if !restored.is_empty() {
             // PROMPT-AUTH-01：正文是低权限内容，必须走 user-role 的
@@ -1855,6 +1856,8 @@ pub struct ProtocolBodyAssemblyStats {
     /// and consumption use this same proof, rather than re-deriving it from
     /// an earlier tail or a cache row that was never rendered.
     pub(crate) file_body_windows: Vec<FileBodyWindow>,
+    /// Exact current verification included by the actor's takeover note.
+    pub(crate) continuation_receipt: Option<String>,
 }
 
 impl ProtocolBodyAssemblyStats {

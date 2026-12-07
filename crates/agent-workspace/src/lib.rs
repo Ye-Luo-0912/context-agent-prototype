@@ -3027,6 +3027,70 @@ impl ResourceVersionOracle for Workspace {
     async fn revision(&self, key: &str) -> AgentResult<Option<String>> {
         self.resource_revision(key).await
     }
+
+    async fn directory_membership(&self, path: &str) -> AgentResult<Option<ContentDigest>> {
+        let path = Path::new(path);
+        let open = || -> AgentResult<ConfinedDir> {
+            let mut dir = ConfinedDir::open_root(&self.root)
+                .map_err(|e| confined_io_error("open workspace", &self.root, e))?;
+            for part in clean_relative(path)?.components() {
+                let display = dir.display().join(part.as_os_str());
+                if self.is_runtime_state_path(&display) {
+                    return Err(AgentError::InvalidRequest(
+                        "cannot inspect runtime state as search evidence".into(),
+                    ));
+                }
+                dir = dir.child_directory(part.as_os_str()).map_err(|e| {
+                    confined_io_error("open directory for membership check", &display, e)
+                })?;
+            }
+            Ok(dir)
+        };
+        let dir = open()?;
+        let identity = |dir: &ConfinedDir| {
+            dir.entry_identity()
+                .map_err(|e| confined_io_error("identify search directory", dir.display(), e))
+        };
+        let before = identity(&dir)?;
+        let mut reader = fs::read_dir(dir.display())
+            .await
+            .map_err(|e| confined_io_error("list search directory", dir.display(), e))?;
+        let mut members = Vec::new();
+        while let Some(entry) = reader
+            .next_entry()
+            .await
+            .map_err(|e| confined_io_error("list search entry", dir.display(), e))?
+        {
+            let Ok(name) = entry.file_name().into_string() else {
+                return Ok(None);
+            };
+            if members.len() == agent_contracts::SearchObservation::MAX_DIRECTORY_MEMBERS
+                || name.len() > 1024
+            {
+                return Ok(None);
+            }
+            let kind = entry
+                .file_type()
+                .await
+                .map_err(|e| confined_io_error("identify search entry", dir.display(), e))?;
+            members.push((
+                name,
+                if kind.is_dir() {
+                    1
+                } else if kind.is_file() {
+                    2
+                } else {
+                    0
+                },
+            ));
+        }
+        if before != identity(&open()?)? {
+            return Ok(None);
+        }
+        Ok(agent_contracts::SearchObservation::membership_digest(
+            members,
+        ))
+    }
 }
 
 /// Lexically clean a user-provided workspace-relative path: no absolute

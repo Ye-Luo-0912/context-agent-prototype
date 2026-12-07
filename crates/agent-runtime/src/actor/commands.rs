@@ -160,10 +160,13 @@ impl RuntimeActor {
             }
             RuntimeCommand::EnableDurableAutonomousBudget {
                 resume_with_unknown_usage,
+                resume_with_model_change,
                 reply,
             } => {
-                let _ =
-                    reply.send(self.configure_durable_autonomous_budget(resume_with_unknown_usage));
+                let _ = reply.send(self.configure_durable_autonomous_budget(
+                    resume_with_unknown_usage,
+                    resume_with_model_change,
+                ));
             }
             RuntimeCommand::EnableAutonomousExecution { policy, reply } => {
                 let result = self.configure_autonomous_execution(policy, false);

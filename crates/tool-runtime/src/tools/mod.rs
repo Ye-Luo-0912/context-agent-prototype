@@ -91,10 +91,10 @@ pub(super) fn assert_native_facts_match_derivation(output: &agent_contracts::Too
     // Body spans have no legacy metadata equivalent. Their phase, bounds,
     // digest and final-byte checks are covered by the native contract tests.
     let mut legacy_native = serde_json::to_value(&native).unwrap();
-    legacy_native
-        .as_object_mut()
-        .unwrap()
-        .remove("rendered_file_bodies");
+    let fields = legacy_native.as_object_mut().unwrap();
+    fields.remove("rendered_file_bodies");
+    // Native search versions and membership do not have legacy metadata.
+    fields.remove("search_observation");
     assert_eq!(
         legacy_native,
         serde_json::to_value(&derived).unwrap(),

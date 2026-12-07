@@ -4349,6 +4349,7 @@ impl RuntimeActor {
         if let Some(error) = action_audit_error {
             return Err(AgentError::RecoveryRequired(error));
         }
+        self.preserve_interrupted_reads(turn.execution).await?;
         Ok(TurnCancelAck::Cancelled {
             turn_id: turn.turn_id,
             task_id: self.state.task_id,
@@ -4452,6 +4453,7 @@ impl RuntimeActor {
         if let Some(error) = action_audit_error {
             return Err(AgentError::RecoveryRequired(error));
         }
+        self.preserve_interrupted_reads(turn.execution).await?;
         Ok(TurnCancelAck::Cancelled {
             turn_id: turn.turn_id,
             task_id: self.state.task_id,
@@ -4459,6 +4461,24 @@ impl RuntimeActor {
             cancelled_generation,
             effective_generation,
         })
+    }
+
+    async fn preserve_interrupted_reads(
+        &mut self,
+        execution: crate::execution::ExecutionState,
+    ) -> AgentResult<()> {
+        if let Some(task_id) = self.state.task_id
+            && let Some(task) = self.state.tasks.get(task_id)
+            && !self.state.recovery_required
+            && task.resume.directive_revision == execution.directive_revision
+            && task.resume.carried_reads != execution.carried_reads
+        {
+            // The read artifacts were sealed from accepted outcomes and
+            // ingested above. The cancelled call itself supplies no evidence.
+            self.state.tasks.install_resume(task_id, execution);
+            self.checkpoint_interrupted_reads().await?;
+        }
+        Ok(())
     }
 
     /// Cancel exactly the active tool operation, then return Core's durable
