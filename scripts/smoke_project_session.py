@@ -20,7 +20,7 @@ RECIPE = "node.test.npm"
 
 @contextmanager
 def local_model(plans=None, *, on_request=None, inspect_request=None, usage_for_request=None,
-                additional_calls_for_request=None):
+                additional_calls_for_request=None, tool_call_id=None):
     state = {"mode": "repair", "round": 0, "calls": 0}
 
     class Handler(BaseHTTPRequestHandler):
@@ -64,7 +64,8 @@ def local_model(plans=None, *, on_request=None, inspect_request=None, usage_for_
                     return
                 call_id = f"call-{state['mode']}-{turn}"
                 delta = {"tool_calls": [
-                    {"index": index, "id": f"{call_id}-{index}" if index else call_id,
+                    {"index": index, "id": (tool_call_id(turn, index) if tool_call_id is not None
+                                            else f"{call_id}-{index}" if index else call_id),
                      "type": "function", "function": {"name": name, "arguments": json.dumps(arguments)}}
                     for index, (name, arguments) in enumerate(selected)
                 ]}

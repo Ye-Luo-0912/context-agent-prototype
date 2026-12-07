@@ -225,6 +225,137 @@ fn final_review_references_the_packed_suite_and_recovers_omitted_evidence() {
 }
 
 #[test]
+fn parent_quote_shares_current_receipt_before_final_review() {
+    use agent_contracts::{ContinuationVerification, TaskContinuationView};
+
+    let (mut turn, mut progress) = final_review_fixture();
+    progress
+        .autonomous_execution
+        .as_mut()
+        .unwrap()
+        .final_review_pending = false;
+    let earlier = match &mut turn.steps[1] {
+        TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            ..
+        } => {
+            output.summary = "VERIFICATION SUMMARY COPY".into();
+            ContinuationVerification {
+                tool: output.tool_name.clone(),
+                call_id: output.call_id.clone(),
+                observed_world: progress.workspace_revision,
+                process: facts.process_outcome().cloned(),
+                host_verification: true,
+                recipe_outcome: Some(output.summary.clone()),
+                evidence_ref: output.artifact_ref.clone(),
+            }
+        }
+        _ => unreachable!(),
+    };
+    // A second read-only result in the same batch can be the last decision
+    // observation. It does not replace the exact verification receipt.
+    let draft = turn.steps.pop().unwrap();
+    let TurnFrameStep::AssistantToolCalls { calls, .. } = &mut turn.steps[0] else {
+        unreachable!()
+    };
+    calls.push(ToolCall {
+        id: "sibling".into(),
+        name: "fs.read".into(),
+        arguments: json!({"path":"rationale.txt"}),
+    });
+    turn.push_tool_result(
+        receipt("fs.read", "sibling"),
+        None,
+        ToolExecutionFacts::empty().with_mutation_bound(false),
+    );
+    turn.steps.push(draft);
+    progress.decision_state.as_mut().unwrap().last_result =
+        Some(agent_contracts::DecisionResultView {
+            tool: "fs.read".into(),
+            call_id: "sibling".into(),
+            ok: true,
+            ..Default::default()
+        });
+    let task = TaskAnchorView {
+        continuation: Some(Box::new(TaskContinuationView {
+            comparison_failures: vec![],
+            additional_comparison_cases: 0,
+            workspace_revision: progress.workspace_revision,
+            next_action_needs_review: false,
+            recent_edits: vec![],
+            verification: Some(earlier),
+            verification_due: false,
+        })),
+        ..Default::default()
+    };
+    let pack = |turn: &TurnFrame, task: &TaskAnchorView, keep| {
+        PromptAssembler::new("policy")
+            .assemble_with_protocol_body_limit(
+                None,
+                Some(task),
+                Some(&progress),
+                &MaterializedContext::default(),
+                turn,
+                vec![],
+                &[],
+                keep,
+                0,
+            )
+            .0
+    };
+    let same = pack(&turn, &task, 2);
+    assert!(
+        !same
+            .focus_frame
+            .as_deref()
+            .unwrap()
+            .contains("VERIFICATION SUMMARY COPY")
+    );
+    assert!(same.turn_frame.messages().iter().any(|m| {
+        m.tool_call_id.as_deref() == Some("runner") && m.content.contains("test_totals")
+    }));
+    assert!(
+        !same
+            .current_state_frame
+            .iter()
+            .any(|m| m.content.starts_with("Project runner observation"))
+    );
+    assert!(
+        pack(&turn, &task, 1)
+            .focus_frame
+            .unwrap()
+            .contains("VERIFICATION SUMMARY COPY")
+    );
+
+    let mut different_world = task.clone();
+    different_world
+        .continuation
+        .as_mut()
+        .unwrap()
+        .verification
+        .as_mut()
+        .unwrap()
+        .observed_world += 1;
+    assert!(
+        pack(&turn, &different_world, 2)
+            .focus_frame
+            .unwrap()
+            .contains("VERIFICATION SUMMARY COPY")
+    );
+    let TurnFrameStep::ToolResult { output, .. } = &mut turn.steps[1] else {
+        unreachable!()
+    };
+    output.metadata["artifact_truncated"] = json!(true);
+    assert!(
+        pack(&turn, &task, 2)
+            .focus_frame
+            .unwrap()
+            .contains("VERIFICATION SUMMARY COPY")
+    );
+}
+
+#[test]
 fn final_review_falls_back_on_uncertain_or_ambiguous_retained_results() {
     let (turn, progress) = final_review_fixture();
     let suite = latest_reported_suite(&turn, progress.task_verification.as_deref()).unwrap();
@@ -233,13 +364,13 @@ fn final_review_falls_back_on_uncertain_or_ambiguous_retained_results() {
         unreachable!()
     };
     output.model_content = "older comparison reference".into();
-    assert!(!suite.retained_for_review(&changed, &progress));
+    assert!(!suite.retained_current(&changed, &progress));
     let mut partial = turn.clone();
     let TurnFrameStep::ToolResult { output, .. } = &mut partial.steps[1] else {
         unreachable!()
     };
     output.metadata["artifact_truncated"] = json!(true);
-    assert!(!suite.retained_for_review(&partial, &progress));
+    assert!(!suite.retained_current(&partial, &progress));
     let mut other_source = turn.clone();
     let TurnFrameStep::ToolResult {
         facts: Some(facts), ..
@@ -250,19 +381,19 @@ fn final_review_falls_back_on_uncertain_or_ambiguous_retained_results() {
     **facts = (**facts)
         .clone()
         .with_verification_source_digest(Some(ContentDigest::sha256_bytes(b"changed")));
-    assert!(!suite.retained_for_review(&other_source, &progress));
+    assert!(!suite.retained_current(&other_source, &progress));
     let mut wrong_call = turn.clone();
     let TurnFrameStep::AssistantToolCalls { calls, .. } = &mut wrong_call.steps[0] else {
         unreachable!()
     };
     calls[0].arguments = json!({"recipe_id":"another-suite"});
-    assert!(!suite.retained_for_review(&wrong_call, &progress));
+    assert!(!suite.retained_current(&wrong_call, &progress));
     let mut reused = turn.clone();
     reused.steps.splice(0..0, turn.steps[..2].iter().cloned());
-    assert!(!suite.retained_for_review(&reused, &progress));
+    assert!(!suite.retained_current(&reused, &progress));
     let mut interrupted = turn.clone();
     append(&mut interrupted, receipt("status.read", "later"));
-    assert!(!suite.retained_for_review(&interrupted, &progress));
+    assert!(!suite.retained_current(&interrupted, &progress));
     for counts in [
         "collected=0, executed=0, skipped=0",
         "collected=1, executed=0, skipped=1",
@@ -276,7 +407,7 @@ fn final_review_falls_back_on_uncertain_or_ambiguous_retained_results() {
             .replace("collected=1, executed=1, skipped=0", counts);
         let skipped =
             latest_reported_suite(&no_cases, progress.task_verification.as_deref()).unwrap();
-        assert!(!skipped.retained_for_review(&no_cases, &progress));
+        assert!(!skipped.retained_current(&no_cases, &progress));
     }
 }
 

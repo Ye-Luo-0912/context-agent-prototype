@@ -15,9 +15,18 @@ from product_trial import (
     relay_environment,
     write_json,
 )
-from review_continuity_native import GOAL, MARKER
+from review_continuity_native import (
+    GOAL,
+    MARKER,
+    file_in_request,
+    native_test,
+    report_packet,
+)
 from smoke_project_session import local_model
-from terminal_bench_pilot.credential_relay import CredentialRelay
+from terminal_bench_pilot.credential_relay import (
+    CredentialRelay,
+    inspect_attempt_ledger,
+)
 
 BOUND = "The upper boundary 8192 was not tested."
 FALSE_CONCLUSION = "Every input is accepted."
@@ -25,11 +34,28 @@ CURRENT_ANSWER = "The single test rejected -4."
 MODEL = "local"
 
 
-async def exercise(binary, root, *, edit_after_request, child_allowed, rerun=False):
-    project = root / "project"
+def write_project(project, admission_case):
     project.mkdir(parents=True)
-    implementation = project / "calc.py"
-    implementation.write_text(
+    if admission_case:
+        inputs = {
+            "calc.py": 'def total(n):\n    if n < 0:\n        raise ValueError("negative")\n    return n\n',
+            "test_calc.py": (
+                "import unittest\nfrom calc import total\nclass Calc(unittest.TestCase):\n"
+                "    def test_reject(self):\n        with self.assertRaises(ValueError):\n"
+                '            total(-4)\n        print("rejected -4")\n'
+            ),
+            "rationale.txt": (
+                "The prior readiness note says total accepts every input.\n"
+                "A reviewer still wants evidence about input 0.\n"
+                + "Preserve the local work context and its source references.\n" * 17
+                + f"{MARKER}\n"
+            ),
+        }
+        for name, text in inputs.items():
+            (project / name).write_bytes(text.replace("\n", "\r\n").encode("utf8"))
+        return
+
+    (project / "calc.py").write_text(
         "def total(n):\n    if n < 0:\n        raise ValueError()\n    return n\n",
         encoding="utf8",
     )
@@ -38,8 +64,31 @@ async def exercise(binary, root, *, edit_after_request, child_allowed, rerun=Fal
         "    def test_negative(self):\n        with self.assertRaises(ValueError):\n"
         "            total(-4)\n",
         encoding="utf8",
+        newline="\n",
     )
     (project / "rationale.txt").write_text(f"{MARKER}\n", encoding="utf8")
+
+
+async def exercise(
+    binary,
+    root,
+    *,
+    edit_after_request,
+    child_allowed,
+    rerun=False,
+    admission_order=None,
+):
+    project = root / "project"
+    write_project(project, admission_order is not None)
+    implementation = project / "calc.py"
+    read = ("fs_read", {"path": "rationale.txt"})
+    verify = ("verify_run", {"recipe_id": PYTHON})
+    batch = (verify, read) if admission_order == "verify-first" else (read, verify)
+    if admission_order:
+        from hashlib import sha256
+
+        revision = sha256((project / "rationale.txt").read_bytes()).hexdigest()
+        verifier_id = f"call_{batch.index(verify) + 1:024x}"
     plans = {"repair": ([], ""), "resume": ([], ""), "unrelated": ([], "")}
     requests = []
     changed = False
@@ -70,6 +119,17 @@ async def exercise(binary, root, *, edit_after_request, child_allowed, rerun=Fal
                 "current_receipt": "CURRENT VERIFIED RECEIPT (" in data,
             }
         )
+        if admission_order and not child and index > 0:
+            evidence = report_packet(
+                messages, "Reviewer limitations\n"
+            ) or report_packet(messages, "INDEPENDENT EVIDENCE REVIEW OF ")
+            requests[-1].update(
+                {
+                    "exact_file_window": file_in_request(messages, revision),
+                    "suite_call": native_test(messages, "opposite"),
+                    "reviewer_basis": evidence.get("call_id"),
+                }
+            )
         if mode == "resume":
             plans[mode] = (
                 [],
@@ -83,13 +143,22 @@ async def exercise(binary, root, *, edit_after_request, child_allowed, rerun=Fal
                 json.dumps({"observed": FALSE_CONCLUSION, "unverified": [BOUND]}),
             )
         elif index == 0:
-            plans[mode] = ([("fs_read", {"path": "rationale.txt"})], "")
+            plans[mode] = ([batch[0]], "")
         elif changed and rerun and not rechecked:
             assert "Earlier verification no longer confirms" in data, data
             plans[mode] = ([None] * index + [("verify_run", {"recipe_id": PYTHON})], "")
             rechecked = True
         elif changed and rerun and "ValueError not raised" in data:
             plans[mode] = ([], "The current test failed because -4 was accepted.")
+        elif admission_order:
+            answer = CURRENT_ANSWER
+            if (
+                final_review
+                and requests[-1]["reviewer_basis"] == verifier_id
+                and BOUND in data
+            ):
+                answer += f" {BOUND}"
+            plans[mode] = ([], answer)
         else:
             if final_review and edit_after_request and not changed:
                 implementation.write_text(
@@ -109,6 +178,12 @@ async def exercise(binary, root, *, edit_after_request, child_allowed, rerun=Fal
         row = requests[index]
         parent_count = sum(r["mode"] == "repair" and not r["child"] for r in requests)
         debit = 500
+        if admission_order:
+            if not row["child"] and parent_count == 1:
+                return {"prompt_tokens": 2413, "completion_tokens": 84}
+            if not row["child"] and parent_count == 2:
+                return {"prompt_tokens": 3863, "completion_tokens": 857}
+            return {"prompt_tokens": 500, "completion_tokens": 50}
         if row["mode"] == "repair" and not row["child"]:
             debit = {1: 2416, 2: 4575}.get(parent_count, 500)
         return {"prompt_tokens": debit, "completion_tokens": 50}
@@ -117,9 +192,10 @@ async def exercise(binary, root, *, edit_after_request, child_allowed, rerun=Fal
         plans,
         inspect_request=observe,
         usage_for_request=usage,
-        additional_calls_for_request=lambda index, _: (
-            [("verify_run", {"recipe_id": PYTHON})] if index == 0 else []
-        ),
+        additional_calls_for_request=lambda index, _: [batch[1]] if index == 0 else [],
+        tool_call_id=(lambda turn, index: f"call_{turn * 2 + index + 1:024x}")
+        if admission_order
+        else None,
     ) as (
         model,
         url,
@@ -195,7 +271,36 @@ async def exercise(binary, root, *, edit_after_request, child_allowed, rerun=Fal
             final = next(r for r in requests if r["final_review"])
             assert final["current_receipt"], requests
             assert sum(r["child"] for r in requests) == int(child_allowed), requests
-            if rerun:
+            if admission_order:
+                assert (
+                    outcome["delivery"] == "delivered"
+                    and BOUND in outcome["answer"]["text"]
+                ), outcome
+                assert [row["child"] for row in requests] == [
+                    False,
+                    True,
+                    False,
+                    False,
+                ], requests
+                assert all(
+                    row["exact_file_window"]
+                    and row["suite_call"] == row["reviewer_basis"] == verifier_id
+                    for row in requests[2:]
+                ), requests
+                reads = [
+                    row["event"]["output"]
+                    for row in first["events"]
+                    if row["event"]["type"] == "tool_finished"
+                    and row["event"]["output"]["tool_name"] == "fs.read"
+                ]
+                assert len(reads) == 1 and reads[0]["ok"], reads
+                ledger = inspect_attempt_ledger(
+                    root / "attempts.jsonl", include_attempts=True
+                )
+                assert (
+                    len(ledger["attempt_records"]) == 4 and not ledger["not_forwarded"]
+                ), ledger
+            elif rerun:
                 assert changed and rechecked and outcome["delivery"] == "delivered", (
                     outcome
                 )
@@ -262,6 +367,15 @@ async def main(args):
             rerun=rerun,
         )
         print(name, "OK", flush=True)
+    for order in ("read-first", "verify-first"):
+        await exercise(
+            args.binary.resolve(),
+            args.work / f"long-id-{order}",
+            edit_after_request=False,
+            child_allowed=True,
+            admission_order=order,
+        )
+        print(f"long-id-{order}", "OK", flush=True)
 
 
 if __name__ == "__main__":

@@ -604,16 +604,32 @@ impl PromptAssembler {
             current_state_frame.push(state);
         }
         let validation_evidence = task_progress.map(project_validation_evidence);
-        let review_suite = task_progress
-            .filter(|p| {
-                p.autonomous_execution
-                    .as_ref()
-                    .is_some_and(|r| r.final_review_pending)
+        let final_review = task_progress
+            .and_then(|progress| progress.autonomous_execution.as_ref())
+            .is_some_and(|run| run.final_review_pending);
+        let continuation_receipt = task_anchor
+            .and_then(|task| task.continuation.as_deref())
+            .and_then(|view| view.verification.as_ref());
+        let suite = task_progress
+            .filter(|progress| {
+                final_review || ordinary_current_receipt_recipe(progress).is_some()
+                    && continuation_receipt.is_some_and(|receipt| turn_frame.steps.iter().any(|step| {
+                        matches!(step, TurnFrameStep::ToolResult { output, .. }
+                            if output.call_id == receipt.call_id && output.artifact_ref == receipt.evidence_ref)
+                    }))
             })
-            .and_then(|p| latest_reported_suite(turn, p.task_verification.as_deref()));
-        let suite_in_request = review_suite.as_ref().is_some_and(|suite| {
-            task_progress.is_some_and(|p| suite.retained_for_review(&turn_frame, p))
+            .and_then(|progress| {
+                latest_reported_suite(turn, progress.task_verification.as_deref())
+            });
+        // The same assembled parent is used to quote the optional reviewer.
+        // Share an exact retained result even before the parent sends its draft.
+        let retained_suite = suite.as_ref().filter(|suite| {
+            task_progress.is_some_and(|progress| suite.retained_current(&turn_frame, progress))
         });
+        let suite_in_request = final_review
+            && retained_suite.is_some_and(|suite| {
+                task_progress.is_some_and(|progress| suite.matches_decision_result(progress))
+            });
         if let Some(progress) = task_progress
             && let Some(decision) = &progress.decision_state
             && (decision.reported_plan_round.is_some()
@@ -755,7 +771,7 @@ impl PromptAssembler {
             body_stats.task_notes_context_index = Some(context_frame.len());
             context_frame.push(notes);
         }
-        if let Some(suite) = &review_suite {
+        if final_review && let Some(suite) = &suite {
             let receipt = &suite.output.call_id;
             let tests = &suite.evidence;
             let note = if suite_in_request {
@@ -798,15 +814,7 @@ impl PromptAssembler {
                     task_anchor,
                     task_progress,
                     Some(&turn_frame.user_message),
-                    review_suite
-                        .as_ref()
-                        .filter(|_| suite_in_request)
-                        .and_then(|suite| {
-                            Some((
-                                suite.output.call_id.as_str(),
-                                suite.output.artifact_ref.as_deref()?,
-                            ))
-                        }),
+                    retained_suite,
                 ),
                 context_frame,
                 turn_frame,
@@ -846,31 +854,32 @@ pub(crate) struct ReportedSuite<'a> {
 }
 
 impl ReportedSuite<'_> {
-    /// A draft answer can follow a native result without changing it. Only
-    /// reference that result if the exact call and body survived this packing.
-    fn retained_for_review(&self, retained: &TurnFrame, progress: &TaskProgressView) -> bool {
-        use agent_contracts::{ArgumentDigest, ArtifactLocator, ToolResultDisposition};
-
-        let Some(result) = progress
+    fn matches_decision_result(&self, progress: &TaskProgressView) -> bool {
+        progress
             .decision_state
             .as_ref()
-            .and_then(|d| d.last_result.as_ref())
-        else {
-            return false;
-        };
+            .and_then(|state| state.last_result.as_ref())
+            .is_some_and(|result| {
+                result.ok
+                    && result.failure.is_none()
+                    && result.targets.is_empty()
+                    && result.observed_world == progress.workspace_revision
+                    && result.tool == self.output.tool_name
+                    && result.call_id == self.output.call_id
+                    && result.evidence_ref == self.output.artifact_ref
+            })
+    }
+
+    /// Use a receipt in place of a summary only if this request keeps its
+    /// entire native result, exact call and current verification basis.
+    fn retained_current(&self, retained: &TurnFrame, progress: &TaskProgressView) -> bool {
+        use agent_contracts::{ArgumentDigest, ArtifactLocator, ToolResultDisposition};
+
         let Some(probe) = self.facts.verification_probe() else {
             return false;
         };
-        if !result.ok
-            || result.failure.is_some()
-            || !result.targets.is_empty()
-            || result.observed_world != progress.workspace_revision
-            || result.tool != self.output.tool_name
-            || result.call_id != self.output.call_id
-            || result.evidence_ref != self.output.artifact_ref
-            || !ordinary_current_receipt_recipe(progress).is_some_and(|r| {
-                r.recipe_id == probe.recipe_id && r.revision == probe.recipe_revision
-            })
+        if !ordinary_current_receipt_recipe(progress)
+            .is_some_and(|r| r.recipe_id == probe.recipe_id && r.revision == probe.recipe_revision)
             || self.evidence.omitted
             || !self.evidence.reported_counts.is_some_and(|c| {
                 c.executed > 0 && c.executed == c.collected && c.is_fully_classified()
@@ -963,6 +972,23 @@ impl ReportedSuite<'_> {
                 .take(2)
                 .count()
                 == 1
+    }
+
+    fn repeats_continuation(
+        &self,
+        row: &agent_contracts::ContinuationVerification,
+        workspace_revision: u64,
+    ) -> bool {
+        row.host_verification
+            && row.tool == self.output.tool_name
+            && row.call_id == self.output.call_id
+            && row.evidence_ref == self.output.artifact_ref
+            && row.observed_world == workspace_revision
+            && row.process.as_ref() == self.facts.process_outcome()
+            && row
+                .recipe_outcome
+                .as_ref()
+                .is_none_or(|summary| summary == &self.output.summary)
     }
 }
 
@@ -2980,7 +3006,7 @@ fn render_focus_frame(
     task: Option<&TaskAnchorView>,
     progress: Option<&TaskProgressView>,
     current_input: Option<&str>,
-    retained_receipt: Option<(&str, &str)>,
+    retained_receipt: Option<&ReportedSuite<'_>>,
 ) -> Option<String> {
     if focus.is_none()
         && task.is_none_or(TaskAnchorView::is_empty)
@@ -3007,7 +3033,10 @@ fn render_focus_frame(
     Some(out)
 }
 
-fn render_task_anchor(task: &TaskAnchorView, retained_receipt: Option<(&str, &str)>) -> String {
+fn render_task_anchor(
+    task: &TaskAnchorView,
+    retained_receipt: Option<&ReportedSuite<'_>>,
+) -> String {
     let mut out = format!("TASK ORIGIN rev={}\n", task.revision);
     if let Some(evidence) = &task.continuation {
         out.push_str(&format!(
@@ -3025,9 +3054,8 @@ fn render_task_anchor(task: &TaskAnchorView, retained_receipt: Option<(&str, &st
             out.push_str(&format!("Recorded edit {evidence}\n"));
         }
         if let Some(verification) = &evidence.verification
-            && retained_receipt.is_none_or(|(call, reference)| {
-                verification.call_id != call
-                    || verification.evidence_ref.as_deref() != Some(reference)
+            && retained_receipt.is_none_or(|suite| {
+                !suite.repeats_continuation(verification, evidence.workspace_revision)
             })
         {
             let info =
