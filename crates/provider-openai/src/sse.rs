@@ -309,6 +309,14 @@ pub(crate) fn cache_write_accounting_invalid(
 }
 
 #[derive(Debug, Default, Deserialize)]
+pub struct WireCacheWriteTokensDetails {
+    #[serde(default)]
+    pub ttl_30m_tokens: Option<u64>,
+    #[serde(default)]
+    pub ttl_12h_tokens: Option<u64>,
+}
+
+#[derive(Debug, Default, Deserialize)]
 pub struct WirePromptTokensDetails {
     #[serde(default)]
     pub cached_tokens: Option<u64>,
@@ -317,6 +325,8 @@ pub struct WirePromptTokensDetails {
     /// write.
     #[serde(default)]
     pub cache_write_tokens: Option<u64>,
+    #[serde(default)]
+    pub cache_write_tokens_details: Option<WireCacheWriteTokensDetails>,
 }
 
 fn protocol_event_error(message: impl Into<String>) -> AgentError {
@@ -467,31 +477,54 @@ impl StreamAccumulator {
                         usage.prompt_cache_hit_tokens,
                     )
                 });
-            let previous_invalid = self
-                .usage
-                .as_ref()
-                .is_some_and(|usage| usage.cache_accounting_invalid);
+            let previous = self.usage.as_ref();
+            let previous_invalid = previous.is_some_and(|usage| usage.cache_accounting_invalid);
+            let input_tokens = usage
+                .prompt_tokens
+                .or_else(|| previous.and_then(|u| u.input_tokens));
+            let output_tokens = usage
+                .completion_tokens
+                .or_else(|| previous.and_then(|u| u.output_tokens));
+            let cached_input_tokens = cache_read
+                .tokens
+                .or_else(|| previous.and_then(|u| u.cached_input_tokens));
             let cache_write_input_tokens = usage
                 .prompt_tokens_details
                 .as_ref()
-                .and_then(|details| details.cache_write_tokens);
+                .and_then(|details| details.cache_write_tokens)
+                .or_else(|| previous.and_then(|u| u.cache_write_input_tokens));
+            let cache_write_tokens_by_ttl = usage
+                .prompt_tokens_details
+                .as_ref()
+                .and_then(|details| details.cache_write_tokens_details.as_ref())
+                .map(|details| {
+                    Box::new(agent_contracts::CacheWriteTokensByTtl {
+                        ttl_30m_tokens: details.ttl_30m_tokens,
+                        ttl_12h_tokens: details.ttl_12h_tokens,
+                    })
+                })
+                .or_else(|| previous.and_then(|u| u.cache_write_tokens_by_ttl.clone()));
+            let cache_miss_input_tokens = usage
+                .prompt_cache_miss_tokens
+                .or_else(|| previous.and_then(|u| u.cache_miss_input_tokens));
             let cache_write_invalid = cache_write_accounting_invalid(
-                usage.prompt_tokens,
-                cache_read.tokens,
+                input_tokens,
+                cached_input_tokens,
                 cache_write_input_tokens,
-                None,
+                cache_write_tokens_by_ttl.as_deref(),
             );
             self.usage = Some(ModelUsage {
-                input_tokens: usage.prompt_tokens,
-                output_tokens: usage.completion_tokens,
-                cached_input_tokens: cache_read.tokens,
+                input_tokens,
+                output_tokens,
+                cached_input_tokens,
                 cache_accounting_invalid: previous_invalid
                     || cache_read_conflict.is_some()
                     || cache_read.invalid
                     || cache_write_invalid,
                 cache_read_conflict,
                 cache_write_input_tokens,
-                cache_miss_input_tokens: usage.prompt_cache_miss_tokens,
+                cache_write_tokens_by_ttl,
+                cache_miss_input_tokens,
                 ..Default::default()
             });
         }
@@ -1234,6 +1267,69 @@ mod tests {
         acc.apply(&chunk).unwrap();
         let error = acc.finalize().unwrap_err();
         assert!(error.to_string().contains("no function name"), "{error}");
+    }
+
+    #[test]
+    fn chat_sse_preserves_write_ttl_details_and_merges_partial_usage_chunks() {
+        let mut acc = StreamAccumulator::default();
+        let first: WireChunk = serde_json::from_value(serde_json::json!({
+            "choices": [],
+            "usage": {
+                "prompt_tokens": 2000,
+                "prompt_tokens_details": {
+                    "cached_tokens": 1200,
+                    "cache_write_tokens": 500,
+                    "cache_write_tokens_details": {
+                        "ttl_30m_tokens": 500,
+                        "ttl_12h_tokens": 0
+                    }
+                }
+            }
+        }))
+        .unwrap();
+        acc.apply(&first).unwrap();
+        let second: WireChunk = serde_json::from_value(serde_json::json!({
+            "choices": [],
+            "usage": {
+                "completion_tokens": 42
+            }
+        }))
+        .unwrap();
+        acc.apply(&second).unwrap();
+        let usage = acc.usage.as_ref().unwrap();
+        assert_eq!(usage.input_tokens, Some(2000));
+        assert_eq!(usage.output_tokens, Some(42));
+        assert_eq!(usage.cached_input_tokens, Some(1200));
+        assert_eq!(usage.cache_write_input_tokens, Some(500));
+        assert_eq!(
+            usage.cache_write_tokens_by_ttl.as_deref(),
+            Some(&agent_contracts::CacheWriteTokensByTtl {
+                ttl_30m_tokens: Some(500),
+                ttl_12h_tokens: Some(0),
+            })
+        );
+        assert!(!usage.cache_accounting_invalid);
+
+        // Mismatched TTL bucket sum flags cache_accounting_invalid.
+        let mut bad = StreamAccumulator::default();
+        let bad_chunk: WireChunk = serde_json::from_value(serde_json::json!({
+            "choices": [],
+            "usage": {
+                "prompt_tokens": 2000,
+                "completion_tokens": 10,
+                "prompt_tokens_details": {
+                    "cached_tokens": 0,
+                    "cache_write_tokens": 500,
+                    "cache_write_tokens_details": {
+                        "ttl_30m_tokens": 400,
+                        "ttl_12h_tokens": 0
+                    }
+                }
+            }
+        }))
+        .unwrap();
+        bad.apply(&bad_chunk).unwrap();
+        assert!(bad.usage.as_ref().unwrap().cache_accounting_invalid);
     }
 
     #[test]

@@ -103,7 +103,7 @@ fn old_explicit_endpoint_is_kept_while_new_stable_prefix_grows() {
             .iter()
             .map(|p| p.end)
             .collect::<Vec<_>>(),
-        [3]
+        [2, 3]
     );
 }
 
@@ -203,7 +203,7 @@ fn unforwarded_different_profile_cannot_erase_settled_prefix_survival() {
     let extended = session.plan(&view(2), &policy(), 1, 8);
     assert_eq!(
         extended.endpoints.iter().map(|p| p.end).collect::<Vec<_>>(),
-        [4],
+        [1, 3, 4],
         "six settled samples justify continued prefix growth"
     );
 }
@@ -253,7 +253,7 @@ fn read_only_feedback_leaves_anchor_coverage_and_expiry_unchanged() {
             .iter()
             .map(|p| p.end)
             .collect::<Vec<_>>(),
-        [3]
+        [2, 3]
     );
     assert!(next.begin_attempt());
     next.observe_attempt(Some(&usage(1500, 0)));
@@ -295,7 +295,7 @@ fn mixed_aggregate_write_keeps_old_expiry_and_settles_its_cost() {
             .iter()
             .map(|p| p.end)
             .collect::<Vec<_>>(),
-        [3]
+        [2, 3]
     );
     assert!(extended.begin_attempt_at(1_700_000));
     extended.observe_attempt(Some(&usage(1000, 100)));
@@ -308,7 +308,9 @@ fn mixed_aggregate_write_keeps_old_expiry_and_settles_its_cost() {
         .iter()
         .map(|a| (a.prefix.end, a.expires_ms))
         .collect();
-    assert_eq!(anchors, [(2, 1_800_010)]);
+    // Earlier confirmed anchor `2` keeps its exact original expiry (`1_800_010`);
+    // only the single newly proposed frontier `3` records its own lifetime.
+    assert_eq!(anchors, [(2, 1_800_010), (3, 3_500_000)]);
     assert_eq!(
         session.ledger().premium_committed_or_reserved,
         600 * 250_000
@@ -316,8 +318,64 @@ fn mixed_aggregate_write_keeps_old_expiry_and_settles_its_cost() {
 
     let mut read_only = view(1);
     read_only.growth_allowed = false;
-    let after_expiry = session.plan(&read_only, &policy(), 1, 1_800_011);
-    assert!(after_expiry.endpoints.is_empty());
+    let after_old_expiry = session.plan(&read_only, &policy(), 1, 1_800_011);
+    assert_eq!(
+        after_old_expiry
+            .endpoints
+            .iter()
+            .map(|p| p.end)
+            .collect::<Vec<_>>(),
+        [3],
+        "old anchor 2 expired on schedule while newly written frontier 3 remains reusable"
+    );
+    let after_new_expiry = session.plan(&read_only, &policy(), 1, 3_500_001);
+    assert!(after_new_expiry.endpoints.is_empty());
+}
+
+#[test]
+fn rolling_prefix_advances_across_ten_mixed_read_write_rounds_keeping_warm_anchors() {
+    let session = PromptCacheSession::default();
+    let first = prepared(&session, 0, 1);
+    assert_eq!(
+        first
+            .decision
+            .endpoints
+            .iter()
+            .map(|p| p.end)
+            .collect::<Vec<_>>(),
+        [2]
+    );
+    assert!(first.begin_attempt_at(100));
+    first.observe_attempt(Some(&usage(0, 1000)));
+    first.finish(true, 100);
+
+    for round in 1..10 {
+        let now = 100 + (round as u64) * 1000;
+        let call = prepared(&session, round, 1);
+        let ends: Vec<usize> = call.decision.endpoints.iter().map(|p| p.end).collect();
+        assert_eq!(
+            ends,
+            [round + 1, round + 2],
+            "round {round} must preserve the prior warm anchor while proposing one new frontier"
+        );
+        assert!(call.begin_attempt_at(now));
+        call.observe_attempt(Some(&usage(1500, 150)));
+        call.finish(true, now);
+        assert!(!session.ledger().suspended);
+    }
+    let anchors: Vec<_> = session
+        .0
+        .lock()
+        .unwrap()
+        .anchors
+        .iter()
+        .map(|a| (a.prefix.end, a.expires_ms))
+        .collect();
+    // Bounded anchor ring holds the 8 newest points (ends 4..=11), each with
+    // its own original write timestamp — never retroactively extended.
+    assert_eq!(anchors.len(), 8);
+    assert_eq!(anchors.first(), Some(&(4, 100 + 2_000 + 1_800_000)));
+    assert_eq!(anchors.last(), Some(&(11, 100 + 9_000 + 1_800_000)));
 }
 
 #[test]

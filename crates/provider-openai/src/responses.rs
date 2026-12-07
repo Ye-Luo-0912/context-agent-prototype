@@ -341,13 +341,20 @@ impl ResponsesAccumulator {
                     top_level_cached_tokens,
                 )
             });
-        let previous_invalid = self
-            .usage
-            .as_ref()
-            .is_some_and(|usage| usage.cache_accounting_invalid);
+        let previous = self.usage.as_ref();
+        let previous_invalid = previous.is_some_and(|usage| usage.cache_accounting_invalid);
+        let input_tokens = input_tokens.or_else(|| previous.and_then(|u| u.input_tokens));
+        let output_tokens = usage
+            .get("output_tokens")
+            .and_then(Value::as_u64)
+            .or_else(|| previous.and_then(|u| u.output_tokens));
+        let cached_input_tokens = cache_read
+            .tokens
+            .or_else(|| previous.and_then(|u| u.cached_input_tokens));
         let cache_write_input_tokens = usage
             .pointer("/input_tokens_details/cache_write_tokens")
-            .and_then(Value::as_u64);
+            .and_then(Value::as_u64)
+            .or_else(|| previous.and_then(|u| u.cache_write_input_tokens));
         let cache_write_tokens_by_ttl = usage
             .pointer("/input_tokens_details/cache_write_tokens_details")
             .filter(|details| details.is_object())
@@ -356,17 +363,22 @@ impl ResponsesAccumulator {
                     ttl_30m_tokens: details.get("ttl_30m_tokens").and_then(Value::as_u64),
                     ttl_12h_tokens: details.get("ttl_12h_tokens").and_then(Value::as_u64),
                 })
-            });
+            })
+            .or_else(|| previous.and_then(|u| u.cache_write_tokens_by_ttl.clone()));
+        let cache_miss_input_tokens = usage
+            .get("prompt_cache_miss_tokens")
+            .and_then(Value::as_u64)
+            .or_else(|| previous.and_then(|u| u.cache_miss_input_tokens));
         let cache_write_invalid = crate::sse::cache_write_accounting_invalid(
             input_tokens,
-            cache_read.tokens,
+            cached_input_tokens,
             cache_write_input_tokens,
             cache_write_tokens_by_ttl.as_deref(),
         );
         self.usage = Some(ModelUsage {
             input_tokens,
-            output_tokens: usage.get("output_tokens").and_then(Value::as_u64),
-            cached_input_tokens: cache_read.tokens,
+            output_tokens,
+            cached_input_tokens,
             cache_write_input_tokens,
             cache_write_tokens_by_ttl,
             cache_accounting_invalid: previous_invalid
@@ -374,9 +386,7 @@ impl ResponsesAccumulator {
                 || cache_read.invalid
                 || cache_write_invalid,
             cache_read_conflict,
-            cache_miss_input_tokens: usage
-                .get("prompt_cache_miss_tokens")
-                .and_then(Value::as_u64),
+            cache_miss_input_tokens,
             ..Default::default()
         });
         Ok(())

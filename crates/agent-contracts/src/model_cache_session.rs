@@ -127,6 +127,11 @@ pub struct PromptCacheSession(Arc<Mutex<SessionState>>);
 #[derive(Debug, Clone)]
 pub struct CacheDecision {
     pub endpoints: Vec<CachePrefix>,
+    /// Single newly proposed frontier endpoint included in `endpoints`, if any.
+    /// Kept separate from already-confirmed anchors so multi-breakpoint
+    /// aggregate feedback can promote one newly written frontier without ever
+    /// extending the expiry of earlier confirmed anchors.
+    unconfirmed_target: Option<CachePrefix>,
     pub reserved_premium: u64,
     pub reason: &'static str,
     profile: ContentDigest,
@@ -207,6 +212,7 @@ impl PromptCacheSession {
     ) -> CacheDecision {
         let empty = |reason| CacheDecision {
             endpoints: vec![],
+            unconfirmed_target: None,
             reserved_premium: 0,
             reason,
             profile: view.profile,
@@ -313,21 +319,32 @@ impl PromptCacheSession {
             add(new_prefix.clone());
         }
         points.sort_by_key(|p| p.end);
-        // The provider reports only aggregate writes. Confirm one new
-        // deepest prefix at a time and preserve longer, known prefixes
-        // when only a shorter point is unconfirmed.
+        // Keep already-confirmed warm breakpoints so explicit-breakpoint
+        // gateways can continue hitting them while advancing the prefix, and
+        // propose at most ONE new deepest unconfirmed frontier per request so
+        // aggregate write feedback stays attributable to that single frontier
+        // without ever extending older anchors' expiries.
         let confirmed = |point: &CachePrefix| {
             state
                 .anchors
                 .iter()
                 .any(|anchor| matches_anchor(anchor) && &anchor.prefix == point)
         };
-        if points.last().is_some_and(|point| !confirmed(point)) {
-            let deepest = points.pop().expect("one unconfirmed point");
-            points.clear();
-            points.push(deepest);
-        } else {
-            points.retain(confirmed);
+        let mut confirmed_points = Vec::new();
+        let mut unconfirmed_target = None;
+        for point in points {
+            if confirmed(&point) {
+                confirmed_points.push(point);
+            } else {
+                // `points` is sorted ascending by `end`, so the last unconfirmed
+                // candidate is always the deepest new frontier.
+                unconfirmed_target = Some(point);
+            }
+        }
+        let mut points = confirmed_points;
+        if let Some(target) = &unconfirmed_target {
+            points.push(target.clone());
+            points.sort_by_key(|p| p.end);
         }
         let reserve = if points.is_empty() {
             Some(0)
@@ -350,6 +367,7 @@ impl PromptCacheSession {
             }
             _ => {
                 points.clear();
+                unconfirmed_target = None;
                 reason = "write_budget_excluded";
                 0
             }
@@ -372,6 +390,7 @@ impl PromptCacheSession {
         history.profile = Some(view.profile);
         CacheDecision {
             endpoints: points,
+            unconfirmed_target,
             reserved_premium: reserve,
             reason,
             profile: view.profile,
@@ -472,14 +491,25 @@ impl PromptCacheSession {
         if let Some(history) = &decision.history {
             state.history.clone_from(history);
         }
-        // An aggregate write can confirm a point only when the attempt
-        // offered one point and reported no simultaneous read. Its premium
-        // is settled above, even when it cannot prove an endpoint's lifetime.
-        let ([point], Some(started_at)) = (
+        // Never extend the expiry of already-confirmed anchors from multi-point
+        // aggregate feedback. Promote at most one endpoint per settled request:
+        // 1. A sole endpoint with pure-write feedback establishes its own
+        //    lifetime (cold start or single-endpoint write).
+        // 2. A warm multi-point request carrying one newly proposed frontier
+        //    (`unconfirmed_target`) that observed any write promotes ONLY that
+        //    single new frontier while leaving all earlier confirmed anchors'
+        //    expiries strictly untouched.
+        let (point, started_at) = match (
             decision.endpoints.as_slice(),
+            decision.unconfirmed_target.as_ref(),
             feedback.last_write_only_started_ms,
-        ) else {
-            return;
+            feedback.last_write_started_ms,
+        ) {
+            ([single], _, Some(started_at), _) => (single, started_at),
+            (endpoints, Some(target), _, Some(started_at)) if endpoints.len() > 1 => {
+                (target, started_at)
+            }
+            _ => return,
         };
         let expires_ms = started_at.saturating_add(1_800_000);
         if started_at > now_ms || expires_ms <= now_ms {
@@ -506,6 +536,7 @@ struct AttemptFeedback {
     observed: u32,
     outstanding_since_ms: u64,
     last_write_only_started_ms: Option<u64>,
+    last_write_started_ms: Option<u64>,
     complete: bool,
     input: u64,
     read: u64,
@@ -521,6 +552,7 @@ impl Default for AttemptFeedback {
             observed: 0,
             outstanding_since_ms: 0,
             last_write_only_started_ms: None,
+            last_write_started_ms: None,
             complete: true,
             input: 0,
             read: 0,
@@ -609,6 +641,20 @@ impl PreparedPromptCache {
         f.attempts += 1;
         true
     }
+
+    /// Release an attempt slot that was confirmed never forwarded upstream
+    /// (for example, a trusted local relay quota-wait pause). Must never be
+    /// used for any attempt whose upstream dispatch or billing is uncertain.
+    pub fn rollback_unforwarded_attempt(&self) {
+        let Ok(mut f) = self.feedback.lock() else {
+            return;
+        };
+        if f.finished || f.attempts <= f.observed {
+            return;
+        }
+        f.attempts -= 1;
+    }
+
     pub fn observe_attempt(&self, usage: Option<&ModelUsage>) {
         let Ok(mut f) = self.feedback.lock() else {
             return;
@@ -640,8 +686,11 @@ impl PreparedPromptCache {
             f.write = w;
             f.weighted = c;
             f.premium = p;
-            if write > 0 && read == 0 {
-                f.last_write_only_started_ms = Some(f.outstanding_since_ms);
+            if write > 0 {
+                f.last_write_started_ms = Some(f.outstanding_since_ms);
+                if read == 0 {
+                    f.last_write_only_started_ms = Some(f.outstanding_since_ms);
+                }
             }
         } else {
             f.complete = false;

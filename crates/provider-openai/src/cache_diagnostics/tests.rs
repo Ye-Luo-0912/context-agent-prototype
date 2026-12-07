@@ -304,6 +304,51 @@ fn adapter_projects_final_settings_schema_and_input_without_exporting_values() {
     );
 }
 
+#[test]
+fn responses_input_kinds_classify_trailing_context_and_state_after_tool_expansion() {
+    let mut request = ModelRequest {
+        messages: vec![
+            ModelMessage::system("policy"),
+            ModelMessage::user("directive"),
+            ModelMessage::assistant_tool_calls(vec![agent_contracts::ToolCall {
+                id: "c1".into(),
+                name: "fs.read".into(),
+                arguments: json!({"path":"a.rs"}),
+            }]),
+            ModelMessage::tool_result("c1", "fs.read", "body"),
+            ModelMessage::user("retrieved context"),
+            ModelMessage::user("current state"),
+        ],
+        turn_message_range: Some(0..4),
+        ..Default::default()
+    };
+    request.messages[2].content = "checking".into();
+    let payload = json!({
+        "model": "fixture",
+        "input": [
+            {"role": "system", "content": "policy"},
+            {"role": "user", "content": "directive"},
+            {"role": "assistant", "content": "checking"},
+            {"type": "function_call", "call_id": "c1", "name": "fs_read", "arguments": "{}"},
+            {"type": "function_call_output", "call_id": "c1", "output": "body"},
+            {"role": "user", "content": "retrieved context"},
+            {"role": "user", "content": "current state"},
+        ]
+    });
+    assert_eq!(
+        input_kinds(&payload, &request),
+        vec![
+            CacheInputItemKind::Instruction,
+            CacheInputItemKind::User,
+            CacheInputItemKind::Assistant,
+            CacheInputItemKind::ToolCall,
+            CacheInputItemKind::ToolResult,
+            CacheInputItemKind::ContextOrCurrentState,
+            CacheInputItemKind::ContextOrCurrentState,
+        ]
+    );
+}
+
 #[tokio::test]
 async fn cancelled_and_aborted_streams_keep_distinct_unfinished_observations() {
     for abort in [false, true] {
