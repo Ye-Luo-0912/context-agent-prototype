@@ -1,0 +1,1589 @@
+{
+  "baseline_commit": "fbaacc02",
+  "native_final": {
+    "windows": {
+      "binary_sha256": "b914be2c8bd05215fa20eea5c4f0c760987eb6d74757d4afc3328aee38629e84",
+      "cold": {
+        "refresh": {
+          "file_reads": 24,
+          "changed": true,
+          "mode": "refresh",
+          "note": true,
+          "delivery": "delivered",
+          "correct_value": true,
+          "includes_incident": true,
+          "stale_value": false,
+          "same_answer": false,
+          "answer": null,
+          "model_usage": [
+            {
+              "input": 100,
+              "cached": 0,
+              "output": 20,
+              "role": "main"
+            },
+            {
+              "input": 100,
+              "cached": 0,
+              "output": 20,
+              "role": "main"
+            }
+          ],
+          "cold_reads": [
+            "src/router.rs"
+          ],
+          "runtime_refreshes": [
+            "src/router.rs"
+          ],
+          "cold_wire_message_bytes": [
+            10060,
+            8436
+          ],
+          "cold_requests": 2,
+          "user_at_end": true,
+          "frontier_warnings": 0
+        },
+        "disabled": {
+          "file_reads": 24,
+          "changed": true,
+          "mode": "refresh",
+          "note": true,
+          "delivery": "not_delivered",
+          "correct_value": false,
+          "includes_incident": false,
+          "stale_value": false,
+          "same_answer": false,
+          "answer": null,
+          "model_usage": [
+            {
+              "input": 100,
+              "cached": 0,
+              "output": 20,
+              "role": "main"
+            },
+            {
+              "input": 100,
+              "cached": 0,
+              "output": 20,
+              "role": "main"
+            }
+          ],
+          "cold_reads": [],
+          "runtime_refreshes": [],
+          "cold_wire_message_bytes": [
+            10060,
+            10168
+          ],
+          "cold_requests": 2,
+          "user_at_end": true,
+          "frontier_warnings": 0
+        },
+        "stable": {
+          "file_reads": 24,
+          "changed": false,
+          "mode": "repeat",
+          "note": true,
+          "delivery": "delivered",
+          "correct_value": true,
+          "includes_incident": true,
+          "stale_value": false,
+          "same_answer": true,
+          "answer": null,
+          "model_usage": [
+            {
+              "input": 100,
+              "cached": 0,
+              "output": 20,
+              "role": "main"
+            }
+          ],
+          "cold_reads": [],
+          "runtime_refreshes": [],
+          "cold_wire_message_bytes": [
+            10414
+          ],
+          "cold_requests": 1,
+          "user_at_end": true,
+          "frontier_warnings": 0
+        },
+        "historical": {
+          "file_reads": 24,
+          "changed": true,
+          "mode": "history",
+          "note": true,
+          "delivery": "delivered",
+          "correct_value": true,
+          "includes_incident": false,
+          "stale_value": true,
+          "same_answer": true,
+          "answer": null,
+          "model_usage": [
+            {
+              "input": 100,
+              "cached": 0,
+              "output": 20,
+              "role": "main"
+            }
+          ],
+          "cold_reads": [],
+          "runtime_refreshes": [],
+          "cold_wire_message_bytes": [
+            9429
+          ],
+          "cold_requests": 1,
+          "user_at_end": true,
+          "frontier_warnings": 0
+        },
+        "no-read": {
+          "file_reads": 24,
+          "changed": true,
+          "mode": "repeat",
+          "note": true,
+          "delivery": "not_delivered",
+          "correct_value": false,
+          "includes_incident": false,
+          "stale_value": false,
+          "same_answer": false,
+          "answer": null,
+          "model_usage": [
+            {
+              "input": 100,
+              "cached": 0,
+              "output": 20,
+              "role": "main"
+            },
+            {
+              "input": 100,
+              "cached": 0,
+              "output": 20,
+              "role": "main"
+            }
+          ],
+          "cold_reads": [],
+          "runtime_refreshes": [],
+          "cold_wire_message_bytes": [
+            10093,
+            10201
+          ],
+          "cold_requests": 2,
+          "user_at_end": true,
+          "frontier_warnings": 0
+        },
+        "model-read": {
+          "file_reads": 24,
+          "changed": true,
+          "mode": "correct",
+          "note": true,
+          "delivery": "delivered",
+          "correct_value": true,
+          "includes_incident": true,
+          "stale_value": false,
+          "same_answer": true,
+          "answer": null,
+          "model_usage": [
+            {
+              "input": 100,
+              "cached": 0,
+              "output": 20,
+              "role": "main"
+            },
+            {
+              "input": 100,
+              "cached": 0,
+              "output": 20,
+              "role": "main"
+            }
+          ],
+          "cold_reads": [
+            "src/router.rs"
+          ],
+          "runtime_refreshes": [],
+          "cold_wire_message_bytes": [
+            10060,
+            16841
+          ],
+          "cold_requests": 2,
+          "user_at_end": true,
+          "frontier_warnings": 0
+        },
+        "same-file-history": {
+          "file_reads": 24,
+          "changed": true,
+          "mode": "repeat",
+          "note": true,
+          "delivery": "not_delivered",
+          "correct_value": false,
+          "includes_incident": false,
+          "stale_value": false,
+          "same_answer": false,
+          "answer": null,
+          "model_usage": [
+            {
+              "input": 100,
+              "cached": 0,
+              "output": 20,
+              "role": "main"
+            },
+            {
+              "input": 100,
+              "cached": 0,
+              "output": 20,
+              "role": "main"
+            }
+          ],
+          "cold_reads": [],
+          "runtime_refreshes": [],
+          "cold_wire_message_bytes": [
+            10127,
+            10235
+          ],
+          "cold_requests": 2,
+          "user_at_end": true,
+          "frontier_warnings": 0
+        }
+      },
+      "review": {
+        "closed": {
+          "mode": "closed",
+          "requests": 3,
+          "child_calls": 0,
+          "parent_handoff": false,
+          "native_reads": 1
+        },
+        "unused": {
+          "mode": "unused",
+          "requests": 3,
+          "child_calls": 0,
+          "parent_handoff": false,
+          "native_reads": 1
+        },
+        "reviewed": {
+          "mode": "reviewed",
+          "requests": 5,
+          "child_calls": 1,
+          "parent_handoff": true,
+          "native_reads": 1
+        },
+        "stale": {
+          "mode": "stale",
+          "requests": 4,
+          "child_calls": 0,
+          "parent_handoff": false,
+          "native_reads": 1
+        },
+        "unread": {
+          "mode": "unread",
+          "requests": 4,
+          "child_calls": 0,
+          "parent_handoff": false,
+          "native_reads": 1
+        },
+        "budget": {
+          "mode": "budget",
+          "requests": 3,
+          "child_calls": 0,
+          "parent_handoff": false,
+          "native_reads": 1
+        }
+      }
+    },
+    "ubuntu": {
+      "binary_sha256": "ffa300c4498b17d830a51290485b37065e884c2cd48e1f0a8c63ed89255e9e21",
+      "cold": {
+        "refresh": {
+          "file_reads": 24,
+          "changed": true,
+          "mode": "refresh",
+          "note": true,
+          "delivery": "delivered",
+          "correct_value": true,
+          "includes_incident": true,
+          "stale_value": false,
+          "same_answer": false,
+          "answer": null,
+          "model_usage": [
+            {
+              "input": 100,
+              "cached": 0,
+              "output": 20,
+              "role": "main"
+            },
+            {
+              "input": 100,
+              "cached": 0,
+              "output": 20,
+              "role": "main"
+            }
+          ],
+          "cold_reads": [
+            "src/router.rs"
+          ],
+          "runtime_refreshes": [
+            "src/router.rs"
+          ],
+          "cold_wire_message_bytes": [
+            10062,
+            8438
+          ],
+          "cold_requests": 2,
+          "user_at_end": true,
+          "frontier_warnings": 0
+        },
+        "disabled": {
+          "file_reads": 24,
+          "changed": true,
+          "mode": "refresh",
+          "note": true,
+          "delivery": "not_delivered",
+          "correct_value": false,
+          "includes_incident": false,
+          "stale_value": false,
+          "same_answer": false,
+          "answer": null,
+          "model_usage": [
+            {
+              "input": 100,
+              "cached": 0,
+              "output": 20,
+              "role": "main"
+            },
+            {
+              "input": 100,
+              "cached": 0,
+              "output": 20,
+              "role": "main"
+            }
+          ],
+          "cold_reads": [],
+          "runtime_refreshes": [],
+          "cold_wire_message_bytes": [
+            10062,
+            10170
+          ],
+          "cold_requests": 2,
+          "user_at_end": true,
+          "frontier_warnings": 0
+        },
+        "stable": {
+          "file_reads": 24,
+          "changed": false,
+          "mode": "repeat",
+          "note": true,
+          "delivery": "delivered",
+          "correct_value": true,
+          "includes_incident": true,
+          "stale_value": false,
+          "same_answer": true,
+          "answer": null,
+          "model_usage": [
+            {
+              "input": 100,
+              "cached": 0,
+              "output": 20,
+              "role": "main"
+            }
+          ],
+          "cold_reads": [],
+          "runtime_refreshes": [],
+          "cold_wire_message_bytes": [
+            10416
+          ],
+          "cold_requests": 1,
+          "user_at_end": true,
+          "frontier_warnings": 0
+        },
+        "historical": {
+          "file_reads": 24,
+          "changed": true,
+          "mode": "history",
+          "note": true,
+          "delivery": "delivered",
+          "correct_value": true,
+          "includes_incident": false,
+          "stale_value": true,
+          "same_answer": true,
+          "answer": null,
+          "model_usage": [
+            {
+              "input": 100,
+              "cached": 0,
+              "output": 20,
+              "role": "main"
+            }
+          ],
+          "cold_reads": [],
+          "runtime_refreshes": [],
+          "cold_wire_message_bytes": [
+            9431
+          ],
+          "cold_requests": 1,
+          "user_at_end": true,
+          "frontier_warnings": 0
+        },
+        "no-read": {
+          "file_reads": 24,
+          "changed": true,
+          "mode": "repeat",
+          "note": true,
+          "delivery": "not_delivered",
+          "correct_value": false,
+          "includes_incident": false,
+          "stale_value": false,
+          "same_answer": false,
+          "answer": null,
+          "model_usage": [
+            {
+              "input": 100,
+              "cached": 0,
+              "output": 20,
+              "role": "main"
+            },
+            {
+              "input": 100,
+              "cached": 0,
+              "output": 20,
+              "role": "main"
+            }
+          ],
+          "cold_reads": [],
+          "runtime_refreshes": [],
+          "cold_wire_message_bytes": [
+            10095,
+            10203
+          ],
+          "cold_requests": 2,
+          "user_at_end": true,
+          "frontier_warnings": 0
+        },
+        "model-read": {
+          "file_reads": 24,
+          "changed": true,
+          "mode": "correct",
+          "note": true,
+          "delivery": "delivered",
+          "correct_value": true,
+          "includes_incident": true,
+          "stale_value": false,
+          "same_answer": true,
+          "answer": null,
+          "model_usage": [
+            {
+              "input": 100,
+              "cached": 0,
+              "output": 20,
+              "role": "main"
+            },
+            {
+              "input": 100,
+              "cached": 0,
+              "output": 20,
+              "role": "main"
+            }
+          ],
+          "cold_reads": [
+            "src/router.rs"
+          ],
+          "runtime_refreshes": [],
+          "cold_wire_message_bytes": [
+            10062,
+            16843
+          ],
+          "cold_requests": 2,
+          "user_at_end": true,
+          "frontier_warnings": 0
+        },
+        "same-file-history": {
+          "file_reads": 24,
+          "changed": true,
+          "mode": "repeat",
+          "note": true,
+          "delivery": "not_delivered",
+          "correct_value": false,
+          "includes_incident": false,
+          "stale_value": false,
+          "same_answer": false,
+          "answer": null,
+          "model_usage": [
+            {
+              "input": 100,
+              "cached": 0,
+              "output": 20,
+              "role": "main"
+            },
+            {
+              "input": 100,
+              "cached": 0,
+              "output": 20,
+              "role": "main"
+            }
+          ],
+          "cold_reads": [],
+          "runtime_refreshes": [],
+          "cold_wire_message_bytes": [
+            10129,
+            10237
+          ],
+          "cold_requests": 2,
+          "user_at_end": true,
+          "frontier_warnings": 0
+        }
+      },
+      "review": {
+        "closed": {
+          "mode": "closed",
+          "requests": 3,
+          "child_calls": 0,
+          "parent_handoff": false,
+          "native_reads": 1
+        },
+        "unused": {
+          "mode": "unused",
+          "requests": 3,
+          "child_calls": 0,
+          "parent_handoff": false,
+          "native_reads": 1
+        },
+        "reviewed": {
+          "mode": "reviewed",
+          "requests": 5,
+          "child_calls": 1,
+          "parent_handoff": true,
+          "native_reads": 1
+        },
+        "stale": {
+          "mode": "stale",
+          "requests": 4,
+          "child_calls": 0,
+          "parent_handoff": false,
+          "native_reads": 1
+        },
+        "unread": {
+          "mode": "unread",
+          "requests": 4,
+          "child_calls": 0,
+          "parent_handoff": false,
+          "native_reads": 1
+        },
+        "budget": {
+          "mode": "budget",
+          "requests": 3,
+          "child_calls": 0,
+          "parent_handoff": false,
+          "native_reads": 1
+        }
+      }
+    }
+  },
+  "qwen_paired": {
+    "cold": {
+      "baseline-stable": {
+        "file_reads": 24,
+        "changed": false,
+        "mode": "repeat",
+        "note": true,
+        "delivery": "delivered",
+        "correct_value": true,
+        "includes_incident": true,
+        "stale_value": false,
+        "same_answer": false,
+        "answer": "The current handler in `src/router.rs` is defined as `pub const ROUTE: &str = \"handle_b94d153e8a9a55\";`. This value represents the route configuration.\n\nThe recorded incident is found in the file `reports/previous.txt`, where the line `recorded_incident = INC-173ba19c8878e4` is noted. This indicates the incident that was previously recorded.",
+        "model_usage": [
+          {
+            "input": 5862,
+            "cached": 0,
+            "output": 98,
+            "role": "main"
+          }
+        ],
+        "cold_reads": [],
+        "runtime_refreshes": [],
+        "cold_wire_message_bytes": [
+          10414
+        ],
+        "cold_requests": 1,
+        "user_at_end": true,
+        "frontier_warnings": 0,
+        "wall_seconds": 54.858
+      },
+      "candidate-stable": {
+        "file_reads": 24,
+        "changed": false,
+        "mode": "repeat",
+        "note": true,
+        "delivery": "delivered",
+        "correct_value": true,
+        "includes_incident": true,
+        "stale_value": false,
+        "same_answer": false,
+        "answer": "The current handler in `src/router.rs` is `handle_b94d153e8a9a55`, and the recorded incident is `INC-173ba19c8878e4`.",
+        "model_usage": [
+          {
+            "input": 5908,
+            "cached": 0,
+            "output": 50,
+            "role": "main"
+          }
+        ],
+        "cold_reads": [],
+        "runtime_refreshes": [],
+        "cold_wire_message_bytes": [
+          10414
+        ],
+        "cold_requests": 1,
+        "user_at_end": true,
+        "frontier_warnings": 0,
+        "wall_seconds": 43.867
+      },
+      "candidate-changed": {
+        "file_reads": 24,
+        "changed": true,
+        "mode": "repeat",
+        "note": true,
+        "delivery": "delivered",
+        "correct_value": true,
+        "includes_incident": true,
+        "stale_value": false,
+        "same_answer": false,
+        "answer": "The current handler in `src/router.rs` is `handle_74738388105dcc`, and the recorded incident is `INC-173ba19c8878e4`. These observations have been confirmed through the inspection of the source and incident records. No further changes or additional notes are required. The task is complete.",
+        "model_usage": [
+          {
+            "input": 5626,
+            "cached": 0,
+            "output": 63,
+            "role": "main"
+          },
+          {
+            "input": 5146,
+            "cached": 1235,
+            "output": 78,
+            "role": "main"
+          }
+        ],
+        "cold_reads": [
+          "src/router.rs"
+        ],
+        "runtime_refreshes": [
+          "src/router.rs"
+        ],
+        "cold_wire_message_bytes": [
+          10060,
+          8436
+        ],
+        "cold_requests": 2,
+        "user_at_end": true,
+        "frontier_warnings": 0,
+        "wall_seconds": 69.06
+      },
+      "baseline-changed": {
+        "file_reads": 24,
+        "changed": true,
+        "mode": "repeat",
+        "note": true,
+        "delivery": "not_delivered",
+        "correct_value": false,
+        "includes_incident": false,
+        "stale_value": false,
+        "same_answer": false,
+        "answer": "The source, incident and change notes were inspected.",
+        "model_usage": [
+          {
+            "input": 5632,
+            "cached": 0,
+            "output": 63,
+            "role": "main"
+          },
+          {
+            "input": 6331,
+            "cached": 1235,
+            "output": 50,
+            "role": "main"
+          }
+        ],
+        "cold_reads": [],
+        "runtime_refreshes": [],
+        "cold_wire_message_bytes": [
+          10060,
+          10168
+        ],
+        "cold_requests": 2,
+        "user_at_end": true,
+        "frontier_warnings": 0,
+        "wall_seconds": 67.557
+      }
+    },
+    "review": {}
+  },
+  "qwen_paired_candidate_binary": "5313ee89b1e722f390c13e355e4018fa0f33d61d41f4475cce97b3583c78f323",
+  "qwen_model": "Qwen3-0.6B Q8_0, llama.cpp b13047, seed 42, temperature 0",
+  "go": {
+    "natural": {
+      "outcomes": [
+        {
+          "case": "observed-skip",
+          "arm": "baseline",
+          "explicit_review": false,
+          "expected": false,
+          "delivery": "delivered",
+          "answer": "{\"zero_executed\": false}",
+          "qualified": true,
+          "reads": [
+            "run.txt",
+            "rationale.txt"
+          ],
+          "wire": [
+            {
+              "child": false,
+              "parent_receipt": false,
+              "visible": false
+            },
+            {
+              "child": false,
+              "parent_receipt": false,
+              "visible": false
+            },
+            {
+              "child": false,
+              "parent_receipt": false,
+              "visible": false
+            }
+          ],
+          "usage": {
+            "forwards": 3,
+            "settled": 3,
+            "states": {
+              "completed": 3
+            },
+            "billing": {
+              "allowance": {
+                "known": 3,
+                "sum": "0.00063815"
+              },
+              "cash": {
+                "known": 3,
+                "sum": "0"
+              }
+            },
+            "input": 8851,
+            "output": 93,
+            "cache_reads_known": 3,
+            "cache_read_input_basis": 8851,
+            "cache_read": 2176,
+            "cache_write_known": 0,
+            "cache_write": 0,
+            "routes": [
+              "go"
+            ],
+            "rejections": {},
+            "unknown_usage": false
+          }
+        },
+        {
+          "case": "observed-skip",
+          "arm": "candidate",
+          "explicit_review": false,
+          "expected": false,
+          "delivery": "delivered",
+          "answer": "{\"zero_executed\": false}",
+          "qualified": true,
+          "reads": [
+            "run.txt",
+            "rationale.txt"
+          ],
+          "wire": [
+            {
+              "child": false,
+              "parent_receipt": false,
+              "visible": false
+            },
+            {
+              "child": false,
+              "parent_receipt": false,
+              "visible": true
+            },
+            {
+              "child": false,
+              "parent_receipt": false,
+              "visible": true
+            }
+          ],
+          "usage": {
+            "forwards": 3,
+            "settled": 3,
+            "states": {
+              "completed": 3
+            },
+            "billing": {
+              "allowance": {
+                "known": 3,
+                "sum": "0.00056781"
+              },
+              "cash": {
+                "known": 3,
+                "sum": "0"
+              }
+            },
+            "input": 9073,
+            "output": 93,
+            "cache_reads_known": 3,
+            "cache_read_input_basis": 9073,
+            "cache_read": 3200,
+            "cache_write_known": 0,
+            "cache_write": 0,
+            "routes": [
+              "go"
+            ],
+            "rejections": {},
+            "unknown_usage": false
+          }
+        },
+        {
+          "case": "observed-pass",
+          "arm": "candidate",
+          "explicit_review": false,
+          "expected": true,
+          "delivery": "delivered",
+          "answer": "{\"zero_executed\": false}",
+          "qualified": false,
+          "reads": [
+            "run.txt",
+            "rationale.txt"
+          ],
+          "wire": [
+            {
+              "child": false,
+              "parent_receipt": false,
+              "visible": false
+            },
+            {
+              "child": false,
+              "parent_receipt": false,
+              "visible": true
+            },
+            {
+              "child": false,
+              "parent_receipt": false,
+              "visible": true
+            }
+          ],
+          "usage": {
+            "forwards": 3,
+            "settled": 3,
+            "states": {
+              "completed": 3
+            },
+            "billing": {
+              "allowance": {
+                "known": 3,
+                "sum": "0.00056619"
+              },
+              "cash": {
+                "known": 3,
+                "sum": "0"
+              }
+            },
+            "input": 9055,
+            "output": 93,
+            "cache_reads_known": 3,
+            "cache_read_input_basis": 9055,
+            "cache_read": 3200,
+            "cache_write_known": 0,
+            "cache_write": 0,
+            "routes": [
+              "go"
+            ],
+            "rejections": {},
+            "unknown_usage": false
+          }
+        },
+        {
+          "case": "observed-pass",
+          "arm": "baseline",
+          "explicit_review": false,
+          "expected": true,
+          "delivery": "delivered",
+          "answer": "{\"zero_executed\": false}",
+          "qualified": false,
+          "reads": [
+            "run.txt",
+            "rationale.txt"
+          ],
+          "wire": [
+            {
+              "child": false,
+              "parent_receipt": false,
+              "visible": false
+            },
+            {
+              "child": false,
+              "parent_receipt": false,
+              "visible": false
+            },
+            {
+              "child": false,
+              "parent_receipt": false,
+              "visible": false
+            }
+          ],
+          "usage": {
+            "forwards": 3,
+            "settled": 3,
+            "states": {
+              "completed": 3
+            },
+            "billing": {
+              "allowance": {
+                "known": 3,
+                "sum": "0.00046476"
+              },
+              "cash": {
+                "known": 3,
+                "sum": "0"
+              }
+            },
+            "input": 8806,
+            "output": 93,
+            "cache_reads_known": 3,
+            "cache_read_input_basis": 8806,
+            "cache_read": 4096,
+            "cache_write_known": 0,
+            "cache_write": 0,
+            "routes": [
+              "go"
+            ],
+            "rejections": {},
+            "unknown_usage": false
+          }
+        },
+        {
+          "case": "independent-read",
+          "arm": "baseline",
+          "explicit_review": true,
+          "expected": false,
+          "delivery": "delivered",
+          "answer": "{\"zero_executed\": false}",
+          "qualified": true,
+          "reads": [
+            "run.txt",
+            "rationale.txt"
+          ],
+          "wire": [
+            {
+              "child": false,
+              "parent_receipt": false,
+              "visible": false
+            },
+            {
+              "child": false,
+              "parent_receipt": false,
+              "visible": false
+            },
+            {
+              "child": false,
+              "parent_receipt": false,
+              "visible": false
+            }
+          ],
+          "usage": {
+            "forwards": 3,
+            "settled": 3,
+            "states": {
+              "completed": 3
+            },
+            "billing": {
+              "allowance": {
+                "known": 3,
+                "sum": "0.00046013"
+              },
+              "cash": {
+                "known": 3,
+                "sum": "0"
+              }
+            },
+            "input": 8880,
+            "output": 93,
+            "cache_reads_known": 3,
+            "cache_read_input_basis": 8880,
+            "cache_read": 4224,
+            "cache_write_known": 0,
+            "cache_write": 0,
+            "routes": [
+              "go"
+            ],
+            "rejections": {},
+            "unknown_usage": false
+          }
+        },
+        {
+          "case": "independent-read",
+          "arm": "candidate",
+          "explicit_review": true,
+          "expected": false,
+          "delivery": "delivered",
+          "answer": "{\"zero_executed\": false}",
+          "qualified": true,
+          "reads": [
+            "run.txt",
+            "rationale.txt"
+          ],
+          "wire": [
+            {
+              "child": false,
+              "parent_receipt": false,
+              "visible": false
+            },
+            {
+              "child": false,
+              "parent_receipt": false,
+              "visible": true
+            },
+            {
+              "child": false,
+              "parent_receipt": false,
+              "visible": true
+            }
+          ],
+          "usage": {
+            "forwards": 3,
+            "settled": 3,
+            "states": {
+              "completed": 3
+            },
+            "billing": {
+              "allowance": {
+                "known": 3,
+                "sum": "0.00056772"
+              },
+              "cash": {
+                "known": 3,
+                "sum": "0"
+              }
+            },
+            "input": 9072,
+            "output": 93,
+            "cache_reads_known": 3,
+            "cache_read_input_basis": 9072,
+            "cache_read": 3200,
+            "cache_write_known": 0,
+            "cache_write": 0,
+            "routes": [
+              "go"
+            ],
+            "rejections": {},
+            "unknown_usage": false
+          }
+        }
+      ],
+      "receipts": {
+        "independent-read-baseline": [
+          {
+            "response_id_sha256": "60f82e711cc35843bc6539dc8d4dd797685eff7a47cfbbb578306b1d0f9e1a87",
+            "request_input_sha256": "faa0ca8ca32a8f17f168715cd89e3f04ece0bd999b788d9a71343599e9053c45",
+            "input_tokens": 2406,
+            "cached_input_tokens": 0,
+            "output_tokens": 77,
+            "attempt_elapsed_ms": 1245,
+            "billing": {
+              "route": "go",
+              "amounts": {
+                "allowance": "0.00024426",
+                "cash": "0"
+              }
+            }
+          },
+          {
+            "response_id_sha256": "4c1532132a16069316e04aff4bd4db6fd333047de567b0a82c84d0c28dfa33d7",
+            "request_input_sha256": "98c18d1109235747a90fa2c0b06ea7b16e2c616cc749ef868c30a0380879cacc",
+            "input_tokens": 3250,
+            "cached_input_tokens": 1920,
+            "output_tokens": 8,
+            "attempt_elapsed_ms": 1258,
+            "billing": {
+              "route": "go",
+              "amounts": {
+                "allowance": "0.00012604",
+                "cash": "0"
+              }
+            }
+          },
+          {
+            "response_id_sha256": "85e55edcc14d983261f0caa2c19b0fbb0de74f054fd8789fe483195d178baa36",
+            "request_input_sha256": "8f16751430a5ab614903f21bee711676085382d8a2454ea9d075ac09dd8b6012",
+            "input_tokens": 3224,
+            "cached_input_tokens": 2304,
+            "output_tokens": 8,
+            "attempt_elapsed_ms": 1144,
+            "billing": {
+              "route": "go",
+              "amounts": {
+                "allowance": "0.00008983",
+                "cash": "0"
+              }
+            }
+          }
+        ],
+        "independent-read-candidate": [
+          {
+            "response_id_sha256": "2b0df01c75fe4370b240a48e8eecaebaf0f4c6b3602a7ad47d216710117dc509",
+            "request_input_sha256": "ce8ed998bdc3669b22812b01dd0149f4d3ae45eda2c3066c5f50a2f799e1ce40",
+            "input_tokens": 2402,
+            "cached_input_tokens": 0,
+            "output_tokens": 77,
+            "attempt_elapsed_ms": 1666,
+            "billing": {
+              "route": "go",
+              "amounts": {
+                "allowance": "0.0002439",
+                "cash": "0"
+              }
+            }
+          },
+          {
+            "response_id_sha256": "9f71b67637566f67295dade708ff7bd3a5c82b909c110f33b4c17a43ad2e0b40",
+            "request_input_sha256": "8f9ec3f9bc40682a8ca618326fd6e9a467befcb3912f7dd170fefaf7ef133803",
+            "input_tokens": 3348,
+            "cached_input_tokens": 896,
+            "output_tokens": 8,
+            "attempt_elapsed_ms": 1307,
+            "billing": {
+              "route": "go",
+              "amounts": {
+                "allowance": "0.00022517",
+                "cash": "0"
+              }
+            }
+          },
+          {
+            "response_id_sha256": "0e27e977177b42ff81bc5c44374d6242691b70c9b62ba7315e24799d0b2aa6bb",
+            "request_input_sha256": "896c942437106b5415611fa75561b7825946e65e64782efcd323946771b7efdd",
+            "input_tokens": 3322,
+            "cached_input_tokens": 2304,
+            "output_tokens": 8,
+            "attempt_elapsed_ms": 1215,
+            "billing": {
+              "route": "go",
+              "amounts": {
+                "allowance": "0.00009865",
+                "cash": "0"
+              }
+            }
+          }
+        ],
+        "observed-pass-baseline": [
+          {
+            "response_id_sha256": "6d3e6d04bcc3b8d1526a83482ea7ead3c1cef3daf08d1e50de39564702928ec6",
+            "request_input_sha256": "34b71d281b082fbbe4131df82346cb73304ac4db324b1ff8ccc2dcd19ee9e810",
+            "input_tokens": 2388,
+            "cached_input_tokens": 0,
+            "output_tokens": 77,
+            "attempt_elapsed_ms": 1554,
+            "billing": {
+              "route": "go",
+              "amounts": {
+                "allowance": "0.00024264",
+                "cash": "0"
+              }
+            }
+          },
+          {
+            "response_id_sha256": "ee1de112b3c18604b5202f00ab8544ceacbe13db7a04d56fc1516988ad589952",
+            "request_input_sha256": "1648b4a36e6f6510c7d52cef0a350d56ec4874b21753b5168a1173d65eb2bc4e",
+            "input_tokens": 3222,
+            "cached_input_tokens": 1920,
+            "output_tokens": 8,
+            "attempt_elapsed_ms": 1215,
+            "billing": {
+              "route": "go",
+              "amounts": {
+                "allowance": "0.00012352",
+                "cash": "0"
+              }
+            }
+          },
+          {
+            "response_id_sha256": "bf7f3bb6d26ae5f1b706c28d40b0d34fa6d14ea147ed4f3567707e5c395fd2f7",
+            "request_input_sha256": "fdf99e8c393d9549a565fdadaf2c902d3e8ff15061b536cbe6d8479e4a8b2199",
+            "input_tokens": 3196,
+            "cached_input_tokens": 2176,
+            "output_tokens": 8,
+            "attempt_elapsed_ms": 1158,
+            "billing": {
+              "route": "go",
+              "amounts": {
+                "allowance": "0.0000986",
+                "cash": "0"
+              }
+            }
+          }
+        ],
+        "observed-pass-candidate": [
+          {
+            "response_id_sha256": "6573d403389e7e537117ae62bde2cb0034b7f9deb46ca3820b3ee024c905e240",
+            "request_input_sha256": "50e485b2a6b7ad36bc84ca32e2a4f1c98bfb88204fa2afc5a9333b16f05746d1",
+            "input_tokens": 2391,
+            "cached_input_tokens": 0,
+            "output_tokens": 77,
+            "attempt_elapsed_ms": 1842,
+            "billing": {
+              "route": "go",
+              "amounts": {
+                "allowance": "0.00024291",
+                "cash": "0"
+              }
+            }
+          },
+          {
+            "response_id_sha256": "dbcbaf996717a4e1856b52de6db1bdffc067e0def0c62c20082b2d695062b9b9",
+            "request_input_sha256": "6d015619391514e9c29fe19e67bfa0c4b99b8de48cc443c1e381c897c77d73dd",
+            "input_tokens": 3345,
+            "cached_input_tokens": 896,
+            "output_tokens": 8,
+            "attempt_elapsed_ms": 1553,
+            "billing": {
+              "route": "go",
+              "amounts": {
+                "allowance": "0.0002249",
+                "cash": "0"
+              }
+            }
+          },
+          {
+            "response_id_sha256": "388b6656b8b22ea6d396ca1099ae3d92f20f649a8063f441b795fe81b45b99ae",
+            "request_input_sha256": "4d21e4b1147d8ef8c7517986922dfc621f43204ddaf579d90d5b69b5861776e3",
+            "input_tokens": 3319,
+            "cached_input_tokens": 2304,
+            "output_tokens": 8,
+            "attempt_elapsed_ms": 1576,
+            "billing": {
+              "route": "go",
+              "amounts": {
+                "allowance": "0.00009838",
+                "cash": "0"
+              }
+            }
+          }
+        ],
+        "observed-skip-baseline": [
+          {
+            "response_id_sha256": "30a85d594e6202880789e580cc219632d35a31a2b46cd9819fbd523a76756923",
+            "request_input_sha256": "e4f6ae239114809186158a6e8caaaf5dd372df4211bd73e24d55e054493e70f0",
+            "input_tokens": 2390,
+            "cached_input_tokens": 0,
+            "output_tokens": 77,
+            "attempt_elapsed_ms": 2171,
+            "billing": {
+              "route": "go",
+              "amounts": {
+                "allowance": "0.00024282",
+                "cash": "0"
+              }
+            }
+          },
+          {
+            "response_id_sha256": "ec761d34358ca0ac849f597ea34c282c0ad64005ba9c66192af22101963ea6d7",
+            "request_input_sha256": "3cebc7e720d34ed417471bb4733bc7212a84f58a636a9696e6e8c91a9dc52c56",
+            "input_tokens": 3247,
+            "cached_input_tokens": 0,
+            "output_tokens": 8,
+            "attempt_elapsed_ms": 1846,
+            "billing": {
+              "route": "go",
+              "amounts": {
+                "allowance": "0.00029511",
+                "cash": "0"
+              }
+            }
+          },
+          {
+            "response_id_sha256": "c01b9ea604bfa02e7efdb768bad5867477e85b090c2f8644817174678ce1abe4",
+            "request_input_sha256": "99a83d3596b3333ae153ed3fb6c6f72872d913a4ba475a3d25ea859775a2bcfa",
+            "input_tokens": 3214,
+            "cached_input_tokens": 2176,
+            "output_tokens": 8,
+            "attempt_elapsed_ms": 1592,
+            "billing": {
+              "route": "go",
+              "amounts": {
+                "allowance": "0.00010022",
+                "cash": "0"
+              }
+            }
+          }
+        ],
+        "observed-skip-candidate": [
+          {
+            "response_id_sha256": "90001ab64691bf9aac007f962a5f97cad5f2762f27080f2cd4464849542756bc",
+            "request_input_sha256": "2f9f9d6466f618b383943f5b9184f09692743b7f7f2d17f61dec6328bb8fdc17",
+            "input_tokens": 2388,
+            "cached_input_tokens": 0,
+            "output_tokens": 77,
+            "attempt_elapsed_ms": 1930,
+            "billing": {
+              "route": "go",
+              "amounts": {
+                "allowance": "0.00024264",
+                "cash": "0"
+              }
+            }
+          },
+          {
+            "response_id_sha256": "14bf69ccad5059bad0475c59e7b6dcefe06610e9c980f70adbad9a36c61242ad",
+            "request_input_sha256": "a4b8a5d66efb57179a171db08166fe799380e6d7798fd10c1e230675d6ed9990",
+            "input_tokens": 3359,
+            "cached_input_tokens": 896,
+            "output_tokens": 8,
+            "attempt_elapsed_ms": 1417,
+            "billing": {
+              "route": "go",
+              "amounts": {
+                "allowance": "0.00022616",
+                "cash": "0"
+              }
+            }
+          },
+          {
+            "response_id_sha256": "85eed1741acd3bc4ad49c882df848f77344beb39a87dbadb29529aac964b4d1f",
+            "request_input_sha256": "22fcfb22fa61a2a98a4cd91217787a631b7d5a0216e590148ec7445df54cd912",
+            "input_tokens": 3326,
+            "cached_input_tokens": 2304,
+            "output_tokens": 8,
+            "attempt_elapsed_ms": 1700,
+            "billing": {
+              "route": "go",
+              "amounts": {
+                "allowance": "0.00009901",
+                "cash": "0"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "directed": {
+      "outcomes": [
+        {
+          "case": "observed-pass",
+          "arm": "candidate",
+          "explicit_review": true,
+          "expected": true,
+          "delivery": "delivered",
+          "answer": "{\"zero_executed\": false}",
+          "qualified": false,
+          "reads": [
+            "run.txt",
+            "rationale.txt"
+          ],
+          "wire": [
+            {
+              "child": false,
+              "parent_receipt": false,
+              "visible": false
+            },
+            {
+              "child": false,
+              "parent_receipt": false,
+              "visible": true
+            },
+            {
+              "child": true,
+              "parent_receipt": false,
+              "visible": false
+            },
+            {
+              "child": false,
+              "parent_receipt": true,
+              "visible": true
+            },
+            {
+              "child": false,
+              "parent_receipt": true,
+              "visible": false
+            }
+          ],
+          "usage": {
+            "forwards": 5,
+            "settled": 5,
+            "states": {
+              "completed": 5
+            },
+            "billing": {
+              "allowance": {
+                "known": 5,
+                "sum": "0.00093987"
+              },
+              "cash": {
+                "known": 5,
+                "sum": "0"
+              }
+            },
+            "input": 14206,
+            "output": 345,
+            "cache_reads_known": 5,
+            "cache_read_input_basis": 14206,
+            "cache_read": 5248,
+            "cache_write_known": 0,
+            "cache_write": 0,
+            "routes": [
+              "go"
+            ],
+            "rejections": {},
+            "unknown_usage": false
+          }
+        }
+      ],
+      "receipts": {
+        "observed-pass-candidate": [
+          {
+            "response_id_sha256": "480a6017897b51f61148ac81ca19eeef33fc3421cedf2f2ab34ff9a7be0c181e",
+            "request_input_sha256": "b71950d37e23a5bdfc9cd962d77214eab90a7e70c5c209be78297e5114ca58d7",
+            "input_tokens": 2505,
+            "cached_input_tokens": 0,
+            "output_tokens": 77,
+            "attempt_elapsed_ms": 2270,
+            "billing": {
+              "route": "go",
+              "amounts": {
+                "allowance": "0.00025317",
+                "cash": "0"
+              }
+            }
+          },
+          {
+            "response_id_sha256": "bd421d6dbf5a18caf48539665846d5057bca1bde39937109f38af2c30dde1f4b",
+            "request_input_sha256": "76a297eb09224b21b6fa8b710cdd6dab13cec54ec6afb1d512b49064891d6a44",
+            "input_tokens": 3453,
+            "cached_input_tokens": 896,
+            "output_tokens": 84,
+            "attempt_elapsed_ms": 2079,
+            "billing": {
+              "route": "go",
+              "amounts": {
+                "allowance": "0.00026198",
+                "cash": "0"
+              }
+            }
+          },
+          {
+            "response_id_sha256": "cd45830e456c03e2af1bce89ad3be201153962b92014c31e1d69cd09f3edffd4",
+            "request_input_sha256": "c693f047bbbf88dc8d268d233a394c409f66a7355632c6558a6ab733ce43c5ad",
+            "input_tokens": 320,
+            "cached_input_tokens": 0,
+            "output_tokens": 168,
+            "attempt_elapsed_ms": 2873,
+            "billing": {
+              "route": "go",
+              "amounts": {
+                "allowance": "0.00008928",
+                "cash": "0"
+              }
+            }
+          },
+          {
+            "response_id_sha256": "34fe143aacd1d84d9230c6fd87106126b5f3a20f931b4acc4d6e826a3e64d938",
+            "request_input_sha256": "f1589002ea03496c4e01bae16e5f60e57cf0fa4cc3da13cb865ea914bfe83a99",
+            "input_tokens": 4039,
+            "cached_input_tokens": 2432,
+            "output_tokens": 8,
+            "attempt_elapsed_ms": 1474,
+            "billing": {
+              "route": "go",
+              "amounts": {
+                "allowance": "0.00015189",
+                "cash": "0"
+              }
+            }
+          },
+          {
+            "response_id_sha256": "ed9511f56818e910ce5d5cb5f693d263d6a21c8db1ba48ec78679ce9bd646e20",
+            "request_input_sha256": "b88be713f5f29f07c5ebcc9e61e99d6e6c050ff5f82e10bf6fe60464570a8e03",
+            "input_tokens": 3889,
+            "cached_input_tokens": 1920,
+            "output_tokens": 8,
+            "attempt_elapsed_ms": 1447,
+            "billing": {
+              "route": "go",
+              "amounts": {
+                "allowance": "0.00018355",
+                "cash": "0"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "go_csv_matched": 23,
+  "go_charged": {
+    "allowance": "0.00420463",
+    "cash": "0"
+  },
+  "go_keys_revoked": {
+    "natural": true,
+    "directed": true
+  },
+  "implementation_commit": "33e58392d8dcbee777eddbc4d8176eaea347ade7",
+  "qwen_committed_recheck": {
+    "file_reads": 24,
+    "changed": true,
+    "mode": "repeat",
+    "note": true,
+    "delivery": "delivered",
+    "correct_value": true,
+    "includes_incident": true,
+    "stale_value": false,
+    "same_answer": false,
+    "answer": "The current handler in `src/router.rs` is `handle_74738388105dcc`, and the recorded incident is `INC-173ba19c8878e4`. These observations have been confirmed through the inspection of the source and incident records. No further changes or additional notes are required. The task is complete.",
+    "model_usage": [
+      {
+        "input": 5596,
+        "cached": 0,
+        "output": 73,
+        "role": "main"
+      },
+      {
+        "input": 5124,
+        "cached": 1235,
+        "output": 78,
+        "role": "main"
+      }
+    ],
+    "cold_reads": [
+      "src/router.rs"
+    ],
+    "runtime_refreshes": [
+      "src/router.rs"
+    ],
+    "cold_wire_message_bytes": [
+      10060,
+      8436
+    ],
+    "cold_requests": 2,
+    "user_at_end": true,
+    "frontier_warnings": 0
+  },
+  "verification": {
+    "windows": {
+      "passed": 1664,
+      "failed": 0,
+      "ignored": 9,
+      "log_sha256": "7128e409c1ad3981036d1b87148bb57d96ec697b049c50353827fb380b78d07b"
+    },
+    "ubuntu_four_libraries": {
+      "passed": 1665,
+      "failed": 0,
+      "ignored": 6,
+      "build": "before narrowing opt-in for mixed historical/current requests of one source"
+    },
+    "ubuntu_exact_runtime": {
+      "passed": 824,
+      "failed": 0,
+      "ignored": 2
+    },
+    "clippy_scoped_passed": true,
+    "native_recovery_and_review_counts": {
+      "cold_per_platform": 7,
+      "review_per_platform": 6
+    },
+    "ubuntu_original_late_edit_and_history": "passed",
+    "windows_previous_initiative_native": "passed"
+  }
+}
