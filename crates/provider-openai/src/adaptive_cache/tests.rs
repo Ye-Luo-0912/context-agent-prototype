@@ -135,7 +135,7 @@ fn final_wire_attributes_new_endpoint_and_stabilizes_text_blocks() {
     let mut second = request(2, &session);
     provider.prepare_request(&mut second).unwrap();
     let b = second.prepared_cache.as_ref().unwrap().payload();
-    assert_eq!(points(b), [6]);
+    assert_eq!(points(b), [4]);
     let mut earlier = a;
     let mut later = b.clone();
     normalize_text_blocks(&mut earlier);
@@ -562,7 +562,7 @@ async fn verify_public_wire_prefix_after_growth(mixed_growth: bool) {
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move {
         let mut bodies = Vec::new();
-        for round in 0..3 {
+        for round in 0..4 {
             let (mut socket, _) = listener.accept().await.unwrap();
             bodies.push(read_wire_body(&mut socket).await);
             let output = if round == 0 {
@@ -577,9 +577,9 @@ async fn verify_public_wire_prefix_after_growth(mixed_growth: bool) {
             };
             let event = json!({"type":"response.completed","response":{"output":output,
                 "usage":{"input_tokens":4000,"output_tokens":15,"input_tokens_details":{
-                    "cached_tokens":if round == 0 || round == 1 && !mixed_growth {0} else {1000},
-                    "cache_write_tokens":500,
-                    "cache_write_tokens_details":{"ttl_30m_tokens":500,"ttl_12h_tokens":0}}}}});
+                    "cached_tokens":if round == 0 || round == 2 && !mixed_growth {0} else {1000},
+                    "cache_write_tokens":if round == 0 || round == 2 {500} else {0},
+                    "cache_write_tokens_details":{"ttl_30m_tokens":if round == 0 || round == 2 {500} else {0},"ttl_12h_tokens":0}}}}});
             socket.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\ndata: {event}\n\n").as_bytes()).await.unwrap();
             socket.shutdown().await.unwrap();
         }
@@ -621,7 +621,7 @@ async fn verify_public_wire_prefix_after_growth(mixed_growth: bool) {
         req.cache_session = Some(session.clone());
         req
     };
-    for _ in 0..2 {
+    for _ in 0..3 {
         let req = next(1, &session, first.content.clone(), state.clone());
         assert_eq!(req.protocol_reuse_boundary().unwrap().stable_end(), 2);
         transport.complete(req).await.unwrap();
@@ -637,16 +637,17 @@ async fn verify_public_wire_prefix_after_growth(mixed_growth: bool) {
         wire[1]["input"][4]["output"][0]["text"],
         "exact file content 0"
     );
-    assert!(points(&wire[1]).contains(&5));
+    assert_eq!(points(&wire[1]), [2]);
+    assert_eq!(points(&wire[2]), [5]);
     assert_eq!(
-        points(&wire[2]).contains(&5),
+        points(&wire[3]).contains(&5),
         !mixed_growth,
         "wire markers: {:?}",
         wire.iter().map(points).collect::<Vec<_>>()
     );
     let items = wire[1]["input"].as_array().unwrap();
-    let mut previous = wire[1].clone();
-    let mut current = wire[2].clone();
+    let mut previous = wire[2].clone();
+    let mut current = wire[3].clone();
     normalize_text_blocks(&mut previous);
     normalize_text_blocks(&mut current);
     assert_eq!(

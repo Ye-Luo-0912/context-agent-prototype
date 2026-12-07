@@ -215,6 +215,7 @@ impl RuntimeActor {
                 self.services.verification_source_root(),
                 std::collections::HashSet::from([scope]),
                 deadline,
+                super::RecipeScanWait::ReturnPending,
             )
             .await;
             let current = scans.first().and_then(|(_, digest)| *digest);
@@ -238,6 +239,7 @@ impl RuntimeActor {
                             root.as_deref(),
                             std::collections::HashSet::from([scope]),
                             deadline,
+                            super::RecipeScanWait::ReturnPending,
                         )
                         .await;
                         scanned.first().and_then(|(_, digest)| *digest) == Some(expected)

@@ -165,6 +165,12 @@ impl ParentEvidenceReview {
         self.current.is_some()
     }
 
+    pub(super) fn current_receipt(&self) -> Option<&str> {
+        self.current
+            .as_ref()
+            .map(|(basis, _)| basis.receipt.as_str())
+    }
+
     fn minimum_note(basis: &ReviewBasis) -> ModelMessage {
         let placeholder = Self::from_current_report(
             basis,
@@ -201,7 +207,34 @@ impl ParentEvidenceReview {
         ModelMessage::user(format!("{}\n{data}", self.header))
     }
 
-    pub(super) fn fit<T>(&self, mut admit: impl FnMut(ModelMessage) -> Option<T>) -> Option<T> {
+    pub(super) fn complete_limits_note(&self) -> Option<ModelMessage> {
+        let (basis, report) = self.current.as_ref()?;
+        let limits = match report {
+            ReviewReport::Limits(limits) => limits.as_str(),
+            ReviewReport::Full(report) => report.sections()?.unverified?,
+        };
+        Some(ModelMessage::user(format!(
+            "Reviewer limitations\n{}",
+            serde_json::json!({"call_id": basis.call_id, "unverified": limits}),
+        )))
+    }
+
+    pub(super) fn fit<T>(&self, admit: impl FnMut(ModelMessage) -> Option<T>) -> Option<T> {
+        self.fit_impl(admit, true)
+    }
+
+    pub(super) fn fit_preserving_limits<T>(
+        &self,
+        admit: impl FnMut(ModelMessage) -> Option<T>,
+    ) -> Option<T> {
+        self.fit_impl(admit, false)
+    }
+
+    fn fit_impl<T>(
+        &self,
+        mut admit: impl FnMut(ModelMessage) -> Option<T>,
+        allow_partial_limits: bool,
+    ) -> Option<T> {
         let Some((basis, report)) = &self.current else {
             return admit(ModelMessage::user(&self.header));
         };
@@ -216,11 +249,18 @@ impl ParentEvidenceReview {
                     }
                     admit(ModelMessage::user(format!("{}\n{data}", self.header)))
                 };
-                return limits(unverified, false)
-                    .or_else(|| {
-                        longest_fitting_unverified_list(unverified, |prefix| limits(prefix, true))
-                    })
-                    .or_else(|| limits("", true));
+                let complete = limits(unverified, false);
+                return if allow_partial_limits {
+                    complete
+                        .or_else(|| {
+                            longest_fitting_unverified_list(unverified, |prefix| {
+                                limits(prefix, true)
+                            })
+                        })
+                        .or_else(|| limits("", true))
+                } else {
+                    complete
+                };
             }
         };
         let message = |text: &str, partial, unverified: Option<&str>, omitted| {
@@ -248,6 +288,12 @@ impl ParentEvidenceReview {
             .unverified
             .and_then(|limits| admit(message("", true, Some(limits), false)))
         else {
+            if let Some(note) = self.complete_limits_note().and_then(&mut admit) {
+                return Some(note);
+            }
+            if !allow_partial_limits && sections.unverified.is_some() {
+                return None;
+            }
             if let Some(limits) = sections.unverified
                 && let Some(prefix) = longest_fitting_unverified_list(limits, |prefix| {
                     admit(message("", true, Some(prefix), true))
@@ -744,9 +790,97 @@ impl RuntimeActor {
                 ))
                 .await;
         } else {
-            turn.evidence_review.report = Some(ReviewReport::Full(ReviewText::from_model(content)));
+            let report = ReviewText::from_model(content);
+            let (_, basis) = turn
+                .evidence_review
+                .started
+                .as_ref()
+                .expect("matched review");
+            if [&basis.call_id, &basis.recipe_id].iter().all(|id| {
+                !id.is_empty() && id.chars().count() <= agent_contracts::MAX_TASK_ANCHOR_ITEM_CHARS
+            }) {
+                use crate::execution::{
+                    HistoricalEvidenceReview, MAX_HISTORICAL_REVIEW_CHARS, MAX_HISTORICAL_REVIEWS,
+                };
+                // Retain the original structure when it fits. The whole
+                // limitations section otherwise precedes optional detail.
+                let (text, dropped_detail) =
+                    if report.text.chars().count() > MAX_HISTORICAL_REVIEW_CHARS {
+                        report
+                            .sections()
+                            .and_then(|sections| sections.unverified)
+                            .map_or((report.text.as_str(), false), |limits| (limits, true))
+                    } else {
+                        (report.text.as_str(), false)
+                    };
+                let excerpt = if text.chars().count() <= MAX_HISTORICAL_REVIEW_CHARS {
+                    text.to_owned()
+                } else if text.starts_with("- ") {
+                    longest_fitting_unverified_list(text, |prefix| {
+                        (prefix.chars().count() <= MAX_HISTORICAL_REVIEW_CHARS)
+                            .then(|| prefix.to_owned())
+                    })
+                    .unwrap_or_else(|| "Details omitted by the history limit.".into())
+                } else {
+                    "Details omitted by the history limit.".into()
+                };
+                let history = &mut turn.execution.historical_evidence_reviews;
+                if history.len() >= MAX_HISTORICAL_REVIEWS {
+                    history.remove(0);
+                }
+                history.push(HistoricalEvidenceReview {
+                    turn_id: turn.turn_id,
+                    directive_revision: basis.directive_revision,
+                    recipe_id: basis.recipe_id.clone(),
+                    call_id: basis.call_id.clone(),
+                    receipt: basis.receipt.clone(),
+                    scope: basis.scope,
+                    source_digest: basis.digest,
+                    observation_window_ms: basis.observation_window,
+                    partial: dropped_detail
+                        || excerpt != text
+                        || report.text.len() < report.original_bytes,
+                    excerpt,
+                });
+            }
+            turn.evidence_review.report = Some(ReviewReport::Full(report));
+            self.accrue_checkpoint_debt(
+                crate::checkpoint::CheckpointDebtReason::EvidenceReviewRecorded,
+            );
         }
         true
+    }
+
+    pub(super) fn historical_evidence_review_note(&self, directive: &str) -> Option<ModelMessage> {
+        let turn = self.state.turn.as_ref()?;
+        let asked = directive.to_ascii_lowercase();
+        let wants_review = [
+            "reviewer",
+            "independent review",
+            "previous review",
+            "review report",
+            "子复核",
+            "子审阅",
+            "子代理",
+            "复核报告",
+            "审阅报告",
+        ]
+        .iter()
+        .any(|phrase| asked.contains(phrase));
+        let mut historical = turn
+            .execution
+            .historical_evidence_reviews
+            .iter()
+            .rev()
+            .filter(|row| row.turn_id != turn.turn_id);
+        let review = historical
+            .clone()
+            .find(|row| directive.contains(&row.receipt))
+            .or_else(|| wants_review.then(|| historical.next()).flatten())?;
+        Some(ModelMessage::user(format!(
+            "Historical independent review. Advisory for its recorded run only. It cannot confirm the current source.\n{}",
+            serde_json::to_string(review).ok()?,
+        )))
     }
 
     pub(super) fn is_evidence_review_operation(&self, operation_id: OperationId) -> bool {

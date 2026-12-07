@@ -116,6 +116,7 @@ struct PrefixHistory {
     static_survival: VecDeque<bool>,
     previous: Option<CachePrefix>,
     previous_static: Option<CachePrefix>,
+    growth_probes: VecDeque<CachePrefix>,
     profile: Option<ContentDigest>,
 }
 
@@ -313,9 +314,10 @@ impl PromptCacheSession {
             add(new_prefix.clone());
         }
         points.sort_by_key(|p| p.end);
-        // The provider reports only aggregate writes. Confirm one new
-        // deepest prefix at a time and preserve longer, known prefixes
-        // when only a shorter point is unconfirmed.
+        // Reuse a confirmed prefix while the intended new point is moving.
+        // Some backends only look up the points offered on this request.
+        // Once the frontier settles, try a new point in isolation so an
+        // aggregate pure write can confirm precisely that point.
         let confirmed = |point: &CachePrefix| {
             state
                 .anchors
@@ -324,8 +326,18 @@ impl PromptCacheSession {
         };
         if points.last().is_some_and(|point| !confirmed(point)) {
             let deepest = points.pop().expect("one unconfirmed point");
-            points.clear();
-            points.push(deepest);
+            let has_reusable_point = points.iter().any(confirmed);
+            let settled_growth = history.previous.as_ref() == Some(&deepest)
+                && !history.growth_probes.contains(&deepest);
+            if !has_reusable_point || settled_growth {
+                if has_reusable_point {
+                    push_bounded(&mut history.growth_probes, deepest.clone(), ANCHORS);
+                }
+                points.clear();
+                points.push(deepest);
+            } else {
+                points.retain(confirmed);
+            }
         } else {
             points.retain(confirmed);
         }

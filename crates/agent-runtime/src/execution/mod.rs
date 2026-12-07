@@ -65,6 +65,9 @@ pub use repair::RepairFocus;
 mod repair_tests;
 mod snapshot;
 mod state;
+pub(crate) use state::{
+    HistoricalEvidenceReview, MAX_HISTORICAL_REVIEW_CHARS, MAX_HISTORICAL_REVIEWS,
+};
 mod validation;
 
 pub use classify::{classify_fs_read_motive, stamp_fs_read_motive};

@@ -90,21 +90,49 @@ fn tb154_unknown_started_attempt_keeps_its_reservation_not_unused_retry_slots() 
 }
 
 #[test]
-fn old_explicit_endpoint_is_kept_while_new_stable_prefix_grows() {
+fn moving_frontier_reuses_confirmed_endpoint_until_growth_settles() {
     let session = PromptCacheSession::default();
     let first = prepared(&session, 0, 1);
     assert!(first.begin_attempt());
     first.observe_attempt(Some(&usage(0, 1000)));
     first.finish(true, 0);
-    let next = prepared(&session, 1, 1);
+    for round in 1..=4 {
+        let next = prepared(&session, round, 1);
+        assert_eq!(
+            next.decision
+                .endpoints
+                .iter()
+                .map(|p| p.end)
+                .collect::<Vec<_>>(),
+            [2]
+        );
+        assert!(next.begin_attempt());
+        next.observe_attempt(Some(&usage(1000, 0)));
+        next.finish(true, round as u64);
+    }
+    let settled = prepared(&session, 4, 1);
+    assert_eq!(
+        settled
+            .decision
+            .endpoints
+            .iter()
+            .map(|p| p.end)
+            .collect::<Vec<_>>(),
+        [6]
+    );
+    assert!(settled.begin_attempt());
+    settled.observe_attempt(Some(&usage(1000, 100)));
+    settled.finish(true, 5);
+    let next = prepared(&session, 4, 1);
     assert_eq!(
         next.decision
             .endpoints
             .iter()
             .map(|p| p.end)
             .collect::<Vec<_>>(),
-        [3]
+        [2]
     );
+    assert!(!session.ledger().suspended);
 }
 
 #[test]
@@ -179,7 +207,7 @@ fn unforwarded_different_profile_cannot_erase_settled_prefix_survival() {
     for now in 0..6 {
         let first = prepared(&session, usize::from(now > 0), 1);
         assert!(first.begin_attempt());
-        let read = if now < 2 { 0 } else { 1500 };
+        let read = if now == 0 || now == 2 { 0 } else { 1500 };
         first.observe_attempt(Some(&usage(read, 100)));
         first.finish(true, now);
     }
@@ -200,11 +228,24 @@ fn unforwarded_different_profile_cannot_erase_settled_prefix_survival() {
         session.plan(&discarded, &policy(), 1, 7),
     ));
 
-    let extended = session.plan(&view(2), &policy(), 1, 8);
+    let extended = prepared(&session, 2, 1);
     assert_eq!(
-        extended.endpoints.iter().map(|p| p.end).collect::<Vec<_>>(),
+        extended
+            .decision
+            .endpoints
+            .iter()
+            .map(|p| p.end)
+            .collect::<Vec<_>>(),
+        [3]
+    );
+    assert!(extended.begin_attempt_at(8));
+    extended.observe_attempt(Some(&usage(1500, 0)));
+    extended.finish(true, 8);
+    let grown = session.plan(&view(2), &policy(), 1, 9);
+    assert_eq!(
+        grown.endpoints.iter().map(|p| p.end).collect::<Vec<_>>(),
         [4],
-        "six settled samples justify continued prefix growth"
+        "settled matching requests still justify a single growth probe"
     );
 }
 
@@ -234,6 +275,12 @@ fn read_only_feedback_leaves_anchor_coverage_and_expiry_unchanged() {
     assert!(first.begin_attempt_at(10));
     first.observe_attempt(Some(&usage(0, 500)));
     first.finish(true, 10);
+
+    let reused = prepared(&session, 1, 1);
+    assert_eq!(reused.decision.endpoints[0].end, 2);
+    assert!(reused.begin_attempt_at(11));
+    reused.observe_attempt(Some(&usage(1000, 0)));
+    reused.finish(true, 12);
 
     let extended = view(1);
     let request = ModelRequest {
@@ -287,6 +334,11 @@ fn mixed_aggregate_write_keeps_old_expiry_and_settles_its_cost() {
     first.observe_attempt(Some(&usage(0, 500)));
     first.finish(true, 10);
 
+    let reused = prepared(&session, 1, 1);
+    assert_eq!(reused.decision.endpoints[0].end, 2);
+    assert!(reused.begin_attempt_at(1_600_000));
+    reused.observe_attempt(Some(&usage(1000, 0)));
+    reused.finish(true, 1_600_000);
     let extended = prepared(&session, 1, 1);
     assert_eq!(
         extended

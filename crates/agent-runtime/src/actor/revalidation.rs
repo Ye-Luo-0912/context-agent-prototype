@@ -172,16 +172,44 @@ struct RevalidatedRound {
 
 type RecipeScanKey = (std::path::PathBuf, agent_contracts::VerificationSourceScope);
 
-static ACTIVE_RECIPE_SCANS: std::sync::LazyLock<
-    std::sync::Mutex<std::collections::HashSet<RecipeScanKey>>,
-> = std::sync::LazyLock::new(Default::default);
+type ActiveRecipeScans = std::collections::HashMap<RecipeScanKey, tokio::sync::watch::Sender<()>>;
+static ACTIVE_RECIPE_SCANS: std::sync::LazyLock<std::sync::Mutex<ActiveRecipeScans>> =
+    std::sync::LazyLock::new(Default::default);
+
+#[derive(Clone, Copy)]
+pub(crate) enum RecipeScanWait {
+    ReturnPending,
+    UntilDeadline,
+}
 
 struct ActiveRecipeScan(RecipeScanKey);
 
 impl ActiveRecipeScan {
-    fn try_start(key: RecipeScanKey) -> Option<Self> {
-        let mut active = ACTIVE_RECIPE_SCANS.lock().ok()?;
-        active.insert(key.clone()).then(|| Self(key))
+    async fn acquire(key: RecipeScanKey, deadline: Instant, wait: RecipeScanWait) -> Option<Self> {
+        loop {
+            let mut released = {
+                use std::collections::hash_map::Entry;
+                if Instant::now() >= deadline {
+                    return None;
+                }
+                let mut active = ACTIVE_RECIPE_SCANS.lock().ok()?;
+                match active.entry(key.clone()) {
+                    Entry::Vacant(entry) => {
+                        entry.insert(tokio::sync::watch::channel(()).0);
+                        return Some(Self(key));
+                    }
+                    Entry::Occupied(entry) if matches!(wait, RecipeScanWait::UntilDeadline) => {
+                        entry.get().subscribe()
+                    }
+                    Entry::Occupied(_) => return None,
+                }
+            };
+            // A worker releases its claim by dropping the channel. Wait for
+            // that release, then scan our own source instead of reusing its digest.
+            let _ = tokio::time::timeout_at(deadline, released.changed())
+                .await
+                .ok()?;
+        }
     }
 }
 
@@ -207,6 +235,7 @@ pub(crate) async fn scan_recipe_sources(
     source_root: Option<&std::path::Path>,
     scopes: std::collections::HashSet<agent_contracts::VerificationSourceScope>,
     deadline: Instant,
+    wait: RecipeScanWait,
 ) -> Vec<(
     agent_contracts::VerificationSourceScope,
     Option<ContentDigest>,
@@ -215,6 +244,7 @@ pub(crate) async fn scan_recipe_sources(
         source_root,
         scopes,
         deadline,
+        wait,
         agent_workspace::Workspace::verification_source_digest,
     )
     .await
@@ -224,6 +254,7 @@ async fn scan_recipe_sources_with(
     source_root: Option<&std::path::Path>,
     scopes: std::collections::HashSet<agent_contracts::VerificationSourceScope>,
     deadline: Instant,
+    wait: RecipeScanWait,
     read: impl Fn(
         &std::path::Path,
         agent_contracts::VerificationSourceScope,
@@ -242,9 +273,10 @@ async fn scan_recipe_sources_with(
                 return (scope, None);
             };
             // A running filesystem scan may outlive the async deadline.
-            // Keep its permit with that worker. A later decision records the
-            // busy scope as unconfirmed rather than borrowing its digest.
-            let Some(flight) = ActiveRecipeScan::try_start((root.to_owned(), scope)) else {
+            // Keep its claim with the worker through filesystem completion.
+            let Some(flight) =
+                ActiveRecipeScan::acquire((root.to_owned(), scope), deadline, wait).await
+            else {
                 return (scope, None);
             };
             let mut job = RecipeScanJob(tokio::task::spawn_blocking(move || {
@@ -654,8 +686,12 @@ impl RuntimeActor {
                     })
                 }
             };
-            let sources =
-                scan_recipe_sources(services.verification_source_root(), scopes, deadline);
+            let sources = scan_recipe_sources(
+                services.verification_source_root(),
+                scopes,
+                deadline,
+                RecipeScanWait::ReturnPending,
+            );
             let (resources, recipe_sources) = tokio::join!(resources, sources);
             *task_result.lock().await = Some(RevalidatedRound {
                 resources,

@@ -1986,6 +1986,7 @@ impl RuntimeActor {
             self.services.verification_source_root(),
             scopes,
             tokio::time::Instant::now() + super::revalidation::REVALIDATION_TIMEOUT,
+            super::RecipeScanWait::UntilDeadline,
         )
         .await;
         if let Some(turn) = self.state.turn.as_mut() {
@@ -2015,14 +2016,23 @@ impl RuntimeActor {
     /// Recheck after the turn-end checkpoint and maintenance barriers, before
     /// issuing an assistant observation or naming its sealed evidence.
     pub(super) async fn stop_publication_if_evidence_unconfirmed(&mut self) -> bool {
-        let suite_scope = self.state.turn.as_ref().and_then(|turn| {
-            turn.suite_reply_basis
-                .as_ref()
-                .map(|basis| basis.source_scope())
-        });
-        if let Some(scope) = suite_scope {
-            self.refresh_reply_recipe_sources([scope].into()).await;
-            self.recheck_suite_reply_basis();
+        if let Some(turn) = self.state.turn.as_ref() {
+            let scopes = turn
+                .reply_evidence
+                .receipt_scopes()
+                .chain(
+                    turn.suite_reply_basis
+                        .as_ref()
+                        .map(model::SuiteReplyBasis::source_scope),
+                )
+                .collect::<std::collections::HashSet<_>>();
+            if !scopes.is_empty() {
+                self.refresh_reply_recipe_sources(scopes).await;
+                self.recheck_suite_reply_basis();
+                if let Some(turn) = self.state.turn.as_mut() {
+                    turn.reply_evidence.recheck_receipts(&turn.execution);
+                }
+            }
         }
         self.recheck_reply_files().await;
         let Some(message) = self.unconfirmed_reply_message() else {
@@ -2062,9 +2072,14 @@ impl RuntimeActor {
             self.refresh_reply_recipe_sources(turn.execution.recipe_source_scopes(false))
                 .await;
             let suite_changed = self.recheck_suite_reply_basis();
+            let receipts_changed = self
+                .state
+                .turn
+                .as_mut()
+                .is_some_and(|turn| turn.reply_evidence.recheck_receipts(&turn.execution));
             let files_changed = self.recheck_reply_files().await;
             if let Some(message) = self.unconfirmed_reply_message() {
-                if (suite_changed || files_changed)
+                if (suite_changed || receipts_changed || files_changed)
                     && self.autonomous_admission_stop_reason(false).is_none()
                 {
                     // Offer the model one normal decision with the missing

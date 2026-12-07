@@ -298,6 +298,30 @@ pub fn retained_turn_exchanges_for_layout(
     }
 }
 
+/// Try to keep the start of the current four-exchange segment when there
+/// is spare space after Context has selected its bodies. No retained
+/// exchange is removed. Opaque continuation keeps its original projection.
+pub(crate) fn extend_protocol_segment(
+    frame: &TurnFrame,
+    keep: usize,
+    layout: agent_contracts::PromptLayout,
+) -> Option<usize> {
+    if !layout.protocol_first()
+        || keep < TURN_FRAME_KEEP_EXCHANGES
+        || frame.steps.iter().any(|step| matches!(step,
+            TurnFrameStep::AssistantToolCalls { response_state: Some(state), .. } if !state.items.is_empty()))
+    {
+        return None;
+    }
+    let exchanges = frame
+        .steps
+        .iter()
+        .filter(|step| matches!(step, TurnFrameStep::AssistantToolCalls { .. }))
+        .count();
+    let extra = exchanges.saturating_sub(keep) % 4;
+    (extra > 0).then_some(keep + extra)
+}
+
 /// Align an already established retention cap. This proposes a projection,
 /// not a budget decision: callers must price it in their actual envelope.
 /// The fixed-request guard can tighten the initial headroom cap, so it must

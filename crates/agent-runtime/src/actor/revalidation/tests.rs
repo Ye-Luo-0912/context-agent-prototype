@@ -819,6 +819,7 @@ async fn verification_scopes_finish_independently_without_duplicate_blocked_scan
                 Some(directory.path()),
                 scopes.clone(),
                 Instant::now() + Duration::from_millis(250),
+                RecipeScanWait::ReturnPending,
                 read.clone(),
             )
             .await
@@ -844,6 +845,7 @@ async fn verification_scopes_finish_independently_without_duplicate_blocked_scan
                 Some(directory.path()),
                 [CtestBuild].into(),
                 Instant::now() + Duration::from_millis(200),
+                RecipeScanWait::ReturnPending,
                 read.clone(),
             )
             .await;
@@ -857,4 +859,59 @@ async fn verification_scopes_finish_independently_without_duplicate_blocked_scan
     .unwrap();
     assert_eq!(released, Some(build_digest));
     assert_eq!(blocked_calls.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
+async fn reply_scan_waits_for_busy_scope_then_confirms_its_own_inputs() {
+    use agent_contracts::VerificationSourceScope::Project;
+
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().to_owned();
+    let source = path.join("probe.py");
+    std::fs::write(&source, b"old").unwrap();
+    let (first_read, first_ready) = tokio::sync::oneshot::channel();
+    let (release_first, keep_first_busy) = tokio::sync::oneshot::channel();
+    let started = Arc::new(std::sync::Mutex::new(Some((first_read, keep_first_busy))));
+    let read = move |root: &std::path::Path, _| {
+        let digest = ContentDigest::sha256_bytes(&std::fs::read(root.join("probe.py")).unwrap());
+        let first = started.lock().unwrap().take();
+        if let Some((observed, wait)) = first {
+            let _ = observed.send(());
+            let _ = wait.blocking_recv();
+        }
+        Ok(digest)
+    };
+    let deadline = Instant::now() + Duration::from_secs(2);
+    let first = tokio::spawn({
+        let path = path.clone();
+        let read = read.clone();
+        async move {
+            scan_recipe_sources_with(
+                Some(&path),
+                [Project].into(),
+                deadline,
+                RecipeScanWait::ReturnPending,
+                read,
+            )
+            .await
+        }
+    });
+    first_ready.await.unwrap();
+    std::fs::write(&source, b"new").unwrap();
+    let reply = scan_recipe_sources_with(
+        Some(&path),
+        [Project].into(),
+        deadline,
+        RecipeScanWait::UntilDeadline,
+        read,
+    );
+    tokio::pin!(reply);
+    let was_waiting = futures_util::poll!(&mut reply).is_pending();
+    release_first.send(()).unwrap();
+    assert!(was_waiting);
+    assert_eq!(
+        first.await.unwrap()[0].1,
+        Some(ContentDigest::sha256_bytes(b"old"))
+    );
+    assert_eq!(reply.await[0].1, Some(ContentDigest::sha256_bytes(b"new")));
 }
