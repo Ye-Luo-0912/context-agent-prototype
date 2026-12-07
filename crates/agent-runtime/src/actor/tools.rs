@@ -2163,6 +2163,13 @@ impl RuntimeActor {
                                         .into(),
                                 ),
                             ),
+                            RuntimeDirective::CounterexampleReview(observation) => {
+                                self.accept_counterexample_review(
+                                    &mut output,
+                                    completion.tool_identity.as_ref(),
+                                    observation,
+                                );
+                            }
                             RuntimeDirective::ReviewFile(request) => {
                                 self.accept_file_review_request(
                                     &mut output,

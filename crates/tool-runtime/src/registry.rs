@@ -28,10 +28,10 @@ use sha2::{Digest, Sha256};
 
 use crate::tools::{
     AppendTool, ArtifactReadTool, CodeDiagnosticsTool, CodeSymbolsTool, ContextManageTool,
-    EditPatchTool, EditReplaceTool, FileReviewTool, FsListTool, FsMkdirTool, FsReadTool,
-    FsWriteTool, GitDiffTool, GitStatusTool, JsonEditTool, ProcessRunTool, ProcessSessionTool,
-    ProjectMemoryTool, SearchGrepTool, SessionRegistry, SessionSlot, ShellExecTool,
-    TaskCompleteTool, TaskManageTool, TaskNotesTool, Tool, VerificationRunTool,
+    CounterexampleTool, EditPatchTool, EditReplaceTool, FileReviewTool, FsListTool, FsMkdirTool,
+    FsReadTool, FsWriteTool, GitDiffTool, GitStatusTool, JsonEditTool, ProcessRunTool,
+    ProcessSessionTool, ProjectMemoryTool, SearchGrepTool, SessionRegistry, SessionSlot,
+    ShellExecTool, TaskCompleteTool, TaskManageTool, TaskNotesTool, Tool, VerificationRunTool,
     process_outcome_equivalence_material, shell_outcome_equivalence_material,
 };
 use crate::{VERIFY_RUN_TOOL_NAME, VerificationDiscoveryError, VerificationRecipes};
@@ -200,6 +200,11 @@ impl BuiltinToolDispatcher {
 
     pub fn with_file_review(mut self) -> Self {
         self.register_configured_tool(Arc::new(FileReviewTool));
+        self
+    }
+
+    pub fn with_counterexample_review(mut self) -> Self {
+        self.register_configured_tool(Arc::new(CounterexampleTool::new(self.workspace.clone())));
         self
     }
 
@@ -995,7 +1000,8 @@ impl BuiltinToolDispatcher {
             | "task.complete"
             | "task.notes"
             | PROJECT_MEMORY_TOOL
-            | agent_contracts::REVIEW_FILE_TOOL => ToolExecutionPurpose::Control,
+            | agent_contracts::REVIEW_FILE_TOOL
+            | agent_contracts::COUNTEREXAMPLE_TOOL => ToolExecutionPurpose::Control,
             "git.status" | "git.diff" | "artifact.read" => ToolExecutionPurpose::Observe,
             _ => ToolExecutionPurpose::Unattributed,
         };

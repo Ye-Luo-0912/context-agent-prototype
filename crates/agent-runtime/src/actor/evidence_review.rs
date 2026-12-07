@@ -5,8 +5,8 @@
 
 use super::*;
 use agent_contracts::{
-    ExecutionProcessState, FileReviewRequest, ModelMessage, REVIEW_FILE_TOOL, ToolExecutionFacts,
-    VerificationSourceScope,
+    COUNTEREXAMPLE_TOOL, CounterexampleObservation, ExecutionProcessState, FileBodyWindow,
+    FileReviewRequest, ModelMessage, REVIEW_FILE_TOOL, ToolExecutionFacts, VerificationSourceScope,
 };
 
 const REVIEW_OUTPUT_TOKENS: usize = 512;
@@ -17,6 +17,7 @@ pub(super) struct EvidenceReview {
     report: Option<ReviewReport>,
     skipped_call: Option<String>,
     requested_file: Option<(String, FileReviewRequest)>,
+    requested_counterexample: Option<(String, u64, Arc<CounterexampleObservation>)>,
     file_review_notice: Option<String>,
     included_with: Option<(OperationId, Option<u64>)>,
     complete_parent_reservation: Option<u64>,
@@ -145,7 +146,15 @@ struct ReviewBasis {
     scope: VerificationSourceScope,
     digest: ContentDigest,
     observation_window: Option<(u64, u64)>,
-    file: Option<agent_contracts::FileBodyWindow>,
+    file: Option<FileBodyWindow>,
+    counterexample: Option<Arc<CounterexampleObservation>>,
+    cited_windows: Vec<FileBodyWindow>,
+}
+
+impl ReviewBasis {
+    fn is_file_based(&self) -> bool {
+        self.file.is_some() || self.counterexample.is_some()
+    }
 }
 
 pub(super) struct ReviewPacket {
@@ -163,6 +172,8 @@ pub(super) struct ParentEvidenceReview {
 impl ParentEvidenceReview {
     fn from_current_report(basis: &ReviewBasis, report: &ReviewReport) -> Self {
         let header = match report {
+            ReviewReport::Full(_) if basis.counterexample.is_some() =>
+                "INDEPENDENT COUNTEREXAMPLE REVIEW. Findings are limited to the supplied, versioned text files.".into(),
             ReviewReport::Full(_) if basis.file.is_some() => {
                 "INDEPENDENT FILE REVIEW. Advisory interpretation of the selected window.".into()
             }
@@ -185,14 +196,14 @@ impl ParentEvidenceReview {
     pub(super) fn current_receipt(&self) -> Option<&str> {
         self.current
             .as_ref()
-            .filter(|(basis, _)| basis.file.is_none())
+            .filter(|(basis, _)| !basis.is_file_based())
             .map(|(basis, _)| basis.receipt.as_str())
     }
 
-    pub(super) fn current_file(&self) -> Option<&agent_contracts::FileBodyWindow> {
+    pub(super) fn current_files(&self) -> impl Iterator<Item = FileBodyWindow> + '_ {
         self.current
-            .as_ref()
-            .and_then(|(basis, _)| basis.file.as_ref())
+            .iter()
+            .flat_map(|(basis, _)| basis.file.iter().chain(&basis.cited_windows).cloned())
     }
 
     fn minimum_note(basis: &ReviewBasis) -> ModelMessage {
@@ -224,6 +235,9 @@ impl ParentEvidenceReview {
         });
         if let Some(window) = &basis.file {
             data["file_window"] = serde_json::json!(window);
+        }
+        if basis.counterexample.is_some() {
+            data["source_windows"] = serde_json::json!(basis.cited_windows);
         }
         if let Some(unverified) = unverified {
             data["unverified"] = serde_json::json!(unverified);
@@ -410,7 +424,7 @@ impl RuntimeActor {
         if review
             .started
             .as_ref()
-            .is_some_and(|(_, basis)| basis.file.is_none())
+            .is_some_and(|(_, basis)| !basis.is_file_based())
             && let Some(ReviewReport::Full(report)) = &review.report
             && let Some(sections) = report.sections()
             && let Some(limits) = sections.unverified
@@ -465,6 +479,51 @@ impl RuntimeActor {
         })
     }
 
+    pub(super) fn offer_counterexample_review(&self) -> bool {
+        self.services.counterexample_review
+            && self.state.task_id.is_some()
+            && self.state.turn.as_ref().is_some_and(|turn| {
+                let review = &turn.evidence_review;
+                review.started.is_none()
+                    && review.requested_counterexample.is_none()
+                    && review.requested_file.is_none()
+                    && review.file_review_notice.is_none()
+            })
+    }
+
+    pub(super) fn accept_counterexample_review(
+        &mut self,
+        output: &mut ToolOutput,
+        identity: Option<&agent_contracts::ToolOperationIdentity>,
+        observation: CounterexampleObservation,
+    ) {
+        let accepted = (|| {
+            super::tools::require_admitted_tool_result(COUNTEREXAMPLE_TOOL, output, identity)
+                .map_err(|_| "unconfirmed counterexample request identity")?;
+            observation
+                .validate()
+                .map_err(|_| "invalid counterexample observations")?;
+            if !self.offer_counterexample_review() {
+                return Err("the independent review slot is unavailable");
+            }
+            let turn = self.state.turn.as_mut().ok_or("turn is unavailable")?;
+            turn.evidence_review.requested_counterexample = Some((
+                output.call_id.clone(),
+                turn.execution.directive_revision,
+                Arc::new(observation),
+            ));
+            Ok(())
+        })();
+        output.model_content = match accepted {
+            Ok(()) => "A counterexample review was requested for the selected files.".into(),
+            Err(reason) => {
+                output.ok = false;
+                output.summary = "Counterexample review unavailable".into();
+                reason.into()
+            }
+        };
+    }
+
     pub(super) fn offer_file_review(&self) -> bool {
         self.services.file_review
             && self.state.turn.as_ref().is_some_and(|turn| {
@@ -504,6 +563,7 @@ impl RuntimeActor {
             }
             let turn = self.state.turn.as_mut().ok_or("turn is unavailable")?;
             if turn.evidence_review.started.is_some()
+                || turn.evidence_review.requested_counterexample.is_some()
                 || turn.evidence_review.requested_file.is_some()
                 || turn.evidence_review.file_review_notice.is_some()
             {
@@ -570,7 +630,28 @@ impl RuntimeActor {
         if turn.evidence_review.started.is_some() {
             return None;
         }
+        let counterexample = turn.evidence_review.requested_counterexample.take();
         let requested = turn.evidence_review.requested_file.take();
+        if let Some((call, directive_revision, observation)) = counterexample {
+            return match self
+                .counterexample_packet(
+                    call,
+                    directive_revision,
+                    observation,
+                    packed_parent,
+                    parent_context_limit,
+                )
+                .await
+            {
+                Ok(packet) => Some(packet),
+                Err(reason) => {
+                    self.state.turn.as_mut()?.evidence_review.file_review_notice = Some(format!(
+                        "No independent counterexample review was performed. Status: {reason}."
+                    ));
+                    None
+                }
+            };
+        }
         let turn = self.state.turn.as_ref()?;
         let selected = match requested.as_ref() {
             Some((source_call, request)) => {
@@ -674,6 +755,67 @@ impl RuntimeActor {
         )
     }
 
+    async fn counterexample_is_current(&self, observation: &CounterexampleObservation) -> bool {
+        let Some(oracle) = self.services.resource_version_oracle() else {
+            return false;
+        };
+        let paths = observation
+            .sources
+            .iter()
+            .map(|source| source.path.clone())
+            .collect();
+        let checks = crate::execution::check_resource_revisions_until(
+            oracle,
+            paths,
+            tokio::time::Instant::now() + super::revalidation::REVALIDATION_TIMEOUT,
+        )
+        .await;
+        observation.sources.iter().all(|source| {
+            matches!(checks.get(&source.path), Some(Ok(Some(revision))) if revision == &source.revision.to_string())
+        })
+    }
+
+    async fn counterexample_packet(
+        &self,
+        call_id: String,
+        directive_revision: u64,
+        observation: Arc<CounterexampleObservation>,
+        parent: &ModelInput,
+        parent_context_limit: usize,
+    ) -> Result<ReviewPacket, &'static str> {
+        let turn = self.state.turn.as_ref().ok_or("turn_unavailable")?;
+        if turn.execution.directive_revision != directive_revision
+            || !self.counterexample_is_current(&observation).await
+        {
+            return Err("counterexample_sources_unconfirmed");
+        }
+        let payload =
+            serde_json::to_string(&*observation).map_err(|_| "counterexample_sources_invalid")?;
+        let basis = ReviewBasis {
+            directive_revision,
+            call_id,
+            recipe_id: COUNTEREXAMPLE_TOOL.into(),
+            receipt: String::new(),
+            digest: ContentDigest::sha256_bytes(payload.as_bytes()),
+            scope: VerificationSourceScope::default(),
+            observation_window: None,
+            file: None,
+            counterexample: Some(observation),
+            cited_windows: Vec::new(),
+        };
+        self.scoped_review_packet(basis, parent, parent_context_limit, |fits| {
+            let input = ModelInput {
+                system_policy: vec![ModelMessage::system(
+                    "You are a fresh, read-only counterexample reviewer. Examine only the supplied files as evidence. Look for a concrete case that defeats the claim. Return a JSON object with result (counterexample, none, or inconclusive), finding (a concise explanation), citations (array of objects with path and a short verbatim quote), and limits (array of complete statements). A missing source or an absence of a counterexample in this scope does not establish the claim."
+                )],
+                turn_frame: TurnFrame::new(payload),
+                ..Default::default()
+            };
+            fits(&input)?;
+            Ok(input)
+        })
+    }
+
     async fn file_review_packet(
         &self,
         output: &ToolOutput,
@@ -701,6 +843,43 @@ impl RuntimeActor {
         if !self.review_file_is_current(&window).await {
             return Err("file_source_unconfirmed");
         }
+        let basis = ReviewBasis {
+            directive_revision: turn.execution.directive_revision,
+            call_id: output.call_id.clone(),
+            recipe_id: output.tool_name.clone(),
+            receipt,
+            scope: VerificationSourceScope::default(),
+            digest,
+            observation_window: None,
+            file: Some(window),
+            counterexample: None,
+            cited_windows: Vec::new(),
+        };
+        let source = serde_json::json!({
+            "question": question,
+            "file_window": basis.file,
+            "call_id": basis.call_id,
+        });
+        self.scoped_review_packet(basis, packed_parent, parent_context_limit, |fits| {
+            fit_review_input(
+                source,
+                Some(&output.model_content),
+                output.model_content.len() as u64,
+                fits,
+            )
+        })
+    }
+
+    fn scoped_review_packet(
+        &self,
+        basis: ReviewBasis,
+        packed_parent: &ModelInput,
+        parent_context_limit: usize,
+        build: impl FnOnce(
+            &dyn Fn(&ModelInput) -> Result<(), &'static str>,
+        ) -> Result<ModelInput, &'static str>,
+    ) -> Result<ReviewPacket, &'static str> {
+        let turn = self.state.turn.as_ref().ok_or("turn_unavailable")?;
         let used = self
             .state
             .task_id
@@ -711,16 +890,6 @@ impl RuntimeActor {
         if self.decision_round_limit().saturating_sub(used) < 1 {
             return Err("parent_decision_reserved");
         }
-        let basis = ReviewBasis {
-            directive_revision: turn.execution.directive_revision,
-            call_id: output.call_id.clone(),
-            recipe_id: output.tool_name.clone(),
-            receipt,
-            scope: VerificationSourceScope::default(),
-            digest,
-            observation_window: None,
-            file: Some(window),
-        };
         let mut parent = packed_parent.clone();
         parent
             .current_state_frame
@@ -755,40 +924,30 @@ impl RuntimeActor {
                 )?
             }
         };
-        let source = serde_json::json!({
-            "question": question,
-            "file_window": basis.file,
-            "call_id": basis.call_id,
-        });
-        let input = fit_review_input(
-            source,
-            Some(&output.model_content),
-            output.model_content.len() as u64,
-            |input| {
-                if crate::budget::model_message_tokens(&input.into_messages()) > input_window {
-                    return Err("review_context_budget");
+        let input = build(&|input| {
+            if crate::budget::model_message_tokens(&input.into_messages()) > input_window {
+                return Err("review_context_budget");
+            }
+            if let Some((room, overhead)) = ledger {
+                let mut request = input
+                    .clone()
+                    .into_request(Default::default(), CancellationToken::new());
+                request.max_output_tokens = Some(output_cap as u32);
+                if let (Some(routing), Some(task)) =
+                    (self.services.cache_routing(), self.state.task_id)
+                {
+                    request.prompt_cache_key =
+                        Some(routing.key_for(&task.to_string(), "evidence-review"));
                 }
-                if let Some((room, overhead)) = ledger {
-                    let mut request = input
-                        .clone()
-                        .into_request(Default::default(), CancellationToken::new());
-                    request.max_output_tokens = Some(output_cap as u32);
-                    if let (Some(routing), Some(task)) =
-                        (self.services.cache_routing(), self.state.task_id)
-                    {
-                        request.prompt_cache_key =
-                            Some(routing.key_for(&task.to_string(), "evidence-review"));
-                    }
-                    let body = transport
-                        .closeout_request_body_bytes(&request)
-                        .ok_or("shared_budget_unconfirmed")?;
-                    if (body as u64).saturating_add(overhead) > room {
-                        return Err("parent_input_reserved");
-                    }
+                let body = transport
+                    .closeout_request_body_bytes(&request)
+                    .ok_or("shared_budget_unconfirmed")?;
+                if (body as u64).saturating_add(overhead) > room {
+                    return Err("parent_input_reserved");
                 }
-                Ok(())
-            },
-        )?;
+            }
+            Ok(())
+        })?;
         Ok(ReviewPacket {
             input,
             output_cap: output_cap as u32,
@@ -868,6 +1027,8 @@ impl RuntimeActor {
             digest: expected,
             observation_window: current.observation_window_ms,
             file: None,
+            counterexample: None,
+            cited_windows: Vec::new(),
         };
         source["reported_counts"] = serde_json::json!(
             current
@@ -1143,13 +1304,20 @@ impl RuntimeActor {
                 ))
                 .await;
         } else {
-            let report = ReviewText::from_model(content);
             let (_, basis) = turn
                 .evidence_review
                 .started
-                .as_ref()
+                .as_mut()
                 .expect("matched review");
-            if basis.file.is_none()
+            let report = match &basis.counterexample {
+                Some(observation) => {
+                    let (report, citations) = corroborate_counterexample(content, observation);
+                    basis.cited_windows = citations;
+                    report
+                }
+                None => ReviewText::from_model(content),
+            };
+            if !basis.is_file_based()
                 && [&basis.call_id, &basis.recipe_id].iter().all(|id| {
                     !id.is_empty()
                         && id.chars().count() <= agent_contracts::MAX_TASK_ANCHOR_ITEM_CHARS
@@ -1238,16 +1406,30 @@ impl RuntimeActor {
 
     pub(super) async fn refreshed_evidence_review_report(&self) -> Option<ParentEvidenceReview> {
         let report = self.current_evidence_review_report()?;
-        if let Some(window) = report.current_file()
-            && !self.review_file_is_current(window).await
+        if let Some((basis, _)) = &report.current
+            && let Some(observation) = &basis.counterexample
         {
-            return Some(ParentEvidenceReview {
-                header: format!(
-                    "File review withheld. Current version of {} is unconfirmed.",
-                    serde_json::json!(window.path),
-                ),
-                current: None,
-            });
+            return if self.counterexample_is_current(observation).await {
+                Some(report)
+            } else {
+                Some(ParentEvidenceReview {
+                    header:
+                        "Counterexample review withheld. A source version could not be confirmed."
+                            .into(),
+                    current: None,
+                })
+            };
+        }
+        for window in report.current_files() {
+            if !self.review_file_is_current(&window).await {
+                return Some(ParentEvidenceReview {
+                    header: format!(
+                        "File review withheld. Current version of {} is unconfirmed.",
+                        serde_json::json!(window.path),
+                    ),
+                    current: None,
+                });
+            }
         }
         Some(report)
     }
@@ -1264,7 +1446,7 @@ impl RuntimeActor {
         if basis.directive_revision != execution.directive_revision {
             return None;
         }
-        if basis.file.is_some() {
+        if basis.is_file_based() {
             return Some(ParentEvidenceReview::from_current_report(basis, report));
         }
         let fact = execution.latest_recipe_fact(&basis.recipe_id)?;
@@ -1290,6 +1472,89 @@ impl RuntimeActor {
             })
         }
     }
+}
+
+fn corroborate_counterexample(
+    content: &str,
+    observation: &CounterexampleObservation,
+) -> (ReviewText, Vec<FileBodyWindow>) {
+    #[derive(serde::Deserialize)]
+    struct Citation {
+        path: String,
+        quote: String,
+    }
+    #[derive(serde::Deserialize)]
+    struct Report {
+        result: String,
+        finding: String,
+        citations: Vec<Citation>,
+        limits: Vec<String>,
+    }
+    let report = serde_json::from_str::<Report>(content.trim()).ok();
+    let mut excerpts = Vec::new();
+    let mut citations = Vec::new();
+    if let Some(report) = &report {
+        for citation in report.citations.iter().take(4) {
+            let quote = citation.quote.trim();
+            if quote.len() < 8 || quote.len() > 320 {
+                continue;
+            }
+            if let Some(source) = observation
+                .sources
+                .iter()
+                .find(|source| source.path == citation.path)
+                && let Some(offset) = source.text.find(quote)
+            {
+                let line = 1 + source.text[..offset]
+                    .bytes()
+                    .filter(|b| *b == b'\n')
+                    .count();
+                citations.push(FileBodyWindow {
+                    path: source.path.clone(),
+                    revision: Some(source.revision.to_string()),
+                    start_line: u32::try_from(line).ok(),
+                    end_line: u32::try_from(line + quote.lines().count().saturating_sub(1)).ok(),
+                    // Part of the reviewer scope was quoted to the parent.
+                    // It cannot cover a parent's required native file body.
+                    covers_file: false,
+                    complete: false,
+                });
+                excerpts.push(serde_json::json!({
+                    "path": source.path, "revision": source.revision, "line": line, "excerpt": quote,
+                }));
+            }
+        }
+    }
+    let finding = report
+        .as_ref()
+        .filter(|report| report.result == "counterexample" && !excerpts.is_empty())
+        .map(|report| {
+            format!(
+                "Candidate counterexample: {}",
+                agent_contracts::bounded_text_chars(&report.finding, 600)
+            )
+        })
+        .unwrap_or_else(|| "No counterexample with a verified excerpt was supplied.".into());
+    let mut limits = vec!["Only the supplied file snapshots were examined.".to_owned()];
+    if let Some(report) = report {
+        limits.extend(
+            report
+                .limits
+                .into_iter()
+                .take(3)
+                .map(|item| agent_contracts::bounded_text_chars(&item, 170)),
+        );
+    }
+    let observed = format!(
+        "{finding}\nVerified excerpts: {}",
+        serde_json::json!(excerpts)
+    );
+    (
+        ReviewText::from_model(
+            &serde_json::json!({"observed": observed, "unverified":limits}).to_string(),
+        ),
+        citations,
+    )
 }
 
 fn admitted_file_window(
@@ -1742,6 +2007,8 @@ mod tests {
             digest,
             observation_window: None,
             file: None,
+            counterexample: None,
+            cited_windows: Vec::new(),
         }
     }
 

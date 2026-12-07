@@ -1394,6 +1394,27 @@ impl RuntimeActor {
             }
         }));
 
+        if self.offer_counterexample_review() {
+            requirements.push(ToolSurfaceRequirement {
+                tool_name: agent_contracts::COUNTEREXAMPLE_TOOL.into(),
+                demand: ToolSurfaceDemand::PreferSurface,
+                reason: "optional scoped counterexample investigation".into(),
+            });
+        }
+        if self.offer_counterexample_review() {
+            requirements.push(ToolSurfaceRequirement {
+                tool_name: agent_contracts::COUNTEREXAMPLE_TOOL.into(),
+                demand: ToolSurfaceDemand::PreferSurface,
+                reason: "optional investigation over scoped files".into(),
+            });
+        }
+        if model_round == 1 && self.offer_project_recall(&current_input).await {
+            requirements.push(ToolSurfaceRequirement {
+                tool_name: agent_contracts::PROJECT_MEMORY_TOOL.into(),
+                demand: ToolSurfaceDemand::PreferSurface,
+                reason: "related published observations available for lookup".into(),
+            });
+        }
         if self.offer_file_review() {
             requirements.push(ToolSurfaceRequirement {
                 tool_name: agent_contracts::REVIEW_FILE_TOOL.into(),
@@ -3058,12 +3079,10 @@ impl RuntimeActor {
             .flatten();
         let mut reply_sources =
             self.current_reply_sources(&input, &materialized, &body_cache_stats);
-        if review_included
-            && let Some(window) = evidence_review
-                .as_ref()
-                .and_then(|review| review.current_file())
-        {
-            reply_sources.add_file(window.clone());
+        if review_included && let Some(review) = &evidence_review {
+            for window in review.current_files() {
+                reply_sources.add_file(window);
+            }
         }
         let reply_receipts = self.current_reply_receipts(
             &input,

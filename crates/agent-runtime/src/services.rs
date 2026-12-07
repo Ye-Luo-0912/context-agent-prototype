@@ -120,6 +120,8 @@ pub struct RuntimeServices {
     prompt_layout: PromptLayout,
     pub(crate) compact_background_reads: bool,
     pub(crate) file_review: bool,
+    pub(crate) counterexample_review: bool,
+    pub(crate) project_recall: bool,
     pub(crate) reply_source_refresh: bool,
     pub(crate) compact_receipts: bool,
     /// Product gate (default off, promotion-gated): when false the gate
@@ -324,6 +326,8 @@ impl RuntimeServices {
             system_policy_pin: None,
             compact_background_reads: false,
             file_review: false,
+            counterexample_review: false,
+            project_recall: false,
             reply_source_refresh: false,
             compact_receipts: false,
             provider_profile_digest,
@@ -748,6 +752,16 @@ impl RuntimeServices {
 
     pub fn with_reply_source_refresh(mut self, enabled: bool) -> Self {
         self.reply_source_refresh = enabled;
+        self
+    }
+
+    pub fn with_counterexample_review(mut self, enabled: bool) -> Self {
+        self.counterexample_review = enabled;
+        self
+    }
+
+    pub fn with_project_recall(mut self, enabled: bool) -> Self {
+        self.project_recall = enabled;
         self
     }
 

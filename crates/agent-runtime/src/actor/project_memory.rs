@@ -16,12 +16,38 @@ use crate::execution::{ResourceRevisionChecks, check_resource_revisions_until};
 const MAX_SOURCE_CHECKS: usize = MAX_TASK_NOTE_SOURCES * MAX_RESOURCE_TOUCHES;
 
 impl RuntimeActor {
+    async fn project_memory_index_match(&self, directive: &str) -> bool {
+        let Some(workspace) = self.services.project_memory_workspace() else {
+            return false;
+        };
+        matches!(
+            tokio::time::timeout(
+                std::time::Duration::from_millis(35),
+                workspace.has_related_project_notes(directive.to_owned()),
+            )
+            .await,
+            Ok(Ok(true))
+        )
+    }
+
+    /// Surface the existing search tool when a published record may be
+    /// relevant. Contents, source validity and use still depend on a search.
+    pub(super) async fn offer_project_recall(&self, directive: &str) -> bool {
+        self.services.project_recall
+            && self
+                .services
+                .tools()
+                .inspect_tool(PROJECT_MEMORY_TOOL)
+                .is_some()
+            && self.project_memory_index_match(directive).await
+    }
+
     pub(super) async fn project_memory_discovery_hint(
         &self,
         directive: &str,
         specs: &[ToolSpec],
     ) -> Option<ModelMessage> {
-        let workspace = self.services.project_memory_workspace()?;
+        self.services.project_memory_workspace()?;
         if !specs.iter().any(|spec| spec.name == CAPABILITY_MANAGE)
             || specs.iter().any(|spec| spec.name == PROJECT_MEMORY_TOOL)
             || self
@@ -34,14 +60,7 @@ impl RuntimeActor {
         }
         let explicit = mentions_project_memory(directive);
         if !explicit
-            && !matches!(
-                tokio::time::timeout(
-                    std::time::Duration::from_millis(35),
-                    workspace.has_related_project_notes(directive.to_owned()),
-                )
-                .await,
-                Ok(Ok(true))
-            )
+            && (self.services.project_recall || !self.project_memory_index_match(directive).await)
         {
             return None;
         }

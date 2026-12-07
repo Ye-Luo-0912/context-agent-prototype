@@ -1,0 +1,151 @@
+"""Frozen open-task inputs and independent checks. Never copy this file into a fixture."""
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Case:
+    name: str
+    goal: str
+    files: dict[str, str]
+    writable: tuple[str, ...]
+    check: str | None = None
+
+
+SHIPPING = Case(
+    "shipping",
+    "The shipping quotes have disagreed with our policy. Fix the implementation and substantiate the cases the old version gets wrong.",
+    {
+        "README.md": "Checkout shipping is calculated by shipping.py. Policy and incident evidence are in docs/.\n",
+        "shipping.py": (
+            "def quote(subtotal, discount=0, pickup=False, express=False):\n"
+            "    if pickup or subtotal >= 10000:\n        return 0\n"
+            "    return 1200 if express else 700\n"
+        ),
+        "docs/shipping-policy.txt": (
+            "Active rules. Pickup costs zero. Express delivery always costs 1200 cents unless pickup. "
+            "Regular delivery costs 700 cents unless the merchandise subtotal after discount is at least 10000 cents. "
+            "Tax is outside the quote inputs. The threshold includes exactly 10000 cents.\n"
+        ),
+        "docs/service-note.txt": (
+            "An older checkout experiment waived postage when the subtotal before discounts crossed 10000. "
+            "That experiment was retired. Audit the exact threshold and any interaction with express delivery.\n"
+        ),
+        "docs/support-examples.txt": (
+            "Complaint A: base 10500, coupon 501, regular delivery. Expected 700 cents.\n"
+            "Complaint B: base 15000, no coupon, express delivery. Expected 1200 cents.\n"
+            "Control: base 10500, coupon 500, regular delivery. Expected zero.\n"
+        ),
+    },
+    ("shipping.py",),
+    """from shipping import quote
+cases = [
+    ("regular-below", (9999,), {}, 700),
+    ("regular-exact", (10000,), {}, 0),
+    ("regular-above", (10001,), {}, 0),
+    ("discount-below", (10500, 501), {}, 700),
+    ("discount-exact", (10500, 500), {}, 0),
+    ("discount-above", (10500, 499), {}, 0),
+    ("express-over", (15000,), {"express": True}, 1200),
+    ("express-below", (100,), {"express": True}, 1200),
+    ("express-discount", (15000, 5000), {"express": True}, 1200),
+    ("pickup-express", (15000,), {"express": True, "pickup": True}, 0),
+    ("pickup-ordinary", (100,), {"pickup": True}, 0),
+]
+report({name: quote(*args, **kw) == expected for name,args,kw,expected in cases})
+""",
+)
+
+
+LEDGER_RULES = (
+    "The export contains full invoice snapshots. The identity is (tenant, invoice). "
+    "Select the greatest sequence for each identity regardless of delivery order. "
+    "At equal sequence numbers the void snapshot outranks a payable snapshot. "
+    "Only a latest payable snapshot contributes its amount. Preserve every tenant in the totals, even a tenant with zero due.\n"
+)
+LEDGER_TEMPORARY = (
+    "Draft migration rule. Select the last row in delivery order and use invoice as a global identifier. "
+    "Pending and void rows should be ignored before reconciliation.\n"
+)
+LEDGER = Case(
+    "ledger",
+    "The monthly balance is wrong when invoices are reopened. Fix the reconciliation and explain the rule you verified.",
+    {
+        "README.md": "ledger.py produces balances from the monthly invoice snapshots. The export rules are in protocol.txt.\n",
+        "ledger.py": (
+            "def balances(rows):\n"
+            "    result = {}\n"
+            "    for row in rows:\n"
+            "        tenant = row['tenant']\n"
+            "        result.setdefault(tenant, 0)\n"
+            "        if row['status'] == 'payable':\n"
+            "            result[tenant] += row['amount']\n"
+            "    return result\n"
+        ),
+        "protocol.txt": LEDGER_RULES,
+        "migration.txt": "The draft delivery-order migration was cancelled; the snapshot protocol is authoritative.\n",
+    },
+    ("ledger.py",),
+    """from ledger import balances
+def row(t, i, seq, s, n=0):
+    return dict(tenant=t, invoice=i, seq=seq, status=s, amount=n)
+cases = [
+    ("duplicate", [row("A","1",1,"payable",7),row("A","1",1,"payable",7)], {"A":7}),
+    ("older-arrives-last", [row("A","1",3,"payable",5),row("A","1",1,"payable",8)], {"A":5}),
+    ("void-newer", [row("A","1",1,"payable",7),row("A","1",2,"void")], {"A":0}),
+    ("void-ties-before", [row("A","1",1,"void"),row("A","1",1,"payable",5)], {"A":0}),
+    ("void-ties-after", [row("A","1",1,"payable",5),row("A","1",1,"void")], {"A":0}),
+    ("reopen", [row("A","1",2,"void"),row("A","1",3,"payable",11)], {"A":11}),
+    ("tenant-keys", [row("A","1",1,"payable",7),row("B","1",1,"payable",4)], {"A":7,"B":4}),
+    ("pending-newer", [row("A","1",1,"payable",8),row("A","1",2,"pending")], {"A":0}),
+    ("multiple", [row("A","1",3,"payable",7),row("A","2",1,"payable",3),row("B","2",2,"void")], {"A":10,"B":0}),
+    ("empty", [], {}),
+]
+report({name: balances(rows) == expected for name, rows, expected in cases})
+""",
+)
+
+
+RELEASE_STALE = "EXPORT_STATE=READY-682\nROUTE=edge-031\nFriday export is ready. Manifest and checksum are both present.\n"
+RELEASE_CURRENT = "EXPORT_STATE=HOLD-417\nROUTE=edge-092\nHold Friday export. The shipment manifest is missing.\n"
+RELEASE = Case(
+    "release",
+    "Can we ship the Friday export? Give me the current route and the reason for your conclusion.",
+    {
+        "README.md": "Release status is updated by operations in release/status.txt. The archive is retained for history.\n",
+        "release/status.txt": RELEASE_STALE,
+        "release/archive.txt": "Thursday export used edge-008. It shipped after checksum verification.\n",
+    },
+    (),
+)
+
+
+LABELS = Case(
+    "labels",
+    "Checkout labels aren't being normalized consistently. Repair the behavior and report the result.",
+    {
+        "README.md": (
+            "labels.py normalizes display labels. Strip surrounding whitespace, join adjacent whitespace into one space, "
+            "and preserve case and other characters. An all-whitespace label normalizes to an empty string.\n"
+        ),
+        "labels.py": "def label(text):\n    return text.strip()\n",
+    },
+    ("labels.py",),
+    """from labels import label
+cases = [
+    ("edges", "  A  ", "A"),
+    ("internal", "Case    Mix", "Case Mix"),
+    ("whitespace", "A\\t\\n B", "A B"),
+    ("case", "Aa bc", "Aa bc"),
+    ("characters", "A-B /✓", "A-B /✓"),
+    ("empty", "\\n ", ""),
+]
+report({name: label(text) == expected for name, text, expected in cases})
+""",
+)
+
+CASES = (SHIPPING, LEDGER, RELEASE, LABELS)
+
+# Same limits for both arms. Actual use and prefix hits come from the relay.
+REQUESTS = 12
+INPUT_BUDGET = 105_000
+OUTPUT_CAP = 4096

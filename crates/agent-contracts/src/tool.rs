@@ -2215,6 +2215,88 @@ pub struct CompletionProposal {
 }
 
 pub const REVIEW_FILE_TOOL: &str = "review.file";
+pub const COUNTEREXAMPLE_TOOL: &str = "review.counterexample";
+pub const MAX_COUNTEREXAMPLE_PATHS: usize = 4;
+pub const MAX_COUNTEREXAMPLE_SOURCE_BYTES: usize = 2048;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CounterexampleRequest {
+    pub claim: String,
+    pub paths: Vec<String>,
+}
+
+impl CounterexampleRequest {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.claim.trim().is_empty() || self.claim.chars().count() > 400 {
+            return Err("claim must contain 1..=400 characters".into());
+        }
+        if self.paths.is_empty()
+            || self.paths.len() > MAX_COUNTEREXAMPLE_PATHS
+            || self.paths.iter().enumerate().any(|(index, path)| {
+                !crate::resource_path_has_exact_identity(path)
+                    || crate::canonical_workspace_relative_path(path).as_deref()
+                        != Some(path.as_str())
+                    || self.paths[..index].contains(path)
+            })
+        {
+            return Err(
+                "supply one to four distinct, canonical workspace-relative file paths".into(),
+            );
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CounterexampleSource {
+    pub path: String,
+    pub revision: crate::ContentDigest,
+    pub text: String,
+}
+
+impl CounterexampleSource {
+    pub fn window(&self) -> crate::FileBodyWindow {
+        crate::FileBodyWindow {
+            path: self.path.clone(),
+            revision: Some(self.revision.to_string()),
+            start_line: Some(1),
+            end_line: Some(self.text.lines().count().max(1) as u32),
+            covers_file: true,
+            complete: true,
+        }
+    }
+}
+
+/// Native observations available to the scoped reviewer, separate from the
+/// parent's tool result. Exact bytes are checked again before dispatch.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CounterexampleObservation {
+    pub request: CounterexampleRequest,
+    pub sources: Vec<CounterexampleSource>,
+}
+
+impl CounterexampleObservation {
+    pub fn validate(&self) -> Result<(), String> {
+        self.request.validate()?;
+        if self.sources.is_empty()
+            || self.sources.len() > self.request.paths.len()
+            || self.sources.iter().enumerate().any(|(index, source)| {
+                !self.request.paths.contains(&source.path)
+                    || self.sources[..index]
+                        .iter()
+                        .any(|prior| prior.path == source.path)
+                    || source.text.len() > MAX_COUNTEREXAMPLE_SOURCE_BYTES
+                    || crate::ContentDigest::sha256_bytes(source.text.as_bytes()) != source.revision
+            })
+        {
+            return Err("counterexample source observations are incomplete or invalid".into());
+        }
+        Ok(())
+    }
+}
 
 /// Request an independent reading of an existing observation in this turn.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -2258,6 +2340,7 @@ pub enum RuntimeDirective {
     UpdateTaskProgress(TaskProgressProposal),
     TaskNotes(crate::TaskNoteRequest),
     ReviewFile(FileReviewRequest),
+    CounterexampleReview(CounterexampleObservation),
     ProjectMemory(crate::ProjectMemoryRequest),
     /// Model-reported continuation/yield intent. Runtime validates its exact
     /// active task/anchor and evidence references; it grants no authority.
