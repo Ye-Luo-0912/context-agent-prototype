@@ -131,6 +131,9 @@ jobs:
       - name: Cold resume after long file histories
         run: python -B scripts/long_context_resume_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/long-context-resume" --seed paired-routing-42
 
+      - name: Model initiative and current evidence after cold restore
+        run: python -B scripts/model_initiative_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/model-initiative"
+
       - name: Recoverable background reads through rolling history
         run: python -B scripts/review_cache_trial.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --capture --holdout --work "${{ runner.temp }}/rolling-history"
 

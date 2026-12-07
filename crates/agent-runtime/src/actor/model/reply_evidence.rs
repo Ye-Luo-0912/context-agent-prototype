@@ -11,6 +11,7 @@ pub(in crate::actor) struct ReplyEvidence {
     // window of the same file. Neither repairs an invalidated dependency.
     pending_files: BTreeMap<String, Vec<FileBodyWindow>>,
     pending_searches: BTreeMap<ContentDigest, SearchObservation>,
+    pending_file_bodies: BTreeSet<String>,
     suite_recovery: Option<SuiteRecovery>,
     receipts: Vec<ReceiptReplyBasis>,
     pending_receipts: BTreeSet<String>,
@@ -20,6 +21,17 @@ pub(in crate::actor) struct ReplyEvidence {
 pub(super) struct ReplySources {
     files: BTreeMap<String, Vec<FileBodyWindow>>,
     searches: BTreeMap<ContentDigest, SearchObservation>,
+    required_bodies: BTreeSet<String>,
+    observed_absences: BTreeSet<String>,
+}
+
+impl ReplySources {
+    pub(super) fn add_file(&mut self, window: FileBodyWindow) {
+        let windows = self.files.entry(window.path.clone()).or_default();
+        if !windows.contains(&window) {
+            windows.push(window);
+        }
+    }
 }
 
 /// Typed provenance for a current ordinary receipt shown to the parent.
@@ -110,6 +122,10 @@ impl ReplyEvidence {
                 }
             }
             self.observed.searches.extend(sources.searches);
+            self.observed
+                .required_bodies
+                .extend(sources.required_bodies);
+            self.observed.observed_absences = sources.observed_absences;
         } else {
             self.observed = sources;
         }
@@ -206,8 +222,33 @@ impl ReplyEvidence {
             Some(Ok(Some(version))) => Some(version.as_str()),
             _ => None,
         };
+        let absent = |path: &str| {
+            self.observed.observed_absences.contains(path)
+                && matches!(checks.get(path), Some(Ok(None)))
+        };
         let mut changed = false;
+        let confirmed_body = |path: &str| {
+            absent(path)
+                || current(path).is_some_and(|revision| {
+                    self.observed.files.get(path).is_some_and(|windows| {
+                        windows.iter().any(|window| {
+                            window.complete && window.revision.as_deref() == Some(revision)
+                        })
+                    })
+                })
+        };
+        self.pending_files.retain(|path, _| !absent(path));
+        self.pending_file_bodies
+            .retain(|path| !confirmed_body(path));
+        for path in &self.observed.required_bodies {
+            if !confirmed_body(path) {
+                changed |= self.pending_file_bodies.insert(path.clone());
+            }
+        }
         for (path, windows) in &self.observed.files {
+            if absent(path) {
+                continue;
+            }
             let revision = current(path);
             if revision.is_some()
                 && windows
@@ -275,8 +316,17 @@ impl ReplyEvidence {
     fn is_pending(&self) -> bool {
         self.pending_suite().is_some()
             || !self.pending_files.is_empty()
+            || !self.pending_file_bodies.is_empty()
             || !self.pending_receipts.is_empty()
             || !self.pending_searches.is_empty()
+    }
+
+    fn pending_file_paths(&self) -> BTreeSet<&str> {
+        self.pending_file_bodies
+            .iter()
+            .chain(self.pending_files.keys())
+            .map(String::as_str)
+            .collect()
     }
 
     pub(in crate::actor) fn recovery_note(&self) -> Option<ModelMessage> {
@@ -287,13 +337,14 @@ impl ReplyEvidence {
                 serde_json::json!(suite.call_id),
             ));
         }
-        if !self.pending_files.is_empty() {
+        let file_paths = self.pending_file_paths();
+        if !file_paths.is_empty() {
             if !note.is_empty() {
                 note.push('\n');
             }
             note.push_str(&format!(
-                "Before reporting a current result, use confirmed file versions in this request or read the current files at these paths: {}.",
-                serde_json::json!(self.pending_files.keys().collect::<Vec<_>>()),
+                "Before reporting a current result, confirm the contents of {}.",
+                serde_json::json!(file_paths),
             ));
         }
         if !self.pending_searches.is_empty() {
@@ -327,10 +378,11 @@ impl ReplyEvidence {
                 serde_json::json!(suite.call_id),
             ));
         }
-        if !self.pending_files.is_empty() {
+        let file_paths = self.pending_file_paths();
+        if !file_paths.is_empty() {
             message.push_str(&format!(
                 " The current file contents are unconfirmed for {}.",
-                serde_json::json!(self.pending_files.keys().collect::<Vec<_>>()),
+                serde_json::json!(file_paths),
             ));
         }
         if !self.pending_searches.is_empty() {
@@ -744,18 +796,36 @@ impl RuntimeActor {
         if self.services.resource_version_oracle().is_none() {
             return ReplySources::default();
         }
-        let directive = self
-            .state
-            .task_id
-            .and_then(|id| self.state.tasks.get(id))
-            .map_or(turn.turn_frame.user_message.as_str(), |task| {
-                turn.verification_directives(task).0
-            });
-        let paths = turn
-            .execution
+        let task = self.state.task_id.and_then(|id| self.state.tasks.get(id));
+        let directive = task.map_or(turn.turn_frame.user_message.as_str(), |task| {
+            turn.verification_directives(task).0
+        });
+        let execution = &turn.execution;
+        let interpretation = execution.interpretation_basis.as_ref().filter(|basis| {
+            task.is_some_and(|task| {
+                ContentDigest::sha256_bytes(task.anchor.current_interpretation.as_bytes())
+                    == basis.proposal_digest
+            })
+        });
+        // The bounded body cache can evict a file while its exact observation
+        // is still present in a task note or in the execution evidence ledger.
+        let durable_windows = execution
+            .task_notes
+            .observed_file_windows()
+            .chain(interpretation.into_iter().flat_map(|basis| &basis.windows))
+            .chain(execution.evidence.iter().flat_map(|row| &row.coverage))
+            .filter(|window| {
+                window.revision.as_deref().is_some_and(|revision| {
+                    revision.parse::<ContentDigest>().is_ok()
+                        && agent_contracts::file_body_identity(&window.path, revision).is_some()
+                })
+            })
+            .collect::<Vec<_>>();
+        let paths = execution
             .checked_files
             .iter()
             .map(|fact| fact.path.as_str())
+            .chain(durable_windows.iter().map(|window| window.path.as_str()))
             .collect::<BTreeSet<_>>();
         let named = paths
             .iter()
@@ -854,10 +924,24 @@ impl RuntimeActor {
                 }
             }
         }
+        // Only a relevant current question should add a dependency on an
+        // older window. Advisory note prose never establishes its scope.
+        for window in durable_windows {
+            if relevant(&window.path)
+                && (current.contains(window.path.as_str())
+                    || indirect && related.paths.contains(&window.path))
+            {
+                let windows = sources.files.entry(window.path.clone()).or_default();
+                if !windows.contains(window) && !replacement_covers(windows, window) {
+                    windows.push(window.clone());
+                }
+            }
+        }
         // Provenance is settled by the native dispatcher and Core. A
         // pre-edit read is an observation of the input to an applied write.
         // It does not force an extra read just to report that operation.
         let mut written = BTreeMap::new();
+        let mut observed_absences = BTreeSet::new();
         for step in &turn.turn_frame.steps {
             let TurnFrameStep::ToolResult {
                 output,
@@ -867,6 +951,9 @@ impl RuntimeActor {
             else {
                 continue;
             };
+            if let Some(path) = facts.observed_absence() {
+                observed_absences.insert(path.to_owned());
+            }
             if !output.ok {
                 continue;
             }
@@ -943,6 +1030,18 @@ impl RuntimeActor {
 
         sources.files.retain(|_, windows| !windows.is_empty());
         if !history_only {
+            for fact in &execution.checked_files {
+                if fact.kind == crate::execution::ResourceFactKind::FileBody
+                    && current.contains(fact.path.as_str())
+                    && relevant(&fact.path)
+                    && !sources.files.contains_key(&fact.path)
+                {
+                    // A version lookup cannot recreate an observation after
+                    // both its body and native window identity have gone.
+                    sources.required_bodies.insert(fact.path.clone());
+                }
+            }
+            sources.observed_absences.extend(observed_absences);
             // A retrieved search can be used after a different process
             // restores the task. Associate only complete, rendered bodies
             // with the durable native observation.
@@ -1004,7 +1103,11 @@ impl RuntimeActor {
             return false;
         };
         let observed = &turn.reply_evidence.observed;
-        if observed.files.is_empty() && observed.searches.is_empty() {
+        if observed.files.is_empty()
+            && observed.searches.is_empty()
+            && observed.required_bodies.is_empty()
+            && turn.reply_evidence.pending_file_paths().is_empty()
+        {
             return false;
         }
         let Some(oracle) = self.services.resource_version_oracle() else {
@@ -1016,7 +1119,10 @@ impl RuntimeActor {
             .files
             .keys()
             .chain(observed.searches.values().flat_map(|row| row.files.keys()))
-            .cloned()
+            .chain(observed.required_bodies.iter())
+            .map(String::as_str)
+            .chain(turn.reply_evidence.pending_file_paths())
+            .map(str::to_owned)
             .collect::<BTreeSet<_>>();
         let directories = observed
             .searches

@@ -165,6 +165,7 @@ fn provider_key(name: &str) -> bool {
                 | "OPENAI_TRUST_RELAY_STOP_REASONS"
                 | "OPENAI_TEMPERATURE"
                 | "FOCUS_AGENT_EVIDENCE_REVIEW"
+                | "FOCUS_AGENT_FILE_REVIEW"
                 | "FOCUS_AGENT_COMPACT_BACKGROUND_READS"
                 | "AGENT_DEMO"
         )

@@ -229,6 +229,14 @@ pub struct RetainedSearch {
 }
 
 pub(crate) const MAX_RETAINED_SEARCHES: usize = 4;
+pub(crate) const MAX_INTERPRETATION_WINDOWS: usize = 4;
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[doc(hidden)]
+pub struct InterpretationBasis {
+    pub(crate) proposal_digest: ContentDigest,
+    pub(crate) windows: Vec<FileBodyWindow>,
+}
 
 /// Bounded operational cache bound to `task_id + anchor_revision +
 /// workspace_revision`. Serialized as `resume` on `TaskRecord`.
@@ -245,6 +253,11 @@ pub struct ExecutionState {
         skip_serializing_if = "super::task_notes::TaskNotes::is_empty"
     )]
     pub task_notes: super::task_notes::TaskNotes,
+    /// Native source identity for the current model interpretation. The
+    /// optional snapshot stores versions and ranges without retaining text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[doc(hidden)]
+    pub interpretation_basis: Option<InterpretationBasis>,
     /// Sealed, bounded read windows from this task. A new turn only
     /// materializes a body after checking the current file revision.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -2236,7 +2249,9 @@ impl ExecutionState {
     /// 期未结束时，提示必须如实表达"覆盖未知"，不得把首次阅读新区域
     /// 描述成重复已知内容。
     pub(super) fn frontier_warning(&self) -> Option<String> {
-        if self.convergence.actions_since_frontier_advance < FRONTIER_ADVISORY_THRESHOLD {
+        if self.convergence.actions_since_frontier_advance < FRONTIER_ADVISORY_THRESHOLD
+            || self.convergence.recent_deltas.last() == Some(&FrontierDelta::ExploratoryEvidence)
+        {
             return None;
         }
         let recent = self
@@ -4132,6 +4147,23 @@ pub(crate) fn validate_execution_state(state: &ExecutionState) -> Result<(), Str
         return Err("comparison history exceeds its bounds".into());
     }
     state.task_notes.validate(None)?;
+    if state.interpretation_basis.as_ref().is_some_and(|basis| {
+        basis.windows.is_empty()
+            || basis.windows.len() > MAX_INTERPRETATION_WINDOWS
+            || basis.windows.iter().any(|window| {
+                !window.complete
+                    || !agent_contracts::resource_path_has_exact_identity(&window.path)
+                    || window
+                        .revision
+                        .as_deref()
+                        .is_none_or(|revision| revision.parse::<ContentDigest>().is_err())
+                    || !window.covers_file
+                        && !matches!((window.start_line, window.end_line),
+                        (Some(start), Some(end)) if start > 0 && end >= start)
+            })
+    }) {
+        return Err("invalid interpretation source windows".into());
+    }
     if state.historical_evidence_reviews.len() > MAX_HISTORICAL_REVIEWS
         || state.historical_evidence_reviews.iter().any(|review| {
             review.directive_revision > state.directive_revision

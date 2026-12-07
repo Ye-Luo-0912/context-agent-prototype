@@ -1593,6 +1593,8 @@ pub enum FrontierDelta {
     WorldInvalidatedUnknown,
     /// 世界未变而知识改进：新事实、新验证行或新前沿证据。
     EvidenceAdvanced,
+    /// New observation whose relevance to the current task is unconfirmed.
+    ExploratoryEvidence,
     /// 失效后的同一语义证据重新被证明为当前。它修复 currentness，
     /// 但没有增加新知识，因此不清除收敛债务。
     EvidenceReconfirmed,
@@ -1639,6 +1641,7 @@ impl FrontierDelta {
             Self::ObservedWorldChange => "world",
             Self::WorldInvalidatedUnknown => "unknown",
             Self::EvidenceAdvanced => "evidence",
+            Self::ExploratoryEvidence => "explored",
             Self::EvidenceReconfirmed => "reconfirmed",
             Self::ObligationResolved => "obligation",
             Self::RedundantEvidence => "redundant",

@@ -92,9 +92,9 @@ impl RuntimeActor {
                 continue;
             }
             let Some(read) = turn
-                .execution
-                .carried_reads
-                .iter()
+                .protocol_bodies
+                .background_reads()
+                .chain(&turn.execution.carried_reads)
                 .find(|read| read.validate() && covers_read_window(&read.window, &window))
             else {
                 continue;
@@ -166,9 +166,9 @@ impl RuntimeActor {
                 complete: true,
             };
             let Some(read) = turn
-                .execution
-                .carried_reads
-                .iter()
+                .protocol_bodies
+                .background_reads()
+                .chain(&turn.execution.carried_reads)
                 .find(|read| read.validate() && covers_read_window(&read.window, &window))
             else {
                 continue;

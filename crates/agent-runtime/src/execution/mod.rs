@@ -65,8 +65,9 @@ pub use repair::RepairFocus;
 mod repair_tests;
 mod snapshot;
 mod state;
+pub(crate) use state::MAX_INTERPRETATION_WINDOWS;
 #[doc(hidden)]
-pub use state::HistoricalEvidenceReview;
+pub use state::{HistoricalEvidenceReview, InterpretationBasis};
 pub(crate) use state::{MAX_HISTORICAL_REVIEW_CHARS, MAX_HISTORICAL_REVIEWS};
 mod validation;
 

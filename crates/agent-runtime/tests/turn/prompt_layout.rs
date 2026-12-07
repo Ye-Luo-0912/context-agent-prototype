@@ -142,7 +142,8 @@ async fn layout_switch_preserves_live_focus_changes_and_complete_directives() {
                 PromptLayout::Legacy => assert!(focus_index < messages.len() - 1),
                 PromptLayout::CurrentStateLast
                 | PromptLayout::ProtocolBeforeContext
-                | PromptLayout::ProtocolBeforeContextData => {
+                | PromptLayout::ProtocolBeforeContextData
+                | PromptLayout::ProtocolBeforeContextUserLast => {
                     assert_eq!(focus_index, messages.len() - 1)
                 }
             }

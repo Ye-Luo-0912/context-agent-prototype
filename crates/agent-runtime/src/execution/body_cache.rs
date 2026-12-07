@@ -25,6 +25,7 @@ pub(crate) const MAX_PROTOCOL_BODIES: usize = MAX_CARRIED_READS;
 pub(crate) const MAX_PROTOCOL_BODY_BYTES: usize = 16 * 1024;
 pub(crate) const MAX_PROTOCOL_BODY_TOTAL_BYTES: usize = 32 * 1024;
 pub(crate) const MAX_CARRIED_READS: usize = 8;
+const MAX_BACKGROUND_REFERENCES: usize = 128;
 pub(crate) const CARRIED_READ_OWNER: &str = "runtime-read-window";
 
 pub(crate) fn covers_read_window(available: &FileBodyWindow, requested: &FileBodyWindow) -> bool {
@@ -155,11 +156,26 @@ pub(crate) struct ProtocolBodyCacheDeltas {
 pub(crate) struct ProtocolBodyCache {
     entries: VecDeque<ProtocolBodyEntry>,
     pending: ProtocolBodyCacheDeltas,
+    // Sealed references for this open turn. The body LRU may evict bytes
+    // without making a previously offered reference unusable.
+    background_references: VecDeque<CarriedReadBody>,
     /// Temporary sealed-body failures from the preceding request preparation.
     pub(crate) carried_read_retries: Vec<String>,
 }
 
 impl ProtocolBodyCache {
+    pub(crate) fn remember_background_read(&mut self, read: &CarriedReadBody) {
+        self.background_references
+            .retain(|prior| prior.window != read.window);
+        self.background_references.push_front(read.clone());
+        self.background_references
+            .truncate(MAX_BACKGROUND_REFERENCES);
+    }
+
+    pub(crate) fn background_reads(&self) -> impl Iterator<Item = &CarriedReadBody> {
+        self.background_references.iter()
+    }
+
     /// Record an observed body window. Same-revision disjoint windows share
     /// the fixed byte/entry cap; repeated windows refresh only their own row.
     ///

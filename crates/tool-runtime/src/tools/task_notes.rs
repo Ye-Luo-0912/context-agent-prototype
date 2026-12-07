@@ -60,14 +60,14 @@ impl super::Tool for TaskNotesTool {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: "task.notes".into(),
-            description: "Save findings with evidence_paths (complete current file reads) or evidence_call_ids. Updates may keep this note's retained calls. List after resume for source validity.".into(),
+            description: "Keep a useful hypothesis or observation across turns. Attach evidence_paths or evidence_call_ids when available. Findings, work and failures require evidence. List for source validity.".into(),
             input_schema: json!({
                 "type":"object","additionalProperties":false,"required":["op"],
                 "properties":{
                     "op":{"type":"string","enum":["list","put"]},
                     "id":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[A-Za-z0-9_-]+$","description":"Stable note ID. On list, supply it to recheck this note's source versions. Omit for summaries using available round checks."},
                     "expected_revision":{"type":"integer","minimum":0,"description":"0 for creation; current note revision for replacement."},
-                    "kind":{"type":"string","enum":["finding","work","failure"]},
+                    "kind":{"type":"string","enum":["finding","hypothesis","work","failure"]},
                     "scope":{"type":"string","enum":["task","sources"],"description":"Task by default. Use sources for a finding tied to the observed sources."},
                     "text":{"type":"string","minLength":1,"maxLength":agent_contracts::MAX_TASK_NOTE_TEXT},
                     "evidence_call_ids":{"type":"array","minItems":1,"maxItems":agent_contracts::MAX_TASK_NOTE_SOURCES,"items":{"type":"string","maxLength":128}},

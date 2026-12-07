@@ -461,6 +461,9 @@ impl RuntimeActor {
             {
                 Ok(CarriedBodyRead::Ready(_)) => {
                     let previous = existing.remove(index);
+                    if self.services.compact_background_reads {
+                        turn.protocol_bodies.remember_background_read(&previous);
+                    }
                     existing.insert(0, previous);
                     return;
                 }
@@ -494,6 +497,9 @@ impl RuntimeActor {
                 (old.window.path != read.window.path || old.window.revision == read.window.revision)
                     && !covers_read_window(&read.window, &old.window)
             });
+            if self.services.compact_background_reads {
+                turn.protocol_bodies.remember_background_read(&read);
+            }
             existing.insert(0, read);
             existing.truncate(MAX_CARRIED_READS);
         }

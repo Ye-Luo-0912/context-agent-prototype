@@ -114,6 +114,11 @@ impl RuntimeActor {
         } else {
             None
         };
+        if note.as_ref().is_some_and(|note| note.evidence.is_empty()) {
+            return Err(AgentError::InvalidRequest(
+                "Project memory requires observed sources. A provisional task hypothesis can be kept in task.notes.".into(),
+            ));
+        }
         Ok(CapturedProjectMemoryWrite {
             workspace,
             target,

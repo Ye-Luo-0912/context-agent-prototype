@@ -6,6 +6,59 @@ use crate::task::{
     COMPLETION_REPAIR_VIEW_CHARS, MAX_COMPLETION_REPAIR_REFUSALS, MAX_COMPLETION_REPAIR_STEPS,
 };
 
+fn interpretation_basis(
+    frame: &TurnFrame,
+    proposal: &str,
+) -> Option<crate::execution::InterpretationBasis> {
+    let mut windows = Vec::new();
+    if proposal.trim().is_empty() {
+        return None;
+    }
+    for step in frame.steps.iter().rev() {
+        let TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            ..
+        } = step
+        else {
+            continue;
+        };
+        if output.tool_name != "fs.read" || !output.ok || output.native_execution_facts().is_none()
+        {
+            continue;
+        }
+        let [touch] = facts.resource_touches() else {
+            continue;
+        };
+        if !agent_contracts::path_exactly_in_directive(proposal, &touch.path)
+            && !agent_contracts::path_exactly_in_directive(&frame.user_message, &touch.path)
+        {
+            continue;
+        }
+        let Some(window) =
+            agent_contracts::file_read_window_from_output(output, touch).filter(|window| {
+                window.complete
+                    && window
+                        .revision
+                        .as_deref()
+                        .is_some_and(|revision| revision.parse::<ContentDigest>().is_ok())
+            })
+        else {
+            continue;
+        };
+        if !windows.contains(&window) {
+            windows.push(window);
+            if windows.len() == crate::execution::MAX_INTERPRETATION_WINDOWS {
+                break;
+            }
+        }
+    }
+    (!windows.is_empty()).then(|| crate::execution::InterpretationBasis {
+        proposal_digest: ContentDigest::sha256_bytes(proposal.as_bytes()),
+        windows,
+    })
+}
+
 /// Everything the sync plan phase of a completion proof refresh decided,
 /// owned so the host verifier can run outside the actor loop and the apply
 /// phase can re-fence against exactly this basis.
@@ -1832,10 +1885,22 @@ impl RuntimeActor {
             }
         }
         self.state.tasks.commit(txn);
+        let interpretation = if changed_fields
+            .iter()
+            .any(|field| field == "current_interpretation")
+        {
+            proposal.current_interpretation.as_deref()
+        } else {
+            None
+        };
         // Install the observed CAS basis before a safe point can copy the
         // live execution state back into TaskManager.
         if let Some(turn) = self.state.turn.as_mut() {
             turn.execution.anchor_revision = revision;
+            if let Some(proposal) = interpretation {
+                turn.execution.interpretation_basis =
+                    interpretation_basis(&turn.turn_frame, proposal);
+            }
             turn.execution.decision_state.reported_plan_round = Some(turn.model_round as u64);
             turn.execution.decision_state.reported_plan_world =
                 Some(turn.execution.workspace_revision);

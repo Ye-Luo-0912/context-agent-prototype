@@ -2279,7 +2279,7 @@ fn targeted_directive_keeps_unrooted_novel_evidence_off_the_task_frontier() {
     let observation = state.observe_tool_attributed(&git_status(), 1, 2, "git-status-a", &unrooted);
     assert_eq!(
         observation.delta,
-        agent_contracts::FrontierDelta::NoProgress
+        agent_contracts::FrontierDelta::ExploratoryEvidence
     );
     assert_eq!(observation.actions_since_frontier_advance, 1);
     assert!(

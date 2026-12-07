@@ -474,6 +474,26 @@ impl PromptAssembler {
         // demand accounting and restoration. No facts are cached across rounds.
         let (checkpoint_body_demand, restored) = if let Some(progress) = task_progress {
             let sources = protocol_body_sources(turn);
+            let projected_windows = background_reference_windows(turn);
+            let protocol_bodies = if projected_windows.is_empty() {
+                std::borrow::Cow::Borrowed(protocol_bodies)
+            } else {
+                std::borrow::Cow::Owned(
+                    protocol_bodies
+                        .iter()
+                        .filter(|row| {
+                            row.window.as_ref().is_none_or(|window| {
+                                !projected_windows.iter().any(|projected| {
+                                    crate::execution::body_cache::covers_read_window(
+                                        window, projected,
+                                    )
+                                })
+                            })
+                        })
+                        .cloned()
+                        .collect(),
+                )
+            };
             let retained_windows: Vec<_> = file_read_exposure_windows(&turn_frame)
                 .take(agent_contracts::MAX_VISIBLE_BODY_WINDOWS)
                 .collect();
@@ -487,7 +507,7 @@ impl PromptAssembler {
                     &sources,
                     &retained_windows,
                     progress,
-                    protocol_bodies,
+                    &protocol_bodies,
                     restored_body_limit,
                 ),
             )
@@ -726,10 +746,15 @@ impl PromptAssembler {
             {
                 "Same-version reads do not apply a refused edit. Reconcile changed assumptions and choose a concrete repair or missing validation; continue independently permitted work and update the plan only when its meaning changes."
             } else {
-                "Use each result for the requirement it addresses. Explore competing explanations when they could change the decision, and report the result when the current request is satisfied."
+                ""
+            };
+            let guidance = if guidance.is_empty() {
+                String::new()
+            } else {
+                format!(" {guidance}")
             };
             current_state_frame.push(ModelMessage::user(format!(
-                "DECISION OBSERVATIONS (advisory data, not PASS or completion blockers): {guidance}\n{projection}"
+                "DECISION OBSERVATIONS (advisory data, not PASS or completion blockers):{guidance}\n{projection}"
             )));
         }
 
@@ -2688,6 +2713,23 @@ struct ProtocolBodySource<'a> {
     needed: FileBodyWindow,
 }
 
+fn background_reference_windows(frame: &TurnFrame) -> Vec<FileBodyWindow> {
+    frame
+        .steps
+        .iter()
+        .filter_map(|step| {
+            let TurnFrameStep::ToolResult { output, facts, .. } = step else {
+                return None;
+            };
+            if output.metadata["background_reference_projected"] != true {
+                return None;
+            }
+            let touch = primary_result_touch(output, facts)?;
+            file_read_window_from_output(output, &touch)
+        })
+        .collect()
+}
+
 /// One projection of actual native body sources, shared by restoration and
 /// final exposure accounting. It never changes the original tool protocol.
 fn protocol_body_sources(frame: &TurnFrame) -> Vec<ProtocolBodySource<'_>> {
@@ -2696,7 +2738,10 @@ fn protocol_body_sources(frame: &TurnFrame) -> Vec<ProtocolBodySource<'_>> {
         let TurnFrameStep::ToolResult { output, facts, .. } = step else {
             continue;
         };
-        if !output.ok || output.model_content.is_empty() {
+        if !output.ok
+            || output.model_content.is_empty()
+            || output.metadata["background_reference_projected"] == true
+        {
             continue;
         }
         if output.tool_name == "fs.read" {
@@ -2978,7 +3023,8 @@ pub(crate) fn prompt_layer_costs_from_input(
         task_anchor_tokens: task
             .filter(|view| !view.is_empty())
             .map(|view| {
-                agent_contracts::tokens::approx_tokens(&render_task_anchor(view, None)) as u64
+                agent_contracts::tokens::approx_tokens(&render_task_anchor(view, progress, None))
+                    as u64
             })
             .unwrap_or(0)
             + user_directive_tokens(task) as u64
@@ -3063,7 +3109,7 @@ fn render_focus_frame(
     }
     let mut out = String::new();
     if let Some(task) = task.filter(|view| !view.is_empty()) {
-        out.push_str(&render_task_anchor(task, retained_receipt));
+        out.push_str(&render_task_anchor(task, progress, retained_receipt));
     }
     if let Some(progress) = progress.filter(|view| !view.is_empty()) {
         if !out.is_empty() {
@@ -3082,6 +3128,7 @@ fn render_focus_frame(
 
 fn render_task_anchor(
     task: &TaskAnchorView,
+    progress: Option<&TaskProgressView>,
     retained_receipt: Option<&ReportedSuite<'_>>,
 ) -> String {
     let mut out = format!("TASK ORIGIN rev={}\n", task.revision);
@@ -3119,10 +3166,31 @@ fn render_task_anchor(
     }
     let mut persistent = String::new();
     if !task.current_interpretation.is_empty() {
-        persistent.push_str(&format!(
-            "Reported interpretation (proposal): {}\n",
-            task.current_interpretation
-        ));
+        use agent_contracts::TaskNoteValidity as Validity;
+        let invalidated = progress
+            .into_iter()
+            .flat_map(|progress| &progress.task_notes)
+            .find(|row| {
+                row.note.text == task.current_interpretation
+                    && matches!(
+                        row.validity,
+                        Validity::SourceChanged
+                            | Validity::SourceMissing
+                            | Validity::NeedsRevalidation
+                            | Validity::InstructionChanged
+                    )
+            });
+        if let Some(row) = invalidated {
+            persistent.push_str(&format!(
+                "Earlier interpretation, task note {}. Source or instruction changed or unconfirmed.\n",
+                row.note.id
+            ));
+        } else {
+            persistent.push_str(&format!(
+                "Reported interpretation (proposal): {}\n",
+                task.current_interpretation
+            ));
+        }
     }
     append_list(&mut persistent, "Constraints:", &task.constraints);
     append_list(&mut persistent, "Acceptance:", &task.acceptance_criteria);
@@ -5826,13 +5894,12 @@ mod tests {
                 "{}",
                 message.content
             );
-            if !failed {
-                assert!(
-                    message
-                        .content
-                        .contains("report the result when the current request is satisfied")
-                );
-            }
+            assert!(message.content.contains("\"last_result\""));
+            assert!(
+                !message
+                    .content
+                    .contains("report the result when the current request is satisfied")
+            );
             assert_eq!(progress, before);
         }
     }

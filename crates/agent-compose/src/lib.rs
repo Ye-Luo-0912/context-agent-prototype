@@ -1143,9 +1143,10 @@ fn prompt_layout(env: SessionEnvironment<'_>) -> anyhow::Result<agent_contracts:
         "current_state_last" => Ok(agent_contracts::PromptLayout::CurrentStateLast),
         "protocol_before_context" => Ok(agent_contracts::PromptLayout::ProtocolBeforeContext),
         "protocol_before_context_data" => Ok(agent_contracts::PromptLayout::ProtocolBeforeContextData),
-        _ => Err("must be legacy, current_state_last, protocol_before_context, or protocol_before_context_data".to_string()),
+        "protocol_before_context_user_last" => Ok(agent_contracts::PromptLayout::ProtocolBeforeContextUserLast),
+        _ => Err("must be legacy, current_state_last, protocol_before_context, protocol_before_context_data, or protocol_before_context_user_last".to_string()),
     })?
-    .unwrap_or(agent_contracts::PromptLayout::ProtocolBeforeContext))
+    .unwrap_or(agent_contracts::PromptLayout::ProtocolBeforeContextUserLast))
 }
 
 pub async fn compose(config: ComposeConfig) -> anyhow::Result<ComposedRuntime> {
@@ -1424,9 +1425,13 @@ async fn compose_runtime(
     }
     services = services.with_defer_proof_refresh(defer_proof_refresh);
     services = services.with_shadow_context_frame(shadow_context_frame);
-    services = services.with_evidence_review(
-        env.var_os("FOCUS_AGENT_EVIDENCE_REVIEW").as_deref() == Some(std::ffi::OsStr::new("1")),
-    );
+    services = services
+        .with_evidence_review(
+            env.var_os("FOCUS_AGENT_EVIDENCE_REVIEW").as_deref() == Some(std::ffi::OsStr::new("1")),
+        )
+        .with_file_review(
+            env.var_os("FOCUS_AGENT_FILE_REVIEW").as_deref() == Some(std::ffi::OsStr::new("1")),
+        );
     if let Some(artifact_store) = artifact_store_for_services {
         services = services.with_artifact_workspace(artifact_store);
     }
@@ -2168,8 +2173,8 @@ mod model_selection_tests {
         let _guard = EnvGuard::new(&["AGENT_PROMPT_LAYOUT"]);
         assert_eq!(
             prompt_layout_from_env().unwrap(),
-            agent_contracts::PromptLayout::ProtocolBeforeContext,
-            "an unset layout must keep the append-only protocol prefix reusable"
+            agent_contracts::PromptLayout::ProtocolBeforeContextUserLast,
+            "an unset layout prioritizes the new directive and preserves later tool exchanges"
         );
     }
 
@@ -2190,6 +2195,10 @@ mod model_selection_tests {
             (
                 "protocol_before_context_data",
                 agent_contracts::PromptLayout::ProtocolBeforeContextData,
+            ),
+            (
+                "protocol_before_context_user_last",
+                agent_contracts::PromptLayout::ProtocolBeforeContextUserLast,
             ),
         ] {
             // Test-only, serialized under ENV_LOCK.

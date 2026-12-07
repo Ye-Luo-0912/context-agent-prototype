@@ -1381,6 +1381,19 @@ impl RuntimeActor {
         // set. Runtime owns the sole bounded projection so Task MustSurface
         // can never disappear inside a provider adapter before policy sees it.
         let mut candidates = self.services.tool_snapshot();
+        if self.services.file_review
+            && let Some(properties) = candidates
+                .specs
+                .iter_mut()
+                .find(|spec| spec.name == "fs.read")
+                .and_then(|spec| spec.input_schema.get_mut("properties"))
+                .and_then(serde_json::Value::as_object_mut)
+        {
+            properties.insert("review_question".into(), serde_json::json!({
+                "type": "string", "minLength": 1, "maxLength": 400,
+                "description": "Optional question for a separate read-only reviewer of this file window. Useful when another interpretation could change your decision. One review per turn when budget allows."
+            }));
+        }
         if self.autonomous_enabled() {
             for spec in &mut candidates.specs {
                 if spec.name == "task.manage"
@@ -2137,7 +2150,7 @@ impl RuntimeActor {
         // remains the engine's own heuristic while the final refusal keeps
         // its conservative margin.
         let mut packed_now = final_inputs.packed_total();
-        let evidence_review = self.current_evidence_review_report();
+        let evidence_review = Box::pin(self.refreshed_evidence_review_report()).await;
         let complete_limits = evidence_review
             .as_ref()
             .and_then(|review| review.complete_limits_note());
@@ -2976,7 +2989,15 @@ impl RuntimeActor {
             .is_empty()
             .then(|| self.current_suite_reply_basis())
             .flatten();
-        let reply_sources = self.current_reply_sources(&input, &materialized, &body_cache_stats);
+        let mut reply_sources =
+            self.current_reply_sources(&input, &materialized, &body_cache_stats);
+        if review_included
+            && let Some(window) = evidence_review
+                .as_ref()
+                .and_then(|review| review.current_file())
+        {
+            reply_sources.add_file(window.clone());
+        }
         let reply_receipts = self.current_reply_receipts(
             &input,
             closeout_reference.as_deref(),

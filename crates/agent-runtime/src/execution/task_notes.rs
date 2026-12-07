@@ -154,6 +154,16 @@ impl TaskNotes {
         }
     }
 
+    pub(crate) fn observed_file_windows(
+        &self,
+    ) -> impl Iterator<Item = &agent_contracts::FileBodyWindow> {
+        self.entries
+            .iter()
+            .rev()
+            .flat_map(|note| &note.evidence)
+            .filter_map(|source| source.observed_body.as_ref())
+    }
+
     pub(crate) fn listing_snapshot(&self, id: Option<&str>) -> Self {
         match id {
             Some(id) => Self {
@@ -497,6 +507,11 @@ fn validate_note(note: &TaskNote) -> Result<(), String> {
         || note.text.trim().is_empty()
         || note.text.chars().count() > MAX_TASK_NOTE_TEXT
         || note.evidence.is_empty()
+            && (note.kind != TaskNoteKind::Hypothesis
+                || note
+                    .basis
+                    .as_ref()
+                    .is_none_or(|basis| basis.scope != TaskNoteScope::Task))
         || note.evidence.len() > MAX_TASK_NOTE_SOURCES
     {
         return Err("invalid task note identity, text or source count".into());

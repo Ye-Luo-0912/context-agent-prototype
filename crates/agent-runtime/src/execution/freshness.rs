@@ -629,6 +629,8 @@ impl ExecutionState {
                         FrontierDelta::EvidenceAdvanced
                     } else if failure_resolved {
                         FrontierDelta::ObligationResolved
+                    } else if read_only_evidence_gained {
+                        FrontierDelta::ExploratoryEvidence
                     } else if facts_reconfirmed
                         || matches!(obs_evidence, ObservationEvidence::Reconfirmed)
                     {
@@ -653,6 +655,7 @@ impl ExecutionState {
                 FrontierProgress::Knowledge
             }
             FrontierDelta::WorldInvalidatedUnknown
+            | FrontierDelta::ExploratoryEvidence
             | FrontierDelta::RedundantEvidence
             | FrontierDelta::NoProgress => FrontierProgress::None,
         };

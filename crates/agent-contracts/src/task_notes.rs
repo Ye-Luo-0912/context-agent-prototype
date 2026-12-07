@@ -17,6 +17,8 @@ pub const MAX_TASK_NOTE_BYTES: usize = 8192;
 #[serde(rename_all = "snake_case")]
 pub enum TaskNoteKind {
     Finding,
+    /// A provisional interpretation that may precede source collection.
+    Hypothesis,
     Work,
     Failure,
 }
@@ -73,6 +75,8 @@ impl TaskNoteRequest {
             }
             Self::Put {
                 id,
+                kind,
+                scope,
                 text,
                 evidence_call_ids,
                 evidence_paths,
@@ -82,7 +86,11 @@ impl TaskNoteRequest {
                 if text.trim().is_empty() || text.chars().count() > MAX_TASK_NOTE_TEXT {
                     return Err("task note text must contain 1..=400 characters".into());
                 }
-                if evidence_call_ids.is_empty() == evidence_paths.is_empty() {
+                let has_no_source = evidence_call_ids.is_empty() && evidence_paths.is_empty();
+                if (!evidence_call_ids.is_empty() && !evidence_paths.is_empty())
+                    || has_no_source
+                        && (*kind != TaskNoteKind::Hypothesis || *scope != TaskNoteScope::Task)
+                {
                     return Err(
                         "task notes require exactly one of evidence_call_ids or evidence_paths"
                             .into(),

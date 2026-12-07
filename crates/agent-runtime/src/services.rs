@@ -119,6 +119,7 @@ pub struct RuntimeServices {
     /// and focus policy are unchanged.
     prompt_layout: PromptLayout,
     pub(crate) compact_background_reads: bool,
+    pub(crate) file_review: bool,
     pub(crate) compact_receipts: bool,
     /// Product gate (default off, promotion-gated): when false the gate
     /// never runs the proof-refresh transaction even with a verifier
@@ -321,6 +322,7 @@ impl RuntimeServices {
             context_pressure_policy: None,
             system_policy_pin: None,
             compact_background_reads: false,
+            file_review: false,
             compact_receipts: false,
             provider_profile_digest,
             cache_routing,
@@ -739,6 +741,11 @@ impl RuntimeServices {
 
     pub fn with_compact_verification_receipts(mut self, enabled: bool) -> Self {
         self.compact_receipts = enabled;
+        self
+    }
+
+    pub fn with_file_review(mut self, enabled: bool) -> Self {
+        self.file_review = enabled;
         self
     }
 
