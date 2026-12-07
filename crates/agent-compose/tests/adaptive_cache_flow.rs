@@ -59,7 +59,7 @@ async fn runtime_task_owns_cache_ledger_and_preserves_tool_results_through_opaqu
                     {"type":"function_call","call_id":format!("read-{round}"),"name":"fs_read",
                     "arguments":json!({"path":format!("file-{round}.txt")}).to_string()}])}
                     else {json!([{"type":"message","role":"assistant","content":[{"type":"output_text","text":"all eight files inspected"}]}])};
-                let writes=if round==0 {2000}else{100};let reads=if round==0 {0}else{1600};
+                let writes=if round==0 {2000}else{0};let reads=if round==0 {0}else{1600};
                 let event=json!({"type":"response.completed","response":{"output":output,"usage":{"input_tokens":4000,"output_tokens":30,
                     "input_tokens_details":{"cached_tokens":reads,"cache_write_tokens":writes,"cache_write_tokens_details":{"ttl_30m_tokens":writes,"ttl_12h_tokens":0}}}}});
                 stream.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\ndata: {event}\n\n").as_bytes()).await.unwrap();
@@ -104,7 +104,11 @@ async fn runtime_task_owns_cache_ledger_and_preserves_tool_results_through_opaqu
         let bodies=server.await.unwrap();assert_eq!(bodies.len(),9);
         assert!(bodies.iter().all(|b|b["prompt_cache_options"]["mode"]=="explicit"));
         assert!(bodies.iter().all(|b|marker_ends(b).len()<=3));
-        assert!(marker_ends(bodies.last().unwrap()).last()>marker_ends(&bodies[0]).last());
+        let endpoints: Vec<_> = bodies.iter().map(marker_ends).collect();
+        assert!(!endpoints[0].is_empty());
+        assert_eq!(endpoints[1], endpoints[0], "the growing frontier should reuse the confirmed prefix: {endpoints:?}");
+        assert_eq!(endpoints[8], endpoints[0], "opaque retirement must keep the matching confirmed prefix: {endpoints:?}");
+        assert_eq!(task.cache_ledger.premium_committed_or_reserved, 2000 * 250_000);
         for index in 0..8 {assert!(bodies[index+1].to_string().contains(&format!("EXACT-FILE-{index}")));}
         assert!(bodies.last().unwrap().to_string().contains("PROVIDER CONTINUATION"));
         composed.shutdown().await.unwrap();
