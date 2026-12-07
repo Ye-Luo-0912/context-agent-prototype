@@ -1128,6 +1128,12 @@ impl RuntimeActor {
                     .emit_warning("task note request requires its committed tool result".into())
                     .await;
             }
+            RuntimeDirective::ReviewFile(_) => {
+                let _ = self
+                    .core
+                    .emit_warning("file review requires an admitted request".into())
+                    .await;
+            }
             RuntimeDirective::ProjectMemory(_) => {
                 let _ = self
                     .core

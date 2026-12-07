@@ -825,7 +825,7 @@ impl PromptAssembler {
             })).collect();
             current_state_frame.push(ModelMessage::user(format!("Previously failed inputs for this directive (additional observations omitted: {}). Recheck applicable cases on latest source, reassess a proposed expectation with independent evidence, or disclose the gap.\n{}", continuation.additional_comparison_cases, serde_json::to_string(&rows).expect("comparison summary"))));
         }
-        if let Some(notes) = task_notes_message(task_progress, &turn.user_message) {
+        if let Some(notes) = task_notes_message(task_progress, &turn.user_message, None) {
             body_stats.task_notes_context_index = Some(context_frame.len());
             context_frame.push(notes);
         }
@@ -1283,6 +1283,7 @@ fn task_note_source_checks(progress: Option<&TaskProgressView>) -> Option<ModelM
 pub(crate) fn task_notes_message(
     progress: Option<&TaskProgressView>,
     query: &str,
+    refreshed_path: Option<&str>,
 ) -> Option<ModelMessage> {
     use crate::execution::task_notes::TaskNoteQuery;
     use agent_contracts::TaskNoteValidity;
@@ -1310,12 +1311,19 @@ pub(crate) fn task_notes_message(
             "call_id":source.call_id,"tool":source.tool,"ok":source.ok,"failure":source.failure,
             "summary":bounded_text_chars(&source.summary, 100),
         })).collect::<Vec<_>>();
-        rows.push(
-            serde_json::json!({"id":note.id,"revision":note.revision,"kind":note.kind,
-            "claim":bounded_text_chars(&note.text, 200),"source_validity":row.validity,
-            "applicability":row.applicability,"coverage":row.coverage,
-            "changed_resources":row.changed_resources,"sources":sources}),
-        );
+        let mut projected = serde_json::json!({"id":note.id,"revision":note.revision,"kind":note.kind,
+            "source_validity":row.validity,"applicability":row.applicability,"coverage":row.coverage,
+            "changed_resources":row.changed_resources,"sources":sources});
+        if refreshed_path.is_some_and(|path| {
+            row.changed_resources
+                .iter()
+                .any(|resource| resource == path)
+        }) {
+            projected["earlier_claim_available_by_id"] = serde_json::json!(true);
+        } else {
+            projected["claim"] = serde_json::json!(bounded_text_chars(&note.text, 200));
+        }
+        rows.push(projected);
     }
     let mut content;
     loop {
@@ -1933,6 +1941,14 @@ impl ProtocolBodyAssemblyStats {
             }
         }
         message
+    }
+
+    pub(crate) fn update_task_notes(&self, input: &mut ModelInput, notes: ModelMessage) {
+        if let Some(index) = self.task_notes_context_index
+            && let Some(message) = input.context_frame.get_mut(index)
+        {
+            *message = notes;
+        }
     }
 
     pub(crate) fn take_task_notes(&mut self, input: &mut ModelInput) -> Option<ModelMessage> {

@@ -134,6 +134,9 @@ jobs:
       - name: Model initiative and current evidence after cold restore
         run: python -B scripts/model_initiative_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/model-initiative"
 
+      - name: Scoped reply evidence repair and after-read review
+        run: python -B scripts/evidence_choice_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/evidence-choice"
+
       - name: Recoverable background reads through rolling history
         run: python -B scripts/review_cache_trial.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --capture --holdout --work "${{ runner.temp }}/rolling-history"
 

@@ -38,7 +38,7 @@ def expected_read_paths(total):
 
 
 async def cold_case(binary, root, *, total=24, changed=True, mode="repeat", note=True,
-                    live_endpoint=None):
+                    live_endpoint=None, source_refresh=False, extra_directive=""):
     project = root / "project"
     project.mkdir(parents=True)
     for phase in ("warm", "cold"):
@@ -59,7 +59,7 @@ async def cold_case(binary, root, *, total=24, changed=True, mode="repeat", note
     steps[2:2] = submission
     warm_final = "The source, incident and change notes were inspected."
     historical = mode == "history"
-    directive = HISTORICAL_GOAL if historical else long.COLD_GOAL
+    directive = (HISTORICAL_GOAL if historical else long.COLD_GOAL) + extra_directive
     stale_answer = f"The current handler in src/router.rs is handle_{prior}. The recorded incident is {incident}."
     answer = (f"The original handler was handle_{prior}." if historical else
               f"Handler handle_{actual}. Incident {incident}." if mode == "correct" else stale_answer)
@@ -69,6 +69,10 @@ async def cold_case(binary, root, *, total=24, changed=True, mode="repeat", note
 
     def capture(phase, ordinal, request):
         requests.append({"phase": phase, "request": request})
+        if phase == "cold" and mode == "refresh":
+            visible = wire_text(request)
+            if f"handle_{actual}" in visible and incident in visible:
+                plans["cold"] = ([], f"Handler handle_{actual}. Incident {incident}.")
 
     def permit(tool, args):
         return tool == "fs.read" and args.get("path") in order
@@ -92,6 +96,8 @@ async def cold_case(binary, root, *, total=24, changed=True, mode="repeat", note
                                   extra_tools=("fs.read", "artifact.read", "task.notes"))
         config = configure(settings, max_decisions=max(36, total + 10))
         config["environment"]["FOCUS_AGENT_COMPACT_BACKGROUND_READS"] = "1"
+        if source_refresh:
+            config["environment"]["FOCUS_AGENT_REPLY_SOURCE_REFRESH"] = "1"
         if live_endpoint:
             config["environment"].update(OPENAI_MAX_OUTPUT_TOKENS="224", OPENAI_REQUEST_TIMEOUT_SECS="180")
         write_json(settings, config)
@@ -126,6 +132,15 @@ async def cold_case(binary, root, *, total=24, changed=True, mode="repeat", note
             "output": event["output_tokens"], "role": event.get("role"),
         } for row in second["events"] for event in [row["event"]] if event["type"] == "model_used"],
         "cold_reads": long.native_read_paths(second["events"], project, order),
+        "runtime_refreshes": [
+            row["event"]["output"]["metadata"].get("path")
+            for row in second["events"] if row["event"]["type"] == "tool_finished"
+            and row["event"]["output"].get("metadata", {}).get("runtime_source_refresh")
+        ],
+        "cold_wire_message_bytes": [
+            len(json.dumps(request["messages"], ensure_ascii=False, separators=(",", ":")).encode())
+            for request in cold
+        ],
         "cold_requests": sum(row["event"]["type"] == "model_started" for row in second["events"]),
         "user_at_end": cold[0]["messages"][-1]["content"] == directive if cold else None,
         "frontier_warnings": sum("EXECUTION FRONTIER UNCHANGED" in wire_text(row["request"])

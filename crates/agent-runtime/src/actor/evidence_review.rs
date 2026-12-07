@@ -5,7 +5,8 @@
 
 use super::*;
 use agent_contracts::{
-    ExecutionProcessState, ModelMessage, ToolExecutionFacts, VerificationSourceScope,
+    ExecutionProcessState, FileReviewRequest, ModelMessage, REVIEW_FILE_TOOL, ToolExecutionFacts,
+    VerificationSourceScope,
 };
 
 const REVIEW_OUTPUT_TOKENS: usize = 512;
@@ -15,6 +16,8 @@ pub(super) struct EvidenceReview {
     started: Option<(OperationId, ReviewBasis)>,
     report: Option<ReviewReport>,
     skipped_call: Option<String>,
+    requested_file: Option<(String, FileReviewRequest)>,
+    file_review_notice: Option<String>,
     included_with: Option<(OperationId, Option<u64>)>,
     complete_parent_reservation: Option<u64>,
     compact_parent: bool,
@@ -462,6 +465,100 @@ impl RuntimeActor {
         })
     }
 
+    pub(super) fn offer_file_review(&self) -> bool {
+        self.services.file_review
+            && self.state.turn.as_ref().is_some_and(|turn| {
+                turn.evidence_review.started.is_none()
+                    && turn.evidence_review.requested_file.is_none()
+                    && turn.turn_frame.steps.iter().any(|step| {
+                        let TurnFrameStep::ToolResult {
+                            output,
+                            facts: Some(facts),
+                            ..
+                        } = step
+                        else {
+                            return false;
+                        };
+                        admitted_file_window(output, facts).is_some_and(|window| {
+                            turn.execution
+                                .carried_reads
+                                .iter()
+                                .any(|read| read.window == window && read.validate())
+                        })
+                    })
+            })
+    }
+
+    pub(super) fn accept_file_review_request(
+        &mut self,
+        output: &mut ToolOutput,
+        identity: Option<&agent_contracts::ToolOperationIdentity>,
+        request: FileReviewRequest,
+    ) {
+        let accepted = (|| {
+            super::tools::require_admitted_tool_result(REVIEW_FILE_TOOL, output, identity)
+                .map_err(|_| "unconfirmed review request identity")?;
+            request.validate().map_err(|_| "invalid review request")?;
+            if !self.services.file_review {
+                return Err("file review is unavailable");
+            }
+            let turn = self.state.turn.as_mut().ok_or("turn is unavailable")?;
+            if turn.evidence_review.started.is_some()
+                || turn.evidence_review.requested_file.is_some()
+                || turn.evidence_review.file_review_notice.is_some()
+            {
+                return Err("this turn already requested a file review");
+            }
+            let (source, facts) = turn
+                .turn_frame
+                .steps
+                .iter()
+                .rev()
+                .find_map(|step| {
+                    let TurnFrameStep::ToolResult { output, facts, .. } = step else {
+                        return None;
+                    };
+                    (output.tool_name == "fs.read"
+                        && output.file_path() == Some(request.path.as_str()))
+                    .then_some((output, facts.as_deref()))
+                })
+                .ok_or("read that file in this turn first")?;
+            let window = facts
+                .and_then(|facts| admitted_file_window(source, facts))
+                .ok_or("the latest read of that path is incomplete or unconfirmed")?;
+            if !turn
+                .execution
+                .carried_reads
+                .iter()
+                .any(|read| read.window == window && read.validate())
+            {
+                return Err("the latest read window is unavailable");
+            }
+            turn.evidence_review.requested_file = Some((source.call_id.clone(), request));
+            Ok(())
+        })();
+        output.model_content = match accepted {
+            Ok(()) => {
+                "Review request recorded. The independent observation follows if admitted.".into()
+            }
+            Err(reason) => {
+                output.ok = false;
+                output.summary = "File review unavailable".into();
+                reason.into()
+            }
+        };
+    }
+
+    pub(super) fn file_review_notice(&self) -> Option<ModelMessage> {
+        self.state
+            .turn
+            .as_ref()?
+            .evidence_review
+            .file_review_notice
+            .as_ref()
+            .map(ModelMessage::user)
+    }
+
     pub(super) async fn prepare_evidence_review(
         &mut self,
         packed_parent: &ModelInput,
@@ -469,12 +566,21 @@ impl RuntimeActor {
         can_project_report_schema: bool,
     ) -> Option<ReviewPacket> {
         self.state.task_id?;
-        let turn = self.state.turn.as_ref()?;
+        let turn = self.state.turn.as_mut()?;
         if turn.evidence_review.started.is_some() {
             return None;
         }
+        let requested = turn.evidence_review.requested_file.take();
+        let turn = self.state.turn.as_ref()?;
+        let selected = match requested.as_ref() {
+            Some((source_call, request)) => {
+                unique_file_review_source(&turn.turn_frame, source_call)
+                    .map(|(output, facts)| (output, facts, request.question.as_str()))
+            }
+            None => requested_file_review(&turn.turn_frame),
+        };
         if self.services.file_review
-            && let Some((output, facts, question)) = requested_file_review(&turn.turn_frame)
+            && let Some((output, facts, question)) = selected
             && turn.evidence_review.skipped_call.as_ref() != Some(&output.call_id)
         {
             let review = self
@@ -484,7 +590,13 @@ impl RuntimeActor {
                 Ok(packet) => Some(packet),
                 Err(reason) => {
                     let call = output.call_id.clone();
-                    self.state.turn.as_mut()?.evidence_review.skipped_call = Some(call.clone());
+                    let review = &mut self.state.turn.as_mut()?.evidence_review;
+                    review.skipped_call = Some(call.clone());
+                    if requested.is_some() {
+                        review.file_review_notice = Some(format!(
+                            "No independent file review was performed. Status: {reason}."
+                        ));
+                    }
                     let _ = self
                         .core
                         .emit_warning(format!("File review skipped for {call}: {reason}"))
@@ -571,19 +683,9 @@ impl RuntimeActor {
         parent_context_limit: usize,
     ) -> Result<ReviewPacket, &'static str> {
         let turn = self.state.turn.as_ref().ok_or("turn_unavailable")?;
-        let facts = facts.ok_or("native_facts_unavailable")?;
-        let [touch] = facts.resource_touches() else {
-            return Err("file_identity_unconfirmed");
-        };
-        if !output.ok
-            || output.native_execution_facts().is_none()
-            || facts.may_mutate_workspace() != Some(false)
-        {
-            return Err("file_read_not_confirmed");
-        }
-        let window = agent_contracts::file_read_window_from_output(output, touch)
-            .filter(|window| window.complete)
-            .ok_or("file_window_incomplete")?;
+        let window = facts
+            .and_then(|facts| admitted_file_window(output, facts))
+            .ok_or("file_read_not_confirmed")?;
         let digest = window
             .revision
             .as_deref()
@@ -1188,6 +1290,37 @@ impl RuntimeActor {
             })
         }
     }
+}
+
+fn admitted_file_window(
+    output: &ToolOutput,
+    facts: &ToolExecutionFacts,
+) -> Option<agent_contracts::FileBodyWindow> {
+    let [touch] = facts.resource_touches() else {
+        return None;
+    };
+    if !output.ok
+        || output.tool_name != "fs.read"
+        || output.native_execution_facts().is_none()
+        || facts.may_mutate_workspace() != Some(false)
+    {
+        return None;
+    }
+    agent_contracts::file_read_window_from_output(output, touch).filter(|window| window.complete)
+}
+
+fn unique_file_review_source<'a>(
+    frame: &'a TurnFrame,
+    id: &str,
+) -> Option<(&'a ToolOutput, Option<&'a ToolExecutionFacts>)> {
+    let mut matches = frame.steps.iter().filter_map(|step| {
+        let TurnFrameStep::ToolResult { output, facts, .. } = step else {
+            return None;
+        };
+        (output.call_id == id).then_some((output, facts.as_deref()))
+    });
+    let hit = matches.next()?;
+    (hit.0.tool_name == "fs.read" && matches.next().is_none()).then_some(hit)
 }
 
 fn requested_file_review(

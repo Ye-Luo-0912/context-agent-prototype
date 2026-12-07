@@ -2214,6 +2214,30 @@ pub struct CompletionProposal {
     pub artifacts: Vec<String>,
 }
 
+pub const REVIEW_FILE_TOOL: &str = "review.file";
+
+/// Request an independent reading of an existing observation in this turn.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FileReviewRequest {
+    pub path: String,
+    pub question: String,
+}
+
+impl FileReviewRequest {
+    pub fn validate(&self) -> Result<(), String> {
+        if !crate::resource_path_has_exact_identity(&self.path)
+            || crate::canonical_workspace_relative_path(&self.path).as_deref() != Some(&self.path)
+        {
+            return Err("review.file needs an exact workspace-relative path".into());
+        }
+        if self.question.trim().is_empty() || self.question.chars().count() > 400 {
+            return Err("review.file question must contain 1..=400 characters".into());
+        }
+        Ok(())
+    }
+}
+
 /// A directive a tool attaches to its output asking the runtime to change
 /// runtime-owned state (a context `gc_hint` / `tag` / `lease` / `collect`,
 /// or a structured task completion). Unlike a plain `ToolOutput` field —
@@ -2233,6 +2257,7 @@ pub enum RuntimeDirective {
     /// goal/constraints 字段，用户权威边界不可能被此指令触碰。
     UpdateTaskProgress(TaskProgressProposal),
     TaskNotes(crate::TaskNoteRequest),
+    ReviewFile(FileReviewRequest),
     ProjectMemory(crate::ProjectMemoryRequest),
     /// Model-reported continuation/yield intent. Runtime validates its exact
     /// active task/anchor and evidence references; it grants no authority.

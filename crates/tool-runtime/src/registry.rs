@@ -28,11 +28,11 @@ use sha2::{Digest, Sha256};
 
 use crate::tools::{
     AppendTool, ArtifactReadTool, CodeDiagnosticsTool, CodeSymbolsTool, ContextManageTool,
-    EditPatchTool, EditReplaceTool, FsListTool, FsMkdirTool, FsReadTool, FsWriteTool, GitDiffTool,
-    GitStatusTool, JsonEditTool, ProcessRunTool, ProcessSessionTool, ProjectMemoryTool,
-    SearchGrepTool, SessionRegistry, SessionSlot, ShellExecTool, TaskCompleteTool, TaskManageTool,
-    TaskNotesTool, Tool, VerificationRunTool, process_outcome_equivalence_material,
-    shell_outcome_equivalence_material,
+    EditPatchTool, EditReplaceTool, FileReviewTool, FsListTool, FsMkdirTool, FsReadTool,
+    FsWriteTool, GitDiffTool, GitStatusTool, JsonEditTool, ProcessRunTool, ProcessSessionTool,
+    ProjectMemoryTool, SearchGrepTool, SessionRegistry, SessionSlot, ShellExecTool,
+    TaskCompleteTool, TaskManageTool, TaskNotesTool, Tool, VerificationRunTool,
+    process_outcome_equivalence_material, shell_outcome_equivalence_material,
 };
 use crate::{VERIFY_RUN_TOOL_NAME, VerificationDiscoveryError, VerificationRecipes};
 
@@ -195,6 +195,11 @@ impl BuiltinToolDispatcher {
                 provider.clone(),
             )));
         }
+        self
+    }
+
+    pub fn with_file_review(mut self) -> Self {
+        self.register_configured_tool(Arc::new(FileReviewTool));
         self
     }
 
@@ -985,8 +990,12 @@ impl BuiltinToolDispatcher {
             "fs.write" | "fs.mkdir" | "edit.replace" | "edit.patch" | "edit.json"
             | "edit.append" => ToolExecutionPurpose::Mutate,
             "shell.exec" | "process.run" | "process.session" => ToolExecutionPurpose::Opaque,
-            CAPABILITY_MANAGE | "context.manage" | "task.complete" | "task.notes"
-            | PROJECT_MEMORY_TOOL => ToolExecutionPurpose::Control,
+            CAPABILITY_MANAGE
+            | "context.manage"
+            | "task.complete"
+            | "task.notes"
+            | PROJECT_MEMORY_TOOL
+            | agent_contracts::REVIEW_FILE_TOOL => ToolExecutionPurpose::Control,
             "git.status" | "git.diff" | "artifact.read" => ToolExecutionPurpose::Observe,
             _ => ToolExecutionPurpose::Unattributed,
         };

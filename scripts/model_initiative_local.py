@@ -93,10 +93,13 @@ async def compare_choices(args):
     ]:
         start = time.monotonic()
         with loopback(args, args.output / f"{label}.log") as endpoint:
-            row = await cold_case(binary, args.output / label, changed=changed, live_endpoint=endpoint)
+            row = await cold_case(binary, args.output / label, changed=changed, live_endpoint=endpoint,
+                                 source_refresh=args.source_refresh and label.startswith("candidate"))
         report["cold"][label] = {**row, "wall_seconds": round(time.monotonic() - start, 3)}
         write_json(args.output / "choices.json", report)
         print(label, row, flush=True)
+    if args.cold_only:
+        return
     for enabled in (False, True):
         label = "available" if enabled else "single"
         with loopback(args, args.output / f"review-{label}.log") as endpoint:
@@ -112,6 +115,8 @@ if __name__ == "__main__":
         parser.add_argument("--" + key, required=True, type=lambda value: Path(value).resolve())
     parser.add_argument("--threads", type=int, default=6)
     parser.add_argument("--context", type=int, default=32768)
+    parser.add_argument("--source-refresh", action="store_true")
+    parser.add_argument("--cold-only", action="store_true")
     args = parser.parse_args()
     args.output.mkdir(parents=True)
     asyncio.run(compare_choices(args))

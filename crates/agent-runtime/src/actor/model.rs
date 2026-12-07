@@ -60,6 +60,50 @@ fn is_required_context_body(materialized: &MaterializedContext, item: &Materiali
         || materialized.required_item_ids.contains(&item.item_id)
 }
 
+/// Keep foreground and required evidence. Hide unrelated optional file
+/// background on the decision immediately following a scoped source refresh.
+fn focus_context_on_refreshed_reply(directive: &str, materialized: &mut MaterializedContext) {
+    let related = |path: &str| agent_contracts::path_exactly_in_directive(directive, path);
+    let mut omitted = HashSet::new();
+    materialized.items.retain(|item| {
+        if item.retention == ContextRetention::Pinned
+            || materialized.required_item_ids.contains(&item.item_id)
+            || item.file_path.as_deref().is_none_or(related)
+        {
+            return true;
+        }
+        omitted.insert(item.item_id);
+        false
+    });
+    let mut removed_tokens = 0;
+    materialized.selected.retain(|row| {
+        if omitted.contains(&row.item_id)
+            && !materialized
+                .foreground
+                .iter()
+                .any(|item| item.item_id == row.item_id)
+        {
+            removed_tokens += row.approx_tokens;
+            false
+        } else {
+            true
+        }
+    });
+    materialized.approx_tokens = materialized.approx_tokens.saturating_sub(removed_tokens);
+    materialized.external = agent_contracts::ContextMapView::new(
+        materialized
+            .external
+            .iter()
+            .filter(|entry| {
+                entry.retention == ContextRetention::Pinned
+                    || materialized.required_item_ids.contains(&entry.item_id)
+                    || entry.file_path.as_deref().is_none_or(related)
+            })
+            .cloned()
+            .collect(),
+    );
+}
+
 fn selected_body_tokens(materialized: &MaterializedContext, item: &MaterializedItem) -> usize {
     materialized
         .selected
@@ -1350,6 +1394,14 @@ impl RuntimeActor {
             }
         }));
 
+        if self.offer_file_review() {
+            requirements.push(ToolSurfaceRequirement {
+                tool_name: agent_contracts::REVIEW_FILE_TOOL.into(),
+                demand: ToolSurfaceDemand::PreferSurface,
+                reason: "independent review can reuse an admitted file window".into(),
+            });
+        }
+
         // Reload only requirements that GC actually moved off-surface. The
         // final snapshot below is authoritative, so a refused load is
         // represented as Unavailable without leaking provider error text.
@@ -2037,6 +2089,14 @@ impl RuntimeActor {
         // silently over-budget send.
         let max_input_budget = send_window.saturating_sub(output_reserve);
         let mut materialized = materialized;
+        if self
+            .state
+            .turn
+            .as_ref()
+            .is_some_and(|turn| turn.reply_evidence.just_refreshed_source(&turn_frame))
+        {
+            focus_context_on_refreshed_reply(&turn_frame.user_message, &mut materialized);
+        }
         let background_reference_ids =
             self.compact_optional_background_context(&turn_frame, &mut materialized);
         // A miss discovered by this exact final materialization invalidates
@@ -2595,6 +2655,13 @@ impl RuntimeActor {
                 self.dispatch_evidence_review(review, op_tx).await;
             }
             return;
+        }
+        if let Some(note) = self.file_review_notice() {
+            let priced =
+                final_inputs.price_state_note(note, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
         }
         let has_review = evidence_review.is_some();
         let review_source_current = evidence_review
@@ -3521,6 +3588,18 @@ impl RuntimeActor {
         }
         if !include_task_note_claims {
             let _ = stats.take_task_notes(&mut input);
+        } else if let Some(path) = self
+            .state
+            .turn
+            .as_ref()
+            .and_then(|turn| turn.reply_evidence.source_refresh_path())
+            && let Some(note) = crate::prompt::task_notes_message(
+                prompt_progress,
+                &turn_frame.user_message,
+                Some(path),
+            )
+        {
+            stats.update_task_notes(&mut input, note);
         }
         if external_refs_kept < history.external.len() {
             stats.limit_external_refs(&mut input, history.external.as_slice(), external_refs_kept);
@@ -3542,12 +3621,10 @@ impl RuntimeActor {
         } else if let Some(note) = self.model_output_preparation_note(progress) {
             input.current_state_frame.push(note);
         }
-        if let Some(note) = self
-            .state
-            .turn
-            .as_ref()
-            .and_then(|turn| turn.reply_evidence.recovery_note())
-        {
+        if let Some(note) = self.state.turn.as_ref().and_then(|turn| {
+            turn.reply_evidence
+                .recovery_note(&turn.execution, &stats.file_body_windows)
+        }) {
             input.current_state_frame.push(note);
         }
         if let Some((note, receipt)) = self.continuation_evidence_note(turn_frame, &stats) {
@@ -3556,6 +3633,32 @@ impl RuntimeActor {
         }
         if let Some(note) = self.historical_evidence_review_note(&turn_frame.user_message) {
             input.current_state_frame.push(note);
+        }
+        if self.services.prompt_layout()
+            == agent_contracts::PromptLayout::ProtocolBeforeContextUserLast
+            && self
+                .state
+                .turn
+                .as_ref()
+                .is_some_and(|turn| turn.reply_evidence.just_refreshed_source(&input.turn_frame))
+            && turn_frame.user_message.len() <= 1024
+        {
+            let focus = input.focus_frame.get_or_insert_default();
+            if let Some(TurnFrameStep::ToolResult {
+                output,
+                facts: Some(facts),
+                ..
+            }) = input.turn_frame.steps.last()
+                && output.model_content.len() <= 384
+                && let [touch] = facts.resource_touches()
+                && agent_contracts::file_read_window_from_output(output, touch)
+                    .is_some_and(|window| window.complete)
+            {
+                focus.push_str("\n\nRefreshed file observation (tool data)\n");
+                focus.push_str(&output.model_content);
+            }
+            focus.push_str("\n\nCurrent user request\n");
+            focus.push_str(&turn_frame.user_message);
         }
         (input, stats)
     }

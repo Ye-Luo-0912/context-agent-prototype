@@ -2130,6 +2130,9 @@ impl RuntimeActor {
                     // evidence identified. A second plain final cannot clear
                     // an unresolved obligation or spend the rest of the
                     // budget just by repeating the earlier answer.
+                    if files_changed && !final_answer_taken {
+                        self.queue_reply_source_refresh();
+                    }
                     self.advance_turn(op_tx).await;
                 } else {
                     self.stop_unconfirmed_reply(message).await;

@@ -2098,6 +2098,16 @@ impl RuntimeActor {
                     output.model_content.push_str(&hint);
                 }
                 let mut output = bound_tool_output(output);
+                if self
+                    .state
+                    .turn
+                    .as_ref()
+                    .is_some_and(|turn| turn.reply_evidence.is_source_refresh_call(&output.call_id))
+                    && output.tool_name == "fs.read"
+                    && let Some(metadata) = output.metadata.as_object_mut()
+                {
+                    metadata.insert("runtime_source_refresh".into(), serde_json::json!(true));
+                }
                 let settled_attribution = self.settled_execution_attribution(
                     completion.attribution.as_ref(),
                     completion.verification_call.as_ref(),
@@ -2153,6 +2163,13 @@ impl RuntimeActor {
                                         .into(),
                                 ),
                             ),
+                            RuntimeDirective::ReviewFile(request) => {
+                                self.accept_file_review_request(
+                                    &mut output,
+                                    completion.tool_identity.as_ref(),
+                                    request,
+                                );
+                            }
                             RuntimeDirective::UpdateTaskProgress(proposal) => {
                                 self.apply_task_progress_proposal(&mut output, proposal, false)
                                     .await;

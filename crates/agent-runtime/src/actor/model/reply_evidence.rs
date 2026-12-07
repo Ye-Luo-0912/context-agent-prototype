@@ -12,6 +12,8 @@ pub(in crate::actor) struct ReplyEvidence {
     pending_files: BTreeMap<String, Vec<FileBodyWindow>>,
     pending_searches: BTreeMap<ContentDigest, SearchObservation>,
     pending_file_bodies: BTreeSet<String>,
+    refreshable_file: Option<FileBodyWindow>,
+    source_refresh_call: Option<(String, String)>,
     suite_recovery: Option<SuiteRecovery>,
     receipts: Vec<ReceiptReplyBasis>,
     pending_receipts: BTreeSet<String>,
@@ -277,6 +279,42 @@ impl ReplyEvidence {
                 }
             }
         }
+        self.refreshable_file = None;
+        if self.pending_files.len() == 1
+            && self.pending_file_bodies.is_empty()
+            && let Some((path, windows)) = self.pending_files.first_key_value()
+            && let Some(revision) = current(path)
+            && windows.iter().all(|window| {
+                window.complete
+                    && window
+                        .revision
+                        .as_deref()
+                        .is_some_and(|previous| previous != revision)
+            })
+        {
+            // A whole-file observation or one exact range has an unambiguous
+            // repair. Unknown and disjoint scopes stay with model-directed reads.
+            self.refreshable_file = windows
+                .iter()
+                .find(|window| window.covers_file)
+                .or_else(|| {
+                    let first = windows.first()?;
+                    if first
+                        .start_line
+                        .zip(first.end_line)
+                        .is_some_and(|(lo, hi)| lo > 0 && hi >= lo)
+                        && windows.iter().all(|window| {
+                            window.start_line == first.start_line
+                                && window.end_line == first.end_line
+                        })
+                    {
+                        Some(first)
+                    } else {
+                        None
+                    }
+                })
+                .cloned();
+        }
         for (query, search) in &self.observed.searches {
             let valid = search
                 .files
@@ -300,6 +338,23 @@ impl ReplyEvidence {
             }
         }
         changed
+    }
+
+    pub(in crate::actor) fn is_source_refresh_call(&self, call_id: &str) -> bool {
+        self.source_refresh_call
+            .as_ref()
+            .is_some_and(|(id, _)| id == call_id)
+    }
+
+    pub(in crate::actor) fn source_refresh_path(&self) -> Option<&str> {
+        self.source_refresh_call
+            .as_ref()
+            .map(|(_, path)| path.as_str())
+    }
+
+    pub(super) fn just_refreshed_source(&self, frame: &TurnFrame) -> bool {
+        matches!(frame.steps.last(), Some(TurnFrameStep::ToolResult { output, .. })
+            if output.ok && output.tool_name == "fs.read" && self.is_source_refresh_call(&output.call_id))
     }
 
     pub(in crate::actor) fn recovering_suite(&self) -> bool {
@@ -329,7 +384,11 @@ impl ReplyEvidence {
             .collect()
     }
 
-    pub(in crate::actor) fn recovery_note(&self) -> Option<ModelMessage> {
+    pub(in crate::actor) fn recovery_note(
+        &self,
+        execution: &crate::execution::ExecutionState,
+        exposed: &[FileBodyWindow],
+    ) -> Option<ModelMessage> {
         let mut note = String::new();
         if let Some(suite) = self.pending_suite() {
             note.push_str(&format!(
@@ -337,7 +396,31 @@ impl ReplyEvidence {
                 serde_json::json!(suite.call_id),
             ));
         }
-        let file_paths = self.pending_file_paths();
+        let file_paths = self
+            .pending_file_paths()
+            .into_iter()
+            .filter(|path| {
+                let Some(fact) = execution
+                    .fact_for(path)
+                    .filter(|fact| fact.freshness == ResourceFreshness::Fresh)
+                else {
+                    return true;
+                };
+                let fresh = exposed
+                    .iter()
+                    .filter(|window| {
+                        window.complete
+                            && window.path == *path
+                            && window.revision.as_deref() == Some(fact.digest.as_str())
+                    })
+                    .cloned()
+                    .collect::<Vec<_>>();
+                fresh.is_empty()
+                    || self.pending_files.get(*path).is_some_and(|pending| {
+                        pending.iter().any(|old| !replacement_covers(&fresh, old))
+                    })
+            })
+            .collect::<Vec<_>>();
         if !file_paths.is_empty() {
             if !note.is_empty() {
                 note.push('\n');
@@ -404,6 +487,30 @@ impl ReplyEvidence {
         }
         message
     }
+}
+
+fn opts_out_of_source_refresh(text: &str) -> bool {
+    let lowered = text.to_ascii_lowercase();
+    [
+        "don't read",
+        "do not read",
+        "without reading",
+        "without rereading",
+        "no tool",
+        "don't use tools",
+        "do not use tools",
+        "不要读",
+        "别读",
+        "无需读取",
+        "不读取",
+        "不重新读取",
+        "不要用工具",
+        "不用工具",
+        "不使用工具",
+        "不要补读",
+    ]
+    .iter()
+    .any(|cue| lowered.contains(cue))
 }
 
 /// Attach a freshness requirement to a named file's own clause. Resolve
@@ -1190,6 +1297,94 @@ impl RuntimeActor {
             resolved: false,
         });
         newly_invalidated
+    }
+
+    /// Offer one Core-admitted read only after an ordinary answer hit the
+    /// existing evidence gate. The call is part of the next real tool batch,
+    /// with explicit Runtime provenance in the protocol, not a model decision.
+    pub(in crate::actor) fn queue_reply_source_refresh(&mut self) {
+        if !self.services.reply_source_refresh
+            || self.state.recovery_required
+            || self
+                .state
+                .task_id
+                .and_then(|id| self.state.tasks.get(id))
+                .is_some_and(|task| {
+                    task.anchor
+                        .constraints
+                        .iter()
+                        .any(|text| opts_out_of_source_refresh(text))
+                })
+        {
+            return;
+        }
+        let Some(turn) = self.state.turn.as_mut() else {
+            return;
+        };
+        let evidence = &mut turn.reply_evidence;
+        let Some(window) = &evidence.refreshable_file else {
+            return;
+        };
+        if evidence.source_refresh_call.is_some()
+            || !evidence.pending_searches.is_empty()
+            || !evidence.pending_receipts.is_empty()
+            || evidence.pending_suite().is_some()
+            || !turn.pending_tools.is_empty()
+            || turn
+                .tool_surface
+                .as_ref()
+                .is_none_or(|surface| !surface.specs.iter().any(|tool| tool.name == "fs.read"))
+        {
+            return;
+        }
+        let directive = turn.turn_frame.user_message.as_str();
+        // An explicit current file request is a boundary for automatic
+        // inspection, not permission to read: Core still authorizes the call.
+        // A prior attempted read in this turn includes a denial or failure.
+        if opts_out_of_source_refresh(directive)
+            || !agent_contracts::path_exactly_in_directive(directive, &window.path)
+            || !current_file_mentions(
+                directive,
+                evidence.observed.files.keys().map(String::as_str),
+            )
+            .contains(window.path.as_str())
+            || qualified_file_mentions(
+                directive,
+                evidence.observed.files.keys().map(String::as_str),
+                historical_qualifier,
+            )
+            .contains(window.path.as_str())
+            || turn.turn_frame.steps.iter().any(|step| match step {
+                TurnFrameStep::AssistantToolCalls { calls, .. } => calls.iter().any(|call| {
+                    call.name == "fs.read"
+                        && call.arguments["path"].as_str().is_some_and(|path| {
+                            agent_contracts::normalize_resource_path(path) == window.path
+                        })
+                }),
+                _ => false,
+            })
+        {
+            return;
+        }
+        let mut arguments = serde_json::json!({"path": window.path});
+        if !window.covers_file
+            && let Some((start, end)) = window.start_line.zip(window.end_line)
+        {
+            arguments["start_line"] = serde_json::json!(start);
+            arguments["end_line"] = serde_json::json!(end);
+        }
+        let call = ToolCall {
+            id: format!("runtime-refresh-{}", OperationId::new()),
+            name: "fs.read".into(),
+            arguments,
+        };
+        evidence.source_refresh_call = Some((call.id.clone(), window.path.clone()));
+        turn.turn_frame.push_model_response(
+            "Runtime requested one current source observation for the pending answer.".into(),
+            vec![call.clone()],
+            None,
+        );
+        turn.pending_tools.push_back(call);
     }
 
     pub(in crate::actor) fn unconfirmed_reply_message(&self) -> Option<String> {

@@ -332,6 +332,9 @@ pub(super) fn install_from_environment(
     if let Some(path) = env.var_os(tool_runtime::SEMANTIC_INDEX_ENV) {
         dispatcher = dispatcher.with_semantic_index(path.into())?;
     }
+    if env.var("FOCUS_AGENT_FILE_REVIEW").as_deref() == Ok("1") {
+        dispatcher = dispatcher.with_file_review();
+    }
     let services = Services::from_lookup(|key| env.var(key).ok(), Duration::from_secs(75))?;
     Ok(match services {
         Some(services) => dispatcher.with_native_provider(Arc::new(services)),
