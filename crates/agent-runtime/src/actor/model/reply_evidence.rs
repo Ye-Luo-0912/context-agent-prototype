@@ -515,7 +515,16 @@ impl RuntimeActor {
             .map(|fact| (fact.path.clone(), fact.digest.clone()))
             .collect::<BTreeMap<_, _>>();
 
-        let indirect_unconfirmed = asks_for_unnamed_current_source(directive, &current_files) && {
+        // Generic requests about the workspace do not create a file
+        // dependency before any file body has been observed.
+        let has_file_observation = turn
+            .execution
+            .checked_files
+            .iter()
+            .any(|fact| fact.kind == ResourceFactKind::FileBody);
+        let indirect_needed =
+            has_file_observation && asks_for_unnamed_current_source(directive, &current_files);
+        let indirect_unconfirmed = indirect_needed && {
             let reads: BTreeSet<_> = turn
                 .turn_frame
                 .steps
