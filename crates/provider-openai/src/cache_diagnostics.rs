@@ -31,11 +31,34 @@ pub(crate) fn input_kinds(
     else {
         return Vec::new();
     };
-    let turn_end = request
-        .turn_message_range
-        .as_ref()
-        .filter(|_| payload.get("messages").is_some() && items.len() == request.messages.len())
-        .map(|range| range.end);
+    let turn_end = request.turn_message_range.as_ref().and_then(|range| {
+        if payload.get("messages").is_some() && items.len() == request.messages.len() {
+            Some(range.end)
+        } else if payload.get("input").is_some() && range.end <= request.messages.len() {
+            // In Responses API, earlier assistant tool/reasoning turns can
+            // expand into multiple wire items, whereas the dynamic suffix
+            // after `turn_message_range.end` (context, current state, focus)
+            // consists of plain non-tool, non-replay messages rendered 1-to-1
+            // at the tail of `input` (skipping empty content messages).
+            let suffix = &request.messages[range.end..];
+            let plain_suffix = suffix.iter().all(|message| {
+                message.tool_calls.is_empty()
+                    && message.tool_call_id.is_none()
+                    && message.response_state.is_none()
+            });
+            if plain_suffix {
+                let suffix_items = suffix
+                    .iter()
+                    .filter(|message| !message.content.is_empty())
+                    .count();
+                items.len().checked_sub(suffix_items)
+            } else {
+                None
+            }
+        } else {
+            None
+        }
+    });
     items
         .iter()
         .take(CACHE_DIAGNOSTIC_MAX_ITEMS)

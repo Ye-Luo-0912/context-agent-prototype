@@ -3243,10 +3243,15 @@ impl RuntimeActor {
                     .map(|task| task.cache_session.clone())
             })
             .flatten();
-        let cache_diagnostics =
+        // EvidenceReview sends an isolated single-shot reviewer prompt on its
+        // own lane; keep Main's cache diagnostics focused on the Main lane so
+        // reviewer calls never overwrite Main's last wire fingerprint or cause
+        // false prefix-drift counts.
+        let cache_diagnostics = review_output_cap.is_none().then(|| {
             self.state
                 .cache_diagnostics
-                .begin_operation(operation_id, task_id, generation);
+                .begin_operation(operation_id, task_id, generation)
+        });
         let parent_deadline = self.active_execution_deadline();
         let review_deadline = review_output_cap
             .map(|_| tokio::time::Instant::now() + Duration::from_secs(45))
@@ -3263,7 +3268,7 @@ impl RuntimeActor {
                 generation,
             ));
             request.attempt_observer = Some(attempts.clone());
-            request.cache_diagnostics = Some(cache_diagnostics);
+            request.cache_diagnostics = cache_diagnostics;
             request.cache_session = cache_session;
             if request.cache_session.is_some() {
                 request.metadata["cache_lane"] = serde_json::json!(lane);
