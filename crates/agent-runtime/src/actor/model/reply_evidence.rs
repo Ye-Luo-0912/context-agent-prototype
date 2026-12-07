@@ -413,7 +413,16 @@ impl RuntimeActor {
         // observed. Keep its existing suite/structured closeout checks;
         // an ordinary historical report is still meaningful after an edit.
         let report_run = self.report_only_directive().and_then(|directive| {
-            requested_report_recipe(directive, self.services.verification_recipe_probes()?)
+            let probes = self.services.verification_recipe_probes()?;
+            requested_report_recipe(directive, probes).or_else(|| {
+                let request = directive
+                    .trim()
+                    .trim_end_matches(['.', '。', '!', '！', '?', '？']);
+                // A possessive points to the observed invocation. It does
+                // not opt that ordinary request into the fast suite surface.
+                let action = request.strip_suffix(" and report its results")?;
+                requested_report_recipe(&format!("{action} and report the results"), probes)
+            })
         });
         turn.execution
             .verifications
