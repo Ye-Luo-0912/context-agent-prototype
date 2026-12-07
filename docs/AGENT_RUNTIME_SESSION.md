@@ -105,6 +105,17 @@ agent-host --workdir D:/work/project --sessions-root D:/agent-state --session ip
 
 请求用量未知时，操作者可以用 `--resume-with-unknown-usage=<Task ID>` 重开原命名会话，再提交同一 Task 的 `continue`。这一入口适用于受决策数和截止时间约束、且未启用宿主累计用量账本的会话。最新派发的身份、已用计数和检查点必须与持久记录一致。最新派发已有用量结算时，可以保留较早的未知用量继续执行。最新派发本身用量仍未知时，同一运行的检查点必须覆盖其可重试的传输失败终态，日志还必须证实每次发送均已结束、未接纳模型输出。突然退出留下的在途请求继续触发恢复围栏。
 
+已结算的命名任务需要换模型时，先关闭会话。准备使用新模型的操作员配置，然后以同一个会话名和 Task ID 重开。
+
+~~~powershell
+agent-session '--settings=operator-new-model.json' '--session=work' '--resume-with-model-change=<Task ID>' --continue
+~~~
+
+CLI 和 Host 的会话打开接口都接受这项明确授权。可用 `--session=work --review --jsonl` 查询 Task ID。换模型沿用同一工作区、Core 账本、决策限额、已用决策和原截止时间。原配置和新配置都需要有明确的决策与时间预算记录。带宿主累计用量账本、仍有未知用量或与检查点不匹配的会话继续进入原恢复保护。旧版留下、缺少累计用量标记的记录可用原配置正常结算一次新决策，再授权换模型。授权事件只记录模型配置摘要和预算位置。
+
+从中断点接手时，模型会根据原有任务事实收到可用正文、已变化的路径、可按需取回的回执和未解决的失败。已接受且密封的读取从检查点恢复时会重新核对版本。失败回执仍描述当时的运行结果。待审批的操作继续走 Core 的边界。
+
+
 Runtime 写入 `autonomous_usage_gap_resume_authorized`，记录依据对应的派发，保留未知用量及已用额度。后续决策使用原指令、原截止时间和正常权限及恢复检查。
 
 `timeout_secs` 从创建任务开始计时，并约束在途模型、工具和 Context 工作。到期发出 `turn_cancelled`，其 `reason` 为 `deadline`。清理使用独立等待时间，`status.pending_tool_cleanup_operation_id` 在有工具待确认清理时提供原操作身份。JSONL 的 `status`、`cancel`、`approvals` 和 `approval_respond` 可以在普通命令等待期间先回包。客户端按请求 `id` 关联回执。

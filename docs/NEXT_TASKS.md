@@ -1,5 +1,7 @@
 # 可执行任务队列
 
+**2026-12-08 首两阶段候选已进入接收检查。** 审查答复版本约束、中断快照与一项 Task 的显式换模型。合入时沿用现有 Windows 和 Ubuntu CI 门禁。[候选证据和复跑方法](reviews/CONTEXT_EVIDENCE_CONTINUATION_20261208.md)
+
 **2026-12-07 真实子复核准入进入供应商验收阶段。** 按当前候选的[双平台回归](reviews/CONTEXT_REVIEW_ADMISSION_LONG_IDS_20261207.md)核对合入与 CI。在原 24,200 样本见到实际子转发、父请求收取和最终范围后，才可记录真实交接收益。
 
 **2026-12-07 当前候选进入回归与验收。** 按[实现与验收](reviews/CONTEXT_EVIDENCE_RECOVERY_20261207.md)核对实际 CI、真实交接、供应商缓存和账单。
