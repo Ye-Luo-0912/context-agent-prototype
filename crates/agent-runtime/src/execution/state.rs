@@ -207,17 +207,17 @@ pub(crate) const MAX_HISTORICAL_REVIEW_CHARS: usize = 1536;
 /// Earlier reviewer advice only. This does not affect verification, scope
 /// validity, authorization, or completion during restore or later turns.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub(crate) struct HistoricalEvidenceReview {
-    pub turn_id: agent_contracts::TurnId,
-    pub directive_revision: u64,
-    pub recipe_id: String,
-    pub call_id: String,
-    pub receipt: String,
-    pub scope: agent_contracts::VerificationSourceScope,
-    pub source_digest: ContentDigest,
-    pub observation_window_ms: Option<(u64, u64)>,
-    pub excerpt: String,
-    pub partial: bool,
+pub struct HistoricalEvidenceReview {
+    pub(crate) turn_id: agent_contracts::TurnId,
+    pub(crate) directive_revision: u64,
+    pub(crate) recipe_id: String,
+    pub(crate) call_id: String,
+    pub(crate) receipt: String,
+    pub(crate) scope: agent_contracts::VerificationSourceScope,
+    pub(crate) source_digest: ContentDigest,
+    pub(crate) observation_window_ms: Option<(u64, u64)>,
+    pub(crate) excerpt: String,
+    pub(crate) partial: bool,
 }
 
 /// Bounded operational cache bound to `task_id + anchor_revision +
@@ -269,7 +269,8 @@ pub struct ExecutionState {
     pub verifications: Vec<VerificationFact>,
     /// Task-local, bounded historical review notes. Never consulted by gates.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub(crate) historical_evidence_reviews: Vec<HistoricalEvidenceReview>,
+    #[doc(hidden)]
+    pub historical_evidence_reviews: Vec<HistoricalEvidenceReview>,
     /// Bounded diagnostic history for ordinary verification and cold review.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comparisons: Option<Box<agent_contracts::ComparisonHistory>>,
