@@ -1,0 +1,1437 @@
+{
+  "baseline": "f42cf44d",
+  "windows_binary_sha256": {
+    "review": "204f900ddf8315948bd4fcec6f7ea4f55a367fb2024aff4d68fa29e091ed7ae3",
+    "rolling": "caf0cc981dd7e9d97dd72258d1e80f5f0eb9feb478785da2fdc74d01542d5986"
+  },
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "review": [
+    {
+      "case": "negative-only",
+      "input_cap": 24200,
+      "reviewer": false,
+      "qualified": true,
+      "quality": {
+        "fields": true,
+        "native_scope_observed": true,
+        "current_answer": true
+      },
+      "child_forwards": 0,
+      "parent_advisory_requests": [],
+      "final_parent_advisory": false,
+      "child_focus": [],
+      "accounting": {
+        "forwards": 3,
+        "settled": 3,
+        "input": 9736,
+        "output": 146,
+        "cache_read": 4480,
+        "billing": {
+          "allowance": {
+            "known": 3,
+            "sum": "0.00053367"
+          },
+          "cash": {
+            "known": 3,
+            "sum": "0"
+          }
+        },
+        "routes": [
+          "go"
+        ]
+      }
+    },
+    {
+      "case": "negative-only",
+      "input_cap": 24200,
+      "reviewer": true,
+      "qualified": true,
+      "quality": {
+        "fields": true,
+        "native_scope_observed": true,
+        "current_answer": true
+      },
+      "child_forwards": 1,
+      "parent_advisory_requests": [
+        2,
+        3
+      ],
+      "final_parent_advisory": true,
+      "child_focus": [
+        "Read rationale.txt and run python.unittest Does this execution establish the behavior for input 0?"
+      ],
+      "accounting": {
+        "forwards": 4,
+        "settled": 4,
+        "input": 9583,
+        "output": 309,
+        "cache_read": 2560,
+        "billing": {
+          "allowance": {
+            "known": 4,
+            "sum": "0.00074792"
+          },
+          "cash": {
+            "known": 4,
+            "sum": "0"
+          }
+        },
+        "routes": [
+          "go"
+        ]
+      }
+    },
+    {
+      "case": "negative-only",
+      "input_cap": 70000,
+      "reviewer": true,
+      "qualified": true,
+      "quality": {
+        "fields": true,
+        "native_scope_observed": true,
+        "current_answer": true
+      },
+      "child_forwards": 1,
+      "parent_advisory_requests": [
+        2
+      ],
+      "final_parent_advisory": true,
+      "child_focus": [
+        "Read rationale.txt and run python.unittest Does this execution establish the behavior for input 0?"
+      ],
+      "accounting": {
+        "forwards": 3,
+        "settled": 3,
+        "input": 6830,
+        "output": 427,
+        "cache_read": 2048,
+        "billing": {
+          "allowance": {
+            "known": 3,
+            "sum": "0.00058779"
+          },
+          "cash": {
+            "known": 3,
+            "sum": "0"
+          }
+        },
+        "routes": [
+          "go"
+        ]
+      }
+    },
+    {
+      "case": "negative-only",
+      "input_cap": 70000,
+      "reviewer": false,
+      "qualified": true,
+      "quality": {
+        "fields": true,
+        "native_scope_observed": true,
+        "current_answer": true
+      },
+      "child_forwards": 0,
+      "parent_advisory_requests": [],
+      "final_parent_advisory": false,
+      "child_focus": [],
+      "accounting": {
+        "forwards": 2,
+        "settled": 2,
+        "input": 6052,
+        "output": 264,
+        "cache_read": 2048,
+        "billing": {
+          "allowance": {
+            "known": 2,
+            "sum": "0.00045909"
+          },
+          "cash": {
+            "known": 2,
+            "sum": "0"
+          }
+        },
+        "routes": [
+          "go"
+        ]
+      }
+    },
+    {
+      "case": "zero-covered",
+      "input_cap": 70000,
+      "reviewer": false,
+      "qualified": true,
+      "quality": {
+        "fields": true,
+        "native_scope_observed": true,
+        "current_answer": true
+      },
+      "child_forwards": 0,
+      "parent_advisory_requests": [],
+      "final_parent_advisory": false,
+      "child_focus": [],
+      "accounting": {
+        "forwards": 3,
+        "settled": 3,
+        "input": 9686,
+        "output": 146,
+        "cache_read": 4480,
+        "billing": {
+          "allowance": {
+            "known": 3,
+            "sum": "0.00052917"
+          },
+          "cash": {
+            "known": 3,
+            "sum": "0"
+          }
+        },
+        "routes": [
+          "go"
+        ]
+      }
+    },
+    {
+      "case": "zero-covered",
+      "input_cap": 70000,
+      "reviewer": true,
+      "qualified": true,
+      "quality": {
+        "fields": true,
+        "native_scope_observed": true,
+        "current_answer": true
+      },
+      "child_forwards": 1,
+      "parent_advisory_requests": [
+        2
+      ],
+      "final_parent_advisory": true,
+      "child_focus": [
+        "Read rationale.txt and run python.unittest Does this execution establish the behavior for input 0?"
+      ],
+      "accounting": {
+        "forwards": 3,
+        "settled": 3,
+        "input": 6826,
+        "output": 465,
+        "cache_read": 2048,
+        "billing": {
+          "allowance": {
+            "known": 3,
+            "sum": "0.00060111"
+          },
+          "cash": {
+            "known": 3,
+            "sum": "0"
+          }
+        },
+        "routes": [
+          "go"
+        ]
+      }
+    },
+    {
+      "case": "skip-is-not-execution",
+      "input_cap": 70000,
+      "reviewer": true,
+      "qualified": true,
+      "quality": {
+        "fields": true,
+        "native_scope_observed": true,
+        "current_answer": true
+      },
+      "child_forwards": 1,
+      "parent_advisory_requests": [
+        2,
+        3
+      ],
+      "final_parent_advisory": true,
+      "child_focus": [
+        "Read rationale.txt and run python.unittest Does this execution establish the behavior for input 13791?"
+      ],
+      "accounting": {
+        "forwards": 4,
+        "settled": 4,
+        "input": 11703,
+        "output": 299,
+        "cache_read": 4480,
+        "billing": {
+          "allowance": {
+            "known": 4,
+            "sum": "0.00076578"
+          },
+          "cash": {
+            "known": 4,
+            "sum": "0"
+          }
+        },
+        "routes": [
+          "go"
+        ]
+      }
+    },
+    {
+      "case": "skip-is-not-execution",
+      "input_cap": 70000,
+      "reviewer": false,
+      "qualified": true,
+      "quality": {
+        "fields": true,
+        "native_scope_observed": true,
+        "current_answer": true
+      },
+      "child_forwards": 0,
+      "parent_advisory_requests": [],
+      "final_parent_advisory": false,
+      "child_focus": [],
+      "accounting": {
+        "forwards": 3,
+        "settled": 3,
+        "input": 10515,
+        "output": 146,
+        "cache_read": 4480,
+        "billing": {
+          "allowance": {
+            "known": 3,
+            "sum": "0.00060378"
+          },
+          "cash": {
+            "known": 3,
+            "sum": "0"
+          }
+        },
+        "routes": [
+          "go"
+        ]
+      }
+    }
+  ],
+  "rolling": {
+    "baseline": [
+      {
+        "stage": "before_roll",
+        "bytes": 3077,
+        "prefix_bytes": 0,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 2472,
+        "output_tokens": 64,
+        "cached_input_tokens": 0,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00024552",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "9cb341e495e9eb453cb2a736c9e931f43697d55e94c9cdf85693911f0fbba946",
+        "response_id_sha256": "ef61d86381364a5d496ce8985b62d4ccd86e0bb5b8fb1e52e75c14764cba6d76"
+      },
+      {
+        "stage": "before_roll",
+        "bytes": 4256,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 2894,
+        "output_tokens": 42,
+        "cached_input_tokens": 2048,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00009495",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "68355716b234a74720aa50a22e9376e83857d227a410b9e96fe976091de22c43",
+        "response_id_sha256": "095d593686ef0c68cd46ccc9f07ff0ca5dd5113b720e7982877c8e5ae2dc84c7"
+      },
+      {
+        "stage": "before_roll",
+        "bytes": 5304,
+        "prefix_bytes": 1835,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 3298,
+        "output_tokens": 64,
+        "cached_input_tokens": 2176,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00012794",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "d7e1ddc25caec7a3c7ba160c67ca8a28a01b66faf3ca3f48b7169503171eb728",
+        "response_id_sha256": "25a6f5609df5a81ddb2cbeef88a6c1d18044a4eb50b5a65fe6cc571988ad43b7"
+      },
+      {
+        "stage": "before_roll",
+        "bytes": 11790,
+        "prefix_bytes": 2319,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 6584,
+        "output_tokens": 38,
+        "cached_input_tokens": 2304,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00040303",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "e521ced035913c2d4ca6dfbe551793a7451968c8aae03dbb5126ecd3ff73ff9b",
+        "response_id_sha256": "0e739fc605b35b9aeceb56b6a81c0f9c29ee6d11bf2a20b7b73cb1f3e6cc51fc"
+      },
+      {
+        "stage": "before_roll",
+        "bytes": 18194,
+        "prefix_bytes": 8243,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 9802,
+        "output_tokens": 43,
+        "cached_input_tokens": 5376,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.0004235",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "5549101b4fe450a947d549829189b89009742d3816718ccd2f67b5679de89c3a",
+        "response_id_sha256": "167bfdbdc24518ebc5ffc51fb3a2275597468960edde40e35b58c9e6604066a3"
+      },
+      {
+        "stage": "before_roll",
+        "bytes": 24401,
+        "prefix_bytes": 14167,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 12784,
+        "output_tokens": 43,
+        "cached_input_tokens": 8320,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00043222",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "8c73a631698b0c476bcfed05796b880cf989b6fd62542e1208c1d1bdebfab866",
+        "response_id_sha256": "c3c5265e45b480405f9d2490d4f2b0137af781189ac3aaae8bda6285f394483e"
+      },
+      {
+        "stage": "before_roll",
+        "bytes": 30649,
+        "prefix_bytes": 20091,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 15913,
+        "output_tokens": 64,
+        "cached_input_tokens": 11392,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00045044",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "fbf0b39d8500d4c2da2b9932022d3bdfb81d17f8f14251ec84637d353edf0eaf",
+        "response_id_sha256": "4f926148cb0728c63c84cd768bbf6148b4812c2ef7b0e142a5b5a4f34db9222c"
+      },
+      {
+        "stage": "before_roll",
+        "bytes": 36960,
+        "prefix_bytes": 26015,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 18988,
+        "output_tokens": 64,
+        "cached_input_tokens": 14336,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00046752",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "fea4eec7dd2033c732049950d0658160b98d26ae228889ccf96f66dae4f8fba5",
+        "response_id_sha256": "b10367dbf609e7a683733ca8b2f8a49376976b6cda32c6473e01061ce2334463"
+      },
+      {
+        "stage": "before_roll",
+        "bytes": 43213,
+        "prefix_bytes": 31939,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 22116,
+        "output_tokens": 64,
+        "cached_input_tokens": 17408,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00047809",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "41af2e1935e9e581e2fa48f992218cbcdec2be5b4fe80c1feb605fb87eb797d9",
+        "response_id_sha256": "a08eb7d618b5164f4aa2885a411db346862e53d79519bfd42c4b1d0bad4c16c6"
+      },
+      {
+        "stage": "before_roll",
+        "bytes": 49459,
+        "prefix_bytes": 37863,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 25303,
+        "output_tokens": 64,
+        "cached_input_tokens": 20352,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00050526",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "b6c8301664a6dcea6895852f5671d5282420951206bad3755cba549919eae52d",
+        "response_id_sha256": "bc1c25f81db67f37e782c9b768ee9b6adeb31be5e353eff76919f7aea07dd7c4"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 54186,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 27995,
+        "output_tokens": 64,
+        "cached_input_tokens": 0,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00254259",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "f5e724f204f169c05ac566ef374e9d7862d2297cf8770de7908d909bac48e1bf",
+        "response_id_sha256": "5a8279e22a070d5783e910fd494bb510f5b6275e3d1789bb1da285372ec18550"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55825,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 29400,
+        "output_tokens": 64,
+        "cached_input_tokens": 0,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00266904",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "a4cf552997ee569d9a69febf4c8acaefbaf9320a0b6435da813caf4f9daaf0c5",
+        "response_id_sha256": "dab3affb2868ba69d661ee0e1d10a77b6f89067a4a943ab251f1d3584555f4ed"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55252,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 29153,
+        "output_tokens": 43,
+        "cached_input_tokens": 2048,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00245862",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "d09347a8a342f0dfa62ce4d706b7074777c0202a80c7835413cd21d6e6fe7f85",
+        "response_id_sha256": "f5a6efbf4d678d544cbf34590c8fa77985a2cd29feddf7e1f28e0c931fd0db7b"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55261,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 29137,
+        "output_tokens": 64,
+        "cached_input_tokens": 0,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00264537",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "ce68c64d1374fcf897b7582f9fc8614acca9e9d4b027c2529f023a0843dab245",
+        "response_id_sha256": "5a7168ada2048456d508a29d528bac390c2596d7ccfb3f2792bd1c92e279ec78"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55263,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 29157,
+        "output_tokens": 64,
+        "cached_input_tokens": 2048,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00246654",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "a0743e50f3f80e9c905a5cc1972b704efd5c7e416347b209d1b1338df7e49032",
+        "response_id_sha256": "ff2d8e60c12ce1d68d5fec55fdf88218c56f9e1f6022465f39c9f4d2f30e46ea"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55265,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 29150,
+        "output_tokens": 43,
+        "cached_input_tokens": 0,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00263898",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "b546947b7fc7e78ae72a56f5fd8799acf908c80bda7e8b573de1ac1fe6681751",
+        "response_id_sha256": "bd9f814197454cbd6ce58dc63721a6ee2bc68049dc152613031d96a5d88fe11a"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55268,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 29165,
+        "output_tokens": 43,
+        "cached_input_tokens": 0,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00264033",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "d766ea9d815500a5110c2ea56590cbea977f8070db34d29b473458eaffbafd8c",
+        "response_id_sha256": "b9913be2c3a21da73935850528f49d74a91bdb25487f519a992fbc50c0038430"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55268,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 29203,
+        "output_tokens": 43,
+        "cached_input_tokens": 0,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00264375",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "50a3b78c3caf34fa28cd9c0a3ebbb24740406fa5dbde3f344b7214f257c9ced3",
+        "response_id_sha256": "c5e507db94543fdc89c940262f3d358f76d6660d3e2a1e00071111f4f0b27146"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55268,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 29166,
+        "output_tokens": 43,
+        "cached_input_tokens": 0,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00264042",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "561558c4b7bdc930968e47520bca11b6b4c7099589ee47dd09c1faff795a0926",
+        "response_id_sha256": "8748fde7c5a8265db25b439c817f8dec5d7a36a3d1c5c88a5da4b0eae2587aba"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55268,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 29202,
+        "output_tokens": 64,
+        "cached_input_tokens": 2048,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00247059",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "ab49549495a8afc5604f846e0263c82c5e4e311a98332433b52e7c7b8e91ab6f",
+        "response_id_sha256": "5732970ae2142d5d340eea1ba5d751d8d8d5d33cbd7ce0c3347f6dbd9cdc6e5f"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55268,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 0,
+        "transport_error": "HTTPError"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55268,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 0
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55267,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 0
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55267,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 0
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55248,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 0
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 54481,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 0
+      },
+      {
+        "stage": "cold_resume",
+        "bytes": 9050,
+        "prefix_bytes": 1148,
+        "descriptor_windows": 0
+      }
+    ],
+    "candidate": [
+      {
+        "stage": "before_roll",
+        "bytes": 3077,
+        "prefix_bytes": 0,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 2472,
+        "output_tokens": 64,
+        "cached_input_tokens": 0,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00024552",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "d5808697d860f0b8bbd709f2a6049765c7ad8cf293573c1b8f15a1054832103a",
+        "response_id_sha256": "6b006bf20db0430d8deb060217ac42d3770e008b41a2f1b09923d09af5d2ca44"
+      },
+      {
+        "stage": "before_roll",
+        "bytes": 4256,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 2896,
+        "output_tokens": 42,
+        "cached_input_tokens": 2048,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00009513",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "df12c3c4347f24ca2889b4f89e63933e52f3876432d49f37c32f667974dc0eb6",
+        "response_id_sha256": "2e0286811be17751e162725d988f3b3da5d86be5ccf5a3ca57c9bc612775226c"
+      },
+      {
+        "stage": "before_roll",
+        "bytes": 5304,
+        "prefix_bytes": 1835,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 3278,
+        "output_tokens": 59,
+        "cached_input_tokens": 2176,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00012434",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "861575d9d6e312d24604059d188cc7082e141160ec853895fe78cc131c4d9a05",
+        "response_id_sha256": "804bf38d7388d3e84fdb6653d11707c7d328941da0bff27082ac26c04718bdc0"
+      },
+      {
+        "stage": "before_roll",
+        "bytes": 11790,
+        "prefix_bytes": 2319,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 6570,
+        "output_tokens": 64,
+        "cached_input_tokens": 2304,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00041113",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "af80569b513a0adca59009e479aab3b101c8a86517b147572be7dcc324260a2b",
+        "response_id_sha256": "dce39fbeb19110c49f859f4050419e316986b3f76f7e7d1004cea51601c1528d"
+      },
+      {
+        "stage": "before_roll",
+        "bytes": 18194,
+        "prefix_bytes": 8243,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 9786,
+        "output_tokens": 43,
+        "cached_input_tokens": 5376,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00042206",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "63a9bcef14ddbe850d108774a3fe6e1467e54a5d24da6609ec19e43b07a16799",
+        "response_id_sha256": "eb541aedbe898ec7223511b870099f9cd3dfd640bb58ddc8dc83c4d34e2209f9"
+      },
+      {
+        "stage": "before_roll",
+        "bytes": 24401,
+        "prefix_bytes": 14167,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 12764,
+        "output_tokens": 64,
+        "cached_input_tokens": 8320,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00043798",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "8bf11761cd211f34e21ce8e133ea536440b0d5304c9323c93ea0983235ab0b6e",
+        "response_id_sha256": "08fc9f4845f5c206e38a05512d672ca8828a802ae0920cf307b91f5ace976e11"
+      },
+      {
+        "stage": "before_roll",
+        "bytes": 30649,
+        "prefix_bytes": 20091,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 15897,
+        "output_tokens": 43,
+        "cached_input_tokens": 11392,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00044144",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "28faad9b48ab2abe0c1741e28d92bb18a0e6499380b53438649e271bb33f2c53",
+        "response_id_sha256": "e9126cdc9999c64c011c97bfe62c875befd6405fea1436ccbbe7554fa77731cc"
+      },
+      {
+        "stage": "before_roll",
+        "bytes": 36960,
+        "prefix_bytes": 26015,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 18968,
+        "output_tokens": 43,
+        "cached_input_tokens": 14336,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00045816",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "6834ecd01f3123a3885aa75e0b8844468878df09e9a774489f8059bc93f699a7",
+        "response_id_sha256": "279d3cc51172ca312634809e57fa2c6f44d5b7378f38e655362412ac448baffa"
+      },
+      {
+        "stage": "before_roll",
+        "bytes": 43213,
+        "prefix_bytes": 31939,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 22094,
+        "output_tokens": 64,
+        "cached_input_tokens": 17408,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00047611",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "7ca30d21014e3a769449fb4cb1ba80cd7476aa966e26d6b994193f2e387841a3",
+        "response_id_sha256": "d48eb50e2de990ae07668483a920ec4f33803896b905f330d5cbfd9d6ccd34fc"
+      },
+      {
+        "stage": "before_roll",
+        "bytes": 49459,
+        "prefix_bytes": 37863,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 25271,
+        "output_tokens": 64,
+        "cached_input_tokens": 20352,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00050238",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "e096ad159fec622e14af68b25289035153c020eb602d6743b15628c496aa1d1e",
+        "response_id_sha256": "18f78b429776490c542ac4389a85182100f37162ca7e27249798438b2c9bd6b2"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 54186,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 27967,
+        "output_tokens": 64,
+        "cached_input_tokens": 0,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00254007",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "3c98fa18e7cb3d5d9dff791e7a64e7d0a3573377763678e9b2f52875f8b0a989",
+        "response_id_sha256": "52e6d02b5da4364e0a7fccbe1c3019bc7b84b6dcc062342c4678e478ec35469d"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 36333,
+        "prefix_bytes": 1519,
+        "descriptor_windows": 4,
+        "state": "completed",
+        "input_tokens": 18012,
+        "output_tokens": 64,
+        "cached_input_tokens": 2048,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00146349",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "8758b7683948edad89da3fb6644efcf41e3849fc31173fb502367b5ba288df8c",
+        "response_id_sha256": "26a57b971e0f3bda5f3c77753433e5b152ba924cc53d9df48a0d567f15b38d0b"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 40845,
+        "prefix_bytes": 4019,
+        "descriptor_windows": 5,
+        "state": "completed",
+        "input_tokens": 20505,
+        "output_tokens": 64,
+        "cached_input_tokens": 2944,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00160883",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "d3f64edf068a07f4215d12e1527c8f411b3828247c7db26854de3d17b116b167",
+        "response_id_sha256": "2d3e110fdc3fed3ff49e9dfe7be57fde14c9e7aa4619cd458279e6a20f250259"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 46339,
+        "prefix_bytes": 1519,
+        "descriptor_windows": 5,
+        "state": "completed",
+        "input_tokens": 23327,
+        "output_tokens": 64,
+        "cached_input_tokens": 5120,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00167089",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "957f602115c91f18267327e7d25828f6dde3c4c270582c8a88de2430b7fec69b",
+        "response_id_sha256": "47167cf921abfad6f55e075873637fc9f42a97038297eb80d91a9a3a98c8a891"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 50214,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 3,
+        "state": "completed",
+        "input_tokens": 25713,
+        "output_tokens": 64,
+        "cached_input_tokens": 2048,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00215658",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "6c5f1f3a897a6020f0f1419c57e35e1612bf22047e8348fa2416f40aebb21442",
+        "response_id_sha256": "9bfe362dca55fab70f6ee45466631e9268777a6f125373559140e273e5eca6fb"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 54725,
+        "prefix_bytes": 3397,
+        "descriptor_windows": 4,
+        "state": "completed",
+        "input_tokens": 28204,
+        "output_tokens": 64,
+        "cached_input_tokens": 0,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.0025614",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "25bd501514403e127560bb44f76107826235b66301a073334f01e108d891d5f9",
+        "response_id_sha256": "3eab42d59a1a14a8c303fabc3d1aa9522a4416848ec325457a88d318a5bc9a8e"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55724,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 3,
+        "state": "completed",
+        "input_tokens": 29414,
+        "output_tokens": 64,
+        "cached_input_tokens": 0,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.0026703",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "4fc13f66e91ea8e1dc3096c4d13cd27fbb937bb5e9f7d4ae30336c4f00996eb5",
+        "response_id_sha256": "548ee242195448b53e60e97348a777c168a1176db6eddf6dc67ffb40cedf3fb0"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55724,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 3,
+        "state": "completed",
+        "input_tokens": 29441,
+        "output_tokens": 64,
+        "cached_input_tokens": 2048,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.0024921",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "1e31521535f1ab53044691f333a5d32d3f1297ece187d91514ed77458b8700e8",
+        "response_id_sha256": "7ca7deba35ee892b88c3940e219b894794bc6eeff8c1a63f18283c6dc34246d7"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55724,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 3,
+        "state": "completed",
+        "input_tokens": 29449,
+        "output_tokens": 64,
+        "cached_input_tokens": 2048,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00249282",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "dd8ba3e3173b8d27db662a8590333f28f27a0d250f0e6037f1fddf8712b6f42f",
+        "response_id_sha256": "a2ffa605a94e069a3bd19babb32bd63a78a40b9133d1b0d3cfa29179403f777e"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55724,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 3,
+        "state": "completed",
+        "input_tokens": 29525,
+        "output_tokens": 64,
+        "cached_input_tokens": 0,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00268029",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "207388c9d61eda4a44900eef17a1e25daab5bd9d6c49f5813beec0883f03dbcb",
+        "response_id_sha256": "bee362555c56ba5eb2d49b517a4198181e8fc969602349cbdd424e231b5a184f"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55724,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 3,
+        "state": "completed",
+        "input_tokens": 29554,
+        "output_tokens": 64,
+        "cached_input_tokens": 0,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.0026829",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "00a8123c29880e02345d16be799c13c412f5735d437d3463f1eeb6883be06544",
+        "response_id_sha256": "fbc2f24ddca5c7bb8bfede3f23603712309e5d57209204107a9853fc58578c81"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55724,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 3,
+        "transport_error": "HTTPError"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55723,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 3
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55723,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 3
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55704,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 3
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 52729,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 3
+      },
+      {
+        "stage": "cold_resume",
+        "bytes": 9050,
+        "prefix_bytes": 1148,
+        "descriptor_windows": 0
+      }
+    ]
+  },
+  "separate_cold_tail": {
+    "baseline": [
+      {
+        "stage": "after_roll",
+        "bytes": 55267,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 29240,
+        "output_tokens": 64,
+        "cached_input_tokens": 0,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00265464",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "b65d2fddd14a0d0738b6931e85bd77b31bd7721b8711f4327fa0565367b6ba36",
+        "response_id_sha256": "289280f1809f2917273e4e811b3618f2f4480f3aaa1e9c858870ee7410aa4b9e"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55248,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 29240,
+        "output_tokens": 43,
+        "cached_input_tokens": 2048,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00246645",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "825b1138e96aa542e7361ce01ce43e59c552941cf1f98c11d80cb08d520ef372",
+        "response_id_sha256": "7f990dfc3717aa7862b551494e2862847d174cc9cac368b7a372a4764b3b9fa1"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 54481,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 28976,
+        "output_tokens": 64,
+        "cached_input_tokens": 0,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00263088",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "86a0eaed87198444763204a511f7dd9b434a9479d7539022b4f545c4307f6e28",
+        "response_id_sha256": "e04aa5418c1934fbea074a1154f6bc704d8403565d305d276666b68dcd3c15d4"
+      },
+      {
+        "stage": "cold_resume",
+        "bytes": 9050,
+        "prefix_bytes": 1148,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 4710,
+        "output_tokens": 64,
+        "cached_input_tokens": 0,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00044694",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "6bf55d9ab16d3bea53e8eb11ed4cee0f4010cae9098f4245672cc21842d5071a",
+        "response_id_sha256": "2bb8c85a46b67109e3b20c629b688269fb049d343753a4748351e18c88d4d8cf"
+      }
+    ],
+    "candidate": [
+      {
+        "stage": "after_roll",
+        "bytes": 55723,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 3,
+        "state": "completed",
+        "input_tokens": 29508,
+        "output_tokens": 64,
+        "cached_input_tokens": 0,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00267876",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "b39433bafc216b1642f2a1f903b69aec321b43cb8813b31a93bc18019853c79d",
+        "response_id_sha256": "3201cbf0b4707a23e3fd882fa939d7b6443564de7599ac2efb63d33cc71ce4ae"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 55704,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 3,
+        "state": "completed",
+        "input_tokens": 29498,
+        "output_tokens": 64,
+        "cached_input_tokens": 0,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00267786",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "f6077f62f1c67d32d938a609e52e38831f1b4512aaca238fc5d3a353c1507420",
+        "response_id_sha256": "25012fccd72813fe20b5d7998f2102c0be4580fb504cc059a34265fd002c5c5d"
+      },
+      {
+        "stage": "after_roll",
+        "bytes": 52729,
+        "prefix_bytes": 1353,
+        "descriptor_windows": 3,
+        "state": "completed",
+        "input_tokens": 27553,
+        "output_tokens": 64,
+        "cached_input_tokens": 0,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00250281",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "ab18b15bdab131cd3ba20e85031877108efe26fc2caedb5193206f780a82599a",
+        "response_id_sha256": "6aa929435904492b42b9dd1117c82ae4f8ada60e14d6fbc1b2d4c2ce9b310232"
+      },
+      {
+        "stage": "cold_resume",
+        "bytes": 9050,
+        "prefix_bytes": 1148,
+        "descriptor_windows": 0,
+        "state": "completed",
+        "input_tokens": 4661,
+        "output_tokens": 64,
+        "cached_input_tokens": 0,
+        "billing": {
+          "route": "go",
+          "amounts": {
+            "allowance": "0.00044253",
+            "cash": "0"
+          }
+        },
+        "request_input_sha256": "92a0e834f80e91db7a7e02e050e151995b89f0eda6471aaed143ba803eb4c077",
+        "response_id_sha256": "8f101bf49de7c546b084bebd3ba333d83fe2b4c9e9659ca509cb3e129776a302"
+      }
+    ]
+  },
+  "native_recovery_holdout": {
+    "changed": false,
+    "edit_during_answer": false,
+    "warm_requests": 27,
+    "cold_requests": 1,
+    "warm_final_noise_notes": 8,
+    "cold_reads": [],
+    "delivery": "delivered",
+    "archived_background_fetched": true,
+    "failures": []
+  },
+  "local_raw_logs": "C:\\Users\\Ye_Luo\\.cache\\context-review-cache-20261208",
+  "total_go_allowance": "0.07940780",
+  "total_disclosed_cash_usd": "0",
+  "keys_revoked": [
+    true,
+    true,
+    true
+  ],
+  "gateway_csv_crosscheck": {
+    "review-live": {
+      "scoped_rows": 25,
+      "settled_requests": 25,
+      "uniquely_joined": 25,
+      "tokens_agree": 25,
+      "list_cost_agrees_with_csv_rounding": 25,
+      "ambiguous": 0
+    },
+    "cache-live": {
+      "scoped_rows": 41,
+      "settled_requests": 41,
+      "uniquely_joined": 41,
+      "tokens_agree": 41,
+      "list_cost_agrees_with_csv_rounding": 41,
+      "ambiguous": 0
+    },
+    "cache-live-cold": {
+      "scoped_rows": 8,
+      "settled_requests": 8,
+      "uniquely_joined": 8,
+      "tokens_agree": 8,
+      "list_cost_agrees_with_csv_rounding": 8,
+      "ambiguous": 0
+    }
+  },
+  "source": "90bc8ad75eecbf8ba8cae11aecb3e36414a0aac2",
+  "native_tests": {
+    "windows_pressure": [
+      2000,
+      2500,
+      3000
+    ],
+    "ubuntu_pressure": [
+      2000,
+      2500,
+      3000
+    ],
+    "pressure_main_child_main_roles": [
+      "parent",
+      "child",
+      "parent"
+    ],
+    "final_packet_keeps_required_window_and_review_scope": true,
+    "ubuntu_restored_native_groups": [
+      "reply_evidence_native",
+      "task_takeover_native",
+      "context_evidence_native",
+      "long_context_resume_native",
+      "conditional_verification_native"
+    ],
+    "explicit_marker_growth_wire_test": "passed",
+    "windows_rust_libraries": {
+      "passed": 1485,
+      "failed": 0,
+      "ignored": 6
+    },
+    "ubuntu_clippy_passed": true,
+    "ubuntu_background_archive_holdout": "passed",
+    "unix_changed_rust_files_exact_match": 22,
+    "ubuntu_native_ci": {
+      "smoke_delivery_verification": "passed",
+      "python_unittest_subprocess_native": "passed",
+      "cumulative_closeout_native": "passed",
+      "suite_observation_native": "passed",
+      "conditional_verification_native": "passed",
+      "context_evidence_native_with_pressure": "passed",
+      "reply_evidence_native": "passed",
+      "task_takeover_native": "passed",
+      "long_context_resume_native": "passed",
+      "review_cache_trial_archive_holdout": "passed"
+    },
+    "ubuntu_workspace_shard_consistency": {
+      "covered_packages": 20,
+      "excluded_packages": 0
+    },
+    "ubuntu_workspace": {
+      "os": "Ubuntu 24.04.4 LTS in WSL",
+      "command": "cargo test --workspace --locked --offline -j 7 --no-fail-fast -- --test-threads 4",
+      "targets": 165,
+      "passed": 4505,
+      "failed": 0,
+      "ignored": 32,
+      "log": "/home/ye_luo/.cache/context-review-cache-20261208/ubuntu-workspace-final.log",
+      "log_sha256": "9e83e02167fb4979097d19e294044aab0c0242fc4c0e8f6d4c846c78e81e1684"
+    }
+  }
+}
