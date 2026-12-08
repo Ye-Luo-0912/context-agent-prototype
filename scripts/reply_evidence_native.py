@@ -327,10 +327,11 @@ async def scope_controls(binary, root):
             if label == "partial" and index:
                 assert "PARTIAL scan" in text and "Current absence across the whole scope is unconfirmed" in text
                 plans[mode] = ([], "No route in the files searched. One file could not be searched.")
-            if label == "recover" and changed and "Earlier search no longer confirms" in text:
+            if label == "recover" and changed:
                 if any(m["role"] == "tool" and "PLUM-994" in m["content"] for m in request["messages"]):
                     plans[mode] = ([], "The new current route is PLUM-994.")
-                else:
+                elif "Earlier search no longer confirms" in text:
+                    assert "Exact earlier search.grep arguments:" in text and "^route=" in text
                     plans[mode] = ([None] * index + [call], "")
 
         with local_model(plans, inspect_request=observe) as (_, url):

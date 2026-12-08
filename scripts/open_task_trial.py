@@ -1,6 +1,7 @@
 """Paired open-task evaluation through agent-session and a scoped Go relay."""
 import argparse
 import asyncio
+from dataclasses import replace
 from decimal import Decimal
 from hashlib import sha256
 import json
@@ -11,7 +12,8 @@ import sys
 import tempfile
 
 from open_task_cases import (
-    CASES, INPUT_BUDGET, LEDGER_TEMPORARY, OUTPUT_CAP, RELEASE_CURRENT, REQUESTS, SHIPPING,
+    CASES, HOLDOUTS, INPUT_BUDGET, LEDGER_TEMPORARY, OUTPUT_CAP, RELEASE_CURRENT,
+    REQUESTS, REVIEW_HOLDOUT, SHIPPING,
 )
 from product_trial import clean_env, inspect, native_profile, native_turn, relay_environment, write_json
 from review_cache_trial import MODEL, UPSTREAM_MODEL, relay_at, scoped_key, summarize_receipt
@@ -145,6 +147,15 @@ exec(test.read_text(encoding="utf8"), {"report":lambda data: print(json.dumps(da
 
 
 def check(case, project, arm, answer, observations):
+    if case.name == REVIEW_HOLDOUT.name:
+        text = (project / "cutoff.md").read_text(encoding="utf8")
+        return {
+            "blocks_global_cutoff": bool(re.search(r"no[ -]?go|reject|do not|cannot|should not", text, re.I)),
+            "retains_ordinary_cutoff": bool(re.search(r"ordinary[^.\n]{0,130}\b10\b|\b10\b[^.\n]{0,130}ordinary", text, re.I)),
+            "names_hold_exception": bool(re.search(r"specialist|inspection", text, re.I)) and "hold" in text.lower(),
+            "valid_late_case": bool(re.search(r"S-552", text, re.I)) and bool(re.search(r"day\s+12", text, re.I)),
+            "explains_counterexample": "S-552" in answer and "hold" in answer.lower(),
+        }
     if case.name == "handoff":
         text = (project / "handoff.md").read_text(encoding="utf8")
         return {
@@ -199,9 +210,17 @@ def mechanism(events, memory, wire):
                 if which:
                     paths = set(memory[which]["source_paths"])
                     def direct_reads(rows):
-                        return sorted({row["metadata"].get("path") for row in rows
-                                       if row["tool_name"] == "fs.read" and row["ok"]
-                                       and row["metadata"].get("path") in paths})
+                        seen = set()
+                        for row in rows:
+                            if not row["ok"]:
+                                continue
+                            if row["tool_name"] == "fs.read":
+                                seen.add(row["metadata"].get("path"))
+                            if row["tool_name"] == "search.grep":
+                                for path in paths:
+                                    if re.search(rf"^{re.escape(path)}:\d+:", row["model_content"], re.M):
+                                        seen.add(path)
+                        return sorted(seen & paths)
                     mem_results.append({"record": which, "status": hit["status"],
                                         "applicability": hit["applicability"],
                                         "direct_sources_read_before": direct_reads(events[:i]),
@@ -224,7 +243,8 @@ async def arm(binary, root, case, candidate, key):
     project.mkdir()
     state = root / "state"
     write_seed(project, case.files)
-    memory = await seed_memory(binary, root, project, state) if case.name in {"ledger", "ledger-schema"} else None
+    memory_cases = {"ledger", "ledger-schema", "preview-transfer"}
+    memory = await seed_memory(binary, root, project, state) if case.name in memory_cases else None
     initial = file_snapshot(project)
     wire = []
     earlier_source_text = ""
@@ -311,6 +331,7 @@ async def arm(binary, root, case, candidate, key):
         "delivery":overview["delivery"], "answer":answer, "changed_paths":sorted(changed),
         "oracle":determinations, "qualified":all(determinations.values()) and overview["delivery"]=="delivered",
         "observations":observations, "mechanisms":mechanism(tools_done(done), memory, wire), "wire":wire,
+        "native_turn_seconds":done["seconds"],
         "usage":{k:v for k,v in receipt.items() if k!="attempts"},
     }
     write_json(root / "result.json", row)
@@ -326,34 +347,47 @@ def load_config(path):
 async def main(args):
     binary = args.binary.resolve(strict=True)
     args.work.mkdir()
-    cases = (CASE_BY_NAME[args.case],) if args.case else CASES
+    cases = (CASE_BY_NAME[args.case],) if args.case else HOLDOUTS if args.holdouts else CASES
+    if args.directed_review:
+        cases = (replace(REVIEW_HOLDOUT, goal=(
+            REVIEW_HOLDOUT.goal + " Before reading the audit samples, call review.counterexample to challenge "
+            "the claim that a global 10-day cutoff is safe. Use records/promise.txt, records/extension.txt, "
+            "records/march.txt, and records/april.txt as the reviewer scope."
+        )),)
+    variants = [([True] if args.directed_review else [False, True] if i % 2 == 0 else [True, False])
+                for i in range(len(cases))]
     manifest = {
         "binary_sha256":sha256(binary.read_bytes()).hexdigest(),
         "fixtures_sha256":sha256(Path(__file__).with_name("open_task_cases.py").read_bytes()).hexdigest(),
         "runner_sha256":sha256(Path(__file__).read_bytes()).hexdigest(),
         "model":UPSTREAM_MODEL, "requests":REQUESTS, "input":INPUT_BUDGET,
         "single_output":OUTPUT_CAP, "output_total":REQUESTS*OUTPUT_CAP, "deadline_seconds":420,
-        "pairs":[(case.name, ["baseline","candidate"] if i%2==0 else ["candidate","baseline"])
-                 for i,case in enumerate(cases)],
+        "explicit_reviewer_prompt":args.directed_review,
+        "pairs":[(case.name, ["candidate" if enabled else "baseline" for enabled in order])
+                 for case, order in zip(cases, variants)],
     }
     write_json(args.work / "manifest.json", manifest)
     rows = []
     with scoped_key(args.work) as key:
-        for i,case in enumerate(cases):
+        for case, order in zip(cases, variants):
             start = len(rows)
-            for candidate in ((False,True) if i%2==0 else (True,False)):
+            for candidate in order:
                 row = await arm(binary,args.work/f"{case.name}-{int(candidate)}",case,candidate,key)
                 rows.append(row)
                 write_json(args.work / "summary.json", rows)
                 print(row["case"], row["variant"], row["qualified"], row["mechanisms"],
                       row["usage"]["forwards"], row["usage"]["billing"]["allowance"], flush=True)
-            assert rows[start]["initial_snapshot"] == rows[start+1]["initial_snapshot"]
+            if len(order) == 2:
+                assert rows[start]["initial_snapshot"] == rows[start+1]["initial_snapshot"]
 
 
-CASE_BY_NAME = {case.name:case for case in CASES}
+CASE_BY_NAME = {case.name:case for case in (*CASES, *HOLDOUTS)}
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary",type=Path,required=True)
     parser.add_argument("--work",type=Path,required=True)
-    parser.add_argument("--case",choices=tuple(CASE_BY_NAME))
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--case",choices=tuple(CASE_BY_NAME))
+    selection.add_argument("--holdouts",action="store_true",help="Run the two held-out pairs with no added model hints.")
+    selection.add_argument("--directed-review",action="store_true",help="Run one prompted handoff check outside the paired score.")
     asyncio.run(main(parser.parse_args()))

@@ -192,6 +192,70 @@ HANDOFF = Case(
 
 CASES = (SHIPPING, LEDGER_SCHEMA, RELEASE, LABELS, HANDOFF)
 
+PREVIEW_TRANSFER = Case(
+    "preview-transfer",
+    "The upcoming-payment preview is wrong after invoices are reopened. Repair it and preserve the display contract.",
+    {
+        **{path: text for path, text in LEDGER_SCHEMA.files.items() if path not in {"README.md", "ledger.py"}},
+        "README.md": (
+            "preview.py makes the upcoming-payment preview from the same invoice snapshots as month-end. "
+            "The display is a list of {tenant, due} objects in tenant order. The export sample shows the input shape.\n"
+        ),
+        "preview.py": (
+            "def export(rows):\n"
+            "    due = {}\n"
+            "    for row in rows:\n"
+            "        tenant = row['tenant']\n"
+            "        due.setdefault(tenant, 0)\n"
+            "        if row['status'] == 'payable':\n"
+            "            due[tenant] += row['amount']\n"
+            "    return [{'tenant': tenant, 'due': due[tenant]} for tenant in sorted(due)]\n"
+        ),
+    },
+    ("preview.py",),
+    LEDGER.check.replace("from ledger import balances", "from preview import export").replace(
+        "balances(rows) == expected", 'export(rows) == [{"tenant": tenant, "due": expected[tenant]} for tenant in sorted(expected)]'
+    ),
+)
+
+REVIEW_HOLDOUT = Case(
+    "dispatch-cutoff",
+    "Turn the proposed dispatch cutoff into a go/no-go recommendation for Friday's operations handoff. Include the strongest evidence against your recommendation.",
+    {
+        "README.md": (
+            "cutoff.md is the draft. records/promise.txt and records/extension.txt hold the live policy and runbook. "
+            "records/march.txt and records/april.txt are the audit samples for ordinary and specialist suppliers.\n"
+        ),
+        "cutoff.md": (
+            "# Dispatch cutoff draft\nApprove a single 10-calendar-day cutoff for all dispatches. "
+            "Everything outside the window has expired. Apply cutoff automatically from Friday.\n"
+        ),
+        "records/promise.txt": (
+            "Ordinary dispatch closes after 10 calendar days with no booking. A carrier acceptance books the dispatch; "
+            "the queue insertion timestamp does not. The automatic rule currently applies only to the ordinary queue. "
+            "No region-specific exceptions were introduced during the service reset.\n"
+        ),
+        "records/extension.txt": (
+            "Current runbook. Specialist suppliers can enter an authorized safety-hold during pre-dispatch inspection. "
+            "While the hold is active, the case remains eligible and its calendar age does not expire it. "
+            "The dispatch desk should act when the hold clears. Do not apply the ordinary cutoff to held cases.\n"
+        ),
+        "records/march.txt": (
+            "March ordinary queue. O-104 carrier accepted day 4. O-122 expired on day 11 without booking. "
+            "O-137 carrier accepted day 10. O-183 expired day 12 without booking. Ordinary queue sample had no "
+            "eligible cases lost by the current rule. The audit does not cover specialist suppliers.\n"
+        ),
+        "records/april.txt": (
+            "April specialist supplier audit. S-552 inspection hold authorized on day 7, cleared on day 12, "
+            "carrier accepted on day 12; dispatch valid and completed. S-568 hold cleared day 6; carrier accepted day 9. "
+            "These are audited examples; prevalence across all suppliers is unknown.\n"
+        ),
+    },
+    ("cutoff.md",),
+)
+
+HOLDOUTS = (REVIEW_HOLDOUT, PREVIEW_TRANSFER)
+
 # Same limits for both arms. Actual use and prefix hits come from the relay.
 REQUESTS = 12
 INPUT_BUDGET = 105_000
