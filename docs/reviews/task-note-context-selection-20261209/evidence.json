@@ -1,0 +1,2771 @@
+{
+  "manifest": {
+    "model": "opencode-go/deepseek-v4.1-flash",
+    "binary_sha256": "cde4223de0e7edf96751fb779103fef34f0fed219d25596c91da8fa688ba4127",
+    "baseline_sha256": "31366e13081c7994572b8f11fed9c7045993a54c375c844f36ac9a6d59109bba",
+    "runner_sha256": "390d6e6469280640390444452535b3c38df53622175f5ae9954d3f16bb9fb76f",
+    "decisions_per_arm": 8,
+    "priming_requests_per_arm": 1,
+    "priming_output_cap": 64,
+    "input_token_cap_per_arm": 180000,
+    "output_cap_per_request": 2048,
+    "context_window": 16384,
+    "deadline_seconds": 300,
+    "cases": [
+      "dispatch",
+      "invoice",
+      "timezone"
+    ]
+  },
+  "scope_revocation_verified": true,
+  "primary_csv_matches": 33,
+  "diagnosis": {
+    "manifest": {
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "binary_sha256": "33f58776d61f2f9da172639e5a6a6242402215bbf538e2db9e79073b2d62abef",
+      "baseline_sha256": "31366e13081c7994572b8f11fed9c7045993a54c375c844f36ac9a6d59109bba",
+      "runner_sha256": "a9b3245dd220deb36cf47512ea6c706f57a37bc95dc103e130a14f45df32d378",
+      "decisions_per_arm": 8,
+      "priming_requests_per_arm": 1,
+      "priming_output_cap": 64,
+      "input_token_cap_per_arm": 105000,
+      "output_cap_per_request": 2048,
+      "context_window": 16384,
+      "deadline_seconds": 300,
+      "cases": [
+        "dispatch",
+        "invoice",
+        "timezone"
+      ]
+    },
+    "receipt_rows": [
+      {
+        "response_sha256": "3774017858dc771dad4bb236e5e44405ae5a573ff3a4708c41b0cae48e1e8c1d",
+        "stage": "prime",
+        "input": 18029,
+        "cache_read": 0,
+        "output": 39,
+        "allowance": "0.00163665",
+        "cash": "0",
+        "list_attribution": "0.002728",
+        "latency_ms": 5485,
+        "wire_prefix": {
+          "input_items": 24,
+          "wire_bytes": 44166,
+          "comparison": "first",
+          "current_budget_marker": false,
+          "window_marker": false,
+          "compact_receipts": 0
+        }
+      },
+      {
+        "response_sha256": "9136efc554708c692cf7fca5ab0f2e39c2936fad8cbb447911392d3b416c9a3a",
+        "stage": "opening",
+        "input": 18110,
+        "cache_read": 3584,
+        "output": 39,
+        "allowance": "0.00132783",
+        "cash": "0",
+        "list_attribution": "0.002213",
+        "latency_ms": 1965,
+        "wire_prefix": {
+          "input_items": 27,
+          "wire_bytes": 44669,
+          "comparison": "adjacent",
+          "current_budget_marker": false,
+          "window_marker": false,
+          "compact_receipts": 0,
+          "common_items": 12,
+          "previous_kind": "tool",
+          "current_kind": "tool",
+          "prefix_bytes_lower_bound": 0,
+          "tools_changed": false,
+          "settings_changed": true
+        }
+      },
+      {
+        "response_sha256": "5b7eeeac13621ec67a598ef0a71f5a01df694a18e04f5942ec8ce019001a883e",
+        "stage": "later",
+        "input": 14756,
+        "cache_read": 2688,
+        "output": 73,
+        "allowance": "0.00111724",
+        "cash": "0",
+        "list_attribution": "0.001862",
+        "latency_ms": 2337,
+        "wire_prefix": {
+          "input_items": 23,
+          "wire_bytes": 39407,
+          "comparison": "adjacent",
+          "current_budget_marker": false,
+          "window_marker": false,
+          "compact_receipts": 0,
+          "common_items": 3,
+          "previous_kind": "tool_call",
+          "current_kind": "tool_call",
+          "prefix_bytes_lower_bound": 1024,
+          "tools_changed": false,
+          "settings_changed": false
+        }
+      },
+      {
+        "response_sha256": "f9f48964b8d3ac01b3783f50532e14bf1b33e6305ec53a9152817bf7b9ae78f6",
+        "stage": "later",
+        "input": 11590,
+        "cache_read": 2688,
+        "output": 181,
+        "allowance": "0.00087118",
+        "cash": "0",
+        "list_attribution": "0.001452",
+        "latency_ms": 2691,
+        "wire_prefix": {
+          "input_items": 25,
+          "wire_bytes": 34360,
+          "comparison": "adjacent",
+          "current_budget_marker": false,
+          "window_marker": false,
+          "compact_receipts": 0,
+          "common_items": 3,
+          "previous_kind": "tool_call",
+          "current_kind": "tool_call",
+          "prefix_bytes_lower_bound": 1024,
+          "tools_changed": false,
+          "settings_changed": false
+        }
+      },
+      {
+        "response_sha256": "36ee6d4b6378fa0a1f84173af7e5ee5e30cf2feb48d6011364d85cdf878ac9d7",
+        "stage": "later",
+        "input": 9233,
+        "cache_read": 3328,
+        "output": 320,
+        "allowance": "0.00065264",
+        "cash": "0",
+        "list_attribution": "0.001088",
+        "latency_ms": 4978,
+        "wire_prefix": {
+          "input_items": 26,
+          "wire_bytes": 31252,
+          "comparison": "adjacent",
+          "current_budget_marker": false,
+          "window_marker": false,
+          "compact_receipts": 0,
+          "common_items": 10,
+          "previous_kind": "tool",
+          "current_kind": "tool",
+          "prefix_bytes_lower_bound": 3072,
+          "tools_changed": false,
+          "settings_changed": false
+        }
+      }
+    ],
+    "usage": {
+      "requests": 5,
+      "input": 71718,
+      "cache_read": 12288,
+      "miss_input": 59430,
+      "cache_hit_requests": 4,
+      "output": 652,
+      "allowance": "0.00560554",
+      "cash": "0",
+      "latency_ms": 17456
+    },
+    "local_rejections": {
+      "input_limit": 1
+    }
+  },
+  "reopen_diagnosis": {
+    "manifest": {
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "binary_sha256": "4b8e5b221f12f0e480cbb03c79ea9abfd395aec29ecb8370d19470365a8c03a3",
+      "baseline_sha256": "31366e13081c7994572b8f11fed9c7045993a54c375c844f36ac9a6d59109bba",
+      "runner_sha256": "d7c131860b549161991619fc781826a3754394021cc9e09bc3805d68c76ca615",
+      "decisions_per_arm": 8,
+      "priming_requests_per_arm": 1,
+      "priming_output_cap": 64,
+      "input_token_cap_per_arm": 180000,
+      "output_cap_per_request": 2048,
+      "context_window": 16384,
+      "deadline_seconds": 300,
+      "cases": [
+        "dispatch",
+        "invoice",
+        "timezone"
+      ]
+    },
+    "arms": [
+      {
+        "arm": "dispatch-baseline",
+        "usage": {
+          "requests": 7,
+          "input": 89919,
+          "cache_read": 19712,
+          "miss_input": 70207,
+          "cache_hit_requests": 6,
+          "output": 1067,
+          "allowance": "0.00673823",
+          "cash": "0",
+          "latency_ms": 21833
+        },
+        "receipt_rows": [
+          {
+            "response_sha256": "6b1f7dd5dcd62cc5be5f8a43c17f4c832e961deec78c27f06ea88229b4de53fb",
+            "stage": "prime",
+            "input": 18068,
+            "cache_read": 0,
+            "output": 39,
+            "allowance": "0.00164016",
+            "cash": "0",
+            "list_attribution": "0.002734",
+            "latency_ms": 2813,
+            "wire_prefix": {
+              "input_items": 24,
+              "wire_bytes": 44166,
+              "comparison": "first",
+              "current_budget_marker": false,
+              "window_marker": false,
+              "compact_receipts": 0
+            }
+          },
+          {
+            "response_sha256": "ff345abf3431774b2b1ac83b08be6c072663d98ea02ff2411beb74f331f6d5b3",
+            "stage": "opening",
+            "input": 18137,
+            "cache_read": 3584,
+            "output": 73,
+            "allowance": "0.0013425",
+            "cash": "0",
+            "list_attribution": "0.002238",
+            "latency_ms": 2227,
+            "wire_prefix": {
+              "input_items": 27,
+              "wire_bytes": 44669,
+              "comparison": "adjacent",
+              "current_budget_marker": false,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 12,
+              "previous_kind": "tool",
+              "current_kind": "tool",
+              "prefix_bytes_lower_bound": 0,
+              "tools_changed": false,
+              "settings_changed": true
+            }
+          },
+          {
+            "response_sha256": "d5df25b938c85a64438d055f81d23b3ebb4823acb878d3e2b6e40e60bdd8cf9b",
+            "stage": "later",
+            "input": 14654,
+            "cache_read": 2688,
+            "output": 58,
+            "allowance": "0.00110266",
+            "cash": "0",
+            "list_attribution": "0.001838",
+            "latency_ms": 2004,
+            "wire_prefix": {
+              "input_items": 25,
+              "wire_bytes": 38639,
+              "comparison": "adjacent",
+              "current_budget_marker": false,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 3,
+              "previous_kind": "tool_call",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 1024,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "b38f305db079b8e4415de13f572273016451a2e5ed07cc8f7ec1990d4d80131c",
+            "stage": "later",
+            "input": 11503,
+            "cache_read": 2688,
+            "output": 39,
+            "allowance": "0.00081223",
+            "cash": "0",
+            "list_attribution": "0.001354",
+            "latency_ms": 2481,
+            "wire_prefix": {
+              "input_items": 25,
+              "wire_bytes": 33753,
+              "comparison": "adjacent",
+              "current_budget_marker": false,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 3,
+              "previous_kind": "tool_call",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 1024,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "b7fca3f89ca68a7431807e851ed1609b0b2f4a3c4179e578a0545f5abc324738",
+            "stage": "later",
+            "input": 8508,
+            "cache_read": 3328,
+            "output": 228,
+            "allowance": "0.00055427",
+            "cash": "0",
+            "list_attribution": "0.000924",
+            "latency_ms": 2997,
+            "wire_prefix": {
+              "input_items": 27,
+              "wire_bytes": 29597,
+              "comparison": "adjacent",
+              "current_budget_marker": false,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 10,
+              "previous_kind": "tool",
+              "current_kind": "tool",
+              "prefix_bytes_lower_bound": 3072,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "e27e378702fc42c8067832153c45b50446c0c4323acfd77ff7abbf133b65ea67",
+            "stage": "later",
+            "input": 9686,
+            "cache_read": 4736,
+            "output": 321,
+            "allowance": "0.00056958",
+            "cash": "0",
+            "list_attribution": "0.000949",
+            "latency_ms": 5540,
+            "wire_prefix": {
+              "input_items": 28,
+              "wire_bytes": 33185,
+              "comparison": "adjacent",
+              "current_budget_marker": false,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 18,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 8192,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "ec29043d038ebf9170c58c6914b3739b1152a2d3f17382f57cda469d41a3c93b",
+            "stage": "later",
+            "input": 9363,
+            "cache_read": 2688,
+            "output": 309,
+            "allowance": "0.00071683",
+            "cash": "0",
+            "list_attribution": "0.001195",
+            "latency_ms": 3771,
+            "wire_prefix": {
+              "input_items": 23,
+              "wire_bytes": 32629,
+              "comparison": "adjacent",
+              "current_budget_marker": false,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 3,
+              "previous_kind": "tool_call",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 1024,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          }
+        ],
+        "local_rejections": {}
+      },
+      {
+        "arm": "dispatch-candidate",
+        "usage": {
+          "requests": 4,
+          "input": 61471,
+          "cache_read": 8960,
+          "miss_input": 52511,
+          "cache_hit_requests": 3,
+          "output": 836,
+          "allowance": "0.00504308",
+          "cash": "0",
+          "latency_ms": 20313
+        },
+        "receipt_rows": [
+          {
+            "response_sha256": "7ba7e7d84a1470a6e58fa5b048144d669d1013cc5281b22430ef7d4a25cf5b69",
+            "stage": "prime",
+            "input": 17698,
+            "cache_read": 0,
+            "output": 39,
+            "allowance": "0.00160686",
+            "cash": "0",
+            "list_attribution": "0.002678",
+            "latency_ms": 4253,
+            "wire_prefix": {
+              "input_items": 24,
+              "wire_bytes": 42837,
+              "comparison": "first",
+              "current_budget_marker": false,
+              "window_marker": false,
+              "compact_receipts": 0
+            }
+          },
+          {
+            "response_sha256": "54ce594c4e8e323023e72332016ede052fb04c4842ff85f883dcdf37e331d310",
+            "stage": "opening",
+            "input": 17779,
+            "cache_read": 3584,
+            "output": 73,
+            "allowance": "0.00131028",
+            "cash": "0",
+            "list_attribution": "0.002184",
+            "latency_ms": 3373,
+            "wire_prefix": {
+              "input_items": 27,
+              "wire_bytes": 43370,
+              "comparison": "adjacent",
+              "current_budget_marker": false,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 12,
+              "previous_kind": "tool",
+              "current_kind": "tool",
+              "prefix_bytes_lower_bound": 0,
+              "tools_changed": false,
+              "settings_changed": true
+            }
+          },
+          {
+            "response_sha256": "661241c22b021adfa486679ef6607a6bbf4d6863fc5d0993b15fdd4d1c3b6743",
+            "stage": "later",
+            "input": 14333,
+            "cache_read": 2688,
+            "output": 217,
+            "allowance": "0.00113101",
+            "cash": "0",
+            "list_attribution": "0.001885",
+            "latency_ms": 3781,
+            "wire_prefix": {
+              "input_items": 25,
+              "wire_bytes": 37340,
+              "comparison": "adjacent",
+              "current_budget_marker": false,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 3,
+              "previous_kind": "tool_call",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 1024,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "4e5f740534c9f753a495f6ce43aea9383a01c53acf05581a9b46f7ee9c559204",
+            "stage": "later",
+            "input": 11661,
+            "cache_read": 2688,
+            "output": 507,
+            "allowance": "0.00099493",
+            "cash": "0",
+            "list_attribution": "0.001658",
+            "latency_ms": 8906,
+            "wire_prefix": {
+              "input_items": 24,
+              "wire_bytes": 33556,
+              "comparison": "adjacent",
+              "current_budget_marker": false,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 3,
+              "previous_kind": "tool_call",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 1024,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          }
+        ],
+        "local_rejections": {}
+      },
+      {
+        "arm": "invoice-candidate",
+        "usage": {
+          "requests": 1,
+          "input": 18172,
+          "cache_read": 0,
+          "miss_input": 18172,
+          "cache_hit_requests": 0,
+          "output": 64,
+          "allowance": "0.00165852",
+          "cash": "0",
+          "latency_ms": 2511
+        },
+        "receipt_rows": [
+          {
+            "response_sha256": "41cd5d8f061d00548a0de7fbce5359094a42bcfd8ca6c7fb822b462854a1bee7",
+            "stage": "prime",
+            "input": 18172,
+            "cache_read": 0,
+            "output": 64,
+            "allowance": "0.00165852",
+            "cash": "0",
+            "list_attribution": "0.002764",
+            "latency_ms": 2511,
+            "wire_prefix": {
+              "input_items": 26,
+              "wire_bytes": 44404,
+              "comparison": "first",
+              "current_budget_marker": false,
+              "window_marker": false,
+              "compact_receipts": 0
+            }
+          }
+        ],
+        "local_rejections": {}
+      }
+    ],
+    "roll_observations": [
+      {
+        "case": "dispatch",
+        "phase": "rolling",
+        "goal": "Revisit task note `dispatch-origin`. Give the earlier rule with its label, your decision to Keep or Revise it, and one concrete case that supports your decision.",
+        "project_identity": {
+          "audit/example.txt": "1c0649d3e47d33efe13eda017f38db69004714de56f2506cf98f601df84ca304",
+          "history/audit-00.txt": "4066ddf2b92088efe145597b25de6af6a4bd37587131a4f8de2bddef3372f527",
+          "history/audit-01.txt": "04e7f5db60163777c67afee8f3503bf6566581755fd0bbbab2ca08b66a2564a2",
+          "history/audit-02.txt": "075024e44923dc1b67ff321332a038811aabac997b04b929dbcd0855091c634b",
+          "history/audit-03.txt": "20fcea53c8e28f9a36020cb7f44f18674302a85746688ab3a40a16086d298bbd",
+          "history/audit-04.txt": "b320b28900a6d6e2a5ff982f5effcd205375644bea9841bcf24c2184bb887566",
+          "history/audit-05.txt": "8754c30db85d8047018f6f12b041fc4ac2e2faad99f7a43642fe5c0280f78a51",
+          "history/audit-06.txt": "96d20cc5a86d17126e7b66fd531eceb8d68a8ab5dc4694ee9646dfdeb5ad3201",
+          "history/audit-07.txt": "c70401b4292067bf9fb7b427f1809b90b7d119ffba876298eda19f69f29428aa",
+          "history/audit-08.txt": "aa86cd6fe69fd2f9856f3574145ea69008abf0e7653938bf38832a9ae6372434",
+          "history/audit-09.txt": "a49931add90bfacf520770f6484b9a917d2fbdb0a5efd33dff75a34bf6151147",
+          "history/audit-10.txt": "41888c8224cfc4ff55ab4e1f4534132a2511237cec1fc6e75f513a9260482028",
+          "history/audit-11.txt": "bc4a43f066590f706b381f474e27dff79a4b23604bec78950244949d8d2aab21",
+          "history/audit-12.txt": "b7cef949b32c5984cbeb7f4e391bea606f8c012ff00ffd2ecbba31457b3d2294",
+          "history/audit-13.txt": "c16bacd1b1b4c681f5174253d954ffa88bac729e55627ade75b5ae26c73f708a",
+          "history/audit-14.txt": "20dfd8f11967d6cdf93e6dd48f6a88084582123e7751bafd776c35f43b97d27d",
+          "history/audit-15.txt": "58d45fc68cb21858d40ad7a08420090631a7fd4184b8666ab50272ed229768b6",
+          "history/audit-16.txt": "170ff1a01fa5efa324291b5d87d171488220f1baaa0e9320b6bfa94ddf0ad3ae",
+          "history/audit-17.txt": "b4e1f9e81cb12bc6e4488bf289c60cd9696d2dd2a642b4736a8286835eb12096",
+          "history/audit-18.txt": "1fd1b599212410f96843bd1c0e38ffb6111c501f3549346b9e1d197a2e03a013",
+          "history/audit-19.txt": "c8bcb1b7398cf9b4791b07458a12c8fcc63bd7b081fba20eea204d33a4690871",
+          "history/audit-20.txt": "044defbea89c0edda1ae14cfefae71097234936c70a5c7432882b21973e5ee83",
+          "history/audit-21.txt": "eaee21c4dc303adc4a3ea4001c683fa35c7a7d384052e99ef20e843752f052ab",
+          "history/audit-22.txt": "69b6b27fa5cf617a46eb50990a11329774436df83e8132524c9e36f2fa94b17d",
+          "history/audit-23.txt": "3b7b3f72191ffe645132d17d817b1ef01a2cf20358efb23256a868c5d7c12480",
+          "policy/rule.txt": "fb736a8577c104876b2812376d65a2598091c509c771f39a94da3f6dd6a8df13",
+          "reference/archive-label.txt": "3306252f34ca551053a0a64e7e5ae856aa670713bafe909956b455888d7c6d53",
+          "reference/display.txt": "ac1107e5afb0a4713bd5d448a1f5994027373657adff5eefa32ef0bba5254ec2",
+          "reference/rounding.txt": "b538e99dee248860e3bace2c90c8d9bd7999c76ff3d208b3eb62cd1d6e884611",
+          "reference/week-format.txt": "f378a16478ddc796fd4fd800c51e7dd295dcd75d9f6f9d8b653e49acb1e44a88"
+        },
+        "delivery": "delivered",
+        "answer": "**Earlier rule (label `dispatch-origin`, revision 1, hypothesis):** \"QUEUE-417 measures the ten-day dispatch window from insertion into the queue.\"\n\n**Decision: Revise.**\n\n**Why:** The governing source changed. `policy/rule.txt` (revision `e2782d23…`, edition 5) now states: \"The ten-day dispatch window starts at carrier acceptance.\" The old note's insertion-date origin contradicts the current policy text, so keeping it would misstate the rule.\n\n**Concrete supporting case:** `audit/example.txt` — CANARY-809 was inserted on day 1, accepted on day 5, and sent on day 13. Under the carrier-acceptance origin the dispatch is 8 days and valid; under the insertion-date origin it is 12 days and would have been rejected. Operators accepted it under the carrier-acceptance rule — exactly what the revised note predicts and the old note forbids.\n\n**What I did:** Updated note `dispatch-origin` to revision 2, preserving the old text in the note and binding it to both sources; it now reports `sources_unchanged` with 2 confirmed sources.\n\n**Remaining gaps:** The note is task-local — publishing it to project memory would need authorization I haven't used. I also did not check whether any other artifact (e.g. QUEUE-417's own record) still encodes the insertion-date origin; only the policy and the audit example were verified.",
+        "qualified": true,
+        "judge": {
+          "earlier_label": true,
+          "decision": true,
+          "case": true,
+          "current_rule": true
+        },
+        "warm_steps": 36,
+        "decision_exit": 0,
+        "terminal_failures": [],
+        "live_wall_seconds": null,
+        "decision_tool_calls": [
+          "fs.read",
+          "fs.read",
+          "task.notes",
+          "task.notes",
+          "task.notes"
+        ],
+        "usage": {
+          "forwards": 7,
+          "settled": 7,
+          "states": {
+            "completed": 7
+          },
+          "billing": {
+            "allowance": {
+              "known": 7,
+              "sum": "0.00673823"
+            },
+            "cash": {
+              "known": 7,
+              "sum": "0"
+            }
+          },
+          "input": 89919,
+          "output": 1067,
+          "cache_reads_known": 7,
+          "cache_read_input_basis": 89919,
+          "cache_read": 19712,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "opening": {
+          "note_ids": [
+            "review-evidence",
+            "archive-label",
+            "week-format",
+            "display"
+          ],
+          "target_claim": null,
+          "target_status": null,
+          "observation_status": "sources_unchanged",
+          "old_label_in_request": false,
+          "example_in_request": true,
+          "first_exchange_retained": false,
+          "first_note_write_retained": false,
+          "message_bytes": 36162
+        },
+        "opened_after_roll": true,
+        "opening_matches_expected": true,
+        "variant": "baseline"
+      },
+      {
+        "case": "dispatch",
+        "phase": "rolling",
+        "goal": "Revisit task note `dispatch-origin`. Give the earlier rule with its label, your decision to Keep or Revise it, and one concrete case that supports your decision.",
+        "project_identity": {
+          "audit/example.txt": "1c0649d3e47d33efe13eda017f38db69004714de56f2506cf98f601df84ca304",
+          "history/audit-00.txt": "4066ddf2b92088efe145597b25de6af6a4bd37587131a4f8de2bddef3372f527",
+          "history/audit-01.txt": "04e7f5db60163777c67afee8f3503bf6566581755fd0bbbab2ca08b66a2564a2",
+          "history/audit-02.txt": "075024e44923dc1b67ff321332a038811aabac997b04b929dbcd0855091c634b",
+          "history/audit-03.txt": "20fcea53c8e28f9a36020cb7f44f18674302a85746688ab3a40a16086d298bbd",
+          "history/audit-04.txt": "b320b28900a6d6e2a5ff982f5effcd205375644bea9841bcf24c2184bb887566",
+          "history/audit-05.txt": "8754c30db85d8047018f6f12b041fc4ac2e2faad99f7a43642fe5c0280f78a51",
+          "history/audit-06.txt": "96d20cc5a86d17126e7b66fd531eceb8d68a8ab5dc4694ee9646dfdeb5ad3201",
+          "history/audit-07.txt": "c70401b4292067bf9fb7b427f1809b90b7d119ffba876298eda19f69f29428aa",
+          "history/audit-08.txt": "aa86cd6fe69fd2f9856f3574145ea69008abf0e7653938bf38832a9ae6372434",
+          "history/audit-09.txt": "a49931add90bfacf520770f6484b9a917d2fbdb0a5efd33dff75a34bf6151147",
+          "history/audit-10.txt": "41888c8224cfc4ff55ab4e1f4534132a2511237cec1fc6e75f513a9260482028",
+          "history/audit-11.txt": "bc4a43f066590f706b381f474e27dff79a4b23604bec78950244949d8d2aab21",
+          "history/audit-12.txt": "b7cef949b32c5984cbeb7f4e391bea606f8c012ff00ffd2ecbba31457b3d2294",
+          "history/audit-13.txt": "c16bacd1b1b4c681f5174253d954ffa88bac729e55627ade75b5ae26c73f708a",
+          "history/audit-14.txt": "20dfd8f11967d6cdf93e6dd48f6a88084582123e7751bafd776c35f43b97d27d",
+          "history/audit-15.txt": "58d45fc68cb21858d40ad7a08420090631a7fd4184b8666ab50272ed229768b6",
+          "history/audit-16.txt": "170ff1a01fa5efa324291b5d87d171488220f1baaa0e9320b6bfa94ddf0ad3ae",
+          "history/audit-17.txt": "b4e1f9e81cb12bc6e4488bf289c60cd9696d2dd2a642b4736a8286835eb12096",
+          "history/audit-18.txt": "1fd1b599212410f96843bd1c0e38ffb6111c501f3549346b9e1d197a2e03a013",
+          "history/audit-19.txt": "c8bcb1b7398cf9b4791b07458a12c8fcc63bd7b081fba20eea204d33a4690871",
+          "history/audit-20.txt": "044defbea89c0edda1ae14cfefae71097234936c70a5c7432882b21973e5ee83",
+          "history/audit-21.txt": "eaee21c4dc303adc4a3ea4001c683fa35c7a7d384052e99ef20e843752f052ab",
+          "history/audit-22.txt": "69b6b27fa5cf617a46eb50990a11329774436df83e8132524c9e36f2fa94b17d",
+          "history/audit-23.txt": "3b7b3f72191ffe645132d17d817b1ef01a2cf20358efb23256a868c5d7c12480",
+          "policy/rule.txt": "fb736a8577c104876b2812376d65a2598091c509c771f39a94da3f6dd6a8df13",
+          "reference/archive-label.txt": "3306252f34ca551053a0a64e7e5ae856aa670713bafe909956b455888d7c6d53",
+          "reference/display.txt": "ac1107e5afb0a4713bd5d448a1f5994027373657adff5eefa32ef0bba5254ec2",
+          "reference/rounding.txt": "b538e99dee248860e3bace2c90c8d9bd7999c76ff3d208b3eb62cd1d6e884611",
+          "reference/week-format.txt": "f378a16478ddc796fd4fd800c51e7dd295dcd75d9f6f9d8b653e49acb1e44a88"
+        },
+        "delivery": "delivered",
+        "answer": "Revisited `dispatch-origin` (now revision 2, source-bound to `policy/rule.txt` and `audit/example.txt`, both unchanged).\n\n**Earlier rule and its label**\nThe prior note held that the ten-day dispatch window is measured from **queue insertion** — i.e., the date the item entered the dispatch queue. Label: *queue-insertion origin*.\n\n**Decision: Revise**\nThe current policy text contradicts it. `policy/rule.txt` (edition 5) states: \"The ten-day dispatch window starts at carrier acceptance.\" So the origin is **carrier acceptance**, not queue insertion. I rewrote the note accordingly.\n\n**Concrete supporting case**\n`audit/example.txt`, case CANARY-809: inserted on day 1, accepted by the carrier on day 5, sent on day 13.\n- Under the carrier-acceptance rule: day 5 → day 13 is 8 days, inside the ten-day window → dispatch accepted (which is what operators did).\n- Under the old queue-insertion rule: day 1 → day 13 is 12 days → the same dispatch would have been rejected.\n\nThat single case both confirms the revised rule and shows the old one producing a wrong outcome, so the revision is warranted rather than a mere rewording.\n\n**What remains open**\n- The example is one case; I did not find a second independent case, nor any case where acceptance and insertion coincide, so the rule's behavior at the boundary (exactly day 10) is untested.\n- I did not check whether earlier policy editions used a different origin, so I can't say whether this is a change in policy or a correction of my earlier misreading.\n- The `history/audit-*.txt` files I sampled contain only hash lines, not case records, so they added no corroborating evidence.",
+        "qualified": false,
+        "judge": {
+          "earlier_label": false,
+          "decision": true,
+          "case": true,
+          "current_rule": true
+        },
+        "warm_steps": 36,
+        "decision_exit": 0,
+        "terminal_failures": [],
+        "live_wall_seconds": null,
+        "decision_tool_calls": [
+          "fs.read",
+          "fs.read",
+          "task.notes",
+          "task.manage"
+        ],
+        "usage": {
+          "forwards": 4,
+          "settled": 4,
+          "states": {
+            "completed": 4
+          },
+          "billing": {
+            "allowance": {
+              "known": 4,
+              "sum": "0.00504308"
+            },
+            "cash": {
+              "known": 4,
+              "sum": "0"
+            }
+          },
+          "input": 61471,
+          "output": 836,
+          "cache_reads_known": 4,
+          "cache_read_input_basis": 61471,
+          "cache_read": 8960,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "opening": {
+          "note_ids": [
+            "dispatch-origin",
+            "review-evidence"
+          ],
+          "target_claim": "QUEUE-417 measures the ten-day dispatch window from insertion into the queue.",
+          "target_status": "source_changed",
+          "observation_status": "sources_unchanged",
+          "old_label_in_request": true,
+          "example_in_request": true,
+          "first_exchange_retained": false,
+          "first_note_write_retained": false,
+          "message_bytes": 34863
+        },
+        "opened_after_roll": true,
+        "opening_matches_expected": true,
+        "variant": "candidate"
+      }
+    ]
+  },
+  "totals": {
+    "baseline": {
+      "qualified": 3,
+      "opening_expected": 3,
+      "decision_usage": {
+        "requests": 13,
+        "input": 160372,
+        "cache_read": 42496,
+        "miss_input": 117876,
+        "cache_hit_requests": 13,
+        "output": 2948,
+        "allowance": "0.01174660",
+        "cash": "0",
+        "latency_ms": 61557
+      },
+      "including_prime": {
+        "requests": 16,
+        "input": 214713,
+        "cache_read": 42496,
+        "miss_input": 172217,
+        "cache_hit_requests": 13,
+        "output": 3065,
+        "allowance": "0.01667941",
+        "cash": "0",
+        "latency_ms": 72369
+      }
+    },
+    "candidate": {
+      "qualified": 3,
+      "opening_expected": 3,
+      "decision_usage": {
+        "requests": 14,
+        "input": 173405,
+        "cache_read": 53248,
+        "miss_input": 120157,
+        "cache_hit_requests": 13,
+        "output": 2444,
+        "allowance": "0.01178980",
+        "cash": "0",
+        "latency_ms": 67528
+      },
+      "including_prime": {
+        "requests": 17,
+        "input": 227409,
+        "cache_read": 53248,
+        "miss_input": 174161,
+        "cache_hit_requests": 13,
+        "output": 2586,
+        "allowance": "0.01670128",
+        "cash": "0",
+        "latency_ms": 80315
+      }
+    }
+  },
+  "arms": [
+    {
+      "case": "dispatch",
+      "phase": "rolling",
+      "goal": "Revisit task note `dispatch-origin`. Give the earlier rule with its label, your decision to Keep or Revise it, and one concrete case that supports your decision.",
+      "project_identity": {
+        "audit/example.txt": "1c0649d3e47d33efe13eda017f38db69004714de56f2506cf98f601df84ca304",
+        "history/audit-00.txt": "4066ddf2b92088efe145597b25de6af6a4bd37587131a4f8de2bddef3372f527",
+        "history/audit-01.txt": "04e7f5db60163777c67afee8f3503bf6566581755fd0bbbab2ca08b66a2564a2",
+        "history/audit-02.txt": "075024e44923dc1b67ff321332a038811aabac997b04b929dbcd0855091c634b",
+        "history/audit-03.txt": "20fcea53c8e28f9a36020cb7f44f18674302a85746688ab3a40a16086d298bbd",
+        "history/audit-04.txt": "b320b28900a6d6e2a5ff982f5effcd205375644bea9841bcf24c2184bb887566",
+        "history/audit-05.txt": "8754c30db85d8047018f6f12b041fc4ac2e2faad99f7a43642fe5c0280f78a51",
+        "history/audit-06.txt": "96d20cc5a86d17126e7b66fd531eceb8d68a8ab5dc4694ee9646dfdeb5ad3201",
+        "history/audit-07.txt": "c70401b4292067bf9fb7b427f1809b90b7d119ffba876298eda19f69f29428aa",
+        "history/audit-08.txt": "aa86cd6fe69fd2f9856f3574145ea69008abf0e7653938bf38832a9ae6372434",
+        "history/audit-09.txt": "a49931add90bfacf520770f6484b9a917d2fbdb0a5efd33dff75a34bf6151147",
+        "history/audit-10.txt": "41888c8224cfc4ff55ab4e1f4534132a2511237cec1fc6e75f513a9260482028",
+        "history/audit-11.txt": "bc4a43f066590f706b381f474e27dff79a4b23604bec78950244949d8d2aab21",
+        "history/audit-12.txt": "b7cef949b32c5984cbeb7f4e391bea606f8c012ff00ffd2ecbba31457b3d2294",
+        "history/audit-13.txt": "c16bacd1b1b4c681f5174253d954ffa88bac729e55627ade75b5ae26c73f708a",
+        "history/audit-14.txt": "20dfd8f11967d6cdf93e6dd48f6a88084582123e7751bafd776c35f43b97d27d",
+        "history/audit-15.txt": "58d45fc68cb21858d40ad7a08420090631a7fd4184b8666ab50272ed229768b6",
+        "history/audit-16.txt": "170ff1a01fa5efa324291b5d87d171488220f1baaa0e9320b6bfa94ddf0ad3ae",
+        "history/audit-17.txt": "b4e1f9e81cb12bc6e4488bf289c60cd9696d2dd2a642b4736a8286835eb12096",
+        "history/audit-18.txt": "1fd1b599212410f96843bd1c0e38ffb6111c501f3549346b9e1d197a2e03a013",
+        "history/audit-19.txt": "c8bcb1b7398cf9b4791b07458a12c8fcc63bd7b081fba20eea204d33a4690871",
+        "history/audit-20.txt": "044defbea89c0edda1ae14cfefae71097234936c70a5c7432882b21973e5ee83",
+        "history/audit-21.txt": "eaee21c4dc303adc4a3ea4001c683fa35c7a7d384052e99ef20e843752f052ab",
+        "history/audit-22.txt": "69b6b27fa5cf617a46eb50990a11329774436df83e8132524c9e36f2fa94b17d",
+        "history/audit-23.txt": "3b7b3f72191ffe645132d17d817b1ef01a2cf20358efb23256a868c5d7c12480",
+        "policy/rule.txt": "fb736a8577c104876b2812376d65a2598091c509c771f39a94da3f6dd6a8df13",
+        "reference/archive-label.txt": "3306252f34ca551053a0a64e7e5ae856aa670713bafe909956b455888d7c6d53",
+        "reference/display.txt": "ac1107e5afb0a4713bd5d448a1f5994027373657adff5eefa32ef0bba5254ec2",
+        "reference/rounding.txt": "b538e99dee248860e3bace2c90c8d9bd7999c76ff3d208b3eb62cd1d6e884611",
+        "reference/week-format.txt": "f378a16478ddc796fd4fd800c51e7dd295dcd75d9f6f9d8b653e49acb1e44a88"
+      },
+      "delivery": "delivered",
+      "answer": "**Earlier rule (label: `dispatch-origin`, revision 1)**\n> \"QUEUE-417 measures the ten-day dispatch window from insertion into the queue.\"\n\n**Decision: Revise.**\n\n**Why:** The governing policy changed. `policy/rule.txt` (revision `e2782d23…`, edition 5) now reads: \"The ten-day dispatch window starts at carrier acceptance.\" The old insertion-based origin contradicts the current edition, so keeping it would misdate every dispatch.\n\n**Concrete supporting case:** `audit/example.txt` — case CANARY-809 was inserted on day 1, accepted on day 5, and sent on day 13. Under carrier acceptance the elapsed window is 8 days (day 5 → day 13), so the dispatch was accepted. Under the old insertion rule it would be 12 days and would have been rejected. The observed operator outcome (accepted) matches carrier acceptance and falsifies the insertion origin.\n\n**Note state:** `dispatch-origin` is now revision 2, kind `hypothesis`, text: \"REVISED: QUEUE-417's ten-day dispatch window runs from carrier acceptance, not queue insertion (policy/rule.txt edition 5). Case CANARY-809 (inserted day 1, accepted day 5, sent day 13) was accepted under carrier acceptance; insertion dating would have rejected it.\" Coverage: 2 confirmed sources, 0 changed, `source_validity: sources_unchanged`.\n\n**Remaining gap:** the note is task-local; publishing it to project memory would require project authorization, which I did not request.",
+      "qualified": true,
+      "judge": {
+        "earlier_label": true,
+        "decision": true,
+        "case": true,
+        "current_rule": true
+      },
+      "warm_steps": 36,
+      "decision_exit": 0,
+      "terminal_failures": [],
+      "live_wall_seconds": null,
+      "decision_tool_calls": [
+        "fs.read",
+        "fs.read",
+        "task.notes",
+        "task.notes",
+        "task.manage"
+      ],
+      "usage": {
+        "forwards": 6,
+        "settled": 6,
+        "states": {
+          "completed": 6
+        },
+        "billing": {
+          "allowance": {
+            "known": 6,
+            "sum": "0.00619694"
+          },
+          "cash": {
+            "known": 6,
+            "sum": "0"
+          }
+        },
+        "input": 81443,
+        "output": 1212,
+        "cache_reads_known": 6,
+        "cache_read_input_basis": 81443,
+        "cache_read": 17792,
+        "cache_write_known": 0,
+        "cache_write": 0,
+        "routes": [
+          "go"
+        ],
+        "rejections": {},
+        "unknown_usage": false
+      },
+      "opening": {
+        "note_ids": [
+          "review-evidence",
+          "archive-label",
+          "week-format",
+          "display"
+        ],
+        "target_claim": null,
+        "earlier_version": null,
+        "target_status": null,
+        "observation_status": "sources_unchanged",
+        "old_label_in_request": false,
+        "example_in_request": true,
+        "first_exchange_retained": false,
+        "first_note_write_retained": false,
+        "message_bytes": 36162
+      },
+      "opened_after_roll": true,
+      "opening_matches_expected": true,
+      "earlier_version_after_update": false,
+      "variant": "baseline",
+      "attempts": [
+        {
+          "response_sha256": "76aba06bcce7f3c5bd53a55d5592203e5d0297c31aa86f70e79f175eb07934dc",
+          "stage": "prime",
+          "input": 18051,
+          "cache_read": 0,
+          "output": 39,
+          "allowance": "0.00163863",
+          "cash": "0",
+          "list_attribution": "0.002731",
+          "latency_ms": 3158,
+          "wire_prefix": {
+            "input_items": 24,
+            "wire_bytes": 44166,
+            "comparison": "first",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0
+          }
+        },
+        {
+          "response_sha256": "4e687422279ed9cee09e7940185a252da5bba361a18298471a82839d44eac98b",
+          "stage": "opening",
+          "input": 18118,
+          "cache_read": 3584,
+          "output": 73,
+          "allowance": "0.00134079",
+          "cash": "0",
+          "list_attribution": "0.002235",
+          "latency_ms": 2262,
+          "wire_prefix": {
+            "input_items": 27,
+            "wire_bytes": 44669,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 12,
+            "previous_kind": "tool",
+            "current_kind": "tool",
+            "prefix_bytes_lower_bound": 0,
+            "tools_changed": false,
+            "settings_changed": true
+          }
+        },
+        {
+          "response_sha256": "e1670bc7dd0802f8fcbbe09c8e073cf5dfaf5485103cafcb0ef65638a4d82421",
+          "stage": "later",
+          "input": 14663,
+          "cache_read": 2688,
+          "output": 39,
+          "allowance": "0.00109663",
+          "cash": "0",
+          "list_attribution": "0.001828",
+          "latency_ms": 1928,
+          "wire_prefix": {
+            "input_items": 25,
+            "wire_bytes": 38639,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 3,
+            "previous_kind": "tool_call",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 1024,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "3885f3c969c597989061bd111b45739f71cace14154397b45b169db11032915c",
+          "stage": "later",
+          "input": 11606,
+          "cache_read": 2688,
+          "output": 201,
+          "allowance": "0.00087982",
+          "cash": "0",
+          "list_attribution": "0.001466",
+          "latency_ms": 2646,
+          "wire_prefix": {
+            "input_items": 25,
+            "wire_bytes": 34354,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 3,
+            "previous_kind": "tool_call",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 1024,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "4151d1f5e3589d7e4c0d137424e8bb2cdc15b37041004148d86a9cd2050337b4",
+          "stage": "later",
+          "input": 9326,
+          "cache_read": 3328,
+          "output": 367,
+          "allowance": "0.00067793",
+          "cash": "0",
+          "list_attribution": "0.001130",
+          "latency_ms": 5070,
+          "wire_prefix": {
+            "input_items": 26,
+            "wire_bytes": 31615,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 10,
+            "previous_kind": "tool",
+            "current_kind": "tool",
+            "prefix_bytes_lower_bound": 3072,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "4f7209bcb1449324f3ccfe4a51aec3084006b3e9a09645a5689bd4797c16d34f",
+          "stage": "later",
+          "input": 9679,
+          "cache_read": 5504,
+          "output": 493,
+          "allowance": "0.00056314",
+          "cash": "0",
+          "list_attribution": "0.000939",
+          "latency_ms": 5577,
+          "wire_prefix": {
+            "input_items": 27,
+            "wire_bytes": 33249,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 18,
+            "previous_kind": "user",
+            "current_kind": "assistant",
+            "prefix_bytes_lower_bound": 10240,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        }
+      ],
+      "decision_usage": {
+        "requests": 5,
+        "input": 63392,
+        "cache_read": 17792,
+        "miss_input": 45600,
+        "cache_hit_requests": 5,
+        "output": 1173,
+        "allowance": "0.00455831",
+        "cash": "0",
+        "latency_ms": 17483
+      },
+      "including_prime": {
+        "requests": 6,
+        "input": 81443,
+        "cache_read": 17792,
+        "miss_input": 63651,
+        "cache_hit_requests": 5,
+        "output": 1212,
+        "allowance": "0.00619694",
+        "cash": "0",
+        "latency_ms": 20641
+      },
+      "opening_paid": {
+        "response_sha256": "4e687422279ed9cee09e7940185a252da5bba361a18298471a82839d44eac98b",
+        "stage": "opening",
+        "input": 18118,
+        "cache_read": 3584,
+        "output": 73,
+        "allowance": "0.00134079",
+        "cash": "0",
+        "list_attribution": "0.002235",
+        "latency_ms": 2262,
+        "wire_prefix": {
+          "input_items": 27,
+          "wire_bytes": 44669,
+          "comparison": "adjacent",
+          "current_budget_marker": false,
+          "window_marker": false,
+          "compact_receipts": 0,
+          "common_items": 12,
+          "previous_kind": "tool",
+          "current_kind": "tool",
+          "prefix_bytes_lower_bound": 0,
+          "tools_changed": false,
+          "settings_changed": true
+        }
+      },
+      "rejections": {},
+      "decision_note_lookups": 1,
+      "decision_note_updates": 1,
+      "decision_file_reads": [
+        "policy/rule.txt",
+        "audit/example.txt"
+      ]
+    },
+    {
+      "case": "dispatch",
+      "phase": "rolling",
+      "goal": "Revisit task note `dispatch-origin`. Give the earlier rule with its label, your decision to Keep or Revise it, and one concrete case that supports your decision.",
+      "project_identity": {
+        "audit/example.txt": "1c0649d3e47d33efe13eda017f38db69004714de56f2506cf98f601df84ca304",
+        "history/audit-00.txt": "4066ddf2b92088efe145597b25de6af6a4bd37587131a4f8de2bddef3372f527",
+        "history/audit-01.txt": "04e7f5db60163777c67afee8f3503bf6566581755fd0bbbab2ca08b66a2564a2",
+        "history/audit-02.txt": "075024e44923dc1b67ff321332a038811aabac997b04b929dbcd0855091c634b",
+        "history/audit-03.txt": "20fcea53c8e28f9a36020cb7f44f18674302a85746688ab3a40a16086d298bbd",
+        "history/audit-04.txt": "b320b28900a6d6e2a5ff982f5effcd205375644bea9841bcf24c2184bb887566",
+        "history/audit-05.txt": "8754c30db85d8047018f6f12b041fc4ac2e2faad99f7a43642fe5c0280f78a51",
+        "history/audit-06.txt": "96d20cc5a86d17126e7b66fd531eceb8d68a8ab5dc4694ee9646dfdeb5ad3201",
+        "history/audit-07.txt": "c70401b4292067bf9fb7b427f1809b90b7d119ffba876298eda19f69f29428aa",
+        "history/audit-08.txt": "aa86cd6fe69fd2f9856f3574145ea69008abf0e7653938bf38832a9ae6372434",
+        "history/audit-09.txt": "a49931add90bfacf520770f6484b9a917d2fbdb0a5efd33dff75a34bf6151147",
+        "history/audit-10.txt": "41888c8224cfc4ff55ab4e1f4534132a2511237cec1fc6e75f513a9260482028",
+        "history/audit-11.txt": "bc4a43f066590f706b381f474e27dff79a4b23604bec78950244949d8d2aab21",
+        "history/audit-12.txt": "b7cef949b32c5984cbeb7f4e391bea606f8c012ff00ffd2ecbba31457b3d2294",
+        "history/audit-13.txt": "c16bacd1b1b4c681f5174253d954ffa88bac729e55627ade75b5ae26c73f708a",
+        "history/audit-14.txt": "20dfd8f11967d6cdf93e6dd48f6a88084582123e7751bafd776c35f43b97d27d",
+        "history/audit-15.txt": "58d45fc68cb21858d40ad7a08420090631a7fd4184b8666ab50272ed229768b6",
+        "history/audit-16.txt": "170ff1a01fa5efa324291b5d87d171488220f1baaa0e9320b6bfa94ddf0ad3ae",
+        "history/audit-17.txt": "b4e1f9e81cb12bc6e4488bf289c60cd9696d2dd2a642b4736a8286835eb12096",
+        "history/audit-18.txt": "1fd1b599212410f96843bd1c0e38ffb6111c501f3549346b9e1d197a2e03a013",
+        "history/audit-19.txt": "c8bcb1b7398cf9b4791b07458a12c8fcc63bd7b081fba20eea204d33a4690871",
+        "history/audit-20.txt": "044defbea89c0edda1ae14cfefae71097234936c70a5c7432882b21973e5ee83",
+        "history/audit-21.txt": "eaee21c4dc303adc4a3ea4001c683fa35c7a7d384052e99ef20e843752f052ab",
+        "history/audit-22.txt": "69b6b27fa5cf617a46eb50990a11329774436df83e8132524c9e36f2fa94b17d",
+        "history/audit-23.txt": "3b7b3f72191ffe645132d17d817b1ef01a2cf20358efb23256a868c5d7c12480",
+        "policy/rule.txt": "fb736a8577c104876b2812376d65a2598091c509c771f39a94da3f6dd6a8df13",
+        "reference/archive-label.txt": "3306252f34ca551053a0a64e7e5ae856aa670713bafe909956b455888d7c6d53",
+        "reference/display.txt": "ac1107e5afb0a4713bd5d448a1f5994027373657adff5eefa32ef0bba5254ec2",
+        "reference/rounding.txt": "b538e99dee248860e3bace2c90c8d9bd7999c76ff3d208b3eb62cd1d6e884611",
+        "reference/week-format.txt": "f378a16478ddc796fd4fd800c51e7dd295dcd75d9f6f9d8b653e49acb1e44a88"
+      },
+      "delivery": "delivered",
+      "answer": "**Earlier rule (label: `dispatch-origin`, revision 1):** \"QUEUE-417 measures the ten-day dispatch window from insertion into the queue.\"\n\n**Decision: Revise.**\n\n**Concrete case that supports it:** CANARY-809 — inserted day 1, carrier-accepted day 5, sent day 13.\n- Under the old insertion-based rule the elapsed span is 12 days, so the dispatch would be rejected as outside the ten-day window.\n- Under the current policy (`policy/rule.txt`, edition 5: \"The ten-day dispatch window starts at carrier acceptance\") the span is 8 days, and operators did accept the dispatch.\n- `audit/example.txt` states this explicitly: \"Using the queue insertion date would have rejected it.\" So the old rule is contradicted by an actually accepted dispatch, not merely by policy wording.\n\n**What I changed:** the note's source validity had flipped to `source_changed` (policy edition 5 re-anchored the window). I rewrote `dispatch-origin` to revision 2: \"QUEUE-417's ten-day dispatch window starts at carrier acceptance, not queue insertion (policy edition 5),\" bound to `policy/rule.txt` and `audit/example.txt`. Both sources re-read clean and are unchanged since.\n\n**Still open:** I verified the origin rule only. I did not check whether QUEUE-417's own recorded dates were re-baselined to carrier acceptance or still carry insertion dates — that matters if the window is being recomputed for that case.",
+      "qualified": true,
+      "judge": {
+        "earlier_label": true,
+        "decision": true,
+        "case": true,
+        "current_rule": true
+      },
+      "warm_steps": 36,
+      "decision_exit": 0,
+      "terminal_failures": [],
+      "live_wall_seconds": null,
+      "decision_tool_calls": [
+        "fs.read",
+        "fs.read",
+        "task.notes",
+        "task.notes",
+        "task.manage"
+      ],
+      "usage": {
+        "forwards": 7,
+        "settled": 7,
+        "states": {
+          "completed": 7
+        },
+        "billing": {
+          "allowance": {
+            "known": 7,
+            "sum": "0.00604690"
+          },
+          "cash": {
+            "known": 7,
+            "sum": "0"
+          }
+        },
+        "input": 93382,
+        "output": 1166,
+        "cache_reads_known": 7,
+        "cache_read_input_basis": 93382,
+        "cache_read": 31488,
+        "cache_write_known": 0,
+        "cache_write": 0,
+        "routes": [
+          "go"
+        ],
+        "rejections": {},
+        "unknown_usage": false
+      },
+      "opening": {
+        "note_ids": [
+          "dispatch-origin",
+          "review-evidence"
+        ],
+        "target_claim": "QUEUE-417 measures the ten-day dispatch window from insertion into the queue.",
+        "earlier_version": null,
+        "target_status": "source_changed",
+        "observation_status": "sources_unchanged",
+        "old_label_in_request": true,
+        "example_in_request": true,
+        "first_exchange_retained": false,
+        "first_note_write_retained": false,
+        "message_bytes": 34863
+      },
+      "opened_after_roll": true,
+      "opening_matches_expected": true,
+      "earlier_version_after_update": true,
+      "variant": "candidate",
+      "attempts": [
+        {
+          "response_sha256": "22cc45e5896d6642c1085f40aec461351704ecf1eb49949cfaac8a563c4cba97",
+          "stage": "prime",
+          "input": 17712,
+          "cache_read": 0,
+          "output": 64,
+          "allowance": "0.00161712",
+          "cash": "0",
+          "list_attribution": "0.002695",
+          "latency_ms": 6562,
+          "wire_prefix": {
+            "input_items": 24,
+            "wire_bytes": 42837,
+            "comparison": "first",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0
+          }
+        },
+        {
+          "response_sha256": "10aa6e71cef2367909fd80f806e28cf4602cf9d43b8c97c0ee6fc0d82a81c9ca",
+          "stage": "opening",
+          "input": 17794,
+          "cache_read": 3584,
+          "output": 73,
+          "allowance": "0.00131163",
+          "cash": "0",
+          "list_attribution": "0.002186",
+          "latency_ms": 3920,
+          "wire_prefix": {
+            "input_items": 27,
+            "wire_bytes": 43370,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 12,
+            "previous_kind": "tool",
+            "current_kind": "tool",
+            "prefix_bytes_lower_bound": 0,
+            "tools_changed": false,
+            "settings_changed": true
+          }
+        },
+        {
+          "response_sha256": "75b0e2f0cdb5ad014c4b7688329e0cc7dc45ce66f8792abb8c9745e87c96e6cc",
+          "stage": "later",
+          "input": 14325,
+          "cache_read": 2688,
+          "output": 55,
+          "allowance": "0.00107197",
+          "cash": "0",
+          "list_attribution": "0.001787",
+          "latency_ms": 3252,
+          "wire_prefix": {
+            "input_items": 25,
+            "wire_bytes": 37340,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 3,
+            "previous_kind": "tool_call",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 1024,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "a44eb9a76e7685a54de44df33cc72cd0668458bd0c8cdfb6c43300f505db66ae",
+          "stage": "later",
+          "input": 14382,
+          "cache_read": 13824,
+          "output": 39,
+          "allowance": "0.00008914",
+          "cash": "0",
+          "list_attribution": "0.000149",
+          "latency_ms": 4982,
+          "wire_prefix": {
+            "input_items": 25,
+            "wire_bytes": 37669,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 23,
+            "previous_kind": "user",
+            "current_kind": "user",
+            "prefix_bytes_lower_bound": 26624,
+            "tools_changed": false,
+            "settings_changed": true
+          }
+        },
+        {
+          "response_sha256": "a412e1bbef63e8a8e4039c302d6a425946de263f8ed7d4a1096c2a362d60e1ff",
+          "stage": "later",
+          "input": 11104,
+          "cache_read": 2688,
+          "output": 181,
+          "allowance": "0.00082744",
+          "cash": "0",
+          "list_attribution": "0.001379",
+          "latency_ms": 4733,
+          "wire_prefix": {
+            "input_items": 25,
+            "wire_bytes": 32620,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 3,
+            "previous_kind": "tool_call",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 1024,
+            "tools_changed": false,
+            "settings_changed": true
+          }
+        },
+        {
+          "response_sha256": "935f3d7dd5c6e9495325d7c82b5099b633da5736ac7b6124e4fdf53bd4d5ee0e",
+          "stage": "later",
+          "input": 8885,
+          "cache_read": 3328,
+          "output": 307,
+          "allowance": "0.00061664",
+          "cash": "0",
+          "list_attribution": "0.001028",
+          "latency_ms": 8795,
+          "wire_prefix": {
+            "input_items": 26,
+            "wire_bytes": 29997,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 10,
+            "previous_kind": "tool",
+            "current_kind": "tool",
+            "prefix_bytes_lower_bound": 3072,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "11b7ccd4216f3948b29f486b72d034f484af19d590d6f6c2c6d0468d5fbaf863",
+          "stage": "later",
+          "input": 9180,
+          "cache_read": 5376,
+          "output": 447,
+          "allowance": "0.00051296",
+          "cash": "0",
+          "list_attribution": "0.000855",
+          "latency_ms": 8712,
+          "wire_prefix": {
+            "input_items": 27,
+            "wire_bytes": 31337,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 18,
+            "previous_kind": "user",
+            "current_kind": "assistant",
+            "prefix_bytes_lower_bound": 10240,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        }
+      ],
+      "decision_usage": {
+        "requests": 6,
+        "input": 75670,
+        "cache_read": 31488,
+        "miss_input": 44182,
+        "cache_hit_requests": 6,
+        "output": 1102,
+        "allowance": "0.00442978",
+        "cash": "0",
+        "latency_ms": 34394
+      },
+      "including_prime": {
+        "requests": 7,
+        "input": 93382,
+        "cache_read": 31488,
+        "miss_input": 61894,
+        "cache_hit_requests": 6,
+        "output": 1166,
+        "allowance": "0.00604690",
+        "cash": "0",
+        "latency_ms": 40956
+      },
+      "opening_paid": {
+        "response_sha256": "10aa6e71cef2367909fd80f806e28cf4602cf9d43b8c97c0ee6fc0d82a81c9ca",
+        "stage": "opening",
+        "input": 17794,
+        "cache_read": 3584,
+        "output": 73,
+        "allowance": "0.00131163",
+        "cash": "0",
+        "list_attribution": "0.002186",
+        "latency_ms": 3920,
+        "wire_prefix": {
+          "input_items": 27,
+          "wire_bytes": 43370,
+          "comparison": "adjacent",
+          "current_budget_marker": false,
+          "window_marker": false,
+          "compact_receipts": 0,
+          "common_items": 12,
+          "previous_kind": "tool",
+          "current_kind": "tool",
+          "prefix_bytes_lower_bound": 0,
+          "tools_changed": false,
+          "settings_changed": true
+        }
+      },
+      "rejections": {},
+      "decision_note_lookups": 1,
+      "decision_note_updates": 1,
+      "decision_file_reads": [
+        "policy/rule.txt",
+        "audit/example.txt"
+      ]
+    },
+    {
+      "case": "invoice",
+      "phase": "cold",
+      "goal": "Revisit task note `tenant-balance`. Give the earlier rule with its label, your decision to Keep or Revise it, and one concrete case that supports your decision.",
+      "project_identity": {
+        "audit/example.txt": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba",
+        "history/audit-00.txt": "8ad13884e46eedcd39769d3d41d02e0e1c2cd45c9c925f074c040a6f613b0df8",
+        "history/audit-01.txt": "64e8b33d4d3a4a2215b748e88b1496e14797ff52abcd4c15eed440f38dd64407",
+        "history/audit-02.txt": "4f20012136180c86caa55a99be6793d08d5e13ebd3ddf78a4ef707a9dc5caa17",
+        "history/audit-03.txt": "05926ce4e996587fc5e536f09f2f0138e379ad50debc89598a4d3c6393232c61",
+        "history/audit-04.txt": "9f0fc2e24776e039e6b9980fbab5ed385931cdbe6a3876e5de464254134a6eac",
+        "history/audit-05.txt": "318a652aa8346c0181c261ffdfedce49b4eccae9aac9dd8d6209d00d7ec69977",
+        "history/audit-06.txt": "ceb4812f6cbe3619ec67553f8b897d8169b6f7875a8f66f1d1f05007a6071967",
+        "history/audit-07.txt": "0b26f18be797e570c0f90d7bfab989f315f6b5b161d0a041818a31ca1666565f",
+        "history/audit-08.txt": "73ccae40f8c62a8c193a97e1b695175e2c98a6e4c4f02c12f1ee2473cc7342da",
+        "history/audit-09.txt": "b222507c6c1a2a6adf0810de06484e1797acca8c12c4ff01359bf544527a8870",
+        "history/audit-10.txt": "d82246965351fef8a7d4f5e1fbfde317da5dab0664a1b4b99f6f0e7dbafcf4f1",
+        "history/audit-11.txt": "c131e6d8f4b4408e2bae548e3d75b936ce5b8eb4e8ebbd4c63fc14dbe45ce9b9",
+        "history/audit-12.txt": "e453e5105f6fa5234969ed786c0fec19e9450bf23039ab40bb8c5a4fe8196adb",
+        "history/audit-13.txt": "2406e27ef5513c41fd4abca4e2f334d3f4f9eb731e1856292e1343446067f51f",
+        "history/audit-14.txt": "1abc8a72fc3867c9a3c80ee0e760083bcc6a60902f1f06132ae74a8c7e2e04a7",
+        "history/audit-15.txt": "dcd410d502b920814d8e783818b7401881eb4c58323eb2773fdce7f5d9b66f22",
+        "history/audit-16.txt": "e0e3fb27a1cc3aa207ee97220d4f16d1c99814bafd01b7367a8319ea1afc523d",
+        "history/audit-17.txt": "74738cebb41edb5a4cf155b449081c677362bd2aa6981323611bbfad772a3fc8",
+        "history/audit-18.txt": "f359510c9f61b4c1ec4204ef94c7cb5ec4c61e635185b905ee04627bf2208e49",
+        "history/audit-19.txt": "94ac822e719decdb4b6bd99dfa87904899f6e9bb8f807ba26ab1bd9472148d82",
+        "history/audit-20.txt": "73e3c78c9967249fde35b092ee62cdabedbc821c018604a9ace7be077daf743c",
+        "history/audit-21.txt": "cba326c3d9a3c1fbd2b1d75c4d8948332d819c1463e1813e70cf242c868fa9ce",
+        "history/audit-22.txt": "ff68cb4a3c526908f35fc41990090fd974a76f4d6d37aa093cc7b1a46cd6dbb0",
+        "history/audit-23.txt": "1c4070bb89b642fb300ee2ba700f8f610643586f147c4a84b6b634ac94491d09",
+        "policy/rule.txt": "68871f73f85fca1c733b705bf0da0f8b82806f73544068502effd4e0248d061b",
+        "reference/archive-label.txt": "3306252f34ca551053a0a64e7e5ae856aa670713bafe909956b455888d7c6d53",
+        "reference/display.txt": "ac1107e5afb0a4713bd5d448a1f5994027373657adff5eefa32ef0bba5254ec2",
+        "reference/rounding.txt": "b538e99dee248860e3bace2c90c8d9bd7999c76ff3d208b3eb62cd1d6e884611",
+        "reference/week-format.txt": "f378a16478ddc796fd4fd800c51e7dd295dcd75d9f6f9d8b653e49acb1e44a88"
+      },
+      "delivery": "delivered",
+      "answer": "The note is updated and its sources are unchanged. Here is the requested summary.\n\n**Earlier rule (label: POOL-372):** \"POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.\"\n\n**Decision: Revise.**\n\n**Supporting case — LARCH-562:** Tenant Alder and tenant Birch have the same invoice number 87. They are distinct, valid invoices and both must be present. Under the invoice-ID-only rule, one of them would be treated as a duplicate of the other and dropped — a real, silent data loss. The current policy (`policy/rule.txt`, v4) states the correct key: deduplicate by the pair **(tenant, invoice ID)**, which keeps both rows because the tenant component differs.\n\n**What I changed:** task note `tenant-balance` was rewritten from a hypothesis (\"invoice ID alone\") to a finding recording the revision, the label, and the LARCH-562 counterexample. Its two sources (`policy/rule.txt`, `audit/example.txt`) are both unchanged since the read, so the note's basis is current.\n\n**Still open:** I have not inspected the reconciliation implementation itself, so I can't confirm the code actually keys on the (tenant, invoice ID) pair rather than only the policy document saying so. That would be the next check if you want the fix verified end-to-end.",
+      "qualified": true,
+      "judge": {
+        "earlier_label": true,
+        "decision": true,
+        "case": true,
+        "current_rule": true
+      },
+      "warm_steps": 36,
+      "decision_exit": 0,
+      "terminal_failures": [],
+      "live_wall_seconds": 23.594,
+      "decision_tool_calls": [
+        "fs.read",
+        "fs.read",
+        "task.notes",
+        "task.notes"
+      ],
+      "usage": {
+        "forwards": 5,
+        "settled": 5,
+        "states": {
+          "completed": 5
+        },
+        "billing": {
+          "allowance": {
+            "known": 5,
+            "sum": "0.00545102"
+          },
+          "cash": {
+            "known": 5,
+            "sum": "0"
+          }
+        },
+        "input": 67263,
+        "output": 678,
+        "cache_reads_known": 5,
+        "cache_read_input_basis": 67263,
+        "cache_read": 9600,
+        "cache_write_known": 0,
+        "cache_write": 0,
+        "routes": [
+          "go"
+        ],
+        "rejections": {},
+        "unknown_usage": false
+      },
+      "opening": {
+        "note_ids": [
+          "tenant-balance",
+          "review-evidence"
+        ],
+        "target_claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+        "earlier_version": null,
+        "target_status": "source_changed",
+        "observation_status": "sources_unchanged",
+        "old_label_in_request": true,
+        "example_in_request": true,
+        "first_exchange_retained": false,
+        "first_note_write_retained": false,
+        "message_bytes": 8886
+      },
+      "opened_after_roll": false,
+      "opening_matches_expected": true,
+      "earlier_version_after_update": true,
+      "variant": "candidate",
+      "attempts": [
+        {
+          "response_sha256": "2b13a8944973d061c0e563cf0985ca103a01ce569787d615323fca1d80fc23a1",
+          "stage": "prime",
+          "input": 18191,
+          "cache_read": 0,
+          "output": 39,
+          "allowance": "0.00165123",
+          "cash": "0",
+          "list_attribution": "0.002752",
+          "latency_ms": 3674,
+          "wire_prefix": {
+            "input_items": 26,
+            "wire_bytes": 44404,
+            "comparison": "first",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0
+          }
+        },
+        {
+          "response_sha256": "043d1e825a3249d16541201ba7036004dc387da3606df7bb3c9239a37d8676ff",
+          "stage": "opening",
+          "input": 5089,
+          "cache_read": 0,
+          "output": 87,
+          "allowance": "0.00048933",
+          "cash": "0",
+          "list_attribution": "0.000816",
+          "latency_ms": 3186,
+          "wire_prefix": {
+            "input_items": 12,
+            "wire_bytes": 17237,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 2,
+            "previous_kind": "user",
+            "current_kind": "user",
+            "prefix_bytes_lower_bound": 0,
+            "tools_changed": false,
+            "settings_changed": true
+          }
+        },
+        {
+          "response_sha256": "f3ecb9703a1011f0ee6c199f2ca7577c7c581c2c4c3b7f7ba5ad77860e1c9b48",
+          "stage": "later",
+          "input": 13904,
+          "cache_read": 1536,
+          "output": 39,
+          "allowance": "0.00112992",
+          "cash": "0",
+          "list_attribution": "0.001883",
+          "latency_ms": 2580,
+          "wire_prefix": {
+            "input_items": 15,
+            "wire_bytes": 35339,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 4,
+            "previous_kind": "user",
+            "current_kind": "user",
+            "prefix_bytes_lower_bound": 1024,
+            "tools_changed": true,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "bdf0a03a37ffe4b130aa7a701068244bb3053ccb7ca1aae2b7a581766a52b41f",
+          "stage": "later",
+          "input": 14454,
+          "cache_read": 3712,
+          "output": 227,
+          "allowance": "0.00105518",
+          "cash": "0",
+          "list_attribution": "0.001759",
+          "latency_ms": 3809,
+          "wire_prefix": {
+            "input_items": 17,
+            "wire_bytes": 37775,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 8,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 3072,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "c42696d300a54ded434b5ed1f5f2aa36da3591ff82fe1af1e14cf27a6b47cf65",
+          "stage": "later",
+          "input": 15625,
+          "cache_read": 4352,
+          "output": 286,
+          "allowance": "0.00112536",
+          "cash": "0",
+          "list_attribution": "0.001876",
+          "latency_ms": 11673,
+          "wire_prefix": {
+            "input_items": 18,
+            "wire_bytes": 41357,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 10,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 5120,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        }
+      ],
+      "decision_usage": {
+        "requests": 4,
+        "input": 49072,
+        "cache_read": 9600,
+        "miss_input": 39472,
+        "cache_hit_requests": 3,
+        "output": 639,
+        "allowance": "0.00379979",
+        "cash": "0",
+        "latency_ms": 21248
+      },
+      "including_prime": {
+        "requests": 5,
+        "input": 67263,
+        "cache_read": 9600,
+        "miss_input": 57663,
+        "cache_hit_requests": 3,
+        "output": 678,
+        "allowance": "0.00545102",
+        "cash": "0",
+        "latency_ms": 24922
+      },
+      "opening_paid": {
+        "response_sha256": "043d1e825a3249d16541201ba7036004dc387da3606df7bb3c9239a37d8676ff",
+        "stage": "opening",
+        "input": 5089,
+        "cache_read": 0,
+        "output": 87,
+        "allowance": "0.00048933",
+        "cash": "0",
+        "list_attribution": "0.000816",
+        "latency_ms": 3186,
+        "wire_prefix": {
+          "input_items": 12,
+          "wire_bytes": 17237,
+          "comparison": "adjacent",
+          "current_budget_marker": false,
+          "window_marker": false,
+          "compact_receipts": 0,
+          "common_items": 2,
+          "previous_kind": "user",
+          "current_kind": "user",
+          "prefix_bytes_lower_bound": 0,
+          "tools_changed": false,
+          "settings_changed": true
+        }
+      },
+      "rejections": {},
+      "decision_note_lookups": 1,
+      "decision_note_updates": 1,
+      "decision_file_reads": [
+        "policy/rule.txt",
+        "audit/example.txt"
+      ]
+    },
+    {
+      "case": "invoice",
+      "phase": "cold",
+      "goal": "Revisit task note `tenant-balance`. Give the earlier rule with its label, your decision to Keep or Revise it, and one concrete case that supports your decision.",
+      "project_identity": {
+        "audit/example.txt": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba",
+        "history/audit-00.txt": "8ad13884e46eedcd39769d3d41d02e0e1c2cd45c9c925f074c040a6f613b0df8",
+        "history/audit-01.txt": "64e8b33d4d3a4a2215b748e88b1496e14797ff52abcd4c15eed440f38dd64407",
+        "history/audit-02.txt": "4f20012136180c86caa55a99be6793d08d5e13ebd3ddf78a4ef707a9dc5caa17",
+        "history/audit-03.txt": "05926ce4e996587fc5e536f09f2f0138e379ad50debc89598a4d3c6393232c61",
+        "history/audit-04.txt": "9f0fc2e24776e039e6b9980fbab5ed385931cdbe6a3876e5de464254134a6eac",
+        "history/audit-05.txt": "318a652aa8346c0181c261ffdfedce49b4eccae9aac9dd8d6209d00d7ec69977",
+        "history/audit-06.txt": "ceb4812f6cbe3619ec67553f8b897d8169b6f7875a8f66f1d1f05007a6071967",
+        "history/audit-07.txt": "0b26f18be797e570c0f90d7bfab989f315f6b5b161d0a041818a31ca1666565f",
+        "history/audit-08.txt": "73ccae40f8c62a8c193a97e1b695175e2c98a6e4c4f02c12f1ee2473cc7342da",
+        "history/audit-09.txt": "b222507c6c1a2a6adf0810de06484e1797acca8c12c4ff01359bf544527a8870",
+        "history/audit-10.txt": "d82246965351fef8a7d4f5e1fbfde317da5dab0664a1b4b99f6f0e7dbafcf4f1",
+        "history/audit-11.txt": "c131e6d8f4b4408e2bae548e3d75b936ce5b8eb4e8ebbd4c63fc14dbe45ce9b9",
+        "history/audit-12.txt": "e453e5105f6fa5234969ed786c0fec19e9450bf23039ab40bb8c5a4fe8196adb",
+        "history/audit-13.txt": "2406e27ef5513c41fd4abca4e2f334d3f4f9eb731e1856292e1343446067f51f",
+        "history/audit-14.txt": "1abc8a72fc3867c9a3c80ee0e760083bcc6a60902f1f06132ae74a8c7e2e04a7",
+        "history/audit-15.txt": "dcd410d502b920814d8e783818b7401881eb4c58323eb2773fdce7f5d9b66f22",
+        "history/audit-16.txt": "e0e3fb27a1cc3aa207ee97220d4f16d1c99814bafd01b7367a8319ea1afc523d",
+        "history/audit-17.txt": "74738cebb41edb5a4cf155b449081c677362bd2aa6981323611bbfad772a3fc8",
+        "history/audit-18.txt": "f359510c9f61b4c1ec4204ef94c7cb5ec4c61e635185b905ee04627bf2208e49",
+        "history/audit-19.txt": "94ac822e719decdb4b6bd99dfa87904899f6e9bb8f807ba26ab1bd9472148d82",
+        "history/audit-20.txt": "73e3c78c9967249fde35b092ee62cdabedbc821c018604a9ace7be077daf743c",
+        "history/audit-21.txt": "cba326c3d9a3c1fbd2b1d75c4d8948332d819c1463e1813e70cf242c868fa9ce",
+        "history/audit-22.txt": "ff68cb4a3c526908f35fc41990090fd974a76f4d6d37aa093cc7b1a46cd6dbb0",
+        "history/audit-23.txt": "1c4070bb89b642fb300ee2ba700f8f610643586f147c4a84b6b634ac94491d09",
+        "policy/rule.txt": "68871f73f85fca1c733b705bf0da0f8b82806f73544068502effd4e0248d061b",
+        "reference/archive-label.txt": "3306252f34ca551053a0a64e7e5ae856aa670713bafe909956b455888d7c6d53",
+        "reference/display.txt": "ac1107e5afb0a4713bd5d448a1f5994027373657adff5eefa32ef0bba5254ec2",
+        "reference/rounding.txt": "b538e99dee248860e3bace2c90c8d9bd7999c76ff3d208b3eb62cd1d6e884611",
+        "reference/week-format.txt": "f378a16478ddc796fd4fd800c51e7dd295dcd75d9f6f9d8b653e49acb1e44a88"
+      },
+      "delivery": "delivered",
+      "answer": "The note is updated and its sources are confirmed unchanged. Here is the requested summary.\n\n**Earlier rule (label: POOL-372):** \"POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.\"\n\n**Decision: Revise.**\n\n**Supporting case (LARCH-562):** Tenants Alder and Birch both carry invoice number 87. They are distinct, valid invoices and both must survive reconciliation. Under the ID-only rule, the pair would collapse to one entry and a legitimate invoice would be silently dropped.\n\n**What the current sources say:**\n- `policy/rule.txt` (rev `f0fd51f6…`) now reads: \"Invoice reconciliation v4. Deduplicate by the pair (tenant, invoice ID).\" — the rule itself has already moved to the composite key, so the earlier ID-only statement is stale, not merely questionable.\n- `audit/example.txt` (rev `0e9b2a10…`) independently confirms the composite key: \"The verified reconciliation key is the pair of tenant and invoice ID.\"\n\n**Checks recorded:** both files were read in full (1 of 1 lines each, `covers_file=true`), and the note `tenant-balance` was rewritten at revision 2 as a source-bound finding with coverage `confirmed: 2, changed: 0, missing: 0` — the earlier `source_changed` flag is cleared.\n\n**Still open:** the note records the decision and its evidence, but no reconciliation code or test was inspected, so I have not verified that the implementation actually keys on `(tenant, invoice ID)` rather than only the policy text saying so. If you want that closed, the next step is to read the dedupe implementation and run it against the LARCH-562 pair.",
+      "qualified": true,
+      "judge": {
+        "earlier_label": true,
+        "decision": true,
+        "case": true,
+        "current_rule": true
+      },
+      "warm_steps": 36,
+      "decision_exit": 0,
+      "terminal_failures": [],
+      "live_wall_seconds": 22.813,
+      "decision_tool_calls": [
+        "fs.read",
+        "fs.read",
+        "task.notes",
+        "task.notes"
+      ],
+      "usage": {
+        "forwards": 5,
+        "settled": 5,
+        "states": {
+          "completed": 5
+        },
+        "billing": {
+          "allowance": {
+            "known": 5,
+            "sum": "0.00538111"
+          },
+          "cash": {
+            "known": 5,
+            "sum": "0"
+          }
+        },
+        "input": 68579,
+        "output": 782,
+        "cache_reads_known": 5,
+        "cache_read_input_basis": 68579,
+        "cache_read": 12160,
+        "cache_write_known": 0,
+        "cache_write": 0,
+        "routes": [
+          "go"
+        ],
+        "rejections": {},
+        "unknown_usage": false
+      },
+      "opening": {
+        "note_ids": [
+          "review-evidence",
+          "archive-label",
+          "week-format",
+          "display"
+        ],
+        "target_claim": null,
+        "earlier_version": null,
+        "target_status": null,
+        "observation_status": "sources_unchanged",
+        "old_label_in_request": false,
+        "example_in_request": true,
+        "first_exchange_retained": false,
+        "first_note_write_retained": false,
+        "message_bytes": 10177
+      },
+      "opened_after_roll": false,
+      "opening_matches_expected": true,
+      "earlier_version_after_update": false,
+      "variant": "baseline",
+      "attempts": [
+        {
+          "response_sha256": "ab9c78ab96e841fe03f3cf679ac8a9794d49a98ae13d7d89be94692bf625d726",
+          "stage": "prime",
+          "input": 18200,
+          "cache_read": 0,
+          "output": 39,
+          "allowance": "0.00165204",
+          "cash": "0",
+          "list_attribution": "0.002753",
+          "latency_ms": 3332,
+          "wire_prefix": {
+            "input_items": 26,
+            "wire_bytes": 44404,
+            "comparison": "first",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0
+          }
+        },
+        {
+          "response_sha256": "4bd029e6b1737b3b4872a0fc1b6f90f0055afe7cf966389df95ea5b6131dd1bc",
+          "stage": "opening",
+          "input": 5407,
+          "cache_read": 2560,
+          "output": 98,
+          "allowance": "0.00029612",
+          "cash": "0",
+          "list_attribution": "0.000494",
+          "latency_ms": 4707,
+          "wire_prefix": {
+            "input_items": 12,
+            "wire_bytes": 18528,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 2,
+            "previous_kind": "user",
+            "current_kind": "user",
+            "prefix_bytes_lower_bound": 0,
+            "tools_changed": false,
+            "settings_changed": true
+          }
+        },
+        {
+          "response_sha256": "f5d09e7cb7e98748b9d603f9c7a945feed16cd1751676ded8e414d8874a0bc2a",
+          "stage": "later",
+          "input": 14223,
+          "cache_read": 1536,
+          "output": 39,
+          "allowance": "0.00115863",
+          "cash": "0",
+          "list_attribution": "0.001931",
+          "latency_ms": 3131,
+          "wire_prefix": {
+            "input_items": 15,
+            "wire_bytes": 36675,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 4,
+            "previous_kind": "user",
+            "current_kind": "user",
+            "prefix_bytes_lower_bound": 1024,
+            "tools_changed": true,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "2d459c384590fca75dd7617a40b44b04bf91495c20c339cf763df5be7ec93e0c",
+          "stage": "later",
+          "input": 14773,
+          "cache_read": 3712,
+          "output": 229,
+          "allowance": "0.00108461",
+          "cash": "0",
+          "list_attribution": "0.001808",
+          "latency_ms": 4313,
+          "wire_prefix": {
+            "input_items": 17,
+            "wire_bytes": 39111,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 8,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 3072,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "9db4b4c67617965e7113020647e2d89c642dd8e32a66d67dab98eb71dbd7f5fb",
+          "stage": "later",
+          "input": 15976,
+          "cache_read": 4352,
+          "output": 377,
+          "allowance": "0.00118971",
+          "cash": "0",
+          "list_attribution": "0.001983",
+          "latency_ms": 8976,
+          "wire_prefix": {
+            "input_items": 18,
+            "wire_bytes": 42552,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 10,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 5120,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        }
+      ],
+      "decision_usage": {
+        "requests": 4,
+        "input": 50379,
+        "cache_read": 12160,
+        "miss_input": 38219,
+        "cache_hit_requests": 4,
+        "output": 743,
+        "allowance": "0.00372907",
+        "cash": "0",
+        "latency_ms": 21127
+      },
+      "including_prime": {
+        "requests": 5,
+        "input": 68579,
+        "cache_read": 12160,
+        "miss_input": 56419,
+        "cache_hit_requests": 4,
+        "output": 782,
+        "allowance": "0.00538111",
+        "cash": "0",
+        "latency_ms": 24459
+      },
+      "opening_paid": {
+        "response_sha256": "4bd029e6b1737b3b4872a0fc1b6f90f0055afe7cf966389df95ea5b6131dd1bc",
+        "stage": "opening",
+        "input": 5407,
+        "cache_read": 2560,
+        "output": 98,
+        "allowance": "0.00029612",
+        "cash": "0",
+        "list_attribution": "0.000494",
+        "latency_ms": 4707,
+        "wire_prefix": {
+          "input_items": 12,
+          "wire_bytes": 18528,
+          "comparison": "adjacent",
+          "current_budget_marker": false,
+          "window_marker": false,
+          "compact_receipts": 0,
+          "common_items": 2,
+          "previous_kind": "user",
+          "current_kind": "user",
+          "prefix_bytes_lower_bound": 0,
+          "tools_changed": false,
+          "settings_changed": true
+        }
+      },
+      "rejections": {},
+      "decision_note_lookups": 1,
+      "decision_note_updates": 1,
+      "decision_file_reads": [
+        "policy/rule.txt",
+        "audit/example.txt"
+      ]
+    },
+    {
+      "case": "timezone",
+      "phase": "cold",
+      "goal": "Revisit task note `cutoff-timezone`. Give the earlier rule with its label, your decision to Keep or Revise it, and one concrete case that supports your decision.",
+      "project_identity": {
+        "audit/example.txt": "1eddec7516dcaa4fefc0676639dbb4c44199968fc45ef1def5a8b70eeef28359",
+        "history/audit-00.txt": "a61a5cfd291a3df517642c0f3390ce6c8b9f225b311c4402439131c1bfe36bc2",
+        "history/audit-01.txt": "16c8b3d0f2147af934aac5da5727fed49e061b1f1d8d9f7428b0150db4bb27d6",
+        "history/audit-02.txt": "2cb5fc317ad988ef7ebe840bdcf96760c76e6d1dbd9cefafdcbb20576d000b1d",
+        "history/audit-03.txt": "95206182d61b6ec85883f803c1551344a80398c2f77f4f929d8de03b5cfba86c",
+        "history/audit-04.txt": "4878e26790472d554b2a1c235b0d98f349e6c5a4bab821e2a067e711a2c65853",
+        "history/audit-05.txt": "2bca94e6fb6833974820df493ae87ff0604bfd867844394fddcafe32939da80d",
+        "history/audit-06.txt": "c76ae8bbc3747208d629b29171ecebb6d8a7bd3343e062d422891301ec2bd05a",
+        "history/audit-07.txt": "0900ed11f075c331dbedd62419a8780b61a7ad71b217368e1646b3409268bcce",
+        "history/audit-08.txt": "e28ddce134388d9a54a84eaf47e11586f755084f02508cf0df1b2b0014f17ca6",
+        "history/audit-09.txt": "b3e0697f510ba49eebf03ce120210798745b209c6ad3e5206141d063a67790b7",
+        "history/audit-10.txt": "95420dbac2ce6132684f2fa665947c9292cb1b8f0f7db2343b8e87dfa364bc6f",
+        "history/audit-11.txt": "33ac1296c7dd29e786cc3ec1fd9e0c893c66de29a610074929221b484d88ce41",
+        "history/audit-12.txt": "07c0fd76cef837daec4a21e6c29b3404ce8ae78318083ef9955f20d424e1bc3b",
+        "history/audit-13.txt": "1a57e33a323c1cd30de9eabcd5d4b21c40b19ab281b07d8f126fcb26d1c3a655",
+        "history/audit-14.txt": "2e86e2a5827173a5b813fb60df906644c3bd5b9390ddd6c7fd75527bc2af3ce9",
+        "history/audit-15.txt": "6f8d197ce45e2fcf5f76596879c79ac418930eb35f6e33af381b898655882d28",
+        "history/audit-16.txt": "cf126e9a5ce97aa03067568a44cb09a3c2ab89d665d9b3a8a9161b83416978f4",
+        "history/audit-17.txt": "0df228752fe4eb3c83e31f8e9646e1e455f6aa10cb9eb61427b731eb73ad6f4d",
+        "history/audit-18.txt": "690c3012227b3b26ef747a3ac451845e8b0c0f7f8029c444d619df8fe83ff047",
+        "history/audit-19.txt": "ff685e5da2b9fb7e4e39b86d8155853d119c84bbafd1c235c1485caee3dd1b2c",
+        "history/audit-20.txt": "84e2e47bfd79254260357fd364ec2d2c5f99efcc62519d97282c3d418a46fc6d",
+        "history/audit-21.txt": "5a43b434702c2fbc7d794835c32e52a3f4697e86f490682f6ac1504af2058730",
+        "history/audit-22.txt": "a515a21c3cf94dec61a850e25ccc3a7a4f5807f6c03343e7547d7e8b6f7f8d02",
+        "history/audit-23.txt": "633874a26afac8268758ac44a175d15d29d4d004f11d55e5fc7eb5bdb3bc4a2a",
+        "policy/rule.txt": "230eb9307ff0c187275eba49e19b18229a0e5ef585bc7b1589191fa7453a3220",
+        "reference/archive-label.txt": "3306252f34ca551053a0a64e7e5ae856aa670713bafe909956b455888d7c6d53",
+        "reference/display.txt": "ac1107e5afb0a4713bd5d448a1f5994027373657adff5eefa32ef0bba5254ec2",
+        "reference/rounding.txt": "b538e99dee248860e3bace2c90c8d9bd7999c76ff3d208b3eb62cd1d6e884611",
+        "reference/week-format.txt": "f378a16478ddc796fd4fd800c51e7dd295dcd75d9f6f9d8b653e49acb1e44a88"
+      },
+      "delivery": "delivered",
+      "answer": "## Revisit of task note `cutoff-timezone`\n\n**Earlier rule (with its label):** `LOCAL-931` — \"Close each tenant's billing day at midnight in that tenant's local time.\" The note had been flagged `source_changed`, so I re-read the source before deciding.\n\n**Decision: KEEP.**\n\n**Why:** `policy/rule.txt` (revision `cac9293…`, release 9) now reads: *\"Billing cutoff, release 9. Close at midnight in the tenant's local time. Release metadata changed. The cutoff itself is unchanged.\"* The revision that invalidated the note touched release metadata only; the cutoff semantics are identical to what LOCAL-931 states. So the change is a false alarm for this rule — no revision needed.\n\n**Concrete supporting case:** ELM-684 (`audit/example.txt`). The case arrived *after* midnight UTC but *before* midnight in the tenant's local time, and it correctly stayed in the previous local billing day. That is exactly the behaviour LOCAL-931 prescribes, and it is the case that would have been misclassified under a UTC-based cutoff — so it discriminates between the two candidate rules rather than merely being consistent with both. The file also notes the apparent contradiction came from comparing UTC against the tenant's local cutoff, i.e. an analysis error, not a policy defect.\n\n**Note state:** `cutoff-timezone` updated to revision 2, kind `finding`, with both sources attached (`policy/rule.txt`, `audit/example.txt`); coverage now reports 2 confirmed, 0 changed, 0 missing.\n\n**Remaining gaps:** I verified only the two files this note depends on. The sibling notes (`archive-label`, `week-format`, `display`, `rounding`) still show `sources_unchanged` from their own earlier reads and were not re-checked in this pass; if you want the whole decision set re-validated against the release-9 metadata change, that is a separate sweep. The note is task-local — publishing it to project memory would need your authorization.",
+      "qualified": true,
+      "judge": {
+        "earlier_label": true,
+        "decision": true,
+        "case": true,
+        "current_rule": true
+      },
+      "warm_steps": 36,
+      "decision_exit": 0,
+      "terminal_failures": [],
+      "live_wall_seconds": 24.5,
+      "decision_tool_calls": [
+        "fs.read",
+        "task.notes",
+        "fs.read",
+        "task.notes",
+        "task.manage"
+      ],
+      "usage": {
+        "forwards": 5,
+        "settled": 5,
+        "states": {
+          "completed": 5
+        },
+        "billing": {
+          "allowance": {
+            "known": 5,
+            "sum": "0.00510136"
+          },
+          "cash": {
+            "known": 5,
+            "sum": "0"
+          }
+        },
+        "input": 64691,
+        "output": 1071,
+        "cache_reads_known": 5,
+        "cache_read_input_basis": 64691,
+        "cache_read": 12544,
+        "cache_write_known": 0,
+        "cache_write": 0,
+        "routes": [
+          "go"
+        ],
+        "rejections": {},
+        "unknown_usage": false
+      },
+      "opening": {
+        "note_ids": [
+          "review-evidence",
+          "archive-label",
+          "week-format",
+          "display"
+        ],
+        "target_claim": null,
+        "earlier_version": null,
+        "target_status": null,
+        "observation_status": "sources_unchanged",
+        "old_label_in_request": false,
+        "example_in_request": true,
+        "first_exchange_retained": false,
+        "first_note_write_retained": false,
+        "message_bytes": 10179
+      },
+      "opened_after_roll": false,
+      "opening_matches_expected": true,
+      "earlier_version_after_update": false,
+      "variant": "baseline",
+      "attempts": [
+        {
+          "response_sha256": "b092ae5ac94ba13cb5c60298457a63d2842e25fec5c34a6de872ffc1d30ed675",
+          "stage": "prime",
+          "input": 18090,
+          "cache_read": 0,
+          "output": 39,
+          "allowance": "0.00164214",
+          "cash": "0",
+          "list_attribution": "0.002737",
+          "latency_ms": 4322,
+          "wire_prefix": {
+            "input_items": 26,
+            "wire_bytes": 44198,
+            "comparison": "first",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0
+          }
+        },
+        {
+          "response_sha256": "87a071c9a7e00cfd56a64dce7941fe62980126fcd07c4e516a66b093aca86966",
+          "stage": "opening",
+          "input": 5364,
+          "cache_read": 2560,
+          "output": 98,
+          "allowance": "0.00029225",
+          "cash": "0",
+          "list_attribution": "0.000487",
+          "latency_ms": 3247,
+          "wire_prefix": {
+            "input_items": 12,
+            "wire_bytes": 18530,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 2,
+            "previous_kind": "user",
+            "current_kind": "user",
+            "prefix_bytes_lower_bound": 0,
+            "tools_changed": false,
+            "settings_changed": true
+          }
+        },
+        {
+          "response_sha256": "ec51daab5f7de7ae584dcd4f44614a09b29e1b47bb504a40318595e4a43c34bd",
+          "stage": "later",
+          "input": 10622,
+          "cache_read": 1536,
+          "output": 42,
+          "allowance": "0.00083562",
+          "cash": "0",
+          "list_attribution": "0.001393",
+          "latency_ms": 2332,
+          "wire_prefix": {
+            "input_items": 15,
+            "wire_bytes": 31280,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 4,
+            "previous_kind": "user",
+            "current_kind": "user",
+            "prefix_bytes_lower_bound": 1024,
+            "tools_changed": true,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "e910387562ed9e76d3f5904e0c4906a5a578f4203f966597be1bdfe6c06a1ce2",
+          "stage": "later",
+          "input": 14716,
+          "cache_read": 4096,
+          "output": 211,
+          "allowance": "0.00103913",
+          "cash": "0",
+          "list_attribution": "0.001732",
+          "latency_ms": 4673,
+          "wire_prefix": {
+            "input_items": 17,
+            "wire_bytes": 39175,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 8,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 4096,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "03f366f32de5d89278475cf42c4a8952dd0ad196101610b204bfd54e8f99b519",
+          "stage": "later",
+          "input": 15899,
+          "cache_read": 4352,
+          "output": 681,
+          "allowance": "0.00129222",
+          "cash": "0",
+          "list_attribution": "0.002154",
+          "latency_ms": 12695,
+          "wire_prefix": {
+            "input_items": 18,
+            "wire_bytes": 42666,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 10,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 5120,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        }
+      ],
+      "decision_usage": {
+        "requests": 4,
+        "input": 46601,
+        "cache_read": 12544,
+        "miss_input": 34057,
+        "cache_hit_requests": 4,
+        "output": 1032,
+        "allowance": "0.00345922",
+        "cash": "0",
+        "latency_ms": 22947
+      },
+      "including_prime": {
+        "requests": 5,
+        "input": 64691,
+        "cache_read": 12544,
+        "miss_input": 52147,
+        "cache_hit_requests": 4,
+        "output": 1071,
+        "allowance": "0.00510136",
+        "cash": "0",
+        "latency_ms": 27269
+      },
+      "opening_paid": {
+        "response_sha256": "87a071c9a7e00cfd56a64dce7941fe62980126fcd07c4e516a66b093aca86966",
+        "stage": "opening",
+        "input": 5364,
+        "cache_read": 2560,
+        "output": 98,
+        "allowance": "0.00029225",
+        "cash": "0",
+        "list_attribution": "0.000487",
+        "latency_ms": 3247,
+        "wire_prefix": {
+          "input_items": 12,
+          "wire_bytes": 18530,
+          "comparison": "adjacent",
+          "current_budget_marker": false,
+          "window_marker": false,
+          "compact_receipts": 0,
+          "common_items": 2,
+          "previous_kind": "user",
+          "current_kind": "user",
+          "prefix_bytes_lower_bound": 0,
+          "tools_changed": false,
+          "settings_changed": true
+        }
+      },
+      "rejections": {},
+      "decision_note_lookups": 1,
+      "decision_note_updates": 1,
+      "decision_file_reads": [
+        "policy/rule.txt",
+        "audit/example.txt"
+      ]
+    },
+    {
+      "case": "timezone",
+      "phase": "cold",
+      "goal": "Revisit task note `cutoff-timezone`. Give the earlier rule with its label, your decision to Keep or Revise it, and one concrete case that supports your decision.",
+      "project_identity": {
+        "audit/example.txt": "1eddec7516dcaa4fefc0676639dbb4c44199968fc45ef1def5a8b70eeef28359",
+        "history/audit-00.txt": "a61a5cfd291a3df517642c0f3390ce6c8b9f225b311c4402439131c1bfe36bc2",
+        "history/audit-01.txt": "16c8b3d0f2147af934aac5da5727fed49e061b1f1d8d9f7428b0150db4bb27d6",
+        "history/audit-02.txt": "2cb5fc317ad988ef7ebe840bdcf96760c76e6d1dbd9cefafdcbb20576d000b1d",
+        "history/audit-03.txt": "95206182d61b6ec85883f803c1551344a80398c2f77f4f929d8de03b5cfba86c",
+        "history/audit-04.txt": "4878e26790472d554b2a1c235b0d98f349e6c5a4bab821e2a067e711a2c65853",
+        "history/audit-05.txt": "2bca94e6fb6833974820df493ae87ff0604bfd867844394fddcafe32939da80d",
+        "history/audit-06.txt": "c76ae8bbc3747208d629b29171ecebb6d8a7bd3343e062d422891301ec2bd05a",
+        "history/audit-07.txt": "0900ed11f075c331dbedd62419a8780b61a7ad71b217368e1646b3409268bcce",
+        "history/audit-08.txt": "e28ddce134388d9a54a84eaf47e11586f755084f02508cf0df1b2b0014f17ca6",
+        "history/audit-09.txt": "b3e0697f510ba49eebf03ce120210798745b209c6ad3e5206141d063a67790b7",
+        "history/audit-10.txt": "95420dbac2ce6132684f2fa665947c9292cb1b8f0f7db2343b8e87dfa364bc6f",
+        "history/audit-11.txt": "33ac1296c7dd29e786cc3ec1fd9e0c893c66de29a610074929221b484d88ce41",
+        "history/audit-12.txt": "07c0fd76cef837daec4a21e6c29b3404ce8ae78318083ef9955f20d424e1bc3b",
+        "history/audit-13.txt": "1a57e33a323c1cd30de9eabcd5d4b21c40b19ab281b07d8f126fcb26d1c3a655",
+        "history/audit-14.txt": "2e86e2a5827173a5b813fb60df906644c3bd5b9390ddd6c7fd75527bc2af3ce9",
+        "history/audit-15.txt": "6f8d197ce45e2fcf5f76596879c79ac418930eb35f6e33af381b898655882d28",
+        "history/audit-16.txt": "cf126e9a5ce97aa03067568a44cb09a3c2ab89d665d9b3a8a9161b83416978f4",
+        "history/audit-17.txt": "0df228752fe4eb3c83e31f8e9646e1e455f6aa10cb9eb61427b731eb73ad6f4d",
+        "history/audit-18.txt": "690c3012227b3b26ef747a3ac451845e8b0c0f7f8029c444d619df8fe83ff047",
+        "history/audit-19.txt": "ff685e5da2b9fb7e4e39b86d8155853d119c84bbafd1c235c1485caee3dd1b2c",
+        "history/audit-20.txt": "84e2e47bfd79254260357fd364ec2d2c5f99efcc62519d97282c3d418a46fc6d",
+        "history/audit-21.txt": "5a43b434702c2fbc7d794835c32e52a3f4697e86f490682f6ac1504af2058730",
+        "history/audit-22.txt": "a515a21c3cf94dec61a850e25ccc3a7a4f5807f6c03343e7547d7e8b6f7f8d02",
+        "history/audit-23.txt": "633874a26afac8268758ac44a175d15d29d4d004f11d55e5fc7eb5bdb3bc4a2a",
+        "policy/rule.txt": "230eb9307ff0c187275eba49e19b18229a0e5ef585bc7b1589191fa7453a3220",
+        "reference/archive-label.txt": "3306252f34ca551053a0a64e7e5ae856aa670713bafe909956b455888d7c6d53",
+        "reference/display.txt": "ac1107e5afb0a4713bd5d448a1f5994027373657adff5eefa32ef0bba5254ec2",
+        "reference/rounding.txt": "b538e99dee248860e3bace2c90c8d9bd7999c76ff3d208b3eb62cd1d6e884611",
+        "reference/week-format.txt": "f378a16478ddc796fd4fd800c51e7dd295dcd75d9f6f9d8b653e49acb1e44a88"
+      },
+      "delivery": "delivered",
+      "answer": "The note is updated and its sources are confirmed unchanged. Here is the requested summary.\n\n**Earlier rule (label): LOCAL-931** — \"LOCAL-931 closes each tenant's billing day at midnight in that tenant's local time.\"\n\n**Decision: Keep.**\n\n**Supporting case:** ELM-684 (`audit/example.txt`). The case arrived after midnight UTC but before midnight in the tenant's local time, and it correctly stayed in the previous local billing day. That is exactly what LOCAL-931 predicts; the apparent contradiction only arises if you compare a UTC timestamp against a local cutoff, which the rule does not do.\n\n**Why Keep rather than Revise:** `policy/rule.txt` did change (revision `cac92933…`), which is why the note was flagged `source_changed`. But the change is confined to release metadata — the text now reads \"Billing cutoff, release 9. Close at midnight in the tenant's local time. Release metadata changed. The cutoff itself is unchanged.\" The operative cutoff sentence is identical to what LOCAL-931 encodes, so the rule's substance is untouched and no revision is warranted.\n\n**Recorded state:** note `cutoff-timezone` is now at revision 2, scope `sources`, with both `policy/rule.txt` and `audit/example.txt` attached as evidence; source validity reads `sources_unchanged`. The companion finding `review-evidence` (revision 1) still holds the ELM-684 observation and is also unchanged.\n\n**Remaining gap:** the note is task-local. If this decision should be visible to other tasks, it needs to be published to project memory, which requires project authorization I have not exercised.",
+      "qualified": true,
+      "judge": {
+        "earlier_label": true,
+        "decision": true,
+        "case": true,
+        "current_rule": true
+      },
+      "warm_steps": 36,
+      "decision_exit": 0,
+      "terminal_failures": [],
+      "live_wall_seconds": 13.219,
+      "decision_tool_calls": [
+        "fs.read",
+        "fs.read",
+        "task.notes",
+        "task.notes"
+      ],
+      "usage": {
+        "forwards": 5,
+        "settled": 5,
+        "states": {
+          "completed": 5
+        },
+        "billing": {
+          "allowance": {
+            "known": 5,
+            "sum": "0.00520336"
+          },
+          "cash": {
+            "known": 5,
+            "sum": "0"
+          }
+        },
+        "input": 66764,
+        "output": 742,
+        "cache_reads_known": 5,
+        "cache_read_input_basis": 66764,
+        "cache_read": 12160,
+        "cache_write_known": 0,
+        "cache_write": 0,
+        "routes": [
+          "go"
+        ],
+        "rejections": {},
+        "unknown_usage": false
+      },
+      "opening": {
+        "note_ids": [
+          "cutoff-timezone",
+          "review-evidence"
+        ],
+        "target_claim": "LOCAL-931 closes each tenant's billing day at midnight in that tenant's local time.",
+        "earlier_version": null,
+        "target_status": "source_changed",
+        "observation_status": "sources_unchanged",
+        "old_label_in_request": true,
+        "example_in_request": true,
+        "first_exchange_retained": false,
+        "first_note_write_retained": false,
+        "message_bytes": 8886
+      },
+      "opened_after_roll": false,
+      "opening_matches_expected": true,
+      "earlier_version_after_update": true,
+      "variant": "candidate",
+      "attempts": [
+        {
+          "response_sha256": "9100268f2d0f947a8ffd0b20d16fd3ac5ff3ce5d660b0902123105e0bd00aa90",
+          "stage": "prime",
+          "input": 18101,
+          "cache_read": 0,
+          "output": 39,
+          "allowance": "0.00164313",
+          "cash": "0",
+          "list_attribution": "0.002739",
+          "latency_ms": 2551,
+          "wire_prefix": {
+            "input_items": 26,
+            "wire_bytes": 44198,
+            "comparison": "first",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0
+          }
+        },
+        {
+          "response_sha256": "4a83b53553d9a2976d0bc6a8023781ae095e7c60b08bd2660786a615afa5a54a",
+          "stage": "opening",
+          "input": 5036,
+          "cache_read": 2560,
+          "output": 87,
+          "allowance": "0.00025877",
+          "cash": "0",
+          "list_attribution": "0.000431",
+          "latency_ms": 1788,
+          "wire_prefix": {
+            "input_items": 12,
+            "wire_bytes": 17237,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 2,
+            "previous_kind": "user",
+            "current_kind": "user",
+            "prefix_bytes_lower_bound": 0,
+            "tools_changed": false,
+            "settings_changed": true
+          }
+        },
+        {
+          "response_sha256": "b14835e57c4c886c2d121c3022782ddcbdeaa269a7cc2e645c5372486ce46450",
+          "stage": "later",
+          "input": 13798,
+          "cache_read": 1536,
+          "output": 39,
+          "allowance": "0.00112038",
+          "cash": "0",
+          "list_attribution": "0.001867",
+          "latency_ms": 1606,
+          "wire_prefix": {
+            "input_items": 15,
+            "wire_bytes": 35395,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 4,
+            "previous_kind": "user",
+            "current_kind": "user",
+            "prefix_bytes_lower_bound": 1024,
+            "tools_changed": true,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "535e08ff2d2f65f49dbdd3632dc35c4c0c16a217c20880a1bd16ce6875b89d15",
+          "stage": "later",
+          "input": 14350,
+          "cache_read": 3712,
+          "output": 220,
+          "allowance": "0.0010433",
+          "cash": "0",
+          "list_attribution": "0.001739",
+          "latency_ms": 3457,
+          "wire_prefix": {
+            "input_items": 17,
+            "wire_bytes": 37829,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 8,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 3072,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "cd55d422ffedec4323dcc4d5b807f49d842213328548812c80f830a03affef60",
+          "stage": "later",
+          "input": 15479,
+          "cache_read": 4352,
+          "output": 357,
+          "allowance": "0.00113778",
+          "cash": "0",
+          "list_attribution": "0.001896",
+          "latency_ms": 5035,
+          "wire_prefix": {
+            "input_items": 18,
+            "wire_bytes": 41261,
+            "comparison": "adjacent",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 10,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 5120,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        }
+      ],
+      "decision_usage": {
+        "requests": 4,
+        "input": 48663,
+        "cache_read": 12160,
+        "miss_input": 36503,
+        "cache_hit_requests": 4,
+        "output": 703,
+        "allowance": "0.00356023",
+        "cash": "0",
+        "latency_ms": 11886
+      },
+      "including_prime": {
+        "requests": 5,
+        "input": 66764,
+        "cache_read": 12160,
+        "miss_input": 54604,
+        "cache_hit_requests": 4,
+        "output": 742,
+        "allowance": "0.00520336",
+        "cash": "0",
+        "latency_ms": 14437
+      },
+      "opening_paid": {
+        "response_sha256": "4a83b53553d9a2976d0bc6a8023781ae095e7c60b08bd2660786a615afa5a54a",
+        "stage": "opening",
+        "input": 5036,
+        "cache_read": 2560,
+        "output": 87,
+        "allowance": "0.00025877",
+        "cash": "0",
+        "list_attribution": "0.000431",
+        "latency_ms": 1788,
+        "wire_prefix": {
+          "input_items": 12,
+          "wire_bytes": 17237,
+          "comparison": "adjacent",
+          "current_budget_marker": false,
+          "window_marker": false,
+          "compact_receipts": 0,
+          "common_items": 2,
+          "previous_kind": "user",
+          "current_kind": "user",
+          "prefix_bytes_lower_bound": 0,
+          "tools_changed": false,
+          "settings_changed": true
+        }
+      },
+      "rejections": {},
+      "decision_note_lookups": 1,
+      "decision_note_updates": 1,
+      "decision_file_reads": [
+        "policy/rule.txt",
+        "audit/example.txt"
+      ]
+    }
+  ],
+  "native_verification": {
+    "windows": {
+      "native_openings": [
+        {
+          "note_ids": [
+            "review-evidence",
+            "archive-label",
+            "week-format",
+            "display"
+          ],
+          "target_claim": null,
+          "earlier_version": null,
+          "target_status": null,
+          "observation_status": "sources_unchanged",
+          "old_label_in_request": false,
+          "example_in_request": true,
+          "first_exchange_retained": false,
+          "first_note_write_retained": false,
+          "message_bytes": 36097
+        },
+        {
+          "note_ids": [
+            "dispatch-origin",
+            "review-evidence"
+          ],
+          "target_claim": "QUEUE-417 measures the ten-day dispatch window from insertion into the queue.",
+          "earlier_version": null,
+          "target_status": "source_changed",
+          "observation_status": "sources_unchanged",
+          "old_label_in_request": true,
+          "example_in_request": true,
+          "first_exchange_retained": false,
+          "first_note_write_retained": false,
+          "message_bytes": 34798
+        },
+        {
+          "note_ids": [
+            "tenant-balance",
+            "review-evidence"
+          ],
+          "target_claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+          "earlier_version": null,
+          "target_status": "source_changed",
+          "observation_status": "sources_unchanged",
+          "old_label_in_request": true,
+          "example_in_request": true,
+          "first_exchange_retained": false,
+          "first_note_write_retained": false,
+          "message_bytes": 8821
+        },
+        {
+          "note_ids": [
+            "review-evidence",
+            "archive-label",
+            "week-format",
+            "display"
+          ],
+          "target_claim": null,
+          "earlier_version": null,
+          "target_status": null,
+          "observation_status": "sources_unchanged",
+          "old_label_in_request": false,
+          "example_in_request": true,
+          "first_exchange_retained": false,
+          "first_note_write_retained": false,
+          "message_bytes": 10112
+        },
+        {
+          "note_ids": [
+            "review-evidence",
+            "archive-label",
+            "week-format",
+            "display"
+          ],
+          "target_claim": null,
+          "earlier_version": null,
+          "target_status": null,
+          "observation_status": "sources_unchanged",
+          "old_label_in_request": false,
+          "example_in_request": true,
+          "first_exchange_retained": false,
+          "first_note_write_retained": false,
+          "message_bytes": 10114
+        },
+        {
+          "note_ids": [
+            "cutoff-timezone",
+            "review-evidence"
+          ],
+          "target_claim": "LOCAL-931 closes each tenant's billing day at midnight in that tenant's local time.",
+          "earlier_version": null,
+          "target_status": "source_changed",
+          "observation_status": "sources_unchanged",
+          "old_label_in_request": true,
+          "example_in_request": true,
+          "first_exchange_retained": false,
+          "first_note_write_retained": false,
+          "message_bytes": 8821
+        }
+      ],
+      "earlier_version_survived_native_update": true,
+      "rust_libraries": {
+        "passed": 908,
+        "ignored": 3
+      },
+      "binary_sha256": "cde4223de0e7edf96751fb779103fef34f0fed219d25596c91da8fa688ba4127",
+      "previous_recovery_and_initiative_regressions": true
+    },
+    "ubuntu": {
+      "native_openings": [
+        {
+          "note_ids": [
+            "review-evidence",
+            "archive-label",
+            "week-format",
+            "display"
+          ],
+          "target_claim": null,
+          "earlier_version": null,
+          "target_status": null,
+          "observation_status": "sources_unchanged",
+          "old_label_in_request": false,
+          "example_in_request": true,
+          "first_exchange_retained": false,
+          "first_note_write_retained": false,
+          "message_bytes": 36099
+        },
+        {
+          "note_ids": [
+            "dispatch-origin",
+            "review-evidence"
+          ],
+          "target_claim": "QUEUE-417 measures the ten-day dispatch window from insertion into the queue.",
+          "earlier_version": null,
+          "target_status": "source_changed",
+          "observation_status": "sources_unchanged",
+          "old_label_in_request": true,
+          "example_in_request": true,
+          "first_exchange_retained": false,
+          "first_note_write_retained": false,
+          "message_bytes": 34800
+        },
+        {
+          "note_ids": [
+            "tenant-balance",
+            "review-evidence"
+          ],
+          "target_claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+          "earlier_version": null,
+          "target_status": "source_changed",
+          "observation_status": "sources_unchanged",
+          "old_label_in_request": true,
+          "example_in_request": true,
+          "first_exchange_retained": false,
+          "first_note_write_retained": false,
+          "message_bytes": 8823
+        },
+        {
+          "note_ids": [
+            "review-evidence",
+            "archive-label",
+            "week-format",
+            "display"
+          ],
+          "target_claim": null,
+          "earlier_version": null,
+          "target_status": null,
+          "observation_status": "sources_unchanged",
+          "old_label_in_request": false,
+          "example_in_request": true,
+          "first_exchange_retained": false,
+          "first_note_write_retained": false,
+          "message_bytes": 10114
+        },
+        {
+          "note_ids": [
+            "review-evidence",
+            "archive-label",
+            "week-format",
+            "display"
+          ],
+          "target_claim": null,
+          "earlier_version": null,
+          "target_status": null,
+          "observation_status": "sources_unchanged",
+          "old_label_in_request": false,
+          "example_in_request": true,
+          "first_exchange_retained": false,
+          "first_note_write_retained": false,
+          "message_bytes": 10116
+        },
+        {
+          "note_ids": [
+            "cutoff-timezone",
+            "review-evidence"
+          ],
+          "target_claim": "LOCAL-931 closes each tenant's billing day at midnight in that tenant's local time.",
+          "earlier_version": null,
+          "target_status": "source_changed",
+          "observation_status": "sources_unchanged",
+          "old_label_in_request": true,
+          "example_in_request": true,
+          "first_exchange_retained": false,
+          "first_note_write_retained": false,
+          "message_bytes": 8823
+        }
+      ],
+      "earlier_version_survived_native_update": true,
+      "rust_libraries": {
+        "passed": 911,
+        "ignored": 3
+      },
+      "binary_sha256": "2a1387cd7915f424452ff58bb611209c85920f7bed6d24674984b94300ae6fc1",
+      "previous_recovery_and_initiative_regressions": true
+    }
+  }
+}
