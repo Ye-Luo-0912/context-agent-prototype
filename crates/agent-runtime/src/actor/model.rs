@@ -3606,18 +3606,23 @@ impl RuntimeActor {
         }
         if !include_task_note_claims {
             let _ = stats.take_task_notes(&mut input);
-        } else if let Some(path) = self
-            .state
-            .turn
-            .as_ref()
-            .and_then(|turn| turn.reply_evidence.source_refresh_path())
-            && let Some(note) = crate::prompt::task_notes_message(
-                prompt_progress,
-                &turn_frame.user_message,
-                Some(path),
-            )
-        {
-            stats.update_task_notes(&mut input, note.message);
+        } else if let Some(turn) = self.state.turn.as_ref() {
+            let path = turn.reply_evidence.source_refresh_path();
+            let earlier = turn
+                .earlier_named_task_notes
+                .iter()
+                .filter(|note| note.directive_revision == turn.execution.directive_revision)
+                .collect::<Vec<_>>();
+            if (path.is_some() || !earlier.is_empty())
+                && let Some(note) = crate::prompt::task_notes_message(
+                    prompt_progress,
+                    &turn_frame.user_message,
+                    path,
+                    &earlier,
+                )
+            {
+                stats.update_task_notes(&mut input, note.message);
+            }
         }
         if external_refs_kept < history.external.len() {
             stats.limit_external_refs(&mut input, history.external.as_slice(), external_refs_kept);

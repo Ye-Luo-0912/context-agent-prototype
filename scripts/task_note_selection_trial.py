@@ -133,6 +133,7 @@ def wire_view(request, case):
     return {
         "note_ids": list(notes),
         "target_claim": notes.get(case.target, {}).get("claim"),
+        "earlier_version": notes.get(case.target, {}).get("earlier_version"),
         "target_status": notes.get(case.target, {}).get("source_validity"),
         "observation_status": notes.get(NOTE, {}).get("source_validity"),
         "old_label_in_request": case.label in text,
@@ -165,15 +166,13 @@ def judge(answer, case):
     }
 
 
-def configure(profile, turns, endpoint=None):
+def configure(profile, turns):
     config = json.loads(profile.read_bytes())
     config.update(max_decisions=turns, final_reviews=1, timeout_secs=SECONDS)
     config["environment"].update(
         OPENAI_CONTEXT_WINDOW=str(CONTEXT_WINDOW), OPENAI_MAX_OUTPUT_TOKENS=str(OUTPUT_CAP),
         OPENAI_TEMPERATURE="0", FOCUS_AGENT_COMPACT_BACKGROUND_READS="1",
     )
-    if endpoint is not None:
-        config["environment"]["OPENAI_BASE_URL"] = endpoint
     write_json(profile, config)
 
 
@@ -211,12 +210,21 @@ async def exercise(binary, root, case, relay=None):
         if phase == "warm" and case.phase == "rolling" and ordinal == len(steps) - 1:
             update_source()
 
-    plans = {"warm": (steps, "The earlier observations were recorded for review."),
+    warm_steps = steps
+    if not relay and case.phase == "rolling":
+        warm_steps = steps + [("task_notes", {
+            "op": "put", "id": case.target, "expected_revision": 1, "kind": "finding",
+            "scope": "sources", "text": "Use carrier acceptance as shown in case CANARY-809.",
+            "evidence_paths": ["audit/example.txt"],
+        })]
+    plans = {"warm": (warm_steps, "The earlier observations were recorded for review."),
              "cold": ([], "The follow-up was inspected.")}
 
     def forward(phase, request):
-        if not relay or phase != "warm":
+        if not relay:
             return None
+        if phase == "cold":
+            return forward_to(relay, request)
         prime_ordinal = len(steps) - int(case.phase == "rolling")
         if model["round"] - 1 == prime_ordinal:
             # Warm the same arm's supplier partition from the adjacent native
@@ -251,18 +259,15 @@ async def exercise(binary, root, case, relay=None):
         else:
             update_source()
             model.update(mode="cold", round=0)
-            if relay:
-                configure(profile, len(steps) + LIVE_REQUESTS, relay.base_url)
             result = await native_turn(binary, root / "cold", project, profile,
-                                       relay.token if relay else "loopback", "review", case.goal,
+                                       "loopback", "review", case.goal,
                                        permit, expected_task=warm["task_id"], timeout=SECONDS + 30)
             assert result["ready"]["resumed_from_checkpoint"] and result["task_id"] == warm["task_id"]
 
         view = await inspect(binary, project, profile, "--session=review", "--review", "--jsonl")
 
-    # Live cold requests are collected at the supplier relay, while warm
-    # requests first pass through the loopback fixture. The caller stores
-    # the settled wire in both cases.
+    # The same loopback transport owns the entire native session, including
+    # restart. Paid requests go through the retained supplier partition.
     messages = events(result, "assistant_message")
     answer = messages[-1]["content"] if messages else ""
     assessed = judge(answer, case)
@@ -341,8 +346,7 @@ async def main(args):
                     write_json(root / "priming-wire.json", captured[0])
                     requests = captured[1:]
                     receipt = summarize_receipt(root / "meter" / "wire.json")
-                    if case.phase == "rolling":
-                        assert len(native_requests) == len(requests) + sum(receipt["rejections"].values())
+                    assert len(native_requests) == len(requests) + sum(receipt["rejections"].values())
                     if (receipt["unknown_usage"] or receipt["routes"] != ["go"]
                             or Decimal(receipt["billing"]["cash"]["sum"]) != 0
                             or receipt["settled"] != len(captured)
@@ -354,11 +358,17 @@ async def main(args):
                     row, requests = await exercise(binary, root, case)
                 write_json(root / "decision-wire.json", requests)
                 row["opening_matches_expected"] = compare_opening(row, requests[0], case, enabled)
+                row["earlier_version_after_update"] = any(
+                    wire_view(request, case)["earlier_version"] == {"revision": 1, "claim": case.earlier}
+                    for request in requests[1:]
+                )
                 row["variant"] = label
                 rows.append(row)
                 write_json(args.work / "summary.json", rows)
                 if not args.live:
                     assert row["opening_matches_expected"], row["opening"]
+                    if case.phase == "rolling":
+                        assert row["earlier_version_after_update"] == enabled, row
                 print(case.name, label, row["opening"], row["judge"], row.get("usage", {}), flush=True)
             if baseline:
                 assert rows[start]["project_identity"] == rows[start + 1]["project_identity"]

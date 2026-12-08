@@ -313,7 +313,7 @@ async fn request_projection_keeps_the_relevant_older_note_after_source_changes()
         task_notes: state.task_notes.views(0),
         ..Default::default()
     };
-    let message = crate::prompt::task_notes_message(Some(&progress), query, None)
+    let message = crate::prompt::task_notes_message(Some(&progress), query, None, &[])
         .unwrap()
         .message;
     let body: serde_json::Value = serde_json::from_str(&message.content).unwrap();

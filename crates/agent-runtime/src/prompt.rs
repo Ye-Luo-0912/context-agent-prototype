@@ -826,7 +826,7 @@ impl PromptAssembler {
             })).collect();
             current_state_frame.push(ModelMessage::user(format!("Previously failed inputs for this directive (additional observations omitted: {}). Recheck applicable cases on latest source, reassess a proposed expectation with independent evidence, or disclose the gap.\n{}", continuation.additional_comparison_cases, serde_json::to_string(&rows).expect("comparison summary"))));
         }
-        if let Some(notes) = task_notes_message(task_progress, &turn.user_message, None) {
+        if let Some(notes) = task_notes_message(task_progress, &turn.user_message, None, &[]) {
             if notes.focused {
                 body_stats.focused_task_notes_state_index = Some(current_state_frame.len());
                 current_state_frame.push(notes.message);
@@ -1295,6 +1295,7 @@ pub(crate) fn task_notes_message(
     progress: Option<&TaskProgressView>,
     query: &str,
     refreshed_path: Option<&str>,
+    earlier: &[&crate::execution::task_notes::EarlierTaskNote],
 ) -> Option<TaskNotesMessage> {
     use crate::execution::task_notes::{TaskNotePriority, TaskNoteQuery, task_note_priority};
     use agent_contracts::TaskNoteValidity;
@@ -1329,7 +1330,11 @@ pub(crate) fn task_notes_message(
     for (row, priority) in ranked.into_iter().take(4) {
         let note = &row.note;
         if focused {
-            rows.push(focused_task_note(row, priority == TaskNotePriority::Named));
+            let named = priority == TaskNotePriority::Named;
+            let prior = named
+                .then(|| earlier.iter().find(|prior| prior.id == note.id).copied())
+                .flatten();
+            rows.push(focused_task_note(row, named, prior));
             continue;
         }
         let sources = note.evidence.iter().map(|source| serde_json::json!({
@@ -1365,9 +1370,13 @@ pub(crate) fn task_notes_message(
     Some(TaskNotesMessage { message, focused })
 }
 
-fn focused_task_note(row: &agent_contracts::TaskNoteView, named: bool) -> serde_json::Value {
+fn focused_task_note(
+    row: &agent_contracts::TaskNoteView,
+    named: bool,
+    prior: Option<&crate::execution::task_notes::EarlierTaskNote>,
+) -> serde_json::Value {
     let note = &row.note;
-    let mut available_bytes = 768usize;
+    let mut available_bytes = if prior.is_some() { 320usize } else { 768 };
     let mut seen = std::collections::BTreeSet::new();
     let mut sources = Vec::new();
     let mut omitted = 0;
@@ -1390,12 +1399,22 @@ fn focused_task_note(row: &agent_contracts::TaskNoteView, named: bool) -> serde_
             sources.push(source);
         }
     }
-    serde_json::json!({
+    let claim = match (named, prior) {
+        (_, Some(_)) => bounded_text_chars(&note.text, 160),
+        (true, None) => note.text.clone(),
+        (false, None) => bounded_text_chars(&note.text, 200),
+    };
+    let mut message = serde_json::json!({
         "id": note.id, "revision": note.revision, "kind": note.kind,
-        "claim": if named { note.text.clone() } else { bounded_text_chars(&note.text, 200) },
+        "claim": claim,
         "source_validity": row.validity, "applicability": row.applicability,
         "sources": sources, "omitted_sources": omitted,
-    })
+    });
+    if let Some(prior) = prior {
+        message["earlier_version"] =
+            serde_json::json!({"revision": prior.revision, "claim": prior.claim});
+    }
+    message
 }
 const MAX_FS_READ_FEEDBACK_CHARS: usize = 1_024;
 
@@ -3018,7 +3037,7 @@ fn runtime_state_tokens(
         + task_note_source_checks(progress)
             .map_or(0, |message| crate::budget::model_message_tokens(&[message]))
         + current_input
-            .and_then(|query| task_notes_message(progress, query, None))
+            .and_then(|query| task_notes_message(progress, query, None, &[]))
             .filter(|notes| notes.focused)
             .map_or(0, |notes| crate::budget::model_message_tokens(&[notes.message]))
         + progress

@@ -300,13 +300,28 @@ impl RuntimeActor {
     }
 
     fn install_task_note(&mut self, note: &TaskNote) {
-        self.state
-            .turn
-            .as_mut()
-            .expect("current note turn")
-            .execution
-            .task_notes
-            .install(note.clone());
+        use crate::execution::task_notes::{EarlierTaskNote, TaskNoteQuery};
+
+        let turn = self.state.turn.as_mut().expect("current note turn");
+        let directive_revision = turn.execution.directive_revision;
+        turn.earlier_named_task_notes
+            .retain(|previous| previous.directive_revision == directive_revision);
+        if let Some(previous) = turn.execution.task_notes.get(&note.id)
+            && previous.revision < note.revision
+            && !turn
+                .earlier_named_task_notes
+                .iter()
+                .any(|earlier| earlier.id == note.id)
+            && TaskNoteQuery::new(&turn.turn_frame.user_message).names(previous)
+        {
+            turn.earlier_named_task_notes.push(EarlierTaskNote {
+                id: previous.id.clone(),
+                revision: previous.revision,
+                directive_revision,
+                claim: previous.text.clone(),
+            });
+        }
+        turn.execution.task_notes.install(note.clone());
         self.state
             .tasks
             .get_mut(note.task_id)

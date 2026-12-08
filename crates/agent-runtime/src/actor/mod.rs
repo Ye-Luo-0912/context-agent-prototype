@@ -460,6 +460,8 @@ struct ActiveTurn {
     /// of why the round exposes no tools.
     suite_reply_basis: Option<model::SuiteReplyBasis>,
     reply_evidence: model::ReplyEvidence,
+    /// The version named by the current input before a model-authored update.
+    earlier_named_task_notes: Vec<crate::execution::task_notes::EarlierTaskNote>,
     /// Where the turn is in its commit lifecycle (see `TurnState`).
     turn_state: TurnState,
     op: Option<InFlightOp>,
@@ -973,6 +975,7 @@ mod edit_attempt_tests {
             model_finalization: None,
             suite_reply_basis: None,
             reply_evidence: Default::default(),
+            earlier_named_task_notes: Vec::new(),
             turn_state: TurnState::Running,
             op: None,
             execution: ExecutionState::default(),

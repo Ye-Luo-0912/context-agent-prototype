@@ -722,6 +722,7 @@ impl RuntimeActor {
             model_finalization: None,
             suite_reply_basis: None,
             reply_evidence: Default::default(),
+            earlier_named_task_notes: Vec::new(),
             turn_state: TurnState::Running,
             op: None,
             execution,
