@@ -1,7 +1,7 @@
 //! Task-local notes retain exact historical observations across context
 //! compaction. Current source checks are ephemeral and never authorize work.
 use std::cmp::Reverse;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::panic::AssertUnwindSafe;
 
 use agent_contracts::{
@@ -22,6 +22,8 @@ use super::state::path_mentioned_in_query;
 const MAX_SOURCE_SUMMARY: usize = 200;
 // Enough to check every source of a single explicit note lookup.
 const MAX_NOTE_SOURCE_CHECKS: usize = MAX_TASK_NOTE_SOURCES * MAX_RESOURCE_TOUCHES;
+const MAX_PREVIOUS_REVISIONS_PER_NOTE: usize = 2;
+const MAX_NOTE_HISTORY_BYTES: usize = 32 * 1024;
 
 pub(crate) struct TaskNoteQuery {
     text: String,
@@ -133,6 +135,9 @@ fn note_applicability(note: &TaskNote, directive_revision: u64) -> TaskNoteAppli
 pub struct TaskNotes {
     #[serde(default)]
     pub(crate) entries: Vec<TaskNote>,
+    /// Superseded versions are excluded from active-source checks and views.
+    #[serde(default, skip_serializing_if = "VecDeque::is_empty")]
+    previous_revisions: VecDeque<TaskNote>,
     #[serde(skip)]
     source_checks: HashMap<String, Option<String>>,
 }
@@ -219,13 +224,22 @@ impl TaskNotes {
             .filter_map(|source| source.observed_body.as_ref())
     }
 
-    pub(crate) fn listing_snapshot(&self, id: Option<&str>) -> Self {
+    pub(crate) fn listing_snapshot(&self, id: Option<&str>, revision: Option<u64>) -> Self {
         match id {
             Some(id) => Self {
-                entries: self.get(id).cloned().into_iter().collect(),
+                entries: self
+                    .get(id)
+                    .filter(|note| revision.is_none_or(|selected| selected == note.revision))
+                    .or_else(|| {
+                        self.earlier_revisions(id)
+                            .find(|note| revision == Some(note.revision))
+                    })
+                    .cloned()
+                    .into_iter()
+                    .collect(),
                 // A detail lookup observes the workspace at tool time. A
                 // check from before the model call may already be stale.
-                source_checks: HashMap::new(),
+                ..Default::default()
             },
             None => self.clone(),
         }
@@ -285,7 +299,26 @@ impl TaskNotes {
     }
 
     pub(crate) fn install(&mut self, note: TaskNote) {
-        self.entries.retain(|old| old.id != note.id);
+        if let Some(index) = self.entries.iter().position(|old| old.id == note.id) {
+            let old = self.entries.remove(index);
+            if old.task_id == note.task_id && old.revision.checked_add(1) == Some(note.revision) {
+                if self.earlier_revisions(&note.id).count() >= MAX_PREVIOUS_REVISIONS_PER_NOTE
+                    && let Some(first) = self
+                        .previous_revisions
+                        .iter()
+                        .position(|row| row.id == note.id)
+                {
+                    self.previous_revisions.remove(first);
+                }
+                self.previous_revisions.push_back(old);
+                while self.history_exceeds_budget() {
+                    self.previous_revisions.pop_front();
+                }
+            } else if old != note {
+                self.previous_revisions
+                    .retain(|previous| previous.id != note.id);
+            }
+        }
         self.entries.push(note);
         self.clear_checks();
     }
@@ -294,16 +327,61 @@ impl TaskNotes {
         self.entries.iter().find(|note| note.id == id)
     }
 
+    pub(crate) fn earlier_revisions<'a>(
+        &'a self,
+        id: &'a str,
+    ) -> impl Iterator<Item = &'a TaskNote> + 'a {
+        self.previous_revisions
+            .iter()
+            .rev()
+            .filter(move |note| note.id == id)
+    }
+
+    pub(crate) fn has_earlier_revisions(&self) -> bool {
+        !self.previous_revisions.is_empty()
+    }
+
+    fn history_exceeds_budget(&self) -> bool {
+        !self.previous_revisions.is_empty()
+            && !serde_json::to_vec(&self.previous_revisions)
+                .is_ok_and(|bytes| bytes.len() <= MAX_NOTE_HISTORY_BYTES)
+    }
+
     pub(crate) fn validate(&self, task: Option<TaskId>) -> Result<(), String> {
         if self.entries.len() > MAX_TASK_NOTES {
             return Err("too many task notes".into());
         }
-        let mut ids = HashSet::new();
+        let mut lineage = HashMap::new();
         for note in &self.entries {
             validate_note(note)?;
-            if task.is_some_and(|task| note.task_id != task) || !ids.insert(&note.id) {
+            if task.is_some_and(|task| note.task_id != task)
+                || lineage
+                    .insert(note.id.as_str(), (note.task_id, note.revision, 0))
+                    .is_some()
+            {
                 return Err("task note owner or ID is inconsistent".into());
             }
+        }
+        if self.previous_revisions.len() > MAX_TASK_NOTES * MAX_PREVIOUS_REVISIONS_PER_NOTE
+            || self.history_exceeds_budget()
+        {
+            return Err("task note revision history exceeds its bounds".into());
+        }
+        // Each retained history is a suffix of the active note's lineage.
+        // Older checkpoints may start with a head and no history.
+        for previous in self.previous_revisions.iter().rev() {
+            validate_note(previous)?;
+            let Some((owner, revision, count)) = lineage.get_mut(previous.id.as_str()) else {
+                return Err("task note history has no active note".into());
+            };
+            if previous.task_id != *owner
+                || previous.revision.checked_add(1) != Some(*revision)
+                || *count >= MAX_PREVIOUS_REVISIONS_PER_NOTE
+            {
+                return Err("task note history owner or revision is inconsistent".into());
+            }
+            *revision = previous.revision;
+            *count += 1;
         }
         Ok(())
     }
@@ -680,6 +758,74 @@ mod tests {
             .unwrap(),
             basis: None,
         }
+    }
+
+    #[test]
+    fn checkpointed_revisions_require_an_exact_retained_identity() {
+        let task = TaskId::new();
+        let mut notes = TaskNotes::default();
+        let mut candidate = proposed(&frame(), task);
+        for revision in 1..=4 {
+            candidate.revision = revision;
+            candidate.text = format!("Decision after observing version {revision}");
+            notes.install(candidate.clone());
+        }
+        notes.install(candidate);
+        let mut restored: TaskNotes =
+            serde_json::from_slice(&serde_json::to_vec(&notes).unwrap()).unwrap();
+        assert!(restored.validate(Some(task)).is_ok());
+        assert_eq!(
+            restored
+                .earlier_revisions("api")
+                .map(|row| row.revision)
+                .collect::<Vec<_>>(),
+            [3, 2]
+        );
+        assert_eq!(
+            restored.listing_snapshot(Some("api"), Some(2)).entries[0].revision,
+            2
+        );
+        assert!(
+            restored
+                .listing_snapshot(Some("api"), Some(1))
+                .entries
+                .is_empty()
+        );
+        assert!(
+            restored
+                .listing_snapshot(Some("api"), Some(5))
+                .entries
+                .is_empty()
+        );
+        assert_eq!(restored.views(1)[0].note.revision, 4);
+        restored.previous_revisions.back_mut().unwrap().task_id = TaskId::new();
+        assert!(restored.validate(Some(task)).is_err());
+
+        let legacy = serde_json::json!({"entries": notes.entries});
+        let legacy: TaskNotes = serde_json::from_value(legacy).unwrap();
+        assert_eq!(legacy.get("api").unwrap().revision, 4);
+        assert!(legacy.earlier_revisions("api").next().is_none());
+        assert!(legacy.validate(Some(task)).is_ok());
+    }
+
+    #[test]
+    fn historical_byte_pressure_keeps_current_notes_and_contiguous_suffixes() {
+        let task = TaskId::new();
+        let mut notes = TaskNotes::default();
+        let base = proposed(&frame(), task);
+        for index in 0..MAX_TASK_NOTES {
+            for revision in 1..=3 {
+                let mut note = base.clone();
+                note.id = format!("hypothesis-{index}");
+                note.revision = revision;
+                note.text = format!("{revision}{}", "\u{001b}".repeat(380));
+                notes.install(note);
+            }
+        }
+        assert_eq!(notes.entries.len(), MAX_TASK_NOTES);
+        assert!(notes.previous_revisions.len() < MAX_TASK_NOTES * MAX_PREVIOUS_REVISIONS_PER_NOTE);
+        assert!(notes.validate(Some(task)).is_ok());
+        assert!(!notes.history_exceeds_budget());
     }
 
     #[test]

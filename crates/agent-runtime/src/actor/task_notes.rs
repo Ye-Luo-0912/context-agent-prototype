@@ -9,6 +9,8 @@ pub(super) struct TaskNoteListing {
     task_id: TaskId,
     directive_revision: u64,
     id: Option<String>,
+    revision: Option<u64>,
+    available_revisions: Vec<u64>,
     notes: TaskNotes,
     services: Arc<RuntimeServices>,
 }
@@ -65,11 +67,23 @@ impl RuntimeActor {
         let task_id = self.state.tasks.active()?;
         let execution = &self.state.turn.as_ref()?.execution;
         let id = call.arguments["id"].as_str();
+        let revision = call.arguments["revision"].as_u64();
+        let available_revisions = id.map_or_else(Vec::new, |id| {
+            execution
+                .task_notes
+                .get(id)
+                .into_iter()
+                .chain(execution.task_notes.earlier_revisions(id))
+                .map(|row| row.revision)
+                .collect()
+        });
         Some(TaskNoteListing {
             task_id,
             directive_revision: execution.directive_revision,
             id: id.map(str::to_owned),
-            notes: execution.task_notes.listing_snapshot(id),
+            revision,
+            available_revisions,
+            notes: execution.task_notes.listing_snapshot(id, revision),
             services: self.services.clone(),
         })
     }
@@ -500,6 +514,7 @@ pub(super) async fn resolve_task_note_listing(
     output: &mut ToolOutput,
     identity: &ToolOperationIdentity,
     id: Option<&str>,
+    revision: Option<u64>,
     cancel: &CancellationToken,
     execution_deadline: Option<Instant>,
 ) {
@@ -508,7 +523,7 @@ pub(super) async fn resolve_task_note_listing(
         Ok(()) => tokio::select! {
             biased;
             _ = cancel.cancelled() => Err(AgentError::Cancelled),
-            result = render_task_note_listing(listing, output, id, execution_deadline) => result,
+            result = render_task_note_listing(listing, output, id, revision, execution_deadline) => result,
         },
     };
     if let Err(error) = result {
@@ -520,10 +535,11 @@ async fn render_task_note_listing(
     listing: Option<TaskNoteListing>,
     output: &mut ToolOutput,
     id: Option<&str>,
+    revision: Option<u64>,
     execution_deadline: Option<Instant>,
 ) -> AgentResult<()> {
     let mut listing = listing
-        .filter(|listing| listing.id.as_deref() == id)
+        .filter(|listing| listing.id.as_deref() == id && listing.revision == revision)
         .ok_or_else(|| AgentError::InvalidRequest("no matching active task note query".into()))?;
     if let Some(id) = id {
         agent_contracts::validate_note_id(id).map_err(AgentError::InvalidRequest)?;
@@ -560,10 +576,28 @@ async fn render_task_note_listing(
         )
     };
     output.summary = format!("{} task note(s)", views.len());
-    output.model_content = serde_json::json!({
+    let mut response = serde_json::json!({
         "task_id":listing.task_id,"notes":rows,"note_text_is_model_claim":true,
-    })
-    .to_string();
+    });
+    let active_revision = listing.available_revisions.first().copied();
+    if revision.is_some() {
+        response["revision_status"] = serde_json::json!(if views.is_empty() {
+            "unavailable"
+        } else if revision == active_revision {
+            "current"
+        } else {
+            "superseded"
+        });
+    }
+    if revision.is_some() || active_revision.is_some_and(|head| head > 1) {
+        response["available_revisions"] = serde_json::json!(listing.available_revisions);
+        response["earlier_revisions_not_retained"] = serde_json::json!(
+            active_revision
+                .unwrap_or(0)
+                .saturating_sub(listing.available_revisions.len() as u64)
+        );
+    }
+    output.model_content = response.to_string();
     output.metadata = serde_json::json!({"task_id":listing.task_id,"count":views.len()});
     Ok(())
 }

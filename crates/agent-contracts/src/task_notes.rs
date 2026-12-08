@@ -48,6 +48,8 @@ pub enum TaskNoteRequest {
     List {
         #[serde(default)]
         id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        revision: Option<u64>,
     },
     Put {
         id: String,
@@ -68,9 +70,14 @@ pub enum TaskNoteRequest {
 impl TaskNoteRequest {
     pub fn validate(&self) -> Result<(), String> {
         match self {
-            Self::List { id } => {
+            Self::List { id, revision } => {
                 if let Some(id) = id {
                     validate_note_id(id)?;
+                }
+                if revision.is_some() && (id.is_none() || *revision == Some(0)) {
+                    return Err(
+                        "task note revision lookup requires an ID and a positive revision".into(),
+                    );
                 }
             }
             Self::Put {

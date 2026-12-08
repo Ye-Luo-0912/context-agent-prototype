@@ -826,7 +826,8 @@ impl PromptAssembler {
             })).collect();
             current_state_frame.push(ModelMessage::user(format!("Previously failed inputs for this directive (additional observations omitted: {}). Recheck applicable cases on latest source, reassess a proposed expectation with independent evidence, or disclose the gap.\n{}", continuation.additional_comparison_cases, serde_json::to_string(&rows).expect("comparison summary"))));
         }
-        if let Some(notes) = task_notes_message(task_progress, &turn.user_message, None, &[]) {
+        if let Some(notes) = task_notes_message(task_progress, &turn.user_message, None, &[], None)
+        {
             if notes.focused {
                 body_stats.focused_task_notes_state_index = Some(current_state_frame.len());
                 current_state_frame.push(notes.message);
@@ -1296,6 +1297,7 @@ pub(crate) fn task_notes_message(
     query: &str,
     refreshed_path: Option<&str>,
     earlier: &[&crate::execution::task_notes::EarlierTaskNote],
+    history: Option<&crate::execution::task_notes::TaskNotes>,
 ) -> Option<TaskNotesMessage> {
     use crate::execution::task_notes::{TaskNotePriority, TaskNoteQuery, task_note_priority};
     use agent_contracts::TaskNoteValidity;
@@ -1355,15 +1357,63 @@ pub(crate) fn task_notes_message(
         }
         rows.push(projected);
     }
+    let encode = |rows: &[serde_json::Value]| {
+        serde_json::json!({"task_notes":rows,"omitted":notes.len()-rows.len(),
+            "note_text_is_model_claim":true,"full_notes_tool":"task.notes"})
+        .to_string()
+    };
     let mut content;
     loop {
-        content = serde_json::json!({"task_notes":rows,"omitted":notes.len()-rows.len(),
-            "note_text_is_model_claim":true,"full_notes_tool":"task.notes"})
-        .to_string();
+        content = encode(&rows);
         if content.len() <= 4096 || rows.is_empty() {
             break;
         }
         rows.pop();
+    }
+    if let Some(history) = history.filter(|_| focused) {
+        // Spend the existing projection budget only after selecting the
+        // current claims. Historical detail can never displace those rows.
+        for index in 0..rows.len() {
+            let Some(note) = named
+                .iter()
+                .find(|note| rows[index]["id"] == note.id.as_str())
+            else {
+                continue;
+            };
+            let already_shown = rows[index]["earlier_version"]["revision"].as_u64();
+            let mut versions = Vec::new();
+            for prior in history
+                .earlier_revisions(&note.id)
+                .filter(|prior| Some(prior.revision) != already_shown)
+            {
+                let paths = crate::execution::task_notes::source_paths(prior)
+                    .filter(|path| path.len() <= 192)
+                    .collect::<std::collections::BTreeSet<_>>()
+                    .into_iter()
+                    .take(2)
+                    .collect::<Vec<_>>();
+                versions.push(serde_json::json!({
+                    "revision": prior.revision, "kind": prior.kind,
+                    "claim": bounded_text_chars(&prior.text, 240),
+                    "recorded_paths": paths,
+                }));
+                rows[index]["superseded_versions"] = serde_json::json!(versions);
+                let with_history = encode(&rows);
+                if with_history.len() > 4096 {
+                    versions.pop();
+                    if versions.is_empty() {
+                        rows[index]
+                            .as_object_mut()
+                            .expect("task note row")
+                            .remove("superseded_versions");
+                    } else {
+                        rows[index]["superseded_versions"] = serde_json::json!(versions);
+                    }
+                    break;
+                }
+                content = with_history;
+            }
+        }
     }
     let mut message = ModelMessage::user(content);
     message.name = Some("task_notes".into());
@@ -3037,7 +3087,7 @@ fn runtime_state_tokens(
         + task_note_source_checks(progress)
             .map_or(0, |message| crate::budget::model_message_tokens(&[message]))
         + current_input
-            .and_then(|query| task_notes_message(progress, query, None, &[]))
+            .and_then(|query| task_notes_message(progress, query, None, &[], None))
             .filter(|notes| notes.focused)
             .map_or(0, |notes| crate::budget::model_message_tokens(&[notes.message]))
         + progress

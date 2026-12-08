@@ -3622,12 +3622,17 @@ impl RuntimeActor {
                 .iter()
                 .filter(|note| note.directive_revision == turn.execution.directive_revision)
                 .collect::<Vec<_>>();
-            if (path.is_some() || !earlier.is_empty())
+            let history = &turn.execution.task_notes;
+            if (path.is_some()
+                || !earlier.is_empty()
+                || (stats.focused_task_notes_state_index.is_some()
+                    && history.has_earlier_revisions()))
                 && let Some(note) = crate::prompt::task_notes_message(
                     prompt_progress,
                     &turn_frame.user_message,
                     path,
                     &earlier,
+                    Some(history),
                 )
             {
                 stats.update_task_notes(&mut input, note.message);

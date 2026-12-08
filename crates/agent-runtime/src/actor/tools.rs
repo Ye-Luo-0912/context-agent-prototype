@@ -995,18 +995,24 @@ impl RuntimeActor {
                         }) => ToolResultDisposition::AccessEventOnly,
                         RuntimeDirective::Context(agent_contracts::ContextAction::Derive {
                             ..
+                        })
+                        | RuntimeDirective::TaskNotes(agent_contracts::TaskNoteRequest::List {
+                            revision: Some(_),
+                            ..
                         }) => ToolResultDisposition::TransientNoPersist,
                         _ => ToolResultDisposition::PersistObservation,
                     };
                     let directive = match directive {
                         RuntimeDirective::TaskNotes(agent_contracts::TaskNoteRequest::List {
                             id,
+                            revision,
                         }) if recovery_required.is_none() => {
                             task_notes::resolve_task_note_listing(
                                 note_listing,
                                 &mut output,
                                 &completion_identity,
                                 id.as_deref(),
+                                revision,
                                 &cancel,
                                 deadline,
                             )

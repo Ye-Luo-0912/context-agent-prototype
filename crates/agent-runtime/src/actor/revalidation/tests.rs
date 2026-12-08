@@ -172,7 +172,7 @@ async fn focused_note_lookup_rechecks_sources_after_the_model_request() {
 
     // A second session edits the source after the request went to the model.
     let lookup = async |deadline| {
-        let mut listing = state.task_notes.listing_snapshot(Some("finding"));
+        let mut listing = state.task_notes.listing_snapshot(Some("finding"), None);
         listing
             .check_sources(&oracle, Default::default(), "", 0, deadline)
             .await;
@@ -246,7 +246,7 @@ async fn note_source_budget_prioritizes_recent_notes_and_allows_a_focused_lookup
     assert_eq!(notes[4].validity, TaskNoteValidity::NeedsRevalidation);
 
     std::fs::write(dir.path().join("group-0-3.txt"), b"updated").unwrap();
-    let mut listing = state.task_notes.listing_snapshot(Some("group-0"));
+    let mut listing = state.task_notes.listing_snapshot(Some("group-0"), None);
     listing
         .check_sources(
             &oracle,
@@ -313,7 +313,7 @@ async fn request_projection_keeps_the_relevant_older_note_after_source_changes()
         task_notes: state.task_notes.views(0),
         ..Default::default()
     };
-    let message = crate::prompt::task_notes_message(Some(&progress), query, None, &[])
+    let message = crate::prompt::task_notes_message(Some(&progress), query, None, &[], None)
         .unwrap()
         .message;
     let body: serde_json::Value = serde_json::from_str(&message.content).unwrap();

@@ -12,6 +12,7 @@ pub(crate) struct TaskNotesTool;
 struct Arguments {
     op: String,
     id: Option<String>,
+    revision: Option<u64>,
     expected_revision: Option<u64>,
     kind: Option<agent_contracts::TaskNoteKind>,
     scope: Option<agent_contracts::TaskNoteScope>,
@@ -29,7 +30,7 @@ impl Arguments {
             )
         };
         match self.op.as_str() {
-            "put" => Ok(TaskNoteRequest::Put {
+            "put" if self.revision.is_none() => Ok(TaskNoteRequest::Put {
                 id: self.id.ok_or_else(required)?,
                 expected_revision: self.expected_revision.ok_or_else(required)?,
                 kind: self.kind.ok_or_else(required)?,
@@ -46,7 +47,10 @@ impl Arguments {
                     && self.evidence_call_ids.is_none()
                     && self.evidence_paths.is_none() =>
             {
-                Ok(TaskNoteRequest::List { id: self.id })
+                Ok(TaskNoteRequest::List {
+                    id: self.id,
+                    revision: self.revision,
+                })
             }
             _ => Err(AgentError::InvalidRequest(
                 "task.notes requires list with optional id, or a complete put request".into(),
@@ -66,6 +70,7 @@ impl super::Tool for TaskNotesTool {
                 "properties":{
                     "op":{"type":"string","enum":["list","put"]},
                     "id":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[A-Za-z0-9_-]+$","description":"Stable note ID. On list, supply it to recheck this note's source versions. Omit for summaries using available round checks."},
+                    "revision":{"type":"integer","minimum":1,"description":"On list with an ID, retrieve that exact saved revision and its sources."},
                     "expected_revision":{"type":"integer","minimum":0,"description":"0 for creation; current note revision for replacement."},
                     "kind":{"type":"string","enum":["finding","hypothesis","work","failure"]},
                     "scope":{"type":"string","enum":["task","sources"],"description":"Task by default. Use sources for a finding tied to the observed sources."},
@@ -116,7 +121,13 @@ mod tests {
         let args: Arguments = serde_json::from_value(json!({"op":"list","id":null,"kind":null,
             "expected_revision":null,"text":null,"evidence_call_ids":null}))
         .unwrap();
-        assert_eq!(args.request().unwrap(), TaskNoteRequest::List { id: None });
+        assert_eq!(
+            args.request().unwrap(),
+            TaskNoteRequest::List {
+                id: None,
+                revision: None
+            }
+        );
         assert!(serde_json::from_value::<Arguments>(json!({"op":"list","grant":null})).is_err());
     }
 }
