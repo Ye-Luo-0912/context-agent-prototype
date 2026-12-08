@@ -68,7 +68,10 @@ mod state;
 pub(crate) use state::MAX_INTERPRETATION_WINDOWS;
 #[doc(hidden)]
 pub use state::{HistoricalEvidenceReview, InterpretationBasis};
-pub(crate) use state::{MAX_HISTORICAL_REVIEW_CHARS, MAX_HISTORICAL_REVIEWS};
+pub(crate) use state::{
+    MAX_HISTORICAL_FILE_REVIEW_CHARS, MAX_HISTORICAL_REVIEW_CHARS, MAX_HISTORICAL_REVIEWS,
+    MAX_REVALIDATE_PER_ROUND,
+};
 mod validation;
 
 pub use classify::{classify_fs_read_motive, stamp_fs_read_motive};

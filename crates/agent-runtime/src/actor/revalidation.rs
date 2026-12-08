@@ -5,9 +5,10 @@ use crate::execution::body_cache::{
     CARRIED_READ_OWNER, CarriedReadBody, MAX_CARRIED_READS, MAX_PROTOCOL_BODIES,
     MAX_PROTOCOL_BODY_BYTES, MAX_PROTOCOL_BODY_TOTAL_BYTES, covers_read_window,
 };
-use crate::execution::{ResourceRevisionChecks, revision_checks};
+use crate::execution::{MAX_REVALIDATE_PER_ROUND, ResourceRevisionChecks, revision_checks};
 use agent_contracts::{ContentDigest, FileBodyWindow, ResourceVersionOracle, ToolExecutionFacts};
 use futures_util::{FutureExt, Stream, StreamExt};
+use std::collections::{BTreeMap, HashSet};
 use std::panic::AssertUnwindSafe;
 use tokio::time::Instant;
 
@@ -32,10 +33,21 @@ async fn revalidate_round(
     oracle: &dyn ResourceVersionOracle,
     query: &str,
     priority: &[String],
+    prior_review_paths: &[String],
     deadline: Instant,
     read_demand: Option<CarriedReadDemand<'_>>,
 ) -> AgentResult<RevalidatedResources> {
-    let (pending, paths) = execution.plan_file_revalidation(query, priority);
+    let (pending, mut paths) = execution.plan_file_revalidation(query, priority);
+    if !prior_review_paths.is_empty() {
+        let mut seen = HashSet::new();
+        paths = prior_review_paths
+            .iter()
+            .chain(&paths)
+            .filter(|path| seen.insert(path.as_str()))
+            .take(MAX_REVALIDATE_PER_ROUND)
+            .cloned()
+            .collect();
+    }
     let candidates = read_demand
         .as_ref()
         .map_or(&[][..], |demand| demand.candidates.as_slice());
@@ -88,6 +100,10 @@ async fn revalidate_round(
             .collect()
     });
     let bodies = admit_carried_bodies(&execution, ready);
+    let prior_review_revisions = prior_review_paths
+        .iter()
+        .filter_map(|path| Some((path.clone(), checks.get(path)?.as_ref().ok()?.clone())))
+        .collect();
     execution.task_notes.clear_checks();
     execution
         .task_notes
@@ -104,6 +120,7 @@ async fn revalidate_round(
         bodies,
         body_retries,
         file_queries_timed_out,
+        prior_review_revisions,
     })
 }
 
@@ -160,6 +177,7 @@ struct RevalidatedResources {
     bodies: Vec<(FileBodyWindow, String)>,
     body_retries: Vec<String>,
     file_queries_timed_out: bool,
+    prior_review_revisions: BTreeMap<String, Option<String>>,
 }
 
 struct RevalidatedRound {
@@ -510,6 +528,18 @@ impl RuntimeActor {
         has_external_context: bool,
         op_tx: &mpsc::Sender<OperationCompletion>,
     ) {
+        let prior_review_paths = self
+            .state
+            .turn
+            .as_ref()
+            .filter(|turn| turn.revalidate_entry)
+            .map(|turn| {
+                self.retained_file_review_windows(&turn.turn_frame.user_message)
+                    .into_iter()
+                    .map(|window| window.path.clone())
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
         let mut related_paths = self
             .state
             .task_id
@@ -606,7 +636,8 @@ impl RuntimeActor {
         let check_resources = has_oracle
             && (turn.execution.has_pending_file_revalidation()
                 || turn.execution.task_notes.has_resources()
-                || !candidates.is_empty());
+                || !candidates.is_empty()
+                || !prior_review_paths.is_empty());
         let scopes = turn.execution.recipe_source_scopes(entering);
         if !check_resources && scopes.is_empty() {
             turn.protocol_bodies.carried_read_retries.clear();
@@ -685,14 +716,23 @@ impl RuntimeActor {
                             candidates,
                             retrying,
                         });
-                    revalidate_round(execution, oracle, &query, &priority, deadline, read_demand)
-                        .await
+                    revalidate_round(
+                        execution,
+                        oracle,
+                        &query,
+                        &priority,
+                        &prior_review_paths,
+                        deadline,
+                        read_demand,
+                    )
+                    .await
                 } else {
                     Ok(RevalidatedResources {
                         execution,
                         bodies: Vec::new(),
                         body_retries: Vec::new(),
                         file_queries_timed_out: false,
+                        prior_review_revisions: BTreeMap::new(),
                     })
                 }
             };
@@ -753,6 +793,7 @@ impl RuntimeActor {
                 bodies,
                 body_retries,
                 file_queries_timed_out,
+                prior_review_revisions,
             }) => {
                 if file_queries_timed_out
                     && let Err(error) = self
@@ -770,6 +811,8 @@ impl RuntimeActor {
                 if let Some(turn) = self.state.turn.as_mut() {
                     turn.execution = execution;
                     turn.protocol_bodies.carried_read_retries = body_retries;
+                    turn.evidence_review
+                        .set_prior_source_revisions(prior_review_revisions);
                     for (window, body) in bodies.into_iter().rev() {
                         turn.protocol_bodies.record_carried(window, &body);
                     }

@@ -1684,9 +1684,6 @@ impl RuntimeActor {
                     }
                     return;
                 }
-                if !structurally_empty {
-                    self.settle_packed_evidence_review(completion.operation.operation_id);
-                }
                 if let Some(ack) = context_ack
                     && let Err(error) = self.core.acknowledge_context_consumption(ack).await
                 {
@@ -1701,6 +1698,9 @@ impl RuntimeActor {
                     self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
                         .await;
                     return;
+                }
+                if !structurally_empty {
+                    self.settle_packed_evidence_review(completion.operation.operation_id);
                 }
                 if self.yield_to_steering(tool_calls.len(), op_tx).await {
                     return;

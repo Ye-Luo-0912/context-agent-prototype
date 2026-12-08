@@ -122,6 +122,9 @@ jobs:
       - name: Native answer evidence and reviewer recovery
         run: python -B scripts/context_evidence_native.py --pressure --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/context-evidence"
 
+      - name: Scoped review evidence after a cold restart
+        run: python -B scripts/review_recovery_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/review-recovery"
+
       - name: Current file and search evidence after late edits
         run: python -B scripts/reply_evidence_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/reply-evidence"
 

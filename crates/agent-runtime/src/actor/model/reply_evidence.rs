@@ -1008,6 +1008,144 @@ fn replacement_covers(available: &[FileBodyWindow], prior: &FileBodyWindow) -> b
 }
 
 impl RuntimeActor {
+    pub(in crate::actor) fn retained_file_review_windows(
+        &self,
+        directive: &str,
+    ) -> Vec<&FileBodyWindow> {
+        let Some(turn) = self.state.turn.as_ref() else {
+            return Vec::new();
+        };
+        let history = &turn.execution.historical_evidence_reviews;
+        let paths = history
+            .iter()
+            .flat_map(|review| review.source_windows.iter().flatten())
+            .map(|window| window.path.as_str())
+            .collect::<BTreeSet<_>>();
+        if paths.is_empty() {
+            return Vec::new();
+        }
+        let named = paths
+            .iter()
+            .copied()
+            .filter(|path| !observed_path_mentions(directive, path).is_empty())
+            .collect::<BTreeSet<_>>();
+        let historical =
+            qualified_file_mentions(directive, named.iter().copied(), historical_qualifier);
+        let current = current_file_mentions(directive, named.iter().copied());
+        let mut prose = directive.to_ascii_lowercase();
+        for path in &named {
+            prose = prose.replace(&path.to_ascii_lowercase(), " ");
+        }
+        let asks_current = has_current_qualifier(&prose)
+            || [" still ", "仍然", "还适用", "还符合", "还能"]
+                .iter()
+                .any(|cue| prose.contains(cue));
+        let asks_previous_review = [
+            "previous review",
+            "previous independent review",
+            "previous reviewer",
+            "last review",
+            "last independent review",
+            "earlier review",
+            "earlier independent review",
+            "上次复核",
+            "上次复查",
+            "上次独立复核",
+            "上次独立复查",
+            "之前的复核",
+        ]
+        .iter()
+        .any(|cue| prose.contains(cue));
+        if !asks_current && (asks_previous_review || historical_qualifier(&prose)) {
+            return Vec::new();
+        }
+        let refers_back = uses_prior_file(&prose)
+            || asks_for_unnamed_current_source(directive, &named)
+            || [
+                " still ",
+                " that ",
+                " those ",
+                "这项",
+                "这个",
+                "那项",
+                "那个",
+                "还符合",
+            ]
+            .iter()
+            .any(|cue| prose.contains(cue));
+        let implicit_followup =
+            named.is_empty() && !contains_file_spelling(directive) && asks_current && refers_back;
+        let latest_prior = history
+            .iter()
+            .rev()
+            .find(|review| review.turn_id != turn.turn_id && review.source_windows.is_some());
+        let mut selected = Vec::new();
+        let mut scopes = BTreeSet::new();
+        for review in history.iter().rev() {
+            let same_directive = review.turn_id == turn.turn_id
+                && review.directive_revision == turn.execution.directive_revision;
+            let follows_review = implicit_followup
+                && latest_prior.is_some_and(|latest| std::ptr::eq(review, latest));
+            for window in review.source_windows.iter().flatten() {
+                let path = window.path.as_str();
+                if (same_directive || follows_review || named.contains(path))
+                    && (!historical.contains(path) || current.contains(path))
+                    && scopes.insert((path, window.start_line, window.end_line, window.covers_file))
+                {
+                    selected.push(window);
+                }
+            }
+        }
+        selected
+    }
+
+    pub(super) fn retained_file_review_notice(
+        &self,
+        directive: &str,
+        exposed: &[FileBodyWindow],
+    ) -> Option<ModelMessage> {
+        let turn = self.state.turn.as_ref()?;
+        if !turn.turn_frame.steps.is_empty() || !turn.reply_evidence.pending_files.is_empty() {
+            return None;
+        }
+        let mut seen = BTreeSet::new();
+        let concerns = self
+            .retained_file_review_windows(directive)
+            .into_iter()
+            .filter_map(|window| {
+                let (status, revision) =
+                    match turn.evidence_review.prior_source_revision(&window.path) {
+                        Some(Some(revision)) if Some(revision) == window.revision.as_deref() => {
+                            return None;
+                        }
+                        Some(Some(revision)) => {
+                            if exposed.iter().any(|read| {
+                                read.path == window.path
+                                    && read.revision.as_deref() == Some(revision)
+                                    && replacement_covers(std::slice::from_ref(read), window)
+                            }) {
+                                return None;
+                            }
+                            ("source_changed", Some(revision))
+                        }
+                        Some(None) => ("source_missing", None),
+                        None => ("version_unconfirmed", None),
+                    };
+                seen.insert(window.path.as_str()).then(|| {
+                    serde_json::json!({
+                        "path": window.path, "observed_revision": window.revision,
+                        "current_revision": revision, "status": status,
+                    })
+                })
+            })
+            .take(agent_contracts::MAX_COUNTEREXAMPLE_PATHS)
+            .collect::<Vec<_>>();
+        (!concerns.is_empty()).then(|| ModelMessage::user(format!(
+            "Earlier file review needs current evidence for these sources. Confirm the relevant scope before reporting it as current.\n{}",
+            serde_json::json!(concerns)
+        )))
+    }
+
     pub(super) fn current_reply_receipts(
         &self,
         input: &ModelInput,
@@ -1062,6 +1200,7 @@ impl RuntimeActor {
             turn.verification_directives(task).0
         });
         let execution = &turn.execution;
+        let retained_review_windows = self.retained_file_review_windows(directive);
         let interpretation = execution.interpretation_basis.as_ref().filter(|basis| {
             task.is_some_and(|task| {
                 ContentDigest::sha256_bytes(task.anchor.current_interpretation.as_bytes())
@@ -1087,6 +1226,11 @@ impl RuntimeActor {
             .iter()
             .map(|fact| fact.path.as_str())
             .chain(durable_windows.iter().map(|window| window.path.as_str()))
+            .chain(
+                retained_review_windows
+                    .iter()
+                    .map(|window| window.path.as_str()),
+            )
             .collect::<BTreeSet<_>>();
         let named = paths
             .iter()
@@ -1196,6 +1340,11 @@ impl RuntimeActor {
                 if !windows.contains(window) && !replacement_covers(windows, window) {
                     windows.push(window.clone());
                 }
+            }
+        }
+        for window in retained_review_windows {
+            if relevant(&window.path) {
+                sources.add_file(window.clone());
             }
         }
         // Provenance is settled by the native dispatcher and Core. A

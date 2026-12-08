@@ -22,7 +22,7 @@ pub(super) const MAX_RESUME_FAILURES: usize = 32;
 pub(super) const MAX_VERIFICATION_FACTS: usize =
     agent_contracts::MAX_VERIFICATION_COVERAGE_DECLARATIONS;
 const MAX_FAILED_RECIPE_EXCERPT_CHARS: usize = 640;
-pub(super) const MAX_REVALIDATE_PER_ROUND: usize = 8;
+pub(crate) const MAX_REVALIDATE_PER_ROUND: usize = 8;
 pub(super) const MAX_COVERAGE_PATHS: usize = 8;
 /// Consecutive identical no-progress rounds before the runtime tells the
 /// model its repeated behavior is not moving the world.
@@ -203,9 +203,10 @@ pub struct CompletionCommitFailure {
 
 pub(crate) const MAX_HISTORICAL_REVIEWS: usize = 4;
 pub(crate) const MAX_HISTORICAL_REVIEW_CHARS: usize = 1536;
+pub(crate) const MAX_HISTORICAL_FILE_REVIEW_CHARS: usize = 4096;
 
-/// Earlier reviewer advice only. This does not affect verification, scope
-/// validity, authorization, or completion during restore or later turns.
+/// Earlier reviewer advice. File windows record the dependency shown to the
+/// parent, without supplying native file bodies or verification authority.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct HistoricalEvidenceReview {
     pub(crate) turn_id: agent_contracts::TurnId,
@@ -218,6 +219,48 @@ pub struct HistoricalEvidenceReview {
     pub(crate) observation_window_ms: Option<(u64, u64)>,
     pub(crate) excerpt: String,
     pub(crate) partial: bool,
+    /// Set for a file review received by the parent, including limits-only
+    /// handoffs. A missing field denotes a legacy process receipt review.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) source_windows: Option<Vec<FileBodyWindow>>,
+}
+
+impl HistoricalEvidenceReview {
+    fn has_valid_source(&self) -> bool {
+        let Some(windows) = &self.source_windows else {
+            return ArtifactLocator::parse_sealed(&self.receipt)
+                .is_ok_and(|locator| locator.owner() == "process");
+        };
+        let valid_kind = match self.recipe_id.as_str() {
+            agent_contracts::COUNTEREXAMPLE_TOOL => self.receipt.is_empty(),
+            "fs.read" => {
+                windows.len() <= 1
+                    && ArtifactLocator::parse_sealed(&self.receipt).is_ok_and(|locator| {
+                        locator.owner() == super::body_cache::CARRIED_READ_OWNER
+                    })
+            }
+            _ => false,
+        };
+        valid_kind
+            && self.observation_window_ms.is_none()
+            && windows.len() <= agent_contracts::MAX_COUNTEREXAMPLE_PATHS
+            && windows.iter().all(|window| {
+                !window.complete
+                    && agent_contracts::resource_path_has_exact_identity(&window.path)
+                    && agent_contracts::canonical_workspace_relative_path(&window.path).as_deref()
+                        == Some(window.path.as_str())
+                    && window
+                        .revision
+                        .as_deref()
+                        .and_then(|revision| revision.parse::<ContentDigest>().ok())
+                        .is_some_and(|digest| {
+                            self.recipe_id != "fs.read" || digest == self.source_digest
+                        })
+                    && (window.covers_file && self.recipe_id == "fs.read"
+                        || matches!((window.start_line, window.end_line),
+                            (Some(start), Some(end)) if start > 0 && end >= start))
+            })
+    }
 }
 
 /// Native search version stamp indexed by the observed model-facing body.
@@ -294,7 +337,7 @@ pub struct ExecutionState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file_revalidation_cursor: Option<String>,
     pub verifications: Vec<VerificationFact>,
-    /// Task-local, bounded historical review notes. Never consulted by gates.
+    /// Task-local reviewer advice and source identities for later replies.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[doc(hidden)]
     pub historical_evidence_reviews: Vec<HistoricalEvidenceReview>,
@@ -4168,13 +4211,17 @@ pub(crate) fn validate_execution_state(state: &ExecutionState) -> Result<(), Str
         || state.historical_evidence_reviews.iter().any(|review| {
             review.directive_revision > state.directive_revision
                 || review.excerpt.is_empty()
-                || review.excerpt.chars().count() > MAX_HISTORICAL_REVIEW_CHARS
+                || review.excerpt.chars().count()
+                    > if review.source_windows.is_some() {
+                        MAX_HISTORICAL_FILE_REVIEW_CHARS
+                    } else {
+                        MAX_HISTORICAL_REVIEW_CHARS
+                    }
                 || [&review.call_id, &review.recipe_id].iter().any(|id| {
                     id.is_empty()
                         || id.chars().count() > agent_contracts::MAX_TASK_ANCHOR_ITEM_CHARS
                 })
-                || !agent_contracts::ArtifactLocator::parse_sealed(&review.receipt)
-                    .is_ok_and(|locator| locator.owner() == "process")
+                || !review.has_valid_source()
         })
     {
         return Err("historical evidence reviews are invalid or exceed their bounds".into());

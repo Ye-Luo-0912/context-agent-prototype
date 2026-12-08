@@ -4546,10 +4546,11 @@ impl RuntimeActor {
             && !self.state.recovery_required
             && task.resume.directive_revision == execution.directive_revision
             && (task.resume.carried_reads != execution.carried_reads
-                || task.resume.retained_searches != execution.retained_searches)
+                || task.resume.retained_searches != execution.retained_searches
+                || task.resume.historical_evidence_reviews != execution.historical_evidence_reviews)
         {
-            // The read artifacts were sealed from accepted outcomes and
-            // ingested above. The cancelled call itself supplies no evidence.
+            // These observations were accepted before the cancellation.
+            // The cancelled call itself supplies no evidence.
             self.state.tasks.install_resume(task_id, execution);
             self.checkpoint_interrupted_reads().await?;
         }

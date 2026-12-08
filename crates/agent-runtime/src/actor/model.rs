@@ -2698,6 +2698,10 @@ impl RuntimeActor {
                 .then(|| evidence_review.as_ref()?.fit(price_review))
                 .flatten()
         });
+        let file_review_handoff = evidence_review
+            .as_ref()
+            .zip(report.as_ref())
+            .and_then(|(review, note)| review.file_review_handoff(turn_id, &note.message));
         let review_included =
             final_inputs.append_priced_state_note(report, extra_note_limit, wire.as_mut());
         if model_round == 1
@@ -3282,6 +3286,7 @@ impl RuntimeActor {
                 wire.as_ref()
                     .filter(|_| review_scope_complete)
                     .map(|room| room.body_bytes.saturating_add(room.overhead) as u64),
+                file_review_handoff,
             )
         {
             request_metadata["evidence_review_operation_id"] = serde_json::json!(child);
@@ -3647,6 +3652,11 @@ impl RuntimeActor {
         if let Some((note, receipt)) = self.continuation_evidence_note(turn_frame, &stats) {
             input.current_state_frame.push(note);
             stats.continuation_receipt = receipt;
+        }
+        if let Some(note) =
+            self.retained_file_review_notice(&turn_frame.user_message, &stats.file_body_windows)
+        {
+            input.current_state_frame.push(note);
         }
         if let Some(note) = self.historical_evidence_review_note(&turn_frame.user_message) {
             input.current_state_frame.push(note);
