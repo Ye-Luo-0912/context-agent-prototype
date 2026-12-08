@@ -114,6 +114,18 @@ REVERSAL = Task(
     "intake/q9.txt", "records/q9.csv", "standalone", (("Hill", 16), ("Port", 11)),
 )
 
+MATERIALS = {
+    LEARN.name: (HANDBOOK, SUPPLEMENT, "learn/brief.txt", LEARN.data_path),
+    TRANSFER.name: ("drop/z7/brief.txt", TRANSFER.clue_path, TRANSFER.data_path),
+    REVERSAL.name: ("drop/q9/brief.txt", REVERSAL.clue_path, REVERSAL.data_path),
+}
+
+
+def introduce(project, task):
+    batch = {path: FILES[path] for path in MATERIALS[task.name]}
+    assert all(not (project / path).exists() for path in batch)
+    write_seed(project, batch)
+
 
 def judge(task, answer):
     totals = {site: bool(re.search(rf"(?im)\b{site}\b[^\n]{{0,56}}\b{units}\b", answer))
@@ -284,13 +296,14 @@ async def main(args):
     project = work / "project"
     project.mkdir()
     state = work / "state"
-    write_seed(project, FILES)
+    introduce(project, LEARN)
     baseline, candidate = args.baseline.resolve(strict=True), args.binary.resolve(strict=True)
     write_json(work / "manifest.json", {
         "model": UPSTREAM_MODEL, "requests_per_task": REQUESTS,
         "input_per_task": INPUT_LIMIT, "output_per_request": OUTPUT_CAP,
         "output_per_task": REQUESTS * OUTPUT_CAP, "deadline_seconds": DEADLINE,
         "temperature": "0", "learning": "one real model run shared by the paired tasks",
+        "fixture_introduction": {task: list(paths) for task, paths in MATERIALS.items()},
         "order": ["learn-shared", "transfer-baseline", "transfer-candidate",
                   "reversal-candidate", "reversal-baseline"],
         "baseline_sha256": sha256(baseline.read_bytes()).hexdigest(),
@@ -315,11 +328,14 @@ async def main(args):
             raise RuntimeError("The learning model did not publish a reusable record")
         for task, pair in ((TRANSFER, (("baseline", baseline), ("candidate", candidate))),
                            (REVERSAL, (("candidate", candidate), ("baseline", baseline)))):
+            introduce(project, task)
+            expected_fixture = file_snapshot(project)
+            assert all(expected_fixture[path] == digest for path, digest in learned["fixture_hashes"].items())
             for label, binary in pair:
                 outcome = await arm(binary, work/f"{task.name}-{label}", project, state, task, label, key, publications)
                 assert all(row["task_id"] != outcome["task_id"] for row in rows)
                 assert not outcome["publication"]
-                assert outcome["fixture_hashes"] == learned["fixture_hashes"]
+                assert outcome["fixture_hashes"] == expected_fixture
                 save(outcome)
 
 

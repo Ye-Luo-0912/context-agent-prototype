@@ -116,6 +116,13 @@ pub struct ProjectMemoryCandidate {
     pub artifacts: Vec<Option<ProjectArtifactStatus>>,
 }
 
+/// Index information only. The search tool checks applicability and sources.
+#[derive(Serialize)]
+pub struct ProjectMemoryDiscovery {
+    pub memory_id: ContentDigest,
+    pub note_id: String,
+}
+
 pub fn valid_project_session_name(value: &str) -> bool {
     (1..=64).contains(&value.len())
         && value.as_bytes()[0].is_ascii_alphanumeric()
@@ -203,23 +210,28 @@ impl Workspace {
     /// Cheap discovery hint based on the published index. Search still has
     /// to validate each source and its applicability to the active task.
     pub async fn has_related_project_notes(&self, directive: String) -> AgentResult<bool> {
-        self.has_related_project_observations(vec![directive]).await
+        Ok(self.discover_project_note(vec![directive]).await?.is_some())
     }
 
     /// Reuse one catalog snapshot and compare observations independently.
     /// A term in one observation cannot complete a match in another.
-    pub async fn has_related_project_observations(
+    pub async fn discover_project_note(
         &self,
         observations: Vec<String>,
-    ) -> AgentResult<bool> {
+    ) -> AgentResult<Option<ProjectMemoryDiscovery>> {
         let scope = self.project_memory_scope()?;
         tokio::task::spawn_blocking(move || {
             let Some(catalog) = scope.search_catalog()? else {
-                return Ok(false);
+                return Ok(None);
             };
-            Ok(observations
+            let entry = observations
                 .iter()
-                .any(|text| catalog.index().has_related(&text.to_lowercase())))
+                .find_map(|text| catalog.index().related(&text.to_lowercase()))
+                .and_then(|index| catalog.catalog.entries.get(index));
+            Ok(entry.map(|entry| ProjectMemoryDiscovery {
+                memory_id: scope.entry_id(entry),
+                note_id: entry.note.id.clone(),
+            }))
         })
         .await
         .map_err(|error| storage("discovery worker", error))?

@@ -68,21 +68,21 @@ impl MemoryIndex {
         matches
     }
 
-    pub(super) fn has_related(&self, directive: &str) -> bool {
+    pub(super) fn related(&self, directive: &str) -> Option<usize> {
         let mut overlapping = HashMap::<usize, usize>::new();
         for term in terms(directive).into_iter().filter(|term| {
             (term.len() >= 4 && !matches!(term.as_str(), "this" | "with" | "task" | "from"))
                 || term.chars().any(is_han)
         }) {
             for &index in self.postings.get(&term).into_iter().flatten() {
-                let count = overlapping.entry(index).or_default();
-                *count += 1;
-                if *count == 2 {
-                    return true;
-                }
+                *overlapping.entry(index).or_default() += 1;
             }
         }
-        false
+        overlapping
+            .into_iter()
+            .filter(|(_, count)| *count >= 2)
+            .max_by_key(|&(index, count)| (count, index))
+            .map(|(index, _)| index)
     }
 
     fn rank(&self, query: &str) -> Arc<[usize]> {

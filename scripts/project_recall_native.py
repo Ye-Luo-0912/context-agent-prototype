@@ -69,7 +69,11 @@ async def exercise(binary, root, mode, *, dynamic=True):
     if expected:
         assert offered[0] == 7 and notices == [7], (mode, offered, notices)
         assert CLUE in str(wire[6]["messages"]), mode
-        assert all(prior[label]["memory_id"] not in str(wire[6]["messages"]) for label in prior), mode
+        cue = next(json.loads(message["content"]) for message in wire[6]["messages"]
+                   if message.get("name") == "project_memory_observations")
+        assert cue["project_memory"]["source_status"] == "unchecked"
+        assert cue["project_memory"]["related_record"]["memory_id"] in {row["memory_id"] for row in prior.values()}
+        assert "Earlier arrival-order" not in str(wire[6]["messages"])
     else:
         assert not offered and not notices, (mode, offered, notices)
     if mode == "repeated":

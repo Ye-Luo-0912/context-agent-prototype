@@ -6,7 +6,7 @@ use agent_contracts::{
     ProjectMemoryWrite, ProjectMemoryWriteKind, TaskNote, TaskNoteApplicability, TaskNoteScope,
     TaskNoteValidity, ToolOperationIdentity,
 };
-use agent_workspace::{ProjectMemoryCandidate, Workspace};
+use agent_workspace::{ProjectMemoryCandidate, ProjectMemoryDiscovery, Workspace};
 use std::collections::VecDeque;
 use tokio::time::Instant;
 
@@ -28,7 +28,7 @@ pub(super) struct ProjectRecall {
     examined_steps: usize,
     clues: VecDeque<ContentDigest>,
     available_until: usize,
-    observation_offer_round: Option<usize>,
+    observation_offer: Option<(usize, ProjectMemoryDiscovery)>,
 }
 
 impl ProjectRecall {
@@ -118,22 +118,24 @@ fn search_clue_line(line: &str) -> Option<&str> {
 
 impl RuntimeActor {
     async fn project_memory_index_match(&self, directive: &str) -> bool {
-        self.project_memory_matches(vec![directive.to_owned()])
+        self.project_memory_match(vec![directive.to_owned()])
             .await
+            .is_some()
     }
 
-    async fn project_memory_matches(&self, observations: Vec<String>) -> bool {
-        let Some(workspace) = self.services.project_memory_workspace() else {
-            return false;
-        };
-        matches!(
-            tokio::time::timeout(
-                std::time::Duration::from_millis(35),
-                workspace.has_related_project_observations(observations),
-            )
-            .await,
-            Ok(Ok(true))
+    async fn project_memory_match(
+        &self,
+        observations: Vec<String>,
+    ) -> Option<ProjectMemoryDiscovery> {
+        let workspace = self.services.project_memory_workspace()?;
+        tokio::time::timeout(
+            std::time::Duration::from_millis(35),
+            workspace.discover_project_note(observations),
         )
+        .await
+        .ok()?
+        .ok()
+        .flatten()
     }
 
     /// Recheck only new native observations. The search tool remains the
@@ -172,17 +174,17 @@ impl RuntimeActor {
             return true;
         }
         let from_directive = fresh_directive && self.project_memory_index_match(directive).await;
-        let from_observation = !from_directive
-            && !observations.is_empty()
-            && self.project_memory_matches(observations).await;
-        if !from_directive && !from_observation {
+        let from_observation = if !from_directive && !observations.is_empty() {
+            self.project_memory_match(observations).await
+        } else {
+            None
+        };
+        if !from_directive && from_observation.is_none() {
             return false;
         }
         if let Some(turn) = self.state.turn.as_mut() {
             turn.project_recall.available_until = round.saturating_add(RECALL_DECISIONS - 1);
-            if from_observation {
-                turn.project_recall.observation_offer_round = Some(round);
-            }
+            turn.project_recall.observation_offer = from_observation.map(|record| (round, record));
         }
         true
     }
@@ -192,14 +194,22 @@ impl RuntimeActor {
         round: usize,
         specs: &[ToolSpec],
     ) -> Option<ModelMessage> {
-        let recall = &self.state.turn.as_ref()?.project_recall;
-        if recall.observation_offer_round != Some(round)
-            || !specs.iter().any(|spec| spec.name == PROJECT_MEMORY_TOOL)
-        {
+        let (offered_round, record) = self
+            .state
+            .turn
+            .as_ref()?
+            .project_recall
+            .observation_offer
+            .as_ref()?;
+        if *offered_round != round || !specs.iter().any(|spec| spec.name == PROJECT_MEMORY_TOOL) {
             return None;
         }
         let mut message = ModelMessage::user(
-            r#"{"project_memory":"related_publications_available","basis":"recent_tool_observations"}"#,
+            serde_json::json!({
+                "project_memory": {"related_record": record, "source_status": "unchecked"},
+                "basis": "recent_tool_observations",
+            })
+            .to_string(),
         );
         message.name = Some("project_memory_observations".into());
         Some(message)

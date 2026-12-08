@@ -44,7 +44,8 @@ pub use isolation::{
 };
 pub use journal::WorkspaceEffectRecovery;
 pub use project_memory::{
-    ProjectMemoryCandidate, ProjectMemoryCandidates, valid_project_session_name,
+    ProjectMemoryCandidate, ProjectMemoryCandidates, ProjectMemoryDiscovery,
+    valid_project_session_name,
 };
 pub use remote_journal::RemoteEffectAck;
 pub use runtime_facts::capture_host_runtime_facts;
