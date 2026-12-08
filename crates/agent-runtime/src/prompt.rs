@@ -7865,7 +7865,7 @@ stale={stale_bytes:?}"
             None,
             Some(&progress),
             &MaterializedContext::default(),
-            &TurnFrame::new("What did task note `parser-diagnosis` say?"),
+            &TurnFrame::new("请复查笔记parser-diagnosis的判断"),
             Vec::new(),
             &[],
             0,

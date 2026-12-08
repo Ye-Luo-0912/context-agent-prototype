@@ -36,7 +36,7 @@ pub(crate) enum TaskNotePriority {
 }
 
 fn mentions_note_id(text: &str, id: &str) -> bool {
-    text.split(|ch: char| !(ch.is_alphanumeric() || ch == '-' || ch == '_'))
+    text.split(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '-' || ch == '_'))
         .any(|token| token.eq_ignore_ascii_case(id))
 }
 

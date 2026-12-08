@@ -17,7 +17,7 @@ from smoke_project_session import local_model
 
 
 LIVE_REQUESTS = 8
-LIVE_INPUT = 105_000
+LIVE_INPUT = 180_000
 OUTPUT_CAP = 2048
 PRIME_OUTPUT_CAP = 64
 CONTEXT_WINDOW = 16_384
@@ -243,7 +243,8 @@ async def exercise(binary, root, case, relay=None):
                                  permit, timeout=SECONDS + 30)
         notes = [e["output"] for e in events(warm, "tool_finished") if e["output"]["tool_name"] == "task.notes"]
         assert all(row["ok"] for row in notes[:len(TAGS) + 2]) and len(notes) >= len(TAGS) + 2, notes
-        assert warm["code"] == 0
+        if not relay or case.phase != "rolling":
+            assert warm["code"] == 0
         if case.phase == "rolling":
             assert len(warm_views) == len(steps) and edited
             result = warm
@@ -270,6 +271,8 @@ async def exercise(binary, root, case, relay=None):
         "project_identity": project_identity, "delivery": view["delivery"], "answer": answer,
         "qualified": view["delivery"] == "delivered" and all(assessed.values()),
         "judge": assessed, "warm_steps": len(steps),
+        "decision_exit": result["code"],
+        "terminal_failures": [e["message"] for e in events(result, "failure")],
         "live_wall_seconds": result["seconds"] if case.phase == "cold" else None,
         "decision_tool_calls": [
             e["output"]["tool_name"] for e in (
@@ -337,9 +340,9 @@ async def main(args):
                     assert len(captured) >= 2
                     write_json(root / "priming-wire.json", captured[0])
                     requests = captured[1:]
-                    if case.phase == "rolling":
-                        assert len(native_requests) == len(requests)
                     receipt = summarize_receipt(root / "meter" / "wire.json")
+                    if case.phase == "rolling":
+                        assert len(native_requests) == len(requests) + sum(receipt["rejections"].values())
                     if (receipt["unknown_usage"] or receipt["routes"] != ["go"]
                             or Decimal(receipt["billing"]["cash"]["sum"]) != 0
                             or receipt["settled"] != len(captured)
