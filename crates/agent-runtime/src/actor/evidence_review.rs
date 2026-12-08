@@ -1464,7 +1464,7 @@ impl RuntimeActor {
         true
     }
 
-    pub(super) fn historical_evidence_review_note(&self, directive: &str) -> Option<ModelMessage> {
+    fn earlier_evidence_reviews(&self) -> Option<(Vec<&HistoricalEvidenceReview>, bool)> {
         let turn = self.state.turn.as_ref()?;
         let historical = turn
             .execution
@@ -1476,6 +1476,19 @@ impl RuntimeActor {
             .execution
             .historical_reviews_truncated
             .unwrap_or(historical.len() == crate::execution::MAX_HISTORICAL_REVIEWS);
+        Some((historical, truncated))
+    }
+
+    pub(super) fn requested_historical_review(
+        &self,
+        directive: &str,
+    ) -> Option<Option<&HistoricalEvidenceReview>> {
+        let (historical, truncated) = self.earlier_evidence_reviews()?;
+        select_historical_review(directive, &historical, truncated)
+    }
+
+    pub(super) fn historical_evidence_review_note(&self, directive: &str) -> Option<ModelMessage> {
+        let (historical, truncated) = self.earlier_evidence_reviews()?;
         historical_review_message(directive, &historical, truncated)
     }
 
@@ -1741,11 +1754,11 @@ fn requested_file_review(
     None
 }
 
-fn historical_review_message(
+fn select_historical_review<'a>(
     directive: &str,
-    history: &[&crate::execution::HistoricalEvidenceReview],
+    history: &[&'a HistoricalEvidenceReview],
     truncated: bool,
-) -> Option<ModelMessage> {
+) -> Option<Option<&'a HistoricalEvidenceReview>> {
     let asked = directive.to_ascii_lowercase();
     let wants_review = [
         "reviewer",
@@ -1838,7 +1851,7 @@ fn historical_review_message(
             || row.call_id == word
             || word.parse::<agent_contracts::TurnId>().ok() == Some(row.turn_id)
     };
-    let selected = if selectors.is_empty() {
+    Some(if selectors.is_empty() {
         if explicit_id {
             None
         } else if let Some(index) = ordinal {
@@ -1857,7 +1870,15 @@ fn historical_review_message(
         } else {
             first
         }
-    };
+    })
+}
+
+fn historical_review_message(
+    directive: &str,
+    history: &[&HistoricalEvidenceReview],
+    truncated: bool,
+) -> Option<ModelMessage> {
+    let selected = select_historical_review(directive, history, truncated)?;
     Some(if let Some(review) = selected {
         let mut record = serde_json::to_value(review).ok()?;
         if review.source_windows.is_some() {

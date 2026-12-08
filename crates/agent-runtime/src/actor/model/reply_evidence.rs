@@ -1073,19 +1073,24 @@ impl RuntimeActor {
             ]
             .iter()
             .any(|cue| prose.contains(cue));
-        let implicit_followup =
-            named.is_empty() && !contains_file_spelling(directive) && asks_current && refers_back;
-        let latest_prior = history
-            .iter()
-            .rev()
-            .find(|review| review.turn_id != turn.turn_id && review.source_windows.is_some());
+        let prior_review = if named.is_empty() && !contains_file_spelling(directive) && asks_current
+        {
+            match self.requested_historical_review(directive) {
+                Some(selected) => selected,
+                None if refers_back => history.iter().rev().find(|review| {
+                    review.turn_id != turn.turn_id && review.source_windows.is_some()
+                }),
+                None => None,
+            }
+        } else {
+            None
+        };
         let mut selected = Vec::new();
         let mut scopes = BTreeSet::new();
         for review in history.iter().rev() {
             let same_directive = review.turn_id == turn.turn_id
                 && review.directive_revision == turn.execution.directive_revision;
-            let follows_review = implicit_followup
-                && latest_prior.is_some_and(|latest| std::ptr::eq(review, latest));
+            let follows_review = prior_review.is_some_and(|prior| std::ptr::eq(review, prior));
             for window in review.source_windows.iter().flatten() {
                 let path = window.path.as_str();
                 if (same_directive || follows_review || named.contains(path))

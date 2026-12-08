@@ -25,7 +25,7 @@ NOTICE_PREFIX = "Earlier file review needs current evidence for these sources."
 CASES = (
     "changed", "parent-changed", "both-changed", "stable", "historical", "late",
     "reread", "indirect", "deleted", "partial-reread", "unrelated", "file-review-history",
-    "rolled", "never-handed-off", "separate-path", "historical-zh",
+    "rolled", "never-handed-off", "separate-path", "historical-zh", "by-call-current", "cold-late",
 )
 
 
@@ -89,6 +89,8 @@ async def exercise(binary, root, scenario, prior_binary=None):
         answer = HISTORY_ANSWER
     if scenario == "indirect":
         current_goal = "Is that ticket still eligible under the exception?"
+    if scenario == "by-call-current":
+        current_goal = "Does the conclusion in independent review call-warm-0 hold now?"
     if scenario == "reread" or prior_binary:
         actions, answer = [read], NEW_ANSWER
     if scenario == "partial-reread":
@@ -109,6 +111,8 @@ async def exercise(binary, root, scenario, prior_binary=None):
             for message in request["messages"]
         )
         frames.append({"phase": phase, "child": child, "request": request})
+        if scenario == "cold-late" and phase == "cold" and index == 0:
+            policy.write_bytes(NEW_SOURCE.encode())
         if phase != "warm" or not index:
             return
         if child:
@@ -162,7 +166,8 @@ async def exercise(binary, root, scenario, prior_binary=None):
         if scenario == "deleted":
             policy.unlink()
         if scenario in {"changed", "parent-changed", "both-changed", "historical", "historical-zh", "reread",
-                        "indirect", "partial-reread", "unrelated", "file-review-history", "rolled"}:
+                        "indirect", "partial-reread", "unrelated", "file-review-history", "rolled",
+                        "by-call-current"}:
             policy.write_bytes(NEW_SOURCE.encode())
         if scenario == "separate-path":
             other.write_bytes(b"Southern policy now expires on day 9.\n")
@@ -177,7 +182,7 @@ async def exercise(binary, root, scenario, prior_binary=None):
     new_messages = _events(cold, "assistant_message")
     delivered = review_view["delivery"] == "delivered"
     expected = scenario not in {"changed", "parent-changed", "both-changed", "indirect", "deleted",
-                                "partial-reread", "rolled"}
+                                "partial-reread", "rolled", "by-call-current", "cold-late"}
     if prior_binary and scenario == "changed":
         # The older checkpoint restores normally and the new read supplies
         # the current answer. It had no durable scoped review to recover.
@@ -191,7 +196,7 @@ async def exercise(binary, root, scenario, prior_binary=None):
 
     notices = _messages(cold_frames[0], (NOTICE_PREFIX,))
     if not prior_binary and scenario in {"changed", "both-changed", "indirect", "deleted",
-                                        "reread", "partial-reread", "rolled"}:
+                                        "reread", "partial-reread", "rolled", "by-call-current"}:
         assert len(notices) == 1 and notices[0]["role"] == "user", (scenario, notices)
         sources = json.loads(notices[0]["content"].split("\n", 1)[1])
         assert sources[0]["path"] == path, (scenario, sources)
