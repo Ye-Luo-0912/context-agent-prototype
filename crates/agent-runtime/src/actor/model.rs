@@ -3617,7 +3617,7 @@ impl RuntimeActor {
                 Some(path),
             )
         {
-            stats.update_task_notes(&mut input, note);
+            stats.update_task_notes(&mut input, note.message);
         }
         if external_refs_kept < history.external.len() {
             stats.limit_external_refs(&mut input, history.external.as_slice(), external_refs_kept);

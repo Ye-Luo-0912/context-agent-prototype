@@ -779,6 +779,7 @@ impl PromptAssembler {
                 .sum(),
             read_feedback_context_index: None,
             task_notes_context_index: None,
+            focused_task_notes_state_index: None,
             external_context_index,
             external_refs_kept: history.external.len(),
             stable_optional_order: self.stable_optional_order,
@@ -826,8 +827,13 @@ impl PromptAssembler {
             current_state_frame.push(ModelMessage::user(format!("Previously failed inputs for this directive (additional observations omitted: {}). Recheck applicable cases on latest source, reassess a proposed expectation with independent evidence, or disclose the gap.\n{}", continuation.additional_comparison_cases, serde_json::to_string(&rows).expect("comparison summary"))));
         }
         if let Some(notes) = task_notes_message(task_progress, &turn.user_message, None) {
-            body_stats.task_notes_context_index = Some(context_frame.len());
-            context_frame.push(notes);
+            if notes.focused {
+                body_stats.focused_task_notes_state_index = Some(current_state_frame.len());
+                current_state_frame.push(notes.message);
+            } else {
+                body_stats.task_notes_context_index = Some(context_frame.len());
+                context_frame.push(notes.message);
+            }
         }
         if final_review && let Some(suite) = &suite {
             let receipt = &suite.output.call_id;
@@ -1280,12 +1286,17 @@ fn task_note_source_checks(progress: Option<&TaskProgressView>) -> Option<ModelM
 
 /// Notes are compact user-role observations. The original source refs stay
 /// available through task.notes; this projection grants no evidence coverage.
+pub(crate) struct TaskNotesMessage {
+    pub(crate) message: ModelMessage,
+    focused: bool,
+}
+
 pub(crate) fn task_notes_message(
     progress: Option<&TaskProgressView>,
     query: &str,
     refreshed_path: Option<&str>,
-) -> Option<ModelMessage> {
-    use crate::execution::task_notes::TaskNoteQuery;
+) -> Option<TaskNotesMessage> {
+    use crate::execution::task_notes::{TaskNotePriority, TaskNoteQuery, task_note_priority};
     use agent_contracts::TaskNoteValidity;
 
     let notes = &progress?.task_notes;
@@ -1293,8 +1304,18 @@ pub(crate) fn task_notes_message(
         return None;
     }
     let query = TaskNoteQuery::new(query);
-    let mut ranked = notes.iter().collect::<Vec<_>>();
-    ranked.sort_by_cached_key(|row| {
+    let named = notes
+        .iter()
+        .map(|row| &row.note)
+        .filter(|note| query.names(note))
+        .collect::<Vec<_>>();
+    let focused = !named.is_empty();
+    let mut ranked = notes
+        .iter()
+        .map(|row| (row, task_note_priority(&row.note, &named)))
+        .filter(|(_, priority)| !focused || *priority != TaskNotePriority::Background)
+        .collect::<Vec<_>>();
+    ranked.sort_by_cached_key(|(row, priority)| {
         let current = match row.validity {
             TaskNoteValidity::SourcesUnchanged => 2,
             TaskNoteValidity::Historical | TaskNoteValidity::NeedsRevalidation => 1,
@@ -1302,11 +1323,15 @@ pub(crate) fn task_notes_message(
             | TaskNoteValidity::SourceChanged
             | TaskNoteValidity::SourceMissing => 0,
         };
-        std::cmp::Reverse((current, query.relevance(&row.note)))
+        std::cmp::Reverse((*priority, current, query.relevance(&row.note)))
     });
     let mut rows = Vec::new();
-    for row in ranked.into_iter().take(4) {
+    for (row, priority) in ranked.into_iter().take(4) {
         let note = &row.note;
+        if focused {
+            rows.push(focused_task_note(row, priority == TaskNotePriority::Named));
+            continue;
+        }
         let sources = note.evidence.iter().map(|source| serde_json::json!({
             "call_id":source.call_id,"tool":source.tool,"ok":source.ok,"failure":source.failure,
             "summary":bounded_text_chars(&source.summary, 100),
@@ -1337,7 +1362,40 @@ pub(crate) fn task_notes_message(
     }
     let mut message = ModelMessage::user(content);
     message.name = Some("task_notes".into());
-    Some(message)
+    Some(TaskNotesMessage { message, focused })
+}
+
+fn focused_task_note(row: &agent_contracts::TaskNoteView, named: bool) -> serde_json::Value {
+    let note = &row.note;
+    let mut available_bytes = 768usize;
+    let mut seen = std::collections::BTreeSet::new();
+    let mut sources = Vec::new();
+    let mut omitted = 0;
+    for path in row
+        .changed_resources
+        .iter()
+        .map(String::as_str)
+        .chain(crate::execution::task_notes::source_paths(note))
+        .filter(|path| seen.insert(*path))
+    {
+        let source = serde_json::json!({
+            "path": path,
+            "changed_or_missing": row.changed_resources.iter().any(|changed| changed == path),
+        });
+        let size = source.to_string().len().saturating_add(1);
+        if size > available_bytes {
+            omitted += 1;
+        } else {
+            available_bytes -= size;
+            sources.push(source);
+        }
+    }
+    serde_json::json!({
+        "id": note.id, "revision": note.revision, "kind": note.kind,
+        "claim": if named { note.text.clone() } else { bounded_text_chars(&note.text, 200) },
+        "source_validity": row.validity, "applicability": row.applicability,
+        "sources": sources, "omitted_sources": omitted,
+    })
 }
 const MAX_FS_READ_FEEDBACK_CHARS: usize = 1_024;
 
@@ -1912,6 +1970,7 @@ pub struct ProtocolBodyAssemblyStats {
     /// from file text, which may contain the same strings as our JSON keys.
     pub(crate) read_feedback_context_index: Option<usize>,
     pub(crate) task_notes_context_index: Option<usize>,
+    pub(crate) focused_task_notes_state_index: Option<usize>,
     pub(crate) external_context_index: Option<usize>,
     pub(crate) external_refs_kept: usize,
     stable_optional_order: bool,
@@ -1944,7 +2003,11 @@ impl ProtocolBodyAssemblyStats {
     }
 
     pub(crate) fn update_task_notes(&self, input: &mut ModelInput, notes: ModelMessage) {
-        if let Some(index) = self.task_notes_context_index
+        if let Some(index) = self.focused_task_notes_state_index
+            && let Some(message) = input.current_state_frame.get_mut(index)
+        {
+            *message = notes;
+        } else if let Some(index) = self.task_notes_context_index
             && let Some(message) = input.context_frame.get_mut(index)
         {
             *message = notes;
@@ -2954,6 +3017,10 @@ fn runtime_state_tokens(
         + user_directive_tokens(task)
         + task_note_source_checks(progress)
             .map_or(0, |message| crate::budget::model_message_tokens(&[message]))
+        + current_input
+            .and_then(|query| task_notes_message(progress, query, None))
+            .filter(|notes| notes.focused)
+            .map_or(0, |notes| crate::budget::model_message_tokens(&[notes.message]))
         + progress
             .filter(|view| !view.validation_checks.is_empty())
             .map(|view| agent_contracts::tokens::approx_tokens(&render_validation_checks(view)))
@@ -7792,6 +7859,27 @@ stale={stale_bytes:?}"
         assert!(!check.content.contains(&note.note.text));
         assert!(input.current_state_frame.contains(&check));
         assert!(!input.context_frame.contains(&claim));
+
+        let (mut named_input, mut named_stats) = assembler.assemble_with_protocol_bodies(
+            None,
+            None,
+            Some(&progress),
+            &MaterializedContext::default(),
+            &TurnFrame::new("What did task note `parser-diagnosis` say?"),
+            Vec::new(),
+            &[],
+            0,
+        );
+        assert!(named_stats.take_task_notes(&mut named_input).is_none());
+        let named_claim = named_input
+            .current_state_frame
+            .iter()
+            .find(|message| message.name.as_deref() == Some("task_notes"))
+            .expect("named note retained independently of optional context");
+        assert_eq!(named_claim.role, agent_contracts::ModelRole::User);
+        assert!(named_claim.content.contains(&note.note.text));
+        assert!(named_claim.content.contains("source_changed"));
+        assert!(named_claim.content.contains("rollup/parse.py"));
 
         note.validity = TaskNoteValidity::SourcesUnchanged;
         assert!(

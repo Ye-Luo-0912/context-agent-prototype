@@ -28,6 +28,18 @@ pub(crate) struct TaskNoteQuery {
     terms: BTreeSet<String>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum TaskNotePriority {
+    Background,
+    Related,
+    Named,
+}
+
+fn mentions_note_id(text: &str, id: &str) -> bool {
+    text.split(|ch: char| !(ch.is_alphanumeric() || ch == '-' || ch == '_'))
+        .any(|token| token.eq_ignore_ascii_case(id))
+}
+
 impl TaskNoteQuery {
     pub(crate) fn new(query: &str) -> Self {
         let text = query.to_lowercase().replace('\\', "/");
@@ -46,9 +58,7 @@ impl TaskNoteQuery {
             .filter(|term| self.terms.contains(*term))
             .collect::<BTreeSet<_>>();
         (
-            self.text
-                .split(|ch: char| !(ch.is_alphanumeric() || ch == '-' || ch == '_'))
-                .any(|term| term.eq_ignore_ascii_case(&note.id)),
+            self.names(note),
             source_paths(note)
                 .map(|path| {
                     let path = path.to_lowercase();
@@ -63,6 +73,38 @@ impl TaskNoteQuery {
             terms.len(),
         )
     }
+
+    pub(crate) fn names(&self, note: &TaskNote) -> bool {
+        mentions_note_id(&self.text, &note.id)
+    }
+}
+
+pub(crate) fn task_note_priority(note: &TaskNote, named: &[&TaskNote]) -> TaskNotePriority {
+    if named.is_empty() {
+        return TaskNotePriority::Background;
+    }
+    if named.iter().any(|row| row.id == note.id) {
+        return TaskNotePriority::Named;
+    }
+    // A source-bound finding can give the model a reason to revisit the
+    // selected claim. A link is an exact note reference or shared path.
+    // Applicability and source validity are still evaluated separately.
+    if matches!(
+        note.kind,
+        TaskNoteKind::Finding | TaskNoteKind::Failure | TaskNoteKind::Hypothesis
+    ) && note
+        .basis
+        .as_ref()
+        .is_some_and(|basis| basis.scope == TaskNoteScope::Sources)
+        && source_paths(note).next().is_some()
+        && named.iter().any(|row| {
+            mentions_note_id(&note.text, &row.id)
+                || source_paths(row).any(|path| source_paths(note).any(|other| path == other))
+        })
+    {
+        return TaskNotePriority::Related;
+    }
+    TaskNotePriority::Background
 }
 
 fn note_applicability(note: &TaskNote, directive_revision: u64) -> TaskNoteApplicability {
@@ -118,9 +160,15 @@ impl TaskNotes {
             return;
         }
         let query = TaskNoteQuery::new(query);
+        let named = self
+            .entries
+            .iter()
+            .filter(|note| query.names(note))
+            .collect::<Vec<_>>();
         let mut candidates = self.entries.iter().rev().collect::<Vec<_>>();
         candidates.sort_by_cached_key(|note| {
             Reverse((
+                task_note_priority(note, &named),
                 note_applicability(note, directive_revision)
                     != TaskNoteApplicability::InstructionChanged,
                 query.relevance(note),
