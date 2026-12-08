@@ -350,7 +350,8 @@ async def main(args):
     cases = (CASE_BY_NAME[args.case],) if args.case else HOLDOUTS if args.holdouts else CASES
     if args.directed_review:
         cases = (replace(REVIEW_HOLDOUT, goal=(
-            REVIEW_HOLDOUT.goal + " Before reading the audit samples, call review.counterexample to challenge "
+            REVIEW_HOLDOUT.goal + " Put the recommendation in cutoff.md. "
+            "Before reading the audit samples, call review.counterexample to challenge "
             "the claim that a global 10-day cutoff is safe. Use records/promise.txt, records/extension.txt, "
             "records/march.txt, and records/april.txt as the reviewer scope."
         )),)
