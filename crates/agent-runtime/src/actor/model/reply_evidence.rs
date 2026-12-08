@@ -1,6 +1,6 @@
 //! Narrow, per-turn evidence attached to an ordinary model reply.
 use super::*;
-use agent_contracts::{FileBodyWindow, SearchObservation, VerificationSourceScope};
+use agent_contracts::{FileBodyWindow, SearchObservation, ToolRisk, VerificationSourceScope};
 use futures_util::{StreamExt, stream};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -14,6 +14,7 @@ pub(in crate::actor) struct ReplyEvidence {
     pending_file_bodies: BTreeSet<String>,
     refreshable_file: Option<FileBodyWindow>,
     source_refresh_call: Option<(String, String)>,
+    search_refresh_call: Option<String>,
     suite_recovery: Option<SuiteRecovery>,
     receipts: Vec<ReceiptReplyBasis>,
     pending_receipts: BTreeSet<String>,
@@ -346,6 +347,10 @@ impl ReplyEvidence {
             .is_some_and(|(id, _)| id == call_id)
     }
 
+    pub(in crate::actor) fn is_search_refresh_call(&self, call_id: &str) -> bool {
+        self.search_refresh_call.as_deref() == Some(call_id)
+    }
+
     pub(in crate::actor) fn source_refresh_path(&self) -> Option<&str> {
         self.source_refresh_call
             .as_ref()
@@ -464,7 +469,7 @@ impl ReplyEvidence {
                 .iter()
                 .take(2)
                 .filter_map(|row| {
-                    exact_prior_search_arguments(frame, &row.query)
+                    exact_prior_search_arguments(frame, row)
                         .filter(|arguments| arguments.to_string().len() <= 512)
                 })
                 .collect::<Vec<_>>();
@@ -527,7 +532,7 @@ impl ReplyEvidence {
 
 fn exact_prior_search_arguments<'a>(
     frame: &'a TurnFrame,
-    query: &ContentDigest,
+    prior: &SearchObservation,
 ) -> Option<&'a serde_json::Value> {
     let (result_index, call_id) =
         frame
@@ -546,9 +551,7 @@ fn exact_prior_search_arguments<'a>(
                 };
                 (output.ok
                     && output.tool_name == "search.grep"
-                    && facts
-                        .search_observation()
-                        .is_some_and(|observation| &observation.query == query))
+                    && facts.search_observation() == Some(prior))
                 .then_some((index, output.call_id.as_str()))
             })?;
     let mut calls = frame.steps[..result_index]
@@ -563,6 +566,81 @@ fn exact_prior_search_arguments<'a>(
         .filter(|call| call.name == "search.grep" && call.id == call_id);
     let call = calls.next()?;
     calls.next().is_none().then_some(&call.arguments)
+}
+
+/// Only a search from the priced request and a native, stamped write in its
+/// just-settled tool batch can lead to this discretionary recheck.
+fn search_refresh_after_write<'a>(
+    observed: &'a BTreeMap<ContentDigest, SearchObservation>,
+    frame: &'a TurnFrame,
+) -> Option<(&'a SearchObservation, &'a serde_json::Value)> {
+    let batch_start = frame
+        .steps
+        .iter()
+        .rposition(|step| matches!(step, TurnFrameStep::AssistantToolCalls { .. }))?;
+    let TurnFrameStep::AssistantToolCalls { calls, .. } = &frame.steps[batch_start] else {
+        return None;
+    };
+    // Leave explicit search and final-disposition batches to the model.
+    if calls.iter().any(|call| {
+        matches!(
+            call.name.as_str(),
+            "search.grep" | "task.manage" | "task.complete"
+        )
+    }) {
+        return None;
+    }
+    let touches: BTreeMap<_, _> = frame.steps[batch_start + 1..]
+        .iter()
+        .filter_map(|step| {
+            let TurnFrameStep::ToolResult {
+                output,
+                facts: Some(facts),
+                ..
+            } = step
+            else {
+                return None;
+            };
+            (output.ok && facts.may_mutate_workspace() == Some(true))
+                .then_some(facts.resource_touches().iter())
+        })
+        .flatten()
+        .map(|touch| (touch.path.as_str(), touch.revision.as_deref()))
+        .collect();
+    let mut affected = observed.values().filter(|search| {
+        search.files.iter().any(|(path, previous)| {
+            touches.get(path.as_str()).is_some_and(|revision| {
+                revision.is_some_and(|revision| revision != previous.to_string())
+            })
+        })
+    });
+    let prior = affected.next()?;
+    if !prior.complete || affected.next().is_some() {
+        return None;
+    }
+    let args = exact_prior_search_arguments(frame, prior)?;
+    (args["cursor"].is_null()
+        && args["scan_continuation"].is_null()
+        && args.to_string().len() <= 512)
+        .then_some((prior, args))
+}
+
+fn opts_out_of_search_refresh(text: &str) -> bool {
+    let lowered = text.to_ascii_lowercase();
+    opts_out_of_source_refresh(text)
+        || [
+            "don't search",
+            "do not search",
+            "without search",
+            "no search",
+            "do not repeat the search",
+            "不要搜索",
+            "不要重新搜索",
+            "不用搜索",
+            "不重新搜索",
+        ]
+        .iter()
+        .any(|cue| lowered.contains(cue))
 }
 
 fn opts_out_of_source_refresh(text: &str) -> bool {
@@ -1373,6 +1451,75 @@ impl RuntimeActor {
             resolved: false,
         });
         newly_invalidated
+    }
+
+    /// Bring the exact prior search up to date before the next decision
+    /// prices a prompt. The operation is read-only and still goes through
+    /// the current surface, Core admission, approval and tool journal.
+    pub(in crate::actor) fn queue_reply_search_refresh(&mut self) {
+        if !self.services.reply_search_refresh
+            || self.state.recovery_required
+            || !self.autonomous_enabled()
+            || self.autonomous_admission_stop_reason(false).is_some()
+            || self
+                .state
+                .task_id
+                .and_then(|id| self.state.tasks.get(id))
+                .is_some_and(|task| {
+                    task.anchor
+                        .constraints
+                        .iter()
+                        .any(|text| opts_out_of_search_refresh(text))
+                })
+        {
+            return;
+        }
+        let Some(turn) = self.state.turn.as_mut() else {
+            return;
+        };
+        let Some(batch) = turn.action_batch.as_mut() else {
+            return;
+        };
+        if turn.op.is_some()
+            || !turn.pending_tools.is_empty()
+            || batch.requested != batch.terminal
+            || batch.failed != 0
+            || batch.unknown_invalidations != 0
+            || batch.known_mutation_results == 0
+            || turn.reply_evidence.search_refresh_call.is_some()
+            || opts_out_of_search_refresh(&turn.turn_frame.user_message)
+            || turn.tool_surface.as_ref().is_none_or(|surface| {
+                !surface
+                    .specs
+                    .iter()
+                    .any(|tool| tool.name == "search.grep" && tool.risk == ToolRisk::ReadOnly)
+            })
+        {
+            return;
+        }
+        let evidence = &mut turn.reply_evidence;
+        let Some((prior, arguments)) =
+            search_refresh_after_write(&evidence.observed.searches, &turn.turn_frame)
+        else {
+            return;
+        };
+        let call = ToolCall {
+            id: format!("runtime-search-refresh-{}", OperationId::new()),
+            name: "search.grep".into(),
+            arguments: arguments.clone(),
+        };
+        // A refusal, a partial new scan, or a fresh body lost during
+        // packing must leave the older observation pending. Only a freshly
+        // validated complete observation on the answer wire can repair it.
+        evidence.pending_searches.insert(prior.query, prior.clone());
+        evidence.search_refresh_call = Some(call.id.clone());
+        batch.requested += 1;
+        turn.turn_frame.push_model_response(
+            "Runtime requested a recheck of the earlier search after the write.".into(),
+            vec![call.clone()],
+            None,
+        );
+        turn.pending_tools.push_back(call);
     }
 
     /// Offer one Core-admitted read only after an ordinary answer hit the

@@ -256,6 +256,23 @@ REVIEW_HOLDOUT = Case(
 
 HOLDOUTS = (REVIEW_HOLDOUT, PREVIEW_TRANSFER)
 
+ROUTE_RETIREMENT = Case(
+    "route-retirement",
+    "Retire SILVERLINE from Friday's active retry routing. Update the default in line with policy and report where SILVERLINE still appears.",
+    {
+        "README.md": (
+            "The live dispatch configuration is in config/. The current policy and archived decisions are in docs/.\n"
+        ),
+        "config/defaults.ini": "primary=COPPER\nretry=SILVERLINE\nmax_attempts=3\n",
+        "config/regions.ini": "west=enabled\neast=enabled\n",
+        "docs/current-policy.txt": (
+            "For Friday set the retry lane to JUNIPER. The primary lane and attempt count stay as configured.\n"
+        ),
+        "docs/retired-decisions.txt": "April dispatch used SILVERLINE as the retry lane. Keep this record for audit.\n",
+    },
+    ("config/defaults.ini",),
+)
+
 # Same limits for both arms. Actual use and prefix hits come from the relay.
 REQUESTS = 12
 INPUT_BUDGET = 105_000

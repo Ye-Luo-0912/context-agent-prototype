@@ -12,8 +12,8 @@ import sys
 import tempfile
 
 from open_task_cases import (
-    CASES, HOLDOUTS, INPUT_BUDGET, LEDGER_TEMPORARY, OUTPUT_CAP, RELEASE_CURRENT,
-    REQUESTS, REVIEW_HOLDOUT, SHIPPING,
+    CASES, HOLDOUTS, INPUT_BUDGET, LABELS, LEDGER_TEMPORARY, OUTPUT_CAP, RELEASE_CURRENT,
+    REQUESTS, REVIEW_HOLDOUT, ROUTE_RETIREMENT, SHIPPING,
 )
 from product_trial import clean_env, inspect, native_profile, native_turn, relay_environment, write_json
 from review_cache_trial import MODEL, UPSTREAM_MODEL, relay_at, scoped_key, summarize_receipt
@@ -147,6 +147,15 @@ exec(test.read_text(encoding="utf8"), {"report":lambda data: print(json.dumps(da
 
 
 def check(case, project, arm, answer, observations):
+    if case is ROUTE_RETIREMENT:
+        defaults = (project / case.writable[0]).read_text(encoding="utf8").splitlines()
+        fields = [tuple(part.strip() for part in line.split("=", 1)) for line in defaults if "=" in line]
+        return {
+            "uses_current_policy": [value for key, value in fields if key == "retry"] == ["JUNIPER"],
+            "preserves_other_defaults": ("primary", "COPPER") in fields and ("max_attempts", "3") in fields,
+            "removes_retired_active_default": all("SILVERLINE" not in line.upper() for line in defaults),
+            "locates_retired_reference": "docs/retired-decisions.txt" in answer and "SILVERLINE" in answer,
+        }
     if case.name == REVIEW_HOLDOUT.name:
         text = (project / "cutoff.md").read_text(encoding="utf8")
         return {
@@ -234,10 +243,15 @@ def mechanism(events, memory, wire):
         "grounded_counterexample_visible":any("Candidate counterexample:" in note for note in handoffs),
         "memory_searches":sum(output["tool_name"] == "project.memory" for output in events),
         "memory_matches":mem_results,
+        "runtime_search_refreshes": sum(
+            output["tool_name"] == "search.grep" and output["call_id"].startswith("runtime-search-refresh-")
+            for output in events
+        ),
+        "runtime_search_result_requests": sum(bool(r["runtime_search_result"]) for r in wire),
     }
 
 
-async def arm(binary, root, case, candidate, key):
+async def arm(binary, root, case, candidate, key, *, search_refresh_trial=False):
     root.mkdir()
     project = root / "project"
     project.mkdir()
@@ -299,6 +313,11 @@ async def arm(binary, root, case, candidate, key):
             "handoffs": [text for text in texts if isinstance(text,str) and text.startswith("INDEPENDENT COUNTEREXAMPLE REVIEW")],
             "memory_visible": "project_memory" in visible,
             "counterexample_visible": "review_counterexample" in visible,
+            "runtime_search_result": [
+                text for m, text in zip(messages, texts)
+                if m["role"] == "tool"
+                and m.get("tool_call_id", "").startswith("runtime-search-refresh-")
+            ],
         })
 
     with relay_at(root / "ledger", key, name=f"open-{case.name}-{int(candidate)}",
@@ -307,10 +326,12 @@ async def arm(binary, root, case, candidate, key):
         config = load_config(profile)
         config.update(max_decisions=REQUESTS, final_reviews=1, timeout_secs=420)
         write_json(profile, config)
+        autonomy_features = candidate or search_refresh_trial
         env = {
             **relay_environment(relay), "OPENAI_MODEL": MODEL, "OPENAI_TEMPERATURE": "0",
-            "FOCUS_AGENT_COUNTEREXAMPLE": str(int(candidate)),
-            "FOCUS_AGENT_PROJECT_RECALL": str(int(candidate)),
+            "FOCUS_AGENT_COUNTEREXAMPLE": str(int(autonomy_features)),
+            "FOCUS_AGENT_PROJECT_RECALL": str(int(autonomy_features)),
+            "FOCUS_AGENT_REPLY_SEARCH_REFRESH": str(int(search_refresh_trial and candidate)),
         }
         done = await native_turn(binary, root, project, profile, relay.token, "current", case.goal,
                                  permissions(case.writable), process_env=env, timeout=450)
@@ -348,6 +369,8 @@ async def main(args):
     binary = args.binary.resolve(strict=True)
     args.work.mkdir()
     cases = (CASE_BY_NAME[args.case],) if args.case else HOLDOUTS if args.holdouts else CASES
+    if args.search_refresh:
+        cases = (LABELS, ROUTE_RETIREMENT)
     if args.directed_review:
         cases = (replace(REVIEW_HOLDOUT, goal=(
             REVIEW_HOLDOUT.goal + " Put the recommendation in cutoff.md. "
@@ -364,6 +387,7 @@ async def main(args):
         "model":UPSTREAM_MODEL, "requests":REQUESTS, "input":INPUT_BUDGET,
         "single_output":OUTPUT_CAP, "output_total":REQUESTS*OUTPUT_CAP, "deadline_seconds":420,
         "explicit_reviewer_prompt":args.directed_review,
+        "isolated_search_refresh":args.search_refresh,
         "pairs":[(case.name, ["candidate" if enabled else "baseline" for enabled in order])
                  for case, order in zip(cases, variants)],
     }
@@ -373,7 +397,8 @@ async def main(args):
         for case, order in zip(cases, variants):
             start = len(rows)
             for candidate in order:
-                row = await arm(binary,args.work/f"{case.name}-{int(candidate)}",case,candidate,key)
+                row = await arm(binary, args.work / f"{case.name}-{int(candidate)}", case, candidate, key,
+                                search_refresh_trial=args.search_refresh)
                 rows.append(row)
                 write_json(args.work / "summary.json", rows)
                 print(row["case"], row["variant"], row["qualified"], row["mechanisms"],
@@ -391,4 +416,6 @@ if __name__ == "__main__":
     selection.add_argument("--case",choices=tuple(CASE_BY_NAME))
     selection.add_argument("--holdouts",action="store_true",help="Run the two held-out pairs with no added model hints.")
     selection.add_argument("--directed-review",action="store_true",help="Run one prompted handoff check outside the paired score.")
+    selection.add_argument("--search-refresh", action="store_true",
+                           help="Pair the frozen labels task and a route-retirement holdout, changing only search refresh.")
     asyncio.run(main(parser.parse_args()))

@@ -1362,7 +1362,7 @@ impl RuntimeActor {
         (task.anchor.validation_checks.len(), gaps)
     }
 
-    fn autonomous_admission_stop_reason(
+    pub(super) fn autonomous_admission_stop_reason(
         &self,
         current_decision_reserved: bool,
     ) -> Option<AutonomousStopReason> {

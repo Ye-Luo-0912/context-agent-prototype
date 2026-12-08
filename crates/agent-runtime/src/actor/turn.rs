@@ -845,6 +845,7 @@ impl RuntimeActor {
         {
             return;
         }
+        self.queue_reply_search_refresh();
         enum Action {
             Model,
             Tool(ToolCall),

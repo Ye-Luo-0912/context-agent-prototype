@@ -123,6 +123,7 @@ pub struct RuntimeServices {
     pub(crate) counterexample_review: bool,
     pub(crate) project_recall: bool,
     pub(crate) reply_source_refresh: bool,
+    pub(crate) reply_search_refresh: bool,
     pub(crate) compact_receipts: bool,
     /// Product gate (default off, promotion-gated): when false the gate
     /// never runs the proof-refresh transaction even with a verifier
@@ -329,6 +330,7 @@ impl RuntimeServices {
             counterexample_review: false,
             project_recall: false,
             reply_source_refresh: false,
+            reply_search_refresh: false,
             compact_receipts: false,
             provider_profile_digest,
             cache_routing,
@@ -752,6 +754,11 @@ impl RuntimeServices {
 
     pub fn with_reply_source_refresh(mut self, enabled: bool) -> Self {
         self.reply_source_refresh = enabled;
+        self
+    }
+
+    pub fn with_reply_search_refresh(mut self, enabled: bool) -> Self {
+        self.reply_search_refresh = enabled;
         self
     }
 

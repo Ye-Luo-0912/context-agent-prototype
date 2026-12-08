@@ -1441,6 +1441,10 @@ async fn compose_runtime(
         .with_reply_source_refresh(
             env.var_os("FOCUS_AGENT_REPLY_SOURCE_REFRESH").as_deref()
                 == Some(std::ffi::OsStr::new("1")),
+        )
+        .with_reply_search_refresh(
+            env.var_os("FOCUS_AGENT_REPLY_SEARCH_REFRESH").as_deref()
+                == Some(std::ffi::OsStr::new("1")),
         );
     if let Some(artifact_store) = artifact_store_for_services {
         services = services.with_artifact_workspace(artifact_store);

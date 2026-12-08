@@ -2108,6 +2108,14 @@ impl RuntimeActor {
                 {
                     metadata.insert("runtime_source_refresh".into(), serde_json::json!(true));
                 }
+                if output.tool_name == "search.grep"
+                    && self.state.turn.as_ref().is_some_and(|turn| {
+                        turn.reply_evidence.is_search_refresh_call(&output.call_id)
+                    })
+                    && let Some(metadata) = output.metadata.as_object_mut()
+                {
+                    metadata.insert("runtime_search_refresh".into(), serde_json::json!(true));
+                }
                 let settled_attribution = self.settled_execution_attribution(
                     completion.attribution.as_ref(),
                     completion.verification_call.as_ref(),

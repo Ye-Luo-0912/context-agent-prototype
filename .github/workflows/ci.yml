@@ -125,6 +125,9 @@ jobs:
       - name: Current file and search evidence after late edits
         run: python -B scripts/reply_evidence_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/reply-evidence"
 
+      - name: Native search refresh after a workspace edit
+        run: python -B scripts/search_refresh_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/search-refresh"
+
       - name: Cold takeover after an interrupted read and model change
         run: python -B scripts/task_takeover_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/task-takeover"
 
