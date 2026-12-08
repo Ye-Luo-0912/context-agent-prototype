@@ -203,12 +203,23 @@ impl Workspace {
     /// Cheap discovery hint based on the published index. Search still has
     /// to validate each source and its applicability to the active task.
     pub async fn has_related_project_notes(&self, directive: String) -> AgentResult<bool> {
+        self.has_related_project_observations(vec![directive]).await
+    }
+
+    /// Reuse one catalog snapshot and compare observations independently.
+    /// A term in one observation cannot complete a match in another.
+    pub async fn has_related_project_observations(
+        &self,
+        observations: Vec<String>,
+    ) -> AgentResult<bool> {
         let scope = self.project_memory_scope()?;
         tokio::task::spawn_blocking(move || {
             let Some(catalog) = scope.search_catalog()? else {
                 return Ok(false);
             };
-            Ok(catalog.index().has_related(&directive.to_lowercase()))
+            Ok(observations
+                .iter()
+                .any(|text| catalog.index().has_related(&text.to_lowercase())))
         })
         .await
         .map_err(|error| storage("discovery worker", error))?

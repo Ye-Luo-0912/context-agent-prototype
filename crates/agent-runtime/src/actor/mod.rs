@@ -482,9 +482,7 @@ struct ActiveTurn {
     /// 条件回注；不进 Context、不被 admit、不落盘。
     protocol_bodies: crate::execution::body_cache::ProtocolBodyCache,
     revalidate_entry: bool,
-    /// A related published record can keep the optional search schema
-    /// available during this turn's initial exploration.
-    project_recall_lease: bool,
+    project_recall: project_memory::ProjectRecall,
     /// Captured once per BeforeModel after revalidate. Prompt, ContextHints,
     /// and tool-surface policy all read this — not per-consumer clones.
     round_snapshot: Option<RoundExecutionSnapshot>,
@@ -982,7 +980,7 @@ mod edit_attempt_tests {
             edit_attempts: Vec::new(),
             launch_failures: Vec::new(),
             protocol_bodies: crate::execution::body_cache::ProtocolBodyCache::default(),
-            project_recall_lease: false,
+            project_recall: Default::default(),
             revalidate_entry: false,
             round_snapshot: None,
             pending_completion: None,

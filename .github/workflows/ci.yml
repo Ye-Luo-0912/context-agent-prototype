@@ -128,6 +128,9 @@ jobs:
       - name: Named task notes after rolling history and a cold restart
         run: python -B scripts/task_note_selection_trial.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/task-note-selection"
 
+      - name: Project recall from newly observed investigation clues
+        run: python -B scripts/project_recall_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/project-recall"
+
       - name: Current file and search evidence after late edits
         run: python -B scripts/reply_evidence_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/reply-evidence"
 

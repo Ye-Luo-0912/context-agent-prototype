@@ -7,6 +7,7 @@ use agent_contracts::{
     TaskNoteValidity, ToolOperationIdentity,
 };
 use agent_workspace::{ProjectMemoryCandidate, Workspace};
+use std::collections::VecDeque;
 use tokio::time::Instant;
 
 use super::*;
@@ -14,44 +15,194 @@ use crate::execution::task_notes::{assess_sources, source_paths};
 use crate::execution::{ResourceRevisionChecks, check_resource_revisions_until};
 
 const MAX_SOURCE_CHECKS: usize = MAX_TASK_NOTE_SOURCES * MAX_RESOURCE_TOUCHES;
+const RECALL_DECISIONS: usize = 4;
+const RECENT_RECALL_CLUES: usize = 32;
+const RECALL_OBSERVATIONS_PER_DECISION: usize = 4;
+const RECALL_OBSERVATION_CHARS: usize = 800;
+
+/// A directive-local chance to discover the search tool. It carries no
+/// publication text, source freshness, or authorization.
+#[derive(Default)]
+pub(super) struct ProjectRecall {
+    directive_revision: Option<u64>,
+    examined_steps: usize,
+    clues: VecDeque<ContentDigest>,
+    available_until: usize,
+    observation_offer_round: Option<usize>,
+}
+
+impl ProjectRecall {
+    fn new_observations(&mut self, steps: &[TurnFrameStep]) -> Vec<String> {
+        let new_steps = steps.get(self.examined_steps..).unwrap_or_default();
+        self.examined_steps = steps.len();
+        let mut observations = Vec::new();
+        for clue in new_steps.iter().rev().filter_map(project_recall_clue) {
+            let identity = ContentDigest::sha256_bytes(clue.as_bytes());
+            if self.clues.contains(&identity) {
+                continue;
+            }
+            if self.clues.len() == RECENT_RECALL_CLUES {
+                self.clues.pop_front();
+            }
+            self.clues.push_back(identity);
+            observations.push(clue);
+            if observations.len() == RECALL_OBSERVATIONS_PER_DECISION {
+                break;
+            }
+        }
+        observations
+    }
+}
+
+fn project_recall_clue(step: &TurnFrameStep) -> Option<String> {
+    let TurnFrameStep::ToolResult { output, .. } = step else {
+        return None;
+    };
+    if !output.ok {
+        return None;
+    }
+    let native = output.native_execution_facts()?;
+    let (path, body, text_line) = match output.tool_name.as_str() {
+        "fs.read" => {
+            let [touch] = native.resource_touches() else {
+                return None;
+            };
+            agent_contracts::file_read_window_from_output(output, touch)?;
+            let (header, body) = output.model_content.split_once('\n')?;
+            if !header.starts_with("file=") {
+                return None;
+            }
+            (
+                Some(touch.path.as_str()),
+                body,
+                read_clue_line as fn(&str) -> Option<&str>,
+            )
+        }
+        "search.grep" => {
+            native.search_observation()?;
+            (
+                None,
+                output.model_content.as_str(),
+                search_clue_line as fn(&str) -> Option<&str>,
+            )
+        }
+        _ => return None,
+    };
+    let excerpt = body
+        .lines()
+        .filter_map(text_line)
+        .flat_map(|text| text.chars().chain(std::iter::once('\n')))
+        .take(RECALL_OBSERVATION_CHARS)
+        .collect::<String>();
+    if !excerpt.chars().any(char::is_alphanumeric) {
+        return None;
+    }
+    Some(match path {
+        Some(path) => format!("{path}\n{excerpt}"),
+        None => excerpt,
+    })
+}
+
+fn read_clue_line(line: &str) -> Option<&str> {
+    let (line_number, text) = line.trim_start().split_once(" | ")?;
+    line_number.parse::<u64>().ok()?;
+    Some(text)
+}
+
+fn search_clue_line(line: &str) -> Option<&str> {
+    let mut parts = line.splitn(3, ':');
+    parts.next()?;
+    parts.next()?.parse::<u64>().ok()?;
+    parts.next()
+}
 
 impl RuntimeActor {
     async fn project_memory_index_match(&self, directive: &str) -> bool {
+        self.project_memory_matches(vec![directive.to_owned()])
+            .await
+    }
+
+    async fn project_memory_matches(&self, observations: Vec<String>) -> bool {
         let Some(workspace) = self.services.project_memory_workspace() else {
             return false;
         };
         matches!(
             tokio::time::timeout(
                 std::time::Duration::from_millis(35),
-                workspace.has_related_project_notes(directive.to_owned()),
+                workspace.has_related_project_observations(observations),
             )
             .await,
             Ok(Ok(true))
         )
     }
 
-    /// Surface the existing search tool when a published record may be
-    /// relevant. Contents, source validity and use still depend on a search.
+    /// Recheck only new native observations. The search tool remains the
+    /// source of record contents, version checks and applicability.
     pub(super) async fn offer_project_recall(&mut self, round: usize, directive: &str) -> bool {
-        const INITIAL_RECALL_DECISIONS: usize = 4;
-        if !self.services.project_recall || round > INITIAL_RECALL_DECISIONS {
-            return false;
-        }
-        if round == 1 {
-            let related = self
+        if !self.services.project_recall
+            || self.services.project_memory_workspace().is_none()
+            || self
                 .services
                 .tools()
                 .inspect_tool(PROJECT_MEMORY_TOOL)
-                .is_some()
-                && self.project_memory_index_match(directive).await;
-            if let Some(turn) = self.state.turn.as_mut() {
-                turn.project_recall_lease = related;
+                .is_none()
+        {
+            return false;
+        }
+        let Some(turn) = self.state.turn.as_mut() else {
+            return false;
+        };
+        let recall = &mut turn.project_recall;
+        let revision = turn.execution.directive_revision;
+        let fresh_directive = recall.directive_revision != Some(revision);
+        if fresh_directive {
+            let examined_steps = if recall.directive_revision.is_some() {
+                turn.turn_frame.steps.len()
+            } else {
+                0
+            };
+            *recall = ProjectRecall {
+                directive_revision: Some(revision),
+                examined_steps,
+                ..Default::default()
+            };
+        }
+        let observations = recall.new_observations(&turn.turn_frame.steps);
+        if round <= recall.available_until {
+            return true;
+        }
+        let from_directive = fresh_directive && self.project_memory_index_match(directive).await;
+        let from_observation = !from_directive
+            && !observations.is_empty()
+            && self.project_memory_matches(observations).await;
+        if !from_directive && !from_observation {
+            return false;
+        }
+        if let Some(turn) = self.state.turn.as_mut() {
+            turn.project_recall.available_until = round.saturating_add(RECALL_DECISIONS - 1);
+            if from_observation {
+                turn.project_recall.observation_offer_round = Some(round);
             }
         }
-        self.state
-            .turn
-            .as_ref()
-            .is_some_and(|turn| turn.project_recall_lease)
+        true
+    }
+
+    pub(super) fn project_memory_observation_notice(
+        &self,
+        round: usize,
+        specs: &[ToolSpec],
+    ) -> Option<ModelMessage> {
+        let recall = &self.state.turn.as_ref()?.project_recall;
+        if recall.observation_offer_round != Some(round)
+            || !specs.iter().any(|spec| spec.name == PROJECT_MEMORY_TOOL)
+        {
+            return None;
+        }
+        let mut message = ModelMessage::user(
+            r#"{"project_memory":"related_publications_available","basis":"recent_tool_observations"}"#,
+        );
+        message.name = Some("project_memory_observations".into());
+        Some(message)
     }
 
     pub(super) async fn project_memory_discovery_hint(

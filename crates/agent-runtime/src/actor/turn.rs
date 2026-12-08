@@ -729,7 +729,7 @@ impl RuntimeActor {
             edit_attempts: Vec::new(),
             launch_failures: Vec::new(),
             protocol_bodies: crate::execution::body_cache::ProtocolBodyCache::default(),
-            project_recall_lease: false,
+            project_recall: Default::default(),
             revalidate_entry: true,
             round_snapshot: None,
             pending_completion: None,
