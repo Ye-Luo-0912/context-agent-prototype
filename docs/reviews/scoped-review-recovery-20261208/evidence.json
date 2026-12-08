@@ -1,0 +1,351 @@
+{
+  "base": "7c2a8327",
+  "implementation": "b84c1d4751a50107dbf36410ea07e03f9ddcd1cd",
+  "model_endpoint": "loopback scripted response",
+  "supplier_requests": 0,
+  "windows_strict_clippy": true,
+  "platforms": {
+    "win": {
+      "candidate_binary_sha256": "31366e13081c7994572b8f11fed9c7045993a54c375c844f36ac9a6d59109bba",
+      "baseline_binary_sha256": "05c74c0c31f67708e687457f4d169520b34e89b5b288f1b1ce0266f35bc1f9f4",
+      "rust_libraries": {
+        "passed": 908,
+        "ignored": 3
+      },
+      "runtime_turn_integration": {
+        "passed": 225,
+        "ignored": 1
+      },
+      "review_native": {
+        "changed": {
+          "case": "changed",
+          "delivered": false,
+          "child_requests": 1,
+          "cold_requests": 2,
+          "cold_reads": 0,
+          "noticed_on_first_request": true
+        },
+        "parent-changed": {
+          "case": "parent-changed",
+          "delivered": false,
+          "child_requests": 0,
+          "cold_requests": 2,
+          "cold_reads": 0,
+          "noticed_on_first_request": false
+        },
+        "both-changed": {
+          "case": "both-changed",
+          "delivered": false,
+          "child_requests": 1,
+          "cold_requests": 2,
+          "cold_reads": 0,
+          "noticed_on_first_request": true
+        },
+        "stable": {
+          "case": "stable",
+          "delivered": true,
+          "child_requests": 1,
+          "cold_requests": 1,
+          "cold_reads": 0,
+          "noticed_on_first_request": false
+        },
+        "historical": {
+          "case": "historical",
+          "delivered": true,
+          "child_requests": 1,
+          "cold_requests": 1,
+          "cold_reads": 0,
+          "noticed_on_first_request": false
+        },
+        "late": {
+          "case": "late",
+          "delivered": false,
+          "child_requests": 1
+        },
+        "reread": {
+          "case": "reread",
+          "delivered": true,
+          "child_requests": 1,
+          "cold_requests": 2,
+          "cold_reads": 1,
+          "noticed_on_first_request": true
+        },
+        "indirect": {
+          "case": "indirect",
+          "delivered": false,
+          "child_requests": 1,
+          "cold_requests": 2,
+          "cold_reads": 0,
+          "noticed_on_first_request": true
+        },
+        "deleted": {
+          "case": "deleted",
+          "delivered": false,
+          "child_requests": 1,
+          "cold_requests": 2,
+          "cold_reads": 0,
+          "noticed_on_first_request": true
+        },
+        "partial-reread": {
+          "case": "partial-reread",
+          "delivered": false,
+          "child_requests": 1,
+          "cold_requests": 3,
+          "cold_reads": 1,
+          "noticed_on_first_request": true
+        },
+        "unrelated": {
+          "case": "unrelated",
+          "delivered": true,
+          "child_requests": 1,
+          "cold_requests": 2,
+          "cold_reads": 1,
+          "noticed_on_first_request": false
+        },
+        "file-review-history": {
+          "case": "file-review-history",
+          "delivered": true,
+          "child_requests": 1,
+          "cold_requests": 1,
+          "cold_reads": 0,
+          "noticed_on_first_request": false
+        },
+        "rolled": {
+          "case": "rolled",
+          "delivered": false,
+          "child_requests": 1,
+          "cold_requests": 2,
+          "cold_reads": 0,
+          "noticed_on_first_request": true
+        },
+        "never-handed-off": {
+          "case": "never-handed-off",
+          "delivered": true,
+          "child_requests": 1,
+          "cold_requests": 1,
+          "cold_reads": 0,
+          "noticed_on_first_request": false
+        },
+        "separate-path": {
+          "case": "separate-path",
+          "delivered": true,
+          "child_requests": 1,
+          "cold_requests": 1,
+          "cold_reads": 0,
+          "noticed_on_first_request": false
+        },
+        "historical-zh": {
+          "case": "historical-zh",
+          "delivered": true,
+          "child_requests": 1,
+          "cold_requests": 1,
+          "cold_reads": 0,
+          "noticed_on_first_request": false
+        },
+        "by-call-current": {
+          "case": "by-call-current",
+          "delivered": false,
+          "child_requests": 1,
+          "cold_requests": 2,
+          "cold_reads": 0,
+          "noticed_on_first_request": true
+        },
+        "cold-late": {
+          "case": "cold-late",
+          "delivered": false,
+          "child_requests": 1,
+          "cold_requests": 2,
+          "cold_reads": 0,
+          "noticed_on_first_request": false
+        }
+      },
+      "legacy_checkpoint": {
+        "case": "changed",
+        "delivered": true,
+        "child_requests": 1,
+        "cold_requests": 2,
+        "cold_reads": 1,
+        "noticed_on_first_request": false
+      },
+      "original_fixture_comparison": {
+        "prior_child_only": "delivered",
+        "candidate_child_only": "not_delivered",
+        "earlier_unverified_scope_visible": true
+      }
+    },
+    "lx": {
+      "candidate_binary_sha256": "9930dfceacc95c736cafdfb5bc542de09ab8ca70b4a91eae9a84881973fc6faf",
+      "baseline_binary_sha256": "4f5cd33a22853532f9b63400765dda7fa95fc0df4c2aedf9f1c437929a5ff0d2",
+      "rust_libraries": {
+        "passed": 911,
+        "ignored": 3
+      },
+      "runtime_turn_integration": {
+        "passed": 225,
+        "ignored": 1
+      },
+      "review_native": {
+        "changed": {
+          "case": "changed",
+          "delivered": false,
+          "child_requests": 1,
+          "cold_requests": 2,
+          "cold_reads": 0,
+          "noticed_on_first_request": true
+        },
+        "parent-changed": {
+          "case": "parent-changed",
+          "delivered": false,
+          "child_requests": 0,
+          "cold_requests": 2,
+          "cold_reads": 0,
+          "noticed_on_first_request": false
+        },
+        "both-changed": {
+          "case": "both-changed",
+          "delivered": false,
+          "child_requests": 1,
+          "cold_requests": 2,
+          "cold_reads": 0,
+          "noticed_on_first_request": true
+        },
+        "stable": {
+          "case": "stable",
+          "delivered": true,
+          "child_requests": 1,
+          "cold_requests": 1,
+          "cold_reads": 0,
+          "noticed_on_first_request": false
+        },
+        "historical": {
+          "case": "historical",
+          "delivered": true,
+          "child_requests": 1,
+          "cold_requests": 1,
+          "cold_reads": 0,
+          "noticed_on_first_request": false
+        },
+        "late": {
+          "case": "late",
+          "delivered": false,
+          "child_requests": 1
+        },
+        "reread": {
+          "case": "reread",
+          "delivered": true,
+          "child_requests": 1,
+          "cold_requests": 2,
+          "cold_reads": 1,
+          "noticed_on_first_request": true
+        },
+        "indirect": {
+          "case": "indirect",
+          "delivered": false,
+          "child_requests": 1,
+          "cold_requests": 2,
+          "cold_reads": 0,
+          "noticed_on_first_request": true
+        },
+        "deleted": {
+          "case": "deleted",
+          "delivered": false,
+          "child_requests": 1,
+          "cold_requests": 2,
+          "cold_reads": 0,
+          "noticed_on_first_request": true
+        },
+        "partial-reread": {
+          "case": "partial-reread",
+          "delivered": false,
+          "child_requests": 1,
+          "cold_requests": 3,
+          "cold_reads": 1,
+          "noticed_on_first_request": true
+        },
+        "unrelated": {
+          "case": "unrelated",
+          "delivered": true,
+          "child_requests": 1,
+          "cold_requests": 2,
+          "cold_reads": 1,
+          "noticed_on_first_request": false
+        },
+        "file-review-history": {
+          "case": "file-review-history",
+          "delivered": true,
+          "child_requests": 1,
+          "cold_requests": 1,
+          "cold_reads": 0,
+          "noticed_on_first_request": false
+        },
+        "rolled": {
+          "case": "rolled",
+          "delivered": false,
+          "child_requests": 1,
+          "cold_requests": 2,
+          "cold_reads": 0,
+          "noticed_on_first_request": true
+        },
+        "never-handed-off": {
+          "case": "never-handed-off",
+          "delivered": true,
+          "child_requests": 1,
+          "cold_requests": 1,
+          "cold_reads": 0,
+          "noticed_on_first_request": false
+        },
+        "separate-path": {
+          "case": "separate-path",
+          "delivered": true,
+          "child_requests": 1,
+          "cold_requests": 1,
+          "cold_reads": 0,
+          "noticed_on_first_request": false
+        },
+        "historical-zh": {
+          "case": "historical-zh",
+          "delivered": true,
+          "child_requests": 1,
+          "cold_requests": 1,
+          "cold_reads": 0,
+          "noticed_on_first_request": false
+        },
+        "by-call-current": {
+          "case": "by-call-current",
+          "delivered": false,
+          "child_requests": 1,
+          "cold_requests": 2,
+          "cold_reads": 0,
+          "noticed_on_first_request": true
+        },
+        "cold-late": {
+          "case": "cold-late",
+          "delivered": false,
+          "child_requests": 1,
+          "cold_requests": 2,
+          "cold_reads": 0,
+          "noticed_on_first_request": false
+        }
+      },
+      "legacy_checkpoint": {
+        "case": "changed",
+        "delivered": true,
+        "child_requests": 1,
+        "cold_requests": 2,
+        "cold_reads": 1,
+        "noticed_on_first_request": false
+      },
+      "original_fixture_comparison": {
+        "prior_child_only": "delivered",
+        "candidate_child_only": "not_delivered",
+        "earlier_unverified_scope_visible": true
+      },
+      "native_regression_exit_codes": {
+        "context_evidence_native": 0,
+        "reply_evidence_native": 0,
+        "search_refresh_native": 0,
+        "open_task_native": 0
+      }
+    }
+  }
+}
