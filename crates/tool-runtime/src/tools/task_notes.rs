@@ -12,7 +12,6 @@ pub(crate) struct TaskNotesTool;
 struct Arguments {
     op: String,
     id: Option<String>,
-    revision: Option<u64>,
     expected_revision: Option<u64>,
     kind: Option<agent_contracts::TaskNoteKind>,
     scope: Option<agent_contracts::TaskNoteScope>,
@@ -30,7 +29,7 @@ impl Arguments {
             )
         };
         match self.op.as_str() {
-            "put" if self.revision.is_none() => Ok(TaskNoteRequest::Put {
+            "put" => Ok(TaskNoteRequest::Put {
                 id: self.id.ok_or_else(required)?,
                 expected_revision: self.expected_revision.ok_or_else(required)?,
                 kind: self.kind.ok_or_else(required)?,
@@ -40,8 +39,7 @@ impl Arguments {
                 evidence_paths: self.evidence_paths.unwrap_or_default(),
             }),
             "list"
-                if self.expected_revision.is_none()
-                    && self.kind.is_none()
+                if self.kind.is_none()
                     && self.scope.is_none()
                     && self.text.is_none()
                     && self.evidence_call_ids.is_none()
@@ -49,7 +47,7 @@ impl Arguments {
             {
                 Ok(TaskNoteRequest::List {
                     id: self.id,
-                    revision: self.revision,
+                    revision: self.expected_revision,
                 })
             }
             _ => Err(AgentError::InvalidRequest(
@@ -70,8 +68,7 @@ impl super::Tool for TaskNotesTool {
                 "properties":{
                     "op":{"type":"string","enum":["list","put"]},
                     "id":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[A-Za-z0-9_-]+$","description":"Stable note ID. On list, supply it to recheck this note's source versions. Omit for summaries using available round checks."},
-                    "revision":{"type":"integer","minimum":1,"description":"On list with an ID, retrieve that exact saved revision and its sources."},
-                    "expected_revision":{"type":"integer","minimum":0,"description":"0 for creation; current note revision for replacement."},
+                    "expected_revision":{"type":"integer","minimum":0,"description":"On put, 0 for creation or the current note revision for replacement. On list with an ID, selects that exact saved revision and its sources."},
                     "kind":{"type":"string","enum":["finding","hypothesis","work","failure"]},
                     "scope":{"type":"string","enum":["task","sources"],"description":"Task by default. Use sources for a finding tied to the observed sources."},
                     "text":{"type":"string","minLength":1,"maxLength":agent_contracts::MAX_TASK_NOTE_TEXT},
@@ -129,5 +126,30 @@ mod tests {
             }
         );
         assert!(serde_json::from_value::<Arguments>(json!({"op":"list","grant":null})).is_err());
+    }
+
+    #[test]
+    fn revision_selection_uses_the_same_argument_name_as_write_cas() {
+        let arguments = serde_json::from_value::<Arguments>(json!({
+            "op":"list","id":"finding","expected_revision":3
+        }))
+        .unwrap();
+        assert_eq!(
+            arguments.request().unwrap(),
+            TaskNoteRequest::List {
+                id: Some("finding".into()),
+                revision: Some(3),
+            }
+        );
+        let arguments = serde_json::from_value::<Arguments>(json!({
+            "op":"put","id":"finding","expected_revision":3,"kind":"hypothesis","text":"Revisit after collecting data"
+        })).unwrap();
+        assert!(matches!(
+            arguments.request().unwrap(),
+            TaskNoteRequest::Put {
+                expected_revision: 3,
+                ..
+            }
+        ));
     }
 }

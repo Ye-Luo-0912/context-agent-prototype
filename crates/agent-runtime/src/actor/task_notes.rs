@@ -67,7 +67,7 @@ impl RuntimeActor {
         let task_id = self.state.tasks.active()?;
         let execution = &self.state.turn.as_ref()?.execution;
         let id = call.arguments["id"].as_str();
-        let revision = call.arguments["revision"].as_u64();
+        let revision = call.arguments["expected_revision"].as_u64();
         let available_revisions = id.map_or_else(Vec::new, |id| {
             execution
                 .task_notes

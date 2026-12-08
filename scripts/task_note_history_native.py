@@ -130,7 +130,7 @@ async def exercise(binary, root, mode, *, history=True, relay=None):
     def allowed(tool, _args):
         return tool in {"fs.read", "task.notes", "artifact.read"}
 
-    lookup = ([("task_notes", {"op": "list", "id": TARGET, "revision": revision})
+    lookup = ([("task_notes", {"op": "list", "id": TARGET, "expected_revision": revision})
                for revision in (2, 1, 999)] if history else [])
     lookup.append(("task_notes", {"op": "list", "id": TARGET}))
     plans = {"warm": (steps, "The investigation is recorded."),
