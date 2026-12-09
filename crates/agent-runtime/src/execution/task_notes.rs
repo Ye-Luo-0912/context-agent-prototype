@@ -157,15 +157,26 @@ impl TaskNotes {
             .any(|note| source_paths(note).next().is_some())
     }
 
-    pub(crate) fn has_named_file_source(&self, query: &str) -> bool {
-        self.entries
+    pub(crate) fn named_note_file_sources(&self, query: &str) -> BTreeSet<&str> {
+        let named = self
+            .entries
             .iter()
             .filter(|note| mentions_note_id(query, &note.id))
-            .any(|note| {
-                std::iter::once(note)
-                    .chain(self.earlier_revisions(&note.id))
-                    .any(|revision| source_paths(revision).next().is_some())
-            })
+            .collect::<Vec<_>>();
+        let mut paths: BTreeSet<_> = named
+            .iter()
+            .flat_map(|note| std::iter::once(*note).chain(self.earlier_revisions(&note.id)))
+            .flat_map(source_paths)
+            .collect();
+        if !paths.is_empty() {
+            paths.extend(
+                self.entries
+                    .iter()
+                    .filter(|note| task_note_priority(note, &named) == TaskNotePriority::Related)
+                    .flat_map(source_paths),
+            );
+        }
+        paths
     }
 
     /// Add the current round's file checks, then spend at most one note's

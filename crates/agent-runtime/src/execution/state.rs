@@ -2197,12 +2197,7 @@ impl ExecutionState {
             argument_role_repair: self.progress_role_diagnostic.as_ref().map(|row| format!("ARGUMENT ROLE REPAIR: {} misrouted progress proposal(s). The prior tool could not update TaskAnchor; inspect/load task.manage, then submit the same progress fields with the current base_anchor_revision. Do not add unrelated file or context fields. This is advisory only, not business failure or completion debt.", row.attempts)),
             anchor_revision: self.anchor_revision,
             workspace_revision: self.workspace_revision,
-            checked_files: self
-                .checked_files
-                .iter()
-                .filter(|row| row.freshness == ResourceFreshness::Fresh)
-                .map(|row| format!("{}@{}", row.path, row.digest))
-                .collect(),
+            checked_files: self.checked_file_rows(|_| true),
             missing_files: self
                 .checked_files
                 .iter()
@@ -2241,7 +2236,7 @@ impl ExecutionState {
                 )
             }),
             completion_repair: None,
-            operational_evidence: self.evidence_rows(),
+            operational_evidence: self.evidence_rows(|_| true),
             unresolved_blockers: self.obligation_warnings_for_working_set(working_set),
             stall_warning: self.stall_warning_for_working_set(working_set, failed_recipe, scope),
             frontier_warning: self.frontier_warning(),
@@ -2264,13 +2259,35 @@ impl ExecutionState {
         self.view()
     }
 
+    pub(crate) fn checked_file_rows(
+        &self,
+        include_file_read: impl Fn(&str) -> bool,
+    ) -> Vec<String> {
+        self.checked_files
+            .iter()
+            .filter(|row| row.freshness == ResourceFreshness::Fresh)
+            .filter(|row| {
+                row.kind != ResourceFactKind::FileBody
+                    || row.provenance != ResourceProvenance::Read
+                    || include_file_read(&row.path)
+            })
+            .map(|row| format!("{}@{}", row.path, row.digest))
+            .collect()
+    }
+
     /// 类型化证据行，最新在前、有界。只含 key + 结果 + world 版本；
     /// Resource 有效性附带 path@digest 身份。无任何正文。投影前先按
     /// currentness 谓词过滤——过期证据不渲染。
-    fn evidence_rows(&self) -> Vec<String> {
+    pub(crate) fn evidence_rows(&self, include_file_read: impl Fn(&str) -> bool) -> Vec<String> {
         self.evidence
             .iter()
             .filter(|row| self.evidence_is_current(row))
+            .filter(|row| match &row.validity {
+                EvidenceValidity::Resource { path, .. } if !row.coverage.is_empty() => {
+                    include_file_read(path)
+                }
+                _ => true,
+            })
             .take(6)
             .map(|row| match &row.validity {
                 EvidenceValidity::Resource { digest, .. } if !digest.is_empty() => {

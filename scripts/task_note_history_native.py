@@ -21,6 +21,7 @@ ORIGINAL = "IBIS-372"
 CURRENT = "OPAL-844"
 OTHER = "EMBER-310"
 SOURCE = "reports/queue-only.json"
+NAMED_ARCHIVE = "archive/18.txt"
 ROOT_NOTE = f"{ORIGINAL}: the queue cache might strip priority before merge."
 FAILURE_NOTE = (
     f"{HOLDS}: suspend the queue-cache hypothesis because the queue-only export was absent. "
@@ -83,6 +84,22 @@ def note_rows(request):
     return notes
 
 
+def operational_read_paths(request):
+    return [
+        path for message in request["messages"]
+        if "Operational evidence\n" in (message.get("content") or "")
+        for path in re.findall(r"(?m)^- fs\.read:([^@\n]+)@[0-9a-f]{64}:", message["content"])
+    ]
+
+
+def checked_paths(request):
+    return [
+        item.rsplit("@", 1)[0] for message in request["messages"]
+        for group in re.findall(r"(?m)^Checked\n((?:- [^\n]+\n?)+)", message.get("content") or "")
+        for item in re.findall(r"(?m)^- (.+)$", group)
+    ]
+
+
 def opening_view(request):
     calls = [call["id"] for m in request["messages"] for call in m.get("tool_calls", ())]
     assert calls == [m["tool_call_id"] for m in request["messages"] if m["role"] == "tool"]
@@ -100,6 +117,10 @@ def opening_view(request):
         "middle_write_retained": "call-warm-3" in calls,
         "superseded": row.get("superseded_versions", []),
         "continuation_candidates": continuation.get("candidate_paths", []),
+        "included_continuation_files": [window["path"] for window in continuation.get("files", [])
+                                        if window["state"] == "included"],
+        "operational_reads": operational_read_paths(request),
+        "checked_files": checked_paths(request),
     }
 
 
@@ -123,14 +144,28 @@ def assess(mode, answer, outputs):
     return result
 
 
-async def exercise(binary, root, mode, *, history=True, relay=None):
+async def exercise(binary, root, mode, *, history=True, relay=None,
+                   focus_expected=True, named_path=None):
     project, steps = fixtures(root)
     for phase in ("warm", "cold"):
         (root / phase).mkdir()
     wire = []
 
-    def capture(phase, _, request):
+    def capture(phase, round_index, request):
         wire.append((phase, request))
+        if relay or phase != "cold" or round_index:
+            return
+        opening = opening_view(request)
+        if named_path:
+            if named_path not in opening["included_continuation_files"]:
+                lookup.insert(0, ("fs_read", {"path": named_path}))
+            return
+        cues = opening["operational_reads"] + opening["continuation_candidates"] + opening["checked_files"]
+        # Follow one advertised background lead before the same required
+        # checks in both arms.
+        archive = next((path for path in cues if path.startswith("archive/")), None)
+        if archive:
+            lookup.insert(0, ("fs_read", {"path": archive}))
 
     def allowed(tool, _args):
         return tool in {"fs.read", "task.notes", "artifact.read"}
@@ -138,6 +173,8 @@ async def exercise(binary, root, mode, *, history=True, relay=None):
     lookup = ([("task_notes", {"op": "list", "id": TARGET, "expected_revision": revision})
                for revision in (2, 1, 999)] if history else [])
     lookup.append(("task_notes", {"op": "list", "id": TARGET}))
+    if not relay:
+        lookup.insert(0, ("fs_read", {"path": SOURCE}))
     plans = {"warm": (steps, "The investigation is recorded."),
              "cold": ([] if relay else lookup, "The earlier check was considered.")}
 
@@ -162,14 +199,20 @@ async def exercise(binary, root, mode, *, history=True, relay=None):
         if mode == "cold":
             (project / SOURCE).write_text('{"layout":"original","rows":[]}\n', encoding="utf8")
             model.update(mode="cold", round=0)
+            question = COLD_GOAL + (f" Also report what was read in {named_path}." if named_path else "")
             followup = await native_turn(binary, root / "cold", project, profile, "loopback", "history",
-                                         COLD_GOAL, allowed, expected_task=warm["task_id"], timeout=95)
+                                         question, allowed, expected_task=warm["task_id"], timeout=95)
             assert followup["ready"]["resumed_from_checkpoint"]
             detail = [json.loads(e["output"]["model_content"]) for e in events(followup, "tool_finished")
                       if e["output"]["tool_name"] == "task.notes" and e["output"]["ok"]]
             view = await inspect(binary, project, profile, "--session=history", "--review", "--jsonl")
             if not relay:
                 assert view["delivery"] == "delivered", view
+                assert any(
+                    output["tool_name"] == "fs.read" and output["ok"]
+                    and output["metadata"]["path"] == SOURCE and '"rows":[]' in output["model_content"]
+                    for output in (event["output"] for event in events(followup, "tool_finished"))
+                ), followup["result"]
                 assert detail[-1]["notes"][0]["note"]["revision"] == 3, detail
                 assert HOLDS not in detail[-1]["notes"][0]["note"]["text"], detail
                 if history:
@@ -183,30 +226,41 @@ async def exercise(binary, root, mode, *, history=True, relay=None):
                 else:
                     assert HOLDS not in json.dumps(detail)
             write_json(root / "details.json", detail)
-            opening = next(request for phase, request in wire if phase == "cold")
+            decision_requests = [request for phase, request in wire if phase == "cold"]
             result, decision_tools = followup, [e["output"] for e in events(followup, "tool_finished")]
         else:
-            opening = [request for phase, request in wire if phase == "warm"][len(steps)]
+            decision_requests = [request for phase, request in wire if phase == "warm"][len(steps):]
             result, decision_tools = warm, outputs[len(steps):]
     write_json(root / "wire.json", wire)
-    opening = opening_view(opening)
+    opening = opening_view(decision_requests[0])
+    file_reads = [{"path": output["metadata"].get("path"), "ok": output["ok"]}
+                  for output in decision_tools if output["tool_name"] == "fs.read"]
     if not relay:
         assert not opening["middle_write_retained"] and opening["current_claim"] and opening["separate_hypothesis"], opening
         assert opening["past_middle_revision"] == history, opening
         if history:
             assert any(version["revision"] == 2 and SOURCE in version["recorded_paths"]
                        for version in opening["superseded"]), opening
-            if mode == "cold":
+            if mode == "cold" and focus_expected and not named_path:
                 assert not opening["continuation_candidates"], opening
-    row = {"mode": mode, "history": history, **opening}
+                for request in decision_requests:
+                    projected = operational_read_paths(request) + checked_paths(request)
+                    assert not any(path.startswith("archive/") for path in projected), projected
+                assert file_reads == [{"path": SOURCE, "ok": True}], file_reads
+        if named_path:
+            assert named_path in opening["included_continuation_files"], opening
+            assert file_reads == [{"path": SOURCE, "ok": True}], file_reads
+    wire_bytes = [len(json.dumps(request, separators=(",", ":"), ensure_ascii=False).encode())
+                  for request in decision_requests]
+    row = {"mode": mode, "history": history, "named_path": named_path, **opening,
+           "requests": len(wire_bytes), "opening_wire_bytes": wire_bytes[0],
+           "decision_wire_bytes": sum(wire_bytes), "file_reads": file_reads}
     if relay:
         messages = events(result, "assistant_message")
         answer = messages[-1]["content"] if messages else ""
         verdict = assess(mode, answer, decision_tools)
         row.update(answer=answer, qualified=bool(answer) and all(verdict.values()),
-                   judge=verdict, tools=[o["tool_name"] for o in decision_tools],
-                   file_reads=[{"path": output["metadata"].get("path"), "ok": output["ok"]}
-                               for output in decision_tools if output["tool_name"] == "fs.read"])
+                   judge=verdict, tools=[o["tool_name"] for o in decision_tools])
     return row
 
 
@@ -219,9 +273,18 @@ async def main(args):
     for mode in ("rolling", "cold"):
         if args.case and args.case != mode:
             continue
+        if args.local_baseline:
+            baseline = await exercise(args.local_baseline.resolve(strict=True), args.work / (mode + "-baseline"),
+                                      mode, focus_expected=False)
+            rows.append(dict(baseline, variant="baseline"))
+            print(rows[-1], flush=True)
         outcome = await exercise(binary, args.work / mode, mode, history=not args.prior)
-        rows.append(outcome)
-        print(outcome, flush=True)
+        rows.append(dict(outcome, variant="candidate"))
+        print(rows[-1], flush=True)
+    if args.case != "rolling" and not args.prior:
+        control = await exercise(binary, args.work / "cold-explicit-file", "cold", named_path=NAMED_ARCHIVE)
+        rows.append(dict(control, variant="control"))
+        print(rows[-1], flush=True)
     write_json(args.work / "summary.json", rows)
 
 
@@ -269,6 +332,7 @@ if __name__ == "__main__":
     comparison = parser.add_mutually_exclusive_group()
     comparison.add_argument("--prior", action="store_true")
     comparison.add_argument("--baseline", type=Path, help="Run live paired follow-ups against the prior executable")
+    comparison.add_argument("--local-baseline", type=Path, help="Compare two history-capable builds using only loopback")
     parser.add_argument("--baseline-with-history", action="store_true",
                         help="Both live arms retain older revisions")
     args = parser.parse_args()

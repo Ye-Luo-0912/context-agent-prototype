@@ -932,6 +932,43 @@ pub(in crate::actor) struct ContinuationFiles {
     pub alternatives: Vec<String>,
 }
 
+/// Independent file questions retain the usual file recall. One source-bound
+/// note is enough to focus an addressed follow-up on its recorded evidence.
+pub(super) fn task_note_file_focus<'a>(
+    execution: &'a crate::execution::ExecutionState,
+    directive: &str,
+) -> Option<BTreeSet<&'a str>> {
+    let prose = directive.to_ascii_lowercase();
+    if mentions_file_kind(&prose)
+        || contains_file_spelling(directive)
+        || prose
+            .split(|c: char| !c.is_ascii_alphanumeric())
+            .any(|word| {
+                matches!(
+                    word,
+                    "files" | "sources" | "modules" | "scripts" | "configs"
+                )
+            })
+    {
+        return None;
+    }
+    let sources = execution.task_notes.named_note_file_sources(directive);
+    (!sources.is_empty()).then_some(sources)
+}
+
+fn continuation_file_score(path: &str, tokens: &[String]) -> usize {
+    let basename = path.rsplit('/').next().unwrap_or(path);
+    let stem = basename.rsplit_once('.').map_or(basename, |(stem, _)| stem);
+    agent_contracts::tokenize(stem)
+        .iter()
+        .filter(|word| word.chars().count() > 2 && tokens.contains(word))
+        .count()
+}
+
+pub(super) fn continuation_file_matches(path: &str, directive: &str, tokens: &[String]) -> bool {
+    !observed_path_mentions(directive, path).is_empty() || continuation_file_score(path, tokens) > 0
+}
+
 pub(in crate::actor) fn continuation_file_paths(
     execution: &crate::execution::ExecutionState,
     directive: &str,
@@ -973,23 +1010,11 @@ pub(in crate::actor) fn continuation_file_paths(
             || asks_for_unnamed_current_source(&directive, &BTreeSet::new()))
     {
         let tokens = agent_contracts::tokenize(&directive);
-        let score = |path: &str| {
-            let basename = path.rsplit('/').next().unwrap_or(path);
-            let stem = basename.rsplit_once('.').map_or(basename, |(stem, _)| stem);
-            agent_contracts::tokenize(stem)
-                .iter()
-                .filter(|word| {
-                    word.chars().count() > 2 && tokens.iter().any(|token| token == *word)
-                })
-                .count()
-        };
+        let score = |path: &str| continuation_file_score(path, &tokens);
         let best = paths.iter().map(|path| score(path)).max().unwrap_or(0);
         // The named note has recorded file evidence. Unrelated carried reads
         // add no lead unless the request also asks about a file.
-        if best == 0
-            && !mentions_file_kind(&directive)
-            && execution.task_notes.has_named_file_source(&directive)
-        {
+        if best == 0 && task_note_file_focus(execution, &directive).is_some() {
             return result;
         }
         let mut matches = paths.into_iter().filter(|path| score(path) == best);
@@ -1863,6 +1888,10 @@ mod tests {
         state.task_notes.install(note);
 
         let focused = "Resume PRIORITY-ROUTE. What would make us reconsider?";
+        assert_eq!(
+            task_note_file_focus(&state, focused),
+            Some(BTreeSet::from(["reports/queue-only.json"]))
+        );
         let choice = continuation_file_paths(&state, focused);
         assert!(choice.paths.is_empty() && choice.alternatives.is_empty());
 
@@ -1872,6 +1901,7 @@ mod tests {
         assert_eq!(implied.paths, ["reports/intake.txt"]);
         for directive in [
             "Resume priority-route. Also tell me what you read in the earlier file.",
+            "Resume priority-route. Also summarize the earlier files.",
             "继续 priority-route，也说一下上次那份文件。",
             "Resume the investigation.",
             "Resume priority-route-other.",

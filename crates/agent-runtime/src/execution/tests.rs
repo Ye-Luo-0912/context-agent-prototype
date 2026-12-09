@@ -2886,6 +2886,39 @@ fn frontier_advisory_fires_after_threshold_and_view_rows_are_typed() {
 }
 
 #[test]
+fn focused_file_rows_keep_non_read_facts_and_leave_the_full_view_intact() {
+    let mut state = ExecutionState::default();
+    for path in ["archive/log.txt", "reports/queue.txt"] {
+        let mut read = read_output(path, "rev1");
+        read.metadata["start_line"] = json!(1);
+        read.metadata["end_line"] = json!(8);
+        state.observe_tool(&read, 1, 1);
+    }
+    state.observe_tool(&git_status(), 1, 2);
+    state.checked_files.push(ResourceFact {
+        path: "reports/build.txt".into(),
+        digest: "rev2".into(),
+        freshness: ResourceFreshness::Fresh,
+        turn: 1,
+        provenance: ResourceProvenance::Verification,
+        kind: ResourceFactKind::Metadata,
+    });
+
+    let include = |path: &str| path == "reports/queue.txt";
+    let rows = state.evidence_rows(include);
+    assert_eq!(rows.len(), 2);
+    assert!(rows[0].starts_with("git.status:"));
+    assert!(rows[1].starts_with("fs.read:reports/queue.txt@rev1:"));
+    assert_eq!(
+        state.checked_file_rows(include),
+        ["reports/queue.txt@rev1", "reports/build.txt@rev2"]
+    );
+    let full = state.view();
+    assert_eq!(full.operational_evidence.len(), 3);
+    assert!(full.checked_files.contains(&"archive/log.txt@rev1".into()));
+}
+
+#[test]
 fn evidence_vec_and_delta_ring_stay_bounded() {
     let mut resume = ExecutionState::default();
     for index in 0..24 {

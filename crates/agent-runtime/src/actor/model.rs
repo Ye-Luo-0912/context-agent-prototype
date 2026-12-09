@@ -3567,6 +3567,65 @@ impl RuntimeActor {
         }
     }
 
+    fn focused_note_progress(
+        &self,
+        directive: &str,
+        task: Option<&TaskAnchorView>,
+        progress: &TaskProgressView,
+    ) -> Option<TaskProgressView> {
+        let turn = self.state.turn.as_ref()?;
+        let mut paths = reply_evidence::task_note_file_focus(&turn.execution, directive)?;
+        paths.extend(progress.related_sources.iter().map(|row| row.path.as_str()));
+        paths.extend(
+            task.into_iter()
+                .flat_map(|task| &task.validation_checks)
+                .flat_map(|check| check.source_paths.iter().map(String::as_str)),
+        );
+        paths.extend(
+            self.retained_file_review_windows(directive)
+                .into_iter()
+                .map(|window| window.path.as_str()),
+        );
+        // A new read belongs to the current investigation even when the
+        // model chose a source beyond the starting note's evidence.
+        paths.extend(
+            turn.turn_frame
+                .steps
+                .iter()
+                .filter_map(|step| match step {
+                    TurnFrameStep::ToolResult {
+                        output,
+                        facts: Some(facts),
+                        ..
+                    } if output.ok && output.tool_name == "fs.read" => {
+                        Some(facts.resource_touches())
+                    }
+                    _ => None,
+                })
+                .flatten()
+                .map(|touch| touch.path.as_str()),
+        );
+        let terms = agent_contracts::tokenize(directive);
+        let include_read = |path: &str| {
+            paths.contains(path)
+                || reply_evidence::continuation_file_matches(path, directive, &terms)
+                || task.is_some_and(|task| {
+                    agent_contracts::path_exactly_in_directive(&task.next_action, path)
+                })
+        };
+        let operational_evidence = turn.execution.evidence_rows(include_read);
+        let checked_files = turn.execution.checked_file_rows(include_read);
+        // Both projections take space from the same progress budget. Filter
+        // both so an unrelated path cannot reappear in the freed space.
+        (operational_evidence != progress.operational_evidence
+            || checked_files != progress.checked_files)
+            .then(|| TaskProgressView {
+                operational_evidence,
+                checked_files,
+                ..progress.clone()
+            })
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn assemble_model_input(
         &self,
@@ -3598,6 +3657,16 @@ impl RuntimeActor {
         } else {
             progress
         };
+        let focused_progress = prompt_progress
+            .filter(|progress| {
+                include_task_note_claims
+                    && (!progress.operational_evidence.is_empty()
+                        || !progress.checked_files.is_empty())
+            })
+            .and_then(|progress| {
+                self.focused_note_progress(&turn_frame.user_message, task, progress)
+            });
+        let prompt_progress = focused_progress.as_ref().or(prompt_progress);
         let protocol_bodies = self.eligible_protocol_bodies();
         let (mut input, mut stats) = self.assembler.assemble_with_protocol_body_limit(
             focus,
