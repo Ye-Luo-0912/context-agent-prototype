@@ -44,7 +44,7 @@ pub(crate) struct EarlierTaskNote {
     pub(crate) claim: String,
 }
 
-fn mentions_note_id(text: &str, id: &str) -> bool {
+pub(crate) fn mentions_note_id(text: &str, id: &str) -> bool {
     text.split(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '-' || ch == '_'))
         .any(|token| token.eq_ignore_ascii_case(id))
 }
@@ -403,6 +403,36 @@ pub(crate) fn source_paths(note: &TaskNote) -> impl Iterator<Item = &str> {
         .iter()
         .flat_map(source_bindings)
         .map(|(path, _)| path)
+}
+
+pub(crate) fn reply_dependency(note: &TaskNote) -> agent_contracts::NoteReplyDependency {
+    let mut files = Vec::new();
+    let mut absent_paths = Vec::new();
+    for source in &note.evidence {
+        for (path, revision) in source_bindings(source) {
+            let Some(revision) = revision else {
+                absent_paths.push(path.to_owned());
+                continue;
+            };
+            let body = source.observed_body.as_ref().filter(|body| {
+                body.path == path && body.revision.as_deref() == Some(revision) && body.complete
+            });
+            files.push(agent_contracts::FileBodyWindow {
+                path: path.to_owned(),
+                revision: Some(revision.to_owned()),
+                start_line: body.and_then(|b| b.start_line),
+                end_line: body.and_then(|b| b.end_line),
+                covers_file: body.is_none_or(|b| b.covers_file),
+                complete: false,
+            });
+        }
+    }
+    agent_contracts::NoteReplyDependency {
+        note_id: note.id.clone(),
+        revision: note.revision,
+        files,
+        absent_paths,
+    }
 }
 
 #[derive(Default)]

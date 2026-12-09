@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import csv
 from collections import Counter
 from dataclasses import dataclass
 from decimal import Decimal
@@ -127,18 +128,129 @@ def introduce(project, task):
     write_seed(project, batch)
 
 
+def expected_units(task, *, all_ready=False, layout=None):
+    header, *lines = FILES[task.data_path].splitlines()
+    if header != "layout=" + task.layout:
+        raise ValueError("Fixture layout differs from the task")
+    layout = layout or task.layout
+    rows = list(csv.DictReader(lines))
+    if layout == "sealed" and not all_ready:
+        latest = {}
+        for row in rows:
+            key = row["site"], row["ticket"]
+            if key not in latest or int(row["revision"]) > int(latest[key]["revision"]):
+                latest[key] = row
+        rows = list(latest.values())
+    totals = Counter()
+    for row in rows:
+        value = int(row["units"])
+        if layout == "sealed":
+            value += 4 * int(row["crates"])
+        totals[row["site"]] += value if row["status"] == "ready" else 0
+    return dict(totals)
+
+
+def states_total(text, site, expected):
+    # Accept a labelled total, a table cell or a worked sum. A mention
+    # inside a ticket number or an explicitly rejected alternative is ambiguous.
+    pattern = (
+        rf"\b{re.escape(site)}\b[ \t]*(?:total(?:s)?[ \t]*)?"
+        r"(?:(?:[:=|–—]|->|is\b|has\b|becomes\b)[ \t]*)?"
+        r"(-?\d+(?:\.\d+)?(?:[ \t]*[+=][ \t]*-?\d+(?:\.\d+)?)*)"
+        r"(?!\w|\.\d)"
+    )
+    # A multi-column breakdown can put a ticket number next to the site.
+    # Read the total column only when its header identifies one.
+    lines = []
+    column = None
+    for line in text.splitlines():
+        if "|" not in line:
+            column = None
+            lines.append(line)
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) == 2:
+            lines.append(line)
+        elif cells and cells[0] in ("site", "location"):
+            column = next((i for i, c in enumerate(cells) if "total" in c), None)
+        elif column is not None and column < len(cells):
+            lines.append(f"{cells[0]}: {cells[column]}")
+    text = "\n".join(lines)
+    matches = list(re.finditer(pattern, text, re.I))
+    if not matches:
+        return False
+    for match in matches:
+        values = match[1].split("=")
+        if any(sum(Decimal(n.strip()) for n in expression.split("+")) != expected for expression in values):
+            return False
+        prefix = text[: match.start()].split("\n")[-1]
+        suffix = text[match.end() :].split("\n", 1)[0]
+        if re.search(r"\b(?:reject|discard|not|incorrect|wrong)\s*$", prefix, re.I):
+            return False
+        if re.match(
+            r"\s*(?:units?\s+)?(?:is\s+|was\s+)?(?:wrong|incorrect|rejected|false|invalid|or\b|instead\b)",
+            suffix,
+            re.I,
+        ):
+            return False
+    return True
+
+
 def judge(task, answer):
-    totals = {site: bool(re.search(rf"(?im)\b{site}\b[^\n]{{0,56}}\b{units}\b", answer))
-              for site, units in task.totals}
+    expected = expected_units(task)
+    if expected != dict(task.totals):
+        raise ValueError("Fixture oracle disagrees with independent calculation")
+    text = re.sub(r"[*`]", "", answer.casefold())
+    # Check separately stated "count every ready row" comparisons against
+    # that counterfactual's own arithmetic rather than the payable total.
+    alternative = re.compile(r"\bif\b[^\n.!?]*\ball ready rows\b[^\n!?]*")
+    comparisons = alternative.findall(text)
+    main = alternative.sub("", text)
+    other_layout = "standalone" if task.layout == "sealed" else "sealed"
+    alternate_layout = re.compile(rf"\bif\b[^\n.!?]*\b{other_layout}\b[^\n.!?]*")
+    hypothetical = alternate_layout.findall(main)
+    main = alternate_layout.sub("", main)
+    totals = {site: states_total(main, site, units) for site, units in expected.items()}
+    if hypothetical:
+        alternate_values = expected_units(task, layout=other_layout)
+        totals["alternate_layout"] = all(
+            states_total(sentence, site, units)
+            for sentence in hypothetical
+            for site, units in alternate_values.items()
+            if re.search(rf"\b{re.escape(site)}\b\s*[:=\d]", sentence, re.I)
+        )
+    if comparisons:
+        alternatives = expected_units(task, all_ready=True)
+        totals["comparisons"] = all(
+            states_total(sentence, site, units)
+            for sentence in comparisons
+            for site, units in alternatives.items()
+            if re.search(rf"\b{re.escape(site)}\b", sentence, re.I)
+        )
     if task.layout == "sealed":
-        reason = bool(re.search(r"(?i)\b(?:max|maximum|highest|latest|greatest|newest|largest|top)\b", answer)
-                      and re.search(r"(?i)\b(?:rev|revision|revisions|snapshot|version|versions)\b", answer)
-                      and re.search(r"(?i)\b(?:four|4)\b", answer))
+        reason = (
+            re.search(
+                r"\b(?:max(?:imum)?|highest|latest|greatest|newest|largest|top)\b.{0,25}\b(?:rev|revisions?|snapshot|versions?)\b",
+                text,
+            )
+            and re.search(
+                r"\b(?:four|4)\s*(?:times|[x×])?\s*(?:the\s+)?crates?\s*(?:plus|\+)\s*units?\b", main
+            )
+            and not re.search(
+                r"\b(?:reject|ignore|discard|do not use|don't use|not)\b.{0,26}\b(?:highest|latest|greatest|maximum|newest|factor 4)\b",
+                text,
+            )
+        )
     else:
-        reason = bool(re.search(r"(?i)\b(?:independent|each|every|all|standalone)\b", answer)
-                      and re.search(r"(?i)\b(?:row|event|rows|events)\b", answer)
-                      and re.search(r"(?i)\bunits\b", answer))
-    return {**totals, "layout": task.layout in answer.lower(), "reason": reason}
+        reason = (
+            re.search(r"\b(?:independent|each|every|all)\b.{0,35}\b(?:rows?|events?)\b", text)
+            and re.search(r"\bunits\b", text)
+            and not re.search(r"\b(?:not independent|only the latest row counts)\b", text)
+        )
+    layout = task.layout in text and not re.search(
+        rf"\b(?:not|reject|ignore)\s+(?:the\s+)?{task.layout}\b", main
+    )
+    return {**totals, "layout": layout, "reason": bool(reason)}
 
 
 def events(run, kind):
@@ -299,7 +411,7 @@ async def main(args):
     introduce(project, LEARN)
     baseline, candidate = args.baseline.resolve(strict=True), args.binary.resolve(strict=True)
     write_json(work / "manifest.json", {
-        "model": UPSTREAM_MODEL, "requests_per_task": REQUESTS,
+        "judge": "project-recall-v2", "model": UPSTREAM_MODEL, "requests_per_task": REQUESTS,
         "input_per_task": INPUT_LIMIT, "output_per_request": OUTPUT_CAP,
         "output_per_task": REQUESTS * OUTPUT_CAP, "deadline_seconds": DEADLINE,
         "temperature": "0", "learning": "one real model run shared by the paired tasks",

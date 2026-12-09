@@ -554,6 +554,19 @@ async fn search(
         let content = serde_json::to_string(&response)
             .map_err(|error| AgentError::Internal(error.to_string()))?;
         if content.len() <= MAX_TOOL_MODEL_CONTENT_CHARS {
+            // Bind only records returned on this page, including a visible
+            // lookahead. Summary views omit the evidence from model text.
+            let dependencies = response
+                .matches
+                .iter()
+                .chain(
+                    response
+                        .lookahead
+                        .iter()
+                        .filter_map(|page| page.recommendation.as_ref()),
+                )
+                .filter_map(|hit| checks.dependencies.remove(&hit.memory_id))
+                .collect();
             output.summary = format!("{} project memory result(s)", response.matches.len());
             output.metadata = serde_json::json!({
                 "matching": response.matching,
@@ -561,6 +574,11 @@ async fn search(
                 "next_cursor": response.next_cursor,
             });
             output.model_content = content;
+            output.set_native_execution_facts(
+                agent_contracts::ToolExecutionFacts::empty()
+                    .with_mutation_bound(false)
+                    .with_note_dependencies(dependencies),
+            );
             return Ok(());
         }
         if response.matches.len() <= 1 {
@@ -577,6 +595,7 @@ async fn search(
 
 #[derive(Default)]
 struct SearchSourceChecks {
+    dependencies: std::collections::HashMap<ContentDigest, agent_contracts::NoteReplyDependency>,
     attempted: HashSet<String>,
     revisions: ResourceRevisionChecks,
 }
@@ -606,7 +625,12 @@ impl SearchSourceChecks {
         }
         candidates
             .into_iter()
-            .map(|candidate| assess(candidate, &self.revisions, active, view))
+            .map(|candidate| {
+                let dependency = crate::execution::task_notes::reply_dependency(&candidate.note);
+                let hit = assess(candidate, &self.revisions, active, view);
+                self.dependencies.insert(hit.memory_id, dependency);
+                hit
+            })
             .collect()
     }
 }

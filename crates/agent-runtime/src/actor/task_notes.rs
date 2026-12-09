@@ -599,6 +599,17 @@ async fn render_task_note_listing(
     }
     output.model_content = response.to_string();
     output.metadata = serde_json::json!({"task_id":listing.task_id,"count":views.len()});
+    if !views.is_empty() {
+        let dependencies = views
+            .iter()
+            .map(|row| crate::execution::task_notes::reply_dependency(&row.note))
+            .collect();
+        output.set_native_execution_facts(
+            agent_contracts::ToolExecutionFacts::empty()
+                .with_mutation_bound(false)
+                .with_note_dependencies(dependencies),
+        );
+    }
     Ok(())
 }
 
