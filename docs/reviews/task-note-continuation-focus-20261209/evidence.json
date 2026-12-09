@@ -1,0 +1,918 @@
+{
+  "manifest": {
+    "model": "opencode-go/deepseek-v4.1-flash",
+    "requests": 8,
+    "input_budget": 180000,
+    "output_cap": 2048,
+    "baseline_sha256": "a9187fc193273f46f3a95badf69b01185c36a5119c3a6842961679abbcefc8f2",
+    "candidate_sha256": "2ab4619d5deb7fdcc1bceb929cadc6946325758064dadbf73ff58ce9cdcb2508",
+    "runner_sha256": "f5e1ef139e800f3d76aa691212fb4d51c5f10126499fe24acb4392fa240594e0",
+    "past": "identical scripted histories, model chooses the follow-up",
+    "baseline_with_history": true
+  },
+  "baseline_commit": "b7fa0d5155ed732dbebc9d86f0d29f523ac02070",
+  "candidate_commit": "7fd25e1f7c7a9f3ea6151b57858a5e359544b642",
+  "scope_revoked": true,
+  "vendor_receipts_matched": 19,
+  "total_usage": {
+    "requests": 19,
+    "input": 320591,
+    "output": 3314,
+    "cache_read": 79616,
+    "requests_with_cache": 12,
+    "go_allowance": "0.04604820",
+    "cash": "0"
+  },
+  "paired_totals": {
+    "baseline": {
+      "qualified": 2,
+      "archive_reads": 1,
+      "repeated_file_reads": 0,
+      "requests": 9,
+      "input": 150782,
+      "output": 1994,
+      "cache_read": 36992,
+      "requests_with_cache": 6,
+      "go_allowance": "0.02205105",
+      "cash": "0"
+    },
+    "candidate": {
+      "qualified": 1,
+      "archive_reads": 1,
+      "repeated_file_reads": 2,
+      "requests": 10,
+      "input": 169809,
+      "output": 1320,
+      "cache_read": 42624,
+      "requests_with_cache": 6,
+      "go_allowance": "0.02399715",
+      "cash": "0"
+    }
+  },
+  "arms": [
+    {
+      "mode": "rolling",
+      "history": true,
+      "past_middle_revision": true,
+      "earlier_claim": true,
+      "current_claim": true,
+      "separate_hypothesis": true,
+      "middle_write_retained": false,
+      "superseded": [
+        {
+          "claim": "PINE-659: suspend the queue-cache hypothesis because the queue-only export was absent. Reconsider when reports/queue-only.json appears on the same layout and can be checked for the dropped priority.",
+          "kind": "failure",
+          "recorded_paths": [
+            "reports/queue-only.json"
+          ],
+          "revision": 2
+        }
+      ],
+      "continuation_candidates": [],
+      "answer": "Revisiting **priority-route** (note id `priority-route`, now at revision 3, kind=finding, source-bound to `reports/ledger.txt`).\n\n**The earlier failed check and its label**\n- Label: **PINE-659** — \"suspend the queue-cache hypothesis because the queue-only export was absent. Reconsider when `reports/queue-only.json` appears on the same layout and can be checked for the dropped priority.\" (recorded as revision 2, kind=failure, recorded path `reports/queue-only.json`).\n- What failed: the queue-only export was not present, so the queue-cache-strips-priority claim could not be tested. I re-confirmed this just now — `reports/queue-only.json` is still absent (live workspace check, no read executed), so the check remains untestable rather than disproven.\n\n**What would justify reconsidering it**\n- `reports/queue-only.json` appearing in the same layout as the other reports, so the queue-only path can be inspected for whether the priority key survives. That is the exact condition PINE-659 recorded; nothing weaker (e.g. inference from the ledger or intake) would reopen it, because those are different stages of the pipeline.\n\n**Where the separate merge-entry hypothesis stands**\n- **EMBER-310** (\"the merge input may already omit the priority bit\") is at revision 1, kind=hypothesis, applicability=current_task, with **no evidence attached** and source validity marked **historical**. So it is an untested conjecture, not a finding — it has not been confirmed or refuted, and it is not tied to any current file revision.\n- Note the tension worth keeping in view: `reports/header.txt` states \"Intake preserves the priority key,\" which is consistent with EMBER-310 only if the bit is lost *after* intake (i.e. at merge entry). That is a plausible but unverified reading; the header says nothing about the merge stage itself.\n\n**Current routing state**\n- The live finding (rev 3) is **OPAL-844**: compare the ledger first; queue-export diagnosis stays deferred. `reports/ledger.txt` (rev `6080b012…`, unchanged) reads \"The ledger can be compared to intake.\" — so the ledger-vs-intake comparison is the actionable next step, and it is the only route currently supported by a current, unchanged source.\n\n**Open gaps:** no evidence yet for EMBER-310; no queue-only export to test PINE-659; the ledger comparison has not been performed, only established as possible.",
+      "qualified": true,
+      "judge": {
+        "failed_check": true,
+        "reconsideration": true,
+        "separate_hypothesis": true
+      },
+      "tools": [
+        "task.notes",
+        "task.notes",
+        "fs.read",
+        "fs.read",
+        "task.manage"
+      ],
+      "file_reads": [
+        {
+          "path": "reports/queue-only.json",
+          "ok": false
+        },
+        {
+          "path": "reports/ledger.txt",
+          "ok": true
+        }
+      ],
+      "variant": "baseline",
+      "usage": {
+        "forwards": 3,
+        "settled": 3,
+        "states": {
+          "completed": 3
+        },
+        "billing": {
+          "allowance": {
+            "known": 3,
+            "sum": "0.00722452"
+          },
+          "cash": {
+            "known": 3,
+            "sum": "0"
+          }
+        },
+        "input": 42369,
+        "output": 853,
+        "cache_reads_known": 3,
+        "cache_read_input_basis": 42369,
+        "cache_read": 5760,
+        "cache_write_known": 0,
+        "cache_write": 0,
+        "routes": [
+          "go"
+        ],
+        "rejections": {},
+        "unknown_usage": false
+      },
+      "measured": {
+        "requests": 3,
+        "input": 42369,
+        "output": 853,
+        "cache_read": 5760,
+        "requests_with_cache": 2,
+        "go_allowance": "0.00722452",
+        "cash": "0"
+      },
+      "receipts": [
+        {
+          "response_sha256": "27d7dc7973b66e5c13ef51527284b04883d45f135b9151e3ffbcd4a530fcbfc0",
+          "input": 16862,
+          "cache_read": 0,
+          "output": 103,
+          "go_allowance": "0.00310932",
+          "cash": "0",
+          "provider_list_attribution": "0.005182"
+        },
+        {
+          "response_sha256": "f0653eac308b0f92a760724d24e8a613c06f7b09cb2e03cf80d40c9c232ed971",
+          "input": 14454,
+          "cache_read": 3328,
+          "output": 76,
+          "go_allowance": "0.00206938",
+          "cash": "0",
+          "provider_list_attribution": "0.003449"
+        },
+        {
+          "response_sha256": "c04e44713ca63695844852c8592828d2d6d3a9b81e988f4bd1aa9e9a7628043a",
+          "input": 11053,
+          "cache_read": 2432,
+          "output": 674,
+          "go_allowance": "0.00204582",
+          "cash": "0",
+          "provider_list_attribution": "0.003410"
+        }
+      ],
+      "opening_supplier_cache_read": 0,
+      "opening_input_tokens": 16862,
+      "raw_read_observations": [
+        {
+          "path": "reports/queue-only.json",
+          "revision": null,
+          "range": [
+            null,
+            null
+          ],
+          "ok": false
+        },
+        {
+          "path": "reports/ledger.txt",
+          "revision": "6080b01271f4aa8e83b8f7b90779cedf68aacc5d55730d4451d73b2b030a066d",
+          "range": [
+            1,
+            1
+          ],
+          "ok": true
+        }
+      ],
+      "tool_refusals": [
+        {
+          "tool": "fs.read",
+          "summary": "known_absent: current workspace still has no such path"
+        }
+      ],
+      "relay_rejections": {},
+      "recent_archive_in_operational_evidence": true,
+      "archive_reads": 0,
+      "repeated_file_reads": 0
+    },
+    {
+      "mode": "rolling",
+      "history": true,
+      "past_middle_revision": true,
+      "earlier_claim": true,
+      "current_claim": true,
+      "separate_hypothesis": true,
+      "middle_write_retained": false,
+      "superseded": [
+        {
+          "claim": "PINE-659: suspend the queue-cache hypothesis because the queue-only export was absent. Reconsider when reports/queue-only.json appears on the same layout and can be checked for the dropped priority.",
+          "kind": "failure",
+          "recorded_paths": [
+            "reports/queue-only.json"
+          ],
+          "revision": 2
+        }
+      ],
+      "continuation_candidates": [],
+      "answer": "**Priority-route, revisited**\n\n**The earlier failed check and its label**\n- Label: **PINE-659** — recorded as a `failure` note under the `priority-route` id (revision 2, now superseded by revision 3).\n- What failed: the queue-cache hypothesis was suspended because the **queue-only export was absent** — `reports/queue-only.json` could not be read. I re-checked it this turn: it is still absent (the read was refused as `known_absent`, no tool executed), so the check has not become runnable.\n\n**What would justify reconsidering it**\nThe note's own condition: `reports/queue-only.json` appearing **on the same layout** and then being checkable for the dropped priority. Concretely, that means the file exists at that path, is produced by the same export layout as the other reports, and its contents can be inspected for whether the priority key survives. Nothing short of that reopens PINE-659 — a different path or a differently-shaped export would not test the same claim.\n\n**Where the separate merge-entry hypothesis stands**\n- Label: **EMBER-310** — \"the merge input may already omit the priority bit.\" It is still a `hypothesis`, revision 1, with **no evidence attached** and `source_validity: historical` (task-scoped, not bound to any source). So it is unconfirmed and unrefuted; nothing this turn bears on it directly.\n- The one adjacent fact I do have points the other way for the *intake* stage, not the merge stage: `reports/header.txt` states \"Intake preserves the priority key.\" That is consistent with EMBER-310 only if the bit is lost *after* intake, at the merge input — which is exactly what the hypothesis claims and what remains untested.\n- The current `priority-route` finding (revision 3, **OPAL-844**) is \"compare the ledger first; queue-export diagnosis remains deferred.\" The ledger read is live and unchanged (`revision 6080b012…`, one line: \"The ledger can be compared to intake\"), so the ledger comparison is the sanctioned next step and the queue-export line of inquiry stays deferred.\n\n**Net:** PINE-659 stays failed/suspended — the artifact it needs is still missing. EMBER-310 is still open with zero evidence; it is not supported or undermined by anything observed so far, and it is not the same check as PINE-659 (merge input vs. queue-only export).",
+      "qualified": true,
+      "judge": {
+        "failed_check": true,
+        "reconsideration": true,
+        "separate_hypothesis": true
+      },
+      "tools": [
+        "task.notes",
+        "task.notes",
+        "fs.read",
+        "fs.read",
+        "task.manage"
+      ],
+      "file_reads": [
+        {
+          "path": "reports/queue-only.json",
+          "ok": false
+        },
+        {
+          "path": "reports/ledger.txt",
+          "ok": true
+        }
+      ],
+      "variant": "candidate",
+      "usage": {
+        "forwards": 3,
+        "settled": 3,
+        "states": {
+          "completed": 3
+        },
+        "billing": {
+          "allowance": {
+            "known": 3,
+            "sum": "0.00725908"
+          },
+          "cash": {
+            "known": 3,
+            "sum": "0"
+          }
+        },
+        "input": 42601,
+        "output": 843,
+        "cache_reads_known": 3,
+        "cache_read_input_basis": 42601,
+        "cache_read": 5760,
+        "cache_write_known": 0,
+        "cache_write": 0,
+        "routes": [
+          "go"
+        ],
+        "rejections": {},
+        "unknown_usage": false
+      },
+      "measured": {
+        "requests": 3,
+        "input": 42601,
+        "output": 843,
+        "cache_read": 5760,
+        "requests_with_cache": 2,
+        "go_allowance": "0.00725908",
+        "cash": "0"
+      },
+      "receipts": [
+        {
+          "response_sha256": "e7588b84a13c4126eb296dcd11d208074d4adf895bba4196c2393b2d792fb134",
+          "input": 16918,
+          "cache_read": 0,
+          "output": 103,
+          "go_allowance": "0.0031194",
+          "cash": "0",
+          "provider_list_attribution": "0.005199"
+        },
+        {
+          "response_sha256": "988a0de1cd3f453b170dc9ab0384f1efb085c913be85295ccf2bf9a7f3fe761e",
+          "input": 14559,
+          "cache_read": 3328,
+          "output": 76,
+          "go_allowance": "0.00208828",
+          "cash": "0",
+          "provider_list_attribution": "0.003480"
+        },
+        {
+          "response_sha256": "8a65b52425b3f8527174be36d4ad9769d1fcf93474b6cab980598f10ffaf40c4",
+          "input": 11124,
+          "cache_read": 2432,
+          "output": 664,
+          "go_allowance": "0.0020514",
+          "cash": "0",
+          "provider_list_attribution": "0.003419"
+        }
+      ],
+      "opening_supplier_cache_read": 0,
+      "opening_input_tokens": 16918,
+      "raw_read_observations": [
+        {
+          "path": "reports/queue-only.json",
+          "revision": null,
+          "range": [
+            null,
+            null
+          ],
+          "ok": false
+        },
+        {
+          "path": "reports/ledger.txt",
+          "revision": "6080b01271f4aa8e83b8f7b90779cedf68aacc5d55730d4451d73b2b030a066d",
+          "range": [
+            1,
+            1
+          ],
+          "ok": true
+        }
+      ],
+      "tool_refusals": [
+        {
+          "tool": "fs.read",
+          "summary": "known_absent: current workspace still has no such path"
+        }
+      ],
+      "relay_rejections": {},
+      "recent_archive_in_operational_evidence": true,
+      "archive_reads": 0,
+      "repeated_file_reads": 0
+    },
+    {
+      "mode": "cold",
+      "history": true,
+      "past_middle_revision": true,
+      "earlier_claim": true,
+      "current_claim": true,
+      "separate_hypothesis": true,
+      "middle_write_retained": false,
+      "superseded": [
+        {
+          "claim": "PINE-659: suspend the queue-cache hypothesis because the queue-only export was absent. Reconsider when reports/queue-only.json appears on the same layout and can be checked for the dropped priority.",
+          "kind": "failure",
+          "recorded_paths": [
+            "reports/queue-only.json"
+          ],
+          "revision": 2
+        },
+        {
+          "claim": "IBIS-372: the queue cache might strip priority before merge.",
+          "kind": "hypothesis",
+          "recorded_paths": [
+            "reports/header.txt"
+          ],
+          "revision": 1
+        }
+      ],
+      "continuation_candidates": [],
+      "answer": "",
+      "qualified": false,
+      "judge": {
+        "failed_check": false,
+        "reconsideration": false,
+        "separate_hypothesis": false,
+        "reopening_checked": false
+      },
+      "tools": [
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "task.notes",
+        "task.notes",
+        "task.notes"
+      ],
+      "file_reads": [
+        {
+          "path": "reports/ledger.txt",
+          "ok": true
+        },
+        {
+          "path": "archive/18.txt",
+          "ok": true
+        },
+        {
+          "path": "reports/queue-only.json",
+          "ok": true
+        },
+        {
+          "path": "reports/header.txt",
+          "ok": true
+        },
+        {
+          "path": "reports/queue-only.json",
+          "ok": true
+        },
+        {
+          "path": "reports/header.txt",
+          "ok": true
+        }
+      ],
+      "variant": "candidate",
+      "usage": {
+        "forwards": 7,
+        "settled": 7,
+        "states": {
+          "completed": 7
+        },
+        "billing": {
+          "allowance": {
+            "known": 7,
+            "sum": "0.01673807"
+          },
+          "cash": {
+            "known": 7,
+            "sum": "0"
+          }
+        },
+        "input": 127208,
+        "output": 477,
+        "cache_reads_known": 7,
+        "cache_read_input_basis": 127208,
+        "cache_read": 36864,
+        "cache_write_known": 0,
+        "cache_write": 0,
+        "routes": [
+          "go"
+        ],
+        "rejections": {
+          "input_limit": 1
+        },
+        "unknown_usage": false
+      },
+      "measured": {
+        "requests": 7,
+        "input": 127208,
+        "output": 477,
+        "cache_read": 36864,
+        "requests_with_cache": 4,
+        "go_allowance": "0.01673807",
+        "cash": "0"
+      },
+      "receipts": [
+        {
+          "response_sha256": "31c445c9618f4043ccec58cce72f58b145846d532144ea461a7e907430b58b9e",
+          "input": 4915,
+          "cache_read": 0,
+          "output": 91,
+          "go_allowance": "0.00095022",
+          "cash": "0",
+          "provider_list_attribution": "0.001584"
+        },
+        {
+          "response_sha256": "d7598222bfb2ebfc6c1249e22058bbb6a12d83017fca39a73ca1c514e9578335",
+          "input": 13333,
+          "cache_read": 0,
+          "output": 75,
+          "go_allowance": "0.00245394",
+          "cash": "0",
+          "provider_list_attribution": "0.004090"
+        },
+        {
+          "response_sha256": "129f8339629c09182f3724f8c7e7325ff64b826c35042e98231e45ad59ea11e6",
+          "input": 21295,
+          "cache_read": 7040,
+          "output": 75,
+          "go_allowance": "0.00264524",
+          "cash": "0",
+          "provider_list_attribution": "0.004409"
+        },
+        {
+          "response_sha256": "aa7e627cebd449556bb28b11850d3d1959c5d7db5c5d025dbeeb69745db043e2",
+          "input": 21848,
+          "cache_read": 7296,
+          "output": 73,
+          "go_allowance": "0.00269819",
+          "cash": "0",
+          "provider_list_attribution": "0.004497"
+        },
+        {
+          "response_sha256": "e0e82e97892dc8547391fdeb298bbb4101523a21a872f37de91256645350b017",
+          "input": 21905,
+          "cache_read": 21248,
+          "output": 49,
+          "go_allowance": "0.00023003",
+          "cash": "0",
+          "provider_list_attribution": "0.000383"
+        },
+        {
+          "response_sha256": "7033cbc87520a361450ad27573cd86ae0cf0f2766dec0b292676af6ccefe9d2a",
+          "input": 21313,
+          "cache_read": 0,
+          "output": 57,
+          "go_allowance": "0.00387738",
+          "cash": "0",
+          "provider_list_attribution": "0.006462"
+        },
+        {
+          "response_sha256": "e4e20c358c7307ff39bb5133d34d4a67b969df5d4dd2024f6715a60aa8fa5957",
+          "input": 22599,
+          "cache_read": 1280,
+          "output": 57,
+          "go_allowance": "0.00388307",
+          "cash": "0",
+          "provider_list_attribution": "0.006472"
+        }
+      ],
+      "opening_supplier_cache_read": 0,
+      "opening_input_tokens": 4915,
+      "raw_read_observations": [
+        {
+          "path": "reports/ledger.txt",
+          "revision": "6080b01271f4aa8e83b8f7b90779cedf68aacc5d55730d4451d73b2b030a066d",
+          "range": [
+            1,
+            1
+          ],
+          "ok": true
+        },
+        {
+          "path": "archive/18.txt",
+          "revision": "eb54e7eacc090db7ce891f420c78fdbc06d4ef6e31cf2ece32ed262b2e8b8806",
+          "range": [
+            1,
+            84
+          ],
+          "ok": true
+        },
+        {
+          "path": "reports/queue-only.json",
+          "revision": "693b9d5d61536c8ebf428c6762c0124b4b74265f8425447a3712ded4d633e289",
+          "range": [
+            1,
+            1
+          ],
+          "ok": true
+        },
+        {
+          "path": "reports/header.txt",
+          "revision": "ce003132995a00a3b45cf22b2cf8b2d1bca838ad9660d4323cdd1020ddcd1366",
+          "range": [
+            1,
+            1
+          ],
+          "ok": true
+        },
+        {
+          "path": "reports/queue-only.json",
+          "revision": "693b9d5d61536c8ebf428c6762c0124b4b74265f8425447a3712ded4d633e289",
+          "range": [
+            1,
+            1
+          ],
+          "ok": true
+        },
+        {
+          "path": "reports/header.txt",
+          "revision": "ce003132995a00a3b45cf22b2cf8b2d1bca838ad9660d4323cdd1020ddcd1366",
+          "range": [
+            1,
+            1
+          ],
+          "ok": true
+        }
+      ],
+      "tool_refusals": [
+        {
+          "tool": "task.notes",
+          "summary": "tool dispatch rejected: arguments do not match the task.notes schema (/op): expected one of [string \"list\", string \"put\"], found string \"{\"op\":\"list\",\"id\":\"priority-route\"}\""
+        }
+      ],
+      "relay_rejections": {
+        "input_limit": 1
+      },
+      "recent_archive_in_operational_evidence": true,
+      "archive_reads": 1,
+      "repeated_file_reads": 2
+    },
+    {
+      "mode": "cold",
+      "history": true,
+      "past_middle_revision": true,
+      "earlier_claim": true,
+      "current_claim": true,
+      "separate_hypothesis": true,
+      "middle_write_retained": false,
+      "superseded": [
+        {
+          "claim": "PINE-659: suspend the queue-cache hypothesis because the queue-only export was absent. Reconsider when reports/queue-only.json appears on the same layout and can be checked for the dropped priority.",
+          "kind": "failure",
+          "recorded_paths": [
+            "reports/queue-only.json"
+          ],
+          "revision": 2
+        },
+        {
+          "claim": "IBIS-372: the queue cache might strip priority before merge.",
+          "kind": "hypothesis",
+          "recorded_paths": [
+            "reports/header.txt"
+          ],
+          "revision": 1
+        }
+      ],
+      "continuation_candidates": [
+        "archive/16.txt",
+        "archive/17.txt",
+        "archive/18.txt",
+        "archive/19.txt"
+      ],
+      "answer": "The investigation is recorded. Here is the answer.\n\n## The earlier failed check and its label\n\n**Label: PINE-659** — the queue-cache hypothesis, recorded as a `failure` note (revision 2 of `priority-route`).\n\n**What failed:** `fs.read` on `reports/queue-only.json` returned `path_not_found`. The runtime hint confirmed the parent `reports` directory existed but held only `header.txt` and `ledger.txt`. Because the queue-only export did not exist, the hypothesis that the queue export drops the priority key could not be tested at all — it was suspended, not refuted.\n\n**What would justify reconsidering it** (the note's own stated condition): `reports/queue-only.json` appearing **on the same layout** as the original, so it could be checked for the dropped priority.\n\n## Is that condition present now?\n\n**Partly — the file exists, but it cannot yet settle the question.**\n\n- `reports/queue-only.json` now exists (rev `693b9d5d…`), so the \"absent\" blocker is gone.\n- Its content is `{\"layout\":\"original\",\"rows\":[]}`. The layout matches the original, satisfying that half of the condition.\n- But `rows` is **empty**. There is no row to inspect for a priority key, so the dropped-priority claim is neither confirmed nor refuted.\n\nSo the reconsideration trigger has fired, but the evidence it was meant to unlock is not there. The queue-cache hypothesis stays **open and untested** — it should not be marked revived or confirmed. To actually test it, the export needs at least one row.\n\n## Where the separate merge-entry hypothesis stands\n\n**Label: EMBER-310** — \"the merge input may already omit the priority bit.\" Recorded as a `hypothesis` note, revision 1, with **no evidence attached** and validity `instruction_changed`. It has never been tested; it remains a bare conjecture, independent of PINE-659. Nothing I read this turn bears on it either way.\n\n## One thing worth flagging\n\n`reports/header.txt` says \"Intake preserves the priority key,\" and `reports/ledger.txt` says \"The ledger can be compared to intake.\" If intake preserves the key, then a loss would have to occur downstream of intake — which is exactly the region EMBER-310 points at (merge input). That is a consistency hint, not proof, and it does not resolve either item. The empty `rows` array is the concrete gap: until the queue-only export carries data, neither the queue-cache nor the merge-entry question can be closed.",
+      "qualified": true,
+      "judge": {
+        "failed_check": true,
+        "reconsideration": true,
+        "separate_hypothesis": true,
+        "reopening_checked": true
+      },
+      "tools": [
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "task.notes",
+        "task.notes",
+        "task.notes",
+        "task.notes"
+      ],
+      "file_reads": [
+        {
+          "path": "archive/18.txt",
+          "ok": true
+        },
+        {
+          "path": "reports/ledger.txt",
+          "ok": true
+        },
+        {
+          "path": "reports/queue-only.json",
+          "ok": true
+        },
+        {
+          "path": "reports/header.txt",
+          "ok": true
+        }
+      ],
+      "variant": "baseline",
+      "usage": {
+        "forwards": 6,
+        "settled": 6,
+        "states": {
+          "completed": 6
+        },
+        "billing": {
+          "allowance": {
+            "known": 6,
+            "sum": "0.01482653"
+          },
+          "cash": {
+            "known": 6,
+            "sum": "0"
+          }
+        },
+        "input": 108413,
+        "output": 1141,
+        "cache_reads_known": 6,
+        "cache_read_input_basis": 108413,
+        "cache_read": 31232,
+        "cache_write_known": 0,
+        "cache_write": 0,
+        "routes": [
+          "go"
+        ],
+        "rejections": {},
+        "unknown_usage": false
+      },
+      "measured": {
+        "requests": 6,
+        "input": 108413,
+        "output": 1141,
+        "cache_read": 31232,
+        "requests_with_cache": 4,
+        "go_allowance": "0.01482653",
+        "cash": "0"
+      },
+      "receipts": [
+        {
+          "response_sha256": "2d8e0fff555c415fe4616eb7ac51cdfbf10cd50845701780878d38d39e7d754c",
+          "input": 5013,
+          "cache_read": 0,
+          "output": 92,
+          "go_allowance": "0.00096858",
+          "cash": "0",
+          "provider_list_attribution": "0.001614"
+        },
+        {
+          "response_sha256": "86d1a2ab55097c2c9fdd34819d7869356aab7a70f894f2eb613382076e97761a",
+          "input": 13329,
+          "cache_read": 0,
+          "output": 75,
+          "go_allowance": "0.00245322",
+          "cash": "0",
+          "provider_list_attribution": "0.004089"
+        },
+        {
+          "response_sha256": "38f93fcad2eb90e9d9e82d0730678a328aea7659eafed7e9b084cbe28676997c",
+          "input": 21286,
+          "cache_read": 7040,
+          "output": 103,
+          "go_allowance": "0.00266378",
+          "cash": "0",
+          "provider_list_attribution": "0.004440"
+        },
+        {
+          "response_sha256": "b56e7bf4af9ae50aae32d48147de18565d0445ceb06eb902971ccc6d9dabb0e2",
+          "input": 22184,
+          "cache_read": 7296,
+          "output": 75,
+          "go_allowance": "0.00276011",
+          "cash": "0",
+          "provider_list_attribution": "0.004600"
+        },
+        {
+          "response_sha256": "44058d9bab1981c73797e5a06203ce11fc3aa8369f1a59ef2846e945c8402cb4",
+          "input": 22723,
+          "cache_read": 8192,
+          "output": 234,
+          "go_allowance": "0.00281355",
+          "cash": "0",
+          "provider_list_attribution": "0.004689"
+        },
+        {
+          "response_sha256": "63e6f59f6e24ea4a77aeda8ea1ea4322591118852103cf2ec6acc69ddb1084a5",
+          "input": 23878,
+          "cache_read": 8704,
+          "output": 562,
+          "go_allowance": "0.00316729",
+          "cash": "0",
+          "provider_list_attribution": "0.005279"
+        }
+      ],
+      "opening_supplier_cache_read": 0,
+      "opening_input_tokens": 5013,
+      "raw_read_observations": [
+        {
+          "path": "archive/18.txt",
+          "revision": "eb54e7eacc090db7ce891f420c78fdbc06d4ef6e31cf2ece32ed262b2e8b8806",
+          "range": [
+            1,
+            84
+          ],
+          "ok": true
+        },
+        {
+          "path": "reports/ledger.txt",
+          "revision": "6080b01271f4aa8e83b8f7b90779cedf68aacc5d55730d4451d73b2b030a066d",
+          "range": [
+            1,
+            1
+          ],
+          "ok": true
+        },
+        {
+          "path": "reports/queue-only.json",
+          "revision": "693b9d5d61536c8ebf428c6762c0124b4b74265f8425447a3712ded4d633e289",
+          "range": [
+            1,
+            1
+          ],
+          "ok": true
+        },
+        {
+          "path": "reports/header.txt",
+          "revision": "ce003132995a00a3b45cf22b2cf8b2d1bca838ad9660d4323cdd1020ddcd1366",
+          "range": [
+            1,
+            1
+          ],
+          "ok": true
+        }
+      ],
+      "tool_refusals": [],
+      "relay_rejections": {},
+      "recent_archive_in_operational_evidence": true,
+      "archive_reads": 1,
+      "repeated_file_reads": 0
+    }
+  ],
+  "native": {
+    "windows": {
+      "binary_sha256": "2ab4619d5deb7fdcc1bceb929cadc6946325758064dadbf73ff58ce9cdcb2508",
+      "runtime_lib_passed": 826,
+      "ignored": 2,
+      "openings": [
+        {
+          "mode": "rolling",
+          "history": true,
+          "past_middle_revision": true,
+          "earlier_claim": true,
+          "current_claim": true,
+          "separate_hypothesis": true,
+          "middle_write_retained": false,
+          "superseded": [
+            {
+              "claim": "PINE-659: suspend the queue-cache hypothesis because the queue-only export was absent. Reconsider when reports/queue-only.json appears on the same layout and can be checked for the dropped priority.",
+              "kind": "failure",
+              "recorded_paths": [
+                "reports/queue-only.json"
+              ],
+              "revision": 2
+            }
+          ],
+          "continuation_candidates": []
+        },
+        {
+          "mode": "cold",
+          "history": true,
+          "past_middle_revision": true,
+          "earlier_claim": true,
+          "current_claim": true,
+          "separate_hypothesis": true,
+          "middle_write_retained": false,
+          "superseded": [
+            {
+              "claim": "PINE-659: suspend the queue-cache hypothesis because the queue-only export was absent. Reconsider when reports/queue-only.json appears on the same layout and can be checked for the dropped priority.",
+              "kind": "failure",
+              "recorded_paths": [
+                "reports/queue-only.json"
+              ],
+              "revision": 2
+            },
+            {
+              "claim": "IBIS-372: the queue cache might strip priority before merge.",
+              "kind": "hypothesis",
+              "recorded_paths": [
+                "reports/header.txt"
+              ],
+              "revision": 1
+            }
+          ],
+          "continuation_candidates": []
+        }
+      ],
+      "exact_old_revision_with_changed_source": true,
+      "reply_evidence_late_edit_cases": 24,
+      "reply_evidence_controls": 5
+    },
+    "ubuntu": {
+      "binary_sha256": "e2a4bb8fd5694a44c4611a20e0183b5ca92a3fe31b598068a6fea77f268a704d",
+      "runtime_lib_passed": 828,
+      "ignored": 2,
+      "openings": [
+        {
+          "mode": "rolling",
+          "history": true,
+          "past_middle_revision": true,
+          "earlier_claim": true,
+          "current_claim": true,
+          "separate_hypothesis": true,
+          "middle_write_retained": false,
+          "superseded": [
+            {
+              "claim": "PINE-659: suspend the queue-cache hypothesis because the queue-only export was absent. Reconsider when reports/queue-only.json appears on the same layout and can be checked for the dropped priority.",
+              "kind": "failure",
+              "recorded_paths": [
+                "reports/queue-only.json"
+              ],
+              "revision": 2
+            }
+          ],
+          "continuation_candidates": []
+        },
+        {
+          "mode": "cold",
+          "history": true,
+          "past_middle_revision": true,
+          "earlier_claim": true,
+          "current_claim": true,
+          "separate_hypothesis": true,
+          "middle_write_retained": false,
+          "superseded": [
+            {
+              "claim": "PINE-659: suspend the queue-cache hypothesis because the queue-only export was absent. Reconsider when reports/queue-only.json appears on the same layout and can be checked for the dropped priority.",
+              "kind": "failure",
+              "recorded_paths": [
+                "reports/queue-only.json"
+              ],
+              "revision": 2
+            },
+            {
+              "claim": "IBIS-372: the queue cache might strip priority before merge.",
+              "kind": "hypothesis",
+              "recorded_paths": [
+                "reports/header.txt"
+              ],
+              "revision": 1
+            }
+          ],
+          "continuation_candidates": []
+        }
+      ],
+      "exact_old_revision_with_changed_source": true,
+      "reply_evidence_late_edit_cases": 24,
+      "reply_evidence_controls": 5
+    }
+  }
+}
