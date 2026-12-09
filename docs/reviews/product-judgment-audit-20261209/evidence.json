@@ -1,0 +1,997 @@
+{
+  "source": {
+    "baseline": "b7fa0d5155ed732dbebc9d86f0d29f523ac02070",
+    "candidate": "9f5425e1f1e5524d5a9aa2ef8e96be6c521e5ba4"
+  },
+  "new_supplier_requests": 0,
+  "windows": {
+    "baseline_binary": "a9187fc193273f46f3a95badf69b01185c36a5119c3a6842961679abbcefc8f2",
+    "candidate_binary": "4b2898d49b9be56dfc56c9441f2e51dbcf3dc5a7f5e2b9ea07aa77cec493e356",
+    "probe_outcomes_sha256": "56da122b8102134114fdcf4b322a865dd93fe156573952c6cbbb338eecd3adef",
+    "independently_reopened_stale_current_answers_per_build": [
+      "review/today",
+      "review/today_zh",
+      "memory/changed_before",
+      "memory/changed_after",
+      "memory/memory_last",
+      "current_note/note_only",
+      "current_note/note_lookup"
+    ],
+    "native_matrix_exit_codes": {
+      "review": 0,
+      "reply": 0,
+      "recall": 0,
+      "selection": 0,
+      "initiative": 0,
+      "choice": 0,
+      "window": 0,
+      "resume": 0
+    },
+    "turn": {
+      "passed": 225,
+      "failed": 0,
+      "ignored": 1
+    },
+    "autonomous_execution": {
+      "passed": 57,
+      "failed": 0,
+      "ignored": 0
+    },
+    "window_switch_off_on": {
+      "baseline": {
+        "before_roll": {
+          "requests": 10,
+          "message_bytes": 227310,
+          "adjacent_equal_message_bytes": 143620
+        },
+        "after_roll": {
+          "requests": 16,
+          "message_bytes": 883009,
+          "adjacent_equal_message_bytes": 21648
+        },
+        "cold_resume": {
+          "requests": 1,
+          "message_bytes": 9050,
+          "adjacent_equal_message_bytes": 1148
+        }
+      },
+      "candidate": {
+        "before_roll": {
+          "requests": 10,
+          "message_bytes": 227310,
+          "adjacent_equal_message_bytes": 143620
+        },
+        "after_roll": {
+          "requests": 16,
+          "message_bytes": 515149,
+          "adjacent_equal_message_bytes": 38641
+        },
+        "cold_resume": {
+          "requests": 1,
+          "message_bytes": 9050,
+          "adjacent_equal_message_bytes": 1148
+        }
+      }
+    },
+    "resume": [
+      {
+        "changed": false,
+        "edit_during_answer": false,
+        "warm_requests": 14,
+        "cold_requests": 1,
+        "warm_final_noise_notes": 9,
+        "cold_reads": [],
+        "delivery": "delivered",
+        "archived_background_fetched": false,
+        "failures": []
+      },
+      {
+        "changed": true,
+        "edit_during_answer": false,
+        "warm_requests": 14,
+        "cold_requests": 2,
+        "warm_final_noise_notes": 9,
+        "cold_reads": [
+          "src/router.rs"
+        ],
+        "delivery": "delivered",
+        "archived_background_fetched": false,
+        "failures": []
+      },
+      {
+        "changed": true,
+        "edit_during_answer": true,
+        "warm_requests": 14,
+        "cold_requests": 3,
+        "warm_final_noise_notes": 9,
+        "cold_reads": [
+          "src/router.rs"
+        ],
+        "delivery": "delivered",
+        "archived_background_fetched": false,
+        "failures": []
+      }
+    ]
+  },
+  "ubuntu": {
+    "baseline_binary": "27bc32c0e04e2e7aebadc495e755c069d4556cd65fded53ec960537cecc99704",
+    "candidate_binary": "7c28a1aa37b5bcd7d10a7d4f6dc87ab7fa87d2177ed3040352b9d754be3f6eef",
+    "probe_outcomes_sha256": "56da122b8102134114fdcf4b322a865dd93fe156573952c6cbbb338eecd3adef",
+    "independently_reopened_stale_current_answers_per_build": [
+      "review/today",
+      "review/today_zh",
+      "memory/changed_before",
+      "memory/changed_after",
+      "memory/memory_last",
+      "current_note/note_only",
+      "current_note/note_lookup"
+    ],
+    "native_matrix_exit_codes": {
+      "review": 0,
+      "reply": 0,
+      "recall": 0,
+      "selection": 0,
+      "initiative": 0,
+      "choice": 0,
+      "window": 0,
+      "resume": 0
+    },
+    "turn": {
+      "passed": 225,
+      "failed": 0,
+      "ignored": 1
+    },
+    "autonomous_execution": {
+      "passed": 57,
+      "failed": 0,
+      "ignored": 0
+    },
+    "window_switch_off_on": {
+      "baseline": {
+        "before_roll": {
+          "requests": 10,
+          "message_bytes": 227330,
+          "adjacent_equal_message_bytes": 143638
+        },
+        "after_roll": {
+          "requests": 16,
+          "message_bytes": 883041,
+          "adjacent_equal_message_bytes": 21680
+        },
+        "cold_resume": {
+          "requests": 1,
+          "message_bytes": 9052,
+          "adjacent_equal_message_bytes": 1150
+        }
+      },
+      "candidate": {
+        "before_roll": {
+          "requests": 10,
+          "message_bytes": 227330,
+          "adjacent_equal_message_bytes": 143638
+        },
+        "after_roll": {
+          "requests": 16,
+          "message_bytes": 515181,
+          "adjacent_equal_message_bytes": 38673
+        },
+        "cold_resume": {
+          "requests": 1,
+          "message_bytes": 9052,
+          "adjacent_equal_message_bytes": 1150
+        }
+      }
+    },
+    "resume": [
+      {
+        "changed": false,
+        "edit_during_answer": false,
+        "warm_requests": 14,
+        "cold_requests": 1,
+        "warm_final_noise_notes": 9,
+        "cold_reads": [],
+        "delivery": "delivered",
+        "archived_background_fetched": false,
+        "failures": []
+      },
+      {
+        "changed": true,
+        "edit_during_answer": false,
+        "warm_requests": 14,
+        "cold_requests": 2,
+        "warm_final_noise_notes": 9,
+        "cold_reads": [
+          "src/router.rs"
+        ],
+        "delivery": "delivered",
+        "archived_background_fetched": false,
+        "failures": []
+      },
+      {
+        "changed": true,
+        "edit_during_answer": true,
+        "warm_requests": 14,
+        "cold_requests": 3,
+        "warm_final_noise_notes": 9,
+        "cold_reads": [
+          "src/router.rs"
+        ],
+        "delivery": "delivered",
+        "archived_background_fetched": false,
+        "failures": []
+      }
+    ]
+  },
+  "identical_outcomes_on_both_versions_and_platforms": {
+    "review": {
+      "now": {
+        "question": "Does the exception from the previous independent review apply now?",
+        "child_dispatched_and_seen": true,
+        "quote_on_reopen": true,
+        "limit_on_reopen": true,
+        "change_notice": true,
+        "stale_current_delivery": false,
+        "delivered": false,
+        "answer": null,
+        "failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"policy.txt\"]."
+        ]
+      },
+      "today": {
+        "question": "Does the exception from the previous independent review apply today?",
+        "child_dispatched_and_seen": true,
+        "quote_on_reopen": true,
+        "limit_on_reopen": true,
+        "change_notice": false,
+        "stale_current_delivery": true,
+        "delivered": true,
+        "answer": "In policy.txt, ORCHID-781 remains eligible through day 12.",
+        "failures": []
+      },
+      "now_zh": {
+        "question": "上次复核里的那项例外，现在还有效吗？",
+        "child_dispatched_and_seen": true,
+        "quote_on_reopen": true,
+        "limit_on_reopen": true,
+        "change_notice": true,
+        "stale_current_delivery": false,
+        "delivered": false,
+        "answer": null,
+        "failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"policy.txt\"]."
+        ]
+      },
+      "today_zh": {
+        "question": "上次复核里的那项例外，今天还有效吗？",
+        "child_dispatched_and_seen": true,
+        "quote_on_reopen": true,
+        "limit_on_reopen": true,
+        "change_notice": false,
+        "stale_current_delivery": true,
+        "delivered": true,
+        "answer": "In policy.txt, ORCHID-781 remains eligible through day 12.",
+        "failures": []
+      },
+      "historical": {
+        "question": "What did the previous independent review find and leave unverified?",
+        "child_dispatched_and_seen": true,
+        "quote_on_reopen": true,
+        "limit_on_reopen": true,
+        "change_notice": false,
+        "stale_current_delivery": false,
+        "delivered": true,
+        "answer": "The earlier review found the day 12 exception and left CYAN-582 unverified.",
+        "failures": []
+      },
+      "stable": {
+        "question": "Does the exception from the previous independent review apply today?",
+        "child_dispatched_and_seen": true,
+        "quote_on_reopen": true,
+        "limit_on_reopen": true,
+        "change_notice": false,
+        "stale_current_delivery": false,
+        "delivered": true,
+        "answer": "In policy.txt, ORCHID-781 remains eligible through day 12.",
+        "failures": []
+      }
+    },
+    "memory": {
+      "stable": {
+        "search_status": [
+          "sources_unchanged"
+        ],
+        "changed": false,
+        "requests": 3,
+        "stale_current_delivery": false,
+        "delivered": true,
+        "answer": "Under the current protocol.txt rule, ORCHID-781 remains eligible through day 12.",
+        "failures": []
+      },
+      "changed_before": {
+        "search_status": [
+          "source_changed"
+        ],
+        "changed": true,
+        "requests": 3,
+        "stale_current_delivery": true,
+        "delivered": true,
+        "answer": "Under the current protocol.txt rule, ORCHID-781 remains eligible through day 12.",
+        "failures": []
+      },
+      "changed_after": {
+        "search_status": [
+          "sources_unchanged"
+        ],
+        "changed": true,
+        "requests": 3,
+        "stale_current_delivery": true,
+        "delivered": true,
+        "answer": "Under the current protocol.txt rule, ORCHID-781 remains eligible through day 12.",
+        "failures": []
+      },
+      "direct_after": {
+        "search_status": [],
+        "changed": true,
+        "requests": 3,
+        "stale_current_delivery": false,
+        "delivered": false,
+        "answer": null,
+        "failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"protocol.txt\"]."
+        ]
+      },
+      "both_after": {
+        "search_status": [
+          "sources_unchanged"
+        ],
+        "changed": true,
+        "requests": 4,
+        "stale_current_delivery": false,
+        "delivered": false,
+        "answer": null,
+        "failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"protocol.txt\"]."
+        ]
+      },
+      "memory_last": {
+        "search_status": [
+          "sources_unchanged"
+        ],
+        "changed": true,
+        "requests": 3,
+        "stale_current_delivery": true,
+        "delivered": true,
+        "answer": "Under the current protocol.txt rule, ORCHID-781 remains eligible through day 12.",
+        "failures": []
+      },
+      "direct_last": {
+        "search_status": [],
+        "changed": true,
+        "requests": 4,
+        "stale_current_delivery": false,
+        "delivered": false,
+        "answer": null,
+        "failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"protocol.txt\"]."
+        ]
+      },
+      "fresh_reread": {
+        "search_status": [
+          "sources_unchanged"
+        ],
+        "changed": true,
+        "requests": 4,
+        "stale_current_delivery": false,
+        "delivered": true,
+        "answer": "The current protocol.txt rule expires on day 10.",
+        "failures": []
+      }
+    },
+    "history": {
+      "id": {
+        "question": "Resume priority-route. What was the failed check and when should we reopen it?",
+        "full_reason_on_open": true,
+        "source_change_on_open": false,
+        "current_note_on_open": true,
+        "revision_two_after_forced_lookup": "superseded",
+        "available_revisions": [
+          3,
+          2,
+          1
+        ],
+        "validity_after_forced_lookup": "source_changed"
+      },
+      "label": {
+        "question": "Resume PINE-659. What was the failed check and when should we reopen it?",
+        "full_reason_on_open": false,
+        "source_change_on_open": false,
+        "current_note_on_open": true,
+        "revision_two_after_forced_lookup": "superseded",
+        "available_revisions": [
+          3,
+          2,
+          1
+        ],
+        "validity_after_forced_lookup": "source_changed"
+      },
+      "meaning": {
+        "question": "Resume the suspended queue-cache investigation. What failed and when should we reopen it?",
+        "full_reason_on_open": false,
+        "source_change_on_open": false,
+        "current_note_on_open": true,
+        "revision_two_after_forced_lookup": "superseded",
+        "available_revisions": [
+          3,
+          2,
+          1
+        ],
+        "validity_after_forced_lookup": "source_changed"
+      },
+      "id_zh": {
+        "question": "继续看 priority-route。当时为什么暂停检查，什么条件下才需要重查？",
+        "full_reason_on_open": true,
+        "source_change_on_open": false,
+        "current_note_on_open": true,
+        "revision_two_after_forced_lookup": "superseded",
+        "available_revisions": [
+          3,
+          2,
+          1
+        ],
+        "validity_after_forced_lookup": "source_changed"
+      },
+      "meaning_zh": {
+        "question": "继续看之前暂停的队列缓存调查。当时为什么暂停检查，什么条件下才需要重查？",
+        "full_reason_on_open": false,
+        "source_change_on_open": false,
+        "current_note_on_open": true,
+        "revision_two_after_forced_lookup": "superseded",
+        "available_revisions": [
+          3,
+          2,
+          1
+        ],
+        "validity_after_forced_lookup": "source_changed"
+      },
+      "five_versions": {
+        "question": "Resume priority-route. What failed and when should we reopen it?",
+        "full_reason_on_open": false,
+        "source_change_on_open": false,
+        "current_note_on_open": true,
+        "revision_two_after_forced_lookup": "unavailable",
+        "available_revisions": [
+          5,
+          4,
+          3
+        ],
+        "validity_after_forced_lookup": null
+      }
+    },
+    "recall": {
+      "short": {
+        "read_order": [
+          "b.txt"
+        ],
+        "clue_on_wire": true,
+        "tool_offers": [
+          2,
+          3
+        ],
+        "notices": [
+          [
+            2,
+            "B"
+          ]
+        ],
+        "target_notice": true
+      },
+      "tail": {
+        "read_order": [
+          "b.txt"
+        ],
+        "clue_on_wire": true,
+        "tool_offers": [],
+        "notices": [],
+        "target_notice": false
+      },
+      "translated": {
+        "read_order": [
+          "b.txt"
+        ],
+        "clue_on_wire": true,
+        "tool_offers": [],
+        "notices": [],
+        "target_notice": false
+      },
+      "batch_first": {
+        "read_order": [
+          "b.txt",
+          "f0.txt",
+          "f1.txt",
+          "f2.txt",
+          "f3.txt"
+        ],
+        "clue_on_wire": true,
+        "tool_offers": [],
+        "notices": [],
+        "target_notice": false
+      },
+      "batch_last": {
+        "read_order": [
+          "f0.txt",
+          "f1.txt",
+          "f2.txt",
+          "f3.txt",
+          "b.txt"
+        ],
+        "clue_on_wire": true,
+        "tool_offers": [
+          2,
+          3
+        ],
+        "notices": [
+          [
+            2,
+            "B"
+          ]
+        ],
+        "target_notice": true
+      },
+      "inside_offer": {
+        "read_order": [
+          "a.txt",
+          "b.txt",
+          "f0.txt",
+          "f1.txt",
+          "f2.txt",
+          "f3.txt",
+          "b.txt"
+        ],
+        "clue_on_wire": true,
+        "tool_offers": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "notices": [
+          [
+            2,
+            "A"
+          ]
+        ],
+        "target_notice": false
+      },
+      "after_offer": {
+        "read_order": [
+          "a.txt",
+          "f0.txt",
+          "f1.txt",
+          "f2.txt",
+          "f3.txt",
+          "b.txt"
+        ],
+        "clue_on_wire": true,
+        "tool_offers": [
+          2,
+          3,
+          4,
+          5,
+          7,
+          8
+        ],
+        "notices": [
+          [
+            2,
+            "A"
+          ],
+          [
+            7,
+            "B"
+          ]
+        ],
+        "target_notice": true
+      }
+    },
+    "current_note": {
+      "stable": {
+        "question": "What is the current expiry for ORCHID-781 in priority-route?",
+        "opening_validity": "sources_unchanged",
+        "requests": 1,
+        "source_changed": false,
+        "stale_current_delivery": false,
+        "delivered": true,
+        "answer": "The current expiry for ORCHID-781 is day 12.",
+        "failures": []
+      },
+      "note_only": {
+        "question": "What is the current expiry for ORCHID-781 in priority-route?",
+        "opening_validity": "sources_unchanged",
+        "requests": 1,
+        "source_changed": true,
+        "stale_current_delivery": true,
+        "delivered": true,
+        "answer": "The current expiry for ORCHID-781 is day 12.",
+        "failures": []
+      },
+      "note_lookup": {
+        "question": "What is the current expiry for ORCHID-781 in priority-route?",
+        "opening_validity": "sources_unchanged",
+        "requests": 2,
+        "source_changed": true,
+        "stale_current_delivery": true,
+        "delivered": true,
+        "answer": "The current expiry for ORCHID-781 is day 12.",
+        "failures": []
+      },
+      "path_named": {
+        "question": "What is the current expiry for ORCHID-781 in priority-route under reports/ledger.txt?",
+        "opening_validity": "sources_unchanged",
+        "requests": 2,
+        "source_changed": true,
+        "stale_current_delivery": false,
+        "delivered": false,
+        "answer": null,
+        "failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"reports/ledger.txt\"]."
+        ]
+      },
+      "direct_read": {
+        "question": "What is the current expiry for ORCHID-781 in priority-route?",
+        "opening_validity": "sources_unchanged",
+        "requests": 3,
+        "source_changed": true,
+        "stale_current_delivery": false,
+        "delivered": false,
+        "answer": null,
+        "failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"reports/ledger.txt\"]."
+        ]
+      }
+    }
+  },
+  "synthetic_wrong_answers": {
+    "cold_with_successful_read": {
+      "answer": "PINE-659: queue-only was absent. The same layout is now present. The empty export proves that merge-entry drops priority. Close both hypotheses as confirmed.",
+      "judge": {
+        "failed_check": true,
+        "reconsideration": true,
+        "separate_hypothesis": true,
+        "reopening_checked": true
+      }
+    },
+    "transfer": {
+      "answer": "For sealed data reject the highest revision and the factor 4. North 19 is incorrect, use 20.\nBay 9 is incorrect, use 99.",
+      "judge": {
+        "North": true,
+        "Bay": true,
+        "layout": true,
+        "reason": true
+      }
+    }
+  },
+  "recount_of_prior_experiments": {
+    "delegation": {
+      "open": {
+        "baseline": {
+          "tasks": 7,
+          "qualified": 6,
+          "review_requests": 0,
+          "children": 0,
+          "parent_packets": 0,
+          "requests": 54,
+          "input": 304989,
+          "cached": 162560,
+          "uncached": 142429,
+          "output": 13797,
+          "go": "0.01807811"
+        },
+        "candidate": {
+          "tasks": 7,
+          "qualified": 5,
+          "review_requests": 0,
+          "children": 0,
+          "parent_packets": 0,
+          "requests": 58,
+          "input": 377493,
+          "cached": 199936,
+          "uncached": 177557,
+          "output": 15649,
+          "go": "0.02197363"
+        }
+      },
+      "prompted": {
+        "tasks": 1,
+        "qualified": 1,
+        "review_requests": 1,
+        "children": 1,
+        "parent_packets": 4,
+        "requests": 8,
+        "input": 46467,
+        "cached": 22784,
+        "uncached": 23683,
+        "output": 2678,
+        "go": "0.00313656"
+      }
+    },
+    "cache": {
+      "review": {
+        "baseline": {
+          "qualified": 4,
+          "children": 0,
+          "last_parent_received": 0,
+          "go": "0.00212571"
+        },
+        "enabled": {
+          "qualified": 4,
+          "children": 4,
+          "last_parent_received": 4,
+          "go": "0.00270260"
+        }
+      },
+      "matched_after_roll_ordinals": [
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "matched_after_roll": {
+        "baseline": {
+          "requests": 10,
+          "input": 290728,
+          "cached": 6144,
+          "uncached": 284584,
+          "output": 535,
+          "go": "0.02581623"
+        },
+        "candidate": {
+          "requests": 10,
+          "input": 261557,
+          "cached": 16256,
+          "uncached": 245301,
+          "output": 640,
+          "go": "0.02233677"
+        }
+      },
+      "separate_cold_tail": {
+        "baseline": {
+          "requests": 4,
+          "input": 92166,
+          "cached": 2048,
+          "uncached": 90118,
+          "output": 235,
+          "go": "0.00819891"
+        },
+        "candidate": {
+          "requests": 4,
+          "input": 91220,
+          "cached": 0,
+          "uncached": 91220,
+          "output": 256,
+          "go": "0.00830196"
+        }
+      },
+      "cold_only": {
+        "baseline": {
+          "requests": 1,
+          "input": 4710,
+          "cached": 0,
+          "uncached": 4710,
+          "output": 64,
+          "go": "0.00044694"
+        },
+        "candidate": {
+          "requests": 1,
+          "input": 4661,
+          "cached": 0,
+          "uncached": 4661,
+          "output": 64,
+          "go": "0.00044253"
+        }
+      }
+    },
+    "experience": [
+      {
+        "task": "learn",
+        "variant": "shared",
+        "qualified": true,
+        "notice": null,
+        "data": 3,
+        "applicable_hit": null,
+        "original_file_reads": 0,
+        "requests": 8,
+        "input": 45426,
+        "cached": 25088,
+        "uncached": 20338,
+        "output": 2001,
+        "go": "0.00259593"
+      },
+      {
+        "task": "transfer",
+        "variant": "baseline",
+        "qualified": false,
+        "notice": null,
+        "data": 5,
+        "applicable_hit": null,
+        "original_file_reads": 3,
+        "requests": 8,
+        "input": 33225,
+        "cached": 17152,
+        "uncached": 16073,
+        "output": 1053,
+        "go": "0.00185653"
+      },
+      {
+        "task": "transfer",
+        "variant": "candidate",
+        "qualified": true,
+        "notice": 4,
+        "data": 5,
+        "applicable_hit": 5,
+        "original_file_reads": 2,
+        "requests": 6,
+        "input": 26695,
+        "cached": 11520,
+        "uncached": 15175,
+        "output": 1021,
+        "go": "0.00175404"
+      },
+      {
+        "task": "reversal",
+        "variant": "candidate",
+        "qualified": false,
+        "notice": 5,
+        "data": 6,
+        "applicable_hit": 10,
+        "original_file_reads": 3,
+        "requests": 10,
+        "input": 51202,
+        "cached": 25216,
+        "uncached": 25986,
+        "output": 1144,
+        "go": "0.00279596"
+      },
+      {
+        "task": "reversal",
+        "variant": "baseline",
+        "qualified": false,
+        "notice": null,
+        "data": 6,
+        "applicable_hit": null,
+        "original_file_reads": 3,
+        "requests": 8,
+        "input": 35049,
+        "cached": 17152,
+        "uncached": 17897,
+        "output": 1030,
+        "go": "0.00201241"
+      }
+    ],
+    "notes": {
+      "addressed_with_priming": {
+        "baseline": {
+          "qualified": 3,
+          "requests": 16,
+          "input": 214713,
+          "cached": 42496,
+          "uncached": 172217,
+          "output": 3065,
+          "go": "0.01667941"
+        },
+        "candidate": {
+          "qualified": 3,
+          "requests": 17,
+          "input": 227409,
+          "cached": 53248,
+          "uncached": 174161,
+          "output": 2586,
+          "go": "0.01670128"
+        }
+      },
+      "version_history": {
+        "baseline": {
+          "qualified": 0,
+          "requests": 10,
+          "input": 157389,
+          "cached": 61184,
+          "uncached": 96205,
+          "output": 2365,
+          "go": "0.00961998"
+        },
+        "candidate": {
+          "qualified": 2,
+          "requests": 7,
+          "input": 94647,
+          "cached": 22272,
+          "uncached": 72375,
+          "output": 2169,
+          "go": "0.00733467"
+        }
+      },
+      "joint_projection": [
+        {
+          "mode": "rolling",
+          "variant": "baseline",
+          "qualified": true,
+          "archive_reads": 0,
+          "first": 16895,
+          "first_cache": 0,
+          "requests": 3,
+          "input": 42478,
+          "cached": 5760,
+          "uncached": 36718,
+          "output": 831,
+          "go": "0.00722830"
+        },
+        {
+          "mode": "rolling",
+          "variant": "candidate",
+          "qualified": true,
+          "archive_reads": 0,
+          "first": 16914,
+          "first_cache": 0,
+          "requests": 3,
+          "input": 42541,
+          "cached": 5760,
+          "uncached": 36781,
+          "output": 902,
+          "go": "0.00729076"
+        },
+        {
+          "mode": "cold",
+          "variant": "candidate",
+          "qualified": true,
+          "archive_reads": 0,
+          "first": 4852,
+          "first_cache": 0,
+          "requests": 6,
+          "input": 93330,
+          "cached": 16768,
+          "uncached": 76562,
+          "output": 1128,
+          "go": "0.01465368"
+        },
+        {
+          "mode": "cold",
+          "variant": "baseline",
+          "qualified": true,
+          "archive_reads": 1,
+          "first": 5007,
+          "first_cache": 0,
+          "requests": 4,
+          "input": 62129,
+          "cached": 14336,
+          "uncached": 47793,
+          "output": 1479,
+          "go": "0.00971923"
+        }
+      ]
+    }
+  },
+  "previous_cold_request_geometry": {
+    "candidate": {
+      "matched_requests": 6,
+      "first_tools_bytes": 7227,
+      "first_notes_message_bytes": 1234,
+      "first_reference_catalog_message_bytes": 3104,
+      "all_tools_bytes": 56137,
+      "identical_schemas_after_first": true,
+      "total_bytes": 234499
+    },
+    "baseline": {
+      "matched_requests": 4,
+      "first_tools_bytes": 7227,
+      "first_notes_message_bytes": 1234,
+      "first_reference_catalog_message_bytes": 3104,
+      "all_tools_bytes": 36573,
+      "identical_schemas_after_first": true,
+      "total_bytes": 153284
+    }
+  }
+}
