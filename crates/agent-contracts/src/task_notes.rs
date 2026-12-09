@@ -189,6 +189,16 @@ pub struct TaskNote {
     pub basis: Option<TaskNoteBasis>,
 }
 
+/// A returned record's dependencies for final freshness checks. These
+/// describe historical scope and never supply a current body or permission.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NoteReplyDependency {
+    pub note_id: String,
+    pub revision: u64,
+    pub files: Vec<FileBodyWindow>,
+    pub absent_paths: Vec<String>,
+}
+
 /// Counts sources by the coverage of their workspace observations. Sealed
 /// artifact integrity is a separate property of the original observation.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

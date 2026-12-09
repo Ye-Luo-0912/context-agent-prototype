@@ -12,6 +12,7 @@ pub(in crate::actor) struct ReplyEvidence {
     pending_files: BTreeMap<String, Vec<FileBodyWindow>>,
     pending_searches: BTreeMap<ContentDigest, SearchObservation>,
     pending_file_bodies: BTreeSet<String>,
+    pending_note_absences: BTreeSet<String>,
     refreshable_file: Option<FileBodyWindow>,
     source_refresh_call: Option<(String, String)>,
     search_refresh_call: Option<String>,
@@ -26,6 +27,7 @@ pub(super) struct ReplySources {
     searches: BTreeMap<ContentDigest, SearchObservation>,
     required_bodies: BTreeSet<String>,
     observed_absences: BTreeSet<String>,
+    note_absences: BTreeSet<String>,
 }
 
 impl ReplySources {
@@ -128,6 +130,7 @@ impl ReplyEvidence {
             self.observed
                 .required_bodies
                 .extend(sources.required_bodies);
+            self.observed.note_absences.extend(sources.note_absences);
             self.observed.observed_absences = sources.observed_absences;
         } else {
             self.observed = sources;
@@ -243,6 +246,14 @@ impl ReplyEvidence {
         self.pending_files.retain(|path, _| !absent(path));
         self.pending_file_bodies
             .retain(|path| !confirmed_body(path));
+        let missing_confirmed = |path: &str| matches!(checks.get(path), Some(Ok(None)));
+        self.pending_note_absences
+            .retain(|path| !missing_confirmed(path) && !confirmed_body(path));
+        for path in &self.observed.note_absences {
+            if !missing_confirmed(path) && !confirmed_body(path) {
+                changed |= self.pending_note_absences.insert(path.clone());
+            }
+        }
         for path in &self.observed.required_bodies {
             if !confirmed_body(path) {
                 changed |= self.pending_file_bodies.insert(path.clone());
@@ -283,6 +294,7 @@ impl ReplyEvidence {
         self.refreshable_file = None;
         if self.pending_files.len() == 1
             && self.pending_file_bodies.is_empty()
+            && self.pending_note_absences.is_empty()
             && let Some((path, windows)) = self.pending_files.first_key_value()
             && let Some(revision) = current(path)
             && windows.iter().all(|window| {
@@ -377,6 +389,7 @@ impl ReplyEvidence {
         self.pending_suite().is_some()
             || !self.pending_files.is_empty()
             || !self.pending_file_bodies.is_empty()
+            || !self.pending_note_absences.is_empty()
             || !self.pending_receipts.is_empty()
             || !self.pending_searches.is_empty()
     }
@@ -385,6 +398,7 @@ impl ReplyEvidence {
         self.pending_file_bodies
             .iter()
             .chain(self.pending_files.keys())
+            .chain(&self.pending_note_absences)
             .map(String::as_str)
             .collect()
     }
@@ -825,11 +839,18 @@ fn has_current_qualifier(clause: &str) -> bool {
         .any(|word| {
             matches!(
                 word,
-                "current" | "latest" | "now" | "present" | "actual" | "updated"
+                "current" | "latest" | "now" | "today" | "still" | "present" | "actual" | "updated"
             )
         })
         || [
             "当前",
+            "今天",
+            "如今",
+            "仍然",
+            "还有效",
+            "还适用",
+            "还符合",
+            "还能",
             "最新",
             "目前",
             "现在",
@@ -840,6 +861,71 @@ fn has_current_qualifier(clause: &str) -> bool {
         ]
         .iter()
         .any(|cue| clause.contains(cue))
+}
+
+// The identity of an earlier review alone says nothing about whether its
+// conclusion is being used today. Require a retrospective reporting request.
+fn asks_only_for_history(prose: &str) -> bool {
+    if has_current_qualifier(prose) {
+        return false;
+    }
+    let mut retrospective = false;
+    for clause in prose
+        .split(['?', '？', ';', '；', '\n', '，'])
+        .flat_map(|part| part.split(" and "))
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+    {
+        // A second question about applicability is enough to retain the
+        // dependency even when the first clause quotes the old report.
+        if [
+            "can we",
+            "should we",
+            "does ",
+            "is it",
+            "能否",
+            "是否有效",
+            "算数",
+            "适用吗",
+        ]
+        .iter()
+        .any(|cue| clause.contains(cue))
+        {
+            return false;
+        }
+        if [
+            "what did",
+            "what was",
+            "what were",
+            "summarize the previous review",
+            "what the review found",
+            "说了什么",
+            "只回顾",
+            "quote ",
+            "historical",
+            "recorded ",
+            "originally read",
+            "initially read",
+            "at the time",
+            "当时",
+            "最初读到",
+            "被留作",
+            "未核实",
+            "没有测",
+            "历史记录",
+        ]
+        .iter()
+        .any(|cue| clause.contains(cue))
+        {
+            retrospective = true;
+        } else if !clause.starts_with("use call-")
+            && !clause.contains("unverified")
+            && !clause.ends_with('时')
+        {
+            return false;
+        }
+    }
+    retrospective
 }
 
 /// A request about what a named invocation did can report that historical
@@ -1073,10 +1159,7 @@ impl RuntimeActor {
         for path in &named {
             prose = prose.replace(&path.to_ascii_lowercase(), " ");
         }
-        let asks_current = has_current_qualifier(&prose)
-            || [" still ", "仍然", "还适用", "还符合", "还能"]
-                .iter()
-                .any(|cue| prose.contains(cue));
+        let selected_review = self.requested_historical_review(directive);
         let asks_previous_review = [
             "previous review",
             "previous independent review",
@@ -1093,9 +1176,11 @@ impl RuntimeActor {
         ]
         .iter()
         .any(|cue| prose.contains(cue));
-        if !asks_current && (asks_previous_review || historical_qualifier(&prose)) {
+        if asks_only_for_history(&prose) {
             return Vec::new();
         }
+        let asks_current =
+            has_current_qualifier(&prose) || asks_previous_review || selected_review.is_some();
         let refers_back = uses_prior_file(&prose)
             || asks_for_unnamed_current_source(directive, &named)
             || [
@@ -1112,11 +1197,13 @@ impl RuntimeActor {
             .any(|cue| prose.contains(cue));
         let prior_review = if named.is_empty() && !contains_file_spelling(directive) && asks_current
         {
-            match self.requested_historical_review(directive) {
+            match selected_review {
                 Some(selected) => selected,
-                None if refers_back => history.iter().rev().find(|review| {
-                    review.turn_id != turn.turn_id && review.source_windows.is_some()
-                }),
+                None if refers_back || asks_previous_review => {
+                    history.iter().rev().find(|review| {
+                        review.turn_id != turn.turn_id && review.source_windows.is_some()
+                    })
+                }
                 None => None,
             }
         } else {
@@ -1131,7 +1218,7 @@ impl RuntimeActor {
             for window in review.source_windows.iter().flatten() {
                 let path = window.path.as_str();
                 if (same_directive || follows_review || named.contains(path))
-                    && (!historical.contains(path) || current.contains(path))
+                    && (!historical.contains(path) || current.contains(path) || named.len() == 1)
                     && scopes.insert((path, window.start_line, window.end_line, window.covers_file))
                 {
                     selected.push(window);
@@ -1263,10 +1350,47 @@ impl RuntimeActor {
                 })
             })
             .collect::<Vec<_>>();
+        let query = crate::execution::task_notes::TaskNoteQuery::new(directive);
+        let note_records = execution
+            .task_notes
+            .entries
+            .iter()
+            .filter(|note| query.names(note))
+            .map(crate::execution::task_notes::reply_dependency)
+            .chain(
+                turn.turn_frame
+                    .steps
+                    .iter()
+                    .filter_map(|step| match step {
+                        TurnFrameStep::ToolResult {
+                            output,
+                            facts: Some(facts),
+                            ..
+                        } if output.ok
+                            && matches!(
+                                output.tool_name.as_str(),
+                                "project.memory" | "task.notes"
+                            ) =>
+                        {
+                            Some(facts.note_dependencies())
+                        }
+                        _ => None,
+                    })
+                    .flatten()
+                    .cloned(),
+            )
+            .collect::<Vec<_>>();
         let paths = execution
             .checked_files
             .iter()
             .map(|fact| fact.path.as_str())
+            .chain(note_records.iter().flat_map(|record| {
+                record
+                    .files
+                    .iter()
+                    .map(|w| w.path.as_str())
+                    .chain(record.absent_paths.iter().map(String::as_str))
+            }))
             .chain(durable_windows.iter().map(|window| window.path.as_str()))
             .chain(
                 retained_review_windows
@@ -1288,6 +1412,7 @@ impl RuntimeActor {
             // explicitly requested as current.
             prose = prose.replace(&path.to_ascii_lowercase(), " ");
         }
+        let retrospective = asks_only_for_history(&prose);
         let history_only = !has_current_qualifier(&prose)
             && (historical == named && !named.is_empty()
                 || named.is_empty() && historical_qualifier(&prose)
@@ -1297,16 +1422,57 @@ impl RuntimeActor {
         let indirect = asks_for_unnamed_current_source(directive, &current)
             || has_current_qualifier(&prose) && uses_prior_file(&prose);
         let related = continuation_file_paths(&turn.execution, directive);
-        let relevant = |path: &str| {
-            !history_only
-                && (!historical.contains(path) || current.contains(path))
-                && (named.is_empty()
-                    || named.contains(path)
-                    || indirect
-                    || related.paths.iter().any(|candidate| candidate == path))
-        };
-
         let mut sources = ReplySources::default();
+        if !retrospective && !note_records.is_empty() {
+            let named_record = note_records.iter().any(|record| {
+                crate::execution::task_notes::mentions_note_id(directive, &record.note_id)
+            });
+            let explicit_target =
+                named_record || !named.is_empty() || contains_file_spelling(directive);
+            let targets = |path: &str| {
+                named.contains(path)
+                    && (named.len() == 1 || !historical.contains(path) || current.contains(path))
+            };
+            for record in &note_records {
+                let addressed =
+                    crate::execution::task_notes::mentions_note_id(directive, &record.note_id);
+                if !addressed
+                    && explicit_target
+                    && !record.files.iter().any(|window| targets(&window.path))
+                    && !record.absent_paths.iter().any(|path| targets(path))
+                {
+                    continue;
+                }
+                // Each selected claim can depend on several files. Its old
+                // scope must be rechecked, but cannot certify a new read.
+                for window in &record.files {
+                    sources.add_file(FileBodyWindow {
+                        complete: false,
+                        ..window.clone()
+                    });
+                }
+                sources
+                    .note_absences
+                    .extend(record.absent_paths.iter().cloned());
+            }
+        }
+        // A direct read of another input to the same claim can repair its
+        // own dependency, even when only the first input was named.
+        let note_paths = sources
+            .files
+            .keys()
+            .chain(&sources.note_absences)
+            .cloned()
+            .collect::<BTreeSet<_>>();
+        let relevant = |path: &str| {
+            note_paths.contains(path)
+                || (!history_only
+                    && (!historical.contains(path) || current.contains(path))
+                    && (named.is_empty()
+                        || named.contains(path)
+                        || indirect
+                        || related.paths.iter().any(|candidate| candidate == path)))
+        };
         for window in &stats.file_body_windows {
             if window.revision.as_ref().is_some_and(|revision| {
                 revision.parse::<ContentDigest>().is_ok()
@@ -1384,10 +1550,10 @@ impl RuntimeActor {
                 }
             }
         }
+        // The selected review already accounts for historical requests and
+        // citation scope. A second prose filter could discard its dependency.
         for window in retained_review_windows {
-            if relevant(&window.path) {
-                sources.add_file(window.clone());
-            }
+            sources.add_file(window.clone());
         }
         // Provenance is settled by the native dispatcher and Core. A
         // pre-edit read is an observation of the input to an applied write.
@@ -1493,7 +1659,6 @@ impl RuntimeActor {
                     sources.required_bodies.insert(fact.path.clone());
                 }
             }
-            sources.observed_absences.extend(observed_absences);
             // A retrieved search can be used after a different process
             // restores the task. Associate only complete, rendered bodies
             // with the durable native observation.
@@ -1544,6 +1709,9 @@ impl RuntimeActor {
                 }
             }
         }
+        if !history_only || !note_paths.is_empty() {
+            sources.observed_absences.extend(observed_absences);
+        }
         sources
     }
 
@@ -1558,6 +1726,7 @@ impl RuntimeActor {
         if observed.files.is_empty()
             && observed.searches.is_empty()
             && observed.required_bodies.is_empty()
+            && observed.note_absences.is_empty()
             && turn.reply_evidence.pending_file_paths().is_empty()
         {
             return false;
@@ -1572,6 +1741,7 @@ impl RuntimeActor {
             .keys()
             .chain(observed.searches.values().flat_map(|row| row.files.keys()))
             .chain(observed.required_bodies.iter())
+            .chain(observed.note_absences.iter())
             .map(String::as_str)
             .chain(turn.reply_evidence.pending_file_paths())
             .map(str::to_owned)
@@ -1919,6 +2089,36 @@ mod tests {
             continuation_file_paths(&state, "Resume the investigation.").paths,
             ["archive/18.txt"]
         );
+    }
+
+    #[test]
+    fn missing_note_source_must_stay_absent_or_be_observed_again() {
+        use super::*;
+        let mut evidence = ReplyEvidence::default();
+        let mut execution = crate::execution::ExecutionState::default();
+        let mut checks = crate::execution::ResourceRevisionChecks::new();
+        let mut sources = ReplySources::default();
+        sources.note_absences.insert("queue.json".into());
+        evidence.set_sources(sources, false);
+        checks.insert("queue.json".into(), Ok(None));
+        assert!(!evidence.recheck_sources(&mut execution, &checks, &BTreeMap::new()));
+        checks.clear();
+        assert!(evidence.recheck_sources(&mut execution, &checks, &BTreeMap::new()));
+        evidence.set_sources(ReplySources::default(), false);
+        checks.insert("queue.json".into(), Ok(Some("new".into())));
+        evidence.recheck_sources(&mut execution, &checks, &BTreeMap::new());
+        assert!(evidence.is_pending());
+        let mut fresh = ReplySources::default();
+        fresh.add_file(FileBodyWindow {
+            path: "queue.json".into(),
+            revision: Some("new".into()),
+            covers_file: true,
+            complete: true,
+            ..Default::default()
+        });
+        evidence.set_sources(fresh, false);
+        evidence.recheck_sources(&mut execution, &checks, &BTreeMap::new());
+        assert!(!evidence.is_pending());
     }
 
     #[test]

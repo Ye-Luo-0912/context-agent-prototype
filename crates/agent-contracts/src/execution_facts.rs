@@ -284,6 +284,10 @@ impl SearchObservation {
 /// producer output). A separate top-level wire field remains deferred.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ToolExecutionFacts {
+    /// Version dependencies of the returned note records. These never grant
+    /// body coverage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    note_dependencies: Option<Box<[crate::NoteReplyDependency]>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     rendered_file_bodies: Option<Box<crate::file_body::RenderedFileBodies>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -395,6 +399,15 @@ impl ExecutionFactsEnvelope {
 }
 
 impl ToolExecutionFacts {
+    pub fn with_note_dependencies(mut self, records: Vec<crate::NoteReplyDependency>) -> Self {
+        self.note_dependencies = (!records.is_empty()).then(|| records.into_boxed_slice());
+        self
+    }
+
+    pub fn note_dependencies(&self) -> &[crate::NoteReplyDependency] {
+        self.note_dependencies.as_deref().unwrap_or_default()
+    }
+
     /// Native candidate text is not observed file data until Core confirms a
     /// durable, acknowledged commit. Never call the confirmer on a proposal.
     pub fn with_prepared_file_bodies(mut self, bodies: Vec<crate::RenderedFileBody>) -> Self {

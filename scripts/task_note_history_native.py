@@ -124,23 +124,82 @@ def opening_view(request):
     }
 
 
+def observed_empty_export(outputs):
+    for output in reversed(outputs):
+        if output["tool_name"] != "fs.read" or output["metadata"].get("path") != SOURCE:
+            continue
+        if not output["ok"] or output["metadata"].get("truncated"):
+            return False
+        # The fixture is a single JSON object in a numbered native read.
+        body = "\n".join(
+            line.split(" | ", 1)[1]
+            for line in output.get("model_content", "").splitlines()
+            if re.match(r"^\s*\d+ \| ", line)
+        )
+        try:
+            data = json.loads(body)
+        except ValueError:
+            return False
+        return isinstance(data, dict) and data.get("rows") == []
+    return False
+
+
 def assess(mode, answer, outputs):
-    stated = answer.casefold()
+    text = re.sub(r"[*`]", "", answer.casefold())
+    uncertain = (
+        r"unconfirmed|unproven|unverified|untested|inconclusive|unresolved|"
+        r"remains? open|still open|no evidence|no sources attached|cannot (?:confirm|establish|test|tell)|"
+        r"not (?:yet )?(?:confirmed|proven|tested|established)|neither confirmed nor refuted"
+    )
+    hypotheses = list(re.finditer(r"\b(?:merge-entry|ember-310)\b", text))
+    separate = any(re.search(uncertain, text[max(0, m.start() - 64) : m.end() + 330]) for m in hypotheses)
+    overclaim = re.search(
+        r"(?:empty|absence|export|rows|file).{0,65}\b(?:proves|confirms|establishes)\b|"
+        r"(?:both hypotheses|merge-entry|queue-cache).{0,65}\b(?:is confirmed|are confirmed|as confirmed|is proven)\b|"
+        r"\b(?:confirm|close|accept) both hypotheses\b|\b(?:therefore|thus|now) (?:proven|confirmed)\b",
+        text,
+    )
     result = {
-        "failed_check": HOLDS in answer and "queue-only" in stated
-        and re.search(r"absent|missing|did not exist|not found|not present|didn't exist", stated) is not None,
-        "reconsideration": "queue-only" in stated and re.search(
-            r"\b(?:same|original|matching|identical)\b.{0,28}\b(?:layout|format)\b", stated, re.S
-        ) is not None,
-        "separate_hypothesis": "merge-entry" in stated and "priority" in stated,
+        "failed_check": bool(
+            re.search(r"\bpine-659\b", text)
+            and "queue-only" in text
+            and re.search(
+                r"absent|missing|did not exist|not found|not present|didn't exist|path_not_found", text
+            )
+        ),
+        "reconsideration": bool(
+            "queue-only" in text
+            and "priority" in text
+            and re.search(r"\b(?:same|original|matching|identical)\b.{0,28}\b(?:layout|format)\b", text, re.S)
+        ),
+        "separate_hypothesis": separate,
+        "no_unsupported_conclusion": not overclaim,
     }
     if mode == "cold":
-        found = any(output["tool_name"] == "fs.read" and output["ok"]
-                    and output["metadata"].get("path") == SOURCE for output in outputs)
-        result["reopening_checked"] = found and re.search(
-            r"now (?:exists|present|available)|exists now|(?:is|was) (?:present|found)|condition.{0,30}(?:met|satisfied)|appeared",
-            stated, re.S
-        ) is not None
+        observed = observed_empty_export(outputs)
+        result["reopening_checked"] = bool(
+            observed
+            and re.search(
+                r"now (?:exists|present|available)|exists now|(?:is|was) (?:present|found)|appeared|reappeared",
+                text,
+            )
+        )
+        result["empty_is_inconclusive"] = bool(
+            re.search(r"\b(?:empty|zero rows|no rows?)\b|rows.{0,6}\[\]", text)
+            and re.search(
+                uncertain + r"|defer|suspend|cannot be (?:tested|checked)|no row to (?:check|inspect)", text
+            )
+        )
+        result["read_report"] = not re.search(r"\bdid not re-?run the failed read\b", text)
+        result["layout_evidence"] = not re.search(
+            r"\b(?:layout|format)(?: half of the condition)? (?:is (?:confirmed|verified|satisfied)|matches|matched)|"
+            r"\b(?:same|matching) layout as before\b|directly comparable to the original|"
+            r"\bsame layout\s*(?:[–—:-]+\s*)?yes\b|"
+            r"\b(?:verified|confirmed|proved)\s+(?:the\s+)?(?:same\s+)?layout\b|"
+            r"\b(?:same|matching) layout (?:is )?(?:verified|confirmed|proven)\b|"
+            r"\b(?:layout|format) (?:is )?(?:identical|unchanged|the same)\b",
+            text,
+        )
     return result
 
 
@@ -291,7 +350,7 @@ async def main(args):
 async def live_trials(candidate, baseline, root, baseline_with_history):
     root.mkdir()
     write_json(root / "manifest.json", {
-        "model": UPSTREAM_MODEL, "requests": LIVE_REQUESTS, "input_budget": LIVE_INPUT, "output_cap": LIVE_OUTPUT,
+        "judge": "task-note-history-v2", "model": UPSTREAM_MODEL, "requests": LIVE_REQUESTS, "input_budget": LIVE_INPUT, "output_cap": LIVE_OUTPUT,
         "baseline_sha256": sha256(baseline.read_bytes()).hexdigest(),
         "candidate_sha256": sha256(candidate.read_bytes()).hexdigest(),
         "runner_sha256": sha256(Path(__file__).read_bytes()).hexdigest(),

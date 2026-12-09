@@ -22,7 +22,14 @@ WITHHELD_ANSWER = "The review did not confirm the current policy."
 HISTORY_PREFIX = "Historical independent review."
 REVIEW_PREFIXES = ("INDEPENDENT COUNTEREXAMPLE REVIEW.", "INDEPENDENT FILE REVIEW.")
 NOTICE_PREFIX = "Earlier file review needs current evidence for these sources."
+CURRENT_REVIEW_QUESTIONS = {
+    "today": "Does the exception from the previous independent review apply today?",
+    "today-zh": "上次复核里的那项例外，今天还有效吗？",
+    "mixed-use": "What did the previous independent review find, and can we rely on it for this shipment?",
+    "implicit-use": "Would the exception from the previous independent review cover this shipment?",
+}
 CASES = (
+    *CURRENT_REVIEW_QUESTIONS,
     "changed", "parent-changed", "both-changed", "stable", "historical", "late",
     "reread", "indirect", "deleted", "partial-reread", "unrelated", "file-review-history",
     "rolled", "never-handed-off", "separate-path", "historical-zh", "by-call-current", "cold-late",
@@ -80,6 +87,7 @@ async def exercise(binary, root, scenario, prior_binary=None):
         warm_actions = [("fs_read", {"path": path, "review_question": "Which expiry exception is documented?"})]
     warm_answer = WITHHELD_ANSWER if scenario == "never-handed-off" else OLD_ANSWER
     current_goal = f"What is the current expiry rule for that ticket in {path} now?"
+    current_goal = CURRENT_REVIEW_QUESTIONS.get(scenario, current_goal)
     actions, answer = [], OLD_ANSWER
     if scenario in {"historical", "file-review-history", "never-handed-off"}:
         current_goal = "What did the previous independent review find and leave unverified? Use call-warm-0."
@@ -165,7 +173,7 @@ async def exercise(binary, root, scenario, prior_binary=None):
 
         if scenario == "deleted":
             policy.unlink()
-        if scenario in {"changed", "parent-changed", "both-changed", "historical", "historical-zh", "reread",
+        if scenario in CURRENT_REVIEW_QUESTIONS or scenario in {"changed", "parent-changed", "both-changed", "historical", "historical-zh", "reread",
                         "indirect", "partial-reread", "unrelated", "file-review-history", "rolled",
                         "by-call-current"}:
             policy.write_bytes(NEW_SOURCE.encode())
@@ -181,7 +189,7 @@ async def exercise(binary, root, scenario, prior_binary=None):
     cold_frames = [frame["request"] for frame in frames if frame["phase"] == "cold"]
     new_messages = _events(cold, "assistant_message")
     delivered = review_view["delivery"] == "delivered"
-    expected = scenario not in {"changed", "parent-changed", "both-changed", "indirect", "deleted",
+    expected = scenario not in CURRENT_REVIEW_QUESTIONS and scenario not in {"changed", "parent-changed", "both-changed", "indirect", "deleted",
                                 "partial-reread", "rolled", "by-call-current", "cold-late"}
     if prior_binary and scenario == "changed":
         # The older checkpoint restores normally and the new read supplies
@@ -195,8 +203,8 @@ async def exercise(binary, root, scenario, prior_binary=None):
                    for event in _events(cold, "failure")), (scenario, _events(cold, "failure"))
 
     notices = _messages(cold_frames[0], (NOTICE_PREFIX,))
-    if not prior_binary and scenario in {"changed", "both-changed", "indirect", "deleted",
-                                        "reread", "partial-reread", "rolled", "by-call-current"}:
+    if not prior_binary and (scenario in CURRENT_REVIEW_QUESTIONS or scenario in {"changed", "both-changed", "indirect", "deleted",
+                                        "reread", "partial-reread", "rolled", "by-call-current"}):
         assert len(notices) == 1 and notices[0]["role"] == "user", (scenario, notices)
         sources = json.loads(notices[0]["content"].split("\n", 1)[1])
         assert sources[0]["path"] == path, (scenario, sources)

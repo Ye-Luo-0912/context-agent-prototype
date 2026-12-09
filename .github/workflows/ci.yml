@@ -134,6 +134,9 @@ jobs:
       - name: Earlier task judgments after rolling history and restart
         run: python -B scripts/task_note_history_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/task-note-history"
 
+      - name: Recheck note and project sources before delivery
+        run: python -B scripts/decision_sources_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/decision-sources"
+
       - name: Current file and search evidence after late edits
         run: python -B scripts/reply_evidence_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/reply-evidence"
 
