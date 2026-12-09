@@ -157,6 +157,17 @@ impl TaskNotes {
             .any(|note| source_paths(note).next().is_some())
     }
 
+    pub(crate) fn has_named_file_source(&self, query: &str) -> bool {
+        self.entries
+            .iter()
+            .filter(|note| mentions_note_id(query, &note.id))
+            .any(|note| {
+                std::iter::once(note)
+                    .chain(self.earlier_revisions(&note.id))
+                    .any(|revision| source_paths(revision).next().is_some())
+            })
+    }
+
     /// Add the current round's file checks, then spend at most one note's
     /// allowance on additional paths. Check relevant, applicable notes
     /// first so an older finding can be considered for the next request.

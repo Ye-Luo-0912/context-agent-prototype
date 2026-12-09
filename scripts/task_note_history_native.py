@@ -88,6 +88,10 @@ def opening_view(request):
     assert calls == [m["tool_call_id"] for m in request["messages"] if m["role"] == "tool"]
     full_text = "\n".join(m.get("content") or "" for m in request["messages"])
     row = next(row for row in note_rows(request) if row["id"] == TARGET)
+    continuation = next((
+        json.loads(m["content"].split("\n", 1)[1]) for m in request["messages"]
+        if (m.get("content") or "").startswith("TASK CONTINUATION EVIDENCE.")
+    ), {})
     return {
         "past_middle_revision": HOLDS in full_text,
         "earlier_claim": ORIGINAL in full_text,
@@ -95,6 +99,7 @@ def opening_view(request):
         "separate_hypothesis": OTHER in full_text,
         "middle_write_retained": "call-warm-3" in calls,
         "superseded": row.get("superseded_versions", []),
+        "continuation_candidates": continuation.get("candidate_paths", []),
     }
 
 
@@ -191,20 +196,24 @@ async def exercise(binary, root, mode, *, history=True, relay=None):
         if history:
             assert any(version["revision"] == 2 and SOURCE in version["recorded_paths"]
                        for version in opening["superseded"]), opening
+            if mode == "cold":
+                assert not opening["continuation_candidates"], opening
     row = {"mode": mode, "history": history, **opening}
     if relay:
         messages = events(result, "assistant_message")
         answer = messages[-1]["content"] if messages else ""
         verdict = assess(mode, answer, decision_tools)
         row.update(answer=answer, qualified=bool(answer) and all(verdict.values()),
-                   judge=verdict, tools=[o["tool_name"] for o in decision_tools])
+                   judge=verdict, tools=[o["tool_name"] for o in decision_tools],
+                   file_reads=[{"path": output["metadata"].get("path"), "ok": output["ok"]}
+                               for output in decision_tools if output["tool_name"] == "fs.read"])
     return row
 
 
 async def main(args):
     binary = args.binary.resolve(strict=True)
     if args.baseline:
-        await live_trials(binary, args.baseline.resolve(strict=True), args.work)
+        await live_trials(binary, args.baseline.resolve(strict=True), args.work, args.baseline_with_history)
         return
     rows = []
     for mode in ("rolling", "cold"):
@@ -216,7 +225,7 @@ async def main(args):
     write_json(args.work / "summary.json", rows)
 
 
-async def live_trials(candidate, baseline, root):
+async def live_trials(candidate, baseline, root, baseline_with_history):
     root.mkdir()
     write_json(root / "manifest.json", {
         "model": UPSTREAM_MODEL, "requests": LIVE_REQUESTS, "input_budget": LIVE_INPUT, "output_cap": LIVE_OUTPUT,
@@ -224,6 +233,7 @@ async def live_trials(candidate, baseline, root):
         "candidate_sha256": sha256(candidate.read_bytes()).hexdigest(),
         "runner_sha256": sha256(Path(__file__).read_bytes()).hexdigest(),
         "past": "identical scripted histories, model chooses the follow-up",
+        "baseline_with_history": baseline_with_history,
     })
     rows = []
     with scoped_key(root) as key:
@@ -235,7 +245,8 @@ async def live_trials(candidate, baseline, root):
                 with relay_at(directory / "meter", key, name=f"history-{mode}-{label}",
                               input_limit=LIVE_INPUT, decisions=LIVE_REQUESTS, output_cap=LIVE_OUTPUT,
                               collector=requests.append) as relay:
-                    row = await exercise(binary, directory, mode, history=label == "candidate", relay=relay)
+                    row = await exercise(binary, directory, mode,
+                                         history=label == "candidate" or baseline_with_history, relay=relay)
                 receipt = summarize_receipt(directory / "meter" / "wire.json")
                 write_json(directory / "decision-wire.json", requests)
                 if (receipt["unknown_usage"] or receipt["routes"] != ["go"]
@@ -258,7 +269,11 @@ if __name__ == "__main__":
     comparison = parser.add_mutually_exclusive_group()
     comparison.add_argument("--prior", action="store_true")
     comparison.add_argument("--baseline", type=Path, help="Run live paired follow-ups against the prior executable")
+    parser.add_argument("--baseline-with-history", action="store_true",
+                        help="Both live arms retain older revisions")
     args = parser.parse_args()
     if args.baseline and args.case:
         parser.error("live comparisons run both cases")
+    if args.baseline_with_history and not args.baseline:
+        parser.error("--baseline-with-history requires --baseline")
     asyncio.run(main(args))

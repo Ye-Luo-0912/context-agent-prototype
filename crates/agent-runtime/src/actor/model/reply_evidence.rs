@@ -871,6 +871,15 @@ fn observed_run_recipe<'a>(
     requested_report_recipe(&format!("{action} and report the results"), probes)
 }
 
+fn mentions_file_kind(prose: &str) -> bool {
+    prose
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|word| matches!(word, "file" | "source" | "module" | "script" | "config"))
+        || ["文件", "源码", "脚本", "配置", "模块"]
+            .iter()
+            .any(|word| prose.contains(word))
+}
+
 /// Recognize a file-valued current clause even when its reference is a
 /// paraphrase. A known path in the same clause already names the dependency.
 fn asks_for_unnamed_current_source(directive: &str, paths: &BTreeSet<&str>) -> bool {
@@ -884,12 +893,7 @@ fn asks_for_unnamed_current_source(directive: &str, paths: &BTreeSet<&str>) -> b
         .split(['\n', ';', '；', '。', '!', '！', '?', '？'])
         .any(|clause| {
             has_current_qualifier(clause)
-                && (clause
-                    .split(|c: char| !c.is_ascii_alphanumeric())
-                    .any(|word| matches!(word, "file" | "source" | "module" | "script" | "config"))
-                    || ["文件", "源码", "脚本", "配置", "模块"]
-                        .iter()
-                        .any(|word| clause.contains(word)))
+                && mentions_file_kind(clause)
                 && !paths.iter().any(|path| {
                     agent_contracts::path_exactly_in_directive(clause, &path.to_ascii_lowercase())
                 })
@@ -980,6 +984,14 @@ pub(in crate::actor) fn continuation_file_paths(
                 .count()
         };
         let best = paths.iter().map(|path| score(path)).max().unwrap_or(0);
+        // The named note has recorded file evidence. Unrelated carried reads
+        // add no lead unless the request also asks about a file.
+        if best == 0
+            && !mentions_file_kind(&directive)
+            && execution.task_notes.has_named_file_source(&directive)
+        {
+            return result;
+        }
         let mut matches = paths.into_iter().filter(|path| score(path) == best);
         match (matches.next(), matches.next()) {
             (Some(path), None) => result.paths.push(path.to_owned()),
@@ -1799,6 +1811,84 @@ mod tests {
         let choice = continuation_file_paths(&state, "继续。查一下 b/settings.txt。");
         assert_eq!(choice.paths, ["b/settings.txt"]);
         assert!(choice.alternatives.is_empty());
+    }
+
+    #[test]
+    fn named_note_with_historical_file_evidence_does_not_guess_other_files() {
+        use super::*;
+        use agent_contracts::{TaskNote, TaskNoteEvidence, TaskNoteKind};
+
+        let mut state = crate::execution::ExecutionState {
+            carried_reads: ["archive/18.txt", "reports/intake.txt"]
+                .into_iter()
+                .map(|path| crate::execution::body_cache::CarriedReadBody {
+                    window: FileBodyWindow {
+                        path: path.into(),
+                        ..Default::default()
+                    },
+                    artifact_ref: String::new(),
+                })
+                .collect(),
+            ..Default::default()
+        };
+        let mut note = TaskNote {
+            task_id: TaskId::new(),
+            id: "priority-route".into(),
+            revision: 1,
+            kind: TaskNoteKind::Failure,
+            text: "The queue export was missing.".into(),
+            directive_revision: 1,
+            evidence: vec![TaskNoteEvidence {
+                run_id: agent_contracts::RunId::new(),
+                turn_id: agent_contracts::TurnId::new(),
+                call_id: "export-read".into(),
+                tool: "fs.read".into(),
+                ok: false,
+                failure: Some(agent_contracts::ToolFailureClass::PathNotFound),
+                summary: "Missing export".into(),
+                output_digest: ContentDigest::sha256_bytes(b"Missing export"),
+                artifact_ref: None,
+                resources: Vec::new(),
+                absent_path: Some("reports/queue-only.json".into()),
+                observed_body: None,
+                verification: None,
+            }],
+            basis: None,
+        };
+        state.task_notes.install(note.clone());
+        note.revision = 2;
+        note.kind = TaskNoteKind::Hypothesis;
+        note.text = "The intake may drop the priority.".into();
+        note.evidence.clear();
+        state.task_notes.install(note);
+
+        let focused = "Resume PRIORITY-ROUTE. What would make us reconsider?";
+        let choice = continuation_file_paths(&state, focused);
+        assert!(choice.paths.is_empty() && choice.alternatives.is_empty());
+
+        let named = continuation_file_paths(&state, "继续 priority-route，也看看 archive/18.txt。");
+        assert_eq!(named.paths, ["archive/18.txt"]);
+        let implied = continuation_file_paths(&state, "Resume priority-route. Check intake too.");
+        assert_eq!(implied.paths, ["reports/intake.txt"]);
+        for directive in [
+            "Resume priority-route. Also tell me what you read in the earlier file.",
+            "继续 priority-route，也说一下上次那份文件。",
+            "Resume the investigation.",
+            "Resume priority-route-other.",
+        ] {
+            let choice = continuation_file_paths(&state, directive);
+            assert!(choice.paths.is_empty(), "{directive}");
+            assert_eq!(
+                choice.alternatives,
+                ["archive/18.txt", "reports/intake.txt"]
+            );
+        }
+        state.carried_reads.pop();
+        assert!(continuation_file_paths(&state, focused).paths.is_empty());
+        assert_eq!(
+            continuation_file_paths(&state, "Resume the investigation.").paths,
+            ["archive/18.txt"]
+        );
     }
 
     #[test]
