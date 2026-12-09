@@ -2480,33 +2480,7 @@ impl RuntimeActor {
         // Reserve the parent's packed evidence before optional review and
         // discovery. A trusted wire quote also covers escaping and overhead.
         let extra_note_limit = max_input_budget.min(run_input_pack_target.unwrap_or(usize::MAX));
-        let compact_review_parent = self.uses_compact_review_parent();
-        if compact_review_parent {
-            for view in final_inputs.views_mut() {
-                if super::evidence_review::compact_review_parent_schema(&mut view.input) {
-                    view.total = assembled_input_total(&view.input);
-                }
-            }
-        }
         let mut wire = Box::pin(self.closeout_wire_room(&final_inputs.actual.input)).await;
-        // Quote the already packed parent and its minimum advisory before
-        // spending a decision on the child. Materialization stays a preview
-        // until an actual parent request consumes it.
-        if materialized.required_misses.is_empty()
-            && let Some(review) = Box::pin(self.prepare_evidence_review(
-                &final_inputs.actual.input,
-                extra_note_limit,
-                reserve_current_receipt
-                    && self.report_only_directive().is_some()
-                    && !self.unresolved_procedural_verification(),
-            ))
-            .await
-        {
-            if !self.yield_to_steering(0, op_tx).await {
-                self.dispatch_evidence_review(review, op_tx).await;
-            }
-            return;
-        }
         let has_review = evidence_review.is_some();
         let review_source_current = evidence_review
             .as_ref()
@@ -2605,6 +2579,19 @@ impl RuntimeActor {
                     .await;
                 return;
             }
+        }
+        // Quote the wire-repacked parent and its minimum advisory only after
+        // bounded wire repacking succeeds, so oversized pre-repack frames never
+        // poison `skipped_call` or bypass cumulative budget admission.
+        if materialized.required_misses.is_empty()
+            && let Some(review) =
+                Box::pin(self.prepare_evidence_review(&final_inputs.actual.input, extra_note_limit))
+                    .await
+        {
+            if !self.yield_to_steering(0, op_tx).await {
+                self.dispatch_evidence_review(review, op_tx).await;
+            }
+            return;
         }
         // COST-3 (D04): the destructured totals ARE the final derivation —
         // no extra message re-serialization for the accounting read, and no
@@ -2790,11 +2777,6 @@ impl RuntimeActor {
                     .current_state_frame
                     .extend_from_slice(&input.current_state_frame[late_state_start..]);
                 baseline_counterfactual.context_frame.extend(restored_notes);
-                if compact_review_parent {
-                    super::evidence_review::compact_review_parent_schema(
-                        &mut baseline_counterfactual,
-                    );
-                }
                 (&baseline_counterfactual, &input)
             } else {
                 let Some(treatment_input) = packing_input.as_ref() else {

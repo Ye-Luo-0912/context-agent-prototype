@@ -539,7 +539,7 @@ impl RuntimeActor {
             })
     }
 
-    fn autonomous_budget_binding(&self) -> AgentResult<BudgetBinding> {
+    pub(super) fn autonomous_budget_binding(&self) -> AgentResult<BudgetBinding> {
         let journal = self.state.autonomous_budget_journal.ok_or_else(|| {
             AgentError::RecoveryRequired("durable autonomous budget requires Core authority".into())
         })?;
@@ -724,7 +724,7 @@ impl RuntimeActor {
         })
     }
 
-    async fn dispatch_has_terminal_accounting(
+    pub(super) async fn dispatch_has_terminal_accounting(
         &self,
         record: &BudgetRecord,
         observed: &AutonomousRunBudget,
@@ -737,15 +737,45 @@ impl RuntimeActor {
         let Some(journal) = self.services.event_journal() else {
             return false;
         };
-        // A later row can mean the response already affected the task. Only
-        // the exact settlement edge can bridge a checkpoint/receipt gap.
-        match journal.read_tail(origin.run_id, 1).await {
-            Ok(Some((rows, _))) => rows.last().is_some_and(|row| {
-                row.run_id == origin.run_id && matches!(&row.event,
-                    RuntimeEvent::AutonomousDispatchAccounted { task_id, turn_id, operation_id: accounted, decision }
-                    if *task_id == record.task_id && *turn_id == origin.turn_id
-                        && *accounted == operation_id && *decision == origin.decision)
-            }),
+        // A later mutating row can mean the response already affected the task.
+        // Only non-mutating preparation/diagnostic rows may follow the exact
+        // settlement edge before the next dispatch or checkpoint.
+        const SETTLEMENT_TAIL_WINDOW: usize = 64;
+        match journal
+            .read_tail(origin.run_id, SETTLEMENT_TAIL_WINDOW)
+            .await
+        {
+            Ok(Some((rows, _))) => {
+                for row in rows.iter().rev() {
+                    if row.run_id != origin.run_id {
+                        return false;
+                    }
+                    match &row.event {
+                        RuntimeEvent::AutonomousDispatchAccounted {
+                            task_id,
+                            turn_id,
+                            operation_id: accounted,
+                            decision,
+                        } => {
+                            return *task_id == record.task_id
+                                && *turn_id == origin.turn_id
+                                && *accounted == operation_id
+                                && *decision == origin.decision;
+                        }
+                        RuntimeEvent::Warning { .. }
+                        | RuntimeEvent::ContextMaintained { .. }
+                        | RuntimeEvent::ContextPrepared { .. }
+                        | RuntimeEvent::ContextDegraded { .. }
+                        | RuntimeEvent::ContextGc { .. }
+                        | RuntimeEvent::ContextFrameShadow { .. }
+                        | RuntimeEvent::ToolSurfacePlanned { .. }
+                        | RuntimeEvent::ProtocolBodyCacheStats { .. }
+                        | RuntimeEvent::ModelDispatchRecordedV1 { .. } => {}
+                        _ => return false,
+                    }
+                }
+                false
+            }
             Ok(None) => false,
             Err(error) => {
                 tracing::warn!(%operation_id, %error, "cannot reconcile autonomous dispatch accounting");
@@ -768,16 +798,32 @@ impl RuntimeActor {
         let Some(receipt) = budget.durable_receipt.as_mut() else {
             return Ok(());
         };
+        let checkpoint_sequence = self
+            .state
+            .durable_sequence
+            .unwrap_or(self.state.snapshot_sequence);
+        // A settled read-only evidence review does not write an intermediate
+        // checkpoint. Preserve the checkpoint baseline `previous_dispatch` so
+        // the immediately following main dispatch on the same checkpoint can
+        // still reconcile cleanly after a crash.
+        let previous_dispatch = match (&receipt.origin, receipt.pending_usage) {
+            (Some(prev_origin), false)
+                if prev_origin.checkpoint_sequence == checkpoint_sequence
+                    && receipt
+                        .last_dispatch
+                        .is_some_and(|op| self.is_evidence_review_operation(op)) =>
+            {
+                prev_origin.previous_dispatch
+            }
+            _ => receipt.last_dispatch,
+        };
         receipt.earlier_usage_unknown |= receipt.pending_usage;
         receipt.origin = Some(DispatchOrigin {
             run_id: self.core.run_id(),
             turn_id,
             decision: budget.decisions_used,
-            checkpoint_sequence: self
-                .state
-                .durable_sequence
-                .unwrap_or(self.state.snapshot_sequence),
-            previous_dispatch: receipt.last_dispatch,
+            checkpoint_sequence,
+            previous_dispatch,
         });
         receipt.last_dispatch = Some(operation_id);
         receipt.pending_usage = true;

@@ -858,3 +858,83 @@ async fn verification_scopes_finish_independently_without_duplicate_blocked_scan
     assert_eq!(released, Some(build_digest));
     assert_eq!(blocked_calls.load(Ordering::SeqCst), 2);
 }
+
+#[tokio::test]
+async fn concurrent_sessions_wait_for_in_flight_scope_scan_and_get_fresh_digest() {
+    use agent_contracts::VerificationSourceScope::Project;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let directory = tempfile::tempdir().unwrap();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let active = Arc::new(AtomicUsize::new(0));
+    let peak_active = Arc::new(AtomicUsize::new(0));
+    let first_entered = Arc::new(tokio::sync::Notify::new());
+    let release_first = Arc::new((std::sync::Mutex::new(false), std::sync::Condvar::new()));
+
+    let d1 = ContentDigest::sha256_bytes(b"scan-v1");
+    let d2 = ContentDigest::sha256_bytes(b"scan-v2");
+    let read = {
+        let calls = calls.clone();
+        let active = active.clone();
+        let peak_active = peak_active.clone();
+        let first_entered = first_entered.clone();
+        let release_first = release_first.clone();
+        move |_: &std::path::Path, _scope| {
+            let now_active = active.fetch_add(1, Ordering::SeqCst) + 1;
+            peak_active.fetch_max(now_active, Ordering::SeqCst);
+            let seq = calls.fetch_add(1, Ordering::SeqCst);
+            if seq == 0 {
+                first_entered.notify_one();
+                let guard = release_first.0.lock().unwrap();
+                drop(release_first.1.wait_while(guard, |done| !*done).unwrap());
+            }
+            active.fetch_sub(1, Ordering::SeqCst);
+            Ok(if seq == 0 { d1 } else { d2 })
+        }
+    };
+
+    let path_a = directory.path().to_path_buf();
+    let path_b = directory.path().to_path_buf();
+    let read_a = read.clone();
+    let read_b = read.clone();
+    let scan_a = tokio::spawn(async move {
+        scan_recipe_sources_with(
+            Some(path_a.as_path()),
+            [Project].into(),
+            Instant::now() + Duration::from_secs(2),
+            read_a,
+        )
+        .await
+    });
+    first_entered.notified().await;
+
+    // Session B starts scanning the exact same workspace & scope while Session A
+    // is still in flight. It must wait within its deadline rather than failing
+    // immediately with None, and then run its own fresh scan without borrowing A's digest.
+    let scan_b = tokio::spawn(async move {
+        scan_recipe_sources_with(
+            Some(path_b.as_path()),
+            [Project].into(),
+            Instant::now() + Duration::from_secs(2),
+            read_b,
+        )
+        .await
+    });
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    assert_eq!(
+        calls.load(Ordering::SeqCst),
+        1,
+        "concurrent caller must serialize behind the active scan instead of spawning a duplicate worker"
+    );
+    {
+        *release_first.0.lock().unwrap() = true;
+        release_first.1.notify_all();
+    }
+
+    let res_a = scan_a.await.unwrap();
+    let res_b = scan_b.await.unwrap();
+    assert_eq!(res_a, vec![(Project, Some(d1))]);
+    assert_eq!(res_b, vec![(Project, Some(d2))]);
+    assert_eq!(peak_active.load(Ordering::SeqCst), 1);
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+}

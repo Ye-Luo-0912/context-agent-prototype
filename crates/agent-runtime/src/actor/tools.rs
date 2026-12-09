@@ -2375,22 +2375,46 @@ impl RuntimeActor {
                 usage,
                 ..
             } => {
-                if self.is_evidence_review_operation(completion.operation.operation_id)
-                    && let Some(usage) = usage.as_ref().filter(|usage| usage.covers_dispatch())
-                {
-                    if !self
-                        .settle_model_round_usage(
-                            completion.operation.operation_id,
-                            model_role,
-                            usage,
-                        )
-                        .await
-                    {
-                        return;
+                if self.is_evidence_review_operation(completion.operation.operation_id) {
+                    if let Some(usage) = usage.as_ref().filter(|usage| usage.covers_dispatch()) {
+                        if !self
+                            .settle_model_round_usage(
+                                completion.operation.operation_id,
+                                model_role,
+                                usage,
+                            )
+                            .await
+                        {
+                            return;
+                        }
+                    } else {
+                        let filtered_usage = usage
+                            .filter(|usage| {
+                                usage.has_any_reported() || usage.attempt_accounting.is_some()
+                            })
+                            .unwrap_or_default();
+                        let settled = filtered_usage.has_any_reported()
+                            || filtered_usage.attempt_accounting.is_some();
+                        if let Err(error) = self
+                            .record_model_usage(
+                                completion.operation.operation_id,
+                                model_role,
+                                &filtered_usage,
+                                settled,
+                            )
+                            .await
+                        {
+                            self.fail_round_preparation("model_usage_settled_event", error)
+                                .await;
+                            return;
+                        }
                     }
-                    let _ = self.core.emit_warning(
-                        "Independent evidence review could not produce a report. The parent still has the original verification receipt.".into()
-                    ).await;
+                    let _ = self
+                        .core
+                        .emit_warning(format!(
+                            "Independent evidence review could not produce a report ({message}). The parent still has the original verification receipt."
+                        ))
+                        .await;
                     if !self.yield_to_steering(0, op_tx).await {
                         self.advance_turn(op_tx).await;
                         self.drain_queued_user_input(op_tx).await;

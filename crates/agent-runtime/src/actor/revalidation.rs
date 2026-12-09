@@ -173,24 +173,22 @@ struct RevalidatedRound {
 type RecipeScanKey = (std::path::PathBuf, agent_contracts::VerificationSourceScope);
 
 static ACTIVE_RECIPE_SCANS: std::sync::LazyLock<
-    std::sync::Mutex<std::collections::HashSet<RecipeScanKey>>,
+    std::sync::Mutex<
+        std::collections::HashMap<RecipeScanKey, std::sync::Weak<tokio::sync::Semaphore>>,
+    >,
 > = std::sync::LazyLock::new(Default::default);
 
-struct ActiveRecipeScan(RecipeScanKey);
-
-impl ActiveRecipeScan {
-    fn try_start(key: RecipeScanKey) -> Option<Self> {
-        let mut active = ACTIVE_RECIPE_SCANS.lock().ok()?;
-        active.insert(key.clone()).then(|| Self(key))
+fn recipe_scan_gate(key: &RecipeScanKey) -> Option<Arc<tokio::sync::Semaphore>> {
+    let mut active = ACTIVE_RECIPE_SCANS.lock().ok()?;
+    if let Some(gate) = active.get(key).and_then(std::sync::Weak::upgrade) {
+        return Some(gate);
     }
-}
-
-impl Drop for ActiveRecipeScan {
-    fn drop(&mut self) {
-        if let Ok(mut active) = ACTIVE_RECIPE_SCANS.lock() {
-            active.remove(&self.0);
-        }
+    if active.len() >= 64 {
+        active.retain(|_, weak| weak.strong_count() > 0);
     }
+    let gate = Arc::new(tokio::sync::Semaphore::new(1));
+    active.insert(key.clone(), Arc::downgrade(&gate));
+    Some(gate)
 }
 
 struct RecipeScanJob(tokio::task::JoinHandle<AgentResult<ContentDigest>>);
@@ -241,15 +239,25 @@ async fn scan_recipe_sources_with(
             let Some(root) = source_root.filter(|_| Instant::now() < deadline) else {
                 return (scope, None);
             };
-            // A running filesystem scan may outlive the async deadline.
-            // Keep its permit with that worker. A later decision records the
-            // busy scope as unconfirmed rather than borrowing its digest.
-            let Some(flight) = ActiveRecipeScan::try_start((root.to_owned(), scope)) else {
+            // A running filesystem scan may outlive an earlier caller's async
+            // deadline. Wait up to this caller's deadline for the per-scope
+            // gate to clear, then run a fresh scan rather than immediately
+            // failing healthy concurrent sessions or borrowing a stale digest.
+            let key = (root.to_owned(), scope);
+            let Some(gate) = recipe_scan_gate(&key) else {
                 return (scope, None);
             };
+            let Ok(Ok(permit)) = tokio::time::timeout_at(deadline, gate.acquire_owned()).await
+            else {
+                return (scope, None);
+            };
+            if Instant::now() >= deadline {
+                return (scope, None);
+            }
+            let scan_root = key.0;
             let mut job = RecipeScanJob(tokio::task::spawn_blocking(move || {
-                let active = flight;
-                read(&active.0.0, scope)
+                let _permit = permit;
+                read(&scan_root, scope)
             }));
             let digest = tokio::time::timeout_at(deadline, &mut job.0)
                 .await
