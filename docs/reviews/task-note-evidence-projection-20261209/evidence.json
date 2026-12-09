@@ -1,0 +1,293 @@
+{
+  "candidate_commit": "9f5425e1f1e5524d5a9aa2ef8e96be6c521e5ba4",
+  "accepted_baseline_code": "b7fa0d5155ed732dbebc9d86f0d29f523ac02070",
+  "continuation_only_code": "7fd25e1f7c7a9f3ea6151b57858a5e359544b642",
+  "comparison": {
+    "supplier_requests": 0,
+    "stub": "same native loopback script and budgeting",
+    "wire_bytes": "compact UTF-8 JSON of the captured follow-up requests",
+    "relay_or_credentials_used": false
+  },
+  "windows": {
+    "rolling_baseline": {
+      "requests": 2,
+      "opening_wire_bytes": 39408,
+      "decision_wire_bytes": 73194,
+      "continuation_candidates": [],
+      "operational_reads": [
+        "archive/20.txt",
+        "archive/19.txt",
+        "archive/18.txt"
+      ],
+      "checked_files": [],
+      "included_continuation_files": [],
+      "file_reads": []
+    },
+    "rolling_candidate": {
+      "requests": 2,
+      "opening_wire_bytes": 39408,
+      "decision_wire_bytes": 73194,
+      "continuation_candidates": [],
+      "operational_reads": [
+        "archive/20.txt",
+        "archive/19.txt",
+        "archive/18.txt"
+      ],
+      "checked_files": [],
+      "included_continuation_files": [],
+      "file_reads": []
+    },
+    "cold_baseline": {
+      "requests": 7,
+      "opening_wire_bytes": 16557,
+      "decision_wire_bytes": 221999,
+      "continuation_candidates": [
+        "archive/16.txt",
+        "archive/17.txt",
+        "archive/18.txt",
+        "archive/19.txt"
+      ],
+      "operational_reads": [
+        "archive/18.txt"
+      ],
+      "checked_files": [],
+      "included_continuation_files": [],
+      "file_reads": [
+        {
+          "path": "archive/18.txt",
+          "ok": true
+        },
+        {
+          "path": "reports/queue-only.json",
+          "ok": true
+        }
+      ]
+    },
+    "cold_continuation_only": {
+      "requests": 7,
+      "opening_wire_bytes": 15954,
+      "decision_wire_bytes": 221396,
+      "continuation_candidates": [],
+      "operational_reads": [
+        "archive/18.txt"
+      ],
+      "checked_files": [],
+      "included_continuation_files": [],
+      "file_reads": [
+        {
+          "path": "archive/18.txt",
+          "ok": true
+        },
+        {
+          "path": "reports/queue-only.json",
+          "ok": true
+        }
+      ]
+    },
+    "cold_candidate": {
+      "requests": 6,
+      "opening_wire_bytes": 15882,
+      "decision_wire_bytes": 160904,
+      "continuation_candidates": [],
+      "operational_reads": [],
+      "checked_files": [],
+      "included_continuation_files": [],
+      "file_reads": [
+        {
+          "path": "reports/queue-only.json",
+          "ok": true
+        }
+      ]
+    },
+    "explicit_file_control": {
+      "requests": 6,
+      "opening_wire_bytes": 23212,
+      "decision_wire_bytes": 199604,
+      "continuation_candidates": [],
+      "operational_reads": [
+        "archive/18.txt"
+      ],
+      "checked_files": [],
+      "included_continuation_files": [
+        "archive/18.txt"
+      ],
+      "file_reads": [
+        {
+          "path": "reports/queue-only.json",
+          "ok": true
+        }
+      ]
+    },
+    "native_check": {
+      "second_note_revision_restored": true,
+      "failed_check": "PINE-659",
+      "reopened_source_validity": "source_changed",
+      "nonexistent_revision_rejected": true,
+      "candidate_looked_at_current_queue": true,
+      "explicit_archived_window": [
+        1,
+        84
+      ],
+      "explicit_archived_revision": "eb54e7eacc090db7ce891f420c78fdbc06d4ef6e31cf2ece32ed262b2e8b8806",
+      "explicit_archive_body_in_user_role": true,
+      "reply_evidence_late_edits": 24,
+      "reply_evidence_controls": 5,
+      "agent_runtime_tests_passed": 827,
+      "agent_runtime_tests_ignored": 2
+    },
+    "binary_sha256": "4b2898d49b9be56dfc56c9441f2e51dbcf3dc5a7f5e2b9ea07aa77cec493e356",
+    "cold_continuation_and_operations_only_draft": {
+      "binary_sha256": "a299dd442ce2767805a5f22c798c9b0ad03bf0db75e0fe83edba18c696f23b69",
+      "requests": 7,
+      "opening_wire_bytes": 15967,
+      "decision_wire_bytes": 221409,
+      "continuation_candidates": [],
+      "operational_reads": [],
+      "checked_files": [
+        "archive/22.txt",
+        "archive/23.txt"
+      ],
+      "included_continuation_files": [],
+      "file_reads": [
+        {
+          "path": "archive/22.txt",
+          "ok": true
+        },
+        {
+          "path": "reports/queue-only.json",
+          "ok": true
+        }
+      ]
+    }
+  },
+  "ubuntu": {
+    "rolling_baseline": {
+      "requests": 2,
+      "opening_wire_bytes": 39406,
+      "decision_wire_bytes": 73190,
+      "continuation_candidates": [],
+      "operational_reads": [
+        "archive/20.txt",
+        "archive/19.txt",
+        "archive/18.txt"
+      ],
+      "checked_files": [],
+      "included_continuation_files": [],
+      "file_reads": []
+    },
+    "rolling_candidate": {
+      "requests": 2,
+      "opening_wire_bytes": 39406,
+      "decision_wire_bytes": 73190,
+      "continuation_candidates": [],
+      "operational_reads": [
+        "archive/20.txt",
+        "archive/19.txt",
+        "archive/18.txt"
+      ],
+      "checked_files": [],
+      "included_continuation_files": [],
+      "file_reads": []
+    },
+    "cold_baseline": {
+      "requests": 7,
+      "opening_wire_bytes": 16559,
+      "decision_wire_bytes": 221993,
+      "continuation_candidates": [
+        "archive/16.txt",
+        "archive/17.txt",
+        "archive/18.txt",
+        "archive/19.txt"
+      ],
+      "operational_reads": [
+        "archive/18.txt"
+      ],
+      "checked_files": [],
+      "included_continuation_files": [],
+      "file_reads": [
+        {
+          "path": "archive/18.txt",
+          "ok": true
+        },
+        {
+          "path": "reports/queue-only.json",
+          "ok": true
+        }
+      ]
+    },
+    "cold_continuation_only": {
+      "requests": 7,
+      "opening_wire_bytes": 15956,
+      "decision_wire_bytes": 221390,
+      "continuation_candidates": [],
+      "operational_reads": [
+        "archive/18.txt"
+      ],
+      "checked_files": [],
+      "included_continuation_files": [],
+      "file_reads": [
+        {
+          "path": "archive/18.txt",
+          "ok": true
+        },
+        {
+          "path": "reports/queue-only.json",
+          "ok": true
+        }
+      ]
+    },
+    "cold_candidate": {
+      "requests": 6,
+      "opening_wire_bytes": 15884,
+      "decision_wire_bytes": 160896,
+      "continuation_candidates": [],
+      "operational_reads": [],
+      "checked_files": [],
+      "included_continuation_files": [],
+      "file_reads": [
+        {
+          "path": "reports/queue-only.json",
+          "ok": true
+        }
+      ]
+    },
+    "explicit_file_control": {
+      "requests": 6,
+      "opening_wire_bytes": 23214,
+      "decision_wire_bytes": 199596,
+      "continuation_candidates": [],
+      "operational_reads": [
+        "archive/18.txt"
+      ],
+      "checked_files": [],
+      "included_continuation_files": [
+        "archive/18.txt"
+      ],
+      "file_reads": [
+        {
+          "path": "reports/queue-only.json",
+          "ok": true
+        }
+      ]
+    },
+    "native_check": {
+      "second_note_revision_restored": true,
+      "failed_check": "PINE-659",
+      "reopened_source_validity": "source_changed",
+      "nonexistent_revision_rejected": true,
+      "candidate_looked_at_current_queue": true,
+      "explicit_archived_window": [
+        1,
+        84
+      ],
+      "explicit_archived_revision": "eb54e7eacc090db7ce891f420c78fdbc06d4ef6e31cf2ece32ed262b2e8b8806",
+      "explicit_archive_body_in_user_role": true,
+      "reply_evidence_late_edits": 24,
+      "reply_evidence_controls": 5,
+      "agent_runtime_tests_passed": 829,
+      "agent_runtime_tests_ignored": 2
+    },
+    "binary_sha256": "7c28a1aa37b5bcd7d10a7d4f6dc87ab7fa87d2177ed3040352b9d754be3f6eef",
+    "source_archive_sha256": "5535eae4bc4d9ee76569140bca1da6050533ea7e475eee01ef4bcde67bb7526f"
+  }
+}
