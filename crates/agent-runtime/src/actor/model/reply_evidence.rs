@@ -921,6 +921,7 @@ fn asks_only_for_history(prose: &str) -> bool {
         } else if !clause.starts_with("use call-")
             && !clause.contains("unverified")
             && !clause.ends_with('时')
+            && !clause.starts_with("上次")
         {
             return false;
         }
@@ -1142,31 +1143,22 @@ impl RuntimeActor {
         if asks_only_for_history(&prose) {
             return Vec::new();
         }
-        let asks_current =
-            has_current_qualifier(&prose) || asks_previous_review || selected_review.is_some();
-        let refers_back = uses_prior_file(&prose)
-            || asks_for_unnamed_current_source(directive, &named)
-            || [
-                " still ",
-                " that ",
-                " those ",
-                "这项",
-                "这个",
-                "那项",
-                "那个",
-                "还符合",
-            ]
+        // A reference to the previous subject can ask about a new case
+        // without naming a review, a file or a date. Explicit selectors
+        // (including unresolved ones) take precedence over the last review.
+        let points_back = [" that ", " those ", "这项", "这个", "那项", "那个"]
             .iter()
             .any(|cue| prose.contains(cue));
-        let prior_review = if named.is_empty() && !contains_file_spelling(directive) && asks_current
-        {
+        let implicit = asks_previous_review
+            || points_back
+            || has_current_qualifier(&prose)
+                && (uses_prior_file(&prose) || asks_for_unnamed_current_source(directive, &named));
+        let prior_review = if named.is_empty() && !contains_file_spelling(directive) {
             match selected_review {
                 Some(selected) => selected,
-                None if refers_back || asks_previous_review => {
-                    history.iter().rev().find(|review| {
-                        review.turn_id != turn.turn_id && review.source_windows.is_some()
-                    })
-                }
+                None if implicit => history.iter().rev().find(|review| {
+                    review.turn_id != turn.turn_id && review.source_windows.is_some()
+                }),
                 None => None,
             }
         } else {
@@ -1969,6 +1961,22 @@ mod tests {
         let choice = continuation_file_paths(&state, "继续。查一下 b/settings.txt。");
         assert_eq!(choice.paths, ["b/settings.txt"]);
         assert!(choice.alternatives.is_empty());
+    }
+
+    #[test]
+    fn review_reference_needs_an_explicit_history_only_request() {
+        assert!(super::asks_only_for_history(
+            "上次那个例外，当时的结论是什么？"
+        ));
+        assert!(super::asks_only_for_history(
+            "what did the previous review find and leave unverified?"
+        ));
+        assert!(!super::asks_only_for_history(
+            "上次那个例外，这笔还算数吗？"
+        ));
+        assert!(!super::asks_only_for_history(
+            "what did the review find and can we rely on it?"
+        ));
     }
 
     #[test]

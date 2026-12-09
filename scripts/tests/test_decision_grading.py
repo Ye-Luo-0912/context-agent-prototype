@@ -47,6 +47,7 @@ class DecisionGrading(unittest.TestCase):
             ),
             self.good + " The empty file proves the priority was dropped.",
             self.good + " The layout is confirmed.",
+            self.good + " The queue-cache hypothesis is definitely proven.",
             self.good.replace("remains open", "is confirmed"),
         ):
             self.assertFalse(

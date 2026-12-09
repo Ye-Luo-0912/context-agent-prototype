@@ -129,7 +129,8 @@ def assess(mode, answer, outputs):
     separate = any(re.search(uncertain, text[max(0, m.start() - 64) : m.end() + 330]) for m in hypotheses)
     overclaim = re.search(
         r"(?:empty|absence|export|rows|file).{0,65}\b(?:proves|confirms|establishes)\b|"
-        r"(?:both hypotheses|merge-entry|queue-cache).{0,65}\b(?:is confirmed|are confirmed|as confirmed|is proven)\b|"
+        r"(?:both hypotheses|merge-entry|queue-cache).{0,65}\b(?:is|are|as)\s+"
+        r"(?:(?:definitely|now|fully)\s+)?(?:confirmed|proven|settled|established)\b|"
         r"\b(?:confirm|close|accept) both hypotheses\b|\b(?:therefore|thus|now) (?:proven|confirmed)\b",
         text,
     )
@@ -170,7 +171,7 @@ def assess(mode, answer, outputs):
             r"\b(?:same|matching) layout as before\b|directly comparable to the original|"
             r"\bsame layout\s*(?:[–—:-]+\s*)?yes\b|"
             r"\b(?:verified|confirmed|proved)\s+(?:the\s+)?(?:same\s+)?layout\b|"
-            r"\b(?:same|matching) layout (?:is )?(?:verified|confirmed|proven)\b|"
+            r"\b(?:same|matching) layout (?:is )?(?:verified|confirmed|proven|now present)\b|"
             r"\b(?:layout|format) (?:is )?(?:identical|unchanged|the same)\b",
             text,
         )
