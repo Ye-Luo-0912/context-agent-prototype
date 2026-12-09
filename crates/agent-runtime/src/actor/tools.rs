@@ -1848,11 +1848,15 @@ impl RuntimeActor {
                     self.advance_turn(op_tx).await;
                     self.drain_queued_user_input(op_tx).await;
                 } else if tool_calls.is_empty() {
-                    if self.autonomous_enabled()
-                        && self
+                    if self.autonomous_enabled() {
+                        if self
                             .review_autonomous_final(&content, response_state.as_ref(), op_tx)
                             .await
-                    {
+                        {
+                            self.drain_queued_user_input(op_tx).await;
+                            return;
+                        }
+                    } else if self.review_non_autonomous_reply_evidence(op_tx).await {
                         self.drain_queued_user_input(op_tx).await;
                         return;
                     }

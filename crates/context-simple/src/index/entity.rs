@@ -182,7 +182,7 @@ fn is_file_body(source: Option<&str>, file_path: Option<&str>, content: &str) ->
     }
 }
 
-fn observation_file_path_parts<'a>(
+pub(crate) fn observation_file_path_parts<'a>(
     file_path: Option<&'a str>,
     content: &'a str,
 ) -> Option<&'a str> {

@@ -2032,6 +2032,44 @@ impl RuntimeActor {
         true
     }
 
+    pub(super) async fn review_non_autonomous_reply_evidence(
+        &mut self,
+        op_tx: &mpsc::Sender<OperationCompletion>,
+    ) -> bool {
+        if self.autonomous_enabled() {
+            return false;
+        }
+        let has_checks = self
+            .state
+            .turn
+            .as_ref()
+            .is_some_and(|turn| turn.reply_evidence.has_reply_checks());
+        if !has_checks {
+            return false;
+        }
+        let files_changed = self.recheck_reply_files().await;
+        let Some(message) = self.unconfirmed_reply_message() else {
+            return false;
+        };
+        let within_rounds = self
+            .state
+            .turn
+            .as_ref()
+            .is_some_and(|turn| turn.model_round < self.decision_round_limit());
+        let indirect_replan = within_rounds
+            && self
+                .state
+                .turn
+                .as_mut()
+                .is_some_and(|turn| turn.reply_evidence.claim_indirect_replan());
+        if (files_changed || indirect_replan) && within_rounds {
+            self.advance_turn(op_tx).await;
+        } else {
+            self.stop_unconfirmed_reply(message).await;
+        }
+        true
+    }
+
     /// true means this final was consumed by a review/failure; false lets
     /// the caller use the existing ordinary-final commit path.
     pub(super) fn review_autonomous_final<'a>(
@@ -2064,9 +2102,14 @@ impl RuntimeActor {
             let suite_changed = self.recheck_suite_reply_basis();
             let files_changed = self.recheck_reply_files().await;
             if let Some(message) = self.unconfirmed_reply_message() {
-                if (suite_changed || files_changed)
-                    && self.autonomous_admission_stop_reason(false).is_none()
-                {
+                let admission_ok = self.autonomous_admission_stop_reason(false).is_none();
+                let indirect_replan = admission_ok
+                    && self
+                        .state
+                        .turn
+                        .as_mut()
+                        .is_some_and(|turn| turn.reply_evidence.claim_indirect_replan());
+                if (suite_changed || files_changed || indirect_replan) && admission_ok {
                     // Offer the model one normal decision with the missing
                     // evidence identified. A second plain final cannot clear
                     // an unresolved obligation or spend the rest of the

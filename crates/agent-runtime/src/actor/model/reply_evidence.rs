@@ -11,6 +11,9 @@ pub(in crate::actor) struct ReplyEvidence {
     pending_files: BTreeSet<String>,
     suite_recovery: Option<SuiteRecovery>,
     indirect: Option<IndirectFileReference>,
+    /// Directive revision for which one bounded replan round has already been
+    /// offered on an unconfirmed indirect file reference.
+    indirect_replan_offered: Option<u64>,
 }
 
 #[derive(Default)]
@@ -19,9 +22,17 @@ pub(super) struct ReplyFiles {
     indirect: Option<IndirectFileReference>,
 }
 
+impl ReplyFiles {
+    pub(super) fn indirect_unconfirmed(&self) -> bool {
+        self.indirect
+            .as_ref()
+            .is_some_and(|reference| !reference.body_visible)
+    }
+}
+
 struct IndirectFileReference {
     directive_revision: u64,
-    path: Option<String>,
+    paths: BTreeSet<String>,
     body_visible: bool,
 }
 
@@ -33,7 +44,39 @@ struct SuiteRecovery {
 impl ReplyEvidence {
     pub(super) fn set_files(&mut self, files: ReplyFiles) {
         self.files = files.versions;
+        match files.indirect.as_ref() {
+            None => self.indirect_replan_offered = None,
+            Some(reference) if reference.body_visible => {
+                self.indirect_replan_offered = None;
+            }
+            Some(reference)
+                if self
+                    .indirect_replan_offered
+                    .is_some_and(|offered| offered != reference.directive_revision) =>
+            {
+                self.indirect_replan_offered = None;
+            }
+            Some(_) => {}
+        }
         self.indirect = files.indirect;
+    }
+
+    pub(in crate::actor) fn claim_indirect_replan(&mut self) -> bool {
+        let Some(reference) = self.indirect.as_ref() else {
+            return false;
+        };
+        if reference.body_visible {
+            return false;
+        }
+        if self.indirect_replan_offered == Some(reference.directive_revision) {
+            return false;
+        }
+        self.indirect_replan_offered = Some(reference.directive_revision);
+        true
+    }
+
+    pub(in crate::actor) fn has_reply_checks(&self) -> bool {
+        !self.files.is_empty() || self.is_pending()
     }
 
     fn indirect_unconfirmed(&self) -> bool {
@@ -96,7 +139,7 @@ impl ReplyEvidence {
             || self.indirect_unconfirmed()
     }
 
-    pub(in crate::actor) fn recovery_note(&self) -> Option<ModelMessage> {
+    pub(super) fn recovery_note_for(&self, current: &ReplyFiles) -> Option<ModelMessage> {
         let mut note = String::new();
         if let Some(suite) = self.pending_suite() {
             note.push_str(&format!(
@@ -113,7 +156,7 @@ impl ReplyEvidence {
                 serde_json::json!(self.pending_files),
             ));
         }
-        if self.indirect_unconfirmed() {
+        if current.indirect_unconfirmed() {
             if !note.is_empty() {
                 note.push('\n');
             }
@@ -212,10 +255,10 @@ fn current_file_mentions<'a>(
             })
             .min()
             .unwrap_or(right.len());
-        if [&left[left_cut..], &right[..right_cut]]
-            .into_iter()
-            .any(has_current_qualifier)
-        {
+        let clause = [&left[left_cut..], &right[..right_cut]];
+        let has_current = clause.iter().any(|part| has_current_qualifier(part));
+        let has_historical = clause.iter().any(|part| has_historical_qualifier(part));
+        if has_current || !has_historical {
             current.insert(*path);
         }
     }
@@ -273,6 +316,48 @@ fn has_current_qualifier(clause: &str) -> bool {
         .any(|cue| clause.contains(cue))
 }
 
+fn has_historical_qualifier(clause: &str) -> bool {
+    clause
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|word| {
+            matches!(
+                word,
+                "recorded"
+                    | "historical"
+                    | "history"
+                    | "earlier"
+                    | "previous"
+                    | "previously"
+                    | "old"
+                    | "older"
+                    | "prior"
+                    | "archived"
+                    | "former"
+                    | "original"
+                    | "originally"
+                    | "past"
+                    | "stale"
+                    | "outdated"
+            )
+        })
+        || [
+            "历史",
+            "记录的",
+            "曾记录",
+            "中记录",
+            "旧",
+            "先前",
+            "以前",
+            "原先",
+            "原本",
+            "之前",
+            "过去",
+            "过时",
+        ]
+        .iter()
+        .any(|cue| clause.contains(cue))
+}
+
 /// Detect a request for a current value that points back to a file without
 /// spelling its path. Historical-only clauses never create a new dependency.
 fn asks_for_indirect_current_file(directive: &str) -> bool {
@@ -284,7 +369,15 @@ fn asks_for_indirect_current_file(directive: &str) -> bool {
         .replace("以及", "\n");
     prose
         .split(['\n', ';', '；', '。', '!', '！', '?', '？'])
-        .any(|clause| {
+        .any(|raw_clause| {
+            let filtered = raw_clause
+                .split([',', '，'])
+                .filter(|segment| {
+                    !(has_historical_qualifier(segment) && !has_current_qualifier(segment))
+                })
+                .collect::<Vec<_>>()
+                .join(" ");
+            let clause = filtered.as_str();
             if !has_current_qualifier(clause) {
                 return false;
             }
@@ -406,9 +499,11 @@ impl RuntimeActor {
                 .reply_evidence
                 .indirect
                 .as_ref()
-                .filter(|reference| reference.directive_revision == revision)
-                .and_then(|reference| reference.path.as_deref());
-            let mut reads = turn
+                .filter(|reference| {
+                    reference.directive_revision == revision && !reference.paths.is_empty()
+                })
+                .map(|reference| &reference.paths);
+            let read_paths = turn
                 .turn_frame
                 .steps
                 .iter()
@@ -425,30 +520,54 @@ impl RuntimeActor {
                 .flatten()
                 .map(|touch| touch.path.as_str())
                 .filter(|path| eligible(path))
-                .peekable();
-            // An actual native read in this turn resolves a previously
-            // unseen file. Historical materialization is a fallback only
-            // when there is exactly one other visible source.
-            let path = previous.or_else(|| {
-                if reads.peek().is_some() {
-                    only_path(reads)
-                } else {
-                    only_path(
-                        body_facts
-                            .clone()
-                            .map(|fact| fact.path.as_str())
-                            .filter(|path| eligible(path)),
-                    )
+                .collect::<BTreeSet<_>>();
+            // Actual native reads in this turn always outrank an earlier
+            // historical fallback and can cover multiple eligible files
+            // (e.g. a target file plus a helper/candidate). Historical
+            // materialization is a fallback only when no native read ran in
+            // this turn and there is either a previously bound set or a single
+            // unambiguous visible source.
+            let (paths, body_visible) = if !read_paths.is_empty() {
+                let mut matched = BTreeSet::new();
+                for path in &read_paths {
+                    if let Some(fact) = body_facts.clone().find(|fact| fact.path == *path) {
+                        versions.insert(fact.path.clone(), fact.digest.clone());
+                        matched.insert(fact.path.clone());
+                    }
                 }
-            });
-            let body = path.and_then(|path| body_facts.clone().find(|fact| fact.path == path));
-            if let Some(fact) = body {
-                versions.insert(fact.path.clone(), fact.digest.clone());
-            }
+                if matched.is_empty() {
+                    (read_paths.into_iter().map(str::to_owned).collect(), false)
+                } else {
+                    (matched, true)
+                }
+            } else if let Some(previous_paths) = previous {
+                let mut all_visible = true;
+                for path in previous_paths {
+                    if let Some(fact) = body_facts.clone().find(|fact| fact.path == *path) {
+                        versions.insert(fact.path.clone(), fact.digest.clone());
+                    } else {
+                        all_visible = false;
+                    }
+                }
+                (previous_paths.clone(), all_visible)
+            } else if let Some(path) = only_path(
+                body_facts
+                    .clone()
+                    .map(|fact| fact.path.as_str())
+                    .filter(|path| eligible(path)),
+            ) {
+                let body = body_facts.clone().find(|fact| fact.path == path);
+                if let Some(fact) = body {
+                    versions.insert(fact.path.clone(), fact.digest.clone());
+                }
+                ([path.to_owned()].into_iter().collect(), body.is_some())
+            } else {
+                (BTreeSet::new(), false)
+            };
             IndirectFileReference {
                 directive_revision: revision,
-                path: path.map(str::to_owned),
-                body_visible: body.is_some(),
+                paths,
+                body_visible,
             }
         });
         ReplyFiles { versions, indirect }
@@ -568,13 +687,31 @@ mod tests {
             )
             .is_empty()
         );
-        assert!(
+        assert_eq!(
             current_file_mentions(
                 "Inspect src/previous.rs and report the exact current evidence.",
+                paths
+            ),
+            ["src/previous.rs"].into_iter().collect()
+        );
+        assert!(
+            current_file_mentions(
+                "Explain the recorded incident in reports/previous.txt and report the current status.",
                 paths
             )
             .is_empty()
         );
+        for ordinary in [
+            "What handler is in src/previous.rs?",
+            "src/previous.rs 里的处理函数是什么？",
+            "Read src/previous.rs and summarize its exports.",
+        ] {
+            assert_eq!(
+                current_file_mentions(ordinary, paths),
+                ["src/previous.rs"].into_iter().collect(),
+                "{ordinary}"
+            );
+        }
     }
 
     #[test]
@@ -584,6 +721,18 @@ mod tests {
         ));
         assert!(asks_for_indirect_current_file(
             "报告刚才查过的路由源码里当前的处理函数，以及旧事件记录。"
+        ));
+        assert!(asks_for_indirect_current_file(
+            "In the file you inspected, what is the current handler?"
+        ));
+        assert!(asks_for_indirect_current_file(
+            "刚才查过的文件，当前处理函数是什么？"
+        ));
+        assert!(!asks_for_indirect_current_file(
+            "报告刚才查过的历史记录，当前系统状态如何？"
+        ));
+        assert!(!asks_for_indirect_current_file(
+            "Report the recorded value in the source you inspected, current status too."
         ));
         assert!(!asks_for_indirect_current_file(
             "Report the recorded value in the source you inspected."

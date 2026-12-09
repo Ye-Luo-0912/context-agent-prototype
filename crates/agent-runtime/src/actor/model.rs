@@ -3396,11 +3396,12 @@ impl RuntimeActor {
         } else if let Some(note) = self.model_output_preparation_note(progress) {
             input.current_state_frame.push(note);
         }
+        let reply_files = self.current_reply_files(history, &stats);
         if let Some(note) = self
             .state
             .turn
             .as_ref()
-            .and_then(|turn| turn.reply_evidence.recovery_note())
+            .and_then(|turn| turn.reply_evidence.recovery_note_for(&reply_files))
         {
             input.current_state_frame.push(note);
         }

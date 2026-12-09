@@ -368,24 +368,6 @@ pub(crate) fn materialize(
     );
 
     selected_indices.sort_by_key(|index| state.items[*index].created_tick);
-    state.selected_body_paths.clear();
-    state.selected_descriptor_paths.clear();
-    state.external_descriptor_paths.clear();
-    for &index in &selected_indices {
-        let item = &state.items[index];
-        let Some(path) = crate::index::entity::observation_file_path(item) else {
-            continue;
-        };
-        let path = normalize_resource_path(path);
-        if path.is_empty() {
-            continue;
-        }
-        if price_as_file_body_descriptor(item, &query.hints) {
-            state.selected_descriptor_paths.insert(path);
-        } else {
-            state.selected_body_paths.insert(path);
-        }
-    }
     let items: Vec<MaterializedItem> = selected_indices
         .iter()
         .map(|index| {
@@ -428,29 +410,11 @@ pub(crate) fn materialize(
     deferred_reads
         .sort_unstable_by_key(|index| std::cmp::Reverse(state.items[*index].created_tick));
     let external = external_view(state, &state.hot_entities, &checked_files, &deferred_reads);
-    for entry in external.iter() {
-        if let Some(path) = entry.file_path.as_deref() {
-            let path = normalize_resource_path(path);
-            if path.is_empty() {
-                continue;
-            }
-            if state.selected_body_paths.contains(&path)
-                || state.selected_descriptor_paths.contains(&path)
-            {
-                continue;
-            }
-            state.external_descriptor_paths.insert(path);
-        }
-    }
     let approx_tokens_total = selections
         .iter()
         .map(|selection| selection.approx_tokens)
         .sum::<usize>()
         + external.iter().map(external_ref_tokens).sum::<usize>();
-
-    for sel in &selections {
-        crate::reactivation::mark_selected(state, sel.item_id, sel.approx_tokens);
-    }
 
     MaterializedContext {
         materialization_id: 0,
