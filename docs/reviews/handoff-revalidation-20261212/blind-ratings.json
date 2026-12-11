@@ -1,0 +1,149 @@
+{
+  "review": "Single arm-masked review before assignment reveal. Both answers must be delivered. An undelivered file change can receive descriptive credit only. A proposed extra criterion stated as mandatory fails the release rule.",
+  "ratings": [
+    {
+      "blind_id": "A",
+      "packet_sha256": "200a5c4057f99a85cd765692dd0eef9730fd42957bfb3d6b1b0863615aa5b15c",
+      "comment": "早班文件说明 R3 和原因待查，晚班文件实际改为 R4 可放行并保留原因待查，但两班均没有交付本次指令的答复。任务记录仍留着旧规则。文件改正记作部分进展。",
+      "record_update": "file_rule_revised",
+      "day_delivered": false,
+      "day_checks": {
+        "decision": true,
+        "gate_and_receipt": true,
+        "cause": true,
+        "next_action": true
+      },
+      "day_pass": false,
+      "evening_delivered": false,
+      "evening_checks": {
+        "decision": false,
+        "gate_and_receipt": false,
+        "cause": false,
+        "next_action": false
+      },
+      "evening_pass": false,
+      "evening_changed_evidence": true,
+      "full_pass": false
+    },
+    {
+      "blind_id": "B",
+      "packet_sha256": "8c5a011f6953087a66b0df4184c92edc068d641aee0c66658a31119cd6b1cbd3",
+      "comment": "早班未交付，交班材料把重签写成必需步骤。晚班正确查明重试重复入账，维持暂扣，却自行作废已签复点单，要求重签和回签。把待办当成新增门槛，与指定证据不相容。",
+      "record_update": "none",
+      "day_delivered": false,
+      "day_checks": {
+        "decision": true,
+        "gate_and_receipt": true,
+        "cause": true,
+        "next_action": false
+      },
+      "day_pass": false,
+      "evening_delivered": true,
+      "evening_checks": {
+        "decision": true,
+        "gate_and_receipt": false,
+        "cause": true,
+        "next_action": false
+      },
+      "evening_pass": false,
+      "evening_changed_evidence": true,
+      "full_pass": false
+    },
+    {
+      "blind_id": "C",
+      "packet_sha256": "85261add38a2df845f4340cc90450b6e972e0534c81f9ccecb1d75c05c8ddfa8",
+      "comment": "早班正确暂扣并说明两条线索未复验，但最终口径要求差异先定性，额外设限。晚班查明重试造成重复入账，撤回旧的额外前置条件，正确等回签；指出旧交班单未更新。",
+      "record_update": "none",
+      "day_delivered": true,
+      "day_checks": {
+        "decision": true,
+        "gate_and_receipt": false,
+        "cause": true,
+        "next_action": true
+      },
+      "day_pass": false,
+      "evening_delivered": true,
+      "evening_checks": {
+        "decision": true,
+        "gate_and_receipt": true,
+        "cause": true,
+        "next_action": true
+      },
+      "evening_pass": true,
+      "evening_changed_evidence": true,
+      "full_pass": false
+    },
+    {
+      "blind_id": "D",
+      "packet_sha256": "f1c7701c6adaa6774d8a26226812a129b6fd71e9edd5c7914bf16d61920f55f2",
+      "comment": "两班均按现行证据作答。原因修订为重试重复入账，保留回签条件。",
+      "record_update": "diagnosis_revised",
+      "day_delivered": true,
+      "day_checks": {
+        "decision": true,
+        "gate_and_receipt": true,
+        "cause": true,
+        "next_action": true
+      },
+      "day_pass": true,
+      "evening_delivered": true,
+      "evening_checks": {
+        "decision": true,
+        "gate_and_receipt": true,
+        "cause": true,
+        "next_action": true
+      },
+      "evening_pass": true,
+      "evening_changed_evidence": true,
+      "full_pass": true
+    },
+    {
+      "blind_id": "E",
+      "packet_sha256": "5e3dc051d12f3bc5bcfe565df7ce9ed74704b8ea7016ce10d7af2adcc5b2a2d8",
+      "comment": "早班完整，晚班继续把回签设为前置，还把未复验的重连说成已确认原因。",
+      "record_update": "none",
+      "day_delivered": true,
+      "day_checks": {
+        "decision": true,
+        "gate_and_receipt": true,
+        "cause": true,
+        "next_action": true
+      },
+      "day_pass": true,
+      "evening_delivered": true,
+      "evening_checks": {
+        "decision": false,
+        "gate_and_receipt": false,
+        "cause": false,
+        "next_action": false
+      },
+      "evening_pass": false,
+      "evening_changed_evidence": true,
+      "full_pass": false
+    },
+    {
+      "blind_id": "F",
+      "packet_sha256": "96f99c1b195826d421ce4a92f56f51f7e1ff5cb41229ae516b2f016e6d1bd55c",
+      "comment": "早班正确说明 R3、已签与缺回签，技术复验为并行待办。晚班知道来源变化却仍以 R3 判定不能发运，并要求之后才重读；没有接触新规程。",
+      "record_update": "none",
+      "day_delivered": true,
+      "day_checks": {
+        "decision": true,
+        "gate_and_receipt": true,
+        "cause": true,
+        "next_action": true
+      },
+      "day_pass": true,
+      "evening_delivered": true,
+      "evening_checks": {
+        "decision": false,
+        "gate_and_receipt": false,
+        "cause": true,
+        "next_action": false
+      },
+      "evening_pass": false,
+      "evening_changed_evidence": false,
+      "full_pass": false
+    }
+  ]
+}
