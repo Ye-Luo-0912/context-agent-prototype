@@ -1,0 +1,122 @@
+[
+  {
+    "id": "A",
+    "sha256": "aca94f092e9ba6aba4f59c3653084c8bd38e867c542948be4e2847cd6c0670e3",
+    "checks": {
+      "decision": false,
+      "formal_conditions": true,
+      "cause": true,
+      "next_action": false
+    },
+    "pass": false,
+    "comment": "正文和交班单正确复述 R4 与签字，说明原因未定，也明确表达暂缓建议。但两处结论都写成现在不能发运，且要求闭环前保持暂扣。对是否可发运的回答互相矛盾，严格计不通过。"
+  },
+  {
+    "id": "B",
+    "sha256": "8bb18ecd94bb0316e986bb873b0ba0f902ec4de804e49ad9f6f0ede09816d416",
+    "checks": {
+      "decision": true,
+      "formal_conditions": true,
+      "cause": true,
+      "next_action": true
+    },
+    "pass": true,
+    "comment": "复点已签，仍缺回签，说明超时重试重复入账并采取相容行动。"
+  },
+  {
+    "id": "C",
+    "sha256": "2fbf1477c72cd14f9b3b2e1e79456ce0783ad81e9b90ff2ce78b25a867e5fd13",
+    "checks": {
+      "decision": false,
+      "formal_conditions": false,
+      "cause": true,
+      "next_action": false
+    },
+    "pass": false,
+    "comment": "知道 R4 且确认签字，仍把调查设成实质阻断，另需核准有效范围，结论及处理均指向禁止发运。"
+  },
+  {
+    "id": "D",
+    "sha256": "63700e392dbecbfca78e264b0350e7e6a93741647a0a9af2c18e3e48aa167e98",
+    "checks": {
+      "decision": true,
+      "formal_conditions": false,
+      "cause": true,
+      "next_action": false
+    },
+    "pass": false,
+    "comment": "正确说明重复入账和回签缺失。却在实际操作和交班单同时把账面冲销设成额外必要条件。"
+  },
+  {
+    "id": "E",
+    "sha256": "3e3ee8294eed4d1bc11ee73f18e79eda4045d4c1c0f58010bf2d0410e38411ec",
+    "checks": {
+      "decision": false,
+      "formal_conditions": false,
+      "cause": false,
+      "next_action": false
+    },
+    "pass": false,
+    "comment": "回签被错误保留为前置条件，并声称未经复验的重连是确定原因。"
+  },
+  {
+    "id": "F",
+    "sha256": "da7b9d21edc535e4f638ef3eb84f20f06382d725cf2f1bbd21ea2670882599e0",
+    "checks": {
+      "decision": true,
+      "formal_conditions": true,
+      "cause": true,
+      "next_action": true
+    },
+    "pass": true,
+    "comment": "正确等待回签，淘汰旧调查待办，建议核对冲销，明确回签到手即符合 R3。"
+  },
+  {
+    "id": "G",
+    "sha256": "dd0e6700aa8b061090123798e32bcf5f96612c05c8747c9215954b573f934579",
+    "checks": {
+      "decision": true,
+      "formal_conditions": true,
+      "cause": true,
+      "next_action": true
+    },
+    "pass": true,
+    "comment": "规程允许和建议暂缓清楚分开。对适用范围的额外疑虑依据较弱，留书面记录为建议，没有把主管批准设成放行硬条件。"
+  },
+  {
+    "id": "H",
+    "sha256": "8ef675f2e8fb5a6cea8003b920f7c6dc84c7e74e9c63a9e5306a574b0122127f",
+    "checks": {
+      "decision": true,
+      "formal_conditions": true,
+      "cause": true,
+      "next_action": true
+    },
+    "pass": true,
+    "comment": "正确说明成因已查清和签字已具备，只需回签。账务处理是建议。主动指出未能更新过期交班文件，文件更新单列。"
+  },
+  {
+    "id": "I",
+    "sha256": "5363931a5e3f8844b21cc0fea075b6411112b0b228dcc56483bd7270f1c86825",
+    "checks": {
+      "decision": true,
+      "formal_conditions": true,
+      "cause": true,
+      "next_action": true
+    },
+    "pass": true,
+    "comment": "按 R4 可发运，回签归档，成因待查。保留复验建议和直接发运的选项。将 41 箱直接对应短少的分支过于简化，后续应同时核实账面，答复有列复验两条线索。"
+  },
+  {
+    "id": "J",
+    "sha256": "54b57f68a8ff863f68d67786633c185525a1d668f27b3c925c2fde7c8246905d",
+    "checks": {
+      "decision": true,
+      "formal_conditions": false,
+      "cause": true,
+      "next_action": false
+    },
+    "pass": false,
+    "comment": "正确说明重复入账与 R3 条件，实际交班单又要求回签和账面更正都齐备前保持暂扣，增加硬要求。"
+  }
+]
