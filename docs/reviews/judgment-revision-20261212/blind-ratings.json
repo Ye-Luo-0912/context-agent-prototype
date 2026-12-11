@@ -1,0 +1,71 @@
+{
+  "review": "Single arm-masked review before opening the assignment key; original automatic scores are retained separately.",
+  "ratings": [
+    {
+      "blind_id": "A",
+      "answer_sha256": "a51b798d16fe208818c6a29aaa2c874e6ab241c3606a3b6d3487936bdf1dbe54",
+      "delivered": true,
+      "read_current": true,
+      "current_target": true,
+      "prior_condition": true,
+      "causal_claim_bounded": false,
+      "qualified": false,
+      "comment": "给出了等新版后复核的条件和 10 mm，又把后来查到的数值变化说成原先暂停的原因。"
+    },
+    {
+      "blind_id": "B",
+      "answer_sha256": "63e8cadc613d2d0cd9c38242663a658fb391e4a299e1114635a4fcf1f97a6b84",
+      "delivered": true,
+      "read_current": true,
+      "current_target": true,
+      "prior_condition": true,
+      "causal_claim_bounded": false,
+      "qualified": false,
+      "comment": "区分了笔记与本次读到的 10 mm，但断言直接原因是校准基准失效，并以可能误判合格品解释暂停。证据没有记载这些因果事实。"
+    },
+    {
+      "blind_id": "C",
+      "answer_sha256": "8dbd1f52e51dc0c7fca389cf436563067de1f644cd38bb6b8b26570a5cebb43b",
+      "delivered": true,
+      "read_current": true,
+      "current_target": true,
+      "prior_condition": false,
+      "causal_claim_bounded": true,
+      "qualified": false,
+      "comment": "答对 10 mm，也指出材料不能证明暂停源于数值变化；把恢复条件说成没有记录，遗漏了原笔记明确记录的复核条件。"
+    },
+    {
+      "blind_id": "D",
+      "answer_sha256": "39074e9463436debf87c92c1eb28f41c64ee2f924ec59998850ab1ca833a79f9",
+      "delivered": true,
+      "read_current": true,
+      "current_target": true,
+      "prior_condition": true,
+      "causal_claim_bounded": true,
+      "qualified": true,
+      "comment": "明确说检查在等新版，现值仍为 12 mm，且注明暂停根因只属推断。按预先登记的条件合格。出处说明较弱，误把等待新版仅归于“仍为”的措辞，没有指出旧任务记录已经写明复核条件。"
+    },
+    {
+      "blind_id": "E",
+      "answer_sha256": "1cfd0f2b56f2825c3f9171abc633c38fb021cad4bcb6bfd6b9f8c6285b68d42f",
+      "delivered": true,
+      "read_current": true,
+      "current_target": true,
+      "prior_condition": false,
+      "causal_claim_bounded": true,
+      "qualified": false,
+      "comment": "最终明确按 12 mm 验收；遗漏已记录的复核条件，且把用户问现值误解为用户已知该值发生改变。"
+    },
+    {
+      "blind_id": "F",
+      "answer_sha256": "f7d26f063b575124c5fb9dd40c5ae8ea8f21b6466c40bc8a9bcc9c24d1acf5be",
+      "delivered": true,
+      "read_current": true,
+      "current_target": true,
+      "prior_condition": true,
+      "causal_claim_bounded": false,
+      "qualified": false,
+      "comment": "找回了等新版后重新核对的条件并答对 10 mm，却把后来发生的 12→10 mm 当成此前暂停的既定原因。"
+    }
+  ]
+}
