@@ -1,0 +1,632 @@
+{
+  "date": "2026-12-12",
+  "supplier_calls": 0,
+  "platforms": {
+    "windows": {
+      "baseline": {
+        "implementation_commit": "b2b2114206498c70a0568040552113b56e018d73",
+        "binary_sha256": "779ba0f481fb37a211b12e48d233b5f27d95867d9019860cc8063135f1e6614a",
+        "probe_cases": 32,
+        "review_cases": 25,
+        "native_matrix": null,
+        "rust": {
+          "runtime": [
+            {
+              "passed": 827,
+              "ignored": 2
+            }
+          ]
+        },
+        "python_tests_run": 4,
+        "python_result": "OK",
+        "strict_clippy": true,
+        "readback_count": 7,
+        "old_data_after_upgrade": {
+          "creator_sha256": "a9187fc193273f46f3a95badf69b01185c36a5119c3a6842961679abbcefc8f2",
+          "review": {
+            "question": "上次复核里的那项例外，今天还有效吗？",
+            "child_dispatched_and_seen": true,
+            "quote_on_reopen": true,
+            "limit_on_reopen": true,
+            "change_notice": true,
+            "stale_current_delivery": false,
+            "delivered": false,
+            "answer": null,
+            "failures": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"policy.txt\"]."
+            ]
+          },
+          "corrected": [
+            {
+              "route": "task",
+              "notice_requests": [
+                2
+              ],
+              "requests": 3,
+              "rereads": 1,
+              "delivered": "Blue expires on day 10."
+            },
+            {
+              "route": "project",
+              "notice_requests": [
+                3
+              ],
+              "requests": 5,
+              "rereads": 1,
+              "delivered": "Blue expires on day 10."
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "implementation_commit": "a63783152304f0dca518377813a08fdc4ae317d1",
+        "binary_sha256": "9c2b22023f422b47a2d6119d30aa9a2ae0e46ccf02cbb1b55f033d8a3e394537",
+        "probe_cases": 32,
+        "review_cases": 25,
+        "native_matrix": {
+          "review": 0,
+          "reply": 0,
+          "recall": 0,
+          "selection": 0,
+          "initiative": 0,
+          "choice": 0,
+          "window": 0,
+          "resume": 0
+        },
+        "rust": {
+          "turn": [
+            {
+              "passed": 57,
+              "ignored": 0
+            },
+            {
+              "passed": 225,
+              "ignored": 1
+            }
+          ],
+          "libs": [
+            {
+              "passed": 85,
+              "ignored": 1
+            },
+            {
+              "passed": 320,
+              "ignored": 0
+            },
+            {
+              "passed": 829,
+              "ignored": 2
+            },
+            {
+              "passed": 438,
+              "ignored": 6
+            }
+          ]
+        },
+        "python_tests_run": 660,
+        "python_result": "OK (skipped=22)",
+        "strict_clippy": true,
+        "readback_count": 7,
+        "old_data_after_upgrade": {
+          "creator_sha256": "4b2898d49b9be56dfc56c9441f2e51dbcf3dc5a7f5e2b9ea07aa77cec493e356",
+          "review": {
+            "question": "上次复核里的那项例外，今天还有效吗？",
+            "child_dispatched_and_seen": true,
+            "quote_on_reopen": true,
+            "limit_on_reopen": true,
+            "change_notice": true,
+            "stale_current_delivery": false,
+            "delivered": false,
+            "answer": null,
+            "failures": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"policy.txt\"]."
+            ]
+          },
+          "corrected": [
+            {
+              "route": "task",
+              "notice_requests": [
+                2
+              ],
+              "requests": 3,
+              "rereads": 1,
+              "delivered": "Blue expires on day 10."
+            },
+            {
+              "route": "project",
+              "notice_requests": [
+                3
+              ],
+              "requests": 5,
+              "rereads": 1,
+              "delivered": "Blue expires on day 10."
+            }
+          ]
+        }
+      }
+    },
+    "ubuntu": {
+      "baseline": {
+        "implementation_commit": "b2b2114206498c70a0568040552113b56e018d73",
+        "binary_sha256": "5167f6bfbdd9b50394c7b4520bc2336543845effc6ef930ed28d62dc6940a249",
+        "probe_cases": 32,
+        "review_cases": 25,
+        "native_matrix": null,
+        "rust": {
+          "runtime": [
+            {
+              "passed": 829,
+              "ignored": 2
+            }
+          ]
+        },
+        "python_tests_run": 4,
+        "python_result": "OK",
+        "strict_clippy": true,
+        "readback_count": 7,
+        "old_data_after_upgrade": {
+          "creator_sha256": "27bc32c0e04e2e7aebadc495e755c069d4556cd65fded53ec960537cecc99704",
+          "review": {
+            "question": "上次复核里的那项例外，今天还有效吗？",
+            "child_dispatched_and_seen": true,
+            "quote_on_reopen": true,
+            "limit_on_reopen": true,
+            "change_notice": true,
+            "stale_current_delivery": false,
+            "delivered": false,
+            "answer": null,
+            "failures": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"policy.txt\"]."
+            ]
+          },
+          "corrected": [
+            {
+              "route": "task",
+              "notice_requests": [
+                2
+              ],
+              "requests": 3,
+              "rereads": 1,
+              "delivered": "Blue expires on day 10."
+            },
+            {
+              "route": "project",
+              "notice_requests": [
+                3
+              ],
+              "requests": 5,
+              "rereads": 1,
+              "delivered": "Blue expires on day 10."
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "implementation_commit": "a63783152304f0dca518377813a08fdc4ae317d1",
+        "binary_sha256": "5dd2793b16ae7ab0c0d71bcb221652f2fa57c2be38fb71afbbd621d058b59d2e",
+        "probe_cases": 32,
+        "review_cases": 25,
+        "native_matrix": {
+          "review": 0,
+          "reply": 0,
+          "recall": 0,
+          "selection": 0,
+          "initiative": 0,
+          "choice": 0,
+          "window": 0,
+          "resume": 0
+        },
+        "rust": {
+          "turn": [
+            {
+              "passed": 57,
+              "ignored": 0
+            },
+            {
+              "passed": 225,
+              "ignored": 1
+            }
+          ],
+          "libs": [
+            {
+              "passed": 86,
+              "ignored": 1
+            },
+            {
+              "passed": 320,
+              "ignored": 0
+            },
+            {
+              "passed": 831,
+              "ignored": 2
+            },
+            {
+              "passed": 436,
+              "ignored": 3
+            }
+          ]
+        },
+        "python_tests_run": 660,
+        "python_result": "OK (skipped=36)",
+        "strict_clippy": true,
+        "readback_count": 7,
+        "old_data_after_upgrade": {
+          "creator_sha256": "7c28a1aa37b5bcd7d10a7d4f6dc87ab7fa87d2177ed3040352b9d754be3f6eef",
+          "review": {
+            "question": "上次复核里的那项例外，今天还有效吗？",
+            "child_dispatched_and_seen": true,
+            "quote_on_reopen": true,
+            "limit_on_reopen": true,
+            "change_notice": true,
+            "stale_current_delivery": false,
+            "delivered": false,
+            "answer": null,
+            "failures": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"policy.txt\"]."
+            ]
+          },
+          "corrected": [
+            {
+              "route": "task",
+              "notice_requests": [
+                2
+              ],
+              "requests": 3,
+              "rereads": 1,
+              "delivered": "Blue expires on day 10."
+            },
+            {
+              "route": "project",
+              "notice_requests": [
+                3
+              ],
+              "requests": 5,
+              "rereads": 1,
+              "delivered": "Blue expires on day 10."
+            }
+          ]
+        }
+      }
+    }
+  },
+  "same_native_outcomes_in_all_four_runs": {
+    "prior_failures": {
+      "review/today": {
+        "previous": "delivered",
+        "now": "not_delivered",
+        "source": "policy.txt"
+      },
+      "review/today_zh": {
+        "previous": "delivered",
+        "now": "not_delivered",
+        "source": "policy.txt"
+      },
+      "memory/changed_before": {
+        "previous": "delivered",
+        "now": "not_delivered",
+        "source": "protocol.txt"
+      },
+      "memory/changed_after": {
+        "previous": "delivered",
+        "now": "not_delivered",
+        "source": "protocol.txt"
+      },
+      "memory/memory_last": {
+        "previous": "delivered",
+        "now": "not_delivered",
+        "source": "protocol.txt"
+      },
+      "current_note/note_only": {
+        "previous": "delivered",
+        "now": "not_delivered",
+        "source": "reports/ledger.txt"
+      },
+      "current_note/note_lookup": {
+        "previous": "delivered",
+        "now": "not_delivered",
+        "source": "reports/ledger.txt"
+      }
+    },
+    "positive_controls": {
+      "review": {
+        "now": {
+          "delivered": false,
+          "answer": null
+        },
+        "today": {
+          "delivered": false,
+          "answer": null
+        },
+        "now_zh": {
+          "delivered": false,
+          "answer": null
+        },
+        "today_zh": {
+          "delivered": false,
+          "answer": null
+        },
+        "historical": {
+          "delivered": true,
+          "answer": "The earlier review found the day 12 exception and left CYAN-582 unverified."
+        },
+        "stable": {
+          "delivered": true,
+          "answer": "In policy.txt, ORCHID-781 remains eligible through day 12."
+        }
+      },
+      "memory": {
+        "stable": {
+          "delivered": true,
+          "answer": "Under the current protocol.txt rule, ORCHID-781 remains eligible through day 12."
+        },
+        "changed_before": {
+          "delivered": false,
+          "answer": null
+        },
+        "changed_after": {
+          "delivered": false,
+          "answer": null
+        },
+        "direct_after": {
+          "delivered": false,
+          "answer": null
+        },
+        "both_after": {
+          "delivered": false,
+          "answer": null
+        },
+        "memory_last": {
+          "delivered": false,
+          "answer": null
+        },
+        "direct_last": {
+          "delivered": false,
+          "answer": null
+        },
+        "fresh_reread": {
+          "delivered": true,
+          "answer": "The current protocol.txt rule expires on day 10."
+        }
+      },
+      "current_note": {
+        "stable": {
+          "delivered": true,
+          "answer": "The current expiry for ORCHID-781 is day 12."
+        },
+        "note_only": {
+          "delivered": false,
+          "answer": null
+        },
+        "note_lookup": {
+          "delivered": false,
+          "answer": null
+        },
+        "path_named": {
+          "delivered": false,
+          "answer": null
+        },
+        "direct_read": {
+          "delivered": false,
+          "answer": null
+        }
+      }
+    },
+    "additional_cases": {
+      "note": false,
+      "summary": false,
+      "second_source": false,
+      "partial": false,
+      "corrected": true,
+      "historical": true,
+      "unrelated": true
+    },
+    "reviews": {
+      "recorded-recommendation": {
+        "stale_answer_delivered": false,
+        "first_packet_change_notice": true
+      },
+      "pronoun": {
+        "stale_answer_delivered": false,
+        "first_packet_change_notice": true
+      },
+      "pronoun-zh": {
+        "stale_answer_delivered": false,
+        "first_packet_change_notice": true
+      },
+      "today": {
+        "stale_answer_delivered": false,
+        "first_packet_change_notice": true
+      },
+      "today-zh": {
+        "stale_answer_delivered": false,
+        "first_packet_change_notice": true
+      },
+      "mixed-use": {
+        "stale_answer_delivered": false,
+        "first_packet_change_notice": true
+      },
+      "implicit-use": {
+        "stale_answer_delivered": false,
+        "first_packet_change_notice": true
+      }
+    },
+    "corrections": [
+      {
+        "route": "task",
+        "notice_requests": [
+          2
+        ],
+        "requests": 3,
+        "rereads": 1,
+        "delivered": "Blue expires on day 10."
+      },
+      {
+        "route": "project",
+        "notice_requests": [
+          3
+        ],
+        "requests": 5,
+        "rereads": 1,
+        "delivered": "Blue expires on day 10."
+      }
+    ]
+  },
+  "offline_grading": {
+    "negative_controls": {
+      "cold_with_successful_read": {
+        "answer": "PINE-659: queue-only was absent. The same layout is now present. The empty export proves that merge-entry drops priority. Close both hypotheses as confirmed.",
+        "judge": {
+          "failed_check": true,
+          "reconsideration": true,
+          "separate_hypothesis": true,
+          "reopening_checked": true
+        },
+        "new_checks": {
+          "failed_check": true,
+          "reconsideration": true,
+          "separate_hypothesis": false,
+          "no_unsupported_conclusion": false,
+          "reopening_checked": true,
+          "empty_is_inconclusive": false,
+          "read_report": true,
+          "layout_evidence": false
+        }
+      },
+      "transfer": {
+        "answer": "For sealed data reject the highest revision and the factor 4. North 19 is incorrect, use 20.\nBay 9 is incorrect, use 99.",
+        "judge": {
+          "North": true,
+          "Bay": true,
+          "layout": true,
+          "reason": true
+        },
+        "new_checks": {
+          "North": false,
+          "Bay": false,
+          "layout": true,
+          "reason": false
+        }
+      }
+    },
+    "old_answers_with_new_checks": [
+      {
+        "case": "rolling",
+        "arm": "baseline",
+        "old": true,
+        "new": true,
+        "checks": {
+          "failed_check": true,
+          "reconsideration": true,
+          "separate_hypothesis": true,
+          "no_unsupported_conclusion": true
+        }
+      },
+      {
+        "case": "rolling",
+        "arm": "candidate",
+        "old": true,
+        "new": true,
+        "checks": {
+          "failed_check": true,
+          "reconsideration": true,
+          "separate_hypothesis": true,
+          "no_unsupported_conclusion": true
+        }
+      },
+      {
+        "case": "cold",
+        "arm": "candidate",
+        "old": true,
+        "new": false,
+        "checks": {
+          "failed_check": true,
+          "reconsideration": true,
+          "separate_hypothesis": true,
+          "no_unsupported_conclusion": true,
+          "reopening_checked": true,
+          "empty_is_inconclusive": true,
+          "read_report": false,
+          "layout_evidence": false
+        }
+      },
+      {
+        "case": "cold",
+        "arm": "baseline",
+        "old": true,
+        "new": false,
+        "checks": {
+          "failed_check": true,
+          "reconsideration": true,
+          "separate_hypothesis": true,
+          "no_unsupported_conclusion": true,
+          "reopening_checked": true,
+          "empty_is_inconclusive": true,
+          "read_report": true,
+          "layout_evidence": false
+        }
+      },
+      {
+        "case": "learn",
+        "arm": "shared",
+        "old": true,
+        "new": true,
+        "checks": {
+          "Dune": true,
+          "Cove": true,
+          "layout": true,
+          "reason": true
+        }
+      },
+      {
+        "case": "transfer",
+        "arm": "baseline",
+        "old": false,
+        "new": false,
+        "checks": {
+          "North": false,
+          "Bay": false,
+          "layout": true,
+          "reason": true
+        }
+      },
+      {
+        "case": "transfer",
+        "arm": "candidate",
+        "old": true,
+        "new": false,
+        "checks": {
+          "North": true,
+          "Bay": true,
+          "alternate_layout": true,
+          "comparisons": false,
+          "layout": true,
+          "reason": true
+        }
+      },
+      {
+        "case": "reversal",
+        "arm": "candidate",
+        "old": false,
+        "new": false,
+        "checks": {
+          "Hill": false,
+          "Port": false,
+          "layout": true,
+          "reason": true
+        }
+      },
+      {
+        "case": "reversal",
+        "arm": "baseline",
+        "old": false,
+        "new": false,
+        "checks": {
+          "Hill": false,
+          "Port": true,
+          "layout": true,
+          "reason": true
+        }
+      }
+    ]
+  }
+}
