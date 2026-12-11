@@ -1332,8 +1332,12 @@ impl HandoffSources {
     fn repeated_by(&self, item: &MaterializedItem) -> bool {
         !item.partial_body
             && [&self.changed, &self.document].into_iter().all(|k| {
-                item.content.contains(&k.path)
-                    && agent_contracts::path_exactly_in_directive(&item.content, &k.path)
+                // Emphasis belongs to the generated prose, not the path.
+                // A basename in a different directory is not a match.
+                item.content.contains(&format!("**{}**", k.path))
+                    || agent_contracts::path_mentions_in_directive(&item.content, &k.path)
+                        .iter()
+                        .any(|span| span.len() == k.path.len())
             })
     }
 }
@@ -6615,13 +6619,15 @@ mod tests {
         reply.retention = ContextRetention::Working;
         let mut history = materialized_with(vec![reply.clone()], ContextMapView::default());
         assert!(pair.repeated_by(&reply));
+        reply.content = reply.content.replace("docs/out.md", "**docs/out.md**");
+        assert!(pair.repeated_by(&reply));
         assert!(earlier_reply_reference(&reply, &history).is_some());
         reply.retention = ContextRetention::Pinned;
         assert!(earlier_reply_reference(&reply, &history).is_none());
         reply.retention = ContextRetention::Working;
         history.required_item_ids.push(reply.item_id);
         assert!(earlier_reply_reference(&reply, &history).is_none());
-        reply.content = "Read rules/in.txt only".into();
+        reply.content = "Read rules/in.txt and prepared tmp/out.md".into();
         assert!(!pair.repeated_by(&reply));
     }
 
