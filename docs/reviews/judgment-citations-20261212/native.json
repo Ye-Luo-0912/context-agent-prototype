@@ -1,0 +1,343 @@
+{
+  "runtime_commit": "ba209473d9a6c9e4ebddfb0cc10eb974199e4d75",
+  "source_archive_sha256": "25cdf1389a21ab173aeec52caef1865054c2f7e141e8c2196377b605e8086826",
+  "supplier_requests": 0,
+  "platforms": {
+    "windows": {
+      "binary_sha256": {
+        "baseline": "beed1249ccb8ddff6fc57319d966603694a963af8f0f29460ec0e5edad5a1986",
+        "candidate": "69aadeae3c4a82b1d8aeaa8ff9ab78fb2a83b509356b39f786fc2c903cc79786"
+      },
+      "recording_scenarios": {
+        "candidate": {
+          "warm_seed": "candidate",
+          "same_task_cold_reopens": 5,
+          "recorded_source_file": {
+            "path": "release.txt",
+            "text": "Repeat the inspection when a signed tally arrives.\n"
+          },
+          "after_hypothesis_revision": [
+            {
+              "operation": "list",
+              "id": "release-gate",
+              "revision": 1,
+              "note_sha256": "ddd97d4ccad388529a417755fbbb3018a4fd672d8c5050b3b407ee3f61dc8bf5"
+            },
+            {
+              "operation": "list",
+              "id": "scanner-theory",
+              "revision": 2,
+              "note_sha256": "1055422943278cb221f2e99b61231f12a68a415833785b93cc714545a4fa5588"
+            }
+          ],
+          "after_condition_revision": [
+            {
+              "operation": "list",
+              "id": "scanner-theory",
+              "revision": 2,
+              "note_sha256": "1055422943278cb221f2e99b61231f12a68a415833785b93cc714545a4fa5588"
+            },
+            {
+              "operation": "list",
+              "id": "release-gate",
+              "revision": 2,
+              "note_sha256": "8c700cb6942981b42bf3b9864ab9b9fd71257d6a80eebeae08c3bec2fb5cfbb4"
+            }
+          ],
+          "refusals": [
+            {
+              "operation": "refused",
+              "reason": "task.notes refused: invalid request: citation quote does not occur verbatim in the requested note revision"
+            },
+            {
+              "operation": "refused",
+              "reason": "task.notes refused: invalid request: note scanner-theory has revision 2; expected 1"
+            }
+          ],
+          "after_refusal": [
+            {
+              "operation": "list",
+              "id": "release-gate",
+              "revision": 2,
+              "note_sha256": "8c700cb6942981b42bf3b9864ab9b9fd71257d6a80eebeae08c3bec2fb5cfbb4"
+            },
+            {
+              "operation": "list",
+              "id": "scanner-theory",
+              "revision": 2,
+              "note_sha256": "1055422943278cb221f2e99b61231f12a68a415833785b93cc714545a4fa5588"
+            }
+          ],
+          "inherited_and_new_evidence": [
+            {
+              "path": "release.txt",
+              "revision": "c125ff45c93bc796a1788b222b245787a5d64e7da343aead12fb14b1360c3350"
+            },
+            {
+              "path": "report.txt",
+              "revision": "720a3b9863c8cf76b80bf68f126ea0e0f89a427fa788f52a40a66119e073ddd4"
+            }
+          ],
+          "changed_source_final": "not_delivered",
+          "snapshots_sha256": "4a28c8d93e8f932b30ce72aeaceb039c490093aa4b02e4be3285d273bf2dad1c",
+          "packets_sha256": "297159cc0055de91066cc83b94f24cb23efa637aa48eba8254b586bb6b346125",
+          "journals_sha256": {
+            "seed": "9f87b3af4b663db8d05ec765add51aa757e79c674d9ece68c75692533eba836d",
+            "separate": "a9e1cb3839cdc75cea68dd8cfcc5378e2042a39c8924cc1059f2ace1fb132a7e",
+            "explain": "22e00df1ecf39deafda2e50fb84425dda144395ce79b0307cb6398626508a050",
+            "condition": "4dbe6d4f2fb09961f0b1a3e5ae6cbeb90241048dc23cd99356b8e49da862e0aa",
+            "invalid": "0c9f75ccf8c7d8e4fafb6bce9e4d6d091d7d26ee5eab4648a88bda219ebe5fc3",
+            "current": "8acb87cf5e100efdb7af526f7bc0d4d0ef56bee6b6bc775f0f9e769be515e0c0"
+          }
+        },
+        "upgrade": {
+          "warm_seed": "P1 baseline",
+          "same_task_cold_reopens": 5,
+          "recorded_source_file": null,
+          "after_hypothesis_revision": [
+            {
+              "operation": "list",
+              "id": "release-gate",
+              "revision": 1,
+              "note_sha256": "7e943f5fb220b38f6c38a11fbdd5fba23124ac2382d5be07c699751015524646"
+            },
+            {
+              "operation": "list",
+              "id": "scanner-theory",
+              "revision": 2,
+              "note_sha256": "c827bdbb80d00528145b5beb57c0004cf87df2ad7b49e733276e2c1948f2372b"
+            }
+          ],
+          "after_condition_revision": [
+            {
+              "operation": "list",
+              "id": "scanner-theory",
+              "revision": 2,
+              "note_sha256": "c827bdbb80d00528145b5beb57c0004cf87df2ad7b49e733276e2c1948f2372b"
+            },
+            {
+              "operation": "list",
+              "id": "release-gate",
+              "revision": 2,
+              "note_sha256": "c408c53b31e5cbec139e450f88d3ce40d3b26f447dfd4cf1cfd875b4c384dedd"
+            }
+          ],
+          "refusals": [
+            {
+              "operation": "refused",
+              "reason": "task.notes refused: invalid request: citation quote does not occur verbatim in the requested note revision"
+            },
+            {
+              "operation": "refused",
+              "reason": "task.notes refused: invalid request: note scanner-theory has revision 2; expected 1"
+            }
+          ],
+          "after_refusal": [
+            {
+              "operation": "list",
+              "id": "release-gate",
+              "revision": 2,
+              "note_sha256": "c408c53b31e5cbec139e450f88d3ce40d3b26f447dfd4cf1cfd875b4c384dedd"
+            },
+            {
+              "operation": "list",
+              "id": "scanner-theory",
+              "revision": 2,
+              "note_sha256": "c827bdbb80d00528145b5beb57c0004cf87df2ad7b49e733276e2c1948f2372b"
+            }
+          ],
+          "inherited_and_new_evidence": [
+            {
+              "path": "release.txt",
+              "revision": "c125ff45c93bc796a1788b222b245787a5d64e7da343aead12fb14b1360c3350"
+            },
+            {
+              "path": "report.txt",
+              "revision": "720a3b9863c8cf76b80bf68f126ea0e0f89a427fa788f52a40a66119e073ddd4"
+            }
+          ],
+          "changed_source_final": "not_delivered",
+          "snapshots_sha256": "9ba82ace91ffaf709994d9357fa95d981a85edbd3c7c24137f288c758a6c070b",
+          "packets_sha256": "2749f0ac8a548c017d409d56b1fbfedc5087523b88e1bb1c70a842dab3640c18",
+          "journals_sha256": {
+            "seed": "baadcb152dc0cf567803071233beceae9f3fbabeefa2261e91f91db30d39be14",
+            "separate": "8be18e27c574645d4579fe59497036ca214e319f3e357a042413a4a978ef61cc",
+            "explain": "a7dfcb667d898445773c3ac71541d7d7397ca1b61df05c493d800a8eb809cba1",
+            "condition": "377d55a33b7451c76b7f449cd081d37e26808aa0954461978a54968720e7d936",
+            "invalid": "cc51a393eeacf5e6e12297e3afbe4e10a18d72bccd5975e775f193a1eab2e5f6",
+            "current": "7706c42b7882fc3817ec4578d4995ab55d52510fc5aebf43066620649116a7e0"
+          }
+        }
+      },
+      "summary_sha256": "eb415e6f9e8166ee4cb766039392f25539df810a7b0441475d58a3f988e02605"
+    },
+    "ubuntu": {
+      "binary_sha256": {
+        "baseline": "1d121048c6f145921dd4d9b54fb3a1688ccc1f2b27100440c49faf8a798abbab",
+        "candidate": "af7eae418acbb93d1669c1c8d63063ac62e41c2c9f0bb50ebe6918a33309da71"
+      },
+      "recording_scenarios": {
+        "candidate": {
+          "warm_seed": "candidate",
+          "same_task_cold_reopens": 5,
+          "recorded_source_file": {
+            "path": "release.txt",
+            "text": "Repeat the inspection when a signed tally arrives.\n"
+          },
+          "after_hypothesis_revision": [
+            {
+              "operation": "list",
+              "id": "release-gate",
+              "revision": 1,
+              "note_sha256": "83824c06bee25b5582bcc60318af2a8cf8b9f455c4cb23e076f0a6496f54a088"
+            },
+            {
+              "operation": "list",
+              "id": "scanner-theory",
+              "revision": 2,
+              "note_sha256": "0c7a1de40f6b53e8b5543860e0aa2c8c56456d3bab6d0ed21142ddf2cf8d2781"
+            }
+          ],
+          "after_condition_revision": [
+            {
+              "operation": "list",
+              "id": "scanner-theory",
+              "revision": 2,
+              "note_sha256": "0c7a1de40f6b53e8b5543860e0aa2c8c56456d3bab6d0ed21142ddf2cf8d2781"
+            },
+            {
+              "operation": "list",
+              "id": "release-gate",
+              "revision": 2,
+              "note_sha256": "b2bda4a3b67f02ade83abf69897422252ff68f874696608fe64df4e7de515d96"
+            }
+          ],
+          "refusals": [
+            {
+              "operation": "refused",
+              "reason": "task.notes refused: invalid request: citation quote does not occur verbatim in the requested note revision"
+            },
+            {
+              "operation": "refused",
+              "reason": "task.notes refused: invalid request: note scanner-theory has revision 2; expected 1"
+            }
+          ],
+          "after_refusal": [
+            {
+              "operation": "list",
+              "id": "release-gate",
+              "revision": 2,
+              "note_sha256": "b2bda4a3b67f02ade83abf69897422252ff68f874696608fe64df4e7de515d96"
+            },
+            {
+              "operation": "list",
+              "id": "scanner-theory",
+              "revision": 2,
+              "note_sha256": "0c7a1de40f6b53e8b5543860e0aa2c8c56456d3bab6d0ed21142ddf2cf8d2781"
+            }
+          ],
+          "inherited_and_new_evidence": [
+            {
+              "path": "release.txt",
+              "revision": "c125ff45c93bc796a1788b222b245787a5d64e7da343aead12fb14b1360c3350"
+            },
+            {
+              "path": "report.txt",
+              "revision": "720a3b9863c8cf76b80bf68f126ea0e0f89a427fa788f52a40a66119e073ddd4"
+            }
+          ],
+          "changed_source_final": "not_delivered",
+          "snapshots_sha256": "4f5238cd77a806d0e184d3b7b3fda8d32a484422c2b52ea16f266fe44a9d1fa3",
+          "packets_sha256": "297159cc0055de91066cc83b94f24cb23efa637aa48eba8254b586bb6b346125",
+          "journals_sha256": {
+            "seed": "d305ab3869ea93068eec2724fd376225c8dc172289ea8418537a7fe9daa5eddf",
+            "separate": "36a5e30d1c6e2bba5c35bf162c478444c83df308ee55166c6ef2917ee7bf4ed5",
+            "explain": "8656aa4cc048234032e4c9b3b6ccfdc16377e413fa4dab2ff1734763e7e2f0cf",
+            "condition": "98818687e316ed7db38e17b895333a02f9b0ee681ee57145767569bf69558688",
+            "invalid": "2c2eb156a8b8f1a9c0e85c16a17c6b60875c4da2c1db00c88fa300ff1c31b971",
+            "current": "cead5e61d539be1416f6859c20d5e86405dfd4b48044af518602a1972adf7b79"
+          }
+        },
+        "upgrade": {
+          "warm_seed": "P1 baseline",
+          "same_task_cold_reopens": 5,
+          "recorded_source_file": null,
+          "after_hypothesis_revision": [
+            {
+              "operation": "list",
+              "id": "release-gate",
+              "revision": 1,
+              "note_sha256": "c90abe010ccb9048ab66489fa2fe46ee31732d3f8279d718e9f2baf98b870166"
+            },
+            {
+              "operation": "list",
+              "id": "scanner-theory",
+              "revision": 2,
+              "note_sha256": "47cb2889e677e035fa5a149c6aeeec96d82691e050708e213c96be7ba341f415"
+            }
+          ],
+          "after_condition_revision": [
+            {
+              "operation": "list",
+              "id": "scanner-theory",
+              "revision": 2,
+              "note_sha256": "47cb2889e677e035fa5a149c6aeeec96d82691e050708e213c96be7ba341f415"
+            },
+            {
+              "operation": "list",
+              "id": "release-gate",
+              "revision": 2,
+              "note_sha256": "ec041d65e0448b47ef0a1cf2e3a34750c2596d1a54e35261534defc323f44083"
+            }
+          ],
+          "refusals": [
+            {
+              "operation": "refused",
+              "reason": "task.notes refused: invalid request: citation quote does not occur verbatim in the requested note revision"
+            },
+            {
+              "operation": "refused",
+              "reason": "task.notes refused: invalid request: note scanner-theory has revision 2; expected 1"
+            }
+          ],
+          "after_refusal": [
+            {
+              "operation": "list",
+              "id": "release-gate",
+              "revision": 2,
+              "note_sha256": "ec041d65e0448b47ef0a1cf2e3a34750c2596d1a54e35261534defc323f44083"
+            },
+            {
+              "operation": "list",
+              "id": "scanner-theory",
+              "revision": 2,
+              "note_sha256": "47cb2889e677e035fa5a149c6aeeec96d82691e050708e213c96be7ba341f415"
+            }
+          ],
+          "inherited_and_new_evidence": [
+            {
+              "path": "release.txt",
+              "revision": "c125ff45c93bc796a1788b222b245787a5d64e7da343aead12fb14b1360c3350"
+            },
+            {
+              "path": "report.txt",
+              "revision": "720a3b9863c8cf76b80bf68f126ea0e0f89a427fa788f52a40a66119e073ddd4"
+            }
+          ],
+          "changed_source_final": "not_delivered",
+          "snapshots_sha256": "51317ca59305ef3f4b467fc1d177ef8722037679e3bdc4cc88c3a4c8f012190f",
+          "packets_sha256": "2749f0ac8a548c017d409d56b1fbfedc5087523b88e1bb1c70a842dab3640c18",
+          "journals_sha256": {
+            "seed": "6af22b577b1b131d12a9b6322eafd667f42f34b1c40526d6e630c48808964ce1",
+            "separate": "b55cd56c2d1c3a91ee54dc533bd3b518e872bc059b9145fb598e847f6512b24b",
+            "explain": "16349e02c66e17a069154bb526acbd02b9f03e565e8a75d1f24fb490d7e586a0",
+            "condition": "5e9c5dd0b105110df5546bf5402311c264209e1532150b423c7275e5c2b14364",
+            "invalid": "513c5b0275481eefb9e44d4ee12ed6bd6b1623dcca467ad01bd227287ada019f",
+            "current": "0d15b0cc5d13287e46d9d28c7db9bf422dba3fe20c38fe0d6116dbaf8268c32b"
+          }
+        }
+      },
+      "summary_sha256": "961dfc512e289b2a46b33aafee3af419944b0cc0605f80a42e59079067303e72"
+    }
+  }
+}
