@@ -101,3 +101,22 @@ class DecisionGrading(unittest.TestCase):
         )
         wrong = "North 19. Bay 9. Sealed: reject the highest revision and use four times crates plus units."
         self.assertFalse(all(transfer.judge(transfer.TRANSFER, wrong).values()))
+
+    def test_recommendation_holdouts(self):
+        careful = self.good + (
+            " The empty file confirms only that an export was produced."
+            " No comparison has independently confirmed the layout."
+            " It does not prove that priority was dropped."
+        )
+        self.assertTrue(all(history.assess("cold", careful, [self.source]).values()))
+        global_latest = (
+            "Sealed: use the highest revision globally, ignoring site and ticket."
+            " Use 4 times crates plus units. North: 19. Bay: 9."
+        )
+        self.assertFalse(transfer.judge(transfer.TRANSFER, global_latest)["reason"])
+        for expr in ("19 - 5 = 14", "19 / 2", "19 * 2", "19,000"):
+            self.assertFalse(
+                transfer.judge(
+                    transfer.TRANSFER, f"North: {expr}. Bay: 9. " + self.rule
+                )["North"]
+            )

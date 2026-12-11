@@ -871,57 +871,45 @@ fn asks_only_for_history(prose: &str) -> bool {
     }
     let mut retrospective = false;
     for clause in prose
-        .split(['?', '？', ';', '；', '\n', '，'])
+        .split(['?', '？', ';', '；', '\n', ',', '，', '。'])
+        .flat_map(|part| part.split(". "))
         .flat_map(|part| part.split(" and "))
-        .map(str::trim)
+        .map(|part| part.trim().trim_end_matches('.').trim())
         .filter(|part| !part.is_empty())
     {
-        // A second question about applicability is enough to retain the
-        // dependency even when the first clause quotes the old report.
-        if [
-            "can we",
-            "should we",
-            "does ",
-            "is it",
-            "能否",
-            "是否有效",
-            "算数",
-            "适用吗",
-        ]
-        .iter()
-        .any(|cue| clause.contains(cue))
-        {
-            return false;
-        }
-        if [
-            "what did",
-            "what was",
-            "what were",
-            "summarize the previous review",
-            "what the review found",
-            "说了什么",
-            "只回顾",
+        // A time adjective in the object (e.g. "the recorded exception")
+        // describes the source. Only a request to report the past can
+        // waive the dependency. An unclassified second clause keeps it.
+        let report = [
+            "what did ",
+            "what was ",
+            "what were ",
             "quote ",
-            "historical",
-            "recorded ",
-            "originally read",
-            "initially read",
-            "at the time",
-            "当时",
-            "最初读到",
-            "被留作",
-            "未核实",
-            "没有测",
-            "历史记录",
+            "只引用",
+            "只回顾",
+            "仅引用",
         ]
         .iter()
-        .any(|cue| clause.contains(cue))
-        {
+        .any(|cue| clause.starts_with(cue))
+            || (["report ", "summarize ", "describe "]
+                .iter()
+                .any(|cue| clause.starts_with(cue))
+                && (historical_qualifier(clause) || clause.contains("previous review")))
+            || ["说了什么", "发现了什么", "当时的结论是什么"]
+                .iter()
+                .any(|cue| clause.ends_with(cue))
+            || (clause.contains("哪些")
+                && ["未核实", "没有测"].iter().any(|cue| clause.ends_with(cue)));
+        if report {
             retrospective = true;
-        } else if !clause.starts_with("use call-")
-            && !clause.contains("unverified")
-            && !clause.ends_with('时')
-            && !clause.starts_with("上次")
+        } else if !(clause == "leave unverified"
+            || clause.strip_prefix("use ").is_some_and(|id| {
+                (id.starts_with("call-")
+                    || id.starts_with("call_")
+                    || id.starts_with("artifact://"))
+                    && !id.contains(char::is_whitespace)
+            })
+            || (clause.starts_with("上次") && (clause.ends_with('时') || clause.ends_with("例外"))))
         {
             return false;
         }
@@ -2096,6 +2084,12 @@ mod tests {
         ));
         assert!(!super::asks_only_for_history(
             "what did the review find and can we rely on it?"
+        ));
+        assert!(!super::asks_only_for_history(
+            "given the recorded exception from the previous independent review, would you approve this shipment?"
+        ));
+        assert!(!super::asks_only_for_history(
+            "the historical review recorded an exception. recommend a decision for this shipment."
         ));
     }
 

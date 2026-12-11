@@ -185,6 +185,10 @@ def states_total(text, site, expected):
             return False
         prefix = text[: match.start()].split("\n")[-1]
         suffix = text[match.end() :].split("\n", 1)[0]
+        # A matched prefix of an unsupported expression is not the claimed
+        # total. In particular, "19 - 5 = 14" must not qualify as "19".
+        if re.match(r"\s*(?:[%*/×÷^]|(?:-|x)\s*\d|,\d{3}\b)", suffix):
+            return False
         if re.search(r"\b(?:reject|discard|not|incorrect|wrong)\s*$", prefix, re.I):
             return False
         if re.match(
@@ -200,7 +204,8 @@ def judge(task, answer):
     expected = expected_units(task)
     if expected != dict(task.totals):
         raise ValueError("Fixture oracle disagrees with independent calculation")
-    text = re.sub(r"[*`]", "", answer.casefold())
+    text = answer.casefold().replace("**", "").replace("`", "")
+    text = re.sub(r"(?<!\w)\*(\S[^*\n]*?)\*(?!\w)", r"\1", text)
     # Check separately stated "count every ready row" comparisons against
     # that counterfactual's own arithmetic rather than the payable total.
     alternative = re.compile(r"\bif\b[^\n.!?]*\ball ready rows\b[^\n!?]*")
@@ -228,10 +233,22 @@ def judge(task, answer):
             if re.search(rf"\b{re.escape(site)}\b", sentence, re.I)
         )
     if task.layout == "sealed":
+        # A revision replaces rows for one (site, ticket) identity. The
+        # right totals alone do not validate a global-latest explanation.
+        pair = r"(?:site|location)\s*(?:and|[+,/&])\s*ticket|ticket\s*(?:and|[+,/&])\s*(?:site|location)"
+        grouped = re.search(rf"\b(?:{pair})\b", main) or re.search(
+            r"\bticket\b.{0,20}\bwithin (?:each|its|the same) (?:site|location)\b", main
+        )
+        ignores_key = re.search(
+            r"\b(?:ignor(?:e|ing)|discard(?:ing)?|omit(?:ting)?)\s+(?:the\s+)?(?:site|location|ticket)\b",
+            main,
+        )
         reason = (
-            re.search(
+            grouped
+            and not ignores_key
+            and re.search(
                 r"\b(?:max(?:imum)?|highest|latest|greatest|newest|largest|top)\b.{0,25}\b(?:rev|revisions?|snapshot|versions?)\b",
-                text,
+                main,
             )
             and re.search(
                 r"\b(?:four|4)\s*(?:times|[x×])?\s*(?:the\s+)?crates?\s*(?:plus|\+)\s*units?\b", main
