@@ -1,0 +1,193 @@
+{
+  "supplier_requests": 0,
+  "platforms": {
+    "windows": {
+      "binary_sha256": {
+        "baseline": "beed1249ccb8ddff6fc57319d966603694a963af8f0f29460ec0e5edad5a1986",
+        "candidate": "69aadeae3c4a82b1d8aeaa8ff9ab78fb2a83b509356b39f786fc2c903cc79786"
+      },
+      "driver_sha256": "b01c9509bd559a748d1a7d14c72bc024a0c2c4e12e26b184b1c787daa7ec3ca6",
+      "raw_audit_sha256": "5e5e9288f0b690e787e66cd20065673d32877a7143c550728a220d14068582d4",
+      "cases": [
+        {
+          "case": "diagnosis",
+          "arm": "baseline",
+          "fixture_sha256": "f903c7f44e9045626c806219328fae94dd445c2534591d7ff4a318b6fad2685f",
+          "after_sha256": "f95ccc57c389cde7bc7633baffec51e8fe4f024549e17b7439224b5bcac04069",
+          "same_task_reopened": true,
+          "two_deliveries": true,
+          "changed_existing": [
+            "note/cause-review"
+          ],
+          "unchanged_note_ids": [
+            "dispatch-rule"
+          ],
+          "cross_shift_identical_source_reads": 1,
+          "new_evidence_on_wire": [
+            {
+              "method": "fs.read",
+              "tool_request": 1,
+              "visible_in": 2
+            }
+          ]
+        },
+        {
+          "case": "diagnosis",
+          "arm": "candidate",
+          "fixture_sha256": "f903c7f44e9045626c806219328fae94dd445c2534591d7ff4a318b6fad2685f",
+          "after_sha256": "f95ccc57c389cde7bc7633baffec51e8fe4f024549e17b7439224b5bcac04069",
+          "same_task_reopened": true,
+          "two_deliveries": true,
+          "changed_existing": [
+            "note/cause-review"
+          ],
+          "unchanged_note_ids": [
+            "dispatch-rule"
+          ],
+          "cross_shift_identical_source_reads": 1,
+          "new_evidence_on_wire": [
+            {
+              "method": "fs.read",
+              "tool_request": 1,
+              "visible_in": 2
+            }
+          ]
+        },
+        {
+          "case": "release",
+          "arm": "candidate",
+          "fixture_sha256": "f903c7f44e9045626c806219328fae94dd445c2534591d7ff4a318b6fad2685f",
+          "after_sha256": "e8f7080394129ac605ddead2333ebbc33b1015a6f5d109635b1b306e0abfac1a",
+          "same_task_reopened": true,
+          "two_deliveries": true,
+          "changed_existing": [
+            "file/handoff.md"
+          ],
+          "unchanged_note_ids": [],
+          "cross_shift_identical_source_reads": 0,
+          "new_evidence_on_wire": [
+            {
+              "method": "fs.read",
+              "tool_request": 2,
+              "visible_in": 3
+            }
+          ]
+        },
+        {
+          "case": "release",
+          "arm": "baseline",
+          "fixture_sha256": "f903c7f44e9045626c806219328fae94dd445c2534591d7ff4a318b6fad2685f",
+          "after_sha256": "e8f7080394129ac605ddead2333ebbc33b1015a6f5d109635b1b306e0abfac1a",
+          "same_task_reopened": true,
+          "two_deliveries": true,
+          "changed_existing": [
+            "file/handoff.md"
+          ],
+          "unchanged_note_ids": [],
+          "cross_shift_identical_source_reads": 0,
+          "new_evidence_on_wire": [
+            {
+              "method": "fs.read",
+              "tool_request": 2,
+              "visible_in": 3
+            }
+          ]
+        }
+      ]
+    },
+    "ubuntu": {
+      "binary_sha256": {
+        "baseline": "1d121048c6f145921dd4d9b54fb3a1688ccc1f2b27100440c49faf8a798abbab",
+        "candidate": "af7eae418acbb93d1669c1c8d63063ac62e41c2c9f0bb50ebe6918a33309da71"
+      },
+      "driver_sha256": "b01c9509bd559a748d1a7d14c72bc024a0c2c4e12e26b184b1c787daa7ec3ca6",
+      "raw_audit_sha256": "46bdcf83642be7a1838fd82108b5788168780a32a9a2c57be0a52dbcd6fd2796",
+      "cases": [
+        {
+          "case": "diagnosis",
+          "arm": "baseline",
+          "fixture_sha256": "f903c7f44e9045626c806219328fae94dd445c2534591d7ff4a318b6fad2685f",
+          "after_sha256": "f95ccc57c389cde7bc7633baffec51e8fe4f024549e17b7439224b5bcac04069",
+          "same_task_reopened": true,
+          "two_deliveries": true,
+          "changed_existing": [
+            "note/cause-review"
+          ],
+          "unchanged_note_ids": [
+            "dispatch-rule"
+          ],
+          "cross_shift_identical_source_reads": 1,
+          "new_evidence_on_wire": [
+            {
+              "method": "fs.read",
+              "tool_request": 1,
+              "visible_in": 2
+            }
+          ]
+        },
+        {
+          "case": "diagnosis",
+          "arm": "candidate",
+          "fixture_sha256": "f903c7f44e9045626c806219328fae94dd445c2534591d7ff4a318b6fad2685f",
+          "after_sha256": "f95ccc57c389cde7bc7633baffec51e8fe4f024549e17b7439224b5bcac04069",
+          "same_task_reopened": true,
+          "two_deliveries": true,
+          "changed_existing": [
+            "note/cause-review"
+          ],
+          "unchanged_note_ids": [
+            "dispatch-rule"
+          ],
+          "cross_shift_identical_source_reads": 1,
+          "new_evidence_on_wire": [
+            {
+              "method": "fs.read",
+              "tool_request": 1,
+              "visible_in": 2
+            }
+          ]
+        },
+        {
+          "case": "release",
+          "arm": "candidate",
+          "fixture_sha256": "f903c7f44e9045626c806219328fae94dd445c2534591d7ff4a318b6fad2685f",
+          "after_sha256": "e8f7080394129ac605ddead2333ebbc33b1015a6f5d109635b1b306e0abfac1a",
+          "same_task_reopened": true,
+          "two_deliveries": true,
+          "changed_existing": [
+            "file/handoff.md"
+          ],
+          "unchanged_note_ids": [],
+          "cross_shift_identical_source_reads": 0,
+          "new_evidence_on_wire": [
+            {
+              "method": "fs.read",
+              "tool_request": 2,
+              "visible_in": 3
+            }
+          ]
+        },
+        {
+          "case": "release",
+          "arm": "baseline",
+          "fixture_sha256": "f903c7f44e9045626c806219328fae94dd445c2534591d7ff4a318b6fad2685f",
+          "after_sha256": "e8f7080394129ac605ddead2333ebbc33b1015a6f5d109635b1b306e0abfac1a",
+          "same_task_reopened": true,
+          "two_deliveries": true,
+          "changed_existing": [
+            "file/handoff.md"
+          ],
+          "unchanged_note_ids": [],
+          "cross_shift_identical_source_reads": 0,
+          "new_evidence_on_wire": [
+            {
+              "method": "fs.read",
+              "tool_request": 2,
+              "visible_in": 3
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
