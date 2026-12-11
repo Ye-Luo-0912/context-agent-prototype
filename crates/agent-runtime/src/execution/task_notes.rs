@@ -1,7 +1,7 @@
 //! Task-local notes retain exact historical observations across context
 //! compaction. Current source checks are ephemeral and never authorize work.
 use std::cmp::Reverse;
-use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::panic::AssertUnwindSafe;
 
 use agent_contracts::{
@@ -24,6 +24,9 @@ const MAX_SOURCE_SUMMARY: usize = 200;
 const MAX_NOTE_SOURCE_CHECKS: usize = MAX_TASK_NOTE_SOURCES * MAX_RESOURCE_TOUCHES;
 const MAX_PREVIOUS_REVISIONS_PER_NOTE: usize = 2;
 const MAX_NOTE_HISTORY_BYTES: usize = 32 * 1024;
+// Only complete native reads small enough to quote verbatim. Kept task-local
+// and separately bounded so optional text cannot evict a judgment or a source.
+const MAX_RECORDED_FILE_BYTES: usize = 256;
 
 pub(crate) struct TaskNoteQuery {
     text: String,
@@ -201,19 +204,39 @@ fn history_terms(text: &str) -> BTreeSet<String> {
     terms
 }
 
-pub(crate) fn task_note_priority(note: &TaskNote, named: &[&TaskNote]) -> TaskNotePriority {
+pub(crate) fn task_note_priority(
+    note: &TaskNote,
+    named: &[&TaskNote],
+    historical: Option<&TaskNote>,
+) -> TaskNotePriority {
     if named.is_empty() {
         return TaskNotePriority::Background;
     }
     if named.iter().any(|row| row.id == note.id) {
         return TaskNotePriority::Named;
     }
+    let points_to = |c: &agent_contracts::TaskNoteCitation, n: &TaskNote| {
+        c.id == n.id && c.revision == n.revision
+    };
+    if named.iter().copied().chain(historical).any(|other| {
+        note.citation().is_some_and(|c| points_to(c, other))
+            || other.citation().is_some_and(|c| points_to(c, note))
+            || note
+                .citation()
+                .zip(other.citation())
+                .is_some_and(|(a, b)| a.id == b.id && a.revision == b.revision)
+    }) {
+        return TaskNotePriority::Related;
+    }
     // A source-bound finding can give the model a reason to revisit the
     // selected claim. A link is an exact note reference or shared path.
     // Applicability and source validity are still evaluated separately.
     if matches!(
         note.kind,
-        TaskNoteKind::Finding | TaskNoteKind::Failure | TaskNoteKind::Hypothesis
+        TaskNoteKind::Finding
+            | TaskNoteKind::Failure
+            | TaskNoteKind::Hypothesis
+            | TaskNoteKind::Condition
     ) && note
         .basis
         .as_ref()
@@ -251,6 +274,8 @@ pub struct TaskNotes {
     /// Superseded versions are excluded from active-source checks and views.
     #[serde(default, skip_serializing_if = "VecDeque::is_empty")]
     previous_revisions: VecDeque<TaskNote>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    recorded_files: BTreeMap<ContentDigest, String>,
     #[serde(skip)]
     source_checks: HashMap<String, Option<String>>,
 }
@@ -384,7 +409,7 @@ impl TaskNotes {
         let mut candidates = self.entries.iter().rev().collect::<Vec<_>>();
         candidates.sort_by_cached_key(|note| {
             Reverse((
-                task_note_priority(note, &named),
+                task_note_priority(note, &named, selected.map(|(_, old)| old)),
                 note_applicability(note, directive_revision)
                     != TaskNoteApplicability::InstructionChanged,
                 query.relevance(note),
@@ -499,21 +524,29 @@ impl TaskNotes {
 
     pub(crate) fn listing_snapshot(&self, id: Option<&str>, revision: Option<u64>) -> Self {
         match id {
-            Some(id) => Self {
-                entries: self
+            Some(id) => {
+                let note = self
                     .get(id)
                     .filter(|note| revision.is_none_or(|selected| selected == note.revision))
                     .or_else(|| {
                         self.earlier_revisions(id)
                             .find(|note| revision == Some(note.revision))
                     })
-                    .cloned()
-                    .into_iter()
-                    .collect(),
+                    .cloned();
+                let recorded_files = note
+                    .iter()
+                    .flat_map(TaskNote::direct_observations)
+                    .filter_map(recorded_file_digest)
+                    .filter_map(|key| Some((key, self.recorded_files.get(&key)?.clone())))
+                    .collect();
                 // A detail lookup observes the workspace at tool time. A
                 // check from before the model call may already be stale.
-                ..Default::default()
-            },
+                Self {
+                    entries: note.into_iter().collect(),
+                    recorded_files,
+                    ..Default::default()
+                }
+            }
             None => self.clone(),
         }
     }
@@ -591,11 +624,74 @@ impl TaskNotes {
             }
         }
         self.entries.push(note);
+        if !self.recorded_files.is_empty() {
+            let used = self
+                .entries
+                .iter()
+                .chain(&self.previous_revisions)
+                .flat_map(TaskNote::direct_observations)
+                .filter_map(recorded_file_digest)
+                .collect::<BTreeSet<_>>();
+            self.recorded_files.retain(|hash, _| used.contains(hash));
+        }
         self.clear_checks();
     }
 
     pub(crate) fn get(&self, id: &str) -> Option<&TaskNote> {
         self.entries.iter().find(|note| note.id == id)
+    }
+
+    pub(crate) fn bind_citation(
+        &self,
+        task: TaskId,
+        owner: &str,
+        citation: &agent_contracts::TaskNoteCitation,
+    ) -> Result<Vec<TaskNoteEvidence>, String> {
+        if let Some(source) = self
+            .get(&citation.id)
+            .into_iter()
+            .chain(self.earlier_revisions(&citation.id))
+            .find(|n| n.task_id == task && n.revision == citation.revision)
+        {
+            if !source.text.contains(&citation.quote) {
+                return Err(
+                    "citation quote does not occur verbatim in the requested note revision".into(),
+                );
+            }
+            return Ok(source.evidence.clone());
+        }
+        // An existing note may keep its own captured quotation after the
+        // source revision retires. An unrelated new note cannot acquire it.
+        self.get(owner)
+            .filter(|n| n.task_id == task && n.citation() == Some(citation))
+            .and_then(|n| n.evidence.get(..n.cited_source_count()).map(<[_]>::to_vec))
+            .ok_or_else(|| "cited task note revision is unavailable".into())
+    }
+
+    pub(crate) fn install_with_samples(
+        &mut self,
+        note: TaskNote,
+        samples: &[(ContentDigest, String)],
+    ) {
+        self.install(note);
+        for (hash, text) in samples {
+            if self.recorded_files.len() >= MAX_TASK_NOTES {
+                break;
+            }
+            self.recorded_files
+                .entry(*hash)
+                .or_insert_with(|| text.clone());
+        }
+    }
+
+    pub(crate) fn recorded_file<'a>(&'a self, note: &'a TaskNote) -> Option<(&'a str, &'a str)> {
+        note.direct_observations().find_map(|source| {
+            let hash = recorded_file_digest(source)?;
+            Some((
+                source.observed_body.as_ref()?.path.as_str(),
+                self.recorded_files.get(&hash)?.as_str(),
+            ))
+        })
     }
 
     pub(crate) fn earlier_revisions<'a>(
@@ -617,6 +713,20 @@ impl TaskNotes {
     pub(crate) fn validate(&self, task: Option<TaskId>) -> Result<(), String> {
         if self.entries.len() > MAX_TASK_NOTES {
             return Err("too many task notes".into());
+        }
+        if self.recorded_files.len() > MAX_TASK_NOTES
+            || self.recorded_files.iter().any(|(hash, text)| {
+                text.len() > MAX_RECORDED_FILE_BYTES
+                    || ContentDigest::sha256_bytes(text.as_bytes()) != *hash
+                    || !self
+                        .entries
+                        .iter()
+                        .chain(&self.previous_revisions)
+                        .flat_map(TaskNote::direct_observations)
+                        .any(|source| recorded_file_digest(source) == Some(*hash))
+            })
+        {
+            return Err("invalid recorded task-note file".into());
         }
         let mut lineage = HashMap::new();
         for note in &self.entries {
@@ -650,6 +760,21 @@ impl TaskNotes {
             *revision = previous.revision;
             *count += 1;
         }
+        for note in self.entries.iter().chain(&self.previous_revisions) {
+            if let Some(cited) = note.citation()
+                && let Some(source) = self
+                    .get(&cited.id)
+                    .into_iter()
+                    .chain(self.earlier_revisions(&cited.id))
+                    .find(|n| n.revision == cited.revision)
+                && (source.task_id != note.task_id
+                    || !source.text.contains(&cited.quote)
+                    || Some(source.evidence.as_slice())
+                        != note.evidence.get(..note.cited_source_count()))
+            {
+                return Err("task note citation does not match its retained source".into());
+            }
+        }
         Ok(())
     }
 }
@@ -663,6 +788,46 @@ fn source_bindings(source: &TaskNoteEvidence) -> impl Iterator<Item = (&str, Opt
         })
         .filter_map(|resource| Some((resource.path.as_str(), Some(resource.revision.as_deref()?))))
         .chain(source.absent_path.iter().map(|path| (path.as_str(), None)))
+}
+
+fn recorded_file_digest(source: &TaskNoteEvidence) -> Option<ContentDigest> {
+    let window = source.observed_body.as_ref()?;
+    (source.tool == "fs.read" && source.ok && window.complete && window.covers_file)
+        .then_some(())?;
+    window.revision.as_deref()?.parse().ok()
+}
+
+pub(crate) fn short_observed_files(
+    note: &TaskNote,
+    frame: &TurnFrame,
+    run: RunId,
+    turn: TurnId,
+) -> Vec<(ContentDigest, String)> {
+    note.direct_observations()
+        .filter(|s| s.run_id == run && s.turn_id == turn)
+        .filter_map(|s| {
+            let hash = recorded_file_digest(s)?;
+            let output = frame.steps.iter().rev().find_map(|step| match step {
+                TurnFrameStep::ToolResult { output, .. }
+                    if output.call_id == s.call_id
+                        && output.tool_name == "fs.read"
+                        && output.ok =>
+                {
+                    Some(output)
+                }
+                _ => None,
+            })?;
+            if output.model_content.len() > 4096 {
+                return None;
+            }
+            // The decoder checks the numbering, line endings and whole-file hash.
+            let text = super::body_cache::compact_whole_read(
+                s.observed_body.as_ref()?,
+                &output.model_content,
+            )?;
+            (text.len() <= MAX_RECORDED_FILE_BYTES).then_some((hash, text))
+        })
+        .collect()
 }
 
 pub(crate) fn source_paths(note: &TaskNote) -> impl Iterator<Item = &str> {
@@ -932,16 +1097,33 @@ pub(crate) fn bind_evidence(
 
 fn validate_note(note: &TaskNote) -> Result<(), String> {
     agent_contracts::validate_note_id(&note.id)?;
+    if note.cited_source_count() > note.evidence.len()
+        || note.citation().is_none() && note.cited_source_count() != 0
+    {
+        return Err("invalid cited evidence count".into());
+    }
+    if let Some(cited) = note.citation() {
+        cited.validate()?;
+        if !matches!(
+            note.kind,
+            TaskNoteKind::Condition | TaskNoteKind::Hypothesis
+        ) || cited.id == note.id && cited.revision >= note.revision
+        {
+            return Err("invalid note citation kind or revision".into());
+        }
+    }
     if note.task_id.0.is_nil()
         || note.revision == 0
         || note.text.trim().is_empty()
         || note.text.chars().count() > MAX_TASK_NOTE_TEXT
         || note.evidence.is_empty()
-            && (note.kind != TaskNoteKind::Hypothesis
-                || note
-                    .basis
-                    .as_ref()
-                    .is_none_or(|basis| basis.scope != TaskNoteScope::Task))
+            && (!matches!(
+                note.kind,
+                TaskNoteKind::Hypothesis | TaskNoteKind::Condition
+            ) || note
+                .basis
+                .as_ref()
+                .is_none_or(|basis| basis.scope != TaskNoteScope::Task))
         || note.evidence.len() > MAX_TASK_NOTE_SOURCES
     {
         return Err("invalid task note identity, text or source count".into());
@@ -1109,6 +1291,126 @@ mod tests {
                 "{question}"
             );
         }
+    }
+
+    #[test]
+    fn a_citation_keeps_its_original_binding_after_the_source_revision_retires() {
+        use agent_contracts::{TaskNoteBasis, TaskNoteCitation};
+        let mut notes = history_fixture();
+        let mut head = notes.get("parcel-route").unwrap().clone();
+        let task = head.task_id;
+        let cited = TaskNoteCitation {
+            id: head.id.clone(),
+            revision: 2,
+            quote: "until the manifest can be checked".into(),
+        };
+        let inherited = notes.bind_citation(task, "gate", &cited).unwrap();
+        assert!(notes.bind_citation(TaskId::new(), "gate", &cited).is_err());
+        let mut wrong = cited.clone();
+        wrong.revision = 3;
+        assert!(notes.bind_citation(task, "gate", &wrong).is_err());
+        wrong.revision = 2;
+        wrong.quote.push('!');
+        assert!(notes.bind_citation(task, "gate", &wrong).is_err());
+        let mut gate = head.clone();
+        gate.id = "gate".into();
+        gate.revision = 1;
+        gate.kind = TaskNoteKind::Condition;
+        gate.text = "Inspect after the manifest arrives.".into();
+        gate.evidence = inherited.clone();
+        gate.basis = Some(TaskNoteBasis {
+            scope: TaskNoteScope::Sources,
+            directive_id: None,
+            directive_digest: None,
+            citation: Some(cited.clone()),
+            cited_source_count: inherited.len() as u8,
+        });
+        let mut newer = inherited[0].clone();
+        newer.call_id = "new-read".into();
+        gate.evidence.push(newer);
+        notes.install(gate.clone());
+        assert!(notes.validate(Some(task)).is_ok());
+        let mut corrupt = notes.clone();
+        corrupt
+            .entries
+            .last_mut()
+            .unwrap()
+            .basis
+            .as_mut()
+            .unwrap()
+            .cited_source_count = 2;
+        assert!(corrupt.validate(Some(task)).is_err());
+        for revision in [4, 5] {
+            head.revision = revision;
+            notes.install(head.clone());
+        }
+        assert!(
+            notes
+                .earlier_revisions(&cited.id)
+                .all(|n| n.revision != cited.revision)
+        );
+        let restored: TaskNotes =
+            serde_json::from_slice(&serde_json::to_vec(&notes).unwrap()).unwrap();
+        assert!(restored.validate(Some(task)).is_ok());
+        assert_eq!(
+            restored.bind_citation(task, "gate", &cited).unwrap(),
+            inherited
+        );
+        assert!(restored.bind_citation(task, "another", &cited).is_err());
+        assert_eq!(restored.get("gate").unwrap(), &gate);
+    }
+
+    #[test]
+    fn recording_a_short_file_requires_its_exact_complete_observation() {
+        let task = TaskId::new();
+        let mut note = proposed(&frame(), task);
+        note.revision = 1;
+        let text = "A historical line.\r\n";
+        let hash = ContentDigest::sha256_bytes(text.as_bytes());
+        let source = &mut note.evidence[0];
+        let (run, turn) = (source.run_id, source.turn_id);
+        source.resources[0].revision = Some(hash.to_string());
+        source.observed_body = Some(agent_contracts::FileBodyWindow {
+            path: "src/api.rs".into(),
+            revision: Some(hash.to_string()),
+            start_line: Some(1),
+            end_line: Some(1),
+            complete: true,
+            covers_file: true,
+        });
+        let mut observation = frame();
+        let TurnFrameStep::ToolResult { output, .. } = &mut observation.steps[0] else {
+            panic!("native read")
+        };
+        output.model_content =
+            "file=src/api.rs line_ending=crlf eof=crlf\n1 | A historical line.".into();
+        let samples = short_observed_files(&note, &observation, run, turn);
+        assert_eq!(samples, vec![(hash, text.to_owned())]);
+        assert!(short_observed_files(&note, &observation, RunId::new(), turn).is_empty());
+        let mut partial = note.clone();
+        partial.evidence[0].observed_body.as_mut().unwrap().complete = false;
+        assert!(short_observed_files(&partial, &observation, run, turn).is_empty());
+        let TurnFrameStep::ToolResult { output, .. } = &mut observation.steps[0] else {
+            unreachable!()
+        };
+        output.model_content.push('!');
+        assert!(short_observed_files(&note, &observation, run, turn).is_empty());
+        let mut notes = TaskNotes::default();
+        notes.install_with_samples(note.clone(), &samples);
+        assert_eq!(notes.recorded_file(&note), Some(("src/api.rs", text)));
+        assert!(notes.validate(Some(task)).is_ok());
+        let mut corrupt = notes.clone();
+        corrupt
+            .recorded_files
+            .insert(hash, "different bytes".into());
+        assert!(corrupt.validate(Some(task)).is_err());
+        note.evidence.clear();
+        note.kind = TaskNoteKind::Hypothesis;
+        for revision in 2..=4 {
+            note.revision = revision;
+            notes.install(note.clone());
+        }
+        assert!(notes.recorded_files.is_empty());
     }
 
     #[test]

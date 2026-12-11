@@ -18,6 +18,7 @@ struct Arguments {
     text: Option<String>,
     evidence_call_ids: Option<Vec<String>>,
     evidence_paths: Option<Vec<String>>,
+    citation: Option<agent_contracts::TaskNoteCitation>,
 }
 
 impl Arguments {
@@ -37,12 +38,14 @@ impl Arguments {
                 text: self.text.ok_or_else(required)?,
                 evidence_call_ids: self.evidence_call_ids.unwrap_or_default(),
                 evidence_paths: self.evidence_paths.unwrap_or_default(),
+                citation: self.citation,
             }),
             "list"
                 if self.kind.is_none()
                     && self.scope.is_none()
                     && self.text.is_none()
                     && self.evidence_call_ids.is_none()
+                    && self.citation.is_none()
                     && self.evidence_paths.is_none() =>
             {
                 Ok(TaskNoteRequest::List {
@@ -62,14 +65,18 @@ impl super::Tool for TaskNotesTool {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: "task.notes".into(),
-            description: "Keep a useful hypothesis or observation across turns. Attach evidence_paths or evidence_call_ids when available. Findings, work and failures require evidence. List for source validity.".into(),
+            description: "Task notes have independent IDs and versions. A condition records when to revisit; a hypothesis records an interpretation. Findings, work and failures require observed evidence.".into(),
             input_schema: json!({
                 "type":"object","additionalProperties":false,"required":["op"],
                 "properties":{
                     "op":{"type":"string","enum":["list","put"]},
                     "id":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[A-Za-z0-9_-]+$","description":"Stable note ID. On list, supply it to recheck this note's source versions. Omit for summaries using available round checks."},
                     "expected_revision":{"type":"integer","minimum":0,"description":"On put, 0 for creation or the current note revision for replacement. On list with an ID, selects that exact saved revision and its sources."},
-                    "kind":{"type":"string","enum":["finding","hypothesis","work","failure"]},
+                    "kind":{"type":"string","enum":["finding","condition","hypothesis","work","failure"]},
+                    "citation":{"type":"object","additionalProperties":false,"required":["id","revision","quote"],
+                        "description":"Exact words from a saved task-note revision for a condition or hypothesis. New observations can be attached separately.",
+                        "properties":{"id":{"type":"string","maxLength":64},"revision":{"type":"integer","minimum":1},
+                            "quote":{"type":"string","minLength":1,"maxLength":agent_contracts::TaskNoteCitation::MAX_QUOTE_CHARS}}},
                     "scope":{"type":"string","enum":["task","sources"],"description":"Task by default. Use sources for a finding tied to the observed sources."},
                     "text":{"type":"string","minLength":1,"maxLength":agent_contracts::MAX_TASK_NOTE_TEXT},
                     "evidence_call_ids":{"type":"array","minItems":1,"maxItems":agent_contracts::MAX_TASK_NOTE_SOURCES,"items":{"type":"string","maxLength":128}},
@@ -126,6 +133,24 @@ mod tests {
             }
         );
         assert!(serde_json::from_value::<Arguments>(json!({"op":"list","grant":null})).is_err());
+    }
+
+    #[test]
+    fn quoted_conditions_and_hypotheses_can_add_separate_native_evidence() {
+        let citation = json!({"id":"prior","revision":2,"quote":"after a signed tally"});
+        for kind in ["hypothesis", "condition", "work", "finding", "failure"] {
+            let args: Arguments = serde_json::from_value(json!({"op":"put","id":"followup",
+                "expected_revision":0,"kind":kind,"text":"A claim","citation":citation,
+                "evidence_paths":["log.txt"]}))
+            .unwrap();
+            assert_eq!(
+                args.request().unwrap().validate().is_ok(),
+                matches!(kind, "hypothesis" | "condition")
+            );
+        }
+        let args: Arguments =
+            serde_json::from_value(json!({"op":"list","citation":citation})).unwrap();
+        assert!(args.request().is_err());
     }
 
     #[test]

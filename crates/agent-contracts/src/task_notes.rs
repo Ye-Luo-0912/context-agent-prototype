@@ -17,6 +17,8 @@ pub const MAX_TASK_NOTE_BYTES: usize = 8192;
 #[serde(rename_all = "snake_case")]
 pub enum TaskNoteKind {
     Finding,
+    /// A condition for revisiting a judgment. It does not establish a cause.
+    Condition,
     /// A provisional interpretation that may precede source collection.
     Hypothesis,
     Work,
@@ -40,6 +42,43 @@ pub struct TaskNoteBasis {
     pub directive_id: Option<RuntimeInputId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub directive_digest: Option<ContentDigest>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub citation: Option<TaskNoteCitation>,
+    /// The first bindings came from the quoted record; subsequent ones were
+    /// attached to this note itself. All bindings participate in freshness.
+    #[serde(default, skip_serializing_if = "zero_sources")]
+    pub cited_source_count: u8,
+}
+
+fn zero_sources(count: &u8) -> bool {
+    *count == 0
+}
+
+/// Verbatim words of a task-local record. Its native source bindings remain
+/// historical dependencies; quoting the record does not verify an interpretation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskNoteCitation {
+    pub id: String,
+    pub revision: u64,
+    pub quote: String,
+}
+
+impl TaskNoteCitation {
+    pub const MAX_QUOTE_CHARS: usize = 240;
+
+    pub fn validate(&self) -> Result<(), String> {
+        validate_note_id(&self.id)?;
+        if self.revision == 0
+            || self.quote.trim().is_empty()
+            || self.quote.chars().count() > Self::MAX_QUOTE_CHARS
+        {
+            return Err(
+                "citation needs a positive revision and 1..=240 characters of quoted text".into(),
+            );
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,6 +103,8 @@ pub enum TaskNoteRequest {
         /// Runtime resolves these paths into the original call identities.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         evidence_paths: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        citation: Option<TaskNoteCitation>,
     },
 }
 
@@ -87,6 +128,7 @@ impl TaskNoteRequest {
                 text,
                 evidence_call_ids,
                 evidence_paths,
+                citation,
                 ..
             } => {
                 validate_note_id(id)?;
@@ -94,9 +136,17 @@ impl TaskNoteRequest {
                     return Err("task note text must contain 1..=400 characters".into());
                 }
                 let has_no_source = evidence_call_ids.is_empty() && evidence_paths.is_empty();
+                if let Some(citation) = citation {
+                    citation.validate()?;
+                    if !matches!(kind, TaskNoteKind::Condition | TaskNoteKind::Hypothesis) {
+                        return Err("a note citation belongs to a condition or hypothesis".into());
+                    }
+                }
                 if (!evidence_call_ids.is_empty() && !evidence_paths.is_empty())
                     || has_no_source
-                        && (*kind != TaskNoteKind::Hypothesis || *scope != TaskNoteScope::Task)
+                        && citation.is_none()
+                        && (!matches!(kind, TaskNoteKind::Hypothesis | TaskNoteKind::Condition)
+                            || *scope != TaskNoteScope::Task)
                 {
                     return Err(
                         "task notes require exactly one of evidence_call_ids or evidence_paths"
@@ -187,6 +237,22 @@ pub struct TaskNote {
     pub evidence: Vec<TaskNoteEvidence>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub basis: Option<TaskNoteBasis>,
+}
+
+impl TaskNote {
+    pub fn citation(&self) -> Option<&TaskNoteCitation> {
+        self.basis.as_ref()?.citation.as_ref()
+    }
+
+    pub fn cited_source_count(&self) -> usize {
+        self.basis
+            .as_ref()
+            .map_or(0, |b| usize::from(b.cited_source_count))
+    }
+
+    pub fn direct_observations(&self) -> impl Iterator<Item = &TaskNoteEvidence> {
+        self.evidence.iter().skip(self.cited_source_count())
+    }
 }
 
 /// A returned record's dependencies for final freshness checks. These

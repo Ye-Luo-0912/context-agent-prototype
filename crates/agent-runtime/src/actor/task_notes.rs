@@ -110,6 +110,7 @@ impl RuntimeActor {
                 text,
                 evidence_call_ids,
                 evidence_paths,
+                citation,
             } => {
                 let directive = self
                     .state
@@ -126,14 +127,29 @@ impl RuntimeActor {
                     )
                     .map_err(AgentError::InvalidRequest)?
                 };
-                let evidence = crate::execution::task_notes::bind_evidence(
+                let notes = &turn.execution.task_notes;
+                let observed = crate::execution::task_notes::bind_evidence(
                     &turn.turn_frame,
                     self.core.run_id(),
                     turn.turn_id,
                     &evidence_call_ids,
-                    turn.execution.task_notes.get(&id),
+                    notes.get(&id),
                 )
                 .map_err(AgentError::InvalidRequest)?;
+                let (evidence, cited_source_count) = if let Some(cited) = &citation {
+                    let mut sources = notes
+                        .bind_citation(task_id, &id, cited)
+                        .map_err(AgentError::InvalidRequest)?;
+                    let count = sources.len() as u8;
+                    for observation in observed {
+                        if !sources.contains(&observation) {
+                            sources.push(observation);
+                        }
+                    }
+                    (sources, count)
+                } else {
+                    (observed, 0)
+                };
                 let note = turn
                     .execution
                     .task_notes
@@ -148,6 +164,8 @@ impl RuntimeActor {
                             evidence,
                             basis: Some(TaskNoteBasis {
                                 scope,
+                                citation,
+                                cited_source_count,
                                 directive_id: directive.and_then(|input| input.input_id),
                                 directive_digest: directive
                                     .and_then(|input| input.digest.as_deref())
@@ -335,14 +353,22 @@ impl RuntimeActor {
                 claim: previous.text.clone(),
             });
         }
-        turn.execution.task_notes.install(note.clone());
+        let samples = crate::execution::task_notes::short_observed_files(
+            note,
+            &turn.turn_frame,
+            self.core.run_id(),
+            turn.turn_id,
+        );
+        turn.execution
+            .task_notes
+            .install_with_samples(note.clone(), &samples);
         self.state
             .tasks
             .get_mut(note.task_id)
             .expect("current note task")
             .resume
             .task_notes
-            .install(note.clone());
+            .install_with_samples(note.clone(), &samples);
     }
 
     pub(super) fn task_note_checkpoint_pending(&self) -> bool {
@@ -505,6 +531,13 @@ fn format_note_response(
         "persistence":persistence,"checkpoint_sequence":checkpoint_sequence,
         "storage_scope":"task_local",
     });
+    if note.kind == agent_contracts::TaskNoteKind::Condition || note.citation().is_some() {
+        output.set_native_execution_facts(
+            agent_contracts::ToolExecutionFacts::empty()
+                .with_mutation_bound(false)
+                .with_note_dependencies(vec![crate::execution::task_notes::reply_dependency(note)]),
+        );
+    }
 }
 
 /// Read-only query on the admitted tool operation. The actor still fences
@@ -560,7 +593,17 @@ async fn render_task_note_listing(
     }
     let views = listing.notes.views(listing.directive_revision);
     let rows = if id.is_some() {
-        serde_json::json!(views)
+        let mut rows = serde_json::json!(views);
+        for (row, detail) in views
+            .iter()
+            .zip(rows.as_array_mut().expect("note view list"))
+        {
+            if let Some((path, text)) = listing.notes.recorded_file(&row.note) {
+                detail["native_read_at_recording"] =
+                    serde_json::json!({"path": path, "text": text});
+            }
+        }
+        rows
     } else {
         serde_json::json!(
             views

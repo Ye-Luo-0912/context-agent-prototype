@@ -1341,7 +1341,12 @@ pub(crate) fn task_notes_message(
     let focused = !named.is_empty();
     let mut ranked = notes
         .iter()
-        .map(|row| (row, task_note_priority(&row.note, &named)))
+        .map(|row| {
+            (
+                row,
+                task_note_priority(&row.note, &named, selected.map(|(_, old)| old)),
+            )
+        })
         .filter(|(_, priority)| !exact || *priority != TaskNotePriority::Background)
         .collect::<Vec<_>>();
     ranked.sort_by_cached_key(|(row, priority)| {
@@ -1362,7 +1367,11 @@ pub(crate) fn task_notes_message(
             let prior = named
                 .then(|| earlier.iter().find(|prior| prior.id == note.id).copied())
                 .flatten();
-            rows.push(focused_task_note(row, named, prior));
+            let mut projected = focused_task_note(row, named, prior);
+            if let Some(citation) = note.citation() {
+                projected["citation"] = serde_json::json!(citation);
+            }
+            rows.push(projected);
             continue;
         }
         let sources = note.evidence.iter().map(|source| serde_json::json!({
@@ -1380,6 +1389,9 @@ pub(crate) fn task_notes_message(
             projected["earlier_claim_available_by_id"] = serde_json::json!(true);
         } else {
             projected["claim"] = serde_json::json!(bounded_text_chars(&note.text, 200));
+            if let Some(citation) = note.citation() {
+                projected["citation"] = serde_json::json!(citation);
+            }
         }
         rows.push(projected);
     }
@@ -1397,6 +1409,28 @@ pub(crate) fn task_notes_message(
         rows.pop();
     }
     let mut projected_revisions = Vec::new();
+    for row in &rows {
+        let Some(note) = notes
+            .iter()
+            .map(|v| &v.note)
+            .find(|n| row["id"] == n.id.as_str())
+        else {
+            continue;
+        };
+        let inferred_head = !exact && selected.is_some_and(|(head, _)| head.id == note.id);
+        if row.get("claim").is_some()
+            && (inferred_head
+                || note.citation().is_some()
+                || note.kind == agent_contracts::TaskNoteKind::Condition)
+        {
+            projected_revisions.push(ProjectedNoteRevision {
+                id: note.id.clone(),
+                revision: note.revision,
+                matched: inferred_head || query.names(note),
+                status_shown: true,
+            });
+        }
+    }
     if let Some((history, directive_revision)) = history.filter(|_| focused) {
         // Spend the existing projection budget only after selecting the
         // current claims. Historical detail can never displace those rows.
@@ -1407,15 +1441,6 @@ pub(crate) fn task_notes_message(
             else {
                 continue;
             };
-            let inferred_head = !exact && selected.is_some_and(|(head, _)| head.id == note.id);
-            if inferred_head {
-                projected_revisions.push(ProjectedNoteRevision {
-                    id: note.id.clone(),
-                    revision: note.revision,
-                    matched: true,
-                    status_shown: true,
-                });
-            }
             let path_named =
                 |path: &str| agent_contracts::path_exactly_in_directive(directive, path);
             let explicit_source = std::iter::once(*note)
@@ -1466,6 +1491,13 @@ pub(crate) fn task_notes_message(
                     "source_validity":validity,
                     "changed_resources":changed,
                 });
+                if let Some(citation) = prior.citation() {
+                    version["citation"] = serde_json::json!(citation);
+                }
+                if matched && let Some((path, text)) = history.recorded_file(prior) {
+                    version["native_read_at_recording"] =
+                        serde_json::json!({"path":path,"text":text});
+                }
                 let saved = rows[index].clone();
                 if already_shown && exact {
                     // Preserve the existing current-turn excerpt and its shape.
@@ -1490,6 +1522,20 @@ pub(crate) fn task_notes_message(
                         .push(version);
                 }
                 let mut with_history = encode(&rows);
+                if with_history.len() > 4096 {
+                    let version = if already_shown && exact {
+                        rows[index].get_mut("earlier_version_sources")
+                    } else {
+                        rows[index]["superseded_versions"]
+                            .as_array_mut()
+                            .and_then(|v| v.last_mut())
+                    };
+                    if let Some(detail) = version.and_then(serde_json::Value::as_object_mut)
+                        && detail.remove("native_read_at_recording").is_some()
+                    {
+                        with_history = encode(&rows);
+                    }
+                }
                 let status_shown = with_history.len() <= 4096;
                 if !status_shown && !(already_shown && exact) {
                     // Try the existing history shape before dropping a claim
