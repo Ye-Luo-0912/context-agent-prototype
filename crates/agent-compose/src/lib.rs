@@ -1407,6 +1407,9 @@ async fn compose_runtime(
     services = services.with_project_task_progress(project_task_progress);
     services = services
         .with_prompt_layout(prompt_layout)
+        .with_handoff_reserve(
+            env.var_os("FOCUS_AGENT_HANDOFF_RESERVE").as_deref() == Some(std::ffi::OsStr::new("1")),
+        )
         .with_compact_background_reads(
             env.var_os("FOCUS_AGENT_COMPACT_BACKGROUND_READS")
                 .as_deref()

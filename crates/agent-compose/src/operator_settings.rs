@@ -171,6 +171,7 @@ fn provider_key(name: &str) -> bool {
                 | "FOCUS_AGENT_REPLY_SOURCE_REFRESH"
                 | "FOCUS_AGENT_REPLY_SEARCH_REFRESH"
                 | "FOCUS_AGENT_COMPACT_BACKGROUND_READS"
+                | "FOCUS_AGENT_HANDOFF_RESERVE"
                 | "AGENT_DEMO"
         )
 }
@@ -659,6 +660,20 @@ mod tests {
         assert_eq!(plan["OPENAI_API_KEY"], "synthetic-secret");
         assert!(!plan.contains_key("PATH"));
         assert!(!plan.contains_key("MYSQL_PASSWORD"));
+    }
+
+    #[test]
+    fn session_can_opt_into_the_handoff_window_without_changing_its_task_cap() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut config = value(dir.path());
+        config["environment"] = serde_json::json!({"FOCUS_AGENT_HANDOFF_RESERVE":"1"});
+        let settings: Settings = serde_json::from_value(config).unwrap();
+        settings.validate().unwrap();
+        assert_eq!(
+            settings.environment_plan().unwrap()["FOCUS_AGENT_HANDOFF_RESERVE"],
+            "1"
+        );
+        assert_eq!(settings.max_decisions, 10);
     }
 
     #[test]

@@ -1335,7 +1335,19 @@ impl RuntimeActor {
         // Only versions surviving final pack can create a new dependency.
         // The original identity protects current claims about the source;
         // the round's checked identity protects the status we showed.
-        for projection in &stats.projected_note_revisions {
+        let mut prose = directive.to_ascii_lowercase();
+        let followup = uses_prior_file(&prose)
+            || has_current_qualifier(&prose)
+            || ["接手", "刚更新", "接下来", "changed", "take over"]
+                .iter()
+                .any(|word| prose.contains(word));
+        let status_only = stats.projected_note_checks.iter().filter(|check| {
+            !stats
+                .projected_note_revisions
+                .iter()
+                .any(|r| r.id == check.id && r.revision == check.revision)
+        });
+        for projection in stats.projected_note_revisions.iter().chain(status_only) {
             let notes = &execution.task_notes;
             if let Some(note) = notes
                 .get(&projection.id)
@@ -1343,6 +1355,16 @@ impl RuntimeActor {
                 .chain(notes.earlier_revisions(&projection.id))
                 .find(|note| note.revision == projection.revision)
             {
+                // An inferred historical match or explicit note lookup has
+                // its own scope. Other heads are follow-up evidence only
+                // when their subject actually belongs to this question.
+                if !projection.matched
+                    && !query.names(note)
+                    && (note.directive_revision >= execution.directive_revision
+                        || !query.concerns_claim(note, followup))
+                {
+                    continue;
+                }
                 note_records.push(crate::execution::task_notes::reply_dependency(note));
                 if projection.status_shown {
                     note_records.push(notes.checked_reply_dependency(note));
@@ -1375,7 +1397,6 @@ impl RuntimeActor {
         let current = current_file_mentions(directive, named.iter().copied());
         let historical =
             qualified_file_mentions(directive, named.iter().copied(), historical_qualifier);
-        let mut prose = directive.to_ascii_lowercase();
         for path in &named {
             // Path names are data. For example, historic/first.txt may be
             // explicitly requested as current.

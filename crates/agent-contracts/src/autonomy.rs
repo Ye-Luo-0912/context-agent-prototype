@@ -110,6 +110,9 @@ pub enum AutonomousStopReason {
     ModelBlocked,
     FinalReviewLimit,
     DecisionBudget,
+    /// The first turn reached its host-selected allocation. Remaining
+    /// decisions are still available to a later turn on the same task.
+    HandoffReserve,
     CumulativeBudget,
     Deadline,
     BudgetRecoveryRequired,

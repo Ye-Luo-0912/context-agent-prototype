@@ -400,6 +400,9 @@ mod recovery_surface_tests {
 const MAX_REPEATED_EXHAUSTED_GRANT_DENIALS: u8 = 16;
 
 struct ActiveTurn {
+    /// A first-turn allocation only. Cumulative debits belong to the
+    /// task's durable autonomous budget, including on resume or retry.
+    initial_handoff: bool,
     /// A real packed request already removed at least one tool exchange.
     background_roll_seen: bool,
     autonomous_deadline: Option<tokio::time::Instant>,
@@ -948,6 +951,7 @@ mod edit_attempt_tests {
 
     fn turn_with_fact(path: &str, digest: &str, freshness: ResourceFreshness) -> ActiveTurn {
         let mut turn = ActiveTurn {
+            initial_handoff: false,
             background_roll_seen: false,
             autonomous_deadline: None,
             autonomous_report: None,

@@ -697,6 +697,11 @@ impl RuntimeActor {
             tokio::time::Instant::now() + Duration::from_millis(remaining_ms)
         });
         self.state.turn = Some(ActiveTurn {
+            initial_handoff: self.services.handoff_reserve
+                && self.state.autonomous_policy.is_some()
+                && !self.state.autonomous_require_verified_completion
+                && initial_model_round == 0
+                && !continuation,
             background_roll_seen: false,
             autonomous_deadline,
             autonomous_report: None,

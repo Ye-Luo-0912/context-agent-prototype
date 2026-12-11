@@ -86,6 +86,49 @@ impl TaskNoteQuery {
     pub(crate) fn names(&self, note: &TaskNote) -> bool {
         mentions_note_id(&self.text, &note.id)
     }
+
+    /// Reuse the history tokenizer without requiring a superseded revision.
+    /// A distinct business identifier is stronger than a shared topic.
+    pub(crate) fn concerns_claim(&self, note: &TaskNote, implicit_followup: bool) -> bool {
+        let claim = note.text.to_lowercase();
+        let mut ids = business_ids(&self.text).peekable();
+        if ids.peek().is_some() && business_ids(&claim).next().is_some() {
+            return ids.any(|id| business_ids(&claim).any(|other| id == other));
+        }
+        if ids.peek().is_none()
+            && implicit_followup
+            && (self
+                .text
+                .split(|ch: char| !ch.is_ascii_alphanumeric())
+                .any(|w| matches!(w, "it" | "they" | "them"))
+                || ["这批", "这项", "这件", "这笔", "它", "接手", "接下来"]
+                    .iter()
+                    .any(|cue| self.text.contains(cue)))
+        {
+            return true;
+        }
+        let mut subject = history_terms(&self.text);
+        subject.retain(|term| {
+            !matches!(
+                term.as_str(),
+                "now"
+                    | "latest"
+                    | "today"
+                    | "still"
+                    | "actual"
+                    | "currently"
+                    | "current"
+                    | "当前"
+                    | "目前"
+                    | "最新"
+                    | "今天"
+                    | "现行"
+            )
+        });
+        let terms = history_terms(&claim);
+        let mut same = subject.intersection(&terms);
+        same.next().is_some() && (implicit_followup || same.next().is_some())
+    }
 }
 
 // Business identifiers are compared as complete tokens. Their number and
@@ -1109,6 +1152,27 @@ mod tests {
                 "{question}"
             );
         }
+    }
+
+    #[test]
+    fn current_question_scopes_a_visible_claim_without_its_note_name() {
+        let mut note = proposed(&frame(), TaskId::new());
+        note.text = "ARBOR-732: today the carrier needs a signed manifest.".into();
+        for (question, expected) in [
+            ("Can we rely on arbor-732?", true),
+            ("What about ARBOR-7320 and its signed manifest?", false),
+            ("Can it proceed now?", true),
+            ("What is the current carrier rule?", true),
+            ("What is the office address today?", false),
+            ("What is the current price of this lunch?", false),
+        ] {
+            assert_eq!(
+                TaskNoteQuery::new(question).concerns_claim(&note, true),
+                expected,
+                "{question}"
+            );
+        }
+        assert!(!TaskNoteQuery::new("carrier").concerns_claim(&note, false));
     }
 
     #[test]

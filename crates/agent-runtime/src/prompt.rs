@@ -768,8 +768,10 @@ impl PromptAssembler {
         if let Some(evidence) = validation_evidence.filter(|evidence| !evidence.text.is_empty()) {
             current_state_frame.push(ModelMessage::user(evidence.text));
         }
-        if let Some(source_checks) = task_note_source_checks(task_progress) {
+        let mut projected_note_checks = Vec::new();
+        if let Some((source_checks, revisions)) = task_note_source_checks(task_progress) {
             current_state_frame.push(source_checks);
+            projected_note_checks = revisions;
         }
 
         let mut body_stats = ProtocolBodyAssemblyStats {
@@ -783,6 +785,7 @@ impl PromptAssembler {
             task_notes_context_index: None,
             focused_task_notes_state_index: None,
             projected_note_revisions: Vec::new(),
+            projected_note_checks,
             external_context_index,
             external_refs_kept: history.external.len(),
             stable_optional_order: self.stable_optional_order,
@@ -1253,7 +1256,9 @@ fn compact_comparison_values(
 }
 
 /// Host-observed note validity survives omission of the advisory claim text.
-fn task_note_source_checks(progress: Option<&TaskProgressView>) -> Option<ModelMessage> {
+fn task_note_source_checks(
+    progress: Option<&TaskProgressView>,
+) -> Option<(ModelMessage, Vec<ProjectedNoteRevision>)> {
     use agent_contracts::TaskNoteValidity::{NeedsRevalidation, SourceChanged, SourceMissing};
 
     let mut stale = progress?.task_notes.iter().filter(|row| {
@@ -1262,10 +1267,12 @@ fn task_note_source_checks(progress: Option<&TaskProgressView>) -> Option<ModelM
             SourceChanged | SourceMissing | NeedsRevalidation
         )
     });
+    let mut revisions = Vec::new();
     let rows = stale
         .by_ref()
         .take(4)
         .map(|row| {
+            revisions.push(ProjectedNoteRevision::head(&row.note, false));
             let changed_path = row
                 .changed_resources
                 .first()
@@ -1280,13 +1287,16 @@ fn task_note_source_checks(progress: Option<&TaskProgressView>) -> Option<ModelM
     if rows.is_empty() {
         return None;
     }
-    Some(ModelMessage::user(
-        serde_json::json!({
-            "task_note_source_checks": rows,
-            "more": stale.count(),
-            "full_notes_tool": "task.notes",
-        })
-        .to_string(),
+    Some((
+        ModelMessage::user(
+            serde_json::json!({
+                "task_note_source_checks": rows,
+                "more": stale.count(),
+                "full_notes_tool": "task.notes",
+            })
+            .to_string(),
+        ),
+        revisions,
     ))
 }
 
@@ -1298,13 +1308,24 @@ pub(crate) struct TaskNotesMessage {
     projected_revisions: Vec<ProjectedNoteRevision>,
 }
 
-/// Typed provenance for a superseded version that fitted in this packet.
+/// Typed provenance for a version that fitted in this packet.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ProjectedNoteRevision {
     pub(crate) id: String,
     pub(crate) revision: u64,
     pub(crate) matched: bool,
     pub(crate) status_shown: bool,
+}
+
+impl ProjectedNoteRevision {
+    fn head(note: &agent_contracts::TaskNote, matched: bool) -> Self {
+        Self {
+            id: note.id.clone(),
+            revision: note.revision,
+            matched,
+            status_shown: true,
+        }
+    }
 }
 
 pub(crate) fn task_notes_message(
@@ -1397,6 +1418,22 @@ pub(crate) fn task_notes_message(
         rows.pop();
     }
     let mut projected_revisions = Vec::new();
+    // Ordinary claims that survive both row selection and byte trimming
+    // can supply current answers even when the user never names a note.
+    for row in &rows {
+        if row.get("claim").is_some()
+            && let Some(note) = notes
+                .iter()
+                .map(|row| &row.note)
+                .find(|n| row["id"] == n.id.as_str())
+            && crate::execution::task_notes::source_paths(note)
+                .next()
+                .is_some()
+        {
+            let matched = !exact && selected.is_some_and(|(head, _)| head.id == note.id);
+            projected_revisions.push(ProjectedNoteRevision::head(note, matched));
+        }
+    }
     if let Some((history, directive_revision)) = history.filter(|_| focused) {
         // Spend the existing projection budget only after selecting the
         // current claims. Historical detail can never displace those rows.
@@ -1407,15 +1444,6 @@ pub(crate) fn task_notes_message(
             else {
                 continue;
             };
-            let inferred_head = !exact && selected.is_some_and(|(head, _)| head.id == note.id);
-            if inferred_head {
-                projected_revisions.push(ProjectedNoteRevision {
-                    id: note.id.clone(),
-                    revision: note.revision,
-                    matched: true,
-                    status_shown: true,
-                });
-            }
             let path_named =
                 |path: &str| agent_contracts::path_exactly_in_directive(directive, path);
             let explicit_source = std::iter::once(*note)
@@ -2153,6 +2181,8 @@ pub struct ProtocolBodyAssemblyStats {
     pub(crate) task_notes_context_index: Option<usize>,
     pub(crate) focused_task_notes_state_index: Option<usize>,
     pub(crate) projected_note_revisions: Vec<ProjectedNoteRevision>,
+    // In current_state, independently of optional claims in context_frame.
+    pub(crate) projected_note_checks: Vec<ProjectedNoteRevision>,
     pub(crate) external_context_index: Option<usize>,
     pub(crate) external_refs_kept: usize,
     stable_optional_order: bool,
@@ -3187,7 +3217,7 @@ fn runtime_state_tokens(
         + edited_history_notice(task).map_or(0,agent_contracts::tokens::approx_tokens)
         + user_directive_tokens(task)
         + task_note_source_checks(progress)
-            .map_or(0, |message| crate::budget::model_message_tokens(&[message]))
+            .map_or(0, |(message, _)| crate::budget::model_message_tokens(&[message]))
         + current_input
             .and_then(|query| task_notes_message(progress, query, None, &[], None))
             .filter(|notes| notes.focused)
@@ -4953,7 +4983,20 @@ fn progress_header(progress: &TaskProgressView) -> String {
         let recipe_report = recipe_report_can_be_considered(progress);
         let exact_recipe_report = recipe_report && exact_proof;
         let exact_recipe_with_unobserved_check = current_recipe && exact_proof && unlinked_proposal;
-        let stopping_rule = if run.require_verified_task_completion {
+        let initial_window = progress
+            .decision_budget
+            .filter(|b| b.max_rounds < run.decision_limit);
+        if let Some(window) = initial_window {
+            header.push_str(&format!(
+                "Turn limit {} of {} task decisions ({} reserved for follow-up).\n",
+                window.max_rounds,
+                run.decision_limit,
+                run.decision_limit - window.max_rounds
+            ));
+        }
+        let stopping_rule = if initial_window.is_some_and(|b| b.current_round >= b.max_rounds) {
+            "Text-only handoff."
+        } else if run.require_verified_task_completion {
             "Target=verified_task_completion. After current delivery/verification, use task.complete through the existing Core gate. ready_for_review does not close this run. Missing user input or observed blockers may still be reported. No new authority."
         } else if let Some(kind) = run.reported_disposition.filter(|_| !run.disposition_stale) {
             match kind {
@@ -8023,7 +8066,10 @@ stale={stale_bytes:?}"
         );
         let claim = stats.take_task_notes(&mut input).expect("optional note");
         assert!(claim.content.contains(&note.note.text));
-        let check = task_note_source_checks(Some(&progress)).expect("source check");
+        let (check, checks) = task_note_source_checks(Some(&progress)).expect("source check");
+        assert_eq!(stats.projected_note_checks, checks);
+        assert_eq!(checks.len(), 1);
+        assert!(stats.projected_note_revisions.is_empty());
         assert_eq!(check.role, agent_contracts::ModelRole::User);
         assert!(check.content.contains("parser-diagnosis"));
         assert!(check.content.contains("source_changed"));

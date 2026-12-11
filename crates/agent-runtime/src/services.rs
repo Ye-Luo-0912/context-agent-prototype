@@ -119,6 +119,7 @@ pub struct RuntimeServices {
     /// and focus policy are unchanged.
     prompt_layout: PromptLayout,
     pub(crate) compact_background_reads: bool,
+    pub(crate) handoff_reserve: bool,
     pub(crate) file_review: bool,
     pub(crate) counterexample_review: bool,
     pub(crate) project_recall: bool,
@@ -326,6 +327,7 @@ impl RuntimeServices {
             context_pressure_policy: None,
             system_policy_pin: None,
             compact_background_reads: false,
+            handoff_reserve: false,
             file_review: false,
             counterexample_review: false,
             project_recall: false,
@@ -739,6 +741,13 @@ impl RuntimeServices {
     /// Opt-in prompt projection of recoverable background read windows.
     pub fn with_compact_background_reads(mut self, enabled: bool) -> Self {
         self.compact_background_reads = enabled;
+        self
+    }
+
+    /// Leave up to three decisions in the original task ledger for the
+    /// next turn of a multi-turn investigation.
+    pub fn with_handoff_reserve(mut self, enabled: bool) -> Self {
+        self.handoff_reserve = enabled;
         self
     }
 

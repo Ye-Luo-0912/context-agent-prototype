@@ -1192,10 +1192,25 @@ impl RuntimeActor {
         if !self.autonomous_enabled() {
             return configured;
         }
-        self.state
+        let total = self
+            .state
             .task_id
             .and_then(|id| self.state.autonomous_budgets.get(&id))
-            .map_or(configured, |budget| configured.min(budget.decision_limit))
+            .map_or(configured, |budget| configured.min(budget.decision_limit));
+        // Limit the initial turn only. A new directive arriving in flight
+        // can use the remaining allocation, just like a cold continuation.
+        // Small tasks need at least as much room to investigate as to resume.
+        if total >= 6
+            && self
+                .state
+                .turn
+                .as_ref()
+                .is_some_and(|turn| turn.initial_handoff && turn.execution.directive_revision <= 1)
+        {
+            total - 3
+        } else {
+            total
+        }
     }
 
     pub(super) fn sync_autonomous_budget(&mut self) {
@@ -1229,7 +1244,14 @@ impl RuntimeActor {
             .model_transport()
             .cumulative_budget_feedback()
             .map(|feedback| Box::new(feedback.sanitized()));
-        let mut convergence = budget.closeout_reasons(now_ms());
+        let limit = self.decision_round_limit();
+        let mut convergence = if limit < budget.decision_limit {
+            let mut turn_budget = budget.clone();
+            turn_budget.decision_limit = limit;
+            turn_budget.closeout_reasons(now_ms())
+        } else {
+            budget.closeout_reasons(now_ms())
+        };
         use agent_contracts::AutonomousConvergenceReason as Reason;
         if let Some(feedback) = &cumulative_budget {
             match feedback.state {
@@ -1820,6 +1842,19 @@ impl RuntimeActor {
     ) -> AgentResult<()> {
         let Some(task_id) = self.state.task_id else {
             return Ok(());
+        };
+        let reason = if reason == AutonomousStopReason::DecisionBudget
+            && self
+                .state
+                .autonomous_budgets
+                .get(&task_id)
+                .is_some_and(|budget| {
+                    budget.decisions_used < budget.decision_limit
+                        && budget.decisions_used >= self.decision_round_limit()
+                }) {
+            AutonomousStopReason::HandoffReserve
+        } else {
+            reason
         };
         if let Some(b) = self.state.autonomous_budgets.get_mut(&task_id) {
             b.stop_reason = Some(reason);
