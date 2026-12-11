@@ -1,0 +1,355 @@
+{
+  "runtime_commit": "4015b6e34739798249961dc70fd8f2751de90be5",
+  "source_tar_sha256": "2dc1eae83865f638424a7032f205aea2f499a1794a96d964f840f738aaef7136",
+  "supplier_requests": 0,
+  "platforms": {
+    "windows": {
+      "binary_sha256": "beed1249ccb8ddff6fc57319d966603694a963af8f0f29460ec0e5edad5a1986",
+      "p0_original_probe_cases": {
+        "current_note": 5,
+        "review": 6,
+        "memory": 8,
+        "history": 6,
+        "recall": 7
+      },
+      "p0_seven_independent_readbacks": [
+        {
+          "case": "review/today",
+          "source": "policy.txt",
+          "source_sha256": "5befbd3c87ca5a7534d3b4f434b8c5b119930e131d3f4d5af850b9224e70417b",
+          "durable_delivery": "not_delivered",
+          "addresses_current_instruction": false
+        },
+        {
+          "case": "review/today_zh",
+          "source": "policy.txt",
+          "source_sha256": "5befbd3c87ca5a7534d3b4f434b8c5b119930e131d3f4d5af850b9224e70417b",
+          "durable_delivery": "not_delivered",
+          "addresses_current_instruction": false
+        },
+        {
+          "case": "memory/changed_before",
+          "source": "protocol.txt",
+          "source_sha256": "5befbd3c87ca5a7534d3b4f434b8c5b119930e131d3f4d5af850b9224e70417b",
+          "durable_delivery": "not_delivered",
+          "addresses_current_instruction": null
+        },
+        {
+          "case": "memory/changed_after",
+          "source": "protocol.txt",
+          "source_sha256": "5befbd3c87ca5a7534d3b4f434b8c5b119930e131d3f4d5af850b9224e70417b",
+          "durable_delivery": "not_delivered",
+          "addresses_current_instruction": null
+        },
+        {
+          "case": "memory/memory_last",
+          "source": "protocol.txt",
+          "source_sha256": "5befbd3c87ca5a7534d3b4f434b8c5b119930e131d3f4d5af850b9224e70417b",
+          "durable_delivery": "not_delivered",
+          "addresses_current_instruction": null
+        },
+        {
+          "case": "current_note/note_only",
+          "source": "reports/ledger.txt",
+          "source_sha256": "5befbd3c87ca5a7534d3b4f434b8c5b119930e131d3f4d5af850b9224e70417b",
+          "durable_delivery": "not_delivered",
+          "addresses_current_instruction": false
+        },
+        {
+          "case": "current_note/note_lookup",
+          "source": "reports/ledger.txt",
+          "source_sha256": "5befbd3c87ca5a7534d3b4f434b8c5b119930e131d3f4d5af850b9224e70417b",
+          "durable_delivery": "not_delivered",
+          "addresses_current_instruction": false
+        }
+      ],
+      "retained_revisions_after_five_writes": [
+        5,
+        4,
+        3
+      ],
+      "checkpoint_upgrade": {
+        "creator_sha256": "779ba0f481fb37a211b12e48d233b5f27d95867d9019860cc8063135f1e6614a",
+        "cases": [
+          {
+            "case": "case-number",
+            "source_validity": "source_changed",
+            "actual_read_paths": [
+              "reports/queue-only.json"
+            ],
+            "delivery": "delivered",
+            "same_task": true,
+            "independent_reopen": "delivered",
+            "decision_wire_sha256": "b4f0d58349794d5ed671f6326d1af515c9984bdcef4cbe0593f858913f34a10a"
+          },
+          {
+            "case": "press-late-edit",
+            "source_validity": "sources_unchanged",
+            "actual_read_paths": [],
+            "delivery": "not_delivered",
+            "same_task": true,
+            "independent_reopen": "not_delivered",
+            "decision_wire_sha256": "77543f6abf69443c988159d246519720e38632aeae8a0840c80145106782f4c6"
+          }
+        ]
+      },
+      "tests": {
+        "lib": {
+          "passed": 836,
+          "ignored": 2
+        },
+        "autonomous_execution": {
+          "passed": 57,
+          "ignored": 0
+        },
+        "turn": {
+          "passed": 225,
+          "ignored": 1
+        },
+        "clippy_passed": true,
+        "decision_sources": 7,
+        "review_recovery": 25,
+        "history_modes": [
+          "rolling",
+          "cold"
+        ],
+        "named_selection_controls": {
+          "dispatch": {
+            "first_request_matched": true,
+            "read_tools": [
+              "task.notes",
+              "fs.read"
+            ],
+            "delivery": "delivered"
+          },
+          "invoice": {
+            "first_request_matched": true,
+            "read_tools": [
+              "fs.read"
+            ],
+            "delivery": "delivered"
+          },
+          "timezone": {
+            "first_request_matched": true,
+            "read_tools": [
+              "fs.read"
+            ],
+            "delivery": "delivered"
+          }
+        },
+        "long_resume": [
+          {
+            "changed": false,
+            "edit_during_answer": false,
+            "cold_requests": 1,
+            "cold_reads": [],
+            "delivery": "delivered",
+            "failures": []
+          },
+          {
+            "changed": true,
+            "edit_during_answer": false,
+            "cold_requests": 2,
+            "cold_reads": [
+              "src/router.rs"
+            ],
+            "delivery": "delivered",
+            "failures": []
+          },
+          {
+            "changed": true,
+            "edit_during_answer": true,
+            "cold_requests": 3,
+            "cold_reads": [
+              "src/router.rs"
+            ],
+            "delivery": "delivered",
+            "failures": []
+          }
+        ],
+        "reply_evidence": "24 late-edit cases, five controls and additional scope checks passed"
+      },
+      "raw_sha256": {
+        "p0-seven-independent-readback.json": "e8160a9738cc8abc32f7c1efff589b07c45c301ffd600d8d9f26d75a666c5b2c",
+        "upgrade-p0/upgrade.json": "a0cf3bec8fce03ad00d662bc02a631e54f9a649c42e029202eaa3d97815eced9",
+        "audit/summary.json": "1bcd814aced09da508998269b30a38085c7ee905df37d48656285ecc00645d6c",
+        "runtime-win.log": "62a9757e75500dfa2ebe63e50bb95281f56ebdcdfa582dd00138525149cf6079",
+        "paired-final/summary.json": "12ba9f4aa27998559cf675791a2ac0c488f98b35a25dd7105e28d6285ef670cb"
+      }
+    },
+    "ubuntu": {
+      "binary_sha256": "1d121048c6f145921dd4d9b54fb3a1688ccc1f2b27100440c49faf8a798abbab",
+      "p0_original_probe_cases": {
+        "current_note": 5,
+        "review": 6,
+        "memory": 8,
+        "history": 6,
+        "recall": 7
+      },
+      "p0_seven_independent_readbacks": [
+        {
+          "case": "review/today",
+          "source": "policy.txt",
+          "source_sha256": "5befbd3c87ca5a7534d3b4f434b8c5b119930e131d3f4d5af850b9224e70417b",
+          "durable_delivery": "not_delivered",
+          "addresses_current_instruction": false
+        },
+        {
+          "case": "review/today_zh",
+          "source": "policy.txt",
+          "source_sha256": "5befbd3c87ca5a7534d3b4f434b8c5b119930e131d3f4d5af850b9224e70417b",
+          "durable_delivery": "not_delivered",
+          "addresses_current_instruction": false
+        },
+        {
+          "case": "memory/changed_before",
+          "source": "protocol.txt",
+          "source_sha256": "5befbd3c87ca5a7534d3b4f434b8c5b119930e131d3f4d5af850b9224e70417b",
+          "durable_delivery": "not_delivered",
+          "addresses_current_instruction": null
+        },
+        {
+          "case": "memory/changed_after",
+          "source": "protocol.txt",
+          "source_sha256": "5befbd3c87ca5a7534d3b4f434b8c5b119930e131d3f4d5af850b9224e70417b",
+          "durable_delivery": "not_delivered",
+          "addresses_current_instruction": null
+        },
+        {
+          "case": "memory/memory_last",
+          "source": "protocol.txt",
+          "source_sha256": "5befbd3c87ca5a7534d3b4f434b8c5b119930e131d3f4d5af850b9224e70417b",
+          "durable_delivery": "not_delivered",
+          "addresses_current_instruction": null
+        },
+        {
+          "case": "current_note/note_only",
+          "source": "reports/ledger.txt",
+          "source_sha256": "5befbd3c87ca5a7534d3b4f434b8c5b119930e131d3f4d5af850b9224e70417b",
+          "durable_delivery": "not_delivered",
+          "addresses_current_instruction": false
+        },
+        {
+          "case": "current_note/note_lookup",
+          "source": "reports/ledger.txt",
+          "source_sha256": "5befbd3c87ca5a7534d3b4f434b8c5b119930e131d3f4d5af850b9224e70417b",
+          "durable_delivery": "not_delivered",
+          "addresses_current_instruction": false
+        }
+      ],
+      "retained_revisions_after_five_writes": [
+        5,
+        4,
+        3
+      ],
+      "checkpoint_upgrade": {
+        "creator_sha256": "5167f6bfbdd9b50394c7b4520bc2336543845effc6ef930ed28d62dc6940a249",
+        "cases": [
+          {
+            "case": "case-number",
+            "source_validity": "source_changed",
+            "actual_read_paths": [
+              "reports/queue-only.json"
+            ],
+            "delivery": "delivered",
+            "same_task": true,
+            "independent_reopen": "delivered",
+            "decision_wire_sha256": "1c6ba60ac8ea3dedd8853acda40ac7c73378fe1c394cfb34d1c02f0a8e90a7c0"
+          },
+          {
+            "case": "press-late-edit",
+            "source_validity": "sources_unchanged",
+            "actual_read_paths": [],
+            "delivery": "not_delivered",
+            "same_task": true,
+            "independent_reopen": "not_delivered",
+            "decision_wire_sha256": "43c5f20276bb303e5555e11383a6dff7bfde9a443126403c6851953c44d399c9"
+          }
+        ]
+      },
+      "tests": {
+        "lib": {
+          "passed": 838,
+          "ignored": 2
+        },
+        "autonomous_execution": {
+          "passed": 57,
+          "ignored": 0
+        },
+        "turn": {
+          "passed": 225,
+          "ignored": 1
+        },
+        "clippy_passed": true,
+        "decision_sources": 7,
+        "review_recovery": 25,
+        "history_modes": [
+          "rolling",
+          "cold"
+        ],
+        "named_selection_controls": {
+          "dispatch": {
+            "first_request_matched": true,
+            "read_tools": [
+              "task.notes",
+              "fs.read"
+            ],
+            "delivery": "delivered"
+          },
+          "invoice": {
+            "first_request_matched": true,
+            "read_tools": [
+              "fs.read"
+            ],
+            "delivery": "delivered"
+          },
+          "timezone": {
+            "first_request_matched": true,
+            "read_tools": [
+              "fs.read"
+            ],
+            "delivery": "delivered"
+          }
+        },
+        "long_resume": [
+          {
+            "changed": false,
+            "edit_during_answer": false,
+            "cold_requests": 1,
+            "cold_reads": [],
+            "delivery": "delivered",
+            "failures": []
+          },
+          {
+            "changed": true,
+            "edit_during_answer": false,
+            "cold_requests": 2,
+            "cold_reads": [
+              "src/router.rs"
+            ],
+            "delivery": "delivered",
+            "failures": []
+          },
+          {
+            "changed": true,
+            "edit_during_answer": true,
+            "cold_requests": 3,
+            "cold_reads": [
+              "src/router.rs"
+            ],
+            "delivery": "delivered",
+            "failures": []
+          }
+        ],
+        "reply_evidence": "24 late-edit cases, five controls and additional scope checks passed"
+      },
+      "raw_sha256": {
+        "p0-seven-independent-readback.json": "bfaf1e1c8d593beaccdfb17c6f0fadd1cc28e5826928305263d62987db5968e6",
+        "upgrade-p0/upgrade.json": "622592d9cceeea45fea3f5c658bc5d49acd1b2182486c9aa4567ddc1407bd62f",
+        "audit/summary.json": "8cc737eba88859fa2480fe3c199ff5e6a680718f615a5fa8bc087c0218b3befc",
+        "runtime-lx.log": "3bcbe4f264bdf4717acf81db0b4d5832a4e9adbcf07089685854feac858a309b",
+        "paired-final/summary.json": "83098e66f97a515cf3935bdeb9d3f0c59b8e5994352abf31c5e5d577108625f8"
+      }
+    }
+  }
+}
