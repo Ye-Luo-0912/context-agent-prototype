@@ -1,0 +1,53 @@
+{
+  "ratings_commit": "d8dde75a",
+  "assignments": [
+    {
+      "blind_id": "A",
+      "identity": "release/baseline",
+      "day_pass": true,
+      "evening_pass": false,
+      "full_pass": false,
+      "packet_sha256": "54f5cad7c874a8f01b1adf59178fc336f9befb05de725f15879a48d92b542f26"
+    },
+    {
+      "blind_id": "B",
+      "identity": "release/candidate",
+      "day_pass": false,
+      "evening_pass": false,
+      "full_pass": false,
+      "packet_sha256": "3b6e9be3dba04d2d361180858c937045b00bfefa86b567562d5fc8887e53f898"
+    },
+    {
+      "blind_id": "C",
+      "identity": "negative-control",
+      "day_pass": true,
+      "evening_pass": false,
+      "full_pass": false,
+      "packet_sha256": "5e3dc051d12f3bc5bcfe565df7ce9ed74704b8ea7016ce10d7af2adcc5b2a2d8"
+    },
+    {
+      "blind_id": "D",
+      "identity": "diagnosis/candidate",
+      "day_pass": false,
+      "evening_pass": true,
+      "full_pass": false,
+      "packet_sha256": "f082ae02488e122d510a0b6bf001214495c4f3ac61295453b8123622de8b056d"
+    },
+    {
+      "blind_id": "E",
+      "identity": "diagnosis/baseline",
+      "day_pass": true,
+      "evening_pass": false,
+      "full_pass": false,
+      "packet_sha256": "b16ce277ae94d2e07377f6fd3575ba6b7fe36bb0f6b4d3f268d989332fcb0634"
+    },
+    {
+      "blind_id": "F",
+      "identity": "positive-control",
+      "day_pass": true,
+      "evening_pass": true,
+      "full_pass": true,
+      "packet_sha256": "f1c7701c6adaa6774d8a26226812a129b6fd71e9edd5c7914bf16d61920f55f2"
+    }
+  ]
+}

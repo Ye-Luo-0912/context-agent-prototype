@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from collections import Counter
@@ -127,6 +128,9 @@ def scan(stage, summary, wire, earlier, expected_files, change):
             meta = out.get("metadata") or {}
             text = out.get("model_content", "")
             item = {"tool": name, "ok": out["ok"], "request": ordinal}
+            if not out["ok"]:
+                item["diagnostic"] = out["summary"]
+                item["argument_fields"] = sorted(args)
             if args.get("op"):
                 item["op"] = args["op"]
             calls.append(item)
@@ -238,6 +242,7 @@ def scan(stage, summary, wire, earlier, expected_files, change):
         "changed_evidence": evidence,
         "restore": restore,
         "anchor_keys": anchor_keys,
+        "failures": [e["message"] for e in events if e["type"] == "failure"],
     }
 
 
@@ -296,6 +301,23 @@ def audit_arm(folder, entry):
         )
     opening = wires["evening"][0] if wires["evening"] else {"messages": []}
     strings = messages_text(opening)
+    note_checks = []
+    budget = None
+    for message in opening["messages"]:
+        content = message.get("content") or ""
+        if message["role"] != "user" or not isinstance(content, str):
+            continue
+        if content.startswith("TASK ORIGIN") and (
+            match := re.search(r"AUTONOMOUS RUN decisions=(\d+)/(\d+)", content)
+        ):
+            budget = {"used_or_reserved": int(match[1]), "limit": int(match[2])}
+        if content.startswith("{"):
+            try:
+                obj = json.loads(content)
+            except ValueError:
+                continue
+            if isinstance(obj, dict):
+                note_checks.extend(obj.get("task_note_source_checks", []))
     day_records = material(day, inspection["day"]["anchor_keys"])
     cold_records = (
         material(
@@ -330,6 +352,15 @@ def audit_arm(folder, entry):
             "tools": dict(Counter(c["tool"] for c in trace["calls"])),
             "calls": trace["calls"],
             "note_writes": trace["note_writes"],
+            "failures": trace["failures"],
+            "citation_offered": [
+                any(
+                    t["function"]["name"] == "task_notes"
+                    and "citation" in t["function"]["parameters"]["properties"]
+                    for t in req.get("tools", [])
+                )
+                for req in wires[key]
+            ],
             "reads": trace["reads"],
             "records": day_records if key == "day" else cold_records,
             "workspace_files": list(r["workspace_files"]),
@@ -364,6 +395,8 @@ def audit_arm(folder, entry):
         "changed_path": change[0],
         "new_evidence_on_wire": inspection["evening"]["changed_evidence"],
         "opening_tools": offer,
+        "cold_open_budget": budget,
+        "cold_open_note_source_checks": note_checks,
         "day_answer_chars": len(ans),
         "day_answer_longest_verbatim_in_cold_open": text_match,
         "day_answer_fully_visible": bool(ans) and any(ans in s for s in strings),

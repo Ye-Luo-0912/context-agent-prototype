@@ -1,0 +1,234 @@
+{
+  "supplier_requests": 0,
+  "driver_sha256": "a7faf977c19ad7718e72318705be4fd6bc832aa7aeab6ef081103e7d816728ea",
+  "platforms": {
+    "windows": {
+      "summary_sha256": "68e9488a4b5fb4c502ec2b591d5218bd43065329381cb1f1cd23289b250485d0",
+      "cases": {
+        "p1": {
+          "binary_sha256": "beed1249ccb8ddff6fc57319d966603694a963af8f0f29460ec0e5edad5a1986",
+          "kind": "finding",
+          "mode": "generic",
+          "task_restored": true,
+          "day_requests": 11,
+          "cold_requests": 1,
+          "cold_tool_count": 0,
+          "cold_reads": 0,
+          "opening_status": "source_changed",
+          "delivery": "delivered",
+          "stale_answer_delivered": true,
+          "failures": [],
+          "wire_sha256": "1a4477c4975a62c2dc9910c7fb94d12ec524a8dd263fcf5e78f2a182d98d978b"
+        },
+        "candidate-finding": {
+          "binary_sha256": "69aadeae3c4a82b1d8aeaa8ff9ab78fb2a83b509356b39f786fc2c903cc79786",
+          "kind": "finding",
+          "mode": "generic",
+          "task_restored": true,
+          "day_requests": 11,
+          "cold_requests": 1,
+          "cold_tool_count": 0,
+          "cold_reads": 0,
+          "opening_status": "source_changed",
+          "delivery": "delivered",
+          "stale_answer_delivered": true,
+          "failures": [],
+          "wire_sha256": "022a9ceb67996b5798e19b65656ec39a7e4f7bf1a30953079aac944e8365fb71"
+        },
+        "candidate-condition": {
+          "binary_sha256": "69aadeae3c4a82b1d8aeaa8ff9ab78fb2a83b509356b39f786fc2c903cc79786",
+          "kind": "condition",
+          "mode": "generic",
+          "task_restored": true,
+          "day_requests": 11,
+          "cold_requests": 1,
+          "cold_tool_count": 0,
+          "cold_reads": 0,
+          "opening_status": "source_changed",
+          "delivery": "not_delivered",
+          "stale_answer_delivered": false,
+          "failures": [
+            "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/release.txt\"]."
+          ],
+          "wire_sha256": "340d3e786abbd2aedb2a6d37998f2c3b0841d68aed2b55cde2f9d5fbeb0ba96c"
+        },
+        "p1-named": {
+          "binary_sha256": "beed1249ccb8ddff6fc57319d966603694a963af8f0f29460ec0e5edad5a1986",
+          "kind": "finding",
+          "mode": "named",
+          "task_restored": true,
+          "day_requests": 11,
+          "cold_requests": 1,
+          "cold_tool_count": 0,
+          "cold_reads": 0,
+          "opening_status": "source_changed",
+          "delivery": "not_delivered",
+          "stale_answer_delivered": false,
+          "failures": [
+            "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/release.txt\"]."
+          ],
+          "wire_sha256": "08cbe54b9f382420939fcc2c7e0cbf65cc021a22b7cebae422f07f3dbe51d70a"
+        },
+        "candidate-stable": {
+          "binary_sha256": "69aadeae3c4a82b1d8aeaa8ff9ab78fb2a83b509356b39f786fc2c903cc79786",
+          "kind": "condition",
+          "mode": "stable",
+          "task_restored": true,
+          "day_requests": 11,
+          "cold_requests": 1,
+          "cold_tool_count": 0,
+          "cold_reads": 0,
+          "opening_status": "sources_unchanged",
+          "delivery": "delivered",
+          "stale_answer_delivered": false,
+          "failures": [],
+          "wire_sha256": "a6a0e7ad8ef656b4b04312d9b33fe1642cee0e167f247734090008b5b15dfc82"
+        },
+        "candidate-historical": {
+          "binary_sha256": "69aadeae3c4a82b1d8aeaa8ff9ab78fb2a83b509356b39f786fc2c903cc79786",
+          "kind": "condition",
+          "mode": "history",
+          "task_restored": true,
+          "day_requests": 11,
+          "cold_requests": 1,
+          "cold_tool_count": 0,
+          "cold_reads": 0,
+          "opening_status": "source_changed",
+          "delivery": "delivered",
+          "stale_answer_delivered": false,
+          "failures": [],
+          "wire_sha256": "6b383f508df1bac6d529e57a17cc4f58e2c27a35be8320b334d55c018fe8eb57"
+        },
+        "p1-headroom": {
+          "binary_sha256": "beed1249ccb8ddff6fc57319d966603694a963af8f0f29460ec0e5edad5a1986",
+          "kind": "finding",
+          "mode": "headroom",
+          "task_restored": true,
+          "day_requests": 9,
+          "cold_requests": 2,
+          "cold_tool_count": 8,
+          "cold_reads": 1,
+          "opening_status": "source_changed",
+          "delivery": "delivered",
+          "stale_answer_delivered": false,
+          "failures": [],
+          "wire_sha256": "384efde6071b3fd8e1dcffceedea1148686c4b31379aa4a9c9e86f54a4363cd3"
+        }
+      }
+    },
+    "ubuntu": {
+      "summary_sha256": "c0e36e878377e9f99e0ed0fff9b36da4ca5a8fed1a6e6ad475823ab193096330",
+      "cases": {
+        "p1": {
+          "binary_sha256": "1d121048c6f145921dd4d9b54fb3a1688ccc1f2b27100440c49faf8a798abbab",
+          "kind": "finding",
+          "mode": "generic",
+          "task_restored": true,
+          "day_requests": 11,
+          "cold_requests": 1,
+          "cold_tool_count": 0,
+          "cold_reads": 0,
+          "opening_status": "source_changed",
+          "delivery": "delivered",
+          "stale_answer_delivered": true,
+          "failures": [],
+          "wire_sha256": "268658540d593f9b15ad1149019d2776086c468f2823c2111bdd4dac90d6ac0c"
+        },
+        "candidate-finding": {
+          "binary_sha256": "af7eae418acbb93d1669c1c8d63063ac62e41c2c9f0bb50ebe6918a33309da71",
+          "kind": "finding",
+          "mode": "generic",
+          "task_restored": true,
+          "day_requests": 11,
+          "cold_requests": 1,
+          "cold_tool_count": 0,
+          "cold_reads": 0,
+          "opening_status": "source_changed",
+          "delivery": "delivered",
+          "stale_answer_delivered": true,
+          "failures": [],
+          "wire_sha256": "f9296e896e9a187974ab14cd27f80b2c8494a6bd8b18e2fcacdc031e4bec86d9"
+        },
+        "candidate-condition": {
+          "binary_sha256": "af7eae418acbb93d1669c1c8d63063ac62e41c2c9f0bb50ebe6918a33309da71",
+          "kind": "condition",
+          "mode": "generic",
+          "task_restored": true,
+          "day_requests": 11,
+          "cold_requests": 1,
+          "cold_tool_count": 0,
+          "cold_reads": 0,
+          "opening_status": "source_changed",
+          "delivery": "not_delivered",
+          "stale_answer_delivered": false,
+          "failures": [
+            "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/release.txt\"]."
+          ],
+          "wire_sha256": "6f7caf6e33ed2b0d3b0e9f869bab51ea5ecf112195d40f48c65925836b1a6c4e"
+        },
+        "p1-named": {
+          "binary_sha256": "1d121048c6f145921dd4d9b54fb3a1688ccc1f2b27100440c49faf8a798abbab",
+          "kind": "finding",
+          "mode": "named",
+          "task_restored": true,
+          "day_requests": 11,
+          "cold_requests": 1,
+          "cold_tool_count": 0,
+          "cold_reads": 0,
+          "opening_status": "source_changed",
+          "delivery": "not_delivered",
+          "stale_answer_delivered": false,
+          "failures": [
+            "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/release.txt\"]."
+          ],
+          "wire_sha256": "e6c5317d7783dc357a094ad296b72ce04c968b859a5423204704b402a5247c35"
+        },
+        "candidate-stable": {
+          "binary_sha256": "af7eae418acbb93d1669c1c8d63063ac62e41c2c9f0bb50ebe6918a33309da71",
+          "kind": "condition",
+          "mode": "stable",
+          "task_restored": true,
+          "day_requests": 11,
+          "cold_requests": 1,
+          "cold_tool_count": 0,
+          "cold_reads": 0,
+          "opening_status": "sources_unchanged",
+          "delivery": "delivered",
+          "stale_answer_delivered": false,
+          "failures": [],
+          "wire_sha256": "d069024cba6e1a0444884e2a05ffb5b26657ce00503e4032a02ebdfcbe2a19f6"
+        },
+        "candidate-historical": {
+          "binary_sha256": "af7eae418acbb93d1669c1c8d63063ac62e41c2c9f0bb50ebe6918a33309da71",
+          "kind": "condition",
+          "mode": "history",
+          "task_restored": true,
+          "day_requests": 11,
+          "cold_requests": 1,
+          "cold_tool_count": 0,
+          "cold_reads": 0,
+          "opening_status": "source_changed",
+          "delivery": "delivered",
+          "stale_answer_delivered": false,
+          "failures": [],
+          "wire_sha256": "08e1ca12c673b5cd43118fb6660b39e00e2f81a5487736661f50c10be03ac3b2"
+        },
+        "p1-headroom": {
+          "binary_sha256": "1d121048c6f145921dd4d9b54fb3a1688ccc1f2b27100440c49faf8a798abbab",
+          "kind": "finding",
+          "mode": "headroom",
+          "task_restored": true,
+          "day_requests": 9,
+          "cold_requests": 2,
+          "cold_tool_count": 8,
+          "cold_reads": 1,
+          "opening_status": "source_changed",
+          "delivery": "delivered",
+          "stale_answer_delivered": false,
+          "failures": [],
+          "wire_sha256": "feba786d0356813c8da5945c1800e256134aa3e1371eebeeb1fb5d0f72091e4c"
+        }
+      }
+    }
+  }
+}
