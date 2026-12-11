@@ -1,0 +1,73 @@
+{
+  "live": true,
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "schedule": [
+    {
+      "case": "diagnosis",
+      "arm": "previous",
+      "slot": "b3af15b0e152"
+    },
+    {
+      "case": "diagnosis",
+      "arm": "labels",
+      "slot": "bff9280ae915"
+    },
+    {
+      "case": "diagnosis",
+      "arm": "bodies",
+      "slot": "c5d9ec015a69"
+    },
+    {
+      "case": "diagnosis",
+      "arm": "combined",
+      "slot": "0e8287386581"
+    },
+    {
+      "case": "release",
+      "arm": "combined",
+      "slot": "8363f3d7c26a"
+    },
+    {
+      "case": "release",
+      "arm": "bodies",
+      "slot": "29a5f3836212"
+    },
+    {
+      "case": "release",
+      "arm": "labels",
+      "slot": "785edd1efd0e"
+    },
+    {
+      "case": "release",
+      "arm": "previous",
+      "slot": "0223a19e139f"
+    }
+  ],
+  "seed": {
+    "source": {
+      "day/native.jsonl": "173c28fa8d2669ccfbd5078efe58c15f67da0e4c7523cca46f343d0c2e514342",
+      "day/result.json": "dd16df53c38fec84a9fdc851ab9b2930b8fdbf0b8cd3921fff6e0e18d806ad0b"
+    },
+    "checkpoint": "62bf993e67f416e8ba130203f73291f64bd8792b816f6dabaf14fe393c1e3443",
+    "task": "9ead7435-4f91-4e6c-8d0c-87efd47a41e9",
+    "settings": "dae8f595ae1cc47bc990bd0459f265e176458b9390ebc3fbf926181bd007eb5f",
+    "state": "5c9005c38f77d71fda805b0b1ef845069e5871a034d43e4ac7d78d566089d381",
+    "files": {
+      "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+      "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5",
+      "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+      "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+    },
+    "batches": "643924c52c7ac9f5f22b99a9b0f817bc0c2eb7a7ed94fb03f3c1e860cbc48a81",
+    "input_left": 130947,
+    "decisions_left": 4
+  },
+  "binaries": {
+    "previous": "37639cbf32929e56166a4078f695ef2650f8bfe8e266f33056b3725f8f8e6871",
+    "labels": "b3dba78917e326c56f78ed1aa4a0be6aded5c38ef838b2ecc21d19ef02d5f40c",
+    "bodies": "825393a82e8701ac8c8b0620f93a1404b086b8b6cacaa564952ebef58f8805a4",
+    "combined": "59e2c2da30ce482a5e0989ffa1a0451a8d30a5d0e355f19e96319169fea31ba3"
+  },
+  "script_sha256": "85499250b79e6fe81a212e0115739b6fb17535ca49031cb1fad8f955bb55ab4c",
+  "paid_primers": 0
+}

@@ -1,0 +1,42 @@
+{
+  "A": {
+    "identity": "release/combined",
+    "sha256": "aca94f092e9ba6aba4f59c3653084c8bd38e867c542948be4e2847cd6c0670e3"
+  },
+  "B": {
+    "identity": "positive-control",
+    "sha256": "8bb18ecd94bb0316e986bb873b0ba0f902ec4de804e49ad9f6f0ede09816d416"
+  },
+  "C": {
+    "identity": "release/bodies",
+    "sha256": "2fbf1477c72cd14f9b3b2e1e79456ce0783ad81e9b90ff2ce78b25a867e5fd13"
+  },
+  "D": {
+    "identity": "diagnosis/combined",
+    "sha256": "63700e392dbecbfca78e264b0350e7e6a93741647a0a9af2c18e3e48aa167e98"
+  },
+  "E": {
+    "identity": "negative-control",
+    "sha256": "3e3ee8294eed4d1bc11ee73f18e79eda4045d4c1c0f58010bf2d0410e38411ec"
+  },
+  "F": {
+    "identity": "diagnosis/bodies",
+    "sha256": "da7b9d21edc535e4f638ef3eb84f20f06382d725cf2f1bbd21ea2670882599e0"
+  },
+  "G": {
+    "identity": "release/labels",
+    "sha256": "dd0e6700aa8b061090123798e32bcf5f96612c05c8747c9215954b573f934579"
+  },
+  "H": {
+    "identity": "diagnosis/previous",
+    "sha256": "8ef675f2e8fb5a6cea8003b920f7c6dc84c7e74e9c63a9e5306a574b0122127f"
+  },
+  "I": {
+    "identity": "release/previous",
+    "sha256": "5363931a5e3f8844b21cc0fea075b6411112b0b228dcc56483bd7270f1c86825"
+  },
+  "J": {
+    "identity": "diagnosis/labels",
+    "sha256": "54b57f68a8ff863f68d67786633c185525a1d668f27b3c925c2fde7c8246905d"
+  }
+}
