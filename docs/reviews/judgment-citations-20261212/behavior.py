@@ -26,8 +26,21 @@ def run(root):
         by_id = {o["call_id"]: o for o in outputs}
         assert len(outputs) == len(by_id) and all(c["id"] in by_id for c in calls)
         puts = []
+        lookups = []
         for call in calls:
             args = call["arguments"]
+            if (
+                call["name"] == "task.notes"
+                and isinstance(args, dict)
+                and args.get("op") == "list"
+            ):
+                lookups.append(
+                    {
+                        "id": args.get("id"),
+                        "revision": args.get("expected_revision"),
+                        "success": by_id[call["id"]]["ok"],
+                    }
+                )
             if (
                 call["name"] != "task.notes"
                 or not isinstance(args, dict)
@@ -46,6 +59,7 @@ def run(root):
                 item.update(
                     revision=saved["note"]["revision"],
                     changed=saved["changed"],
+                    persistence=saved["persistence"],
                     text=saved["note"]["text"],
                     citation=(saved["note"].get("basis") or {}).get("citation"),
                 )
@@ -94,7 +108,10 @@ def run(root):
             "arm": row["arm"],
             "citation_offered_by_request": offered,
             "prior_native_file_by_request": quotes,
+            "current_source_text_in_first_request": row["current_text"]
+            in json.dumps(wire[0], ensure_ascii=False),
             "puts": puts,
+            "lookups": lookups,
             "successful_put_kinds": dict(
                 Counter(t["kind"] for t in puts if t["success"])
             ),

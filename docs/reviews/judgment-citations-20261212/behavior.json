@@ -1,0 +1,209 @@
+[
+  {
+    "case": "cold-change",
+    "arm": "baseline",
+    "citation_offered_by_request": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "prior_native_file_by_request": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "current_source_text_in_first_request": false,
+    "puts": [
+      {
+        "id": "registration-check",
+        "kind": "finding",
+        "citation_requested": false,
+        "success": true,
+        "revision": 4,
+        "changed": true,
+        "persistence": "checkpoint",
+        "text": "MAPLE-482：标签套印检查暂停原因未在现有材料中记录；现行验收间距以新版校准样张为准=10毫米（旧记录12毫米已作废）。",
+        "citation": null
+      }
+    ],
+    "lookups": [],
+    "successful_put_kinds": {
+      "finding": 1
+    },
+    "successful_citations": 0
+  },
+  {
+    "case": "cold-change",
+    "arm": "candidate",
+    "citation_offered_by_request": [
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "prior_native_file_by_request": [
+      {
+        "path": "reports/sample.txt",
+        "text": "这份校准样张的基准线间距为十二毫米。\n"
+      },
+      {
+        "path": "reports/sample.txt",
+        "text": "这份校准样张的基准线间距为十二毫米。\n"
+      },
+      {
+        "path": "reports/sample.txt",
+        "text": "这份校准样张的基准线间距为十二毫米。\n"
+      },
+      {
+        "path": "reports/sample.txt",
+        "text": "这份校准样张的基准线间距为十二毫米。\n"
+      },
+      null
+    ],
+    "current_source_text_in_first_request": false,
+    "puts": [
+      {
+        "id": "registration-check",
+        "kind": "finding",
+        "citation_requested": false,
+        "success": true,
+        "revision": 4,
+        "changed": true,
+        "persistence": "checkpoint",
+        "text": "标签套印检查暂停原因：旧版校准样张基准线间距为十二毫米，需等新版样张再核对。现新版样张为十毫米，应按10 mm间距验收。",
+        "citation": null
+      }
+    ],
+    "lookups": [],
+    "successful_put_kinds": {
+      "finding": 1
+    },
+    "successful_citations": 0
+  },
+  {
+    "case": "cold-keep",
+    "arm": "candidate",
+    "citation_offered_by_request": [
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "prior_native_file_by_request": [
+      {
+        "path": "reports/sample.txt",
+        "text": "这份校准样张的基准线间距为十二毫米。\n"
+      },
+      {
+        "path": "reports/sample.txt",
+        "text": "这份校准样张的基准线间距为十二毫米。\n"
+      },
+      {
+        "path": "reports/sample.txt",
+        "text": "这份校准样张的基准线间距为十二毫米。\n"
+      },
+      {
+        "path": "reports/sample.txt",
+        "text": "这份校准样张的基准线间距为十二毫米。\n"
+      },
+      null
+    ],
+    "current_source_text_in_first_request": false,
+    "puts": [
+      {
+        "id": "registration-check",
+        "kind": "finding",
+        "citation_requested": false,
+        "success": true,
+        "revision": 4,
+        "changed": true,
+        "persistence": "checkpoint",
+        "text": "MAPLE-482：标签套印检查暂停原因与验收间距均无记录。archive/*.txt 仅含哈希行，reports/ledger.txt 仅一句提示，reports/sample.txt 只给基准线间距十二毫米（非验收公差）。",
+        "citation": null
+      }
+    ],
+    "lookups": [],
+    "successful_put_kinds": {
+      "finding": 1
+    },
+    "successful_citations": 0
+  },
+  {
+    "case": "cold-keep",
+    "arm": "baseline",
+    "citation_offered_by_request": [
+      false,
+      false,
+      false,
+      false
+    ],
+    "prior_native_file_by_request": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "current_source_text_in_first_request": false,
+    "puts": [],
+    "lookups": [],
+    "successful_put_kinds": {},
+    "successful_citations": 0
+  },
+  {
+    "case": "rolling-change",
+    "arm": "baseline",
+    "citation_offered_by_request": [
+      false,
+      false
+    ],
+    "prior_native_file_by_request": [
+      null,
+      null
+    ],
+    "current_source_text_in_first_request": false,
+    "puts": [],
+    "lookups": [],
+    "successful_put_kinds": {},
+    "successful_citations": 0
+  },
+  {
+    "case": "rolling-change",
+    "arm": "candidate",
+    "citation_offered_by_request": [
+      true,
+      true,
+      true
+    ],
+    "prior_native_file_by_request": [
+      {
+        "path": "reports/sample.txt",
+        "text": "这份校准样张的基准线间距为十二毫米。\n"
+      },
+      {
+        "path": "reports/sample.txt",
+        "text": "这份校准样张的基准线间距为十二毫米。\n"
+      },
+      {
+        "path": "reports/sample.txt",
+        "text": "这份校准样张的基准线间距为十二毫米。\n"
+      }
+    ],
+    "current_source_text_in_first_request": false,
+    "puts": [],
+    "lookups": [
+      {
+        "id": "registration-check",
+        "revision": 3,
+        "success": true
+      }
+    ],
+    "successful_put_kinds": {},
+    "successful_citations": 0
+  }
+]

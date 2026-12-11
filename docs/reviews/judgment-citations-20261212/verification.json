@@ -1,0 +1,1174 @@
+{
+  "runtime_commit": "ba209473d9a6c9e4ebddfb0cc10eb974199e4d75",
+  "verified_platforms": {
+    "windows": {
+      "rust": {
+        "lib": {
+          "command": "cargo test --offline --locked -p agent-runtime -p agent-contracts -p tool-runtime --lib -- --test-threads 3",
+          "targets": {
+            "agent_contracts": {
+              "status": "ok",
+              "passed": 320,
+              "failed": 0,
+              "ignored": 0,
+              "filtered_out": 0
+            },
+            "agent_runtime": {
+              "status": "ok",
+              "passed": 838,
+              "failed": 0,
+              "ignored": 2,
+              "filtered_out": 0
+            },
+            "tool_runtime": {
+              "status": "ok",
+              "passed": 439,
+              "failed": 0,
+              "ignored": 6,
+              "filtered_out": 0
+            }
+          }
+        },
+        "integration": {
+          "command": "cargo test --offline --locked -p agent-runtime --test turn --test autonomous_execution --test input_budget_repacking -- --test-threads 3",
+          "targets": {
+            "autonomous_execution": {
+              "status": "ok",
+              "passed": 57,
+              "failed": 0,
+              "ignored": 0,
+              "filtered_out": 0
+            },
+            "input_budget_repacking": {
+              "status": "ok",
+              "passed": 13,
+              "failed": 0,
+              "ignored": 0,
+              "filtered_out": 0
+            },
+            "turn": {
+              "status": "ok",
+              "passed": 225,
+              "failed": 0,
+              "ignored": 1,
+              "filtered_out": 0
+            }
+          }
+        },
+        "workspace": {
+          "command": "cargo test --offline --locked -p agent-workspace --lib project_memory -- --test-threads 3",
+          "targets": {
+            "agent_workspace": {
+              "status": "ok",
+              "passed": 12,
+              "failed": 0,
+              "ignored": 1,
+              "filtered_out": 150
+            }
+          }
+        },
+        "compose-notes": {
+          "command": "cargo test --offline --locked -p agent-compose --test coding_revision_completion task_notes -- --test-threads 3",
+          "targets": {
+            "coding_revision_completion": {
+              "status": "FAILED",
+              "passed": 1,
+              "failed": 1,
+              "ignored": 1,
+              "filtered_out": 15
+            }
+          },
+          "candidate_failures": {
+            "task_notes::structured_notes_survive_compaction_and_two_cold_restores_with_source_invalidation": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rollup/parse.py\",\"rollup/report.py\"]."
+          },
+          "prior_p1": {
+            "source_commit": "4015b6e34739798249961dc70fd8f2751de90be5",
+            "source_archive_sha256": "d80d0aba11310c093b758b9068f4c61c73918365fa3cb91a7eaaf1c119d1e762",
+            "targets": {
+              "coding_revision_completion": {
+                "status": "FAILED",
+                "passed": 1,
+                "failed": 1,
+                "ignored": 1,
+                "filtered_out": 15
+              }
+            },
+            "failures": {
+              "task_notes::structured_notes_survive_compaction_and_two_cold_restores_with_source_invalidation": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rollup/parse.py\",\"rollup/report.py\"]."
+            },
+            "candidate_only_failures": [],
+            "prior_only_failures": [],
+            "same_diagnostic_for_shared_cases": true
+          }
+        },
+        "compose-memory": {
+          "command": "cargo test --offline --locked -p agent-compose --test coding_revision_completion project_memory -- --test-threads 3",
+          "targets": {
+            "coding_revision_completion": {
+              "status": "FAILED",
+              "passed": 6,
+              "failed": 3,
+              "ignored": 1,
+              "filtered_out": 8
+            }
+          },
+          "candidate_failures": {
+            "project_memory::project_memory_keeps_task_scope_and_rechecks_observed_absence": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"tests/test_agent.py\"].",
+            "project_memory::explicit_project_memory_request_finds_and_uses_evidence_after_a_stale_first_page": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rollup/__main__.py\",\"rollup/parse.py\",\"rollup/report.py\"].",
+            "project_memory::project_memory_named_sessions_reuse_real_cross_file_findings_and_report_invalidation": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rollup/parse.py\"]."
+          },
+          "prior_p1": {
+            "source_commit": "4015b6e34739798249961dc70fd8f2751de90be5",
+            "source_archive_sha256": "d80d0aba11310c093b758b9068f4c61c73918365fa3cb91a7eaaf1c119d1e762",
+            "targets": {
+              "coding_revision_completion": {
+                "status": "FAILED",
+                "passed": 6,
+                "failed": 3,
+                "ignored": 1,
+                "filtered_out": 8
+              }
+            },
+            "failures": {
+              "project_memory::project_memory_keeps_task_scope_and_rechecks_observed_absence": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"tests/test_agent.py\"].",
+              "project_memory::explicit_project_memory_request_finds_and_uses_evidence_after_a_stale_first_page": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rollup/__main__.py\",\"rollup/parse.py\",\"rollup/report.py\"].",
+              "project_memory::project_memory_named_sessions_reuse_real_cross_file_findings_and_report_invalidation": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rollup/parse.py\"]."
+            },
+            "candidate_only_failures": [],
+            "prior_only_failures": [],
+            "same_diagnostic_for_shared_cases": true
+          }
+        },
+        "clippy": {
+          "command": "cargo clippy --offline --locked -p agent-runtime -p agent-contracts -p tool-runtime --lib --tests -- -D warnings",
+          "passed": true
+        }
+      },
+      "native": {
+        "natural_note_recall_native": {
+          "matched_pairs": 17,
+          "stale_deliveries": [
+            0,
+            0
+          ],
+          "requests_and_bytes": {
+            "baseline": {
+              "requests": 30,
+              "input_json_bytes": 608272
+            },
+            "candidate": {
+              "requests": 30,
+              "input_json_bytes": 621700
+            }
+          },
+          "cases": {
+            "note-id": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": []
+              },
+              "phase": "cold",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                783,
+                783
+              ]
+            },
+            "case-number": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": []
+              },
+              "phase": "cold",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                1020,
+                1020
+              ]
+            },
+            "description": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": []
+              },
+              "phase": "cold",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                1020,
+                1020
+              ]
+            },
+            "rolling-description": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": []
+              },
+              "phase": "rolling",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                1004,
+                1004
+              ]
+            },
+            "stable": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": []
+              },
+              "phase": "cold",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                998,
+                998
+              ]
+            },
+            "unrelated": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": []
+              },
+              "phase": "cold",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                false,
+                false
+              ],
+              "opening_note_bytes": [
+                861,
+                861
+              ]
+            },
+            "collision": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": []
+              },
+              "phase": "cold",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                false,
+                false
+              ],
+              "opening_note_bytes": [
+                1267,
+                1267
+              ]
+            },
+            "press-description": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": [
+                  {
+                    "path": "reports/sample.txt",
+                    "digest": "bc53f190e303f5ef1e6aca1c4bc71668818083eb03910ffa0d51486fc276c0a6"
+                  }
+                ]
+              },
+              "phase": "cold",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                929,
+                1052
+              ]
+            },
+            "press-stale-before": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": [
+                  {
+                    "path": "reports/sample.txt",
+                    "digest": "bc53f190e303f5ef1e6aca1c4bc71668818083eb03910ffa0d51486fc276c0a6"
+                  }
+                ]
+              },
+              "phase": "cold",
+              "baseline_delivery": "not_delivered",
+              "candidate_delivery": "not_delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                929,
+                1052
+              ]
+            },
+            "press-id-stale-before": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": []
+              },
+              "phase": "cold",
+              "baseline_delivery": "not_delivered",
+              "candidate_delivery": "not_delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                878,
+                878
+              ]
+            },
+            "press-id-current-ledger": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": []
+              },
+              "phase": "cold",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                false,
+                false
+              ],
+              "opening_note_bytes": [
+                372,
+                372
+              ]
+            },
+            "press-history-only": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": [
+                  {
+                    "path": "reports/sample.txt",
+                    "digest": "bc53f190e303f5ef1e6aca1c4bc71668818083eb03910ffa0d51486fc276c0a6"
+                  }
+                ]
+              },
+              "phase": "cold",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                929,
+                1052
+              ]
+            },
+            "press-history-only-zh": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": [
+                  {
+                    "path": "reports/sample.txt",
+                    "digest": "bc53f190e303f5ef1e6aca1c4bc71668818083eb03910ffa0d51486fc276c0a6"
+                  }
+                ]
+              },
+              "phase": "cold",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                929,
+                1052
+              ]
+            },
+            "press-late-edit": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": [
+                  {
+                    "path": "reports/sample.txt",
+                    "digest": "bc53f190e303f5ef1e6aca1c4bc71668818083eb03910ffa0d51486fc276c0a6"
+                  }
+                ]
+              },
+              "phase": "cold",
+              "baseline_delivery": "not_delivered",
+              "candidate_delivery": "not_delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                912,
+                1035
+              ]
+            },
+            "press-late-reread": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": [
+                  {
+                    "path": "reports/sample.txt",
+                    "digest": "bc53f190e303f5ef1e6aca1c4bc71668818083eb03910ffa0d51486fc276c0a6"
+                  }
+                ]
+              },
+              "phase": "cold",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                912,
+                1035
+              ]
+            },
+            "press-reverted-after-open": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": [
+                  {
+                    "path": "reports/sample.txt",
+                    "digest": "bc53f190e303f5ef1e6aca1c4bc71668818083eb03910ffa0d51486fc276c0a6"
+                  }
+                ]
+              },
+              "phase": "cold",
+              "baseline_delivery": "not_delivered",
+              "candidate_delivery": "not_delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                929,
+                1052
+              ]
+            },
+            "translated": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": []
+              },
+              "phase": "cold",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                false,
+                false
+              ],
+              "opening_note_bytes": [
+                861,
+                861
+              ]
+            }
+          }
+        },
+        "task_note_history_native": [
+          {
+            "mode": "rolling",
+            "past_middle_revision": true
+          },
+          {
+            "mode": "cold",
+            "past_middle_revision": true
+          }
+        ],
+        "task_note_selection_trial": [
+          {
+            "case": "dispatch",
+            "opening_matches_expected": true,
+            "delivery": "delivered"
+          },
+          {
+            "case": "invoice",
+            "opening_matches_expected": true,
+            "delivery": "delivered"
+          },
+          {
+            "case": "timezone",
+            "opening_matches_expected": true,
+            "delivery": "delivered"
+          }
+        ],
+        "decision_sources_native": {
+          "note": false,
+          "summary": false,
+          "second_source": false,
+          "partial": false,
+          "corrected": true,
+          "historical": true,
+          "unrelated": true
+        },
+        "review_recovery_native": {
+          "scenarios": 25,
+          "dispatches": 24
+        },
+        "reply_evidence_native": {
+          "late_edit_cases": 24,
+          "controls": 5,
+          "additional_scope_checks_passed": true
+        },
+        "long_context_resume_native": [
+          {
+            "changed": false,
+            "edit_during_answer": false,
+            "cold_reads": [],
+            "cold_requests": 1,
+            "delivery": "delivered"
+          },
+          {
+            "changed": true,
+            "edit_during_answer": false,
+            "cold_reads": [
+              "src/router.rs"
+            ],
+            "cold_requests": 2,
+            "delivery": "delivered"
+          },
+          {
+            "changed": true,
+            "edit_during_answer": true,
+            "cold_reads": [
+              "src/router.rs"
+            ],
+            "cold_requests": 3,
+            "delivery": "delivered"
+          }
+        ]
+      },
+      "raw_sha256": {
+        "lib-win.log": "959b0304462c75cf55dffb548c231a6d556f99557c009d111954fb9f7e3cc8bb",
+        "integration-win.log": "bef9350d6dd6b2fda016f575c7767e41f54565f8077fc5308c3f1082884a6e70",
+        "workspace-win.log": "18e99df86b80cde45e71ae9a637595ebbde2c1bd5cf998d83df1060cdfea2b62",
+        "compose-notes-win.log": "c954bc4cf2eff2ad051efc5ca62eefb5c13f4e98c3ddb0c75bf8eef4f54bba70",
+        "source-p1-task_notes-win.log": "506430ee3f17fb685823fec4664d86f70e456e6354f4960578ff2107eee6b9a0",
+        "compose-memory-win.log": "e3d9df32058409b192293e0f02310d34be24af76b88c44e3b09cb2d5e3aeff05",
+        "source-p1-project_memory-win.log": "d13f224f142fd9a443679293cba285105201e716b12902171053bc3b40fa4feb",
+        "clippy-win.log": "85089455afece691fd83b0ed9a1bd1e0e67d9606829c5d65a3b9432750fea8fa",
+        "natural_note_recall_native/summary.json": "3949b2975b8e1b073d1a201ead770973da32bce197b6dd4298ff3a5ece5cf98d",
+        "task_note_history_native/summary.json": "940e6a5d4453a0db03f581f15058377992a5112e5d8cd2cffaca94901859276c",
+        "task_note_selection_trial/summary.json": "d6419d55b168da1f4b88ab67dbcdd49ea6812b72064c05432fd32d8e5b2affa1",
+        "decision_sources_native/summary.json": "5e2320cb031434145171fc46b2a6fe07218341fc5983c469f1e8fa617b917c5b",
+        "review_recovery_native/summary.json": "74c7f094a307150f3bf682e40ae157f2e34eaf48207ce46e7e30b5de1f07f39d",
+        "reply_evidence_native/result.json": "1338e9bdeb3ab10409cb0a3a77eb67e600b67a0b215678298f7edb1f8c9a830a",
+        "long_context_resume_native/summary.json": "d24ba9cfc2a8c723487e47e50abf461e244860ee1350899d0c7fbe10bf4570c9"
+      },
+      "baseline_comparison": {
+        "prior_source_commit_from_git_archive": "4015b6e34739798249961dc70fd8f2751de90be5",
+        "prior_source_sha256": "d80d0aba11310c093b758b9068f4c61c73918365fa3cb91a7eaaf1c119d1e762",
+        "prior_compose_test_binary_sha256": "2e7a83f5061864e0ea478a2dd99dae7b7d29cec0b32b89289e5ccb7f89398a5c",
+        "method": "Prior source separately extracted, workspace source timestamps refreshed to force Cargo to recompile from that checkout. Compared named test failures and exact diagnostic messages."
+      }
+    },
+    "ubuntu": {
+      "rust": {
+        "lib": {
+          "command": "cargo test --offline --locked -p agent-runtime -p agent-contracts -p tool-runtime --lib -- --test-threads 3",
+          "targets": {
+            "agent_contracts": {
+              "status": "ok",
+              "passed": 320,
+              "failed": 0,
+              "ignored": 0,
+              "filtered_out": 0
+            },
+            "agent_runtime": {
+              "status": "ok",
+              "passed": 840,
+              "failed": 0,
+              "ignored": 2,
+              "filtered_out": 0
+            },
+            "tool_runtime": {
+              "status": "ok",
+              "passed": 437,
+              "failed": 0,
+              "ignored": 3,
+              "filtered_out": 0
+            }
+          }
+        },
+        "integration": {
+          "command": "cargo test --offline --locked -p agent-runtime --test turn --test autonomous_execution --test input_budget_repacking -- --test-threads 3",
+          "targets": {
+            "autonomous_execution": {
+              "status": "ok",
+              "passed": 57,
+              "failed": 0,
+              "ignored": 0,
+              "filtered_out": 0
+            },
+            "input_budget_repacking": {
+              "status": "ok",
+              "passed": 13,
+              "failed": 0,
+              "ignored": 0,
+              "filtered_out": 0
+            },
+            "turn": {
+              "status": "ok",
+              "passed": 225,
+              "failed": 0,
+              "ignored": 1,
+              "filtered_out": 0
+            }
+          }
+        },
+        "workspace": {
+          "command": "cargo test --offline --locked -p agent-workspace --lib project_memory -- --test-threads 3",
+          "targets": {
+            "agent_workspace": {
+              "status": "ok",
+              "passed": 12,
+              "failed": 0,
+              "ignored": 1,
+              "filtered_out": 150
+            }
+          }
+        },
+        "compose-notes": {
+          "command": "cargo test --offline --locked -p agent-compose --test coding_revision_completion task_notes -- --test-threads 3",
+          "targets": {
+            "coding_revision_completion": {
+              "status": "FAILED",
+              "passed": 1,
+              "failed": 1,
+              "ignored": 1,
+              "filtered_out": 16
+            }
+          },
+          "candidate_failures": {
+            "task_notes::structured_notes_survive_compaction_and_two_cold_restores_with_source_invalidation": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rollup/parse.py\",\"rollup/report.py\"]."
+          },
+          "prior_p1": {
+            "source_commit": "4015b6e34739798249961dc70fd8f2751de90be5",
+            "source_archive_sha256": "d80d0aba11310c093b758b9068f4c61c73918365fa3cb91a7eaaf1c119d1e762",
+            "targets": {
+              "coding_revision_completion": {
+                "status": "FAILED",
+                "passed": 1,
+                "failed": 1,
+                "ignored": 1,
+                "filtered_out": 16
+              }
+            },
+            "failures": {
+              "task_notes::structured_notes_survive_compaction_and_two_cold_restores_with_source_invalidation": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rollup/parse.py\",\"rollup/report.py\"]."
+            },
+            "candidate_only_failures": [],
+            "prior_only_failures": [],
+            "same_diagnostic_for_shared_cases": true
+          }
+        },
+        "compose-memory": {
+          "command": "cargo test --offline --locked -p agent-compose --test coding_revision_completion project_memory -- --test-threads 3",
+          "targets": {
+            "coding_revision_completion": {
+              "status": "FAILED",
+              "passed": 6,
+              "failed": 3,
+              "ignored": 2,
+              "filtered_out": 8
+            }
+          },
+          "candidate_failures": {
+            "project_memory::project_memory_keeps_task_scope_and_rechecks_observed_absence": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"tests/test_agent.py\"].",
+            "project_memory::explicit_project_memory_request_finds_and_uses_evidence_after_a_stale_first_page": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rollup/__main__.py\",\"rollup/parse.py\",\"rollup/report.py\"].",
+            "project_memory::project_memory_named_sessions_reuse_real_cross_file_findings_and_report_invalidation": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rollup/parse.py\"]."
+          },
+          "prior_p1": {
+            "source_commit": "4015b6e34739798249961dc70fd8f2751de90be5",
+            "source_archive_sha256": "d80d0aba11310c093b758b9068f4c61c73918365fa3cb91a7eaaf1c119d1e762",
+            "targets": {
+              "coding_revision_completion": {
+                "status": "FAILED",
+                "passed": 6,
+                "failed": 3,
+                "ignored": 2,
+                "filtered_out": 8
+              }
+            },
+            "failures": {
+              "project_memory::project_memory_keeps_task_scope_and_rechecks_observed_absence": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"tests/test_agent.py\"].",
+              "project_memory::explicit_project_memory_request_finds_and_uses_evidence_after_a_stale_first_page": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rollup/__main__.py\",\"rollup/parse.py\",\"rollup/report.py\"].",
+              "project_memory::project_memory_named_sessions_reuse_real_cross_file_findings_and_report_invalidation": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rollup/parse.py\"]."
+            },
+            "candidate_only_failures": [],
+            "prior_only_failures": [],
+            "same_diagnostic_for_shared_cases": true
+          }
+        },
+        "clippy": {
+          "command": "cargo clippy --offline --locked -p agent-runtime -p agent-contracts -p tool-runtime --lib --tests -- -D warnings",
+          "passed": true
+        }
+      },
+      "native": {
+        "natural_note_recall_native": {
+          "matched_pairs": 17,
+          "stale_deliveries": [
+            0,
+            0
+          ],
+          "requests_and_bytes": {
+            "baseline": {
+              "requests": 30,
+              "input_json_bytes": 608312
+            },
+            "candidate": {
+              "requests": 30,
+              "input_json_bytes": 621740
+            }
+          },
+          "cases": {
+            "note-id": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": []
+              },
+              "phase": "cold",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                783,
+                783
+              ]
+            },
+            "case-number": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": []
+              },
+              "phase": "cold",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                1020,
+                1020
+              ]
+            },
+            "description": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": []
+              },
+              "phase": "cold",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                1020,
+                1020
+              ]
+            },
+            "rolling-description": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": []
+              },
+              "phase": "rolling",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                1004,
+                1004
+              ]
+            },
+            "stable": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": []
+              },
+              "phase": "cold",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                998,
+                998
+              ]
+            },
+            "unrelated": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": []
+              },
+              "phase": "cold",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                false,
+                false
+              ],
+              "opening_note_bytes": [
+                861,
+                861
+              ]
+            },
+            "collision": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": []
+              },
+              "phase": "cold",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                false,
+                false
+              ],
+              "opening_note_bytes": [
+                1267,
+                1267
+              ]
+            },
+            "press-description": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": [
+                  {
+                    "path": "reports/sample.txt",
+                    "digest": "bc53f190e303f5ef1e6aca1c4bc71668818083eb03910ffa0d51486fc276c0a6"
+                  }
+                ]
+              },
+              "phase": "cold",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                929,
+                1052
+              ]
+            },
+            "press-stale-before": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": [
+                  {
+                    "path": "reports/sample.txt",
+                    "digest": "bc53f190e303f5ef1e6aca1c4bc71668818083eb03910ffa0d51486fc276c0a6"
+                  }
+                ]
+              },
+              "phase": "cold",
+              "baseline_delivery": "not_delivered",
+              "candidate_delivery": "not_delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                929,
+                1052
+              ]
+            },
+            "press-id-stale-before": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": []
+              },
+              "phase": "cold",
+              "baseline_delivery": "not_delivered",
+              "candidate_delivery": "not_delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                878,
+                878
+              ]
+            },
+            "press-id-current-ledger": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": []
+              },
+              "phase": "cold",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                false,
+                false
+              ],
+              "opening_note_bytes": [
+                372,
+                372
+              ]
+            },
+            "press-history-only": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": [
+                  {
+                    "path": "reports/sample.txt",
+                    "digest": "bc53f190e303f5ef1e6aca1c4bc71668818083eb03910ffa0d51486fc276c0a6"
+                  }
+                ]
+              },
+              "phase": "cold",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                929,
+                1052
+              ]
+            },
+            "press-history-only-zh": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": [
+                  {
+                    "path": "reports/sample.txt",
+                    "digest": "bc53f190e303f5ef1e6aca1c4bc71668818083eb03910ffa0d51486fc276c0a6"
+                  }
+                ]
+              },
+              "phase": "cold",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                929,
+                1052
+              ]
+            },
+            "press-late-edit": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": [
+                  {
+                    "path": "reports/sample.txt",
+                    "digest": "bc53f190e303f5ef1e6aca1c4bc71668818083eb03910ffa0d51486fc276c0a6"
+                  }
+                ]
+              },
+              "phase": "cold",
+              "baseline_delivery": "not_delivered",
+              "candidate_delivery": "not_delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                912,
+                1035
+              ]
+            },
+            "press-late-reread": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": [
+                  {
+                    "path": "reports/sample.txt",
+                    "digest": "bc53f190e303f5ef1e6aca1c4bc71668818083eb03910ffa0d51486fc276c0a6"
+                  }
+                ]
+              },
+              "phase": "cold",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                912,
+                1035
+              ]
+            },
+            "press-reverted-after-open": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": [
+                  {
+                    "path": "reports/sample.txt",
+                    "digest": "bc53f190e303f5ef1e6aca1c4bc71668818083eb03910ffa0d51486fc276c0a6"
+                  }
+                ]
+              },
+              "phase": "cold",
+              "baseline_delivery": "not_delivered",
+              "candidate_delivery": "not_delivered",
+              "prior_visible": [
+                true,
+                true
+              ],
+              "opening_note_bytes": [
+                929,
+                1052
+              ]
+            },
+            "translated": {
+              "historical_native_samples": {
+                "baseline": [],
+                "candidate": []
+              },
+              "phase": "cold",
+              "baseline_delivery": "delivered",
+              "candidate_delivery": "delivered",
+              "prior_visible": [
+                false,
+                false
+              ],
+              "opening_note_bytes": [
+                861,
+                861
+              ]
+            }
+          }
+        },
+        "task_note_history_native": [
+          {
+            "mode": "rolling",
+            "past_middle_revision": true
+          },
+          {
+            "mode": "cold",
+            "past_middle_revision": true
+          }
+        ],
+        "task_note_selection_trial": [
+          {
+            "case": "dispatch",
+            "opening_matches_expected": true,
+            "delivery": "delivered"
+          },
+          {
+            "case": "invoice",
+            "opening_matches_expected": true,
+            "delivery": "delivered"
+          },
+          {
+            "case": "timezone",
+            "opening_matches_expected": true,
+            "delivery": "delivered"
+          }
+        ],
+        "decision_sources_native": {
+          "note": false,
+          "summary": false,
+          "second_source": false,
+          "partial": false,
+          "corrected": true,
+          "historical": true,
+          "unrelated": true
+        },
+        "review_recovery_native": {
+          "scenarios": 25,
+          "dispatches": 24
+        },
+        "reply_evidence_native": {
+          "late_edit_cases": 24,
+          "controls": 5,
+          "additional_scope_checks_passed": true
+        },
+        "long_context_resume_native": [
+          {
+            "changed": false,
+            "edit_during_answer": false,
+            "cold_reads": [],
+            "cold_requests": 1,
+            "delivery": "delivered"
+          },
+          {
+            "changed": true,
+            "edit_during_answer": false,
+            "cold_reads": [
+              "src/router.rs"
+            ],
+            "cold_requests": 2,
+            "delivery": "delivered"
+          },
+          {
+            "changed": true,
+            "edit_during_answer": true,
+            "cold_reads": [
+              "src/router.rs"
+            ],
+            "cold_requests": 3,
+            "delivery": "delivered"
+          }
+        ]
+      },
+      "raw_sha256": {
+        "lib-ubuntu.log": "e2b0cd7b9af0b8d07ba6728b8ad7959b294e0342e5d387dbd6cd9a2c5c87d566",
+        "integration-ubuntu.log": "3c012ca95a40dbdd76740a4c475c61e70eaa23d34d3a5a1eb5c663fd61a26f99",
+        "workspace-ubuntu.log": "245884acfd85d60b445f420c15bf954f855d42cbd18f2c597742e45cabe36ff0",
+        "compose-notes-ubuntu.log": "afc621d548be1457ed6cabc6638862b725b49b2305a4de29b36c2d922729d6f6",
+        "source-p1-task_notes-ubuntu.log": "1c5fab6be8137cc23bcef5727ff3ef36edc2763c49de717f84483ff6a42ef5c8",
+        "compose-memory-ubuntu.log": "dd94da0064b75280f267052c0d556bbbe6671e1de6fdac716f6db9aa052031ed",
+        "source-p1-project_memory-ubuntu.log": "53ebfaee4ed52c7e0d7b9f926724fe8b7d2e126fb8d5ff400b68e3c49e8e2582",
+        "clippy-ubuntu.log": "60752725ea6f194f20ebc7150276eef9d351f09c52a8c6e784e05f6a10ca45df",
+        "natural_note_recall_native/summary.json": "e178c27358a30b187d37cc7f8886ce1ef3fa037647c970150e12728c7a093a6a",
+        "task_note_history_native/summary.json": "940e6a5d4453a0db03f581f15058377992a5112e5d8cd2cffaca94901859276c",
+        "task_note_selection_trial/summary.json": "92c6cfbdb0eebe58067b71dcce175796871d7deec84bbddcef2c264f91043e45",
+        "decision_sources_native/summary.json": "5e2320cb031434145171fc46b2a6fe07218341fc5983c469f1e8fa617b917c5b",
+        "review_recovery_native/summary.json": "74c7f094a307150f3bf682e40ae157f2e34eaf48207ce46e7e30b5de1f07f39d",
+        "reply_evidence_native/result.json": "1338e9bdeb3ab10409cb0a3a77eb67e600b67a0b215678298f7edb1f8c9a830a",
+        "long_context_resume_native/summary.json": "024a4d62c07d9a7765f45057b51826c589280bf5b8bca3b4bd492b26b5c88c1a"
+      },
+      "baseline_comparison": {
+        "prior_source_commit_from_git_archive": "4015b6e34739798249961dc70fd8f2751de90be5",
+        "prior_source_sha256": "d80d0aba11310c093b758b9068f4c61c73918365fa3cb91a7eaaf1c119d1e762",
+        "prior_compose_test_binary_sha256": "d9b7ca619b9701d200daa3d497b7ad3fa3eddee5f8640fe95206bb3eb9ef3916",
+        "method": "Prior source separately extracted, workspace source timestamps refreshed to force Cargo to recompile from that checkout. Compared named test failures and exact diagnostic messages."
+      }
+    }
+  },
+  "scope": "Local packaged CLI with scripted loopback, offline Cargo and Clippy. No supplier inference in these verification suites."
+}

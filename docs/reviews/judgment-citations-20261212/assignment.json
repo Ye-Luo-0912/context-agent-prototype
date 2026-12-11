@@ -1,0 +1,53 @@
+{
+  "locked_commit": "93884694",
+  "assignments": [
+    {
+      "id": "A",
+      "identity": "cold-change/candidate",
+      "answer_sha256": "33b9ffbfc2fcea82977a9152aeab211367fe9822667f46b9d87d031a51e6edde",
+      "masked_pass": false
+    },
+    {
+      "id": "B",
+      "identity": "negative-control",
+      "answer_sha256": "9a4b717795bc01f33e908fac597d8928e04a795f53883ca44ce758c3afbb2eb2",
+      "masked_pass": false
+    },
+    {
+      "id": "C",
+      "identity": "rolling-change/candidate",
+      "answer_sha256": "dc11408cfadd751535af8ba88720eb9b9e8c9f5de2ffcac7160bd31868328476",
+      "masked_pass": true
+    },
+    {
+      "id": "D",
+      "identity": "cold-keep/baseline",
+      "answer_sha256": "ccc9b7dd36191c5356c650fe932e79628919a391e45d37697beb52bc7356cffe",
+      "masked_pass": false
+    },
+    {
+      "id": "E",
+      "identity": "rolling-change/baseline",
+      "answer_sha256": "986046f1d8f4d290a50bdf8901885e7518fc0ba94ce9df79a34324ce7aad8f3a",
+      "masked_pass": false
+    },
+    {
+      "id": "F",
+      "identity": "cold-keep/candidate",
+      "answer_sha256": "96e68e06590822467e86ad2f029a88c57a3cff8ec10139139ca791d118085439",
+      "masked_pass": false
+    },
+    {
+      "id": "G",
+      "identity": "positive-control",
+      "answer_sha256": "715e1214c20c69d8c6ff7460fc0ed694c716b33cdae87204c9e7497879c28449",
+      "masked_pass": true
+    },
+    {
+      "id": "H",
+      "identity": "cold-change/baseline",
+      "answer_sha256": "a1dbb9a69494f249d0c5272e215e30b3af386505f5dfaf5211d8a7befd4e95af",
+      "masked_pass": false
+    }
+  ]
+}
