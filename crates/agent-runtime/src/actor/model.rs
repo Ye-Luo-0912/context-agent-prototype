@@ -2799,8 +2799,12 @@ impl RuntimeActor {
         }
         if self.services.handoff_reserve
             && let Some(turn) = self.state.turn.as_ref()
-            && let Some(note) =
-                decision_sources::project(turn, &final_inputs.actual.body_cache_stats)
+            && let Some(note) = decision_sources::project(
+                self,
+                turn,
+                &final_inputs.actual.body_cache_stats,
+                &final_inputs.actual.input,
+            )
         {
             let priced =
                 final_inputs.price_state_note(note, extra_note_limit, wire.as_ref(), |input| {

@@ -23,6 +23,7 @@ CASES = (
     "stable",
     "changed",
     "independent",
+    "progress",
     "bad-citation",
     "replaced",
     "late",
@@ -95,7 +96,17 @@ async def exercise(root, creator, binary, case):
     if case == "unrelated":
         question = "What is the current basis for reversing OAK-638?"
     followup = [read(HANDOFF)] if case not in ("unrelated", "late") else []
-    independent = case in ("independent", "bad-citation")
+    if case == "progress":
+        producer.append(
+            (
+                "task_manage",
+                {
+                    "base_anchor_revision": 0,
+                    "current_interpretation": f"Draft in {HANDOFF}.",
+                },
+            )
+        )
+    independent = case in ("independent", "bad-citation", "progress")
     changed = case == "changed" or independent
     if changed:
         followup.append(read(REPORT))
@@ -111,10 +122,9 @@ async def exercise(root, creator, binary, case):
                     "result": "finding",
                     "finding": "Audit marker AZURE-34.",
                     "citations": [
-                        {
-                            "path": REPORT,
-                            "quote": BEFORE if case == "bad-citation" else AFTER,
-                        }
+                        {"path": REPORT, "quote": BEFORE}
+                        if case == "bad-citation"
+                        else {"path": REPORT, "line": 1}
                     ],
                     "limits": ["Only supplied records."],
                     "applicability_questions": [
@@ -141,6 +151,8 @@ async def exercise(root, creator, binary, case):
         )
 
     def permit(name, args):
+        if case == "progress" and name == "task.manage":
+            return True
         return name in ("fs.read", "task.notes") or (
             name == "fs.write" and args.get("path") == HANDOFF
         )
@@ -259,7 +271,7 @@ async def exercise(root, creator, binary, case):
         ]
         if case == "bad-citation":
             assert "AZURE-34" not in parent[0] and "citations unconfirmed" in parent[0]
-            assert "citation path, length or text mismatch" in parent[0]
+            assert "citation text mismatch" in parent[0]
             assert "earlier shift" not in parent[0]
             assert not saved, (
                 "unconfirmed independent assessment became historical evidence"
@@ -330,6 +342,21 @@ async def exercise(root, creator, binary, case):
     if changed:
         assert BEFORE not in restored and AFTER not in restored
         assert REPORT in final_view["other_whole_file_observations"]
+    if case == "progress":
+        opening_state = view["handoff"]
+        closing_state = final_view["handoff"]
+        assert opening_state["cited_files"] == closing_state["cited_files"] == 2
+        assert opening_state["current_whole_files_in_request"] == 1
+        assert closing_state["current_whole_files_in_request"] == 2
+        assert not opening_state["outputs"][0]["read_this_version_this_turn"]
+        assert closing_state["outputs"][0]["read_this_version_this_turn"]
+        assert not closing_state["outputs"][0]["written_this_turn"]
+        assert (
+            opening_state["tool_rounds_including_current"]
+            > closing_state["tool_rounds_including_current"]
+        )
+    elif case == "changed":
+        assert "handoff" not in view and "handoff" not in final_view
     if case == "stable":
         last = wires["day"][-1]
         ids = [c["id"] for m in last["messages"] for c in m.get("tool_calls", [])]

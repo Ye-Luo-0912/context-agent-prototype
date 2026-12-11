@@ -1647,6 +1647,9 @@ fn corroborate_snapshots(
     sources: &[CounterexampleSource],
     independent: bool,
 ) -> (ReviewText, Vec<FileBodyWindow>) {
+    if independent {
+        return independent::corroborated(sources, content);
+    }
     #[derive(serde::Deserialize)]
     struct Citation {
         path: String,
@@ -1690,21 +1693,6 @@ fn corroborate_snapshots(
                 }));
             }
         }
-    }
-    if independent {
-        return independent::corroborated(
-            sources,
-            excerpts,
-            report.and_then(|r| {
-                Some(independent::Assessment {
-                    result: r.result,
-                    finding: r.finding,
-                    citations: r.citations.len(),
-                    limits: r.limits,
-                    uncertainty: serde_json::from_str(content.trim()).ok()?,
-                })
-            }),
-        );
     }
     let finding = report
         .as_ref()
@@ -2274,7 +2262,7 @@ mod tests {
             .push(serde_json::json!({"path":"second.txt","quote":"never occurred"}));
         let (text, windows) = corroborate_snapshots(&report.to_string(), &sources, true);
         assert!(windows.is_empty() && !text.text.contains("Independent idea"));
-        assert!(text.text.contains("citation path, length or text mismatch"));
+        assert!(text.text.contains("citation text mismatch"));
         let (invalid, _) = corroborate_snapshots("invalid", &sources, true);
         assert!(invalid.text.contains("invalid report format"));
         report["citations"] = serde_json::json!(vec![report["citations"][0].clone(); 5]);
