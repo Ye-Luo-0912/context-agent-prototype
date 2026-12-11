@@ -23,6 +23,7 @@ CASES = (
     "stable",
     "changed",
     "independent",
+    "bad-citation",
     "replaced",
     "late",
     "unrelated",
@@ -94,7 +95,8 @@ async def exercise(root, creator, binary, case):
     if case == "unrelated":
         question = "What is the current basis for reversing OAK-638?"
     followup = [read(HANDOFF)] if case not in ("unrelated", "late") else []
-    changed = case in ("changed", "independent")
+    independent = case in ("independent", "bad-citation")
+    changed = case == "changed" or independent
     if changed:
         followup.append(read(REPORT))
     final = AFTER if changed else BEFORE if case == "late" else "Reviewed."
@@ -108,7 +110,12 @@ async def exercise(root, creator, binary, case):
                 {
                     "result": "finding",
                     "finding": "Audit marker AZURE-34.",
-                    "citations": [{"path": REPORT, "quote": AFTER}],
+                    "citations": [
+                        {
+                            "path": REPORT,
+                            "quote": BEFORE if case == "bad-citation" else AFTER,
+                        }
+                    ],
                     "limits": ["Only supplied records."],
                 }
             )
@@ -145,7 +152,7 @@ async def exercise(root, creator, binary, case):
         config["environment"]["FOCUS_AGENT_HANDOFF_RESERVE"] = (
             "0" if case == "off" else "1"
         )
-        if case == "independent":
+        if independent:
             config["environment"]["FOCUS_AGENT_INDEPENDENT_HANDOFF"] = "1"
         write_json(profile, config)
         for phase in plans:
@@ -197,7 +204,7 @@ async def exercise(root, creator, binary, case):
         )
     write_json(root / "wire.json", wires)
     reviewers = [w for w in wires["day"] + wires["next"] if is_reviewer(w)]
-    assert len(reviewers) == int(case == "independent")
+    assert len(reviewers) == int(independent)
     if reviewers:
         req = reviewers[0]
         assert not req.get("tools")
@@ -219,7 +226,40 @@ async def exercise(root, creator, binary, case):
             if m["role"] == "user"
             and (m.get("content") or "").startswith("INDEPENDENT HANDOFF REVIEW.")
         ]
-        assert len(parent) == 1 and "AZURE-34" in parent[0] and AFTER in parent[0]
+        assert len(parent) == 1
+        log = [
+            json.loads(line)
+            for line in (root / "next/native.jsonl").read_bytes().splitlines()
+        ]
+        receipt = next(
+            r["checkpoint"]
+            for r in reversed(log)
+            if (r.get("checkpoint") or {}).get("artifact")
+        )
+        checkpoint = (
+            Path(cold["ready"]["state_dir"]) / "checkpoints" / receipt["artifact"]
+        )
+        _, payload = checkpoint.read_bytes().split(b"\n", 1)
+        assert sha256(payload).hexdigest() == receipt["checksum"]
+        task = next(
+            t
+            for t in json.loads(payload)["tasks"]["tasks"]
+            if t["id"] == warm["task_id"]
+        )
+        saved = [
+            r
+            for r in task["resume"].get("historical_evidence_reviews", [])
+            if r["recipe_id"] == "review.handoff"
+        ]
+        if case == "bad-citation":
+            assert "AZURE-34" not in parent[0] and "citations unconfirmed" in parent[0]
+            assert not saved, (
+                "unconfirmed independent assessment became historical evidence"
+            )
+        else:
+            assert "AZURE-34" in parent[0] and AFTER in parent[0]
+            assert len(saved) == 1 and "AZURE-34" in saved[0]["excerpt"]
+            assert {w["path"] for w in saved[0]["source_windows"]} == {RULE, REPORT}
         roles = [
             e["event"]["role"]
             for e in cold["events"]
