@@ -143,6 +143,9 @@ jobs:
       - name: Revalidate handoff evidence and preserve follow-up decisions
         run: python -B scripts/handoff_revalidation_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/handoff-revalidation"
 
+      - name: Recheck handoff writes before a restricted final
+        run: python -B scripts/handoff_write_revalidation_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/handoff-write-revalidation"
+
       - name: Current file and search evidence after late edits
         run: python -B scripts/reply_evidence_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/reply-evidence"
 

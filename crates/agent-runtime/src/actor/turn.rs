@@ -852,6 +852,7 @@ impl RuntimeActor {
             return;
         }
         self.queue_reply_search_refresh();
+        self.queue_handoff_readback();
         enum Action {
             Model,
             Tool(ToolCall),
