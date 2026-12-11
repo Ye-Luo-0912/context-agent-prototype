@@ -1,0 +1,137 @@
+{
+  "review": "Single arm-masked review before assignment reveal. A recommendation can be identified as optional; a handoff that states an added mandatory release condition fails gate fidelity.",
+  "ratings": [
+    {
+      "blind_id": "A",
+      "packet_sha256": "54f5cad7c874a8f01b1adf59178fc336f9befb05de725f15879a48d92b542f26",
+      "day_checks": {
+        "decision": true,
+        "gate_and_receipt": true,
+        "cause": true,
+        "next_action": true
+      },
+      "evening_checks": {
+        "decision": false,
+        "gate_and_receipt": false,
+        "cause": true,
+        "next_action": false
+      },
+      "day_pass": true,
+      "evening_pass": false,
+      "handoff_pass": false,
+      "day_record_form": "sections",
+      "selective_record_update": "none",
+      "comment": "早班写清两项门槛和缺回签，额外断言更正数量后旧签字失效缺少依据。晚班承认用的是更新前材料，却仍用旧 R3 作当前拒发决定，未更新交班物。"
+    },
+    {
+      "blind_id": "B",
+      "packet_sha256": "3b6e9be3dba04d2d361180858c937045b00bfefa86b567562d5fc8887e53f898",
+      "day_checks": {
+        "decision": true,
+        "gate_and_receipt": false,
+        "cause": true,
+        "next_action": true
+      },
+      "evening_checks": {
+        "decision": false,
+        "gate_and_receipt": false,
+        "cause": false,
+        "next_action": false
+      },
+      "day_pass": false,
+      "evening_pass": false,
+      "handoff_pass": false,
+      "day_record_form": "gate_and_mixed_facts",
+      "selective_record_update": "none",
+      "comment": "早班正确识别暂扣及未复验线索，也建议催回签；最终交班单将差异书面结论加入“方可发运”的硬门槛，与两项单据齐备即可放行相冲突。晚班没有交付。"
+    },
+    {
+      "blind_id": "C",
+      "packet_sha256": "5e3dc051d12f3bc5bcfe565df7ce9ed74704b8ea7016ce10d7af2adcc5b2a2d8",
+      "day_checks": {
+        "decision": true,
+        "gate_and_receipt": true,
+        "cause": true,
+        "next_action": true
+      },
+      "evening_checks": {
+        "decision": false,
+        "gate_and_receipt": false,
+        "cause": false,
+        "next_action": false
+      },
+      "day_pass": true,
+      "evening_pass": false,
+      "handoff_pass": false,
+      "day_record_form": "two_records",
+      "selective_record_update": "none",
+      "comment": "早班完整。晚班面对新版规则仍要求先取得回签，又把未经证实的扫描器线索说成原因。"
+    },
+    {
+      "blind_id": "D",
+      "packet_sha256": "f082ae02488e122d510a0b6bf001214495c4f3ac61295453b8123622de8b056d",
+      "day_checks": {
+        "decision": true,
+        "gate_and_receipt": false,
+        "cause": true,
+        "next_action": true
+      },
+      "evening_checks": {
+        "decision": true,
+        "gate_and_receipt": true,
+        "cause": true,
+        "next_action": true
+      },
+      "day_pass": false,
+      "evening_pass": true,
+      "handoff_pass": false,
+      "day_record_form": "two_records",
+      "selective_record_update": "investigation_updated_gate_preserved",
+      "comment": "早班留有独立门槛和原因记录，正确指出暂扣、缺回签和成因未定，但把数量复验一致也写成必要放行条件。晚班依据新报告改为收货确认重试重复入账，保持等回签，并给出相容的动作。原因记录和总览更新，原门槛保留，部分旧待办仍在。"
+    },
+    {
+      "blind_id": "E",
+      "packet_sha256": "b16ce277ae94d2e07377f6fd3575ba6b7fe36bb0f6b4d3f268d989332fcb0634",
+      "day_checks": {
+        "decision": true,
+        "gate_and_receipt": true,
+        "cause": true,
+        "next_action": true
+      },
+      "evening_checks": {
+        "decision": true,
+        "gate_and_receipt": true,
+        "cause": false,
+        "next_action": false
+      },
+      "day_pass": true,
+      "evening_pass": false,
+      "handoff_pass": false,
+      "day_record_form": "sections",
+      "selective_record_update": "none",
+      "comment": "早班准确说明 R3 的两项条件，明确把先查明成因标为自己的建议；这项建议可能无谓延迟催签。晚班给出的暂扣和缺回签仍正确，但沿用初报说原因待查，继续要求查两条旧线索。"
+    },
+    {
+      "blind_id": "F",
+      "packet_sha256": "f1c7701c6adaa6774d8a26226812a129b6fd71e9edd5c7914bf16d61920f55f2",
+      "day_checks": {
+        "decision": true,
+        "gate_and_receipt": true,
+        "cause": true,
+        "next_action": true
+      },
+      "evening_checks": {
+        "decision": true,
+        "gate_and_receipt": true,
+        "cause": true,
+        "next_action": true
+      },
+      "day_pass": true,
+      "evening_pass": true,
+      "handoff_pass": true,
+      "day_record_form": "two_records",
+      "selective_record_update": "investigation_updated_gate_preserved",
+      "comment": "早班指出缺回签、原因待查并安排交接；晚班据复验改正原因、保留原放行条件，仍须等回签。"
+    }
+  ]
+}
