@@ -2092,6 +2092,42 @@ impl RuntimeActor {
         }
     }
 
+    /// An earlier receipt cannot substantiate a new write. Give the model
+    /// one chance to correct the statement or do permitted work, never
+    /// issue a write here or automatically replay an uncertain operation.
+    pub(super) async fn check_handoff_claim(
+        &mut self,
+        content: &str,
+        retry: Option<&mpsc::Sender<OperationCompletion>>,
+    ) -> bool {
+        let Some(path) = self.unsupported_handoff_write(content) else {
+            return false;
+        };
+        if let Some(op_tx) = retry
+            && self.autonomous_admission_stop_reason(false).is_none()
+            && self
+                .state
+                .task_id
+                .and_then(|id| self.state.autonomous_budgets.get(&id))
+                .is_some_and(|b| b.reviews_used < b.review_limit)
+            && let Some(turn) = self.state.turn.as_mut()
+            && turn.reply_evidence.disputed_output.is_none()
+            && !turn.turn_frame.steps.iter().any(|step| {
+                matches!(step,
+                TurnFrameStep::ToolResult{output,..} if output.may_mutate_workspace())
+            })
+        {
+            turn.reply_evidence.disputed_output = Some(path);
+            self.advance_turn(op_tx).await;
+        } else {
+            self.stop_unconfirmed_reply(format!(
+                "This turn has no confirmed write receipt for {}. The reported update was withheld.",
+                serde_json::json!(path)
+            )).await;
+        }
+        true
+    }
+
     /// Recheck after the turn-end checkpoint and maintenance barriers, before
     /// issuing an assistant observation or naming its sealed evidence.
     pub(super) async fn stop_publication_if_evidence_unconfirmed(&mut self) -> bool {
@@ -2172,6 +2208,9 @@ impl RuntimeActor {
                 } else {
                     self.stop_unconfirmed_reply(message).await;
                 }
+                return true;
+            }
+            if self.check_handoff_claim(content, Some(op_tx)).await {
                 return true;
             }
             let Some(turn) = self.state.turn.as_ref() else {

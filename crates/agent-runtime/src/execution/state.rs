@@ -308,6 +308,11 @@ pub struct ExecutionState {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[doc(hidden)]
     pub task_written_versions: Vec<ResourceKey>,
+    /// Version links for explicit references in a confirmed document. These
+    /// are provenance hints only, never a read or permission to use a path.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[doc(hidden)]
+    pub document_origins: Vec<super::DocumentOrigin>,
     /// Sealed, bounded read windows from this task. A new turn only
     /// materializes a body after checking the current file revision.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -3483,6 +3488,8 @@ impl ExecutionState {
                 self.task_written_versions.retain(|old| old != &key);
                 self.task_written_versions.insert(0, key);
                 self.task_written_versions.truncate(MAX_RESUME_FILES);
+                self.document_origins
+                    .retain(|row| self.task_written_versions.contains(&row.document));
             }
         }
     }
@@ -4222,7 +4229,7 @@ pub(super) fn same_operation(row: &FailedCommandFact, identity: &OperationIdenti
         && row.argument_digest == identity.argument_digest
 }
 
-fn valid_written_version(key: &ResourceKey) -> bool {
+pub(super) fn valid_written_version(key: &ResourceKey) -> bool {
     agent_contracts::resource_path_has_exact_identity(&key.path)
         && agent_contracts::canonical_workspace_relative_path(&key.path).as_deref()
             == Some(key.path.as_str())
@@ -4244,6 +4251,7 @@ pub(crate) fn validate_execution_state(state: &ExecutionState) -> Result<(), Str
     {
         return Err("invalid task write origin".into());
     }
+    state.validate_document_origins()?;
     if state
         .comparisons
         .as_deref()

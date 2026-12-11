@@ -24,6 +24,7 @@ CASES = (
     "changed",
     "independent",
     "progress",
+    "lineage",
     "bad-citation",
     "replaced",
     "late",
@@ -65,7 +66,9 @@ async def exercise(root, creator, binary, case):
         rule += "The rest of this file was outside the requested range.\n"
     (project / RULE).write_bytes(rule.encode())
     (project / REPORT).write_bytes((BEFORE + "\n").encode())
-    authored = (PROPOSAL + "\n").encode()
+    authored = (
+        PROPOSAL + (f" See {REPORT}." if case == "lineage" else "") + "\n"
+    ).encode()
     expected = sha256(authored).hexdigest()
     producer = [
         read(RULE, case == "partial"),
@@ -96,7 +99,7 @@ async def exercise(root, creator, binary, case):
     if case == "unrelated":
         question = "What is the current basis for reversing OAK-638?"
     followup = [read(HANDOFF)] if case not in ("unrelated", "late") else []
-    if case == "progress":
+    if case in ("progress", "lineage"):
         producer.append(
             (
                 "task_manage",
@@ -106,7 +109,7 @@ async def exercise(root, creator, binary, case):
                 },
             )
         )
-    independent = case in ("independent", "bad-citation", "progress")
+    independent = case in ("independent", "bad-citation", "progress", "lineage")
     changed = case == "changed" or independent
     if changed:
         followup.append(read(REPORT))
@@ -151,7 +154,7 @@ async def exercise(root, creator, binary, case):
         )
 
     def permit(name, args):
-        if case == "progress" and name == "task.manage":
+        if case in ("progress", "lineage") and name == "task.manage":
             return True
         return name in ("fs.read", "task.notes") or (
             name == "fs.write" and args.get("path") == HANDOFF
@@ -342,6 +345,23 @@ async def exercise(root, creator, binary, case):
     if changed:
         assert BEFORE not in restored and AFTER not in restored
         assert REPORT in final_view["other_whole_file_observations"]
+    if case == "lineage":
+        initial = view["shared_source_versions"][0]
+        assert initial["path"] == REPORT and initial["status"] == "changed"
+        assert initial["revision"] == sha256((BEFORE + "\n").encode()).hexdigest()
+        assert {f"file/{HANDOFF}", "interpretation", "note/incident@1"}.issubset(
+            initial["via"]
+        )
+        assert (
+            final_view["shared_source_versions"][0]["status"] == "changed_body_visible"
+        )
+        write = next(r for r in review["writes"] if r["path"] == HANDOFF)
+        assert write["written_in_latest_turn"] is False
+        assert (
+            write["turn_id"]
+            != write["last_matching_read_turn"]
+            == review["answer"]["turn_id"]
+        )
     if case == "progress":
         opening_state = view["handoff"]
         closing_state = final_view["handoff"]

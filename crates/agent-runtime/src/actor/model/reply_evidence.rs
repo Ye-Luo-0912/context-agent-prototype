@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Default)]
 pub(in crate::actor) struct ReplyEvidence {
+    pub(in crate::actor) disputed_output: Option<String>,
     observed: ReplySources,
     // A subsequent assembly may omit a stale body, or include a different
     // window of the same file. Neither repairs an invalidated dependency.
@@ -411,6 +412,18 @@ impl ReplyEvidence {
         rendered_frame: &TurnFrame,
     ) -> Option<ModelMessage> {
         let mut note = String::new();
+        if let Some(path) = &self.disputed_output {
+            let confirmed = frame.steps.iter().any(|step| {
+                matches!(step,
+                TurnFrameStep::ToolResult{output,facts:Some(facts),..}
+                if output.ok && facts.may_mutate_workspace()==Some(true)
+                    && facts.resource_touches().iter().any(|t|&t.path==path))
+            });
+            if !confirmed {
+                note.push_str(&serde_json::json!({"unconfirmed_write_this_turn":path}).to_string());
+                note.push('\n');
+            }
+        }
         if let Some(suite) = self.pending_suite() {
             note.push_str(&format!(
                 "The test receipt from call {} is an earlier observation and its current applicability could not be confirmed. Recheck the requested verification before reporting a current result.",

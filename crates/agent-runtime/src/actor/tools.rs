@@ -2747,6 +2747,8 @@ impl RuntimeActor {
         // Record only a settled model tool call. Restoring a read, a
         // dispatcher error, or deserializing a note is never a write receipt.
         if self.services.handoff_reserve {
+            turn.execution
+                .observe_document_sources(&turn.turn_frame, output, argument_digest);
             turn.execution.remember_task_write(output);
         }
         let observation = match attribution {

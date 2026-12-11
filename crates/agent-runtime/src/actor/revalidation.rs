@@ -753,6 +753,26 @@ impl RuntimeActor {
                     priority.push(identity);
                 }
             }
+            // A retelling can survive after its original complete read left
+            // the body cache. Rank existing facts only; links grant no read.
+            if self.services.independent_handoff {
+                for root in execution
+                    .document_origins
+                    .iter()
+                    .flat_map(|row| &row.sources)
+                {
+                    if let Some(fact) = execution.fact_for(&root.path)
+                        && let Some(id) =
+                            agent_contracts::file_body_identity(&fact.path, &fact.digest)
+                        && !priority.contains(&id)
+                    {
+                        priority.push(id);
+                    }
+                    if priority.len() >= agent_contracts::MAX_VISIBLE_BODY_HINTS {
+                        break;
+                    }
+                }
+            }
         }
         priority.truncate(agent_contracts::MAX_VISIBLE_BODY_HINTS);
         let turn_id = turn.turn_id;

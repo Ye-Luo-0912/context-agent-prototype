@@ -155,6 +155,9 @@ enum FileState {
 #[derive(Serialize)]
 struct WriteRecord {
     position: Position,
+    turn_id: TurnId,
+    written_in_latest_turn: Option<bool>,
+    last_matching_read_turn: Option<TurnId>,
     path: String,
     tool: String,
     written_digest: ContentDigest,
@@ -489,6 +492,11 @@ pub async fn read(
             };
         }
         let latest_turn = projected.terminal.unwrap_or(WorkTurnResult::Unknown);
+        if let WorkTurnResult::Known {run_id,turn_id,..}=&latest_turn {
+            for write in &mut writes {
+                write.written_in_latest_turn = Some(write.position.run_id==*run_id && write.turn_id==*turn_id);
+            }
+        }
         let needs_current_prerequisite = verification_actions_complete
             && projected.autonomous_stop == Some(AutonomousStopReason::FinalReviewLimit)
             && matches!(&latest_turn, WorkTurnResult::Known {
@@ -1241,6 +1249,22 @@ impl ReviewRows {
                 self.unconfirmed_checks += 1;
             }
         }
+        if output.ok
+            && output.tool_name == "fs.read"
+            && facts.may_mutate_workspace() == Some(false)
+            && let [touch] = facts.resource_touches()
+            && let Some(write) = self.changes.get_mut(&touch.path)
+            && let Some(window) = agent_contracts::file_read_window_from_output(output, touch)
+            && window.complete
+            && window.covers_file
+            && window
+                .revision
+                .as_deref()
+                .and_then(|s| s.parse::<ContentDigest>().ok())
+                == Some(write.written_digest)
+        {
+            write.last_matching_read_turn = Some(turn);
+        }
         if facts.may_mutate_workspace() != Some(true) {
             return;
         }
@@ -1275,6 +1299,9 @@ impl ReviewRows {
                     touch.path.clone(),
                     WriteRecord {
                         position,
+                        turn_id: turn,
+                        written_in_latest_turn: None,
+                        last_matching_read_turn: None,
                         path: touch.path.clone(),
                         tool: output.tool_name.clone(),
                         written_digest: digest,
@@ -1600,6 +1627,19 @@ impl SessionReview {
         }
         for row in &self.writes {
             let _ = writeln!(out, "Write {}  {}", visible(&row.path), label(row.status));
+            let _ = writeln!(
+                out,
+                "  Recorded in turn {} ({})",
+                row.turn_id,
+                match row.written_in_latest_turn {
+                    Some(true) => "latest turn",
+                    Some(false) => "earlier turn",
+                    None => "latest turn unknown",
+                }
+            );
+            if let Some(turn) = row.last_matching_read_turn {
+                let _ = writeln!(out, "  Last full read of that version in turn {turn}");
+            }
         }
         if self.unresolved_write_scope > 0 {
             let _ = writeln!(

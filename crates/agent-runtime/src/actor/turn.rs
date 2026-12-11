@@ -3485,6 +3485,9 @@ impl RuntimeActor {
         if Box::pin(self.stop_publication_if_evidence_unconfirmed()).await {
             return;
         }
+        if Box::pin(self.check_handoff_claim(&content, None)).await {
+            return;
+        }
         let assistant_evidence_identity = self
             .state
             .task_id

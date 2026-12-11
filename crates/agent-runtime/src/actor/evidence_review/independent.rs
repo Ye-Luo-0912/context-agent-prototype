@@ -16,6 +16,47 @@ pub(in crate::actor) struct OutputObservation<'a> {
 }
 
 impl RuntimeActor {
+    pub(in crate::actor) fn unsupported_handoff_write(&self, content: &str) -> Option<String> {
+        if !self.services.independent_handoff
+            || !self.services.handoff_reserve
+            || !self.autonomous_enabled()
+        {
+            return None;
+        }
+        let turn = self.state.turn.as_ref()?;
+        if turn.execution.directive_revision < 2 || !requests_update(&turn.turn_frame.user_message)
+        {
+            return None;
+        }
+        for key in &turn.execution.task_written_versions {
+            if !claims_update(content, &key.path) {
+                continue;
+            }
+            let written = turn.turn_frame.steps.iter().any(|step| {
+                let TurnFrameStep::ToolResult {
+                    output,
+                    facts: Some(facts),
+                    ..
+                } = step
+                else {
+                    return false;
+                };
+                output.ok
+                    && facts.may_mutate_workspace() == Some(true)
+                    && output.native_execution_facts().is_some()
+                    && facts.resource_touches().iter().any(|t| {
+                        t.path == key.path
+                            && t.revision
+                                .as_deref()
+                                .is_some_and(|s| s.parse::<ContentDigest>().is_ok())
+                    })
+            });
+            if !written {
+                return Some(key.path.clone());
+            }
+        }
+        None
+    }
     /// Estimate remaining model calls, not tool authorizations or mandatory
     /// work. Only an optional review can be displaced by this estimate.
     fn handoff_parent_calls(
@@ -173,6 +214,122 @@ impl RuntimeActor {
             Ok(input)
         }))
     }
+}
+
+fn requests_update(text: &str) -> bool {
+    let goal = text.to_ascii_lowercase();
+    [
+        "update ", "revise ", "rewrite ", "更新", "改写", "修订", "同步",
+    ]
+    .iter()
+    .any(|s| goal.contains(s))
+}
+
+// Recognize a narrow, affirmative output declaration. Ambiguity leaves the
+// ordinary final path intact. Text can never establish that a write occurred.
+fn claims_update(content: &str, path: &str) -> bool {
+    let mut fenced = false;
+    for line in content.lines() {
+        let line = line.trim();
+        if line.starts_with("```") || line.starts_with("~~~") {
+            fenced = !fenced;
+            continue;
+        }
+        if fenced || line.starts_with('>') {
+            continue;
+        }
+        for sentence in line.split(['。', '；', ';', '！', '!', '，', ',']) {
+            if !sentence.contains(path) || sentence.contains(['?', '？', '“', '”', '"']) {
+                continue;
+            }
+            let text = sentence.replace("**", "").replace('`', "");
+            if !agent_contracts::path_mentions_in_directive(&text, path)
+                .iter()
+                .any(|s| s.len() == path.len())
+            {
+                continue;
+            }
+            let words = text
+                .replace(path, " <output> ")
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .to_ascii_lowercase();
+            if [
+                "上次",
+                "上一",
+                "此前",
+                "早班",
+                "之前",
+                "原先",
+                "旧版",
+                "历史",
+                "当时",
+                "原文",
+                "并未",
+                "没有",
+                "尚未",
+                "仍未",
+                "不曾",
+                "无需",
+                "示例",
+                "引用",
+                "last turn",
+                "未能",
+                "未写",
+                "未更新",
+                "无法",
+                "若",
+                "假如",
+                "是否",
+                "声称",
+                "previous",
+                "already existed",
+                "earlier",
+                "yesterday",
+                "prior ",
+                "not ",
+                "never ",
+                "couldn't",
+                "didn't",
+                "haven't",
+                "if ",
+                "would ",
+                "reported ",
+                "example",
+            ]
+            .iter()
+            .any(|s| words.contains(s))
+            {
+                continue;
+            }
+            if [
+                "已写入",
+                "已更新",
+                "已经更新",
+                "已经写入",
+                "已重写",
+                "已改写",
+                "已同步更新",
+                "已完成更新",
+                "i updated <output>",
+                "i've updated <output>",
+                "i have updated <output>",
+                "i rewrote <output>",
+                "i wrote <output>",
+                "<output> has been updated",
+                "<output> was updated",
+                "updated <output>",
+                "wrote <output>",
+            ]
+            .iter()
+            .any(|s| words.contains(s))
+            {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 // One parent decision can inspect several files. Only a single overwrite
@@ -468,6 +625,28 @@ pub(super) fn corroborated(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn explicit_output_claim_is_not_an_old_or_negated_statement() {
+        for s in [
+            "- **records/handoff.md**：交班单已写入并回读校验。",
+            "I updated `records/handoff.md`.",
+        ] {
+            assert!(claims_update(s, "records/handoff.md"), "{s}");
+        }
+        for s in [
+            "records/handoff.md 上次已写入。",
+            "没有更新 records/handoff.md。",
+            "records/handoff.md 仍是旧版。",
+            "> records/handoff.md 已更新",
+            "若 records/handoff.md 已更新则继续。",
+            "I updated other/handoff.md.",
+            "I have not updated records/handoff.md.",
+            "```\nI updated records/handoff.md.\n```",
+        ] {
+            assert!(!claims_update(s, "records/handoff.md"), "{s}");
+        }
+    }
 
     #[test]
     fn line_citations_resolve_only_in_the_exact_named_snapshot() {

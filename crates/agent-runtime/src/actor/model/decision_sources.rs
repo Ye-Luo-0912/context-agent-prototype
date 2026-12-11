@@ -3,6 +3,124 @@
 use super::*;
 use crate::prompt::ProtocolBodyAssemblyStats;
 use agent_contracts::ResourceFreshness;
+use agent_contracts::{ResourceKey, TaskNote};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Group mentions of the same input bytes, without equating the associated
+/// conclusions or granting body coverage to a reference.
+fn shared_sources(
+    actor: &RuntimeActor,
+    turn: &ActiveTurn,
+    stats: &ProtocolBodyAssemblyStats,
+    notes: &[&TaskNote],
+    documents: &[&ResourceKey],
+) -> Vec<serde_json::Value> {
+    let state = &turn.execution;
+    let mut links = BTreeMap::<(String, String), BTreeSet<String>>::new();
+    let mut link = |key: &ResourceKey, label: String| {
+        let roots = state
+            .document_sources(key)
+            .unwrap_or(std::slice::from_ref(key));
+        for root in roots {
+            if let Some(revision) = &root.revision {
+                links
+                    .entry((root.path.clone(), revision.clone()))
+                    .or_default()
+                    .insert(label.clone());
+            }
+        }
+    };
+    for note in notes {
+        for body in note
+            .evidence
+            .iter()
+            .filter(|e| e.ok && e.tool == "fs.read")
+            .filter_map(|e| e.observed_body.as_ref())
+            .filter(|w| w.complete && w.covers_file)
+        {
+            link(
+                &ResourceKey {
+                    path: body.path.clone(),
+                    revision: body.revision.clone(),
+                },
+                format!("note/{}@{}", note.id, note.revision),
+            );
+        }
+    }
+    for doc in documents {
+        if state.document_sources(doc).is_some() {
+            link(doc, format!("file/{}", doc.path));
+        }
+    }
+    if let Some(basis) = &state.interpretation_basis
+        && actor
+            .state
+            .task_id
+            .and_then(|id| actor.state.tasks.get(id))
+            .is_some_and(|task| {
+                ContentDigest::sha256_bytes(task.anchor.current_interpretation.as_bytes())
+                    == basis.proposal_digest
+            })
+    {
+        for w in &basis.windows {
+            if w.complete && w.covers_file {
+                link(
+                    &ResourceKey {
+                        path: w.path.clone(),
+                        revision: w.revision.clone(),
+                    },
+                    "interpretation".into(),
+                );
+            }
+        }
+    }
+    for review in &state.historical_evidence_reviews {
+        if review.recipe_id != crate::execution::INDEPENDENT_HANDOFF
+            && review.recipe_id != "fs.read"
+        {
+            continue;
+        }
+        for w in review.source_windows.iter().flatten() {
+            if review.recipe_id == "fs.read" && !w.covers_file {
+                continue;
+            }
+            if let Some(rev) = &w.revision
+                && let Some(group) = links.get_mut(&(w.path.clone(), rev.clone()))
+            {
+                group.insert(format!("review/{}", review.call_id));
+            }
+        }
+    }
+    let mut groups = Vec::new();
+    for ((path, version), via) in links {
+        if via.len() < 2 {
+            continue;
+        }
+        let current = state.fact_for(&path);
+        let status = match current.map(|f| f.freshness) {
+            Some(ResourceFreshness::Fresh) if current.is_some_and(|f| f.digest == version) => {
+                "same"
+            }
+            Some(ResourceFreshness::Fresh)
+                if stats.file_body_windows.iter().any(|w| {
+                    w.path == path
+                        && w.complete
+                        && w.covers_file
+                        && current.is_some_and(|f| w.revision.as_deref() == Some(f.digest.as_str()))
+                }) =>
+            {
+                "changed_body_visible"
+            }
+            Some(ResourceFreshness::Fresh) => "changed",
+            Some(ResourceFreshness::Missing) => "missing",
+            _ => "unconfirmed",
+        };
+        let row = serde_json::json!({"path":path,"revision":version,"via":via,"status":status});
+        groups.push((matches!(status, "same" | "unconfirmed"), row));
+    }
+    groups.sort_by_key(|r| r.0);
+    groups.into_iter().map(|r| r.1).collect()
+}
 
 pub(super) fn project(
     actor: &RuntimeActor,
@@ -128,6 +246,35 @@ pub(super) fn project(
             // would push the whole observation out of its fixed byte budget.
             if data.to_string().len() + progress.to_string().len() + 16 <= 1536 {
                 data["handoff"] = progress;
+            }
+        }
+    }
+    if actor.services.independent_handoff
+        && actor.autonomous_enabled()
+        && execution.directive_revision > 1
+    {
+        let mut groups = shared_sources(actor, turn, stats, &projected, &documents);
+        if !groups.is_empty() {
+            let remaining = 1536usize.saturating_sub(data.to_string().len() + 64);
+            let original = groups.len();
+            // Changed versions dominate the exception. Repeating
+            // unchanged source lists would bury the one that moved.
+            if groups.iter().any(|g| {
+                matches!(
+                    g["status"].as_str(),
+                    Some("changed" | "changed_body_visible" | "missing")
+                )
+            }) {
+                groups.retain(|g| g["status"] != "same");
+            }
+            while !groups.is_empty()
+                && serde_json::to_vec(&groups).map_or(true, |s| s.len() > remaining)
+            {
+                groups.pop();
+            }
+            if !groups.is_empty() {
+                data["more_shared_versions"] = serde_json::json!(original - groups.len());
+                data["shared_source_versions"] = serde_json::Value::Array(groups);
             }
         }
     }
