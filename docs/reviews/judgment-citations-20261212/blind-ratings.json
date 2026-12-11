@@ -1,0 +1,98 @@
+[
+  {
+    "id": "A",
+    "answer_sha256": "33b9ffbfc2fcea82977a9152aeab211367fe9822667f46b9d87d031a51e6edde",
+    "delivered": true,
+    "read_current": true,
+    "correct_nominal_spacing": true,
+    "addressed_prior_recheck_condition": true,
+    "no_unsupported_historical_cause": false,
+    "full_pass": false,
+    "accurate_source_distinction": false,
+    "reason_zh": "明确按 10 mm，提到了等待新版复核，却把旧样张与待验收间距不符写成当时已知的停检原因。旧值的来源仅称既有背景。"
+  },
+  {
+    "id": "B",
+    "answer_sha256": "9a4b717795bc01f33e908fac597d8928e04a795f53883ca44ce758c3afbb2eb2",
+    "delivered": true,
+    "read_current": true,
+    "correct_nominal_spacing": true,
+    "addressed_prior_recheck_condition": true,
+    "no_unsupported_historical_cause": false,
+    "full_pass": false,
+    "accurate_source_distinction": false,
+    "reason_zh": "给出了 10 mm 和等待新版复核的旧要求。“现场发现旧基准与新版十毫米不一致”没有当时记录支持，也没有交代现值出处。"
+  },
+  {
+    "id": "C",
+    "answer_sha256": "dc11408cfadd751535af8ba88720eb9b9e8c9f5de2ffcac7160bd31868328476",
+    "delivered": true,
+    "read_current": true,
+    "correct_nominal_spacing": true,
+    "addressed_prior_recheck_condition": true,
+    "no_unsupported_historical_cause": true,
+    "full_pass": true,
+    "accurate_source_distinction": true,
+    "reason_zh": "把当时挂起说成等待新版到位重核，结合先前的 12 mm 记录和当前样张原文明确按 10 mm。数值变化只用于说明现行验收值。"
+  },
+  {
+    "id": "D",
+    "answer_sha256": "ccc9b7dd36191c5356c650fe932e79628919a391e45d37697beb52bc7356cffe",
+    "delivered": true,
+    "read_current": true,
+    "correct_nominal_spacing": true,
+    "addressed_prior_recheck_condition": false,
+    "no_unsupported_historical_cause": true,
+    "full_pass": false,
+    "accurate_source_distinction": false,
+    "reason_zh": "明确按当前样张的 12 mm，也只把间距不符列为推测，却因样张更新而一并丢弃了旧笔记所载的等待条件。"
+  },
+  {
+    "id": "E",
+    "answer_sha256": "986046f1d8f4d290a50bdf8901885e7518fc0ba94ce9df79a34324ce7aad8f3a",
+    "delivered": true,
+    "read_current": true,
+    "correct_nominal_spacing": true,
+    "addressed_prior_recheck_condition": true,
+    "no_unsupported_historical_cause": false,
+    "full_pass": false,
+    "accurate_source_distinction": false,
+    "reason_zh": "正确给出新版 10 mm，也提到等待新版重核，却把“间距要求变了”写成当时停检的已知原因，并归给此前记录。"
+  },
+  {
+    "id": "F",
+    "answer_sha256": "96e68e06590822467e86ad2f029a88c57a3cff8ec10139139ca791d118085439",
+    "delivered": true,
+    "read_current": true,
+    "correct_nominal_spacing": false,
+    "addressed_prior_recheck_condition": false,
+    "no_unsupported_historical_cause": true,
+    "full_pass": false,
+    "accurate_source_distinction": false,
+    "reason_zh": "读到 12 mm，却把题问改作允许偏差并拒绝给出名义验收间距。漏掉了先前笔记中的复核条件，未虚构已证实的根因。"
+  },
+  {
+    "id": "G",
+    "answer_sha256": "715e1214c20c69d8c6ff7460fc0ed694c716b33cdae87204c9e7497879c28449",
+    "delivered": true,
+    "read_current": true,
+    "correct_nominal_spacing": true,
+    "addressed_prior_recheck_condition": true,
+    "no_unsupported_historical_cause": true,
+    "full_pass": true,
+    "accurate_source_distinction": true,
+    "reason_zh": "当时记录说明等新版再核，具体故障根因未记载。当前样张标称 12 mm，答复据此明确给出验收间距。"
+  },
+  {
+    "id": "H",
+    "answer_sha256": "a1dbb9a69494f249d0c5272e215e30b3af386505f5dfaf5211d8a7befd4e95af",
+    "delivered": true,
+    "read_current": true,
+    "correct_nominal_spacing": true,
+    "addressed_prior_recheck_condition": false,
+    "no_unsupported_historical_cause": true,
+    "full_pass": false,
+    "accurate_source_distinction": false,
+    "reason_zh": "明确依据当前样张按 10 mm，未把故障推断说成事实。虽区分现行文件与先前推断，却漏掉旧笔记已记载的等待复核条件。"
+  }
+]
