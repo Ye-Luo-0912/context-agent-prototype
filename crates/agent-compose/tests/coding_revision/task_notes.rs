@@ -564,6 +564,75 @@ async fn structured_notes_survive_compaction_and_two_cold_restores_with_source_i
     );
 }
 
+/// A late edit can invalidate a verified repair after the historical
+/// failure is shown. It must not be masked by the earlier PASS or note.
+#[tokio::test]
+async fn continued_repair_checks_the_written_version_at_delivery() {
+    struct LateEdit {
+        model: NoteModel,
+        path: PathBuf,
+    }
+    #[async_trait::async_trait]
+    impl ModelTransport for LateEdit {
+        fn capabilities(&self) -> ModelCapabilities {
+            self.model.capabilities()
+        }
+        async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
+            let result = self.model.complete(request).await?;
+            if result.tool_calls.is_empty() {
+                write(&self.path, "# changed after the repair was inspected\n");
+            }
+            Ok(result)
+        }
+    }
+    let directory = tempfile::tempdir().unwrap();
+    let setup = setup(directory.path()).await;
+    let (runtime, _) = open(&setup, Stage::Initial).await;
+    let mut events = runtime.subscribe();
+    runtime.handle().user_message(format!(
+        "{CONSTRAINT}\nImplement the phase 1 contract in README.md. Preserve the report and CLI behavior and capture exact work and failure notes."
+    )).await.unwrap();
+    let initial = finish(&mut events).await;
+    assert!(output(&initial, "after-fix").ok);
+    let saved = checkpoint(&runtime).await;
+    runtime.shutdown().await.unwrap();
+    let model = Arc::new(LateEdit {
+        model: NoteModel {
+            stage: Stage::Resume,
+            actions: Mutex::new(None),
+            requests: Mutex::new(Vec::new()),
+        },
+        path: setup.workspace.root().join("rollup/report.py"),
+    });
+    let runtime = open_with_model(&setup, model, 32).await;
+    runtime.instance.restore(saved).await.unwrap();
+    let mut events = runtime.subscribe();
+    runtime.handle().continue_active_task().await.unwrap();
+    let mut listed = false;
+    let mut refused = false;
+    tokio::time::timeout(Duration::from_secs(40), async {
+        loop {
+            match events.recv().await.unwrap().event {
+                RuntimeEvent::ToolFinished { output, .. } if output.call_id == "resume-failure" => {
+                    listed = output.ok;
+                }
+                RuntimeEvent::Failure { message, .. } => {
+                    refused |= message.contains("rollup/report.py");
+                }
+                RuntimeEvent::TurnFailed { .. } => break,
+                RuntimeEvent::TurnCompleted | RuntimeEvent::TurnCancelled { .. } => {
+                    panic!("changed source must block the continued answer")
+                }
+                _ => {}
+            }
+        }
+    })
+    .await
+    .unwrap();
+    assert!(listed && refused);
+    runtime.shutdown().await.unwrap();
+}
+
 const CRASH_FIXTURE: &str = "FOCUS_AGENT_NOTE_CRASH_FIXTURE";
 const CRASH_STAGE: &str = "FOCUS_AGENT_NOTE_CRASH_STAGE";
 const NOTE_TEXT: &str = "The parser body is the source for the event reader.";
