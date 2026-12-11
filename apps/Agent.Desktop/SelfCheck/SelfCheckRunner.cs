@@ -142,6 +142,24 @@ internal static class SelfCheckRunner
             "无计量时隐藏；有计量时给「上下文已用 N%」且环形实线按百分比",
             $"隐藏={hidden}，文案=\"{chipText}\"，几何={chipGeom.GetType().Name}");
 
+        // 执行面：只转述计数与枚举，不推断完成。
+        var batch = MainWindowViewModel.DescribeBatchSettled(5, 5, 3, 2, 0, 1);
+        var frontier = MainWindowViewModel.DescribeFrontier(4, 2, 9);
+        var negative = MainWindowViewModel.DescribeNegativeFact("fs.read", "notes.md", "not_found");
+        var scopeClosed = MainWindowViewModel.DescribeScopeClosed("scope-7", 3);
+        report.Expect(
+            "执行面-批次与负事实",
+            batch.Contains("请求 5", StringComparison.Ordinal)
+            && batch.Contains("成功 3", StringComparison.Ordinal)
+            && batch.Contains("失败 2", StringComparison.Ordinal)
+            && frontier.Contains("未推进动作 4", StringComparison.Ordinal)
+            && frontier.Contains("证据修订 9", StringComparison.Ordinal)
+            && negative.Contains("这是已记录的失败事实，不是空结果", StringComparison.Ordinal)
+            && scopeClosed.Contains("scope-7", StringComparison.Ordinal)
+            && scopeClosed.Contains("3 条生命周期迁移", StringComparison.Ordinal),
+            "批次给计数；前沿给未推进动作；负事实说明不是空结果；作用域关闭给迁移条数",
+            $"批次=\"{batch}\"，负事实=\"{negative}\"，作用域=\"{scopeClosed}\"");
+
         // 恢复选择器：留空 = 最新检查点；有值 = 指定工件（不猜、不回退）。
         // 测真实的解析函数：setter 测不出"忽略输入"这种 bug。
         var emptyChoice = MainWindowViewModel.ResolveRestoreArtifact("   ");

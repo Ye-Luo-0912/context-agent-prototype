@@ -1944,6 +1944,44 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         Raise(nameof(CompactionVisibilityText));
     }
 
+    private string _executionSurfaceText = "执行面：宿主未报告（unavailable）。";
+
+    /// <summary>
+    /// 执行面：批次结算、前沿、义务、负事实、作用域关闭。
+    /// 只转述计数与类型化枚举，不从这些数字推断"任务做完了"。
+    /// </summary>
+    public string ExecutionSurfaceText
+    {
+        get => _executionSurfaceText;
+        private set => Set(ref _executionSurfaceText, value);
+    }
+
+    internal static string DescribeBatchSettled(
+        int requested, int terminal, int succeeded, int failed, int refused, int reused) =>
+        $"工具批次：请求 {requested} · 终结 {terminal} · 成功 {succeeded} · 失败 {failed}"
+        + $" · 拒绝 {refused} · 复用 {reused}";
+
+    internal static string DescribeFrontier(int actionsSinceAdvance, int actionsSinceDelivery, ulong evidenceRevision) =>
+        $"执行前沿：未推进动作 {actionsSinceAdvance} · 未交付推进 {actionsSinceDelivery} · 证据修订 {evidenceRevision}";
+
+    internal static string DescribeNegativeFact(string toolName, string target, string failure) =>
+        $"负事实：{toolName} 对 {target} 失败（{failure}）——这是已记录的失败事实，不是空结果";
+
+    internal static string DescribeScopeClosed(string scopeId, int transitions) =>
+        $"作用域已关闭：{scopeId}（{transitions} 条生命周期迁移）";
+
+    internal void ApplyBatchSettledForTests(int requested, int terminal, int succeeded, int failed, int refused, int reused)
+        => ExecutionSurfaceText = DescribeBatchSettled(requested, terminal, succeeded, failed, refused, reused);
+
+    internal void ApplyFrontierForTests(int actionsSinceAdvance, int actionsSinceDelivery, ulong evidenceRevision)
+        => ExecutionSurfaceText = DescribeFrontier(actionsSinceAdvance, actionsSinceDelivery, evidenceRevision);
+
+    internal void ApplyNegativeFactForTests(string toolName, string target, string failure)
+        => ExecutionSurfaceText = DescribeNegativeFact(toolName, target, failure);
+
+    internal void ApplyScopeClosedForTests(string scopeId, int transitions)
+        => ExecutionSurfaceText = DescribeScopeClosed(scopeId, transitions);
+
     private string _taskProgressText = "任务进度：宿主未报告（unavailable）。";
 
     /// <summary>

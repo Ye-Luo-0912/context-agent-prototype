@@ -1909,6 +1909,43 @@ public sealed partial class MainWindowViewModel
             case "context_compacted":
                 RecordCompactionCost(envelope.Seq, envelope.Event);
                 break;
+            case "execution_batch_settled":
+            {
+                long F(string name) => ReadEventLong(envelope.Event, name);
+                ApplyBatchSettledForTests(
+                    (int)F("requested"), (int)F("terminal"), (int)F("succeeded"),
+                    (int)F("failed"), (int)F("refused"), (int)F("reused"));
+                break;
+            }
+            case "execution_frontier":
+            {
+                ApplyFrontierForTests(
+                    (int)ReadEventLong(envelope.Event, "actions_since_frontier_advance"),
+                    (int)ReadEventLong(envelope.Event, "actions_since_delivery_advance"),
+                    (ulong)ReadEventLong(envelope.Event, "evidence_revision"));
+                break;
+            }
+            case "execution_negative_fact":
+            {
+                var tool = TryEventString(envelope.Event, "tool_name", out var tn) ? tn : "未报告";
+                var target = TryEventString(envelope.Event, "target", out var tg) ? tg : "未报告";
+                var failure = TryEventString(envelope.Event, "failure", out var fl) ? fl : "未报告";
+                ApplyNegativeFactForTests(tool, target, failure);
+                break;
+            }
+            case "tool_scope_closed":
+            {
+                var scopeId = TryEventString(envelope.Event, "scope_id", out var sid) ? sid : "未报告";
+                var transitions = 0;
+                if (envelope.Event.ValueKind == System.Text.Json.JsonValueKind.Object
+                    && envelope.Event.TryGetProperty("transitions", out var trEl)
+                    && trEl.ValueKind == System.Text.Json.JsonValueKind.Array)
+                {
+                    transitions = trEl.GetArrayLength();
+                }
+                ApplyScopeClosedForTests(scopeId, transitions);
+                break;
+            }
             case "task_progress_updated":
             {
                 var taskId = TryEventString(envelope.Event, "task_id", out var tid) ? tid : "未报告";

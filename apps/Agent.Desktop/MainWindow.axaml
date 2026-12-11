@@ -2442,6 +2442,12 @@
                                    Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"
                                    AutomationProperties.AutomationId="gc-report" />
                     </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="执行面" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding ExecutionSurfaceText}" FontSize="9.5"
+                                   Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="execution-surface" />
+                    </Grid>
                     <Grid ColumnDefinitions="90,*" ColumnSpacing="10"
                           IsVisible="{Binding HasModelRetry}">
                         <TextBlock Text="模型重试" FontSize="10" Foreground="{StaticResource StateWarning}" />

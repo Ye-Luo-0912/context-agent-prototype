@@ -3203,13 +3203,14 @@ verify   退出 0
 | **完成判定** | `completion_opportunity`（disposition / reason） | 原样转述处置与原因，**本机不判定任务是否完成** |
 | **回收** | `context_gc`（marked_roots/resident/evicted/reactivated/externalized）+ `storage_gc`（scanned/deleted/anchor_roots_protected/io_errors） | 两种回收分开报；**IO 错误单独说明「这些条目被保留，不是已删除」** |
 | **恢复选择器** | `work/restore` 的 `artifact` 参数（客户端早已支持） | 横幅内新增工件名输入 + 「恢复指定检查点」；**留空 = 最新完整检查点**（后端把 null 定义为最新可校验那份），有值则原样传，**不"找不到就用最新的"** |
+| **执行面**（V3） | `execution_batch_settled`（requested/terminal/succeeded/failed/refused/reused）、`execution_frontier`、`execution_negative_fact`、`tool_scope_closed` | 诊断区「执行面」一行：批次计数、未推进动作、**负事实明说"已记录的失败事实，不是空结果"**、作用域关闭的迁移条数 |
 
 ### 证据
 
 ```
 构建     0 警告 0 错误
-自检     159 → 161 条断言
-变异     40 → 43 条（全量 43/43 如约失败，退化 0）
+自检     159 → 162 条断言
+变异     40 → 44 条（全量 44/44 如约失败，退化 0）
 verify   退出 0
 截图     深色 / 浅色 / 窄窗 三套
 ```
@@ -3224,7 +3225,7 @@ verify   退出 0
 
 ### 仍未做
 
-- `execution_batch_settled` / `execution_frontier` / `execution_obligation` / `execution_negative_fact` / `tool_scope_closed` 这一组执行面事件仍未接；
+- `execution_obligation`（义务事件）仍未单独展示，已并入执行面文案但未区分 kind/domain；
 - 恢复选择器没有「列出可选检查点」的下拉（后端没有对应列举路由，只能手填工件名）。
 ## 后续（未做）
 

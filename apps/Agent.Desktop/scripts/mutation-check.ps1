@@ -333,6 +333,13 @@ $mutations = @(
         期望失败 = '恢复选择器-留空与指定'
     }
     [pscustomobject]@{
+        名称 = '负事实说成空结果'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '        $"负事实：{toolName} 对 {target} 失败（{failure}）——这是已记录的失败事实，不是空结果";'
+        改成 = '        $"负事实：{toolName} 对 {target} 没有结果（{failure}）";'
+        期望失败 = '执行面-批次与负事实'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'
