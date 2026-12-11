@@ -1944,6 +1944,77 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         Raise(nameof(CompactionVisibilityText));
     }
 
+    private string _taskProgressText = "任务进度：宿主未报告（unavailable）。";
+
+    /// <summary>
+    /// 任务进度更新：只转述宿主回执（是否被接受、改了哪些字段、新修订号）。
+    /// 被拒绝也不能说成功。
+    /// </summary>
+    public string TaskProgressText
+    {
+        get => _taskProgressText;
+        private set => Set(ref _taskProgressText, value);
+    }
+
+    internal static string DescribeTaskProgress(
+        string taskId, bool accepted, IReadOnlyList<string> changedFields, string reason)
+    {
+        var fields = changedFields.Count > 0 ? string.Join("、", changedFields) : "无";
+        var head = accepted
+            ? $"任务进度已更新：{taskId}（变更字段 {fields}）"
+            : $"任务进度被拒绝：{taskId}（{reason}）";
+        return head;
+    }
+
+    internal void ApplyTaskProgressForTests(string taskId, bool accepted, IReadOnlyList<string> fields, string reason)
+        => TaskProgressText = DescribeTaskProgress(taskId, accepted, fields, reason);
+
+    private string _completionText = "完成判定：宿主未报告（unavailable）。";
+
+    /// <summary>完成机会的处置：宿主给什么说什么，本机不判定任务是否完成。</summary>
+    public string CompletionText
+    {
+        get => _completionText;
+        private set => Set(ref _completionText, value);
+    }
+
+    internal static string DescribeCompletionOpportunity(string disposition, string reason) =>
+        reason.Length > 0
+            ? $"完成机会：{disposition}（{reason}）"
+            : $"完成机会：{disposition}";
+
+    internal void ApplyCompletionForTests(string disposition, string reason)
+        => CompletionText = DescribeCompletionOpportunity(disposition, reason);
+
+    private string _gcText = "存储回收：宿主未报告（unavailable）。";
+
+    /// <summary>
+    /// 上下文/存储回收：分别报告「驱逐/复活/外置」与「扫描/删除/锚点保护/IO 错误」。
+    /// IO 错误必须单独说——那是"没删成"，不是"已经没了"。
+    /// </summary>
+    public string GcText
+    {
+        get => _gcText;
+        private set => Set(ref _gcText, value);
+    }
+
+    internal static string DescribeContextGc(int markedRoots, int resident, int evicted, int reactivated, int externalized) =>
+        $"上下文回收：标记根 {markedRoots} · 常驻 {resident} · 驱逐 {evicted} · 复活 {reactivated} · 外置 {externalized}";
+
+    internal static string DescribeStorageGc(int scanned, int deleted, int anchorProtected, int ioErrors)
+    {
+        var head = $"存储回收：扫描 {scanned} · 删除 {deleted} · 锚点保护 {anchorProtected}";
+        return ioErrors > 0
+            ? head + $" · IO 错误 {ioErrors}（这些条目被保留，不是已删除）"
+            : head;
+    }
+
+    internal void ApplyContextGcForTests(int markedRoots, int resident, int evicted, int reactivated, int externalized)
+        => GcText = DescribeContextGc(markedRoots, resident, evicted, reactivated, externalized);
+
+    internal void ApplyStorageGcForTests(int scanned, int deleted, int anchorProtected, int ioErrors)
+        => GcText = DescribeStorageGc(scanned, deleted, anchorProtected, ioErrors);
+
     private string _modelRetryText = string.Empty;
 
     /// <summary>

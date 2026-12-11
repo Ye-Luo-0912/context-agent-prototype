@@ -1909,6 +1909,57 @@ public sealed partial class MainWindowViewModel
             case "context_compacted":
                 RecordCompactionCost(envelope.Seq, envelope.Event);
                 break;
+            case "task_progress_updated":
+            {
+                var taskId = TryEventString(envelope.Event, "task_id", out var tid) ? tid : "未报告";
+                var accepted = envelope.Event.ValueKind == System.Text.Json.JsonValueKind.Object
+                    && envelope.Event.TryGetProperty("accepted", out var acceptedEl)
+                    && acceptedEl.ValueKind == System.Text.Json.JsonValueKind.True;
+                var fields = new List<string>();
+                if (envelope.Event.ValueKind == System.Text.Json.JsonValueKind.Object
+                    && envelope.Event.TryGetProperty("changed_fields", out var fieldsEl)
+                    && fieldsEl.ValueKind == System.Text.Json.JsonValueKind.Array)
+                {
+                    foreach (var item in fieldsEl.EnumerateArray())
+                    {
+                        if (item.ValueKind == System.Text.Json.JsonValueKind.String)
+                        {
+                            fields.Add(item.GetString() ?? string.Empty);
+                        }
+                    }
+                }
+                var reason = TryEventString(envelope.Event, "reason", out var reasonText) ? reasonText : string.Empty;
+                ApplyTaskProgressForTests(taskId, accepted, fields, reason);
+                break;
+            }
+            case "completion_opportunity":
+            {
+                var disposition = TryEventString(envelope.Event, "disposition", out var disp) ? disp : "未报告";
+                var reason = TryEventString(envelope.Event, "reason", out var reasonText) ? reasonText : string.Empty;
+                ApplyCompletionForTests(disposition, reason);
+                break;
+            }
+            case "context_gc":
+            {
+                long Nested(string name) => ReadEventNestedLong(envelope.Event, "report", name);
+                ApplyContextGcForTests(
+                    (int)Nested("marked_roots"),
+                    (int)Nested("resident"),
+                    (int)Nested("evicted"),
+                    (int)Nested("reactivated"),
+                    (int)Nested("externalized"));
+                break;
+            }
+            case "storage_gc":
+            {
+                long Nested(string name) => ReadEventNestedLong(envelope.Event, "report", name);
+                ApplyStorageGcForTests(
+                    (int)Nested("scanned"),
+                    (int)Nested("deleted"),
+                    (int)Nested("anchor_roots_protected"),
+                    (int)Nested("io_errors"));
+                break;
+            }
             case "model_retrying":
             {
                 var attempt = (uint)ReadEventLong(envelope.Event, "attempt");

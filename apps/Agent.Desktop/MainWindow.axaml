@@ -1043,6 +1043,15 @@
                             Command="{Binding CheckpointCommand}"
                             AutomationProperties.AutomationId="create-checkpoint"
                             ToolTip.Tip="立即捕获一个正式检查点（工件名可再交给恢复）" />
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBox Text="{Binding RestoreArtifactInput}" Width="320" FontSize="10"
+                             Watermark="检查点工件名（留空 = 恢复最新的完整检查点）"
+                             AutomationProperties.AutomationId="restore-artifact-input" />
+                    <Button Classes="text" Content="恢复指定检查点" FontSize="10"
+                            Command="{Binding RestoreCommand}"
+                            AutomationProperties.AutomationId="restore-named-checkpoint"
+                            ToolTip.Tip="按工件名恢复；留空时恢复最新的完整检查点" />
+                  </StackPanel>
                   </StackPanel>
                   <TextBlock Text="{Binding RecoveryStatusText}" FontSize="9.5"
                              Foreground="{StaticResource StateWarningBright}" TextWrapping="Wrap"
@@ -2414,6 +2423,24 @@
                         <TextBlock Grid.Column="1" Text="{Binding ProtocolCacheText}" FontSize="9.5"
                                    Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"
                                    AutomationProperties.AutomationId="protocol-cache" />
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="任务进度" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding TaskProgressText}" FontSize="9.5"
+                                   Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="task-progress" />
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="完成判定" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding CompletionText}" FontSize="9.5"
+                                   Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="completion-opportunity" />
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="回收" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding GcText}" FontSize="9.5"
+                                   Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="gc-report" />
                     </Grid>
                     <Grid ColumnDefinitions="90,*" ColumnSpacing="10"
                           IsVisible="{Binding HasModelRetry}">

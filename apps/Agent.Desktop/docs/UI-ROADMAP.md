@@ -3192,6 +3192,40 @@ verify   退出 0
 
 - `context_gc` / `storage_gc`、`execution_*` 系列、`task_progress_updated`、`completion_opportunity` 仍未接；
 - 恢复只支持「恢复最新检查点」，**没有 artifact 选择器**（后端 `RestoreAsync(artifact)` 支持指定，UI 未提供）。
+
+## 后端事实接入 UI 第二批（2026-12-11 第一百三十一轮）
+
+### 本轮接入的四项
+
+| 项 | 后端事实 | 展示要点 |
+|---|---|---|
+| **任务进度** | `task_progress_updated`（task_id / accepted / changed_fields / reason） | 接受与**拒绝分开说**：`已更新（变更字段 title、notes）` vs `被拒绝（anchor 校验失败）`；拒绝绝不能显示成成功 |
+| **完成判定** | `completion_opportunity`（disposition / reason） | 原样转述处置与原因，**本机不判定任务是否完成** |
+| **回收** | `context_gc`（marked_roots/resident/evicted/reactivated/externalized）+ `storage_gc`（scanned/deleted/anchor_roots_protected/io_errors） | 两种回收分开报；**IO 错误单独说明「这些条目被保留，不是已删除」** |
+| **恢复选择器** | `work/restore` 的 `artifact` 参数（客户端早已支持） | 横幅内新增工件名输入 + 「恢复指定检查点」；**留空 = 最新完整检查点**（后端把 null 定义为最新可校验那份），有值则原样传，**不"找不到就用最新的"** |
+
+### 证据
+
+```
+构建     0 警告 0 错误
+自检     159 → 161 条断言
+变异     40 → 43 条（全量 43/43 如约失败，退化 0）
+verify   退出 0
+截图     深色 / 浅色 / 窄窗 三套
+```
+
+### 又一次被变异抓出的"假绿"
+
+「恢复选择器」的断言最初只读写 `RestoreArtifactInput` 属性——**测的是 setter，不是解析逻辑**。
+变异把 `requested` 改成永远 `string.Empty`（等于忽略用户输入）时，断言照样通过。
+抽出 `ResolveRestoreArtifact(input)` 并断言真实解析后才咬住。
+
+> 这是本轮第二次同类问题（上轮是恢复文案）。规律：**只测状态读写不测格式化/解析逻辑的断言，变异一定咬不住。**
+
+### 仍未做
+
+- `execution_batch_settled` / `execution_frontier` / `execution_obligation` / `execution_negative_fact` / `tool_scope_closed` 这一组执行面事件仍未接；
+- 恢复选择器没有「列出可选检查点」的下拉（后端没有对应列举路由，只能手填工件名）。
 ## 后续（未做）
 
 ## 工具行：同一个词说了两遍（2026-11-27 第八十一轮）

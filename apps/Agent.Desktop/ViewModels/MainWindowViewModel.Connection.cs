@@ -984,6 +984,29 @@ public sealed partial class MainWindowViewModel
 
     public async Task DisconnectAsync() => await DisconnectCoreAsync();
 
+    /// <summary>
+    /// 把输入框内容翻成 work.restore 的 artifact 参数：
+    /// 空/空白 → null（让宿主挑最新完整检查点）；否则原样（只去首尾空白）。
+    /// 不猜路径、不回退、不"找不到就用最新的"——那是静默改语义。
+    /// </summary>
+    internal static string? ResolveRestoreArtifact(string input)
+    {
+        var trimmed = input.Trim();
+        return trimmed.Length == 0 ? null : trimmed;
+    }
+
+    private string _restoreArtifactInput = string.Empty;
+
+    /// <summary>
+    /// 指定要恢复的检查点工件名。留空 = 让宿主挑最新的完整检查点
+    /// （后端把 null 定义为"最新可校验的那份"，不是"随便挑一个"）。
+    /// </summary>
+    public string RestoreArtifactInput
+    {
+        get => _restoreArtifactInput;
+        set => Set(ref _restoreArtifactInput, value);
+    }
+
     private string _taskLifecycleText = string.Empty;
 
     /// <summary>
@@ -1096,7 +1119,10 @@ public sealed partial class MainWindowViewModel
         WorkRestoreResponse receipt;
         try
         {
-            receipt = await connection.RestoreAsync(null, _lifetime.Token).ConfigureAwait(true);
+            var requested = ResolveRestoreArtifact(RestoreArtifactInput) ?? string.Empty;
+            receipt = await connection.RestoreAsync(
+                requested.Length == 0 ? null : requested,
+                _lifetime.Token).ConfigureAwait(true);
         }
         catch (AgentUnknownOutcomeException unknown)
         {

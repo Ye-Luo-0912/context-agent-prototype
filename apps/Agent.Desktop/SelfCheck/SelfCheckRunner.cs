@@ -142,6 +142,43 @@ internal static class SelfCheckRunner
             "无计量时隐藏；有计量时给「上下文已用 N%」且环形实线按百分比",
             $"隐藏={hidden}，文案=\"{chipText}\"，几何={chipGeom.GetType().Name}");
 
+        // 恢复选择器：留空 = 最新检查点；有值 = 指定工件（不猜、不回退）。
+        // 测真实的解析函数：setter 测不出"忽略输入"这种 bug。
+        var emptyChoice = MainWindowViewModel.ResolveRestoreArtifact("   ");
+        var namedChoice = MainWindowViewModel.ResolveRestoreArtifact(" cp-2026-12-11-01 ");
+        report.Expect(
+            "恢复选择器-留空与指定",
+            emptyChoice is null
+            && namedChoice == "cp-2026-12-11-01",
+            "留空表示恢复最新完整检查点；指定时原样传给宿主",
+            $"空=\"{emptyChoice ?? "null"}\"，指定=\"{namedChoice}\"");
+
+        // 任务进度/完成机会/回收：都测真实格式化，不测 setter。
+        var progressAccepted = MainWindowViewModel.DescribeTaskProgress(
+            "t-1", true, new[] { "title", "notes" }, string.Empty);
+        var progressRejected = MainWindowViewModel.DescribeTaskProgress(
+            "t-1", false, Array.Empty<string>(), "anchor 校验失败");
+        var completionWithReason = MainWindowViewModel.DescribeCompletionOpportunity(
+            "blocked_on_evidence", "缺少验收回执");
+        var contextGc = MainWindowViewModel.DescribeContextGc(3, 12, 5, 2, 1);
+        var storageGcOk = MainWindowViewModel.DescribeStorageGc(40, 12, 6, 0);
+        var storageGcIo = MainWindowViewModel.DescribeStorageGc(40, 12, 6, 2);
+        report.Expect(
+            "任务进度与回收-如实转述",
+            progressAccepted.Contains("已更新", StringComparison.Ordinal)
+            && progressAccepted.Contains("title、notes", StringComparison.Ordinal)
+            && progressRejected.Contains("被拒绝", StringComparison.Ordinal)
+            && progressRejected.Contains("anchor 校验失败", StringComparison.Ordinal)
+            && completionWithReason.Contains("blocked_on_evidence", StringComparison.Ordinal)
+            && completionWithReason.Contains("缺少验收回执", StringComparison.Ordinal)
+            && contextGc.Contains("驱逐 5", StringComparison.Ordinal)
+            && contextGc.Contains("外置 1", StringComparison.Ordinal)
+            && !storageGcOk.Contains("IO 错误", StringComparison.Ordinal)
+            && storageGcIo.Contains("IO 错误 2", StringComparison.Ordinal)
+            && storageGcIo.Contains("不是已删除", StringComparison.Ordinal),
+            "进度区分接受/拒绝；完成机会带原因；回收区分上下文与存储，IO 错误单独说明",
+            $"接受=\"{progressAccepted}\"，拒绝=\"{progressRejected}\"，完成=\"{completionWithReason}\"，存储=\"{storageGcIo}\"");
+
         // 任务生命周期：激活/挂起的结果按类型化回执说，不合并成一句"成功"。
         var lifecycleVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var noLifecycle = !lifecycleVm.HasTaskLifecycleStatus;

@@ -312,6 +312,27 @@ $mutations = @(
         期望失败 = '验收页-回执与验证通行'
     }
     [pscustomobject]@{
+        名称 = '拒绝也说成功'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '            : $"任务进度被拒绝：{taskId}（{reason}）";'
+        改成 = '            : $"任务进度已更新：{taskId}（{reason}）";'
+        期望失败 = '任务进度与回收-如实转述'
+    }
+    [pscustomobject]@{
+        名称 = 'IO错误当已删'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '            ? head + $" · IO 错误 {ioErrors}（这些条目被保留，不是已删除）"'
+        改成 = '            ? head'
+        期望失败 = '任务进度与回收-如实转述'
+    }
+    [pscustomobject]@{
+        名称 = '恢复忽略指定工件'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Connection.cs'
+        原文 = '        return trimmed.Length == 0 ? null : trimmed;'
+        改成 = '        return null;'
+        期望失败 = '恢复选择器-留空与指定'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'
