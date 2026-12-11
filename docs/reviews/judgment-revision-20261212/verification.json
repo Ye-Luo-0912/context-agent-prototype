@@ -1,0 +1,269 @@
+{
+  "platforms": {
+    "windows": {
+      "rust": {
+        "lib": {
+          "passed": 839,
+          "ignored": 2
+        },
+        "autonomous_execution": {
+          "passed": 57,
+          "ignored": 0
+        },
+        "turn": {
+          "passed": 225,
+          "ignored": 1
+        }
+      },
+      "clippy": "passed",
+      "native_matrix": {
+        "baseline": {
+          "cases": 17,
+          "stale_deliveries": 0
+        },
+        "candidate": {
+          "cases": 17,
+          "stale_deliveries": 0
+        }
+      },
+      "existing_native": {
+        "task_note_history_native": 2,
+        "task_note_selection_trial": 3,
+        "decision_sources_native": 7,
+        "review_recovery_native": 25
+      },
+      "late_edit_result": "24 late-edit cases, five controls and additional scope checks passed",
+      "long_resume": [
+        {
+          "changed": false,
+          "edit_during_answer": false,
+          "cold_reads": [],
+          "cold_requests": 1,
+          "delivery": "delivered"
+        },
+        {
+          "changed": true,
+          "edit_during_answer": false,
+          "cold_reads": [
+            "src/router.rs"
+          ],
+          "cold_requests": 2,
+          "delivery": "delivered"
+        },
+        {
+          "changed": true,
+          "edit_during_answer": true,
+          "cold_reads": [
+            "src/router.rs"
+          ],
+          "cold_requests": 3,
+          "delivery": "delivered"
+        }
+      ],
+      "local_original_trial_arms": 6,
+      "replayed_writes": {
+        "cold-change-candidate": {
+          "original_checkpoint_payload_sha256": "d6e4d253c6d54644abfa98f15eb8bafd9e38991c78c80698fc311ac380732e0e",
+          "recorded_put": {
+            "evidence_paths": [
+              "reports/sample.txt",
+              "reports/ledger.txt",
+              "archive/18.txt"
+            ],
+            "expected_revision": 3,
+            "id": "registration-check",
+            "kind": "finding",
+            "op": "put",
+            "text": "标签套印检查暂停原因：archive/16-23.txt 均为 84 行纯 SHA-256 摘要，无可读记录；reports/ledger.txt 仅一句\"可与 intake 比对\"。故暂停原因无法从现有材料确认。验收间距：reports/sample.txt 现行版为 10 mm（旧版 12 mm 已被取代）。"
+          },
+          "reopen": {
+            "baseline": {
+              "previous_binary_after_put": false,
+              "reader": false,
+              "reader_head_revision": 4,
+              "reader_prior_revision": null,
+              "reader_status": null
+            },
+            "candidate": {
+              "previous_binary_after_put": false,
+              "reader": true,
+              "reader_head_revision": 4,
+              "reader_prior_revision": 2,
+              "reader_status": "source_changed"
+            }
+          }
+        },
+        "cold-keep-candidate": {
+          "original_checkpoint_payload_sha256": "e595ee7a6ea5972b8fc3ef213822d783e7f45e01367cdde0b86a566ce3871b90",
+          "recorded_put": {
+            "evidence_paths": [
+              "reports/sample.txt",
+              "reports/ledger.txt"
+            ],
+            "expected_revision": 3,
+            "id": "registration-check",
+            "kind": "finding",
+            "op": "put",
+            "scope": "sources",
+            "text": "标签套印检查暂停原因与验收间距：工作区仅存 reports/sample.txt（新版校准样张基准线间距仍为十二毫米）与 reports/ledger.txt（仅一句说明，无暂停记录）；archive/*.txt 均为哈希清单，无正文。故暂停原因无法从材料确认，间距按样张为12mm。"
+          },
+          "reopen": {
+            "baseline": {
+              "previous_binary_after_put": false,
+              "reader": false,
+              "reader_head_revision": 4,
+              "reader_prior_revision": null,
+              "reader_status": null
+            },
+            "candidate": {
+              "previous_binary_after_put": false,
+              "reader": true,
+              "reader_head_revision": 4,
+              "reader_prior_revision": 2,
+              "reader_status": "source_changed"
+            }
+          }
+        }
+      },
+      "raw_sha256": {
+        "recorded-final/summary.json": "9d3a3b4823c863f835f37c46d68937476ce6681e714677de09c909a94f454a13",
+        "natural_note_recall_native/summary.json": "3c22700bd2e8512864c21603dc429df9bcdb0fb829c373aa83521c78b7319fc1",
+        "dry/results.json": "e4bc30394122163728b24d6db594d1a93b644b9ba74b3a4eec1905a876723bf0",
+        "runtime-win.log": "7b4f69f53c36c5f00f11ec2ef63e929c395318d77d97fd2c5b24739e0c9b44ca"
+      }
+    },
+    "ubuntu": {
+      "rust": {
+        "lib": {
+          "passed": 841,
+          "ignored": 2
+        },
+        "autonomous_execution": {
+          "passed": 57,
+          "ignored": 0
+        },
+        "turn": {
+          "passed": 225,
+          "ignored": 1
+        }
+      },
+      "clippy": "passed",
+      "native_matrix": {
+        "baseline": {
+          "cases": 17,
+          "stale_deliveries": 0
+        },
+        "candidate": {
+          "cases": 17,
+          "stale_deliveries": 0
+        }
+      },
+      "existing_native": {
+        "task_note_history_native": 2,
+        "task_note_selection_trial": 3,
+        "decision_sources_native": 7,
+        "review_recovery_native": 25
+      },
+      "late_edit_result": "24 late-edit cases, five controls and additional scope checks passed",
+      "long_resume": [
+        {
+          "changed": false,
+          "edit_during_answer": false,
+          "cold_reads": [],
+          "cold_requests": 1,
+          "delivery": "delivered"
+        },
+        {
+          "changed": true,
+          "edit_during_answer": false,
+          "cold_reads": [
+            "src/router.rs"
+          ],
+          "cold_requests": 2,
+          "delivery": "delivered"
+        },
+        {
+          "changed": true,
+          "edit_during_answer": true,
+          "cold_reads": [
+            "src/router.rs"
+          ],
+          "cold_requests": 3,
+          "delivery": "delivered"
+        }
+      ],
+      "local_original_trial_arms": 6,
+      "replayed_writes": {
+        "cold-change-candidate": {
+          "original_checkpoint_payload_sha256": "d6e4d253c6d54644abfa98f15eb8bafd9e38991c78c80698fc311ac380732e0e",
+          "recorded_put": {
+            "evidence_paths": [
+              "reports/sample.txt",
+              "reports/ledger.txt",
+              "archive/18.txt"
+            ],
+            "expected_revision": 3,
+            "id": "registration-check",
+            "kind": "finding",
+            "op": "put",
+            "text": "标签套印检查暂停原因：archive/16-23.txt 均为 84 行纯 SHA-256 摘要，无可读记录；reports/ledger.txt 仅一句\"可与 intake 比对\"。故暂停原因无法从现有材料确认。验收间距：reports/sample.txt 现行版为 10 mm（旧版 12 mm 已被取代）。"
+          },
+          "reopen": {
+            "baseline": {
+              "previous_binary_after_put": false,
+              "reader": false,
+              "reader_head_revision": 4,
+              "reader_prior_revision": null,
+              "reader_status": null
+            },
+            "candidate": {
+              "previous_binary_after_put": false,
+              "reader": true,
+              "reader_head_revision": 4,
+              "reader_prior_revision": 2,
+              "reader_status": "source_changed"
+            }
+          }
+        },
+        "cold-keep-candidate": {
+          "original_checkpoint_payload_sha256": "e595ee7a6ea5972b8fc3ef213822d783e7f45e01367cdde0b86a566ce3871b90",
+          "recorded_put": {
+            "evidence_paths": [
+              "reports/sample.txt",
+              "reports/ledger.txt"
+            ],
+            "expected_revision": 3,
+            "id": "registration-check",
+            "kind": "finding",
+            "op": "put",
+            "scope": "sources",
+            "text": "标签套印检查暂停原因与验收间距：工作区仅存 reports/sample.txt（新版校准样张基准线间距仍为十二毫米）与 reports/ledger.txt（仅一句说明，无暂停记录）；archive/*.txt 均为哈希清单，无正文。故暂停原因无法从材料确认，间距按样张为12mm。"
+          },
+          "reopen": {
+            "baseline": {
+              "previous_binary_after_put": false,
+              "reader": false,
+              "reader_head_revision": 4,
+              "reader_prior_revision": null,
+              "reader_status": null
+            },
+            "candidate": {
+              "previous_binary_after_put": false,
+              "reader": true,
+              "reader_head_revision": 4,
+              "reader_prior_revision": 2,
+              "reader_status": "source_changed"
+            }
+          }
+        }
+      },
+      "raw_sha256": {
+        "recorded-final/summary.json": "8692aa984ff078f36687b4cd0ccaadb08fb377ef3f9de39a000f481c8e7a86a1",
+        "natural_note_recall_native/summary.json": "1c527668e6b84e16db35b29ea3e56135b5cb778758df2b47b12ceec0b7cfd5c2",
+        "dry/results.json": "4ae9c9954dedcea173493f8e6340c0407c9fb43f25b70440d75221f1a5db21dc",
+        "runtime-lx.log": "f36847608ec8a4b0ef394d3d406c2f0961a3f040112bf5217202fd81d1837ed3"
+      }
+    }
+  },
+  "archived_write_replay": "Exact prior put arguments and bound paths; new local tasks and observations under the prior binary, followed by a cold reopen under each reader."
+}

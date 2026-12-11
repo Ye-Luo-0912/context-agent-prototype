@@ -12,7 +12,7 @@ from smoke_project_session import local_model
 from task_note_selection_trial import configure
 
 
-async def exercise(binary, creator, root, keep, candidate):
+async def exercise(binary, creator, root, keep, candidate, *, recorded_put=None):
     project, seed = recall.prepare(root, recall.Case("rewrite", QUESTION, press=True))
     source = project / recall.PRESS_SOURCE
     updated = KEEP_TEXT if keep else recall.PRESS_NEW
@@ -31,9 +31,13 @@ async def exercise(binary, creator, root, keep, candidate):
             "evidence_paths": [recall.PRESS_SOURCE],
         },
     )
+    if recorded_put is not None:
+        head = recorded_put["text"]
+        put = ("task_notes", recorded_put)
+    reads = [("fs_read", {"path": path}) for path in put[1]["evidence_paths"]]
     plans = {
         "warm": (seed, "The investigation is recorded."),
-        "revise": ([read, put], updated),
+        "revise": ([*reads, put], updated),
         "reopen": ([read], updated),
         "historical": ([], "当时记录为十二毫米，等新版样张后再复核。"),
         "unrelated": ([], "The other question is open."),
@@ -65,7 +69,9 @@ async def exercise(binary, creator, root, keep, candidate):
             directory.mkdir()
             model.update(mode=phase, round=0)
             run = await native_turn(
-                creator if phase == "warm" else binary,
+                creator
+                if phase == "warm" or (phase == "revise" and recorded_put is not None)
+                else binary,
                 directory,
                 project,
                 profile,
@@ -86,7 +92,8 @@ async def exercise(binary, creator, root, keep, candidate):
                 assert outputs[0]["tool_name"] == "fs.read" and outputs[0]["ok"]
                 assert updated in outputs[0]["model_content"]
             if phase == "revise":
-                saved = json.loads(outputs[1]["model_content"])
+                assert all(o["ok"] for o in outputs)
+                saved = json.loads(outputs[-1]["model_content"])
                 assert saved["changed"] and saved["persistence"] == "checkpoint"
                 assert saved["note"]["revision"] == 4 and saved["note"]["text"] == head
             review = await inspect(
@@ -112,10 +119,16 @@ async def exercise(binary, creator, root, keep, candidate):
                     versions[0].get("read_at_recording") if versions else None
                 )
                 views[phase].append(exposed)
+            if recorded_put is not None and phase == "reopen":
+                break  # This control covers the first reopen of the old writer's checkpoint.
     assert views["revise"][0]["full_prior_claim_visible"]
-    assert not views["unrelated"][0]["full_prior_claim_visible"]
+    if recorded_put is None:
+        assert not views["unrelated"][0]["full_prior_claim_visible"]
     if candidate:
-        for phase in ("revise", "reopen", "historical"):
+        checked = (
+            ("revise", "reopen", "historical") if recorded_put is None else ("reopen",)
+        )
+        for phase in checked:
             for index, row in enumerate(views[phase]):
                 assert (
                     row["full_prior_claim_visible"]

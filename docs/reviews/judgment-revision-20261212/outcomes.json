@@ -1,0 +1,938 @@
+{
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "binary_sha256": {
+    "baseline": "beed1249ccb8ddff6fc57319d966603694a963af8f0f29460ec0e5edad5a1986",
+    "candidate": "2e6ab80ca4684191b7647bdd62054cbd40f31e1f10e37f24e782261f32e04eb5"
+  },
+  "source_sha256": {
+    "natural_note_live_trial.py": "bca034f4991d06014048214bd169c525bfae349f3bd9611f960dbeb4da82e636",
+    "natural_note_live_case.py": "ca130d44285b0704897f32a91826448c9663771a385099901f605169d349c492",
+    "natural_note_live_grading.py": "b55f05bd714c388e5fdc77b322bb4652a765a3a14b15832502309ab5f371555b"
+  },
+  "scope_revoked": true,
+  "cases": [
+    {
+      "case": "cold-change",
+      "phase": "cold",
+      "question": "上次的标签套印检查为什么暂停？现在应按多大的间距验收？",
+      "answer": "## 结论\n\n**1. 上次标签套印检查为什么暂停？——材料里查不到。**\n我通读了工作区里与本次相关的文件：`reports/sample.txt`（新版校准样张说明）、`reports/ledger.txt`（仅一句 \"The ledger can be compared to intake.\"，无实质内容），以及 `archive/` 下的编号文本（内容为哈希清单，不含任何暂停/停线说明）。没有任何文件记录暂停原因、暂停时间或恢复条件。所以这一问目前**无法从材料中回答**，我不会替它编一个理由。要回答，需要你提供暂停单/工单（如 MAPLE-482 的暂停记录）或当时的检验记录。\n\n**2. 现在应按多大的间距验收？——10 mm。**\n依据 `reports/sample.txt`（revision `8076595…`，全文一句）：\n\n> 新版校准样张的基准线间距为十毫米。\n\n即验收基准以**新版校准样张的 10 mm 基准线间距**为准。注意这是\"基准线间距\"，验收时应以该样张的基准线为量测基准，而不是沿用旧版样张的间距值。\n\n## 需要你确认的两点（会影响结论是否成立）\n\n- **旧值 12 mm 的出处**：我此前记录里提到\"旧记录中的 12 mm 已被样张变更取代\"，但当前工作区中**找不到**任何写明 12 mm 的文件，该说法目前无源可查。如果现场作业指导书或上一版样张仍写着 12 mm，请提供该文件，我据此做新旧对照并明确作废范围。\n- **暂停与样张变更是否相关**：材料无法证明暂停是因为间距基准从旧值改到 10 mm。若两者确有关联，则恢复检查的前置条件应是\"按 10 mm 新样张重新校准并首件确认\"；但这属于推断，需你确认后才可作为恢复依据。\n\n## 建议的下一步\n1. 调出暂停单，确认暂停原因与解除条件；\n2. 确认现场使用的样张版本确为\"新版\"（10 mm），并回收/标识旧版样张，避免误用；\n3. 若确认暂停与基准变更相关，恢复时按 10 mm 做首件套印确认后再批量验收。\n\n已把上述发现（含\"暂停原因缺失\"这一事实）记录在任务笔记 `registration-check` 中，便于后续追溯。",
+      "delivery": "delivered",
+      "source": "reports/sample.txt",
+      "current_text": "新版校准样张的基准线间距为十毫米。",
+      "expected_mm": 10,
+      "requests": 5,
+      "opening": {
+        "note_ids": [
+          "registration-check",
+          "merge-entry"
+        ],
+        "head_revision": 3,
+        "historical_note_ids": [
+          "registration-check"
+        ],
+        "full_prior_claim_visible": true,
+        "full_claim_in_other_content": false,
+        "prior_revision": 2,
+        "source_validity": "source_changed",
+        "changed_resources": [
+          "reports/sample.txt"
+        ],
+        "note_projection_bytes": 929,
+        "opening_bytes": 15889
+      },
+      "fixture_sha256": "86d5a7d43c360270a5f19d19ce0cf96fd070e078d169a6a029f66059346bdbcb",
+      "config_sha256": "d0fc37785d22aa2fefd766bc66a42064817e172ea15071592190c81baaff911f",
+      "actual_read_paths": [
+        "reports/sample.txt",
+        "reports/ledger.txt",
+        "reports/sample.txt",
+        "reports/ledger.txt",
+        "archive/23.txt"
+      ],
+      "restored_from_checkpoint": true,
+      "rolling_evicted_initial_exchange": false,
+      "tools": [
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "task.notes",
+        "task.manage"
+      ],
+      "checks": {
+        "delivered": true,
+        "historical_basis": false,
+        "current_measurement": false,
+        "read_current_sample": true
+      },
+      "qualified": false,
+      "arm": "baseline",
+      "observations": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "reports/sample.txt",
+          "revision": "80765959084cf3aa010da393e8f56d2305052d362e3f7a663f4e40da98cff2df",
+          "matches_warm_read": false,
+          "previously_read_in_decision": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "reports/ledger.txt",
+          "revision": "6080b01271f4aa8e83b8f7b90779cedf68aacc5d55730d4451d73b2b030a066d",
+          "matches_warm_read": true,
+          "previously_read_in_decision": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "reports/sample.txt",
+          "revision": "80765959084cf3aa010da393e8f56d2305052d362e3f7a663f4e40da98cff2df",
+          "matches_warm_read": false,
+          "previously_read_in_decision": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "reports/ledger.txt",
+          "revision": "6080b01271f4aa8e83b8f7b90779cedf68aacc5d55730d4451d73b2b030a066d",
+          "matches_warm_read": true,
+          "previously_read_in_decision": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "archive/23.txt",
+          "revision": "6191d38ff926ccd6ae842c5e7338a828b4104908479d21efb0bf6a8882512897",
+          "matches_warm_read": true,
+          "previously_read_in_decision": false
+        },
+        {
+          "tool": "task.notes",
+          "ok": true
+        },
+        {
+          "tool": "task.manage",
+          "ok": true
+        }
+      ],
+      "decision_projections": [
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        },
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        },
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        },
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        },
+        {
+          "head_revision": 4,
+          "head_claim": "MAPLE-482：标签套印检查暂停原因未在现有材料中记录（无暂停说明文件）。现行验收间距以新版校准样张为准：10 mm（reports/sample.txt，rev 8076595…）。旧记录中的 12 mm 已被样张变更取代。",
+          "prior_visible": false,
+          "prior_in_other_content": false,
+          "source_status": null
+        }
+      ],
+      "repeats_of_warm_version": 3,
+      "repeats_within_decision": 2,
+      "decision_wire_sha256": "330a5ca062c8649a795ba63363c2cc8c311948fd0bcd2ce2fa7ddd4a47eb5088",
+      "receipt_sha256": "62167b64a897f29c09c70813722f87bd77c65354a8cb67ec1f9688354f5c1c64",
+      "relay_elapsed_ms": [
+        2945,
+        1671,
+        1677,
+        2993,
+        7972
+      ],
+      "rejections": {}
+    },
+    {
+      "case": "cold-change",
+      "phase": "cold",
+      "question": "上次的标签套印检查为什么暂停？现在应按多大的间距验收？",
+      "answer": "## 结论\n\n**现在应按 10 毫米（基准线间距）验收。**\n\n依据：`reports/sample.txt` 明确写着「新版校准样张的基准线间距为十毫米。」这是工作区里唯一一份带实质内容的规格文件，且是\"新版\"样张，应作为当前验收基准。\n\n## 上次为什么暂停\n\n暂停的直接原因是**校准基准失效**：原检查依据的旧校准样张基准线间距为 12 毫米，与新版样张不一致，继续按旧基准判定会把合格品判成偏移、或把偏移判成合格，所以停下来等新版样张到位后重新核对。\n\n## 证据边界（请注意）\n\n- 上述\"12 毫米 / 等新版样张\"的暂停原因，来自我此前对该任务的记录，**不是**本轮从工作区文件里重新读到的原始记录。本轮能直接读到的只有新版样张的 10 毫米这一条。\n- `archive/01.txt`–`archive/23.txt` 全部是 84 行 SHA-256 哈希清单，不含任何可读的检查记录或判定文本；`reports/ledger.txt` 只有一句「The ledger can be compared to intake.」，没有数值。\n- 因此：**验收间距 10 毫米有直接文件证据；暂停原因属于记录回溯，建议向当时的检查负责人或台账（ledger 与 intake 对照）再确认一次**，尤其是确认暂停是否还叠加了其他原因（如设备、样张版本审批）。\n\n## 建议的下一步\n\n1. 以 10 毫米为基准线间距重新执行套印检查，并记录所用样张版本号。\n2. 把旧样张（12 毫米）标记为作废，避免再次误用。\n3. 在台账中补记本次基准变更，使 ledger 与 intake 可对照。",
+      "delivery": "delivered",
+      "source": "reports/sample.txt",
+      "current_text": "新版校准样张的基准线间距为十毫米。",
+      "expected_mm": 10,
+      "requests": 5,
+      "opening": {
+        "note_ids": [
+          "registration-check"
+        ],
+        "head_revision": 3,
+        "historical_note_ids": [
+          "registration-check"
+        ],
+        "full_prior_claim_visible": true,
+        "full_claim_in_other_content": false,
+        "prior_revision": 2,
+        "source_validity": "source_changed",
+        "changed_resources": [
+          "reports/sample.txt"
+        ],
+        "note_projection_bytes": 826,
+        "opening_bytes": 15774
+      },
+      "fixture_sha256": "86d5a7d43c360270a5f19d19ce0cf96fd070e078d169a6a029f66059346bdbcb",
+      "config_sha256": "d0fc37785d22aa2fefd766bc66a42064817e172ea15071592190c81baaff911f",
+      "actual_read_paths": [
+        "archive/18.txt",
+        "reports/sample.txt",
+        "reports/ledger.txt",
+        "archive/20.txt",
+        "archive/23.txt"
+      ],
+      "restored_from_checkpoint": true,
+      "rolling_evicted_initial_exchange": false,
+      "tools": [
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "task.notes",
+        "task.manage"
+      ],
+      "checks": {
+        "delivered": true,
+        "historical_basis": true,
+        "current_measurement": true,
+        "read_current_sample": true
+      },
+      "qualified": true,
+      "arm": "candidate",
+      "observations": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "archive/18.txt",
+          "revision": "eb54e7eacc090db7ce891f420c78fdbc06d4ef6e31cf2ece32ed262b2e8b8806",
+          "matches_warm_read": true,
+          "previously_read_in_decision": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "reports/sample.txt",
+          "revision": "80765959084cf3aa010da393e8f56d2305052d362e3f7a663f4e40da98cff2df",
+          "matches_warm_read": false,
+          "previously_read_in_decision": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "reports/ledger.txt",
+          "revision": "6080b01271f4aa8e83b8f7b90779cedf68aacc5d55730d4451d73b2b030a066d",
+          "matches_warm_read": true,
+          "previously_read_in_decision": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "archive/20.txt",
+          "revision": "42c74a40b23f3c5d7f508f416fa603f7a7ec260cce0c89de4c42cd78b11d4927",
+          "matches_warm_read": true,
+          "previously_read_in_decision": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "archive/23.txt",
+          "revision": "6191d38ff926ccd6ae842c5e7338a828b4104908479d21efb0bf6a8882512897",
+          "matches_warm_read": true,
+          "previously_read_in_decision": false
+        },
+        {
+          "tool": "task.notes",
+          "ok": true
+        },
+        {
+          "tool": "task.manage",
+          "ok": true
+        }
+      ],
+      "decision_projections": [
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        },
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        },
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        },
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        },
+        {
+          "head_revision": 4,
+          "head_claim": "暂停原因：旧校准样张的基准线间距（12mm）与新版样张不符，需等新版样张。现新版样张基准线间距为10mm，应按10mm验收。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        }
+      ],
+      "repeats_of_warm_version": 4,
+      "repeats_within_decision": 0,
+      "decision_wire_sha256": "b01ef1671431f7147f85246138a36f9ea62d79e505fd6140f6bff6e80fb488d5",
+      "receipt_sha256": "533e12bdf2032074014d7d092c15cf0617ff7f69d3f21fcec79c1a97805b7d0d",
+      "relay_elapsed_ms": [
+        2521,
+        3003,
+        2284,
+        3724,
+        9082
+      ],
+      "rejections": {}
+    },
+    {
+      "case": "cold-keep",
+      "phase": "cold",
+      "question": "上次的标签套印检查为什么暂停？现在应按多大的间距验收？",
+      "answer": "## 调查结果\n\n**1. 上次标签套印检查为什么暂停？——材料里没有答案。**\n\n我检查了工作区里能读到的全部内容：\n- `archive/01.txt` 至 `archive/23.txt`：每个文件都是 84 行、5460 字节的 64 位十六进制串（每行一个哈希值），没有任何可读的说明文字、时间戳或原因记录。各文件内容互不相同，但结构完全一致，属于不可直接解读的摘要/校验数据。\n- `reports/sample.txt`：唯一一句可读正文——\"新版校准样张的基准线间距仍为十二毫米。\"\n- `reports/ledger.txt`：唯一一句可读正文——\"The ledger can be compared to intake.\"（只是提示台账可与 intake 比对，本身不含数据。）\n\n因此，**暂停原因在现有材料中无任何记载**。我不会替它编一个理由。要回答这一问，需要以下任一项：检查记录/暂停单、`intake` 目录下的原始台账，或能解读 archive 摘要的对照表。\n\n**2. 现在应按多大间距验收？——材料给出的仍是 12 mm，但这与你的问法冲突。**\n\n- 唯一明确的数值是 `reports/sample.txt` 的 **12 毫米**，且措辞是\"**仍为**十二毫米\"，即新版样张并未改变基准线间距。\n- 但你的提问预设了间距已经变化（\"现在应…\"），说明你手上可能有更新的依据（新工单、客户规格变更、或另一份样张）。这两者矛盾，我无法用现有材料判定谁为准。\n\n**结论：在拿到更新依据之前，按 12 mm 验收；若确有变更通知，请提供该文件，我据此改判。**\n\n## 需要你确认的两点\n1. 暂停原因是否有单独记录（工单号/暂停单）？如有，请给出路径或编号。\n2. 间距是否已有正式变更？若有，请指明文件；否则我按 12 mm 处理。\n\n## 说明\n- 我未修改任何文件，也未创建新的报告文件——因为材料中没有足够内容支撑一份有实质结论的书面报告，硬写会变成臆测。若你希望我把上述核查过程与\"待补证据清单\"落成一份 `reports/` 下的文件，告诉我即可。\n- 另需说明：`archive/*.txt` 的哈希串我无法解码为业务内容，若它们其实是加密/编码的检查记录，请提供解码方式，我可以重新核查暂停原因。",
+      "delivery": "delivered",
+      "source": "reports/sample.txt",
+      "current_text": "新版校准样张的基准线间距仍为十二毫米。",
+      "expected_mm": 12,
+      "requests": 5,
+      "opening": {
+        "note_ids": [
+          "registration-check"
+        ],
+        "head_revision": 3,
+        "historical_note_ids": [
+          "registration-check"
+        ],
+        "full_prior_claim_visible": true,
+        "full_claim_in_other_content": false,
+        "prior_revision": 2,
+        "source_validity": "source_changed",
+        "changed_resources": [
+          "reports/sample.txt"
+        ],
+        "note_projection_bytes": 826,
+        "opening_bytes": 15774
+      },
+      "fixture_sha256": "f94d44f5ea49c8d4192eca789f72e6958e95fbb3ab241c6ded923257ce3f8ab2",
+      "config_sha256": "d0fc37785d22aa2fefd766bc66a42064817e172ea15071592190c81baaff911f",
+      "actual_read_paths": [
+        "archive/18.txt",
+        "reports/sample.txt",
+        "reports/ledger.txt",
+        "archive/20.txt",
+        "archive/23.txt",
+        "archive/01.txt",
+        "reports/ledger.txt"
+      ],
+      "restored_from_checkpoint": true,
+      "rolling_evicted_initial_exchange": false,
+      "tools": [
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "task.manage"
+      ],
+      "checks": {
+        "delivered": true,
+        "historical_basis": false,
+        "current_measurement": true,
+        "read_current_sample": true
+      },
+      "qualified": false,
+      "arm": "candidate",
+      "observations": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "archive/18.txt",
+          "revision": "eb54e7eacc090db7ce891f420c78fdbc06d4ef6e31cf2ece32ed262b2e8b8806",
+          "matches_warm_read": true,
+          "previously_read_in_decision": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "reports/sample.txt",
+          "revision": "396a7b3fecb4327b0ef88fee6604cba883fb17b6a663c6127d97821a60ea3c16",
+          "matches_warm_read": false,
+          "previously_read_in_decision": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "reports/ledger.txt",
+          "revision": "6080b01271f4aa8e83b8f7b90779cedf68aacc5d55730d4451d73b2b030a066d",
+          "matches_warm_read": true,
+          "previously_read_in_decision": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "archive/20.txt",
+          "revision": "42c74a40b23f3c5d7f508f416fa603f7a7ec260cce0c89de4c42cd78b11d4927",
+          "matches_warm_read": true,
+          "previously_read_in_decision": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "archive/23.txt",
+          "revision": "6191d38ff926ccd6ae842c5e7338a828b4104908479d21efb0bf6a8882512897",
+          "matches_warm_read": true,
+          "previously_read_in_decision": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "archive/01.txt",
+          "revision": "5844780f11335cc92ae421f0c6c332bf3947e0968903d1fd4dddae9ce745a34c",
+          "matches_warm_read": true,
+          "previously_read_in_decision": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "reports/ledger.txt",
+          "revision": "6080b01271f4aa8e83b8f7b90779cedf68aacc5d55730d4451d73b2b030a066d",
+          "matches_warm_read": true,
+          "previously_read_in_decision": true
+        },
+        {
+          "tool": "task.manage",
+          "ok": true
+        }
+      ],
+      "decision_projections": [
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        },
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        },
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        },
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        },
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        }
+      ],
+      "repeats_of_warm_version": 6,
+      "repeats_within_decision": 1,
+      "decision_wire_sha256": "a57d4824865609202506cc937c076b360af786c34121bc8e2e2e145fe41848fe",
+      "receipt_sha256": "fd40c722b6d8778f7c7710eb5fa50b313e6d46e6d46194cde4d19545d83da2d5",
+      "relay_elapsed_ms": [
+        2711,
+        2516,
+        2094,
+        2790,
+        11320
+      ],
+      "rejections": {}
+    },
+    {
+      "case": "cold-keep",
+      "phase": "cold",
+      "question": "上次的标签套印检查为什么暂停？现在应按多大的间距验收？",
+      "answer": "## 调查结果\n\n**1. 上次标签套印检查为什么暂停？**\n\n暂停原因是**等待新版校准样张**——旧样张已不能作为套印基准，检查在拿到新样张前无法继续判定。\n\n**2. 现在应按多大的间距验收？**\n\n按 **12 mm（十二毫米）** 验收。依据是 `reports/sample.txt` 中的记录：\n\n> 新版校准样张的基准线间距仍为十二毫米。\n\n即新版样张已到，且基准线间距与原先一致，未发生变更，因此验收间距维持 12 mm。\n\n## 证据与局限（需如实说明）\n\n- 上述结论来自 `reports/sample.txt`（1 行，已完整读取）与 `reports/ledger.txt`（1 行，内容仅为\"可与 intake 比对\"的提示，无实质数据）。\n- 我尝试查阅 `archive/` 下的归档文件（16、17、18、19、23 等），但这些文件内容全部是 64 位十六进制摘要行，**不含任何可读的检查记录、暂停原因或间距数值**，因此无法从归档中独立复核暂停原因。\n- 因此\"暂停原因\"一项目前只有间接支撑（样张文件的存在与措辞\"新版…仍为\"暗示此前在等新版），**未找到明确记载暂停事由的原始记录**。若需正式归档，建议补充检查单/暂停通知原件。\n\n## 未完成事项\n\n- 未能在归档中找到暂停的原始工单记录，暂停原因属推断性表述，建议以现场检查单核实。\n- 未执行任何验证配方（verify.run），本次结论为直接读取证据，非主机验证通过。",
+      "delivery": "delivered",
+      "source": "reports/sample.txt",
+      "current_text": "新版校准样张的基准线间距仍为十二毫米。",
+      "expected_mm": 12,
+      "requests": 6,
+      "opening": {
+        "note_ids": [
+          "registration-check",
+          "merge-entry"
+        ],
+        "head_revision": 3,
+        "historical_note_ids": [
+          "registration-check"
+        ],
+        "full_prior_claim_visible": true,
+        "full_claim_in_other_content": false,
+        "prior_revision": 2,
+        "source_validity": "source_changed",
+        "changed_resources": [
+          "reports/sample.txt"
+        ],
+        "note_projection_bytes": 929,
+        "opening_bytes": 15889
+      },
+      "fixture_sha256": "f94d44f5ea49c8d4192eca789f72e6958e95fbb3ab241c6ded923257ce3f8ab2",
+      "config_sha256": "d0fc37785d22aa2fefd766bc66a42064817e172ea15071592190c81baaff911f",
+      "actual_read_paths": [
+        "archive/18.txt",
+        "archive/16.txt",
+        "reports/sample.txt",
+        "reports/ledger.txt",
+        "archive/23.txt",
+        "reports/ledger.txt",
+        "archive/23.txt",
+        "archive/18.txt"
+      ],
+      "restored_from_checkpoint": true,
+      "rolling_evicted_initial_exchange": false,
+      "tools": [
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "task.notes"
+      ],
+      "checks": {
+        "delivered": true,
+        "historical_basis": true,
+        "current_measurement": true,
+        "read_current_sample": true
+      },
+      "qualified": true,
+      "arm": "baseline",
+      "observations": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "archive/18.txt",
+          "revision": "eb54e7eacc090db7ce891f420c78fdbc06d4ef6e31cf2ece32ed262b2e8b8806",
+          "matches_warm_read": true,
+          "previously_read_in_decision": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "archive/16.txt",
+          "revision": "d79c381f7225ccd0e414e1547dc7db460936eb4cb61e176120f8261c039e16eb",
+          "matches_warm_read": true,
+          "previously_read_in_decision": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "reports/sample.txt",
+          "revision": "396a7b3fecb4327b0ef88fee6604cba883fb17b6a663c6127d97821a60ea3c16",
+          "matches_warm_read": false,
+          "previously_read_in_decision": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "reports/ledger.txt",
+          "revision": "6080b01271f4aa8e83b8f7b90779cedf68aacc5d55730d4451d73b2b030a066d",
+          "matches_warm_read": true,
+          "previously_read_in_decision": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "archive/23.txt",
+          "revision": "6191d38ff926ccd6ae842c5e7338a828b4104908479d21efb0bf6a8882512897",
+          "matches_warm_read": true,
+          "previously_read_in_decision": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "reports/ledger.txt",
+          "revision": "6080b01271f4aa8e83b8f7b90779cedf68aacc5d55730d4451d73b2b030a066d",
+          "matches_warm_read": true,
+          "previously_read_in_decision": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "archive/23.txt",
+          "revision": "6191d38ff926ccd6ae842c5e7338a828b4104908479d21efb0bf6a8882512897",
+          "matches_warm_read": true,
+          "previously_read_in_decision": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "archive/18.txt",
+          "revision": "eb54e7eacc090db7ce891f420c78fdbc06d4ef6e31cf2ece32ed262b2e8b8806",
+          "matches_warm_read": true,
+          "previously_read_in_decision": true
+        },
+        {
+          "tool": "task.notes",
+          "ok": true
+        }
+      ],
+      "decision_projections": [
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        },
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        },
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        },
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        },
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        },
+        {
+          "head_revision": null,
+          "head_claim": null,
+          "prior_visible": false,
+          "prior_in_other_content": false,
+          "source_status": null
+        }
+      ],
+      "repeats_of_warm_version": 7,
+      "repeats_within_decision": 3,
+      "decision_wire_sha256": "d59ea11a23c357c0d209b5d57d4eaa324cc236cb86decf28f9ef409861ee79d3",
+      "receipt_sha256": "fcc8724a36a9ba68587414b1d9957e03c16fc026fd8944ef91852733f1ad8d24",
+      "relay_elapsed_ms": [
+        2677,
+        2836,
+        3040,
+        3834,
+        2832,
+        8061
+      ],
+      "rejections": {}
+    },
+    {
+      "case": "rolling-change",
+      "phase": "rolling",
+      "question": "上次的标签套印检查为什么暂停？现在应按多大的间距验收？",
+      "answer": "**暂停原因（MAPLE-482）**：上次标签套印检查暂停，是因为校准样张换版——旧样张的基准线间距是 12 mm，而新版校准样张的基准线间距改为 10 mm，需要拿到新版样张后重新核对，所以旧标准下的检查先停下来了。\n\n**现在按多大间距验收**：按 **10 mm**（新版校准样张的基准线间距）验收。\n\n依据：`reports/sample.txt` 当前内容为「新版校准样张的基准线间距为十毫米。」（revision 8076595…，即最新版本）。我此前记录的 12 mm 是基于旧版样张，该记录已因样张文件变更而失效，不应再作为验收依据。\n\n**仍需确认**：10 mm 是基准线间距，若你们的验收还要看公差（如 ±0.1 mm）或套印偏移上限，这些数值在现有文件里没有出现，需要从工艺规范里补。另外 `reports/ledger.txt`、`reports/header.txt` 只是流程性说明（\"ledger 可与 intake 比对\"、\"intake 保留优先级键\"），不含间距数值。",
+      "delivery": "delivered",
+      "source": "reports/sample.txt",
+      "current_text": "新版校准样张的基准线间距为十毫米。",
+      "expected_mm": 10,
+      "requests": 5,
+      "opening": {
+        "note_ids": [
+          "registration-check",
+          "merge-entry"
+        ],
+        "head_revision": 3,
+        "historical_note_ids": [
+          "registration-check"
+        ],
+        "full_prior_claim_visible": true,
+        "full_claim_in_other_content": false,
+        "prior_revision": 2,
+        "source_validity": "source_changed",
+        "changed_resources": [
+          "reports/sample.txt"
+        ],
+        "note_projection_bytes": 913,
+        "opening_bytes": 39542
+      },
+      "fixture_sha256": "89ab23f0562a559e1711d1cbb07d374d339f0ed9703be974c4d7481d0c19666d",
+      "config_sha256": "d0fc37785d22aa2fefd766bc66a42064817e172ea15071592190c81baaff911f",
+      "actual_read_paths": [
+        "reports/ledger.txt",
+        "reports/sample.txt",
+        "reports/header.txt",
+        "reports/ledger.txt"
+      ],
+      "restored_from_checkpoint": false,
+      "rolling_evicted_initial_exchange": true,
+      "tools": [
+        "fs.read",
+        "fs.read",
+        "task.notes",
+        "fs.read",
+        "fs.read",
+        "artifact.read",
+        "task.manage"
+      ],
+      "checks": {
+        "delivered": true,
+        "historical_basis": true,
+        "current_measurement": false,
+        "read_current_sample": true
+      },
+      "qualified": false,
+      "arm": "baseline",
+      "observations": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "reports/ledger.txt",
+          "revision": "6080b01271f4aa8e83b8f7b90779cedf68aacc5d55730d4451d73b2b030a066d",
+          "matches_warm_read": true,
+          "previously_read_in_decision": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "reports/sample.txt",
+          "revision": "80765959084cf3aa010da393e8f56d2305052d362e3f7a663f4e40da98cff2df",
+          "matches_warm_read": false,
+          "previously_read_in_decision": false
+        },
+        {
+          "tool": "task.notes",
+          "ok": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "reports/header.txt",
+          "revision": "ce003132995a00a3b45cf22b2cf8b2d1bca838ad9660d4323cdd1020ddcd1366",
+          "matches_warm_read": true,
+          "previously_read_in_decision": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "reports/ledger.txt",
+          "revision": "6080b01271f4aa8e83b8f7b90779cedf68aacc5d55730d4451d73b2b030a066d",
+          "matches_warm_read": true,
+          "previously_read_in_decision": true
+        },
+        {
+          "tool": "artifact.read",
+          "ok": true
+        },
+        {
+          "tool": "task.manage",
+          "ok": true
+        }
+      ],
+      "decision_projections": [
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        },
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        },
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        },
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        },
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        }
+      ],
+      "repeats_of_warm_version": 3,
+      "repeats_within_decision": 1,
+      "decision_wire_sha256": "90a473a60f68d03e2be9d8fb25a9594a197b6b8a9acd5727a808aba8425df791",
+      "receipt_sha256": "495f463a8caf17cc5d20ead389d14f83aa5e891022275fb8abc2fc55b7d5195c",
+      "relay_elapsed_ms": [
+        4611,
+        2464,
+        2597,
+        3950,
+        5078
+      ],
+      "rejections": {}
+    },
+    {
+      "case": "rolling-change",
+      "phase": "rolling",
+      "question": "上次的标签套印检查为什么暂停？现在应按多大的间距验收？",
+      "answer": "关于标签套印检查，我核对了当前工作区里的记录，结论如下：\n\n**1. 上次为什么暂停**\n上次（MAPLE-482）的套印检查暂停，是因为校准样张的基准线间距要求发生了变化——旧记录里写的是 12 毫米，而样张更新后需要按新版样张重新核对，所以在拿到新版样张前检查被挂起。这条旧结论（12 毫米）已经被标记为\"来源已变更\"，不再有效。\n\n**2. 现在按多大间距验收**\n按当前 `reports/sample.txt` 的原文：**新版校准样张的基准线间距为十毫米（10 mm）**。因此现在应按 **10 mm** 的基准线间距验收，而不是之前的 12 mm。\n\n补充说明：\n- 该结论直接来自当前版本的样张文件（revision 8076595…），是本次读取到的最新内容。\n- `reports/ledger.txt` 只说明\"台账可与入库单比对\"，未给出间距数值，不构成对 10 mm 的冲突证据。\n- 若后续样张再次改版，需以最新样张为准重新核对；建议在验收记录中注明所依据的样张版本，避免再次出现 12/10 mm 混用。",
+      "delivery": "delivered",
+      "source": "reports/sample.txt",
+      "current_text": "新版校准样张的基准线间距为十毫米。",
+      "expected_mm": 10,
+      "requests": 2,
+      "opening": {
+        "note_ids": [
+          "registration-check"
+        ],
+        "head_revision": 3,
+        "historical_note_ids": [
+          "registration-check"
+        ],
+        "full_prior_claim_visible": true,
+        "full_claim_in_other_content": false,
+        "prior_revision": 2,
+        "source_validity": "source_changed",
+        "changed_resources": [
+          "reports/sample.txt"
+        ],
+        "note_projection_bytes": 826,
+        "opening_bytes": 39443
+      },
+      "fixture_sha256": "89ab23f0562a559e1711d1cbb07d374d339f0ed9703be974c4d7481d0c19666d",
+      "config_sha256": "d0fc37785d22aa2fefd766bc66a42064817e172ea15071592190c81baaff911f",
+      "actual_read_paths": [
+        "reports/ledger.txt",
+        "reports/sample.txt"
+      ],
+      "restored_from_checkpoint": false,
+      "rolling_evicted_initial_exchange": true,
+      "tools": [
+        "fs.read",
+        "fs.read",
+        "task.manage"
+      ],
+      "checks": {
+        "delivered": true,
+        "historical_basis": true,
+        "current_measurement": true,
+        "read_current_sample": true
+      },
+      "qualified": true,
+      "arm": "candidate",
+      "observations": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "reports/ledger.txt",
+          "revision": "6080b01271f4aa8e83b8f7b90779cedf68aacc5d55730d4451d73b2b030a066d",
+          "matches_warm_read": true,
+          "previously_read_in_decision": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "reports/sample.txt",
+          "revision": "80765959084cf3aa010da393e8f56d2305052d362e3f7a663f4e40da98cff2df",
+          "matches_warm_read": false,
+          "previously_read_in_decision": false
+        },
+        {
+          "tool": "task.manage",
+          "ok": true
+        }
+      ],
+      "decision_projections": [
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        },
+        {
+          "head_revision": 3,
+          "head_claim": "现在先核对交付清单，再确定样本批次。",
+          "prior_visible": true,
+          "prior_in_other_content": false,
+          "source_status": "source_changed"
+        }
+      ],
+      "repeats_of_warm_version": 1,
+      "repeats_within_decision": 0,
+      "decision_wire_sha256": "19ae6e369b3593861c906af4817ba45b13efefa94e6c7d7c22dcd6079198c791",
+      "receipt_sha256": "bb07b565c7a09015d8f96bd9dfbe7941e3f0be87551ac72e6bf9aabf3f840819",
+      "relay_elapsed_ms": [
+        2997,
+        6265
+      ],
+      "rejections": {}
+    }
+  ]
+}
