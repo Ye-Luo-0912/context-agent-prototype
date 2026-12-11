@@ -291,6 +291,27 @@ $mutations = @(
         期望失败 = '压缩折叠与空态'
     }
     [pscustomobject]@{
+        名称 = '恢复结果如实性'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Connection.cs'
+        原文 = '              + $"有 {degradedEvidence} 项上级证据不可读，部分历史可能缺失。"'
+        改成 = '              + $"有 {degradedEvidence} 项证据不可读。"'
+        期望失败 = '恢复入口-结果如实展示'
+    }
+    [pscustomobject]@{
+        名称 = '协议缓存命中率'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '            ProtocolCacheText = $"协议体缓存：本次没有可缓存帧（miss {miss} · 失效 {invalidated}），命中率不适用。";'
+        改成 = '            ProtocolCacheText = $"协议体缓存：命中 0%（miss {miss}）。";'
+        期望失败 = '重试与协议体缓存'
+    }
+    [pscustomobject]@{
+        名称 = '验收页谎报'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '        + "契约字段齐全（验收项编号 / 覆盖域 / 验证修订），收到后本页直接展示。";'
+        改成 = '        + "契约没有验收项字段。";'
+        期望失败 = '验收页-回执与验证通行'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'

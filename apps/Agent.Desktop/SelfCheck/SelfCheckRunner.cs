@@ -142,6 +142,86 @@ internal static class SelfCheckRunner
             "无计量时隐藏；有计量时给「上下文已用 N%」且环形实线按百分比",
             $"隐藏={hidden}，文案=\"{chipText}\"，几何={chipGeom.GetType().Name}");
 
+        // 任务生命周期：激活/挂起的结果按类型化回执说，不合并成一句"成功"。
+        var lifecycleVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var noLifecycle = !lifecycleVm.HasTaskLifecycleStatus;
+        lifecycleVm.SetTaskLifecycleForTests("激活：t-1；原先活动的 t-0 已让位。");
+        var activateText = lifecycleVm.TaskLifecycleText;
+        lifecycleVm.SetTaskLifecycleForTests("当前没有活动任务可挂起。");
+        var suspendText = lifecycleVm.TaskLifecycleText;
+        ReleaseViewModel(lifecycleVm);
+        report.Expect(
+            "任务生命周期-激活与挂起",
+            noLifecycle
+            && activateText.Contains("t-1", StringComparison.Ordinal)
+            && activateText.Contains("让位", StringComparison.Ordinal)
+            && suspendText.Contains("没有活动任务", StringComparison.Ordinal),
+            "没有结果时不显示；激活说明顶替关系；挂起没有活动任务是事实不是失败",
+            $"激活=\"{activateText}\"，挂起=\"{suspendText}\"");
+
+        // 模型重试与协议体缓存：重试只在真发生时才显示；命中率只在有可缓存帧时给。
+        var retryVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var noRetry = !retryVm.HasModelRetry;
+        retryVm.ApplyModelRetryForTests(2, 800);
+        var retryText = retryVm.ModelRetryText;
+        retryVm.ApplyProtocolCacheForTests(0, 0, 4, 1);
+        var cacheNoEligible = retryVm.ProtocolCacheText;
+        retryVm.ApplyProtocolCacheForTests(20, 12, 8, 3);
+        var cacheRate = retryVm.ProtocolCacheText;
+        ReleaseViewModel(retryVm);
+        report.Expect(
+            "重试与协议体缓存",
+            noRetry
+            && retryText.Contains("第 2 次", StringComparison.Ordinal)
+            && retryText.Contains("800ms", StringComparison.Ordinal)
+            && cacheNoEligible.Contains("命中率不适用", StringComparison.Ordinal)
+            && cacheRate.Contains("12/20（60%）", StringComparison.Ordinal)
+            && cacheRate.Contains("失效 3", StringComparison.Ordinal),
+            "没有重试时不显示；重试给出次数与等待；无可缓存帧时不给命中率",
+            $"重试=\"{retryText}\"，无帧=\"{cacheNoEligible}\"，命中=\"{cacheRate}\"");
+
+        // 验收页：契约有字段（不再写「契约没有验收项字段」），收到后逐条展示。
+        var acceptanceVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var acceptanceEmpty = acceptanceVm.AcceptanceEmptyText;
+        var acceptanceEmptyFlag = !acceptanceVm.HasAcceptanceRows;
+        acceptanceVm.ApplyAcceptanceForTests(new uint[] { 0, 2, 5 }, "workspace", 7);
+        acceptanceVm.ApplyVerificationForTests("cargo check", "reuse", "exact");
+        var acceptanceRow = acceptanceVm.AcceptanceRows[0];
+        var verificationRow = acceptanceVm.VerificationRows[0];
+        var acceptanceFilledFlag = acceptanceVm.HasAcceptanceRows && acceptanceVm.HasVerificationRows;
+        ReleaseViewModel(acceptanceVm);
+        report.Expect(
+            "验收页-回执与验证通行",
+            acceptanceEmptyFlag && acceptanceFilledFlag
+            && !acceptanceEmpty.Contains("契约没有验收项字段", StringComparison.Ordinal)
+            && acceptanceEmpty.Contains("契约字段齐全", StringComparison.Ordinal)
+            && acceptanceRow.Contains("验收项 0、2、5", StringComparison.Ordinal)
+            && acceptanceRow.Contains("覆盖域 workspace", StringComparison.Ordinal)
+            && verificationRow.Contains("cargo check", StringComparison.Ordinal),
+            "空态如实说未收到但字段存在；收到后展示验收项/覆盖域/验证通行",
+            $"空=\"{acceptanceEmpty}\"，回执=\"{acceptanceRow}\"，验证=\"{verificationRow}\"");
+
+        // 恢复/检查点：客户端早有这两个能力，UI 之前没有入口。
+        var recoveryVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var noRecovery = !recoveryVm.HasRecoveryStatus;
+        // 测真实的格式化函数，不是测 setter：否则变异咬不住。
+        var recoveryText = MainWindowViewModel.DescribeRestore("cp-1", 3, 2);
+        var cleanRecovery = MainWindowViewModel.DescribeRestore("cp-2", 4, 0);
+        recoveryVm.SetRecoveryStatusForTests(recoveryText);
+        var hasRecovery = recoveryVm.HasRecoveryStatus;
+        ReleaseViewModel(recoveryVm);
+        report.Expect(
+            "恢复入口-结果如实展示",
+            noRecovery && hasRecovery
+            && recoveryText.Contains("恢复完成", StringComparison.Ordinal)
+            && recoveryText.Contains("证据不可读", StringComparison.Ordinal)
+            && recoveryText.Contains("部分历史可能缺失", StringComparison.Ordinal)
+            && recoveryText.Contains("cp-1", StringComparison.Ordinal)
+            && !cleanRecovery.Contains("证据不可读", StringComparison.Ordinal)
+            && cleanRecovery.Contains("cp-2", StringComparison.Ordinal),
+            "没有结果时不显示；有结果时转述工件名、版本与降级项",
+            $"无=\"{noRecovery}\"，有=\"{recoveryText}\"");
+
         // 维护车道：契约没有显式布尔，用超时配置做代理判断并如实标注。
         var laneVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var laneUnknown = laneVm.MaintenanceLaneText;

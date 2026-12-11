@@ -3154,6 +3154,44 @@ Q1 的修复在当时的连跑里成立（3/3），**但不能证明整体稳定
 | Q1 | 部分达成（自愈循环 + 重试外壳） |
 | Q2 | **未触发压缩**（两次实测 + 三种待查可能已记录） |
 | Q3 | verify 3/3 + 变异 34/34 + **三套截图已补拍**（深/浅/窄窗） |
+
+## 后端事实接入 UI（2026-12-11 第一百三十轮）
+
+### 审计结论（关键前提）
+
+`agent-host/src/lib.rs:1077` 注释写明：runtime 事件在 `work/event` 路由上 **forwarded verbatim**，**没有白名单**。
+所以补 UI 只需要改桌面端，不需要动 `crates/`。
+
+### 本轮接入的五项
+
+| 项 | 后端事实 | 改动 |
+|---|---|---|
+| **完成恢复** | `work/restore`（`WorkRestoreResponse`：artifact / checkpoint_version / evidence_degraded） | 栅栏横幅内新增「完成恢复（恢复最新检查点）」「先创建检查点」两个按钮；结果转述工件名、版本、**降级项数**（`部分历史可能缺失`），成功后自动刷新快照 |
+| **验收页纠错** | `acceptance_receipts_recorded`（criterion_indices / coverage_domain / verification_revision）+ `execution_verification_pass` | 删掉错误陈述「契约没有验收项字段」；改为展示验收项编号、覆盖域、验证修订与验证通行；无事件时如实说「没收到」而不是「契约没有」 |
+| **模型重试** | `model_retrying`（attempt / delay_ms） | 诊断区新增「模型重试」行，只在真发生重试时显示 |
+| **协议体缓存** | `protocol_body_cache_stats`（eligible / hit / miss / invalidated） | 诊断区新增「协议体缓存」行；**eligible=0 时不给命中率**（"没有可缓存帧"≠"0% 命中"） |
+| **任务生命周期** | `work/activate` / `work/suspend`（客户端早已实现） | 抽屉状态页新增「激活选中任务」「挂起」；回执按类型化字段说（原活动任务让位 / 本来就在该任务 / 没有活动任务可挂起） |
+
+### 证据
+
+```
+构建     0 警告 0 错误
+自检     155 → 159 条断言
+变异     37 → 40 条（全量 40/40 如约失败，退化 0）
+verify   退出 0
+截图     深色 / 浅色 / 窄窗 三套
+```
+
+### 一次被变异抓出的"假绿"
+
+「恢复结果如实展示」的断言最初只测 `SetRecoveryStatusForTests`（测的是 setter，不是格式化逻辑），
+变异把「部分历史可能缺失」删掉时**断言照样通过**——等于没测。
+改成把格式化抽成 `DescribeRestore(artifact, version, degraded)` 后断言测真实逻辑，变异才咬住。
+
+### 仍未做（本轮范围外）
+
+- `context_gc` / `storage_gc`、`execution_*` 系列、`task_progress_updated`、`completion_opportunity` 仍未接；
+- 恢复只支持「恢复最新检查点」，**没有 artifact 选择器**（后端 `RestoreAsync(artifact)` 支持指定，UI 未提供）。
 ## 后续（未做）
 
 ## 工具行：同一个词说了两遍（2026-11-27 第八十一轮）

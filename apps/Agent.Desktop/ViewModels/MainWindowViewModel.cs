@@ -765,6 +765,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
 
     public ICommand SubmitCommand { get; }
 
+    public ICommand ActivateTaskCommand { get; }
+
+    public ICommand SuspendTaskCommand { get; }
+
+    public ICommand RestoreCommand { get; }
+
+    public ICommand CheckpointCommand { get; }
+
     public ICommand ContinueCommand { get; }
 
     public ICommand CancelCommand { get; }
@@ -1934,6 +1942,80 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         Raise(nameof(HasCompactions));
         Raise(nameof(CompactionTotalText));
         Raise(nameof(CompactionVisibilityText));
+    }
+
+    private string _modelRetryText = string.Empty;
+
+    /// <summary>
+    /// 模型重试：第几次、等多久。没有重试时为空（不显示比显示 0 更诚实）。
+    /// </summary>
+    public string ModelRetryText
+    {
+        get => _modelRetryText;
+        private set
+        {
+            if (Set(ref _modelRetryText, value))
+            {
+                Raise(nameof(HasModelRetry));
+            }
+        }
+    }
+
+    public bool HasModelRetry => _modelRetryText.Length > 0;
+
+    private string _protocolCacheText = "协议体缓存：宿主未报告（unavailable）。";
+
+    /// <summary>
+    /// 协议体缓存命中：命中率只在 eligible>0 时给，
+    /// 否则「没有可缓存帧」和「0% 命中」会混为一谈。
+    /// </summary>
+    public string ProtocolCacheText
+    {
+        get => _protocolCacheText;
+        private set => Set(ref _protocolCacheText, value);
+    }
+
+    internal void ApplyModelRetryForTests(uint attempt, ulong delayMs)
+        => ModelRetryText = $"模型重试：第 {attempt} 次，等待 {delayMs}ms 后再试。";
+
+    internal void ApplyProtocolCacheForTests(ulong eligible, ulong hit, ulong miss, ulong invalidated)
+    {
+        if (eligible == 0)
+        {
+            ProtocolCacheText = $"协议体缓存：本次没有可缓存帧（miss {miss} · 失效 {invalidated}），命中率不适用。";
+            return;
+        }
+        var rate = hit * 100.0 / eligible;
+        ProtocolCacheText =
+            $"协议体缓存：命中 {hit}/{eligible}（{rate:0.#}%）· miss {miss} · 失效 {invalidated}";
+    }
+
+    /// <summary>验收回执行（对应后端 acceptance_receipts_recorded）。</summary>
+    public ObservableCollection<string> AcceptanceRows { get; } = new();
+
+    public bool HasAcceptanceRows => AcceptanceRows.Count > 0;
+
+    /// <summary>执行验证通行（对应后端 execution_verification_pass）。</summary>
+    public ObservableCollection<string> VerificationRows { get; } = new();
+
+    public bool HasVerificationRows => VerificationRows.Count > 0;
+
+    /// <summary>验收区空态：契约有字段，只是本次还没收到。</summary>
+    public string AcceptanceEmptyText =>
+        "宿主未报告验收回执（unavailable）：本次会话还没有收到 acceptance_receipts_recorded 事件。"
+        + "契约字段齐全（验收项编号 / 覆盖域 / 验证修订），收到后本页直接展示。";
+
+    internal void ApplyAcceptanceForTests(IReadOnlyList<uint> criteria, string domain, ulong verificationRevision)
+    {
+        var items = criteria.Count > 0 ? string.Join("、", criteria) : "无";
+        AcceptanceRows.Add($"验收项 {items} · 覆盖域 {domain} · 验证修订 {verificationRevision}");
+        Raise(nameof(HasAcceptanceRows));
+    }
+
+    internal void ApplyVerificationForTests(string tool, string kind, string equivalence)
+    {
+        VerificationRows.Add($"{tool} · {kind} · {equivalence}");
+        Raise(nameof(HasVerificationRows));
     }
 
     /// <summary>压缩条目列表（对应后端 compactions[]），按到达顺序追加。</summary>

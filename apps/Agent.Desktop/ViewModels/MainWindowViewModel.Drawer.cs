@@ -282,6 +282,24 @@ public sealed partial class MainWindowViewModel
             () => SubmitAsync(),
             () => IsConnected && GoalInput.Trim().Length > 0,
             error => AppendLog($"提交失败：{error.Message}"));
+        // 恢复/检查点：客户端早有这两个能力，但 UI 一直没有入口——
+        // 恢复栅栏把提交挡住时，用户只能干看着横幅。
+        RestoreCommand = AsyncCommands.Add(
+            () => RestoreAsync(),
+            () => IsConnected,
+            error => RecoveryStatusText = $"恢复失败：{error.Message}");
+        CheckpointCommand = AsyncCommands.Add(
+            () => CheckpointAsync(),
+            () => IsConnected,
+            error => RecoveryStatusText = $"创建检查点失败：{error.Message}");
+        ActivateTaskCommand = AsyncCommands.Add(
+            () => ActivateSelectedTaskAsync(),
+            () => IsConnected && SelectedTask is not null,
+            error => TaskLifecycleText = $"激活失败：{error.Message}");
+        SuspendTaskCommand = AsyncCommands.Add(
+            () => SuspendTaskAsync(),
+            () => IsConnected,
+            error => TaskLifecycleText = $"挂起失败：{error.Message}");
         ContinueCommand = AsyncCommands.Add(
             () => ContinueAsync(),
             // 没有当前任务时「继续」无对象可继续：可点会让人以为按了会有事发生。
@@ -1891,6 +1909,53 @@ public sealed partial class MainWindowViewModel
             case "context_compacted":
                 RecordCompactionCost(envelope.Seq, envelope.Event);
                 break;
+            case "model_retrying":
+            {
+                var attempt = (uint)ReadEventLong(envelope.Event, "attempt");
+                var delay = (ulong)ReadEventLong(envelope.Event, "delay_ms");
+                ApplyModelRetryForTests(attempt, delay);
+                break;
+            }
+            case "protocol_body_cache_stats":
+            {
+                ApplyProtocolCacheForTests(
+                    (ulong)ReadEventLong(envelope.Event, "eligible"),
+                    (ulong)ReadEventLong(envelope.Event, "hit"),
+                    (ulong)ReadEventLong(envelope.Event, "miss"),
+                    (ulong)ReadEventLong(envelope.Event, "invalidated"));
+                break;
+            }
+            case "acceptance_receipts_recorded":
+            {
+                // 验收回执：验收项编号 + 覆盖域 + 验证修订。全部是宿主声明的事实。
+                var criteria = new List<uint>();
+                if (envelope.Event.ValueKind == System.Text.Json.JsonValueKind.Object
+                    && envelope.Event.TryGetProperty("criterion_indices", out var indices)
+                    && indices.ValueKind == System.Text.Json.JsonValueKind.Array)
+                {
+                    foreach (var item in indices.EnumerateArray())
+                    {
+                        if (item.TryGetUInt32(out var index))
+                        {
+                            criteria.Add(index);
+                        }
+                    }
+                }
+                var domain = TryEventString(envelope.Event, "coverage_domain", out var domainText)
+                    ? domainText
+                    : "未报告";
+                var verification = (ulong)ReadEventLong(envelope.Event, "verification_revision");
+                ApplyAcceptanceForTests(criteria, domain, verification);
+                break;
+            }
+            case "execution_verification_pass":
+            {
+                var tool = TryEventString(envelope.Event, "tool_name", out var toolName) ? toolName : "未报告";
+                var kind = TryEventString(envelope.Event, "kind", out var kindText) ? kindText : "未报告";
+                var equivalence = TryEventString(envelope.Event, "equivalence", out var eqText) ? eqText : "未报告";
+                ApplyVerificationForTests(tool, kind, equivalence);
+                break;
+            }
             case "context_maintained":
             {
                 // 审计事件：trigger + report 的聚合计数（不含正文）。

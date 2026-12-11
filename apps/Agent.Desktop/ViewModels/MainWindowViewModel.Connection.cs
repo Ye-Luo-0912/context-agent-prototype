@@ -984,4 +984,176 @@ public sealed partial class MainWindowViewModel
 
     public async Task DisconnectAsync() => await DisconnectCoreAsync();
 
+    private string _taskLifecycleText = string.Empty;
+
+    /// <summary>
+    /// 激活/挂起的结果。只转述宿主回执：被谁顶替、是否本来就在该任务上、
+    /// 挂起是「已经挂起」还是「没有活动任务」，都不合并成一句"成功"。
+    /// </summary>
+    public string TaskLifecycleText
+    {
+        get => _taskLifecycleText;
+        private set
+        {
+            if (Set(ref _taskLifecycleText, value))
+            {
+                Raise(nameof(HasTaskLifecycleStatus));
+            }
+        }
+    }
+
+    public bool HasTaskLifecycleStatus => _taskLifecycleText.Length > 0;
+
+    internal void SetTaskLifecycleForTests(string text) => TaskLifecycleText = text;
+
+    /// <summary>激活当前选中的任务；未知或已完成的任务会被宿主拒绝。</summary>
+    private async Task ActivateSelectedTaskAsync()
+    {
+        var connection = _connection;
+        var taskId = SelectedTask?.TaskId;
+        if (connection is null || string.IsNullOrEmpty(taskId))
+        {
+            return;
+        }
+        try
+        {
+            var receipt = await connection.ActivateTaskAsync(taskId, _lifetime.Token).ConfigureAwait(true);
+            TaskLifecycleText = receipt.AlreadyActive
+                ? $"激活：{receipt.TaskId} 本来就在活动位上，没有变化。"
+                : receipt.PreviouslyActive is { Length: > 0 } displaced
+                    ? $"激活：{receipt.TaskId}；原先活动的 {displaced} 已让位。"
+                    : $"激活：{receipt.TaskId}。";
+        }
+        catch (Exception failure)
+        {
+            TaskLifecycleText = $"激活失败：{failure.Message}";
+            return;
+        }
+        await RefreshSnapshotNowAsync().ConfigureAwait(true);
+    }
+
+    /// <summary>挂起任务。挂起不是完成——回应里不会出现任何完成语义。</summary>
+    private async Task SuspendTaskAsync()
+    {
+        var connection = _connection;
+        if (connection is null)
+        {
+            return;
+        }
+        try
+        {
+            var receipt = await connection.SuspendTaskAsync(null, _lifetime.Token).ConfigureAwait(true);
+            TaskLifecycleText = receipt.Disposition switch
+            {
+                WorkSuspendDisposition.Suspended => $"已挂起：{receipt.TaskId}（挂起不是完成）。",
+                WorkSuspendDisposition.ExpectedTaskMismatch => "指定的任务不是当前活动任务，没有挂起任何东西。",
+                WorkSuspendDisposition.NoActiveTask => "当前没有活动任务可挂起。",
+                _ => $"挂起结果：{receipt.Disposition}（宿主未给出更具体的说明）。",
+            };
+        }
+        catch (Exception failure)
+        {
+            TaskLifecycleText = $"挂起失败：{failure.Message}";
+            return;
+        }
+        await RefreshSnapshotNowAsync().ConfigureAwait(true);
+    }
+
+    private string _recoveryStatusText = string.Empty;
+
+    /// <summary>
+    /// 恢复/检查点的结果。只转述宿主的类型化回执：
+    /// 成功要带工件名与检查点版本，降级要如实说哪些证据不可读。
+    /// </summary>
+    public string RecoveryStatusText
+    {
+        get => _recoveryStatusText;
+        private set
+        {
+            if (Set(ref _recoveryStatusText, value))
+            {
+                Raise(nameof(HasRecoveryStatus));
+            }
+        }
+    }
+
+    public bool HasRecoveryStatus => _recoveryStatusText.Length > 0;
+
+    /// <summary>自检用：直接写入一条恢复结果文案。</summary>
+    internal void SetRecoveryStatusForTests(string text) => RecoveryStatusText = text;
+
+    /// <summary>
+    /// 恢复最新可校验检查点。artifact 传 null = 让宿主挑最新的完整快照，
+    /// 不猜路径、不指定版本。成功后会刷新快照，因为栅栏状态由快照决定。
+    /// </summary>
+    private async Task RestoreAsync()
+    {
+        var connection = _connection;
+        if (connection is null)
+        {
+            return;
+        }
+        WorkRestoreResponse receipt;
+        try
+        {
+            receipt = await connection.RestoreAsync(null, _lifetime.Token).ConfigureAwait(true);
+        }
+        catch (AgentUnknownOutcomeException unknown)
+        {
+            RecoveryStatusText = $"恢复结果未知：连接在请求期间断开（{unknown.Failure.Message}）。请刷新快照核对。";
+            return;
+        }
+        catch (Exception failure)
+        {
+            RecoveryStatusText = $"恢复失败：{failure.Message}";
+            return;
+        }
+        var degraded = receipt.EvidenceDegraded.Count;
+        RecoveryStatusText = DescribeRestore(receipt.Artifact, receipt.CheckpointVersion, degraded);
+        AppendNotice(RecoveryStatusText, NoticeKind.Progress);
+        await RefreshSnapshotNowAsync().ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// 恢复结果的文案。降级必须写在成功句子里，不能只说"成功"——
+    /// 那是把「部分证据读不到」藏起来。
+    /// </summary>
+    internal static string DescribeRestore(string artifact, uint checkpointVersion, int degradedEvidence) =>
+        degradedEvidence > 0
+            ? $"恢复完成：工件 {artifact}（检查点 v{checkpointVersion}）；"
+              + $"有 {degradedEvidence} 项上级证据不可读，部分历史可能缺失。"
+            : $"恢复完成：工件 {artifact}（检查点 v{checkpointVersion}）。";
+
+    /// <summary>
+    /// 立即捕获一个正式检查点。返回的工件名可以再交给恢复使用；
+    /// payload_bytes/tasks 是尺寸事实，不代表任务完成。
+    /// </summary>
+    private async Task CheckpointAsync()
+    {
+        var connection = _connection;
+        if (connection is null)
+        {
+            return;
+        }
+        WorkCheckpointResponse receipt;
+        try
+        {
+            receipt = await connection.CheckpointAsync(_lifetime.Token).ConfigureAwait(true);
+        }
+        catch (AgentUnknownOutcomeException unknown)
+        {
+            RecoveryStatusText = $"检查点结果未知：连接在请求期间断开（{unknown.Failure.Message}）。";
+            return;
+        }
+        catch (Exception failure)
+        {
+            RecoveryStatusText = $"创建检查点失败：{failure.Message}";
+            return;
+        }
+        RecoveryStatusText =
+            $"检查点已创建：工件 {receipt.Artifact}（v{receipt.CheckpointVersion}，"
+            + $"{receipt.PayloadBytes} 字节，{receipt.Tasks} 个任务行）。";
+        AppendNotice(RecoveryStatusText, NoticeKind.Progress);
+    }
+
 }

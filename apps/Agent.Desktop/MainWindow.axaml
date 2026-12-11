@@ -1030,8 +1030,25 @@
                       Background="{StaticResource StateWarningSurface}"
                       BorderBrush="{StaticResource StateWarningStroke}"
                       BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,0,8">
-                <TextBlock Text="{Binding AuthorityFenceText}" FontSize="10"
-                           Foreground="{StaticResource StateWarningBright}" TextWrapping="Wrap" />
+                <StackPanel Spacing="6">
+                  <TextBlock Text="{Binding AuthorityFenceText}" FontSize="10"
+                             Foreground="{StaticResource StateWarningBright}" TextWrapping="Wrap" />
+                  <!-- 栅栏只说「需要先完成恢复」；这里给出真正能做的动作 -->
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="完成恢复（恢复最新检查点）" FontSize="10"
+                            Command="{Binding RestoreCommand}"
+                            AutomationProperties.AutomationId="restore-checkpoint"
+                            ToolTip.Tip="让宿主恢复最新的完整检查点；成功后自动刷新快照" />
+                    <Button Classes="text" Content="先创建检查点" FontSize="10"
+                            Command="{Binding CheckpointCommand}"
+                            AutomationProperties.AutomationId="create-checkpoint"
+                            ToolTip.Tip="立即捕获一个正式检查点（工件名可再交给恢复）" />
+                  </StackPanel>
+                  <TextBlock Text="{Binding RecoveryStatusText}" FontSize="9.5"
+                             Foreground="{StaticResource StateWarningBright}" TextWrapping="Wrap"
+                             IsVisible="{Binding HasRecoveryStatus}"
+                             AutomationProperties.AutomationId="recovery-status" />
+                </StackPanel>
               </Border>
               <Border DockPanel.Dock="Top" IsVisible="{Binding HasCollapsedRows}" Background="{StaticResource SurfaceInset}"
                       BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="8"
@@ -1747,12 +1764,35 @@
                     <StackPanel Margin="12" Spacing="8">
                         <TextBlock Text="验收回执" FontSize="12" FontWeight="SemiBold"
                                    Foreground="{StaticResource TextSecondary}" />
-                        <TextBlock Text="宿主未报告验收结果（unavailable）——契约没有验收项字段，本机不推断"
-                                   FontSize="10.5" Foreground="{StaticResource TextMuted}"
-                                   TextWrapping="Wrap" />
-                        <TextBlock Text="验收需要：检查项名称、通过/失败、命令与原始输出。字段到位后此页直接绑定。"
-                                   FontSize="10" Foreground="{StaticResource TextMuted}"
-                                   TextWrapping="Wrap" />
+              <!-- 契约有 acceptance_receipts_recorded / execution_verification_pass：
+                   以前这里写「契约没有验收项字段」是错的，已改。 -->
+              <TextBlock Text="{Binding AcceptanceEmptyText}" FontSize="10"
+                         Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"
+                         IsVisible="{Binding !HasAcceptanceRows}" />
+              <ItemsControl ItemsSource="{Binding AcceptanceRows}" Margin="0,2,0,0"
+                            AutomationProperties.AutomationId="acceptance-list">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Background="{StaticResource SurfaceInset}" CornerRadius="6"
+                            Padding="8,4" Margin="0,0,0,3">
+                      <TextBlock Text="{Binding}" FontSize="10"
+                                 Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="执行验证通行" FontSize="10"
+                         Foreground="{StaticResource TextMuted}" Margin="0,6,0,0"
+                         IsVisible="{Binding HasVerificationRows}" />
+              <ItemsControl ItemsSource="{Binding VerificationRows}"
+                            AutomationProperties.AutomationId="verification-list">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding}" FontSize="9.5"
+                               Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -1960,7 +2000,24 @@
             </TabItem>
 <TabItem Header="状态">
               <StackPanel Spacing="0">
-                <!-- 设置页是唯一设置入口；深度诊断（压缩/维护/吞吐）都在设置页 -->                 <Button Classes="text" Content="打开设置页（Ctrl+,）" Click="OnOpenSettingsClick"                         HorizontalAlignment="Left" Margin="10,8,10,0"                         AutomationProperties.AutomationId="open-settings-from-drawer" />
+                <!-- 设置页是唯一设置入口；深度诊断（压缩/维护/吞吐）都在设置页 -->
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="10,8,10,0">
+                  <Button Classes="text" Content="打开设置页（Ctrl+,）" Click="OnOpenSettingsClick"
+                          AutomationProperties.AutomationId="open-settings-from-drawer" />
+                  <!-- 客户端早有 activate/suspend，UI 一直没入口 -->
+                  <Button Classes="text" Content="激活选中任务" FontSize="10"
+                          Command="{Binding ActivateTaskCommand}"
+                          AutomationProperties.AutomationId="activate-task"
+                          ToolTip.Tip="让宿主把选中的任务切到活动位；未知或已完成的任务会被拒绝" />
+                  <Button Classes="text" Content="挂起" FontSize="10"
+                          Command="{Binding SuspendTaskCommand}"
+                          AutomationProperties.AutomationId="suspend-task"
+                          ToolTip.Tip="挂起当前活动任务；挂起不是完成" />
+                </StackPanel>
+                <TextBlock Text="{Binding TaskLifecycleText}" FontSize="9.5" Margin="10,4,10,0"
+                           Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"
+                           IsVisible="{Binding HasTaskLifecycleStatus}"
+                           AutomationProperties.AutomationId="task-lifecycle-status" />
                 <StackPanel Orientation="Horizontal" Spacing="6" Margin="10,8,10,0"
                             AutomationProperties.AutomationId="settings-segments">
                     <Button Classes="text" Content="常用" Tag="0" Click="OnSettingsPageClick"
@@ -2351,6 +2408,19 @@
                         <TextBlock Text="缓存趋势" FontSize="10" Foreground="{StaticResource TextMuted}" />
                         <TextBlock Grid.Column="1" Text="{Binding CacheTrendText}" FontSize="9.5"
                                    Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="协议体缓存" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding ProtocolCacheText}" FontSize="9.5"
+                                   Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="protocol-cache" />
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10"
+                          IsVisible="{Binding HasModelRetry}">
+                        <TextBlock Text="模型重试" FontSize="10" Foreground="{StaticResource StateWarning}" />
+                        <TextBlock Grid.Column="1" Text="{Binding ModelRetryText}" FontSize="9.5"
+                                   Foreground="{StaticResource StateWarningBright}" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="model-retry" />
                     </Grid>
                   </StackPanel>
                 </Border>
