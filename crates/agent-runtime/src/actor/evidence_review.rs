@@ -2274,6 +2274,12 @@ mod tests {
             .push(serde_json::json!({"path":"second.txt","quote":"never occurred"}));
         let (text, windows) = corroborate_snapshots(&report.to_string(), &sources, true);
         assert!(windows.is_empty() && !text.text.contains("Independent idea"));
+        assert!(text.text.contains("citation path, length or text mismatch"));
+        let (invalid, _) = corroborate_snapshots("invalid", &sources, true);
+        assert!(invalid.text.contains("invalid report format"));
+        report["citations"] = serde_json::json!(vec![report["citations"][0].clone(); 5]);
+        let (excess, empty) = corroborate_snapshots(&report.to_string(), &sources, true);
+        assert!(excess.text.contains("citation count outside") && empty.is_empty());
         let mut basis = review_basis();
         basis.recipe_id = INDEPENDENT_HANDOFF.into();
         basis.receipt.clear();

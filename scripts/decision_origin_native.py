@@ -259,6 +259,7 @@ async def exercise(root, creator, binary, case):
         ]
         if case == "bad-citation":
             assert "AZURE-34" not in parent[0] and "citations unconfirmed" in parent[0]
+            assert "citation path, length or text mismatch" in parent[0]
             assert "earlier shift" not in parent[0]
             assert not saved, (
                 "unconfirmed independent assessment became historical evidence"

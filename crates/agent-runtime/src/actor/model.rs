@@ -490,6 +490,12 @@ impl RunInputRoom {
     fn admits(&self, body_bytes: usize) -> bool {
         body_bytes.saturating_add(self.overhead) <= self.remaining
     }
+
+    fn review_detail_limit(&self, with_scope: usize, with_detail: usize) -> Option<usize> {
+        let price = with_scope.checked_sub(self.body_bytes)?;
+        let cap = self.available_body_bytes().checked_sub(price)?;
+        (cap >= with_scope && cap < with_detail).then_some(cap)
+    }
 }
 
 /// Bounded retry of preparation only. Whole settled exchanges already
@@ -2722,9 +2728,40 @@ impl RuntimeActor {
                 self.closeout_body_bytes(input)
             })
         };
-        let complete_report = evidence_review
+        let mut complete_report = evidence_review
             .as_ref()
             .and_then(|review| review.fit_preserving_limits(&mut price_review));
+        // At the shared input boundary, optional detail in the first
+        // receipt review can make the next, limits-only review look too
+        // expensive. Leave the measured wire cost of one scope note free.
+        // Never discard the complete limits or relax actual admission.
+        if let (Some(room), Some(review), Some(note), Some(bytes)) = (
+            wire.as_ref(),
+            evidence_review.as_ref(),
+            complete_limits.as_ref(),
+            complete_report.as_ref().and_then(|r| r.body_bytes),
+        ) && review.current_receipt().is_some()
+            && self
+                .state
+                .turn
+                .as_ref()
+                .is_some_and(|t| !t.autonomous_review_pending)
+            && self
+                .state
+                .task_id
+                .and_then(|id| self.state.autonomous_budgets.get(&id))
+                .is_some_and(|b| {
+                    b.reviews_used < b.review_limit
+                        && b.decisions_used < self.decision_round_limit()
+                })
+            && let Some(scope) = price_review(note.clone()).and_then(|r| r.body_bytes)
+            && let Some(max_detail) = room.review_detail_limit(scope, bytes)
+            && let Some(compact) = review.fit_preserving_limits(|m| {
+                price_review(m).filter(|r| r.body_bytes.is_some_and(|n| n <= max_detail))
+            })
+        {
+            complete_report = Some(compact);
+        }
         let limits_need_room = complete_report.is_none() && complete_limits.is_some();
         let retry_for_limits = limits_need_room && wire.is_some() && budget_repack_passes == 0;
         let review_scope_complete = complete_report.is_some() && complete_limits.is_some();
@@ -5327,6 +5364,19 @@ mod failure_class_tests {
                 .and_then(|progress| progress.settlement.as_ref())
                 .is_none()
         );
+    }
+
+    #[test]
+    fn review_detail_yields_to_the_measured_cost_of_another_scope_note() {
+        let room = RunInputRoom {
+            remaining: 19000,
+            overhead: 15,
+            body_bytes: 17100,
+        };
+        assert_eq!(room.review_detail_limit(17220, 18946), Some(18865));
+        assert_eq!(room.review_detail_limit(17220, 18865), None);
+        assert_eq!(room.review_detail_limit(18700, 18946), None);
+        assert_eq!(room.review_detail_limit(16900, 18946), None);
     }
 
     #[test]
