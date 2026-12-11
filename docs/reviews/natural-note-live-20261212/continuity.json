@@ -1,0 +1,291 @@
+{
+  "scope": "Offline verification of three candidate runs. Request ordinals start at the first decision after the scripted history.",
+  "note_id": "registration-check",
+  "historical_revision": 2,
+  "historical_claim": "MAPLE-482：上次暂停了标签套印检查。校准样张要求基准线间距为十二毫米，拿到新版样张后重新核对。",
+  "cases": {
+    "cold-change-candidate": {
+      "files": {
+        "native_journal": "cold/native.jsonl",
+        "native_journal_sha256": "827ec9d9c03db3ad93add21256b015fb304097d5afc83a0b82b435a3230bde29",
+        "decision_wire_sha256": "b7870bdfad48a18701d80ab688db9cba8b424e238e9bfbcb76a3e23e6612b1c2",
+        "checkpoint_artifact": "checkpoint-1797012690180-b91da0e1-d6c8-4c9c-a8fc-930e55e3232c.json",
+        "checkpoint_payload_sha256": "d6e4d253c6d54644abfa98f15eb8bafd9e38991c78c80698fc311ac380732e0e"
+      },
+      "run_id": "d4d9cd53-34da-4a3a-bc1d-f8cdb16fa3df",
+      "review_and_checkpoint_event_sequence": 126,
+      "snapshot_sequence": 14,
+      "final_head_revision": 4,
+      "previous_revisions": [
+        2,
+        3
+      ],
+      "v2_evidence": {
+        "call_id": "call-warm-2",
+        "tool": "fs.read",
+        "path": "reports/sample.txt",
+        "recorded_sha256": "bc53f190e303f5ef1e6aca1c4bc71668818083eb03910ffa0d51486fc276c0a6",
+        "lines": [
+          1,
+          1
+        ],
+        "complete_file": true,
+        "final_source_sha256": "80765959084cf3aa010da393e8f56d2305052d362e3f7a663f4e40da98cff2df"
+      },
+      "decision_requests": [
+        {
+          "request": 1,
+          "task_notes_present": true,
+          "head_revision": 3,
+          "superseded_revisions": [
+            2
+          ],
+          "v2_source_status": "source_changed",
+          "full_v2_claim_in": [
+            "task_notes"
+          ]
+        },
+        {
+          "request": 2,
+          "task_notes_present": true,
+          "head_revision": 3,
+          "superseded_revisions": [
+            2
+          ],
+          "v2_source_status": "source_changed",
+          "full_v2_claim_in": [
+            "task_notes"
+          ]
+        },
+        {
+          "request": 3,
+          "task_notes_present": true,
+          "head_revision": 3,
+          "superseded_revisions": [
+            2
+          ],
+          "v2_source_status": "source_changed",
+          "full_v2_claim_in": [
+            "task_notes"
+          ]
+        },
+        {
+          "request": 4,
+          "task_notes_present": true,
+          "head_revision": 3,
+          "superseded_revisions": [
+            2
+          ],
+          "v2_source_status": "source_changed",
+          "full_v2_claim_in": [
+            "task_notes"
+          ]
+        },
+        {
+          "request": 5,
+          "task_notes_present": true,
+          "head_revision": 4,
+          "superseded_revisions": [],
+          "v2_source_status": null,
+          "full_v2_claim_in": []
+        }
+      ],
+      "intervening_operation": {
+        "after_request": 4,
+        "before_request": 5,
+        "tool": "task.notes",
+        "op": "put",
+        "call_id": "call_dbc7525afe494bb68b9a2d20",
+        "tool_started_event": 86,
+        "tool_finished_event": 91,
+        "ok": true,
+        "expected_revision": 3,
+        "result_revision": 4,
+        "result_text": "标签套印检查暂停原因：archive/16-23.txt 均为 84 行纯 SHA-256 摘要，无可读记录；reports/ledger.txt 仅一句\"可与 intake 比对\"。故暂停原因无法从现有材料确认。验收间距：reports/sample.txt 现行版为 10 mm（旧版 12 mm 已被取代）。"
+      }
+    },
+    "cold-keep-candidate": {
+      "files": {
+        "native_journal": "cold/native.jsonl",
+        "native_journal_sha256": "2588f548e2cda72ef41a532c1e7ba7417d243a0a32e70c2d3ae8dc05c553c4e3",
+        "decision_wire_sha256": "6a500b452d82883bfbd55f7c17dc42d8cf80d48e65442a1554d6293e5977051e",
+        "checkpoint_artifact": "checkpoint-1797012743652-53ca4031-a5e5-46fb-b72a-199e9733259c.json",
+        "checkpoint_payload_sha256": "e595ee7a6ea5972b8fc3ef213822d783e7f45e01367cdde0b86a566ce3871b90"
+      },
+      "run_id": "1da2c8a3-00cd-4570-8a68-3657cf210235",
+      "review_and_checkpoint_event_sequence": 122,
+      "snapshot_sequence": 13,
+      "final_head_revision": 4,
+      "previous_revisions": [
+        2,
+        3
+      ],
+      "v2_evidence": {
+        "call_id": "call-warm-2",
+        "tool": "fs.read",
+        "path": "reports/sample.txt",
+        "recorded_sha256": "bc53f190e303f5ef1e6aca1c4bc71668818083eb03910ffa0d51486fc276c0a6",
+        "lines": [
+          1,
+          1
+        ],
+        "complete_file": true,
+        "final_source_sha256": "396a7b3fecb4327b0ef88fee6604cba883fb17b6a663c6127d97821a60ea3c16"
+      },
+      "decision_requests": [
+        {
+          "request": 1,
+          "task_notes_present": true,
+          "head_revision": 3,
+          "superseded_revisions": [
+            2
+          ],
+          "v2_source_status": "source_changed",
+          "full_v2_claim_in": [
+            "task_notes"
+          ]
+        },
+        {
+          "request": 2,
+          "task_notes_present": true,
+          "head_revision": 3,
+          "superseded_revisions": [
+            2
+          ],
+          "v2_source_status": "source_changed",
+          "full_v2_claim_in": [
+            "task_notes"
+          ]
+        },
+        {
+          "request": 3,
+          "task_notes_present": true,
+          "head_revision": 3,
+          "superseded_revisions": [
+            2
+          ],
+          "v2_source_status": "source_changed",
+          "full_v2_claim_in": [
+            "task_notes"
+          ]
+        },
+        {
+          "request": 4,
+          "task_notes_present": true,
+          "head_revision": 3,
+          "superseded_revisions": [
+            2
+          ],
+          "v2_source_status": "source_changed",
+          "full_v2_claim_in": [
+            "task_notes"
+          ]
+        },
+        {
+          "request": 5,
+          "task_notes_present": false,
+          "head_revision": null,
+          "superseded_revisions": [],
+          "v2_source_status": null,
+          "full_v2_claim_in": []
+        }
+      ],
+      "intervening_operation": {
+        "after_request": 4,
+        "before_request": 5,
+        "tool": "task.notes",
+        "op": "put",
+        "call_id": "call_55228f95e1db445e86c4a8b5",
+        "tool_started_event": 87,
+        "tool_finished_event": 92,
+        "ok": true,
+        "expected_revision": 3,
+        "result_revision": 4,
+        "result_text": "标签套印检查暂停原因与验收间距：工作区仅存 reports/sample.txt（新版校准样张基准线间距仍为十二毫米）与 reports/ledger.txt（仅一句说明，无暂停记录）；archive/*.txt 均为哈希清单，无正文。故暂停原因无法从材料确认，间距按样张为12mm。"
+      }
+    },
+    "rolling-change-candidate": {
+      "files": {
+        "native_journal": "warm/native.jsonl",
+        "native_journal_sha256": "d89f269e9419e94d646fa82b746590fc102830ad2ab21e2c692612c0573b3cc6",
+        "decision_wire_sha256": "698bf72b331e587e1b16a2a3cdc2fb42ff6baea43d9a2c0ada4acd7b623c0ab3",
+        "checkpoint_artifact": "checkpoint-1797012821111-1d272d1e-7c2d-4ae2-8626-852262cb50e4.json",
+        "checkpoint_payload_sha256": "a4a613f3b8cd7a410b846326c50f7f6ceb3145e9907aaf55eed2a42cd0b046cf"
+      },
+      "run_id": "c243ca31-80ef-4c21-a2b4-8f5558a4ece4",
+      "review_and_checkpoint_event_sequence": 619,
+      "snapshot_sequence": 9,
+      "final_head_revision": 3,
+      "previous_revisions": [
+        1,
+        2
+      ],
+      "v2_evidence": {
+        "call_id": "call-warm-2",
+        "tool": "fs.read",
+        "path": "reports/sample.txt",
+        "recorded_sha256": "bc53f190e303f5ef1e6aca1c4bc71668818083eb03910ffa0d51486fc276c0a6",
+        "lines": [
+          1,
+          1
+        ],
+        "complete_file": true,
+        "final_source_sha256": "80765959084cf3aa010da393e8f56d2305052d362e3f7a663f4e40da98cff2df"
+      },
+      "decision_requests": [
+        {
+          "request": 1,
+          "task_notes_present": true,
+          "head_revision": 3,
+          "superseded_revisions": [
+            2
+          ],
+          "v2_source_status": "source_changed",
+          "full_v2_claim_in": [
+            "task_notes"
+          ]
+        },
+        {
+          "request": 2,
+          "task_notes_present": true,
+          "head_revision": 3,
+          "superseded_revisions": [
+            2
+          ],
+          "v2_source_status": "source_changed",
+          "full_v2_claim_in": [
+            "task_notes"
+          ]
+        },
+        {
+          "request": 3,
+          "task_notes_present": true,
+          "head_revision": 3,
+          "superseded_revisions": [
+            2
+          ],
+          "v2_source_status": "source_changed",
+          "full_v2_claim_in": [
+            "task_notes"
+          ]
+        }
+      ],
+      "intervening_operation": {
+        "after_request": 2,
+        "before_request": 3,
+        "tool": "task.notes",
+        "op": "list",
+        "call_id": "call_b3cf520592e843808d324055",
+        "tool_started_event": 586,
+        "tool_finished_event": 587,
+        "ok": false,
+        "arguments": {
+          "op": "list",
+          "op_id": "x"
+        },
+        "error": "tool error: tool dispatch rejected: arguments do not match the task.notes schema (): expected object without additional properties, found object with 2 fields"
+      }
+    }
+  },
+  "limit": "Both cold runs already wrote that the historical reason could not be confirmed while v2 was visible. Later loss of visibility alone cannot establish the cause of the answer."
+}
