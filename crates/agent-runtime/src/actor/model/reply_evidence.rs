@@ -665,7 +665,7 @@ fn opts_out_of_search_refresh(text: &str) -> bool {
         .any(|cue| lowered.contains(cue))
 }
 
-fn opts_out_of_source_refresh(text: &str) -> bool {
+pub(in crate::actor) fn opts_out_of_source_refresh(text: &str) -> bool {
     let lowered = text.to_ascii_lowercase();
     [
         "don't read",

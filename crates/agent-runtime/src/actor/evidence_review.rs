@@ -946,7 +946,7 @@ impl RuntimeActor {
             sources: Some(Arc::from(observation.sources.as_slice())),
             cited_windows: Vec::new(),
         };
-        self.scoped_review_packet(basis, parent, parent_context_limit, |fits| {
+        self.scoped_review_packet(basis, parent, parent_context_limit, 1, |fits| {
             let input = ModelInput {
                 system_policy: vec![ModelMessage::system(
                     "You are a fresh, read-only counterexample reviewer. Examine only the supplied files as evidence. Look for a concrete case that defeats the claim. Return a JSON object with result (counterexample, none, or inconclusive), finding (a concise explanation), citations (array of objects with path and a short verbatim quote), and limits (array of complete statements). A missing source or an absence of a counterexample in this scope does not establish the claim."
@@ -1003,7 +1003,7 @@ impl RuntimeActor {
             "file_window": basis.file,
             "call_id": basis.call_id,
         });
-        self.scoped_review_packet(basis, packed_parent, parent_context_limit, |fits| {
+        self.scoped_review_packet(basis, packed_parent, parent_context_limit, 1, |fits| {
             fit_review_input(
                 source,
                 Some(&output.model_content),
@@ -1018,6 +1018,7 @@ impl RuntimeActor {
         basis: ReviewBasis,
         packed_parent: &ModelInput,
         parent_context_limit: usize,
+        parent_dispatches: usize,
         build: impl FnOnce(
             &dyn Fn(&ModelInput) -> Result<(), &'static str>,
         ) -> Result<ModelInput, &'static str>,
@@ -1030,8 +1031,12 @@ impl RuntimeActor {
             .map_or(turn.model_round, |budget| {
                 turn.model_round.max(budget.decisions_used)
             });
-        if self.decision_round_limit().saturating_sub(used) < 1 {
-            return Err("parent_decision_reserved");
+        if self.decision_round_limit().saturating_sub(used) < parent_dispatches {
+            return Err(if parent_dispatches > 1 {
+                "parent_delivery_reserved"
+            } else {
+                "parent_decision_reserved"
+            });
         }
         let mut parent = packed_parent.clone();
         parent
@@ -1060,7 +1065,7 @@ impl RuntimeActor {
                     .ok_or("shared_budget_unconfirmed")?;
                 parent_review_room(
                     &snapshot,
-                    1,
+                    parent_dispatches as u64,
                     capabilities.max_output_tokens as u64,
                     output_cap as u64,
                     self.closeout_body_bytes(&parent).map(|n| n as u64),
@@ -1690,7 +1695,15 @@ fn corroborate_snapshots(
         return independent::corroborated(
             sources,
             excerpts,
-            report.map(|r| (r.result, r.finding, r.citations.len(), r.limits)),
+            report.and_then(|r| {
+                Some(independent::Assessment {
+                    result: r.result,
+                    finding: r.finding,
+                    citations: r.citations.len(),
+                    limits: r.limits,
+                    uncertainty: serde_json::from_str(content.trim()).ok()?,
+                })
+            }),
         );
     }
     let finding = report
@@ -2200,6 +2213,47 @@ mod tests {
     }
 
     #[test]
+    fn handoff_keeps_questions_and_alternatives_separate_from_verified_quotes() {
+        let text = "A signed receipt permits release.";
+        let sources = [CounterexampleSource {
+            path: "rule.txt".into(),
+            revision: ContentDigest::sha256_bytes(text.as_bytes()),
+            text: text.into(),
+        }];
+        let payload = serde_json::json!({
+            "result":"finding", "finding":"Release is possible.", "limits":["Only one rule."],
+            "citations":[{"path":"rule.txt","quote":text}],
+            "applicability_questions":["Is this the applicable edition?"],
+            "alternatives":["An older edition may apply.","X".repeat(201)]
+        });
+        let (report, windows) = corroborate_snapshots(&payload.to_string(), &sources, true);
+        let mut basis = review_basis();
+        basis.recipe_id = INDEPENDENT_HANDOFF.into();
+        basis.receipt.clear();
+        basis.sources = Some(Arc::from(sources));
+        basis.cited_windows = windows;
+        let view = ParentEvidenceReview::from_current_report(&basis, &ReviewReport::Full(report));
+        for message in [
+            view.fit(Some).unwrap(),
+            view.complete_limits_note().unwrap(),
+        ] {
+            let h = view.file_review_handoff(TurnId::new(), &message).unwrap();
+            assert!(
+                h.excerpt.contains(
+                    "Applicability question (unresolved): Is this the applicable edition?"
+                )
+            );
+            assert!(
+                h.excerpt
+                    .contains("Alternative interpretation: An older edition may apply.")
+            );
+            assert!(h.excerpt.contains("additional detail omitted"));
+            assert!(!h.excerpt.contains("XXX"));
+            assert_eq!(h.excerpt.contains("Release is possible."), !h.partial);
+        }
+    }
+
+    #[test]
     fn independent_finding_needs_every_quote_and_keeps_uncited_dependencies() {
         let sources = ["enough text to quote", "second"].map(|name| CounterexampleSource {
             path: format!("{name}.txt"),
@@ -2398,6 +2452,27 @@ mod tests {
         assert_eq!(
             parent_review_room(&snapshot, 2, 100, 50, Some(285)),
             Ok(Some((1300, 15)))
+        );
+        // A handoff that still needs inspection, edit and reply must reserve
+        // all three forwards in addition to the review.
+        let mut delivery = snapshot.clone();
+        assert_eq!(
+            parent_review_room(&delivery, 3, 100, 50, Some(285)),
+            Err("parent_forward_reserved")
+        );
+        delivery.request_limit = 5;
+        assert_eq!(
+            parent_review_room(&delivery, 3, 100, 50, Some(285)),
+            Err("parent_output_reserved")
+        );
+        delivery.output_limit = Some(450);
+        assert_eq!(
+            parent_review_room(&delivery, 3, 100, 50, Some(285)),
+            Ok(Some((1000, 15)))
+        );
+        assert_eq!(
+            parent_review_room(&delivery, 3, 100, 50, Some(1300)),
+            Err("parent_input_reserved")
         );
         snapshot.unknown_requests = 1;
         assert_eq!(

@@ -117,6 +117,12 @@ async def exercise(root, creator, binary, case):
                         }
                     ],
                     "limits": ["Only supplied records."],
+                    "applicability_questions": [
+                        "Does this rule cover the prior shift?"
+                    ],
+                    "alternatives": [
+                        "The event may have occurred on an earlier shift."
+                    ],
                 }
             )
             plans[phase] = ([None] * index, payload)
@@ -253,12 +259,18 @@ async def exercise(root, creator, binary, case):
         ]
         if case == "bad-citation":
             assert "AZURE-34" not in parent[0] and "citations unconfirmed" in parent[0]
+            assert "earlier shift" not in parent[0]
             assert not saved, (
                 "unconfirmed independent assessment became historical evidence"
             )
         else:
             assert "AZURE-34" in parent[0] and AFTER in parent[0]
             assert len(saved) == 1 and "AZURE-34" in saved[0]["excerpt"]
+            for label in (
+                "Applicability question (unresolved): Does this rule cover the prior shift?",
+                "Alternative interpretation: The event may have occurred on an earlier shift.",
+            ):
+                assert label in parent[0] and label in saved[0]["excerpt"]
             assert {w["path"] for w in saved[0]["source_windows"]} == {RULE, REPORT}
         roles = [
             e["event"]["role"]

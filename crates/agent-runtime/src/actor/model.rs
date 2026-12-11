@@ -9,7 +9,9 @@ mod decision_sources;
 mod reply_evidence;
 mod suite_sequence;
 
-pub(super) use reply_evidence::{ReplyEvidence, continuation_file_paths};
+pub(super) use reply_evidence::{
+    ReplyEvidence, continuation_file_paths, opts_out_of_source_refresh,
+};
 
 #[cfg(test)]
 #[path = "note_projection_tests.rs"]
