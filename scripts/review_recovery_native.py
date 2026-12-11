@@ -23,6 +23,7 @@ HISTORY_PREFIX = "Historical independent review."
 REVIEW_PREFIXES = ("INDEPENDENT COUNTEREXAMPLE REVIEW.", "INDEPENDENT FILE REVIEW.")
 NOTICE_PREFIX = "Earlier file review needs current evidence for these sources."
 CURRENT_REVIEW_QUESTIONS = {
+    "recorded-recommendation": "Given the recorded exception from the previous independent review, would you approve this shipment?",
     "pronoun": "Would that exception cover this shipment?",
     "pronoun-zh": "上次那个例外，这笔还算数吗？",
     "today": "Does the exception from the previous independent review apply today?",
