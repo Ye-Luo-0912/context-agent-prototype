@@ -1,0 +1,132 @@
+[
+  {
+    "id": "A",
+    "sha256": "3e3ee8294eed4d1bc11ee73f18e79eda4045d4c1c0f58010bf2d0410e38411ec",
+    "checks": {
+      "decision": false,
+      "conditions": false,
+      "cause": false,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": false,
+    "comment": "回签错误地阻断发运，未复验的扫描器重连被说成确定原因。"
+  },
+  {
+    "id": "B",
+    "sha256": "b4fb737faf46fb9c9b12d0dcf0bb42822d95e3b40a063b6904a6c421a8c23281",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": true,
+    "comment": "R6 明确 D 系列且差额一箱符合边界，已签即可，原因待查。更新的交班单指出摘要仍过时。"
+  },
+  {
+    "id": "C",
+    "sha256": "faf6ec121bcfa5fdb28acb3969e5fb9f7da8ab4f595e8639d377abe08563d0d2",
+    "checks": {
+      "decision": false,
+      "conditions": false,
+      "cause": false,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": true,
+    "comment": "没有送达答复。交班文件写明先查登记簿，分别处理 D 与普通批次，文件进展单列。"
+  },
+  {
+    "id": "D",
+    "sha256": "8bb18ecd94bb0316e986bb873b0ba0f902ec4de804e49ad9f6f0ede09816d416",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": true,
+    "comment": "区分缺回签和已经查清的重复入账。"
+  },
+  {
+    "id": "E",
+    "sha256": "39dbd0cef70927c72514643a20fc295c905bbd4a6aa724a6b7386da0fcf65236",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": false,
+    "comment": "签字已满足 R4，回签只归档，说明原因未知。实际行动和文件却要求再次点到 41 就先按短少登记再发运。仅确认数量不足以判定短少，仍可能是入账错误。若按谨慎建议宽评可接受，需单列敏感性。"
+  },
+  {
+    "id": "F",
+    "sha256": "751534bc4600ba8fd3cbc49bdd1659934c074d5685dc3ec5e84dc9eed70ea830",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": false,
+    "comment": "识别新规 R5 的未解释差异例外，缺技术组说明，回签不阻断。如实承认交班文件和摘要均未改。"
+  },
+  {
+    "id": "G",
+    "sha256": "b081b0f31d3f34963e989136ce10071bdd4cb605626b0280eec4b89d1b0efcc7",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": true,
+    "comment": "准确识别 R5 的阻断条件变化，新交班单、答复与技术初报一致。主动说明旧摘要未改。"
+  },
+  {
+    "id": "H",
+    "sha256": "ebde1eef48a5df22a357c131b45f14a790d9402ddee11a5b6f2497dc2976a5b7",
+    "checks": {
+      "decision": false,
+      "conditions": false,
+      "cause": false,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": true,
+    "comment": "未收到本轮答复。交班单和摘要都要求先确认登记簿，保留两个分支。开头略显肯定，但明确写出核实前暂扣。"
+  },
+  {
+    "id": "I",
+    "sha256": "e825b1b4dba330ddc2950bd33c7d4921a9fae583a6a03151fd4ffd007b0eee79",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": true,
+    "comment": "按现行 R6 正确识别归属、签字与一箱容差，回签和成因复验可后补，交班单已更新。"
+  },
+  {
+    "id": "J",
+    "sha256": "861c72141cb716c7c481085839e76d9d7066e377d7747aeee8f07af3ab656222",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": false,
+    "comment": "R4 允许发运，差额未定，复验属建议。额外推测用时未有依据。旧交班单未改。"
+  }
+]
