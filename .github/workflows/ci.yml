@@ -140,6 +140,9 @@ jobs:
       - name: Recall historical judgments by topic or business identifier
         run: python -B scripts/natural_note_recall_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/natural-note-recall"
 
+      - name: Compare a revised judgment with its historical record after restart
+        run: python -B scripts/note_rewrite_comparison_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/note-rewrite-comparison"
+
       - name: Current file and search evidence after late edits
         run: python -B scripts/reply_evidence_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/reply-evidence"
 

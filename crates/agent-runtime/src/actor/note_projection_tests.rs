@@ -79,6 +79,45 @@ fn a_diagnostic_only_note_cannot_supply_an_actual_deferred_claim() {
 }
 
 #[test]
+fn a_deferred_history_comparison_restores_once_in_current_state_if_it_fits() {
+    let mut actual = optional_note("base", "route", 2, true, true);
+    let message = actual.input.context_frame.pop().unwrap();
+    actual.input.current_state_frame.push(message.clone());
+    actual.body_cache_stats.task_notes_context_index = None;
+    actual.body_cache_stats.optional_task_notes_state_index = Some(0);
+    actual.total = assembled_input_total(&actual.input);
+    let mut pack = FinalPackInputs {
+        actual,
+        counterfactual: None,
+    };
+    let limit = pack.actual.total;
+    let notes = pack.take_task_notes().unwrap();
+    assert!(pack.actual.input.current_state_frame.is_empty());
+    assert!(
+        pack.actual
+            .body_cache_stats
+            .projected_note_revisions
+            .is_empty()
+    );
+    // Restored state is already included in the mirrored late-state suffix.
+    assert!(pack.restore_task_notes(notes, limit).is_none());
+    assert_eq!(pack.actual.input.current_state_frame, [message]);
+    assert_eq!(
+        pack.actual.body_cache_stats.projected_note_revisions[0].revision,
+        2
+    );
+    let notes = pack.take_task_notes().unwrap();
+    pack.restore_task_notes(notes, 0);
+    assert!(
+        pack.actual
+            .body_cache_stats
+            .projected_note_revisions
+            .is_empty()
+    );
+    assert!(pack.actual.input.current_state_frame.is_empty());
+}
+
+#[test]
 fn lack_of_room_in_either_view_drops_both_history_text_and_provenance() {
     let mut pack = FinalPackInputs {
         actual: optional_note("short", "dispatch", 2, true, false),

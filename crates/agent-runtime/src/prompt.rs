@@ -781,7 +781,7 @@ impl PromptAssembler {
                 .sum(),
             read_feedback_context_index: None,
             task_notes_context_index: None,
-            focused_task_notes_state_index: None,
+            optional_task_notes_state_index: None,
             projected_note_revisions: Vec::new(),
             external_context_index,
             external_refs_kept: history.external.len(),
@@ -833,8 +833,10 @@ impl PromptAssembler {
             .or_else(|| task_notes_message(task_progress, &turn.user_message, None, &[], None))
         {
             body_stats.projected_note_revisions = notes.projected_revisions;
-            if notes.focused {
-                body_stats.focused_task_notes_state_index = Some(current_state_frame.len());
+            if notes.focused || notes.compare_history {
+                if !notes.focused {
+                    body_stats.optional_task_notes_state_index = Some(current_state_frame.len());
+                }
                 current_state_frame.push(notes.message);
             } else {
                 body_stats.task_notes_context_index = Some(context_frame.len());
@@ -1295,6 +1297,7 @@ fn task_note_source_checks(progress: Option<&TaskProgressView>) -> Option<ModelM
 pub(crate) struct TaskNotesMessage {
     pub(crate) message: ModelMessage,
     focused: bool,
+    pub(crate) compare_history: bool,
     projected_revisions: Vec<ProjectedNoteRevision>,
 }
 
@@ -1330,6 +1333,7 @@ pub(crate) fn task_notes_message(
         .collect::<Vec<_>>();
     let exact = !named.is_empty();
     let selected = history.and_then(|(history, _)| history.history_match(&query));
+    let compare_history = !exact && selected.is_some() && query.historical_subject().is_some();
     if !exact && let Some((head, _)) = selected {
         named.extend(
             notes
@@ -1342,7 +1346,9 @@ pub(crate) fn task_notes_message(
     let mut ranked = notes
         .iter()
         .map(|row| (row, task_note_priority(&row.note, &named)))
-        .filter(|(_, priority)| !exact || *priority != TaskNotePriority::Background)
+        .filter(|(_, priority)| {
+            !(exact || compare_history) || *priority != TaskNotePriority::Background
+        })
         .collect::<Vec<_>>();
     ranked.sort_by_cached_key(|(row, priority)| {
         let current = match row.validity {
@@ -1362,7 +1368,12 @@ pub(crate) fn task_notes_message(
             let prior = named
                 .then(|| earlier.iter().find(|prior| prior.id == note.id).copied())
                 .flatten();
-            rows.push(focused_task_note(row, named, prior));
+            let mut item = focused_task_note(row, named, prior);
+            if compare_history && named && note.text.chars().count() > 200 {
+                item["claim"] = serde_json::json!(bounded_text_chars(&note.text, 200));
+                item["claim_truncated"] = serde_json::json!(true);
+            }
+            rows.push(item);
             continue;
         }
         let sources = note.evidence.iter().map(|source| serde_json::json!({
@@ -1466,6 +1477,22 @@ pub(crate) fn task_notes_message(
                     "source_validity":validity,
                     "changed_resources":changed,
                 });
+                // This is the scope of a read cited by the old note, not a
+                // fresh read or a claim that the file entails the note.
+                if compare_history && matched {
+                    version["matched_historical_record"] = serde_json::json!(true);
+                    if let Some(window) = prior
+                        .evidence
+                        .iter()
+                        .filter_map(|source| source.observed_body.as_ref())
+                        .find(|w| paths.contains(&w.path.as_str()))
+                    {
+                        version["read_at_recording"] = serde_json::json!({
+                            "path": window.path, "start_line": window.start_line, "end_line": window.end_line,
+                            "complete_window": window.complete,
+                        });
+                    }
+                }
                 let saved = rows[index].clone();
                 if already_shown && exact {
                     // Preserve the existing current-turn excerpt and its shape.
@@ -1490,6 +1517,18 @@ pub(crate) fn task_notes_message(
                         .push(version);
                 }
                 let mut with_history = encode(&rows);
+                if with_history.len() > 4096
+                    && compare_history
+                    && matched
+                    && let Some(version) = rows[index]["superseded_versions"]
+                        .as_array_mut()
+                        .and_then(|versions| versions.last_mut())
+                        .and_then(serde_json::Value::as_object_mut)
+                {
+                    version.remove("read_at_recording");
+                    version.remove("matched_historical_record");
+                    with_history = encode(&rows);
+                }
                 let status_shown = with_history.len() <= 4096;
                 if !status_shown && !(already_shown && exact) {
                     // Try the existing history shape before dropping a claim
@@ -1523,11 +1562,16 @@ pub(crate) fn task_notes_message(
     }
     let mut message = ModelMessage::user(content);
     message.name = Some("task_notes".into());
-    // Inferred matches remain optional under pressure; explicit IDs keep
-    // their existing reserved position.
+    let compare_history = compare_history
+        && projected_revisions.iter().any(|p| {
+            p.matched
+                && selected
+                    .is_some_and(|(_, prior)| p.revision == prior.revision && p.id == prior.id)
+        });
     Some(TaskNotesMessage {
         message,
         focused: exact,
+        compare_history,
         projected_revisions,
     })
 }
@@ -2151,7 +2195,7 @@ pub struct ProtocolBodyAssemblyStats {
     /// from file text, which may contain the same strings as our JSON keys.
     pub(crate) read_feedback_context_index: Option<usize>,
     pub(crate) task_notes_context_index: Option<usize>,
-    pub(crate) focused_task_notes_state_index: Option<usize>,
+    pub(crate) optional_task_notes_state_index: Option<usize>,
     pub(crate) projected_note_revisions: Vec<ProjectedNoteRevision>,
     pub(crate) external_context_index: Option<usize>,
     pub(crate) external_refs_kept: usize,
@@ -2185,6 +2229,10 @@ impl ProtocolBodyAssemblyStats {
     }
 
     pub(crate) fn take_task_notes(&mut self, input: &mut ModelInput) -> Option<ModelMessage> {
+        if let Some(index) = self.optional_task_notes_state_index.take() {
+            self.projected_note_revisions.clear();
+            return Some(input.current_state_frame.remove(index));
+        }
         let index = self.task_notes_context_index.take()?;
         self.projected_note_revisions.clear();
         Some(self.remove_context_message(input, index))

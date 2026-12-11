@@ -17,6 +17,7 @@ mod note_projection_tests;
 struct DeferredTaskNotes {
     message: ModelMessage,
     revisions: Vec<crate::prompt::ProjectedNoteRevision>,
+    in_current_state: bool,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -937,14 +938,22 @@ impl FinalPackInputs {
     fn take_task_notes(&mut self) -> Option<DeferredTaskNotes> {
         let mut actual = None;
         for (index, view) in self.views_mut().enumerate() {
-            if view.body_cache_stats.task_notes_context_index.is_none() {
+            let in_current_state = view
+                .body_cache_stats
+                .optional_task_notes_state_index
+                .is_some();
+            if !in_current_state && view.body_cache_stats.task_notes_context_index.is_none() {
                 continue;
             }
             let revisions = std::mem::take(&mut view.body_cache_stats.projected_note_revisions);
             if let Some(message) = view.body_cache_stats.take_task_notes(&mut view.input) {
                 view.total = assembled_input_total(&view.input);
                 if index == 0 {
-                    actual = Some(DeferredTaskNotes { message, revisions });
+                    actual = Some(DeferredTaskNotes {
+                        message,
+                        revisions,
+                        in_current_state,
+                    });
                 }
             }
         }
@@ -956,17 +965,32 @@ impl FinalPackInputs {
         notes: DeferredTaskNotes,
         limit: usize,
     ) -> Option<ModelMessage> {
-        if !self.append_message_if_fits(&notes.message, limit, |input| &mut input.context_frame) {
+        if !self.append_message_if_fits(
+            &notes.message,
+            limit,
+            if notes.in_current_state {
+                |input| &mut input.current_state_frame
+            } else {
+                |input| &mut input.context_frame
+            },
+        ) {
             return None;
         }
         for view in self.views_mut() {
-            view.body_cache_stats.task_notes_context_index =
-                view.input.context_frame.len().checked_sub(1);
+            if notes.in_current_state {
+                view.body_cache_stats.optional_task_notes_state_index =
+                    view.input.current_state_frame.len().checked_sub(1);
+            } else {
+                view.body_cache_stats.task_notes_context_index =
+                    view.input.context_frame.len().checked_sub(1);
+            }
             view.body_cache_stats
                 .projected_note_revisions
                 .clone_from(&notes.revisions);
         }
-        Some(notes.message)
+        // Only context messages need a separate copy in the diagnostic
+        // packet. Late state messages are mirrored together in wire order.
+        (!notes.in_current_state).then_some(notes.message)
     }
 
     fn fit_continuation_window(&mut self, budget: usize) {
@@ -1882,16 +1906,17 @@ impl RuntimeActor {
         {
             progress.settlement = Some(crate::task::SETTLED_CANDIDATE_PROMPT_LINE.to_string());
         }
-        let runtime_focus_frame_tokens = crate::prompt::focus_frame_tokens_with_input(
-            runtime_focus.as_ref(),
-            task_view.as_ref(),
-            budget_progress_view.as_ref(),
-            &turn_frame.user_message,
-        )
-        .saturating_add(
-            self.model_output_preparation_note(budget_progress_view.as_ref())
-                .map_or(0, |note| crate::budget::model_message_tokens(&[note])),
-        );
+        let runtime_focus_frame_tokens = self
+            .request_focus_tokens(
+                runtime_focus.as_ref(),
+                task_view.as_ref(),
+                budget_progress_view.as_ref(),
+                &turn_frame.user_message,
+            )
+            .saturating_add(
+                self.model_output_preparation_note(budget_progress_view.as_ref())
+                    .map_or(0, |note| crate::budget::model_message_tokens(&[note])),
+            );
         // Start with the extra complete exchanges that the provider's send
         // headroom can carry. Before asking Context to materialize, price the
         // actual request with an empty Context frame and the same progress,
@@ -2650,7 +2675,7 @@ impl RuntimeActor {
         // Packing may have removed a large optional body after temporarily
         // setting the note projection aside. Reuse only spare space in the
         // final frame, without displacing any retained evidence.
-        let restored_notes =
+        let restored_context_notes =
             deferred_notes.and_then(|notes| final_inputs.restore_task_notes(notes, packing_target));
         if let Some(note) = self
             .state
@@ -3028,7 +3053,9 @@ impl RuntimeActor {
                 baseline_counterfactual
                     .current_state_frame
                     .extend_from_slice(&input.current_state_frame[late_state_start..]);
-                baseline_counterfactual.context_frame.extend(restored_notes);
+                baseline_counterfactual
+                    .context_frame
+                    .extend(restored_context_notes);
                 if compact_review_parent {
                     super::evidence_review::compact_review_parent_schema(
                         &mut baseline_counterfactual,
@@ -3629,23 +3656,7 @@ impl RuntimeActor {
         } else {
             progress
         };
-        let prepared_notes = self.state.turn.as_ref().and_then(|turn| {
-            let earlier = turn
-                .earlier_named_task_notes
-                .iter()
-                .filter(|note| note.directive_revision == turn.execution.directive_revision)
-                .collect::<Vec<_>>();
-            crate::prompt::task_notes_message(
-                prompt_progress,
-                &turn_frame.user_message,
-                turn.reply_evidence.source_refresh_path(),
-                &earlier,
-                Some((
-                    &turn.execution.task_notes,
-                    turn.execution.directive_revision,
-                )),
-            )
-        });
+        let prepared_notes = self.request_task_notes(prompt_progress, &turn_frame.user_message);
         let protocol_bodies = self.eligible_protocol_bodies();
         let (mut input, mut stats) = self.assembler.assemble_with_protocol_body_limit(
             focus,
@@ -4182,6 +4193,55 @@ impl RuntimeActor {
         }
     }
 
+    fn request_task_notes(
+        &self,
+        progress: Option<&TaskProgressView>,
+        query: &str,
+    ) -> Option<crate::prompt::TaskNotesMessage> {
+        let turn = self.state.turn.as_ref()?;
+        let earlier = turn
+            .earlier_named_task_notes
+            .iter()
+            .filter(|note| note.directive_revision == turn.execution.directive_revision)
+            .collect::<Vec<_>>();
+        crate::prompt::task_notes_message(
+            progress,
+            query,
+            turn.reply_evidence.source_refresh_path(),
+            &earlier,
+            Some((
+                &turn.execution.task_notes,
+                turn.execution.directive_revision,
+            )),
+        )
+    }
+
+    fn request_focus_tokens(
+        &self,
+        focus: Option<&FocusState>,
+        task: Option<&TaskAnchorView>,
+        progress: Option<&TaskProgressView>,
+        query: &str,
+    ) -> usize {
+        let base = crate::prompt::focus_frame_tokens_with_input(focus, task, progress, query);
+        if progress.is_none_or(|view| view.task_notes.is_empty())
+            || crate::execution::task_notes::TaskNoteQuery::new(query)
+                .historical_subject()
+                .is_none()
+        {
+            return base;
+        }
+        // Explicit IDs are already priced in base. Reserve the actual comparison
+        // before selecting background context; hard wire limits can still drop it.
+        base.saturating_add(
+            self.request_task_notes(progress, query)
+                .filter(|notes| notes.compare_history)
+                .map_or(0, |notes| {
+                    crate::budget::model_message_tokens(&[notes.message])
+                }),
+        )
+    }
+
     /// Same task/decision, new preview. Context receives the budget and
     /// exact visibility of this smaller protocol tail, so a descriptor from
     /// the discarded preview cannot substitute for a now-missing body.
@@ -4209,7 +4269,7 @@ impl RuntimeActor {
             pack_window,
             plan.output_reserve,
             self.assembler.system_prompt_tokens(),
-            crate::prompt::focus_frame_tokens_with_input(
+            self.request_focus_tokens(
                 plan.runtime_focus.as_ref(),
                 plan.task_view.as_ref(),
                 progress.as_ref(),

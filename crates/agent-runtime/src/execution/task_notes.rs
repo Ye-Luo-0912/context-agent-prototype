@@ -86,6 +86,35 @@ impl TaskNoteQuery {
     pub(crate) fn names(&self, note: &TaskNote) -> bool {
         mentions_note_id(&self.text, &note.id)
     }
+
+    /// In a mixed follow-up the subject of the earlier record can differ
+    /// from the subject of the question about the present.
+    pub(crate) fn historical_subject(&self) -> Option<&str> {
+        self.text
+            .split(['?', '？', '!', '！', ';', '；', '。', '\n'])
+            .flat_map(|part| part.split(". "))
+            .find(|part| {
+                let mut words = part.split(|ch: char| !ch.is_ascii_alphanumeric());
+                let past = words.any(|word| {
+                    matches!(
+                        word,
+                        "previous" | "previously" | "earlier" | "originally" | "historical"
+                    )
+                }) || [
+                    "last time",
+                    "why did ",
+                    "why was ",
+                    "what did ",
+                    "what was ",
+                ]
+                .iter()
+                .any(|cue| part.contains(cue))
+                    || ["上次", "当时", "此前", "之前", "最初", "原先", "原来记录"]
+                        .iter()
+                        .any(|cue| part.contains(cue));
+                past && (business_ids(part).next().is_some() || history_terms(part).len() >= 2)
+            })
+    }
 }
 
 // Business identifiers are compared as complete tokens. Their number and
@@ -117,16 +146,22 @@ const HISTORY_STOP_WORDS: &[&str] = &[
     "for",
     "from",
     "had",
+    "happen",
+    "happened",
     "has",
+    "historical",
     "how",
     "into",
     "investigation",
     "its",
+    "last",
     "not",
     "note",
     "notes",
+    "originally",
     "our",
     "previous",
+    "previously",
     "reconsider",
     "reopen",
     "resume",
@@ -293,8 +328,10 @@ impl TaskNotes {
         if self.previous_revisions.is_empty() {
             return None;
         }
+        let historical = query.historical_subject();
+        let subject = historical.unwrap_or(&query.text);
         let mut ids = BTreeSet::new();
-        for id in business_ids(&query.text) {
+        for id in business_ids(subject) {
             if !self
                 .entries
                 .iter()
@@ -306,7 +343,7 @@ impl TaskNotes {
                 }
             }
         }
-        let mut terms = history_terms(&query.text);
+        let mut terms = history_terms(subject);
         // Do not let the pieces of an unrecognized or partial label count
         // as lexical evidence. Independent subject words remain usable.
         for id in &ids {
@@ -340,13 +377,24 @@ impl TaskNotes {
             }
         }
         matches.sort_unstable_by_key(|(score, _, _)| Reverse(*score));
-        let &(rank, head, note) = matches.first()?;
+        let &(best, head, _) = matches.first()?;
+        // A rewrite can repeat the user's question more literally than
+        // the record it discusses. Within that same lineage a request for
+        // the past selects the best retained prior. Other lineages still
+        // compete, including their heads. A literal ID cannot be lost.
+        let &(rank, _, note) = matches.iter().find(|(score, owner, note)| {
+            owner.id == head.id
+                && score.0 == best.0
+                && (historical.is_none() || note.revision != head.revision)
+        })?;
         if head.revision == note.revision
-            || matches[1..].iter().any(|&(other, owner, _)| {
-                other == rank
-                    || (other.0 == rank.0
-                        && owner.id != head.id
-                        && (rank.0 || rank.2.saturating_sub(other.2) < 2))
+            || matches.iter().any(|&(other, owner, candidate)| {
+                if owner.id != head.id {
+                    return other.0 == rank.0 && (rank.0 || rank.2.saturating_sub(other.2) < 2);
+                }
+                candidate.revision != note.revision
+                    && other == rank
+                    && (historical.is_none() || candidate.revision != head.revision)
             })
         {
             return None;
@@ -1144,6 +1192,69 @@ mod tests {
         assert!(
             notes
                 .history_match(&TaskNoteQuery::new("我们现在应该做什么？"))
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn an_explicit_retrospective_compares_a_rewrite_with_the_retained_record() {
+        let mut notes = history_fixture();
+        let mut rewrite = notes.get("parcel-route").unwrap().clone();
+        rewrite.revision += 1;
+        rewrite.text = "Why did parcel sorting pause last time? The reason remains unknown. Use the new manifest to ship.".into();
+        notes.install(rewrite.clone());
+        let old = notes
+            .history_match(&TaskNoteQuery::new(
+                "Why did parcel sorting pause last time? Which manifest applies today?",
+            ))
+            .unwrap()
+            .1;
+        assert_eq!(old.revision, 2);
+        assert!(
+            notes
+                .history_match(&TaskNoteQuery::new("Use the new manifest to ship."))
+                .is_none()
+        );
+
+        // A stronger current record in a different lineage is still a
+        // competitor. A past-tense question alone cannot settle identity.
+        rewrite.id = "second-route".into();
+        rewrite.revision = 1;
+        notes.install(rewrite);
+        assert!(
+            notes
+                .history_match(&TaskNoteQuery::new(
+                    "Why did parcel sorting pause last time?"
+                ))
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn a_historical_clause_cannot_borrow_a_topic_from_the_current_question() {
+        let notes = history_fixture();
+        assert!(
+            TaskNoteQuery::new("What happened last time?")
+                .historical_subject()
+                .is_none()
+        );
+        assert!(
+            notes
+                .history_match(&TaskNoteQuery::new(
+                    "Why did warehouse doors jam? Does BIRCH-4082 apply today?"
+                ))
+                .is_none()
+        );
+        assert!(
+            notes
+                .history_match(&TaskNoteQuery::new(
+                    "Why did warehouse doors jam? Should we resume parcel sorting?"
+                ))
+                .is_none()
+        );
+        assert!(
+            notes
+                .history_match(&TaskNoteQuery::new("What did BIRCH-408 previously record?"))
                 .is_none()
         );
     }
