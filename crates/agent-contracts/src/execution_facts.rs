@@ -267,6 +267,12 @@ impl SearchObservation {
     }
 }
 
+/// Only a catalog page needs the second set of bindings. Keep one pointer
+/// in the common ToolFinished event and retain the list form on the wire.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(transparent)]
+struct NoteStatusDependencies(Vec<crate::NoteReplyDependency>);
+
 /// Trusted execution facts for one tool result. Every field is what a
 /// trusted producer asserts about its own execution — never parsed back
 /// from model-facing payload.
@@ -291,7 +297,7 @@ pub struct ToolExecutionFacts {
     /// File versions (or confirmed absence) behind an availability report.
     /// These cannot establish current file contents or repair an old read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    note_status_dependencies: Option<Box<[crate::NoteReplyDependency]>>,
+    note_status_dependencies: Option<Box<NoteStatusDependencies>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     rendered_file_bodies: Option<Box<crate::file_body::RenderedFileBodies>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -416,12 +422,15 @@ impl ToolExecutionFacts {
         mut self,
         records: Vec<crate::NoteReplyDependency>,
     ) -> Self {
-        self.note_status_dependencies = (!records.is_empty()).then(|| records.into_boxed_slice());
+        self.note_status_dependencies =
+            (!records.is_empty()).then(|| Box::new(NoteStatusDependencies(records)));
         self
     }
 
     pub fn note_status_dependencies(&self) -> Option<&[crate::NoteReplyDependency]> {
-        self.note_status_dependencies.as_deref()
+        self.note_status_dependencies
+            .as_ref()
+            .map(|rows| rows.0.as_slice())
     }
 
     /// Native candidate text is not observed file data until Core confirms a
@@ -788,6 +797,35 @@ mod tests {
     use super::*;
     use crate::tool::{ToolFailureClass, ToolOutput};
     use serde_json::json;
+
+    #[test]
+    fn memory_status_bindings_round_trip_separately_from_historical_sources() {
+        let page =
+            ToolExecutionFacts::empty().with_note_dependencies(vec![crate::NoteReplyDependency {
+                note_id: "a".into(),
+                revision: 1,
+                files: Vec::new(),
+                absent_paths: vec!["then".into()],
+            }]);
+        let legacy = serde_json::to_value(&page).unwrap();
+        assert!(legacy.get("note_status_dependencies").is_none());
+        let prior: ToolExecutionFacts = serde_json::from_value(legacy).unwrap();
+        assert!(prior.note_status_dependencies().is_none());
+        let page = prior.with_note_status_dependencies(vec![crate::NoteReplyDependency {
+            note_id: "a".into(),
+            revision: 1,
+            files: Vec::new(),
+            absent_paths: vec!["now".into()],
+        }]);
+        let wire = serde_json::to_value(&page).unwrap();
+        assert!(wire["note_status_dependencies"].is_array());
+        let restored: ToolExecutionFacts = serde_json::from_value(wire).unwrap();
+        assert_eq!(
+            restored.note_status_dependencies().unwrap()[0].absent_paths,
+            ["now"]
+        );
+        assert_eq!(restored.note_dependencies()[0].absent_paths, ["then"]);
+    }
 
     #[test]
     fn approval_refusal_is_optional_bounded_and_not_a_resource_or_permission() {
