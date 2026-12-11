@@ -5,6 +5,7 @@ use agent_contracts::ModelMessage;
 
 mod background_reads;
 mod continuation;
+mod decision_sources;
 mod reply_evidence;
 mod suite_sequence;
 
@@ -2755,6 +2756,17 @@ impl RuntimeActor {
                     self.closeout_body_bytes(input)
                 });
             final_inputs.append_priced_state_note(hint, extra_note_limit, wire.as_mut());
+        }
+        if self.services.handoff_reserve
+            && let Some(turn) = self.state.turn.as_ref()
+            && let Some(note) =
+                decision_sources::project(turn, &final_inputs.actual.body_cache_stats)
+        {
+            let priced =
+                final_inputs.price_state_note(note, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
         }
         if let Some(room) = wire.as_ref() {
             let body_bytes = room.body_bytes;

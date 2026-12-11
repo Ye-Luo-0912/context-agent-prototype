@@ -391,6 +391,7 @@ async fn pending_advisory_check_keeps_completed_execution_revalidation() {
             workspace: &oracle.workspace,
             candidates,
             retrying: Vec::new(),
+            comparison_only: false,
         }),
     )
     .await
@@ -461,6 +462,7 @@ async fn blocked_file_lookup_preserves_completed_checks_and_matching_sealed_body
             workspace: &oracle.workspace,
             candidates,
             retrying: Vec::new(),
+            comparison_only: false,
         }),
     )
     .await

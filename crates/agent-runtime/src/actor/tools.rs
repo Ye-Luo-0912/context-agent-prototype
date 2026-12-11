@@ -2744,6 +2744,11 @@ impl RuntimeActor {
             .map(|context| context.sources.clone())
             .unwrap_or_default();
         let turn_number = turn.model_round as u64;
+        // Record only a settled model tool call. Restoring a read, a
+        // dispatcher error, or deserializing a note is never a write receipt.
+        if self.services.handoff_reserve {
+            turn.execution.remember_task_write(output);
+        }
         let observation = match attribution {
             Some(attribution) => turn.execution.observe_tool_attributed(
                 output,

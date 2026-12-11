@@ -56,6 +56,62 @@ fn output(name: &str, ok: bool, summary: &str) -> ToolOutput {
 }
 
 #[test]
+fn written_origin_is_an_exact_bounded_native_receipt_not_the_latest_read() {
+    let mut state = ExecutionState::default();
+    let digest = agent_contracts::ContentDigest::sha256_bytes(b"handoff").to_string();
+    let path = "records/report.txt";
+    let fact = |modified| {
+        ToolExecutionFacts::from_resource_touches([(path, Some(digest.clone()))])
+            .with_mutation_bound(modified)
+    };
+    for rejected in [
+        output("fs.write", false, "refused").with_native_execution_facts(fact(true)),
+        output("fs.write", true, "legacy metadata only"),
+        output("fs.read", true, "observed").with_native_execution_facts(fact(false)),
+        output("fs.write", true, "no mutation").with_native_execution_facts(fact(false)),
+    ] {
+        state.remember_task_write(&rejected);
+    }
+    assert!(state.task_written_versions.is_empty());
+    let write = output("fs.write", true, "updated").with_native_execution_facts(fact(true));
+    state.remember_task_write(&write);
+    state.remember_task_write(&write);
+    state.upsert_file(
+        path,
+        digest.clone(),
+        5,
+        ResourceProvenance::Read,
+        ResourceFactKind::FileBody,
+    );
+    assert_eq!(state.task_written_versions.len(), 1);
+    assert!(state.task_wrote(path, &digest));
+    assert!(!state.task_wrote("another.txt", &digest));
+    assert!(!state.task_wrote(path, "other"));
+    let bytes = serde_json::to_vec(&state).unwrap();
+    let mut restored: ExecutionState = serde_json::from_slice(&bytes).unwrap();
+    assert!(restored.task_wrote(path, &digest));
+    validate_resume(&restored).unwrap();
+    restored
+        .task_written_versions
+        .push(restored.task_written_versions[0].clone());
+    assert!(validate_resume(&restored).is_err());
+    restored.task_written_versions.pop();
+    restored.task_written_versions[0].path = "../other.txt".into();
+    assert!(validate_resume(&restored).is_err());
+    for i in 0..MAX_RESUME_FILES {
+        let name = format!("records/{i}.txt");
+        let mut changed = write.clone();
+        changed.set_native_execution_facts(
+            ToolExecutionFacts::from_resource_touches([(name.as_str(), Some(digest.clone()))])
+                .with_mutation_bound(true),
+        );
+        state.remember_task_write(&changed);
+    }
+    assert_eq!(state.task_written_versions.len(), MAX_RESUME_FILES);
+    assert!(!state.task_wrote(path, &digest));
+}
+
+#[test]
 fn undrained_process_capture_remains_partial_in_validation_and_checkpoint() {
     for (pending, pipes_drained) in [(true, true), (false, false), (true, false), (false, true)] {
         let mut observed = output("process.run", true, "bounded captured prefix")

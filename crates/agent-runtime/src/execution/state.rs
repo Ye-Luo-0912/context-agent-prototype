@@ -301,6 +301,11 @@ pub struct ExecutionState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[doc(hidden)]
     pub interpretation_basis: Option<InterpretationBasis>,
+    /// Native write receipts, independent of the most recent observation
+    /// in checked_files. A subsequent read cannot establish authorship.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[doc(hidden)]
+    pub task_written_versions: Vec<ResourceKey>,
     /// Sealed, bounded read windows from this task. A new turn only
     /// materializes a body after checking the current file revision.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -3446,6 +3451,40 @@ impl ExecutionState {
         }
     }
 
+    pub(crate) fn task_wrote(&self, path: &str, revision: &str) -> bool {
+        self.task_written_versions
+            .iter()
+            .any(|key| key.path == path && key.revision.as_deref() == Some(revision))
+    }
+
+    pub(crate) fn remember_task_write(&mut self, output: &ToolOutput) {
+        if !output.ok
+            || !matches!(
+                output.tool_name.as_str(),
+                "fs.write" | "edit.replace" | "edit.append" | "edit.json" | "edit.patch"
+            )
+        {
+            return;
+        }
+        let Some(facts) = output.native_execution_facts() else {
+            return;
+        };
+        if facts.may_mutate_workspace() != Some(true) {
+            return;
+        }
+        for touch in facts.resource_touches() {
+            let key = ResourceKey {
+                path: touch.path.clone(),
+                revision: touch.revision.clone(),
+            };
+            if valid_written_version(&key) {
+                self.task_written_versions.retain(|old| old != &key);
+                self.task_written_versions.insert(0, key);
+                self.task_written_versions.truncate(MAX_RESUME_FILES);
+            }
+        }
+    }
+
     /// Upsert one resource fact while keeping semantic change orthogonal to
     /// currentness repair.
     pub(super) fn upsert_file(
@@ -4181,7 +4220,28 @@ pub(super) fn same_operation(row: &FailedCommandFact, identity: &OperationIdenti
         && row.argument_digest == identity.argument_digest
 }
 
+fn valid_written_version(key: &ResourceKey) -> bool {
+    agent_contracts::resource_path_has_exact_identity(&key.path)
+        && agent_contracts::canonical_workspace_relative_path(&key.path).as_deref()
+            == Some(key.path.as_str())
+        && key
+            .revision
+            .as_deref()
+            .is_some_and(|s| s.parse::<ContentDigest>().is_ok())
+}
+
 pub(crate) fn validate_execution_state(state: &ExecutionState) -> Result<(), String> {
+    if state.task_written_versions.len() > MAX_RESUME_FILES
+        || state
+            .task_written_versions
+            .iter()
+            .enumerate()
+            .any(|(i, key)| {
+                !valid_written_version(key) || state.task_written_versions[..i].contains(key)
+            })
+    {
+        return Err("invalid task write origin".into());
+    }
     if state
         .comparisons
         .as_deref()

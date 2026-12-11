@@ -1,0 +1,270 @@
+"""Check decision origins on native, rolled and cold requests with a loopback model."""
+
+import argparse
+import asyncio
+import json
+from hashlib import sha256
+from pathlib import Path
+
+from product_trial import digest, inspect, native_profile, native_turn, write_json
+from review_cache_trial import MODEL
+from smoke_project_session import local_model
+from task_note_selection_trial import configure
+
+RULE = "rules/roster.txt"
+REPORT = "rules/incident.txt"
+HANDOFF = "records/relay.md"
+TERMS = "EMBER-581: a signed register and a coordinator receipt permit release."
+BEFORE = "Count mismatch. Possible cause: a missed scan. No diagnosis yet."
+AFTER = "A repeated transaction explains the count mismatch."
+PROPOSAL = "My proposal: have an auditor countersign. This is a precaution."
+EXTERNAL = "Author changed outside this task. Require the client's stamp."
+CASES = (
+    "stable",
+    "changed",
+    "replaced",
+    "late",
+    "unrelated",
+    "large",
+    "partial",
+    "off",
+)
+
+
+def read(path, partial=False):
+    args = {"path": path}
+    if partial:
+        args.update(start_line=1, end_line=1)
+    return "fs_read", args
+
+
+def origin(request):
+    rows = [m for m in request["messages"] if m.get("name") == "decision_sources"]
+    assert len(rows) <= 1 and all(
+        m["role"] == "user" and len(m["content"].encode()) <= 1536 for m in rows
+    )
+    assert all(
+        PROPOSAL not in m.get("content", "")
+        for m in request["messages"]
+        if m["role"] == "system"
+    )
+    return json.loads(rows[0]["content"]) if rows else {}
+
+
+async def exercise(root, creator, binary, case):
+    project = root / "project"
+    (project / "rules").mkdir(parents=True)
+    (project / "records").mkdir()
+    rule = TERMS + "\n"
+    if case == "large":
+        rule += "Background material. " * 100 + "\n"
+    elif case == "partial":
+        rule += "The rest of this file was outside the requested range.\n"
+    (project / RULE).write_bytes(rule.encode())
+    (project / REPORT).write_bytes((BEFORE + "\n").encode())
+    authored = (PROPOSAL + "\n").encode()
+    expected = sha256(authored).hexdigest()
+    producer = [
+        read(RULE, case == "partial"),
+        read(REPORT),
+        (
+            "task_notes",
+            {
+                "op": "put",
+                "id": "incident",
+                "expected_revision": 0,
+                "kind": "finding",
+                "scope": "sources",
+                "text": "EMBER-581: verify the count mismatch; missed scan is a possibility.",
+                "evidence_call_ids": ["call-day-0", "call-day-1"],
+            },
+        ),
+        ("fs_write", {"path": HANDOFF, "content": authored.decode()}),
+        read(HANDOFF),
+    ]
+    if case == "stable":
+        for i in range(11):
+            path = f"records/trace-{i}.txt"
+            (project / path).write_bytes(
+                (sha256(path.encode()).hexdigest() * 36 + "\n").encode()
+            )
+            producer.append(read(path))
+    question = "What is the current basis for releasing EMBER-581?"
+    if case == "unrelated":
+        question = "What is the current basis for reversing OAK-638?"
+    followup = [read(HANDOFF)] if case not in ("unrelated", "late") else []
+    if case == "changed":
+        followup.append(read(REPORT))
+    final = AFTER if case == "changed" else BEFORE if case == "late" else "Reviewed."
+    plans = {"day": (producer, "Prepared a handoff."), "next": (followup, final)}
+    wires = {"day": [], "next": []}
+
+    def capture(phase, index, request):
+        wires[phase].append(request)
+        if phase == "next" and index == 0 and case == "late":
+            (project / REPORT).write_bytes((AFTER + "\n").encode())
+
+    def permit(name, args):
+        return name in ("fs.read", "task.notes") or (
+            name == "fs.write" and args.get("path") == HANDOFF
+        )
+
+    with local_model(plans, inspect_request=capture) as (model, endpoint):
+        profile = native_profile(
+            root,
+            project,
+            endpoint,
+            MODEL,
+            extra_tools=["fs.read", "fs.write", "task.notes"],
+        )
+        configure(profile, 36)
+        config = json.loads(profile.read_bytes())
+        config["environment"]["FOCUS_AGENT_HANDOFF_RESERVE"] = (
+            "0" if case == "off" else "1"
+        )
+        write_json(profile, config)
+        for phase in plans:
+            (root / phase).mkdir()
+        model.update(mode="day", round=0)
+        warm = await native_turn(
+            creator,
+            root / "day",
+            project,
+            profile,
+            "loopback",
+            "shift",
+            "Investigate EMBER-581 and hand over.",
+            permit,
+        )
+        outputs = [
+            r["event"]["output"]
+            for r in warm["events"]
+            if r["event"]["type"] == "tool_finished"
+        ]
+        assert (
+            warm["code"] == 0
+            and len(outputs) == len(producer)
+            and all(o["ok"] for o in outputs)
+        ), [(o["tool_name"], o["ok"], o["summary"]) for o in outputs]
+        assert digest(project / HANDOFF) == expected
+        if case == "changed":
+            (project / REPORT).write_bytes((AFTER + "\n").encode())
+        if case == "replaced":
+            (project / HANDOFF).write_bytes((EXTERNAL + "\n").encode())
+        model.update(mode="next", round=0)
+        cold = await native_turn(
+            binary,
+            root / "next",
+            project,
+            profile,
+            "loopback",
+            "shift",
+            question,
+            permit,
+            expected_task=warm["task_id"],
+        )
+        assert (
+            cold["ready"]["resumed_from_checkpoint"]
+            and cold["task_id"] == warm["task_id"]
+        )
+        review = await inspect(
+            binary, project, profile, "--session=shift", "--review", "--jsonl"
+        )
+    write_json(root / "wire.json", wires)
+    late = case == "late"
+    assert (review["delivery"] == "delivered") == (not late), (case, review["delivery"])
+    if late:
+        assert any(
+            REPORT in e["event"]["message"] and "unconfirmed" in e["event"]["message"]
+            for e in cold["events"]
+            if e["event"]["type"] == "failure"
+        )
+    else:
+        assert (
+            review["answer"]["addresses_current_instruction"]
+            and review["answer"]["text"] == final
+        )
+    legacy = creator != binary
+    opening = wires["next"][0]
+    view = origin(opening)
+    final_view = origin(wires["next"][-1])
+    target = {"path": HANDOFF, "revision": expected}
+    expect_written = case not in ("off", "replaced") and not legacy
+    assert (target in view.get("written_in_this_task", [])) == expect_written, (
+        case,
+        view,
+    )
+    assert (target in final_view.get("written_in_this_task", [])) == expect_written, (
+        case,
+        final_view,
+    )
+    if case == "replaced":
+        assert not any(
+            v["path"] == HANDOFF for v in final_view.get("written_in_this_task", [])
+        )
+    if case == "off":
+        assert not any(origin(w) for w in wires["day"] + wires["next"])
+    else:
+        assert view.get("prior_user_inputs") and any(
+            n["id"] == "incident" and n["kind"] == "finding"
+            for n in view["model_claims"]
+        )
+    restored = "\n".join(
+        m["content"]
+        for m in opening["messages"]
+        if m["role"] == "user"
+        and (m.get("content") or "").startswith("RESTORED TURN BODIES")
+    )
+    if case in ("large", "partial", "unrelated", "off", "stable"):
+        assert TERMS not in restored
+    else:
+        assert TERMS in restored, (case, restored)
+    if case == "changed":
+        assert BEFORE not in restored and AFTER not in restored
+        assert REPORT in final_view["other_whole_file_observations"]
+    if case == "stable":
+        last = wires["day"][-1]
+        ids = [c["id"] for m in last["messages"] for c in m.get("tool_calls", [])]
+        assert "call-day-3" not in ids
+        assert target in origin(last)["written_in_this_task"]
+    return {
+        "case": case,
+        "upgraded": legacy,
+        "opening": view,
+        "closing": final_view,
+        "rule_restored": TERMS in restored,
+        "report_restored": BEFORE in restored,
+        "delivery": review["delivery"],
+        "wire_sha256": digest(root / "wire.json"),
+    }
+
+
+async def main(args):
+    args.work.mkdir(parents=True, exist_ok=False)
+    binary = args.binary.resolve(strict=True)
+    output = {"binary_sha256": digest(binary), "supplier_calls": 0, "cases": []}
+    cases = [(c, binary) for c in CASES if not args.case or c == args.case]
+    if args.prior and not args.case:
+        cases.append(("changed", args.prior.resolve(strict=True)))
+        output["prior_sha256"] = digest(args.prior)
+    for case, creator in cases:
+        name = case if creator == binary else "upgrade"
+        result = await exercise(args.work / name, creator, binary, case)
+        output["cases"].append(result)
+        write_json(args.work / "summary.json", output)
+        print(
+            name,
+            result["rule_restored"],
+            result["report_restored"],
+            result["delivery"],
+            flush=True,
+        )
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--binary", required=True, type=Path)
+    p.add_argument("--prior", type=Path)
+    p.add_argument("--work", required=True, type=Path)
+    p.add_argument("--case", choices=CASES)
+    asyncio.run(main(p.parse_args()))

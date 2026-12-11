@@ -146,6 +146,9 @@ jobs:
       - name: Recheck handoff writes before a restricted final
         run: python -B scripts/handoff_write_revalidation_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/handoff-write-revalidation"
 
+      - name: Preserve task-written file origins across rolling context and restart
+        run: python -B scripts/decision_origin_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/decision-origin"
+
       - name: Current file and search evidence after late edits
         run: python -B scripts/reply_evidence_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/reply-evidence"
 

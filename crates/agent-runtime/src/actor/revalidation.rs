@@ -20,6 +20,9 @@ struct CarriedReadDemand<'a> {
     workspace: &'a agent_workspace::Workspace,
     candidates: Vec<usize>,
     retrying: Vec<String>,
+    /// At handoff, a cited small file can be compared directly with
+    /// the prior interpretation. Explicit requests keep the normal cap.
+    comparison_only: bool,
 }
 
 enum CarriedBodyRead {
@@ -61,7 +64,12 @@ async fn revalidate_round(
                 receiver.recv().await.map(|index| (index, receiver))
             });
             read_carried_candidates(&execution, stream, deadline, |read, max_bytes| {
-                retained_read_body(demand.workspace, read, max_bytes)
+                let cap = if demand.comparison_only {
+                    max_bytes.min(1024)
+                } else {
+                    max_bytes
+                };
+                retained_read_body(demand.workspace, read, cap)
             })
             .await
         } else {
@@ -323,6 +331,43 @@ fn carried_read_candidates(execution: &ExecutionState, relevant: &[String]) -> V
         .map(|(index, _)| index)
         .take(MAX_PROTOCOL_BODIES)
         .collect()
+}
+
+fn handoff_sources(execution: &ExecutionState, directive: &str) -> Vec<usize> {
+    let query = crate::execution::task_notes::TaskNoteQuery::new(directive);
+    let mut indices = Vec::new();
+    let mut paths = HashSet::new();
+    for note in execution.task_notes.entries.iter().rev() {
+        if note.directive_revision >= execution.directive_revision
+            || !(query.names(note) || query.concerns_claim(note, true))
+        {
+            continue;
+        }
+        for window in note
+            .evidence
+            .iter()
+            .filter_map(|e| e.observed_body.as_ref())
+        {
+            let Some(revision) = window.revision.as_deref() else {
+                continue;
+            };
+            if window.complete
+                && window.covers_file
+                && !execution.task_wrote(&window.path, revision)
+                && let Some(index) = execution
+                    .carried_reads
+                    .iter()
+                    .position(|r| r.window == *window && r.validate())
+                && paths.insert(&window.path)
+            {
+                indices.push(index);
+                if indices.len() == 3 {
+                    return indices;
+                }
+            }
+        }
+    }
+    indices
 }
 
 fn carried_window_is_fresh(execution: &ExecutionState, window: &FileBodyWindow) -> bool {
@@ -603,6 +648,11 @@ impl RuntimeActor {
         );
         let mut unique = std::collections::HashSet::new();
         related_paths.retain(|path| unique.insert(path.clone()));
+        let comparison_only = self.services.handoff_reserve
+            && revisit_reads
+            && related_paths.is_empty()
+            && prior_review_paths.is_empty()
+            && (entering || !retrying.is_empty());
         turn.execution.task_notes.clear_checks();
         if entering && revisit_reads {
             for fact in &mut turn.execution.checked_files {
@@ -615,7 +665,17 @@ impl RuntimeActor {
             }
         }
         let has_oracle = self.services.resource_version_oracle().is_some();
-        let mut candidates = if has_oracle && revisit_reads {
+        let mut candidates = if has_oracle && comparison_only {
+            // Match the cited window itself, never another range or version
+            // retained for the same path.
+            let indices = handoff_sources(&turn.execution, directive);
+            related_paths.extend(
+                indices
+                    .iter()
+                    .map(|&i| turn.execution.carried_reads[i].window.path.clone()),
+            );
+            indices
+        } else if has_oracle && revisit_reads {
             carried_read_candidates(&turn.execution, &related_paths)
         } else {
             Vec::new()
@@ -679,6 +739,21 @@ impl RuntimeActor {
                 priority.push(identity);
             }
         }
+        if self.services.handoff_reserve && entering {
+            // The read cache may have rolled past the handoff document.
+            // Check the latest written identities once, behind explicit
+            // demand and without opening their bodies or adding lookups.
+            for key in execution.task_written_versions.iter().take(3) {
+                if let Some(identity) = key
+                    .revision
+                    .as_deref()
+                    .and_then(|revision| agent_contracts::file_body_identity(&key.path, revision))
+                    && !priority.contains(&identity)
+                {
+                    priority.push(identity);
+                }
+            }
+        }
         priority.truncate(agent_contracts::MAX_VISIBLE_BODY_HINTS);
         let turn_id = turn.turn_id;
         let operation_id = OperationId::new();
@@ -715,6 +790,7 @@ impl RuntimeActor {
                             workspace,
                             candidates,
                             retrying,
+                            comparison_only,
                         });
                     revalidate_round(
                         execution,
