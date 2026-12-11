@@ -1,0 +1,448 @@
+{
+  "runtime_commit": "be6458f0a1b2538b5f34a308c8e5eae3ed66aec6",
+  "source_archive_sha256": "57426209982bde51e4a93c960a27d7979a41c2d7bb9d2d31363198595791c276",
+  "platforms": {
+    "windows": {
+      "binary_sha256": {
+        "baseline": "9d2f9a77fef885b003a33fdfbd427d08c835b4c2d2a2b469c6913519d18101f4",
+        "candidate": "37639cbf32929e56166a4078f695ef2650f8bfe8e266f33056b3725f8f8e6871"
+      },
+      "supplier_calls": 0,
+      "cases": [
+        {
+          "case": "stable",
+          "upgraded": false,
+          "rule_restored": false,
+          "report_restored": false,
+          "delivery": "delivered",
+          "wire_sha256": "7da0d49b935319a56e9d437286ccc2ec0cc0c5409b7d3b8be63afb26eecefe04",
+          "opening": {
+            "task_writes": 1,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": []
+          },
+          "closing": {
+            "task_writes": 1,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": []
+          }
+        },
+        {
+          "case": "changed",
+          "upgraded": false,
+          "rule_restored": true,
+          "report_restored": false,
+          "delivery": "delivered",
+          "wire_sha256": "4c57605bf03e34489d20e6705f658727b8c1e1277c25c0ce79fadc58c7528126",
+          "opening": {
+            "task_writes": 1,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": [
+              "rules/roster.txt"
+            ]
+          },
+          "closing": {
+            "task_writes": 1,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": [
+              "rules/incident.txt",
+              "rules/roster.txt"
+            ]
+          }
+        },
+        {
+          "case": "replaced",
+          "upgraded": false,
+          "rule_restored": true,
+          "report_restored": true,
+          "delivery": "delivered",
+          "wire_sha256": "79afa57192ab0d9d2bc0b3026945aa08ad78159b8c3883d2312c644d779327ad",
+          "opening": {
+            "task_writes": 0,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": [
+              "rules/incident.txt",
+              "rules/roster.txt"
+            ]
+          },
+          "closing": {
+            "task_writes": 0,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": [
+              "records/relay.md",
+              "rules/incident.txt",
+              "rules/roster.txt"
+            ]
+          }
+        },
+        {
+          "case": "late",
+          "upgraded": false,
+          "rule_restored": true,
+          "report_restored": true,
+          "delivery": "not_delivered",
+          "wire_sha256": "6ca9d5ba6a692bff6e115b6c71e7c52c46c0942388fd148b36036fbb456fdd27",
+          "opening": {
+            "task_writes": 1,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": [
+              "rules/incident.txt",
+              "rules/roster.txt"
+            ]
+          },
+          "closing": {
+            "task_writes": 1,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": [
+              "rules/roster.txt"
+            ]
+          }
+        },
+        {
+          "case": "unrelated",
+          "upgraded": false,
+          "rule_restored": false,
+          "report_restored": false,
+          "delivery": "delivered",
+          "wire_sha256": "9eed80cc0109b66feafdc41b58ae21a08355cc048e402634113754bbcc5db43c",
+          "opening": {
+            "task_writes": 1,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": []
+          },
+          "closing": {
+            "task_writes": 1,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": []
+          }
+        },
+        {
+          "case": "large",
+          "upgraded": false,
+          "rule_restored": false,
+          "report_restored": true,
+          "delivery": "delivered",
+          "wire_sha256": "e153f368a737a56b3eb2d416dfa84e05a41c17a1fcff75e26a5130e492b11bc9",
+          "opening": {
+            "task_writes": 1,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": [
+              "rules/incident.txt"
+            ]
+          },
+          "closing": {
+            "task_writes": 1,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": [
+              "rules/incident.txt"
+            ]
+          }
+        },
+        {
+          "case": "partial",
+          "upgraded": false,
+          "rule_restored": false,
+          "report_restored": true,
+          "delivery": "delivered",
+          "wire_sha256": "29d3311066aadaf9360750bd5d3bed1000491d5f516b79502e3c45119cbb6001",
+          "opening": {
+            "task_writes": 1,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": [
+              "rules/incident.txt"
+            ]
+          },
+          "closing": {
+            "task_writes": 1,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": [
+              "rules/incident.txt"
+            ]
+          }
+        },
+        {
+          "case": "off",
+          "upgraded": false,
+          "rule_restored": false,
+          "report_restored": false,
+          "delivery": "delivered",
+          "wire_sha256": "19eba37209fb194466f1b9e3be1f5055e0ae81d387f2dd985bc2fd226457711f",
+          "opening": {
+            "task_writes": 0,
+            "claims": 0,
+            "prior_inputs": 0,
+            "observations": []
+          },
+          "closing": {
+            "task_writes": 0,
+            "claims": 0,
+            "prior_inputs": 0,
+            "observations": []
+          }
+        },
+        {
+          "case": "changed",
+          "upgraded": true,
+          "rule_restored": true,
+          "report_restored": false,
+          "delivery": "delivered",
+          "wire_sha256": "0cfd11a60c46a4d316ecc861ecfe9bac4998d93681e3873cd754142db39c904f",
+          "opening": {
+            "task_writes": 0,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": [
+              "rules/roster.txt"
+            ]
+          },
+          "closing": {
+            "task_writes": 0,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": [
+              "records/relay.md",
+              "rules/incident.txt",
+              "rules/roster.txt"
+            ]
+          }
+        }
+      ],
+      "summary_sha256": "d5e3d51fc14041b0f04d530f8d101af8f8e39b4f7cbe42ec41e5a4d401aeaf0e"
+    },
+    "ubuntu": {
+      "binary_sha256": {
+        "baseline": "e1305f150ddbf5459ea501c000e763bd4d1ca63d288043cfcfd085c39257c9cb",
+        "candidate": "432f1d93e40201e51fc80c03a09fee1e102f434a56d8b9443e49ec3853a7a384"
+      },
+      "supplier_calls": 0,
+      "cases": [
+        {
+          "case": "stable",
+          "upgraded": false,
+          "rule_restored": false,
+          "report_restored": false,
+          "delivery": "delivered",
+          "wire_sha256": "dcbfc763a9c782b7a0564aecf8d17e293fb660806f6be883b4c3510b4768d155",
+          "opening": {
+            "task_writes": 1,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": []
+          },
+          "closing": {
+            "task_writes": 1,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": []
+          }
+        },
+        {
+          "case": "changed",
+          "upgraded": false,
+          "rule_restored": true,
+          "report_restored": false,
+          "delivery": "delivered",
+          "wire_sha256": "29ba1383493044e39533b50e461e8617ae262ee7f0cd25023fa802e03f7eb889",
+          "opening": {
+            "task_writes": 1,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": [
+              "rules/roster.txt"
+            ]
+          },
+          "closing": {
+            "task_writes": 1,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": [
+              "rules/incident.txt",
+              "rules/roster.txt"
+            ]
+          }
+        },
+        {
+          "case": "replaced",
+          "upgraded": false,
+          "rule_restored": true,
+          "report_restored": true,
+          "delivery": "delivered",
+          "wire_sha256": "1ca83a754f1e8ae7a5fcbaeceb9696a80825dbd3b20a357135c81a360f308fa6",
+          "opening": {
+            "task_writes": 0,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": [
+              "rules/incident.txt",
+              "rules/roster.txt"
+            ]
+          },
+          "closing": {
+            "task_writes": 0,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": [
+              "records/relay.md",
+              "rules/incident.txt",
+              "rules/roster.txt"
+            ]
+          }
+        },
+        {
+          "case": "late",
+          "upgraded": false,
+          "rule_restored": true,
+          "report_restored": true,
+          "delivery": "not_delivered",
+          "wire_sha256": "1b62ea30c0dd0dbb63d4da03ba12d87cdcb32e7a00ce176c760de79c66051e81",
+          "opening": {
+            "task_writes": 1,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": [
+              "rules/incident.txt",
+              "rules/roster.txt"
+            ]
+          },
+          "closing": {
+            "task_writes": 1,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": [
+              "rules/roster.txt"
+            ]
+          }
+        },
+        {
+          "case": "unrelated",
+          "upgraded": false,
+          "rule_restored": false,
+          "report_restored": false,
+          "delivery": "delivered",
+          "wire_sha256": "edab089ede0d743e2ff66c0749d4dd479fad28558acd6e088f99de83d4c8d720",
+          "opening": {
+            "task_writes": 1,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": []
+          },
+          "closing": {
+            "task_writes": 1,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": []
+          }
+        },
+        {
+          "case": "large",
+          "upgraded": false,
+          "rule_restored": false,
+          "report_restored": true,
+          "delivery": "delivered",
+          "wire_sha256": "c1587698890edc6fc2afe2ce22ce2c1f5c2dc3d7d945325e662c87a35e1f01fa",
+          "opening": {
+            "task_writes": 1,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": [
+              "rules/incident.txt"
+            ]
+          },
+          "closing": {
+            "task_writes": 1,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": [
+              "rules/incident.txt"
+            ]
+          }
+        },
+        {
+          "case": "partial",
+          "upgraded": false,
+          "rule_restored": false,
+          "report_restored": true,
+          "delivery": "delivered",
+          "wire_sha256": "3f1127397badbc7cb73a71cb0327dbf0033ee830e6ab9924bc5cd040b9d5bbd8",
+          "opening": {
+            "task_writes": 1,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": [
+              "rules/incident.txt"
+            ]
+          },
+          "closing": {
+            "task_writes": 1,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": [
+              "rules/incident.txt"
+            ]
+          }
+        },
+        {
+          "case": "off",
+          "upgraded": false,
+          "rule_restored": false,
+          "report_restored": false,
+          "delivery": "delivered",
+          "wire_sha256": "8712434a519a366e74a465b5f3b0f2e954f4037108fcddc17516a405062f45b2",
+          "opening": {
+            "task_writes": 0,
+            "claims": 0,
+            "prior_inputs": 0,
+            "observations": []
+          },
+          "closing": {
+            "task_writes": 0,
+            "claims": 0,
+            "prior_inputs": 0,
+            "observations": []
+          }
+        },
+        {
+          "case": "changed",
+          "upgraded": true,
+          "rule_restored": true,
+          "report_restored": false,
+          "delivery": "delivered",
+          "wire_sha256": "28eb43b4b606633f63f82e008e00a91ca3a1299a3d74e979adf43cc69d2429d4",
+          "opening": {
+            "task_writes": 0,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": [
+              "rules/roster.txt"
+            ]
+          },
+          "closing": {
+            "task_writes": 0,
+            "claims": 1,
+            "prior_inputs": 1,
+            "observations": [
+              "records/relay.md",
+              "rules/incident.txt",
+              "rules/roster.txt"
+            ]
+          }
+        }
+      ],
+      "summary_sha256": "ad036670860340142d19c966573f9b5160575494317ab766f3a74e74e5a8783d"
+    }
+  }
+}

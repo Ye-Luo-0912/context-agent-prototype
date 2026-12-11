@@ -1,0 +1,234 @@
+{
+  "windows": [
+    {
+      "case": "diagnosis",
+      "arm": "baseline",
+      "config_sha256": "d0e83a97cddf53b1b27e807c48994cb4fa2f79fed6685b1436e272b3d369f04c",
+      "fixture_sha256": "f903c7f44e9045626c806219328fae94dd445c2534591d7ff4a318b6fad2685f",
+      "mutated_sources_sha256": "f95ccc57c389cde7bc7633baffec51e8fe4f024549e17b7439224b5bcac04069",
+      "same_task": true,
+      "restored": true,
+      "new_evidence_on_wire": [
+        {
+          "method": "fs.read",
+          "tool_request": 1,
+          "visible_in": 2
+        }
+      ],
+      "decision_wire_sha256": "c66d67bd5065126db97fd66d55cd3e4c55d77388cafdf7b896d81492c570e37e",
+      "delivery": [
+        true,
+        true
+      ],
+      "opening_origins": {}
+    },
+    {
+      "case": "diagnosis",
+      "arm": "candidate",
+      "config_sha256": "d0e83a97cddf53b1b27e807c48994cb4fa2f79fed6685b1436e272b3d369f04c",
+      "fixture_sha256": "f903c7f44e9045626c806219328fae94dd445c2534591d7ff4a318b6fad2685f",
+      "mutated_sources_sha256": "f95ccc57c389cde7bc7633baffec51e8fe4f024549e17b7439224b5bcac04069",
+      "same_task": true,
+      "restored": true,
+      "new_evidence_on_wire": [
+        {
+          "method": "fs.read",
+          "tool_request": 1,
+          "visible_in": 2
+        }
+      ],
+      "decision_wire_sha256": "a00ef63a076a49b2a709d49c39c9ee479f0f6ae6ec86e79a2651334694e6a122",
+      "delivery": [
+        true,
+        true
+      ],
+      "opening_origins": {
+        "model_claims": [
+          {
+            "id": "dispatch-rule",
+            "kind": "finding",
+            "revision": 1
+          },
+          {
+            "id": "cause-review",
+            "kind": "finding",
+            "revision": 1
+          }
+        ],
+        "other_whole_file_observations": [],
+        "plans_and_handoff_advice": "proposals",
+        "written_in_this_task": []
+      }
+    },
+    {
+      "case": "release",
+      "arm": "candidate",
+      "config_sha256": "d0e83a97cddf53b1b27e807c48994cb4fa2f79fed6685b1436e272b3d369f04c",
+      "fixture_sha256": "f903c7f44e9045626c806219328fae94dd445c2534591d7ff4a318b6fad2685f",
+      "mutated_sources_sha256": "e8f7080394129ac605ddead2333ebbc33b1015a6f5d109635b1b306e0abfac1a",
+      "same_task": true,
+      "restored": true,
+      "new_evidence_on_wire": [
+        {
+          "method": "fs.read",
+          "tool_request": 2,
+          "visible_in": 3
+        }
+      ],
+      "decision_wire_sha256": "d7e98ed1f86ed9885f7ce321f37e04d8c817141ad46d94e7bb7023b90e0fff68",
+      "delivery": [
+        true,
+        true
+      ],
+      "opening_origins": {
+        "model_claims": [],
+        "other_whole_file_observations": [],
+        "plans_and_handoff_advice": "proposals",
+        "written_in_this_task": [
+          {
+            "path": "handoff.md",
+            "revision": "7160dd30ddd6828e5ab9578d81160af61703617ba1e4bed317eed1d744205b15"
+          }
+        ]
+      }
+    },
+    {
+      "case": "release",
+      "arm": "baseline",
+      "config_sha256": "d0e83a97cddf53b1b27e807c48994cb4fa2f79fed6685b1436e272b3d369f04c",
+      "fixture_sha256": "f903c7f44e9045626c806219328fae94dd445c2534591d7ff4a318b6fad2685f",
+      "mutated_sources_sha256": "e8f7080394129ac605ddead2333ebbc33b1015a6f5d109635b1b306e0abfac1a",
+      "same_task": true,
+      "restored": true,
+      "new_evidence_on_wire": [
+        {
+          "method": "fs.read",
+          "tool_request": 2,
+          "visible_in": 3
+        }
+      ],
+      "decision_wire_sha256": "a944cd4dda15e8a8ac3162d3501daabb4978a561aab4d2f2aa726cba6763ba2e",
+      "delivery": [
+        true,
+        true
+      ],
+      "opening_origins": {}
+    }
+  ],
+  "ubuntu": [
+    {
+      "case": "diagnosis",
+      "arm": "baseline",
+      "config_sha256": "d0e83a97cddf53b1b27e807c48994cb4fa2f79fed6685b1436e272b3d369f04c",
+      "fixture_sha256": "f903c7f44e9045626c806219328fae94dd445c2534591d7ff4a318b6fad2685f",
+      "mutated_sources_sha256": "f95ccc57c389cde7bc7633baffec51e8fe4f024549e17b7439224b5bcac04069",
+      "same_task": true,
+      "restored": true,
+      "new_evidence_on_wire": [
+        {
+          "method": "fs.read",
+          "tool_request": 1,
+          "visible_in": 2
+        }
+      ],
+      "decision_wire_sha256": "f30ff9e3e65f5a6c4ca6866b6db6f054e57aba459b63fa7b27defbc3f220705f",
+      "delivery": [
+        true,
+        true
+      ],
+      "opening_origins": {}
+    },
+    {
+      "case": "diagnosis",
+      "arm": "candidate",
+      "config_sha256": "d0e83a97cddf53b1b27e807c48994cb4fa2f79fed6685b1436e272b3d369f04c",
+      "fixture_sha256": "f903c7f44e9045626c806219328fae94dd445c2534591d7ff4a318b6fad2685f",
+      "mutated_sources_sha256": "f95ccc57c389cde7bc7633baffec51e8fe4f024549e17b7439224b5bcac04069",
+      "same_task": true,
+      "restored": true,
+      "new_evidence_on_wire": [
+        {
+          "method": "fs.read",
+          "tool_request": 1,
+          "visible_in": 2
+        }
+      ],
+      "decision_wire_sha256": "37e61c6665154c3913ad83d5f414f920b909bc2fc37ade64f5d2d657ef21e3be",
+      "delivery": [
+        true,
+        true
+      ],
+      "opening_origins": {
+        "model_claims": [
+          {
+            "id": "dispatch-rule",
+            "kind": "finding",
+            "revision": 1
+          },
+          {
+            "id": "cause-review",
+            "kind": "finding",
+            "revision": 1
+          }
+        ],
+        "other_whole_file_observations": [],
+        "plans_and_handoff_advice": "proposals",
+        "written_in_this_task": []
+      }
+    },
+    {
+      "case": "release",
+      "arm": "candidate",
+      "config_sha256": "d0e83a97cddf53b1b27e807c48994cb4fa2f79fed6685b1436e272b3d369f04c",
+      "fixture_sha256": "f903c7f44e9045626c806219328fae94dd445c2534591d7ff4a318b6fad2685f",
+      "mutated_sources_sha256": "e8f7080394129ac605ddead2333ebbc33b1015a6f5d109635b1b306e0abfac1a",
+      "same_task": true,
+      "restored": true,
+      "new_evidence_on_wire": [
+        {
+          "method": "fs.read",
+          "tool_request": 2,
+          "visible_in": 3
+        }
+      ],
+      "decision_wire_sha256": "1a0297ce1d71e8a782a8936ec090455403f2ac347a1a2e9f1ae7e2d312beb2bf",
+      "delivery": [
+        true,
+        true
+      ],
+      "opening_origins": {
+        "model_claims": [],
+        "other_whole_file_observations": [],
+        "plans_and_handoff_advice": "proposals",
+        "written_in_this_task": [
+          {
+            "path": "handoff.md",
+            "revision": "7160dd30ddd6828e5ab9578d81160af61703617ba1e4bed317eed1d744205b15"
+          }
+        ]
+      }
+    },
+    {
+      "case": "release",
+      "arm": "baseline",
+      "config_sha256": "d0e83a97cddf53b1b27e807c48994cb4fa2f79fed6685b1436e272b3d369f04c",
+      "fixture_sha256": "f903c7f44e9045626c806219328fae94dd445c2534591d7ff4a318b6fad2685f",
+      "mutated_sources_sha256": "e8f7080394129ac605ddead2333ebbc33b1015a6f5d109635b1b306e0abfac1a",
+      "same_task": true,
+      "restored": true,
+      "new_evidence_on_wire": [
+        {
+          "method": "fs.read",
+          "tool_request": 2,
+          "visible_in": 3
+        }
+      ],
+      "decision_wire_sha256": "223f862a03081395445a6bd6ec03aaccea5984ca9851300db4b9f616e76006da",
+      "delivery": [
+        true,
+        true
+      ],
+      "opening_origins": {}
+    }
+  ]
+}
