@@ -1,0 +1,865 @@
+{
+  "measured": "e86b1ca6acbc038a012d53862928c4149aca0a72",
+  "initial_reference": "6695048f9f97099f24d76251e3e7fb1b04fbd08f",
+  "final_commit": "071b7c745dfebc2c07c9fcb55e7cafa199094b1d",
+  "archive_sha256": "484bd45f1520da379e0ea413ab04a54513bc3c322bb4c4550617ee6abe081ca4",
+  "commands": [
+    "cargo build --offline --locked -p agent-tui --bin agent-session",
+    "cargo test --offline --locked -p agent-runtime --lib -- --test-threads 4",
+    "cargo clippy --offline --locked -p agent-runtime --lib --tests -- -D warnings"
+  ],
+  "platforms": {
+    "windows": {
+      "initial_without_markdown_match": {
+        "model_calls_to_supplier": 0,
+        "measured": "c9768f7d6b8f1e69be627574df774a36cecf61de02d40cf43abfe1c18b2a1d26",
+        "final": "39e31b60961fc40f4bcc7afcb5fad1cc680467d3239d60410d2acfcce7de92b1",
+        "batches_sha256": "32d6ca977744fd495d4186b58f83629852b45edb6803349685d2464c4d08371c",
+        "arms": {
+          "before": {
+            "wire_sha256": "7e3bf26df54f50b8fe69133d5cbb20dde297a9102f1fd91dec1b533a8b17d8ca",
+            "requests": [
+              {
+                "old_mentions": 7,
+                "new_mentions": 0,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 21059
+              },
+              {
+                "old_mentions": 7,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 24975
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 28263
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 18842
+              }
+            ],
+            "delivery": "delivered"
+          },
+          "after": {
+            "wire_sha256": "f31222cbd8f4573cadd99c1e58d784fd4e84bdac5af6fc49c935cac26e08896a",
+            "requests": [
+              {
+                "old_mentions": 7,
+                "new_mentions": 0,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 21059
+              },
+              {
+                "old_mentions": 7,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 24975
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 28263
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 18842
+              }
+            ],
+            "delivery": "delivered"
+          },
+          "historical": {
+            "wire_sha256": "56bf3438616578c26e9954f40232073b8d467053e1a53ca4ebed105653cd6033",
+            "requests": [
+              {
+                "old_mentions": 7,
+                "new_mentions": 0,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 21732
+              },
+              {
+                "old_mentions": 7,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 25021
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 28309
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 18888
+              }
+            ],
+            "delivery": "delivered"
+          },
+          "partial": {
+            "wire_sha256": "d2eb9b912490f3ef57711c87491969422c28aba5d0fdf19e280dbc703953072c",
+            "requests": [
+              {
+                "old_mentions": 7,
+                "new_mentions": 0,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 21059
+              },
+              {
+                "old_mentions": 7,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 24962
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 28250
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 18829
+              }
+            ],
+            "delivery": "not_delivered"
+          }
+        },
+        "state_sha256": "2475576a928649f44e5887e95deff16c4572eacb0dd41d3a8ec6160683a7b880"
+      },
+      "replay": {
+        "model_calls_to_supplier": 0,
+        "measured": "c9768f7d6b8f1e69be627574df774a36cecf61de02d40cf43abfe1c18b2a1d26",
+        "final": "2f64d75f4552071efb3fb48349aaa93dca7ac5552305bf548a416e2f63429779",
+        "batches_sha256": "32d6ca977744fd495d4186b58f83629852b45edb6803349685d2464c4d08371c",
+        "arms": {
+          "before": {
+            "wire_sha256": "8d283b37970785477999d57b062640f78c11e9e11b81737f12c0e48f58fccfaf",
+            "requests": [
+              {
+                "old_mentions": 7,
+                "new_mentions": 0,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 21059
+              },
+              {
+                "old_mentions": 7,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 24975
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 28263
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 18842
+              }
+            ],
+            "delivery": "delivered"
+          },
+          "after": {
+            "wire_sha256": "927aea4ebe80c425f787b30c29de174a02453cbdd50894d771344f9fe3143bb0",
+            "requests": [
+              {
+                "old_mentions": 7,
+                "new_mentions": 0,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 21059
+              },
+              {
+                "old_mentions": 7,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 24975
+              },
+              {
+                "old_mentions": 9,
+                "new_mentions": 1,
+                "old_in_context": 0,
+                "context_ref": true,
+                "fetch": true,
+                "bytes": 25867
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 18842
+              }
+            ],
+            "delivery": "delivered"
+          },
+          "historical": {
+            "wire_sha256": "4d406599896468fbd0daadc2cebd027e07625e0b185f5eb49964a9fcefd087cb",
+            "requests": [
+              {
+                "old_mentions": 7,
+                "new_mentions": 0,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 21732
+              },
+              {
+                "old_mentions": 7,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 25021
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 28309
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 18888
+              }
+            ],
+            "delivery": "delivered"
+          },
+          "partial": {
+            "wire_sha256": "8e424cc82708a04d16197eebacfad6b407d59ca56f90f5c6dbb135b6409e0e84",
+            "requests": [
+              {
+                "old_mentions": 7,
+                "new_mentions": 0,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 21059
+              },
+              {
+                "old_mentions": 7,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 24962
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 28250
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 18829
+              }
+            ],
+            "delivery": "not_delivered"
+          }
+        },
+        "state_sha256": "c4d6b1e0710329ad2639386afd9f41a5e03e6379e825d981697895ca7b7735d0"
+      },
+      "native_controls": [
+        {
+          "mode": "normal",
+          "delivery": true,
+          "child": [
+            2
+          ],
+          "retained": true,
+          "wire": "77c0eaf2e3039971c92233e39730d06f8c2713e093b8668a4f44cf301da4f75f",
+          "visible_counts": [
+            2,
+            3,
+            3
+          ]
+        },
+        {
+          "mode": "stable",
+          "delivery": true,
+          "child": [],
+          "retained": false,
+          "wire": "a99ba4e8b47a76bdaf38e0eae2524ea72bb783cad3b5c943eec36f7cef04dd1b",
+          "visible_counts": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "mode": "partial",
+          "delivery": false,
+          "child": [],
+          "retained": false,
+          "wire": "95934f4d8c603a5e205e7b18f5dcd52fd8b7461890b42a3033d5253da6ffdc64",
+          "visible_counts": [
+            2,
+            2,
+            2
+          ]
+        },
+        {
+          "mode": "bad",
+          "delivery": true,
+          "child": [
+            2
+          ],
+          "retained": false,
+          "wire": "ad714d94b9ab318d4d9b9e11feb3858a9563065b7870c655ad2637958f1b60f6",
+          "visible_counts": [
+            2,
+            3,
+            3
+          ]
+        },
+        {
+          "mode": "changed",
+          "delivery": false,
+          "child": [
+            2
+          ],
+          "retained": false,
+          "wire": "f706efa23bbaebfabf0dc9168096ce86285c1a9b62ddbf69b0675cef2675bb3a",
+          "visible_counts": [
+            2,
+            3,
+            2
+          ]
+        },
+        {
+          "mode": "late",
+          "delivery": false,
+          "child": [
+            2
+          ],
+          "retained": true,
+          "wire": "92c61f44dfa3b091d6d941b9a5dfacf84f848b6922c4548d3acd544b0d896752",
+          "visible_counts": [
+            2,
+            3,
+            2
+          ]
+        },
+        {
+          "mode": "budget",
+          "delivery": true,
+          "child": [],
+          "retained": false,
+          "wire": "1d6b4e9a4f1df9b6989ea974f5325c35915a461050a118ba8254eef8cfea4e05",
+          "visible_counts": [
+            2,
+            2,
+            2,
+            3,
+            3
+          ]
+        }
+      ],
+      "rehearsal_cases": 8,
+      "runtime": {
+        "passed": 846,
+        "ignored": 2
+      },
+      "clippy": "passed"
+    },
+    "ubuntu": {
+      "initial_without_markdown_match": {
+        "model_calls_to_supplier": 0,
+        "measured": "a50755ce6df819a3837d660ae90e4ec1460c4b09590b217c93a9ef8e854fe883",
+        "final": "bbae4fea0279cdd2d0ee50acf32f79af1d24b92b5a8544ee8ce1b25de2ccc6f4",
+        "batches_sha256": "32d6ca977744fd495d4186b58f83629852b45edb6803349685d2464c4d08371c",
+        "arms": {
+          "before": {
+            "wire_sha256": "8c3884278a989a3fc2150ec1beecfa23d8ea1df81bab17998fb0a1adf5323116",
+            "requests": [
+              {
+                "old_mentions": 7,
+                "new_mentions": 0,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 21061
+              },
+              {
+                "old_mentions": 7,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 24977
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 28265
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 18844
+              }
+            ],
+            "delivery": "delivered"
+          },
+          "after": {
+            "wire_sha256": "f15d78887c1060e74e866e545dfa2d317949c9371583f74bdf1a9b7aac4c1d02",
+            "requests": [
+              {
+                "old_mentions": 7,
+                "new_mentions": 0,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 21061
+              },
+              {
+                "old_mentions": 7,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 24977
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 28265
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 18844
+              }
+            ],
+            "delivery": "delivered"
+          },
+          "historical": {
+            "wire_sha256": "eaa78d22339f806175a986b767ccc0396cfe178288521682a36cda6ffa902477",
+            "requests": [
+              {
+                "old_mentions": 7,
+                "new_mentions": 0,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 21734
+              },
+              {
+                "old_mentions": 7,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 25023
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 28311
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 18890
+              }
+            ],
+            "delivery": "delivered"
+          },
+          "partial": {
+            "wire_sha256": "93db34e57ec905c9c3a2be3d9dd7f4e39420b3934a6ea59f95cb072233a633b0",
+            "requests": [
+              {
+                "old_mentions": 7,
+                "new_mentions": 0,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 21061
+              },
+              {
+                "old_mentions": 7,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 24964
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 28252
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 18831
+              }
+            ],
+            "delivery": "not_delivered"
+          }
+        },
+        "state_sha256": "60b5ef47d2d330785e074ed117bcb7c0c9ce0a7b0b4a571a964d23aa6e452852"
+      },
+      "replay": {
+        "model_calls_to_supplier": 0,
+        "measured": "a50755ce6df819a3837d660ae90e4ec1460c4b09590b217c93a9ef8e854fe883",
+        "final": "be7bb461787e4c15086498bc1c048e9ac8a2f2bde3a643816b1d8f67bda3771c",
+        "batches_sha256": "32d6ca977744fd495d4186b58f83629852b45edb6803349685d2464c4d08371c",
+        "arms": {
+          "before": {
+            "wire_sha256": "ca387f3ae69b6c228a2bab3a39b4a897362e217381d729887f1facab9d804589",
+            "requests": [
+              {
+                "old_mentions": 7,
+                "new_mentions": 0,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 21061
+              },
+              {
+                "old_mentions": 7,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 24977
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 28265
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 18844
+              }
+            ],
+            "delivery": "delivered"
+          },
+          "after": {
+            "wire_sha256": "cdbc1204a0f851b63cb796a0aeb8cd1bd3685270cb1e11fbfcb34f30913fa11e",
+            "requests": [
+              {
+                "old_mentions": 7,
+                "new_mentions": 0,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 21061
+              },
+              {
+                "old_mentions": 7,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 24977
+              },
+              {
+                "old_mentions": 9,
+                "new_mentions": 1,
+                "old_in_context": 0,
+                "context_ref": true,
+                "fetch": true,
+                "bytes": 25869
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 18844
+              }
+            ],
+            "delivery": "delivered"
+          },
+          "historical": {
+            "wire_sha256": "0a3734d2074ab89922b512fc40f9a584213da98b6950d62deec7947721353815",
+            "requests": [
+              {
+                "old_mentions": 7,
+                "new_mentions": 0,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 21734
+              },
+              {
+                "old_mentions": 7,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 25023
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 28311
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 18890
+              }
+            ],
+            "delivery": "delivered"
+          },
+          "partial": {
+            "wire_sha256": "cf801d7ed0f8c45b1e5c7a2369ced72da9555c3af191b869c1ffc0e1c8fdc62f",
+            "requests": [
+              {
+                "old_mentions": 7,
+                "new_mentions": 0,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 21061
+              },
+              {
+                "old_mentions": 7,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 24964
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": true,
+                "bytes": 28252
+              },
+              {
+                "old_mentions": 14,
+                "new_mentions": 1,
+                "old_in_context": 5,
+                "context_ref": false,
+                "fetch": false,
+                "bytes": 18831
+              }
+            ],
+            "delivery": "not_delivered"
+          }
+        },
+        "state_sha256": "1deaf4c7c6e711f54976f538755eb8c2c2f787e087378bb2172abaef01f47da5"
+      },
+      "native_controls": [
+        {
+          "mode": "normal",
+          "delivery": true,
+          "child": [
+            2
+          ],
+          "retained": true,
+          "wire": "c0c1688de14b50fb3064c6907f6560fd91973a7520590bc06b739f48b536fa65",
+          "visible_counts": [
+            2,
+            3,
+            3
+          ]
+        },
+        {
+          "mode": "stable",
+          "delivery": true,
+          "child": [],
+          "retained": false,
+          "wire": "0c608f57a2c8325580d27f9d8e1c264f530fe2a1b48bd3733b2d9acd2cc7e4b5",
+          "visible_counts": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "mode": "partial",
+          "delivery": false,
+          "child": [],
+          "retained": false,
+          "wire": "5fce9d0bb686e0f63f1249875cf54cbbebd5bdef2a11dd15ef2df35d6b1fab6c",
+          "visible_counts": [
+            2,
+            2,
+            2
+          ]
+        },
+        {
+          "mode": "bad",
+          "delivery": true,
+          "child": [
+            2
+          ],
+          "retained": false,
+          "wire": "18ca361b38272f1c9a2466916e5a4f6663799b6a871491db9a153168e4554e19",
+          "visible_counts": [
+            2,
+            3,
+            3
+          ]
+        },
+        {
+          "mode": "changed",
+          "delivery": false,
+          "child": [
+            2
+          ],
+          "retained": false,
+          "wire": "5958caf7527ec5d0f8f6c1802a55981906d548fa5b90016ac0d9f37b2250b558",
+          "visible_counts": [
+            2,
+            3,
+            2
+          ]
+        },
+        {
+          "mode": "late",
+          "delivery": false,
+          "child": [
+            2
+          ],
+          "retained": true,
+          "wire": "60264191869b7a6110ba616cecb775d89de913914c7b837961d080e686dd20f3",
+          "visible_counts": [
+            2,
+            3,
+            2
+          ]
+        },
+        {
+          "mode": "budget",
+          "delivery": true,
+          "child": [],
+          "retained": false,
+          "wire": "99374ed5843d7cc080b57c71a6caab6030cdbf5bbc7c7e83f8c6b5037667fa12",
+          "visible_counts": [
+            2,
+            2,
+            2,
+            3,
+            3
+          ]
+        }
+      ],
+      "rehearsal_cases": 8,
+      "runtime": {
+        "passed": 848,
+        "ignored": 2
+      },
+      "clippy": "passed"
+    }
+  }
+}
