@@ -281,6 +281,10 @@ async def exercise(root, writer, reader, case, prior=False):
 
 
 async def main(args):
+    args.binary = args.binary.resolve(strict=True)
+    if args.baseline:
+        args.baseline = args.baseline.resolve(strict=True)
+    args.work = args.work.resolve()
     args.work.mkdir(parents=True)
     summary = {"supplier_requests": 0, "candidate": digest(args.binary), "cases": []}
     if args.baseline:

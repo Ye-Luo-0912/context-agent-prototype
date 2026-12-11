@@ -149,6 +149,7 @@ async def exercise(root, binary, scenario):
 
 
 async def main(args):
+    args.work = args.work.resolve()
     args.work.mkdir(parents=True)
     results = []
     for case in CASES:
