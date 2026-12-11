@@ -1,0 +1,552 @@
+{
+  "runtime_commit": "4d72b3def2669a9932f91acc791985d962f75f0d",
+  "runtime_source_archive_sha256": "4297c86d6fcfbb4982cfd0191b92da50db7caaff133f54a8304b4b00752f3139",
+  "platforms": {
+    "windows": {
+      "binary_sha256": {
+        "baseline": "beed1249ccb8ddff6fc57319d966603694a963af8f0f29460ec0e5edad5a1986",
+        "candidate": "2e6ab80ca4684191b7647bdd62054cbd40f31e1f10e37f24e782261f32e04eb5"
+      },
+      "run_summary_sha256": "b9aa550713cdc612d70100b5602ee3c401a7f00afb04704a21e8f226c812f32e",
+      "cases": {
+        "change-baseline": {
+          "creator_binary_sha256": "beed1249ccb8ddff6fc57319d966603694a963af8f0f29460ec0e5edad5a1986",
+          "decision_wire_sha256": "0270ad0933a8f7c35c4542a9dc4a84747b926540e474638e8a412d61ba9e20a3",
+          "views": {
+            "revise_opening": {
+              "head": 3,
+              "visible_prior": 2,
+              "source_status": "source_changed",
+              "matched_read_at_recording": null,
+              "note_bytes": 929,
+              "request_bytes": 15883,
+              "message_index": 5,
+              "messages": 10
+            },
+            "revise_after_write": {
+              "head": 4,
+              "visible_prior": null,
+              "source_status": null,
+              "matched_read_at_recording": null,
+              "note_bytes": 905,
+              "request_bytes": 27619,
+              "message_index": 11,
+              "messages": 15
+            },
+            "reopen_opening": {
+              "head": 4,
+              "visible_prior": null,
+              "source_status": null,
+              "matched_read_at_recording": null,
+              "note_bytes": 905,
+              "request_bytes": 16204,
+              "message_index": 6,
+              "messages": 12
+            },
+            "historical_opening": {
+              "head": 4,
+              "visible_prior": null,
+              "source_status": null,
+              "matched_read_at_recording": null,
+              "note_bytes": 905,
+              "request_bytes": 16628,
+              "message_index": 7,
+              "messages": 13
+            },
+            "unrelated_opening": {
+              "head": 4,
+              "visible_prior": null,
+              "source_status": null,
+              "matched_read_at_recording": null,
+              "note_bytes": 905,
+              "request_bytes": 14194,
+              "message_index": 7,
+              "messages": 11
+            }
+          }
+        },
+        "keep-baseline": {
+          "creator_binary_sha256": "beed1249ccb8ddff6fc57319d966603694a963af8f0f29460ec0e5edad5a1986",
+          "decision_wire_sha256": "aa9d9a271e492a4d5a3dcdbe8a07e6dd61f798f04c245d6ea2ef8bc5fa5b6e84",
+          "views": {
+            "revise_opening": {
+              "head": 3,
+              "visible_prior": 2,
+              "source_status": "source_changed",
+              "matched_read_at_recording": null,
+              "note_bytes": 929,
+              "request_bytes": 15883,
+              "message_index": 5,
+              "messages": 10
+            },
+            "revise_after_write": {
+              "head": 4,
+              "visible_prior": null,
+              "source_status": null,
+              "matched_read_at_recording": null,
+              "note_bytes": 908,
+              "request_bytes": 27634,
+              "message_index": 11,
+              "messages": 15
+            },
+            "reopen_opening": {
+              "head": 4,
+              "visible_prior": null,
+              "source_status": null,
+              "matched_read_at_recording": null,
+              "note_bytes": 908,
+              "request_bytes": 16213,
+              "message_index": 6,
+              "messages": 12
+            },
+            "historical_opening": {
+              "head": 4,
+              "visible_prior": null,
+              "source_status": null,
+              "matched_read_at_recording": null,
+              "note_bytes": 908,
+              "request_bytes": 16643,
+              "message_index": 7,
+              "messages": 13
+            },
+            "unrelated_opening": {
+              "head": 4,
+              "visible_prior": null,
+              "source_status": null,
+              "matched_read_at_recording": null,
+              "note_bytes": 908,
+              "request_bytes": 14197,
+              "message_index": 7,
+              "messages": 11
+            }
+          }
+        },
+        "change-candidate": {
+          "creator_binary_sha256": "beed1249ccb8ddff6fc57319d966603694a963af8f0f29460ec0e5edad5a1986",
+          "decision_wire_sha256": "2b307ebda6caab7586a2abbf5cb9fe6e76237b75889d66f69685176654ff2231",
+          "views": {
+            "revise_opening": {
+              "head": 3,
+              "visible_prior": 2,
+              "source_status": "source_changed",
+              "matched_read_at_recording": {
+                "complete_window": true,
+                "end_line": 1,
+                "path": "reports/sample.txt",
+                "start_line": 1
+              },
+              "note_bytes": 826,
+              "request_bytes": 15768,
+              "message_index": 5,
+              "messages": 10
+            },
+            "revise_after_write": {
+              "head": 4,
+              "visible_prior": 2,
+              "source_status": "source_changed",
+              "matched_read_at_recording": {
+                "complete_window": true,
+                "end_line": 1,
+                "path": "reports/sample.txt",
+                "start_line": 1
+              },
+              "note_bytes": 886,
+              "request_bytes": 27574,
+              "message_index": 12,
+              "messages": 15
+            },
+            "reopen_opening": {
+              "head": 4,
+              "visible_prior": 2,
+              "source_status": "source_changed",
+              "matched_read_at_recording": {
+                "complete_window": true,
+                "end_line": 1,
+                "path": "reports/sample.txt",
+                "start_line": 1
+              },
+              "note_bytes": 886,
+              "request_bytes": 16159,
+              "message_index": 7,
+              "messages": 12
+            },
+            "historical_opening": {
+              "head": 4,
+              "visible_prior": 2,
+              "source_status": "source_changed",
+              "matched_read_at_recording": {
+                "complete_window": true,
+                "end_line": 1,
+                "path": "reports/sample.txt",
+                "start_line": 1
+              },
+              "note_bytes": 886,
+              "request_bytes": 16583,
+              "message_index": 8,
+              "messages": 13
+            },
+            "unrelated_opening": {
+              "head": 4,
+              "visible_prior": null,
+              "source_status": null,
+              "matched_read_at_recording": null,
+              "note_bytes": 905,
+              "request_bytes": 14194,
+              "message_index": 7,
+              "messages": 11
+            }
+          }
+        },
+        "keep-candidate": {
+          "creator_binary_sha256": "beed1249ccb8ddff6fc57319d966603694a963af8f0f29460ec0e5edad5a1986",
+          "decision_wire_sha256": "18e91d1872096714e8de38315c1b0905071c4816ced2efd9b6c2d7a18732eb4d",
+          "views": {
+            "revise_opening": {
+              "head": 3,
+              "visible_prior": 2,
+              "source_status": "source_changed",
+              "matched_read_at_recording": {
+                "complete_window": true,
+                "end_line": 1,
+                "path": "reports/sample.txt",
+                "start_line": 1
+              },
+              "note_bytes": 826,
+              "request_bytes": 15768,
+              "message_index": 5,
+              "messages": 10
+            },
+            "revise_after_write": {
+              "head": 4,
+              "visible_prior": 2,
+              "source_status": "source_changed",
+              "matched_read_at_recording": {
+                "complete_window": true,
+                "end_line": 1,
+                "path": "reports/sample.txt",
+                "start_line": 1
+              },
+              "note_bytes": 889,
+              "request_bytes": 27589,
+              "message_index": 12,
+              "messages": 15
+            },
+            "reopen_opening": {
+              "head": 4,
+              "visible_prior": 2,
+              "source_status": "source_changed",
+              "matched_read_at_recording": {
+                "complete_window": true,
+                "end_line": 1,
+                "path": "reports/sample.txt",
+                "start_line": 1
+              },
+              "note_bytes": 889,
+              "request_bytes": 16168,
+              "message_index": 7,
+              "messages": 12
+            },
+            "historical_opening": {
+              "head": 4,
+              "visible_prior": 2,
+              "source_status": "source_changed",
+              "matched_read_at_recording": {
+                "complete_window": true,
+                "end_line": 1,
+                "path": "reports/sample.txt",
+                "start_line": 1
+              },
+              "note_bytes": 889,
+              "request_bytes": 16598,
+              "message_index": 8,
+              "messages": 13
+            },
+            "unrelated_opening": {
+              "head": 4,
+              "visible_prior": null,
+              "source_status": null,
+              "matched_read_at_recording": null,
+              "note_bytes": 908,
+              "request_bytes": 14197,
+              "message_index": 7,
+              "messages": 11
+            }
+          }
+        }
+      }
+    },
+    "ubuntu": {
+      "binary_sha256": {
+        "baseline": "1d121048c6f145921dd4d9b54fb3a1688ccc1f2b27100440c49faf8a798abbab",
+        "candidate": "7493f244d6ef276bfd5d428a9caf7ef09f45eebb275c8977f21469ca7caef523"
+      },
+      "run_summary_sha256": "dd600e1854185054f3be0de330dc921e61cecb2e2d9f6a43c63c65724780c53b",
+      "cases": {
+        "change-baseline": {
+          "creator_binary_sha256": "1d121048c6f145921dd4d9b54fb3a1688ccc1f2b27100440c49faf8a798abbab",
+          "decision_wire_sha256": "ad373139685c46e8ba08b45e0558c84b203dca9763f6d2f05a00c6e1d6a0cfa3",
+          "views": {
+            "revise_opening": {
+              "head": 3,
+              "visible_prior": 2,
+              "source_status": "source_changed",
+              "matched_read_at_recording": null,
+              "note_bytes": 929,
+              "request_bytes": 15885,
+              "message_index": 5,
+              "messages": 10
+            },
+            "revise_after_write": {
+              "head": 4,
+              "visible_prior": null,
+              "source_status": null,
+              "matched_read_at_recording": null,
+              "note_bytes": 905,
+              "request_bytes": 27621,
+              "message_index": 11,
+              "messages": 15
+            },
+            "reopen_opening": {
+              "head": 4,
+              "visible_prior": null,
+              "source_status": null,
+              "matched_read_at_recording": null,
+              "note_bytes": 905,
+              "request_bytes": 16206,
+              "message_index": 6,
+              "messages": 12
+            },
+            "historical_opening": {
+              "head": 4,
+              "visible_prior": null,
+              "source_status": null,
+              "matched_read_at_recording": null,
+              "note_bytes": 905,
+              "request_bytes": 16630,
+              "message_index": 7,
+              "messages": 13
+            },
+            "unrelated_opening": {
+              "head": 4,
+              "visible_prior": null,
+              "source_status": null,
+              "matched_read_at_recording": null,
+              "note_bytes": 905,
+              "request_bytes": 14196,
+              "message_index": 7,
+              "messages": 11
+            }
+          }
+        },
+        "keep-baseline": {
+          "creator_binary_sha256": "1d121048c6f145921dd4d9b54fb3a1688ccc1f2b27100440c49faf8a798abbab",
+          "decision_wire_sha256": "80d93018cc3d2d5f6b82a3d0c943d82e2d7399808f134cfc4de1730813ccf1bf",
+          "views": {
+            "revise_opening": {
+              "head": 3,
+              "visible_prior": 2,
+              "source_status": "source_changed",
+              "matched_read_at_recording": null,
+              "note_bytes": 929,
+              "request_bytes": 15885,
+              "message_index": 5,
+              "messages": 10
+            },
+            "revise_after_write": {
+              "head": 4,
+              "visible_prior": null,
+              "source_status": null,
+              "matched_read_at_recording": null,
+              "note_bytes": 908,
+              "request_bytes": 27636,
+              "message_index": 11,
+              "messages": 15
+            },
+            "reopen_opening": {
+              "head": 4,
+              "visible_prior": null,
+              "source_status": null,
+              "matched_read_at_recording": null,
+              "note_bytes": 908,
+              "request_bytes": 16215,
+              "message_index": 6,
+              "messages": 12
+            },
+            "historical_opening": {
+              "head": 4,
+              "visible_prior": null,
+              "source_status": null,
+              "matched_read_at_recording": null,
+              "note_bytes": 908,
+              "request_bytes": 16645,
+              "message_index": 7,
+              "messages": 13
+            },
+            "unrelated_opening": {
+              "head": 4,
+              "visible_prior": null,
+              "source_status": null,
+              "matched_read_at_recording": null,
+              "note_bytes": 908,
+              "request_bytes": 14199,
+              "message_index": 7,
+              "messages": 11
+            }
+          }
+        },
+        "change-candidate": {
+          "creator_binary_sha256": "1d121048c6f145921dd4d9b54fb3a1688ccc1f2b27100440c49faf8a798abbab",
+          "decision_wire_sha256": "75926c0082c8f6fd9e74e94c50d51c6f8d6188611cdc3be8d4ddfe50608918ef",
+          "views": {
+            "revise_opening": {
+              "head": 3,
+              "visible_prior": 2,
+              "source_status": "source_changed",
+              "matched_read_at_recording": {
+                "complete_window": true,
+                "end_line": 1,
+                "path": "reports/sample.txt",
+                "start_line": 1
+              },
+              "note_bytes": 826,
+              "request_bytes": 15770,
+              "message_index": 5,
+              "messages": 10
+            },
+            "revise_after_write": {
+              "head": 4,
+              "visible_prior": 2,
+              "source_status": "source_changed",
+              "matched_read_at_recording": {
+                "complete_window": true,
+                "end_line": 1,
+                "path": "reports/sample.txt",
+                "start_line": 1
+              },
+              "note_bytes": 886,
+              "request_bytes": 27576,
+              "message_index": 12,
+              "messages": 15
+            },
+            "reopen_opening": {
+              "head": 4,
+              "visible_prior": 2,
+              "source_status": "source_changed",
+              "matched_read_at_recording": {
+                "complete_window": true,
+                "end_line": 1,
+                "path": "reports/sample.txt",
+                "start_line": 1
+              },
+              "note_bytes": 886,
+              "request_bytes": 16161,
+              "message_index": 7,
+              "messages": 12
+            },
+            "historical_opening": {
+              "head": 4,
+              "visible_prior": 2,
+              "source_status": "source_changed",
+              "matched_read_at_recording": {
+                "complete_window": true,
+                "end_line": 1,
+                "path": "reports/sample.txt",
+                "start_line": 1
+              },
+              "note_bytes": 886,
+              "request_bytes": 16585,
+              "message_index": 8,
+              "messages": 13
+            },
+            "unrelated_opening": {
+              "head": 4,
+              "visible_prior": null,
+              "source_status": null,
+              "matched_read_at_recording": null,
+              "note_bytes": 905,
+              "request_bytes": 14196,
+              "message_index": 7,
+              "messages": 11
+            }
+          }
+        },
+        "keep-candidate": {
+          "creator_binary_sha256": "1d121048c6f145921dd4d9b54fb3a1688ccc1f2b27100440c49faf8a798abbab",
+          "decision_wire_sha256": "fc24a3a934bc608d624080d050da17808bf89321f436c031180466c180c4e2bb",
+          "views": {
+            "revise_opening": {
+              "head": 3,
+              "visible_prior": 2,
+              "source_status": "source_changed",
+              "matched_read_at_recording": {
+                "complete_window": true,
+                "end_line": 1,
+                "path": "reports/sample.txt",
+                "start_line": 1
+              },
+              "note_bytes": 826,
+              "request_bytes": 15770,
+              "message_index": 5,
+              "messages": 10
+            },
+            "revise_after_write": {
+              "head": 4,
+              "visible_prior": 2,
+              "source_status": "source_changed",
+              "matched_read_at_recording": {
+                "complete_window": true,
+                "end_line": 1,
+                "path": "reports/sample.txt",
+                "start_line": 1
+              },
+              "note_bytes": 889,
+              "request_bytes": 27591,
+              "message_index": 12,
+              "messages": 15
+            },
+            "reopen_opening": {
+              "head": 4,
+              "visible_prior": 2,
+              "source_status": "source_changed",
+              "matched_read_at_recording": {
+                "complete_window": true,
+                "end_line": 1,
+                "path": "reports/sample.txt",
+                "start_line": 1
+              },
+              "note_bytes": 889,
+              "request_bytes": 16170,
+              "message_index": 7,
+              "messages": 12
+            },
+            "historical_opening": {
+              "head": 4,
+              "visible_prior": 2,
+              "source_status": "source_changed",
+              "matched_read_at_recording": {
+                "complete_window": true,
+                "end_line": 1,
+                "path": "reports/sample.txt",
+                "start_line": 1
+              },
+              "note_bytes": 889,
+              "request_bytes": 16600,
+              "message_index": 8,
+              "messages": 13
+            },
+            "unrelated_opening": {
+              "head": 4,
+              "visible_prior": null,
+              "source_status": null,
+              "matched_read_at_recording": null,
+              "note_bytes": 908,
+              "request_bytes": 14199,
+              "message_index": 7,
+              "messages": 11
+            }
+          }
+        }
+      }
+    }
+  }
+}
