@@ -79,6 +79,8 @@ async def replay(trial, binary, folder, workspace, case, refresh):
         trial.write_json(profile, settings)
         task = None
         for phase, question in [("day", trial.DAY), ("evening", trial.EVENING)]:
+            if turn["code"] < 0:
+                raise RuntimeError(f"{phase} CLI aborted before settlement: {turn['code']}")
             if task:
                 path, body, _ = trial.CHANGES[case]
                 (project / path).write_bytes(body.encode())

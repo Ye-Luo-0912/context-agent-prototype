@@ -1633,9 +1633,9 @@ fn main() -> anyhow::Result<()> {
         unsafe { std::env::set_var(key, value) };
     }
     let mut runtime_builder = tokio::runtime::Builder::new_multi_thread();
-    if cfg!(all(windows, debug_assertions)) {
-        // Unoptimized native verification and model preparation require more
-        // worker stack than the Windows default.
+    if cfg!(debug_assertions) {
+        // Unoptimized review of a stale answer can re-enter turn preparation
+        // on the same worker, including on Linux during cold handoff.
         runtime_builder.thread_stack_size(8 * 1024 * 1024);
     }
     let runtime = runtime_builder.enable_all().build()?;
