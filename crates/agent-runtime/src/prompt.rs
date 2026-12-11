@@ -534,10 +534,14 @@ impl PromptAssembler {
         // files, tools or the store cannot gain system precedence over the
         // operator's instructions (prompt injection defense).
         let mut context_frame = Vec::new();
-        let reference_earlier_replies = task_progress
-            .is_some_and(exact_recipe_report_can_be_considered)
-            && history.required_misses.is_empty()
+        let fetch_available = history.required_misses.is_empty()
             && tools.iter().any(|tool| tool.name == "context.manage");
+        let reference_earlier_replies =
+            fetch_available && task_progress.is_some_and(exact_recipe_report_can_be_considered);
+        let handoff = prepared_notes
+            .as_ref()
+            .and_then(|notes| notes.handoff.as_ref())
+            .filter(|pair| fetch_available && pair.both_visible(&visible_body_windows));
         let mut referenced_replies = HashMap::new();
         if !history.items.is_empty() {
             let mut working = String::from("SELECTED WORKING CONTEXT");
@@ -567,7 +571,7 @@ impl PromptAssembler {
                 }
             }
             for item in render_order {
-                if reference_earlier_replies
+                if (reference_earlier_replies || handoff.is_some_and(|pair| pair.repeated_by(item)))
                     && let Some(reference) = earlier_reply_reference(item, history)
                 {
                     referenced_replies.insert(
@@ -1306,6 +1310,128 @@ pub(crate) struct TaskNotesMessage {
     pub(crate) message: ModelMessage,
     focused: bool,
     projected_revisions: Vec<ProjectedNoteRevision>,
+    handoff: Option<HandoffSources>,
+}
+
+// The old answer is only replaceable when both the changed original and
+// the existing task document survive this particular wire packing.
+struct HandoffSources {
+    changed: agent_contracts::ResourceKey,
+    document: agent_contracts::ResourceKey,
+}
+
+impl HandoffSources {
+    fn both_visible(&self, windows: &[FileBodyWindow]) -> bool {
+        [&self.changed, &self.document].into_iter().all(|key| {
+            windows.iter().any(|w| {
+                w.path == key.path && w.revision == key.revision && w.complete && w.covers_file
+            })
+        })
+    }
+
+    fn repeated_by(&self, item: &MaterializedItem) -> bool {
+        !item.partial_body
+            && [&self.changed, &self.document].into_iter().all(|k| {
+                item.content.contains(&k.path)
+                    && agent_contracts::path_exactly_in_directive(&item.content, &k.path)
+            })
+    }
+}
+
+impl TaskNotesMessage {
+    pub(crate) fn select_handoff_sources(
+        &mut self,
+        execution: &crate::execution::ExecutionState,
+        anchor: &TaskAnchorView,
+        progress: &TaskProgressView,
+        directive: &str,
+    ) {
+        let text = directive.to_ascii_lowercase();
+        if self.focused
+            || !["update ", "revise ", "rewrite ", "更新", "修订", "改写"]
+                .iter()
+                .any(|s| text.contains(s))
+            || [
+                "earlier",
+                "previous",
+                "history",
+                "compare",
+                "quote",
+                "original",
+                "prior",
+                "why ",
+                "上次",
+                "之前",
+                "为何",
+                "为什么",
+                "对比",
+                "历史",
+                "原文",
+                "旧版",
+                "当时",
+                "原来",
+                "早班",
+                "上一",
+            ]
+            .iter()
+            .any(|s| text.contains(s))
+        {
+            return;
+        }
+        let fresh = |path: &str| {
+            execution
+                .fact_for(path)
+                .filter(|f| f.freshness == agent_contracts::ResourceFreshness::Fresh)
+                .map(|f| f.digest.as_str())
+        };
+        let Some(document) = execution.task_written_versions.iter().find(|key| {
+            key.revision.is_some()
+                && fresh(&key.path) == key.revision.as_deref()
+                && agent_contracts::path_exactly_in_directive(
+                    &anchor.current_interpretation,
+                    &key.path,
+                )
+        }) else {
+            return;
+        };
+        for row in &progress.task_notes {
+            if row.note.directive_revision >= execution.directive_revision
+                || !self
+                    .projected_revisions
+                    .iter()
+                    .any(|p| p.id == row.note.id && p.revision == row.note.revision)
+                || row.validity != agent_contracts::TaskNoteValidity::SourceChanged
+            {
+                continue;
+            }
+            for path in &row.changed_resources {
+                if let Some(revision) = fresh(path)
+                    && !execution
+                        .task_written_versions
+                        .iter()
+                        .any(|key| key.path == *path)
+                    && row.note.evidence.iter().any(|e| {
+                        e.ok && e.tool == "fs.read"
+                            && e.observed_body.as_ref().is_some_and(|w| {
+                                w.path == *path
+                                    && w.complete
+                                    && w.covers_file
+                                    && w.revision.as_deref().is_some_and(|old| old != revision)
+                            })
+                    })
+                {
+                    self.handoff = Some(HandoffSources {
+                        document: document.clone(),
+                        changed: agent_contracts::ResourceKey {
+                            path: path.clone(),
+                            revision: Some(revision.to_owned()),
+                        },
+                    });
+                    return;
+                }
+            }
+        }
+    }
 }
 
 /// Typed provenance for a version that fitted in this packet.
@@ -1557,6 +1683,7 @@ pub(crate) fn task_notes_message(
         message,
         focused: exact,
         projected_revisions,
+        handoff: None,
     })
 }
 
@@ -6452,6 +6579,50 @@ mod tests {
             file_start_line: None,
             file_end_line: None,
         }
+    }
+
+    #[test]
+    fn handoff_reference_requires_both_complete_current_windows_and_an_optional_reply() {
+        let key = |path: &str| agent_contracts::ResourceKey {
+            path: path.into(),
+            revision: Some(
+                agent_contracts::ContentDigest::sha256_bytes(path.as_bytes()).to_string(),
+            ),
+        };
+        let pair = HandoffSources {
+            changed: key("rules/in.txt"),
+            document: key("docs/out.md"),
+        };
+        let window = |k: &agent_contracts::ResourceKey| FileBodyWindow {
+            path: k.path.clone(),
+            revision: k.revision.clone(),
+            complete: true,
+            covers_file: true,
+            ..Default::default()
+        };
+        let mut windows = [window(&pair.changed), window(&pair.document)];
+        assert!(pair.both_visible(&windows));
+        assert!(!pair.both_visible(&windows[..1]));
+        windows[0].complete = false;
+        assert!(!pair.both_visible(&windows));
+        windows[0] = window(&pair.changed);
+        windows[1].revision = Some("other".into());
+        assert!(!pair.both_visible(&windows));
+        let mut reply = item(&"Read rules/in.txt and prepared docs/out.md. ".repeat(12));
+        reply.kind = ContextKind::AssistantMessage;
+        reply.source = Some("assistant".into());
+        reply.scope = ContextScope::Task;
+        reply.retention = ContextRetention::Working;
+        let mut history = materialized_with(vec![reply.clone()], ContextMapView::default());
+        assert!(pair.repeated_by(&reply));
+        assert!(earlier_reply_reference(&reply, &history).is_some());
+        reply.retention = ContextRetention::Pinned;
+        assert!(earlier_reply_reference(&reply, &history).is_none());
+        reply.retention = ContextRetention::Working;
+        history.required_item_ids.push(reply.item_id);
+        assert!(earlier_reply_reference(&reply, &history).is_none());
+        reply.content = "Read rules/in.txt only".into();
+        assert!(!pair.repeated_by(&reply));
     }
 
     #[test]

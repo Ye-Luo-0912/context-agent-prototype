@@ -3691,7 +3691,7 @@ impl RuntimeActor {
                 .iter()
                 .filter(|note| note.directive_revision == turn.execution.directive_revision)
                 .collect::<Vec<_>>();
-            crate::prompt::task_notes_message(
+            let mut notes = crate::prompt::task_notes_message(
                 prompt_progress,
                 &turn_frame.user_message,
                 turn.reply_evidence.source_refresh_path(),
@@ -3700,7 +3700,22 @@ impl RuntimeActor {
                     &turn.execution.task_notes,
                     turn.execution.directive_revision,
                 )),
-            )
+            )?;
+            if self.services.handoff_reserve
+                && self.services.independent_handoff
+                && self.autonomous_enabled()
+                && include_task_note_claims
+                && tools.iter().any(|t| t.name == "context.manage")
+                && let (Some(anchor), Some(progress)) = (task, prompt_progress)
+            {
+                notes.select_handoff_sources(
+                    &turn.execution,
+                    anchor,
+                    progress,
+                    &turn_frame.user_message,
+                );
+            }
+            Some(notes)
         });
         let protocol_bodies = self.eligible_protocol_bodies();
         let (mut input, mut stats) = self.assembler.assemble_with_protocol_body_limit(
