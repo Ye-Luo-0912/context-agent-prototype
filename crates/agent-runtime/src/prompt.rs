@@ -1600,6 +1600,14 @@ fn focused_task_note(
         "source_validity": row.validity, "applicability": row.applicability,
         "sources": sources, "omitted_sources": omitted,
     });
+    // A focused projection must still expose the same changed path list as
+    // an ordinary head. Never label a partial list as the complete change set.
+    if !row.changed_resources.is_empty() {
+        let changed = serde_json::json!(row.changed_resources);
+        if changed.to_string().len() + r#","changed_resources":"#.len() <= available_bytes {
+            message["changed_resources"] = changed;
+        }
+    }
     if let Some(prior) = prior {
         message["earlier_version"] =
             serde_json::json!({"revision": prior.revision, "claim": prior.claim});

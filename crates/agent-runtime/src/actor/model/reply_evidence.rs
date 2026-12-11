@@ -806,6 +806,151 @@ fn observed_path_mentions(directive: &str, path: &str) -> Vec<std::ops::Range<us
     spans
 }
 
+// A continued repair can inspect its pre-fix failure after a checkpoint.
+// Carry forward the same exemption as a write in the current turn, but
+// pin each new version through final delivery. A note alone is insufficient:
+// require a settled write and a still-current pass of the same recipe.
+fn bind_repaired_failure(
+    turn: &ActiveTurn,
+    record: &mut agent_contracts::NoteReplyDependency,
+    directive: &str,
+) {
+    use agent_contracts::TaskNoteKind;
+    let execution = &turn.execution;
+    let notes = &execution.task_notes;
+    let Some(failure) = notes.get(&record.note_id).filter(|n| {
+        n.revision == record.revision
+            && n.kind == TaskNoteKind::Failure
+            && n.directive_revision == execution.directive_revision
+    }) else {
+        return;
+    };
+    let Some(probe) = failure.evidence.iter().find_map(|e| {
+        (!e.ok && e.tool == "verify.run")
+            .then_some(e.verification.as_ref())
+            .flatten()
+    }) else {
+        return;
+    };
+    let Some(pass) = execution
+        .latest_recipe_fact(&probe.recipe_id)
+        .filter(|fact| {
+            fact.ok
+                && fact.evidence_ref.is_some()
+                && fact
+                    .recipe_observation
+                    .as_ref()
+                    .is_some_and(|r| r.probe == *probe)
+                && execution.verification_fact_basis_is_current(fact)
+        })
+    else {
+        return;
+    };
+    // A second repair can produce a different receipt. It must be a new
+    // execution of the same probe in this turn, not just a different ID.
+    let rerun = turn.turn_frame.steps.iter().any(|step| {
+        matches!(step,
+        TurnFrameStep::ToolResult { output, facts: Some(facts), .. }
+            if output.ok && output.tool_name == "verify.run"
+                && output.artifact_ref == pass.evidence_ref
+                && facts.observation_window_ms().is_some()
+                && facts.observation_window_ms() == pass.observation_window_ms)
+    });
+    for work in &notes.entries {
+        if work.kind != TaskNoteKind::Work
+            || work.directive_revision != failure.directive_revision
+            || !work.evidence.iter().any(|e| {
+                e.ok && e.tool == "verify.run"
+                    && e.verification.as_ref() == Some(probe)
+                    && e.artifact_ref.is_some()
+                    && (e.artifact_ref == pass.evidence_ref || rerun)
+            })
+        {
+            continue;
+        }
+        for window in &mut record.files {
+            if !observed_path_mentions(directive, &window.path).is_empty()
+                || !failure.evidence.iter().any(|e| {
+                    e.ok && e.tool == "fs.read"
+                        && e.observed_body.as_ref().is_some_and(|body| {
+                            body.complete
+                                && body.path == window.path
+                                && body.revision == window.revision
+                        })
+                })
+            {
+                continue;
+            }
+            if let Some(fact) = execution.fact_for(&window.path)
+                && fact.freshness == agent_contracts::ResourceFreshness::Fresh
+                && work.evidence.iter().any(|e| {
+                    e.ok && e.tool == "fs.write"
+                        && e.resources.iter().any(|r| {
+                            r.path == window.path
+                                && r.revision.as_deref() == Some(fact.digest.as_str())
+                        })
+                })
+            {
+                window.revision = Some(fact.digest.clone());
+                window.complete = false;
+            }
+        }
+    }
+}
+
+// A narrow status query concerns the version comparison made by the catalog.
+// A path, extra clause or request to use the claim keeps its original scope.
+fn memory_availability_only(directive: &str) -> bool {
+    let text = directive
+        .trim()
+        .trim_end_matches(['?', '.', '。', '？'])
+        .trim()
+        .to_ascii_lowercase();
+    let words = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let question = words.strip_prefix("please ").unwrap_or(&words);
+    let subject = ["check ", "report ", "show ", "what is ", "verify ", "is "]
+        .iter()
+        .find_map(|prefix| question.strip_prefix(prefix))
+        .unwrap_or(question);
+    let subject = subject.strip_prefix("the ").unwrap_or(subject);
+    if let Some(rest) = subject.strip_prefix("project memory") {
+        let predicate = rest
+            .strip_prefix("'s ")
+            .or_else(|| rest.strip_prefix("’s "))
+            .or_else(|| rest.strip_prefix(' '));
+        return matches!(
+            predicate,
+            Some(
+                "evidence availability"
+                    | "evidence status"
+                    | "evidence available"
+                    | "evidence still available"
+                    | "source status"
+                    | "source availability"
+            )
+        );
+    }
+    let chinese = text.strip_prefix('请').unwrap_or(&text);
+    let chinese = ["检查", "查看", "核对", "查询"]
+        .iter()
+        .find_map(|v| chinese.strip_prefix(v))
+        .unwrap_or(chinese);
+    ["项目记忆", "项目经验"].iter().any(|s| {
+        chinese.strip_prefix(s).is_some_and(|rest| {
+            let rest = rest.strip_prefix('的').unwrap_or(rest);
+            matches!(
+                rest,
+                "证据是否可用"
+                    | "证据是否仍可用"
+                    | "证据还可用吗"
+                    | "证据可用性"
+                    | "证据状态"
+                    | "来源状态"
+            )
+        })
+    })
+}
+
 fn historical_qualifier(clause: &str) -> bool {
     clause
         .split(|c: char| !c.is_ascii_alphanumeric())
@@ -1318,6 +1463,7 @@ impl RuntimeActor {
             })
             .collect::<Vec<_>>();
         let query = crate::execution::task_notes::TaskNoteQuery::new(directive);
+        let status_only_request = memory_availability_only(directive);
         let mut note_records = execution
             .task_notes
             .entries
@@ -1333,12 +1479,7 @@ impl RuntimeActor {
                             output,
                             facts: Some(facts),
                             ..
-                        } if output.ok
-                            && matches!(
-                                output.tool_name.as_str(),
-                                "project.memory" | "task.notes"
-                            ) =>
-                        {
+                        } if output.ok && output.tool_name == "task.notes" => {
                             Some(facts.note_dependencies())
                         }
                         _ => None,
@@ -1384,6 +1525,37 @@ impl RuntimeActor {
                 if projection.status_shown {
                     note_records.push(notes.checked_reply_dependency(note));
                 }
+            }
+        }
+        if turn
+            .applied_input
+            .as_ref()
+            .is_some_and(|input| input.kind == agent_contracts::InputKind::TaskContinuation)
+            && !has_current_qualifier(&prose)
+        {
+            for record in &mut note_records {
+                bind_repaired_failure(turn, record, directive);
+            }
+        }
+        // Project note IDs are local to their publisher. Never resolve one
+        // against a same-named repair in the task receiving the search.
+        for step in &turn.turn_frame.steps {
+            if let TurnFrameStep::ToolResult {
+                output,
+                facts: Some(facts),
+                ..
+            } = step
+                && output.ok
+                && output.tool_name == "project.memory"
+            {
+                let records = if status_only_request {
+                    facts
+                        .note_status_dependencies()
+                        .unwrap_or_else(|| facts.note_dependencies())
+                } else {
+                    facts.note_dependencies()
+                };
+                note_records.extend_from_slice(records);
             }
         }
         let paths = execution
@@ -2164,6 +2336,25 @@ mod tests {
         let choice = continuation_file_paths(&state, "继续。查一下 b/settings.txt。");
         assert_eq!(choice.paths, ["b/settings.txt"]);
         assert!(choice.alternatives.is_empty());
+    }
+
+    #[test]
+    fn availability_is_only_for_the_catalog_status_itself() {
+        for goal in [
+            "Please check the project memory’s evidence status.",
+            "Is project memory evidence still available?",
+            "请核对项目经验的来源状态。",
+        ] {
+            assert!(super::memory_availability_only(goal));
+        }
+        for goal in [
+            "Check the project memory's evidence availability and tell me today's amount.",
+            "Check project memory evidence status. Is this ready?",
+            "请查看项目记忆的证据是否可用？当前数量是多少？",
+            "Show project memory evidence for report.txt",
+        ] {
+            assert!(!super::memory_availability_only(goal));
+        }
     }
 
     #[test]

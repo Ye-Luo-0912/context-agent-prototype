@@ -41,7 +41,15 @@ async def check(binary, root, case):
                 {"op": "search", "query": "Blue dispatch deadline", "view": "summary"},
             )
         )
-        if case == "second_source":
+        if case.startswith("availability"):
+            question = "请检查项目记忆的证据是否仍可用？"
+            ledger.write_bytes(b"Blue closes on day 10.\nThe label is Blue.\n")
+            if case == "availability_mixed":
+                question += "现在的截止日是哪天？"
+            else:
+                answer = "The source changed."
+                expect_delivery = case == "availability"
+        elif case == "second_source":
             question += " Consult other.txt."
         elif case == "historical":
             question, answer, expect_delivery = (
@@ -68,6 +76,10 @@ async def check(binary, root, case):
     def observe(phase, index, request):
         if phase == "answer":
             frames.append(request)
+            if case.startswith("availability"):
+                if index == len(actions) and case == "availability_late":
+                    ledger.write_bytes(b"Blue closes on day 7.\n")
+                return
             if index == len(actions) or (
                 case in ("partial", "corrected") and index == 1
             ):
@@ -130,7 +142,10 @@ async def check(binary, root, case):
         )
     assert claim in json.dumps(frames[len(actions)]["messages"])
     assert all(o["ok"] for o in tools_done(result))
-    assert ledger.read_bytes().startswith(b"Blue closes on day 10.")
+    if case.startswith("availability"):
+        assert "source_changed" in json.dumps(frames[len(actions)]["messages"])
+    expected = 7 if case == "availability_late" else 10
+    assert ledger.read_bytes().startswith(f"Blue closes on day {expected}.".encode())
     delivered = view["delivery"] == "delivered"
     assert delivered == expect_delivery, (case, view["delivery"])
     if delivered:
@@ -157,6 +172,9 @@ async def main(args):
         "corrected",
         "historical",
         "unrelated",
+        "availability",
+        "availability_late",
+        "availability_mixed",
     ):
         row = await check(args.binary.resolve(strict=True), args.work / case, case)
         print(row, flush=True)

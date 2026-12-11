@@ -288,6 +288,10 @@ pub struct ToolExecutionFacts {
     /// body coverage.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     note_dependencies: Option<Box<[crate::NoteReplyDependency]>>,
+    /// File versions (or confirmed absence) behind an availability report.
+    /// These cannot establish current file contents or repair an old read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    note_status_dependencies: Option<Box<[crate::NoteReplyDependency]>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     rendered_file_bodies: Option<Box<crate::file_body::RenderedFileBodies>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -406,6 +410,18 @@ impl ToolExecutionFacts {
 
     pub fn note_dependencies(&self) -> &[crate::NoteReplyDependency] {
         self.note_dependencies.as_deref().unwrap_or_default()
+    }
+
+    pub fn with_note_status_dependencies(
+        mut self,
+        records: Vec<crate::NoteReplyDependency>,
+    ) -> Self {
+        self.note_status_dependencies = (!records.is_empty()).then(|| records.into_boxed_slice());
+        self
+    }
+
+    pub fn note_status_dependencies(&self) -> Option<&[crate::NoteReplyDependency]> {
+        self.note_status_dependencies.as_deref()
     }
 
     /// Native candidate text is not observed file data until Core confirms a

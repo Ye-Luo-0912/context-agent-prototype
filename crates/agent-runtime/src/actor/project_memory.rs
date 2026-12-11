@@ -556,7 +556,7 @@ async fn search(
         if content.len() <= MAX_TOOL_MODEL_CONTENT_CHARS {
             // Bind only records returned on this page, including a visible
             // lookahead. Summary views omit the evidence from model text.
-            let dependencies = response
+            let dependencies: Vec<_> = response
                 .matches
                 .iter()
                 .chain(
@@ -574,11 +574,17 @@ async fn search(
                 "next_cursor": response.next_cursor,
             });
             output.model_content = content;
-            output.set_native_execution_facts(
-                agent_contracts::ToolExecutionFacts::empty()
-                    .with_mutation_bound(false)
-                    .with_note_dependencies(dependencies),
-            );
+            let status = dependencies
+                .iter()
+                .map(|d| checked_status(d, &checks.revisions))
+                .collect::<Option<Vec<_>>>();
+            let mut facts = agent_contracts::ToolExecutionFacts::empty()
+                .with_mutation_bound(false)
+                .with_note_dependencies(dependencies);
+            if let Some(status) = status {
+                facts = facts.with_note_status_dependencies(status);
+            }
+            output.set_native_execution_facts(facts);
             return Ok(());
         }
         if response.matches.len() <= 1 {
@@ -591,6 +597,39 @@ async fn search(
         }
         response.matches.pop();
     }
+}
+
+// An availability question can be answered even if an old file disappeared.
+// Keep the actual checks performed for this page. A timeout, unknown path or
+// failed lookup must never turn into a positive observation of absence.
+fn checked_status(
+    record: &agent_contracts::NoteReplyDependency,
+    checks: &ResourceRevisionChecks,
+) -> Option<agent_contracts::NoteReplyDependency> {
+    let mut result = agent_contracts::NoteReplyDependency {
+        note_id: record.note_id.clone(),
+        revision: record.revision,
+        files: Vec::new(),
+        absent_paths: Vec::new(),
+    };
+    for path in record
+        .files
+        .iter()
+        .map(|w| &w.path)
+        .chain(&record.absent_paths)
+    {
+        match checks.get(path)?.as_ref().ok()? {
+            Some(revision) => result.files.push(agent_contracts::FileBodyWindow {
+                path: path.clone(),
+                revision: Some(revision.clone()),
+                covers_file: true,
+                complete: false,
+                ..Default::default()
+            }),
+            None => result.absent_paths.push(path.clone()),
+        }
+    }
+    Some(result)
 }
 
 #[derive(Default)]
@@ -758,6 +797,35 @@ pub(super) fn refuse(output: &mut ToolOutput, error: AgentError) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unavailable_lookup_never_certifies_absence_or_a_body() {
+        let record = agent_contracts::NoteReplyDependency {
+            note_id: "old".into(),
+            revision: 1,
+            files: vec![agent_contracts::FileBodyWindow {
+                path: "input".into(),
+                complete: true,
+                ..Default::default()
+            }],
+            absent_paths: vec!["report".into()],
+        };
+        let mut checks = ResourceRevisionChecks::new();
+        checks.insert("input".into(), Ok(None));
+        assert!(checked_status(&record, &checks).is_none());
+        checks.insert(
+            "report".into(),
+            Err(AgentError::Internal("unavailable".into())),
+        );
+        assert!(checked_status(&record, &checks).is_none());
+        let digest = ContentDigest::sha256_bytes(b"new").to_string();
+        checks.insert("report".into(), Ok(Some(digest.clone())));
+        let bound = checked_status(&record, &checks).unwrap();
+        assert_eq!(bound.absent_paths, ["input"]);
+        assert_eq!(bound.files.len(), 1);
+        assert_eq!(bound.files[0].revision.as_deref(), Some(digest.as_str()));
+        assert!(!bound.files[0].complete);
+    }
 
     #[test]
     fn a_named_response_does_not_authorize_a_project_memory_directive() {

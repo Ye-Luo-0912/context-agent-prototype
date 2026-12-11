@@ -52,7 +52,35 @@ pub(super) fn project(
                 .into_iter()
                 .chain(notes.earlier_revisions(&entry.id))
                 .find(|n| n.revision == entry.revision)?;
-            Some(serde_json::json!({"id":note.id,"revision":note.revision,"kind":note.kind}))
+            let mut claim =
+                serde_json::json!({"id":note.id,"revision":note.revision,"kind":note.kind});
+            if entry.status_shown {
+                let (_, check) = notes.revision_assessment(note, execution.directive_revision);
+                // These are dependency changes, not a verdict on the claim.
+                // Distinguish a changed input that is visible again from a
+                // hash-only warning. No generated file can corroborate itself.
+                if !check.changed.is_empty() || !check.missing.is_empty() {
+                    claim["changed_inputs"] = serde_json::Value::Array(
+                        check
+                            .changed
+                            .iter()
+                            .chain(&check.missing)
+                            .take(3)
+                            .map(|path| {
+                                let state = if check.missing.contains(path) {
+                                    "missing"
+                                } else if observed.contains(&path.as_str()) {
+                                    "new_version_in_request"
+                                } else {
+                                    "changed"
+                                };
+                                serde_json::json!({"path":path,"state":state})
+                            })
+                            .collect(),
+                    );
+                }
+            }
+            Some(claim)
         })
         .take(4)
         .collect::<Vec<_>>();
@@ -68,7 +96,11 @@ pub(super) fn project(
         "other_whole_file_observations": observed,
         "model_claims": claims,
         "prior_user_inputs": prior_inputs,
-        "plans_and_handoff_advice": "proposals",
+        "plans_and_handoff_advice": {
+            "origin": "model",
+            "role": "proposals",
+            "authority_from_being_written": "none"
+        },
     })
     .to_string();
     if content.len() > 1536 {
