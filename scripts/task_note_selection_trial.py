@@ -211,14 +211,15 @@ async def exercise(binary, root, case, relay=None):
             update_source()
 
     warm_steps = steps
+    read_current_rule = ("fs_read", {"path": "policy/rule.txt"})
     if not relay and case.phase == "rolling":
         warm_steps = steps + [("task_notes", {
             "op": "put", "id": case.target, "expected_revision": 1, "kind": "finding",
             "scope": "sources", "text": "Use carrier acceptance as shown in case CANARY-809.",
             "evidence_paths": ["audit/example.txt"],
-        })]
+        }), read_current_rule]
     plans = {"warm": (warm_steps, "The earlier observations were recorded for review."),
-             "cold": ([], "The follow-up was inspected.")}
+             "cold": ([] if relay else [read_current_rule], "The follow-up was inspected.")}
 
     def forward(phase, request):
         if not relay:
@@ -265,6 +266,15 @@ async def exercise(binary, root, case, relay=None):
             assert result["ready"]["resumed_from_checkpoint"] and result["task_id"] == warm["task_id"]
 
         view = await inspect(binary, project, profile, "--session=review", "--review", "--jsonl")
+        if not relay:
+            actions = events(result, "tool_finished")
+            if case.phase == "rolling":
+                actions = actions[len(steps):]
+            current_reads = [event["output"] for event in actions if event["output"]["tool_name"] == "fs.read"]
+            assert len(current_reads) == 1 and current_reads[0]["ok"]
+            assert current_reads[0]["metadata"]["path"] == "policy/rule.txt"
+            assert case.updated_source.strip() in current_reads[0]["model_content"]
+            assert view["delivery"] == "delivered", view
 
     # The same loopback transport owns the entire native session, including
     # restart. Paid requests go through the retained supplier partition.

@@ -207,6 +207,9 @@ async def exercise(binary, root, mode, *, history=True, relay=None):
     lookup = ([("task_notes", {"op": "list", "id": TARGET, "expected_revision": revision})
                for revision in (2, 1, 999)] if history else [])
     lookup.append(("task_notes", {"op": "list", "id": TARGET}))
+    # The cold instruction also asks whether the reopening condition is now present.
+    # Listing a prior revision cannot establish the contents of the new export.
+    lookup.append(("fs_read", {"path": SOURCE}))
     plans = {"warm": (steps, "The investigation is recorded."),
              "cold": ([] if relay else lookup, "The earlier check was considered.")}
 
@@ -238,6 +241,7 @@ async def exercise(binary, root, mode, *, history=True, relay=None):
                       if e["output"]["tool_name"] == "task.notes" and e["output"]["ok"]]
             view = await inspect(binary, project, profile, "--session=history", "--review", "--jsonl")
             if not relay:
+                assert observed_empty_export([e["output"] for e in events(followup, "tool_finished")])
                 assert view["delivery"] == "delivered", view
                 assert detail[-1]["notes"][0]["note"]["revision"] == 3, detail
                 assert HOLDS not in detail[-1]["notes"][0]["note"]["text"], detail
