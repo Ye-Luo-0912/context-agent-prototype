@@ -441,6 +441,7 @@ impl PromptAssembler {
             protocol_bodies,
             keep_exchanges,
             agent_contracts::MAX_PROTOCOL_BODY_ROWS,
+            None,
         )
     }
 
@@ -456,6 +457,7 @@ impl PromptAssembler {
         protocol_bodies: &[ProtocolBodyRow],
         keep_exchanges: usize,
         restored_body_limit: usize,
+        prepared_notes: Option<TaskNotesMessage>,
     ) -> (ModelInput, ProtocolBodyAssemblyStats) {
         let tools: Vec<ToolSpec> = tools
             .into_iter()
@@ -780,6 +782,7 @@ impl PromptAssembler {
             read_feedback_context_index: None,
             task_notes_context_index: None,
             focused_task_notes_state_index: None,
+            projected_note_revisions: Vec::new(),
             external_context_index,
             external_refs_kept: history.external.len(),
             stable_optional_order: self.stable_optional_order,
@@ -826,8 +829,10 @@ impl PromptAssembler {
             })).collect();
             current_state_frame.push(ModelMessage::user(format!("Previously failed inputs for this directive (additional observations omitted: {}). Recheck applicable cases on latest source, reassess a proposed expectation with independent evidence, or disclose the gap.\n{}", continuation.additional_comparison_cases, serde_json::to_string(&rows).expect("comparison summary"))));
         }
-        if let Some(notes) = task_notes_message(task_progress, &turn.user_message, None, &[], None)
+        if let Some(notes) = prepared_notes
+            .or_else(|| task_notes_message(task_progress, &turn.user_message, None, &[], None))
         {
+            body_stats.projected_note_revisions = notes.projected_revisions;
             if notes.focused {
                 body_stats.focused_task_notes_state_index = Some(current_state_frame.len());
                 current_state_frame.push(notes.message);
@@ -1290,6 +1295,16 @@ fn task_note_source_checks(progress: Option<&TaskProgressView>) -> Option<ModelM
 pub(crate) struct TaskNotesMessage {
     pub(crate) message: ModelMessage,
     focused: bool,
+    projected_revisions: Vec<ProjectedNoteRevision>,
+}
+
+/// Typed provenance for a superseded version that fitted in this packet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ProjectedNoteRevision {
+    pub(crate) id: String,
+    pub(crate) revision: u64,
+    pub(crate) matched: bool,
+    pub(crate) status_shown: bool,
 }
 
 pub(crate) fn task_notes_message(
@@ -1297,7 +1312,7 @@ pub(crate) fn task_notes_message(
     query: &str,
     refreshed_path: Option<&str>,
     earlier: &[&crate::execution::task_notes::EarlierTaskNote],
-    history: Option<&crate::execution::task_notes::TaskNotes>,
+    history: Option<(&crate::execution::task_notes::TaskNotes, u64)>,
 ) -> Option<TaskNotesMessage> {
     use crate::execution::task_notes::{TaskNotePriority, TaskNoteQuery, task_note_priority};
     use agent_contracts::TaskNoteValidity;
@@ -1306,17 +1321,28 @@ pub(crate) fn task_notes_message(
     if notes.is_empty() {
         return None;
     }
-    let query = TaskNoteQuery::new(query);
-    let named = notes
+    let directive = query;
+    let query = TaskNoteQuery::new(directive);
+    let mut named = notes
         .iter()
         .map(|row| &row.note)
         .filter(|note| query.names(note))
         .collect::<Vec<_>>();
+    let exact = !named.is_empty();
+    let selected = history.and_then(|(history, _)| history.history_match(&query));
+    if !exact && let Some((head, _)) = selected {
+        named.extend(
+            notes
+                .iter()
+                .map(|row| &row.note)
+                .find(|note| note.id == head.id),
+        );
+    }
     let focused = !named.is_empty();
     let mut ranked = notes
         .iter()
         .map(|row| (row, task_note_priority(&row.note, &named)))
-        .filter(|(_, priority)| !focused || *priority != TaskNotePriority::Background)
+        .filter(|(_, priority)| !exact || *priority != TaskNotePriority::Background)
         .collect::<Vec<_>>();
     ranked.sort_by_cached_key(|(row, priority)| {
         let current = match row.validity {
@@ -1370,7 +1396,8 @@ pub(crate) fn task_notes_message(
         }
         rows.pop();
     }
-    if let Some(history) = history.filter(|_| focused) {
+    let mut projected_revisions = Vec::new();
+    if let Some((history, directive_revision)) = history.filter(|_| focused) {
         // Spend the existing projection budget only after selecting the
         // current claims. Historical detail can never displace those rows.
         for index in 0..rows.len() {
@@ -1380,44 +1407,129 @@ pub(crate) fn task_notes_message(
             else {
                 continue;
             };
-            let already_shown = rows[index]["earlier_version"]["revision"].as_u64();
-            let mut versions = Vec::new();
-            for prior in history
-                .earlier_revisions(&note.id)
-                .filter(|prior| Some(prior.revision) != already_shown)
-            {
-                let paths = crate::execution::task_notes::source_paths(prior)
-                    .filter(|path| path.len() <= 192)
-                    .collect::<std::collections::BTreeSet<_>>()
-                    .into_iter()
-                    .take(2)
-                    .collect::<Vec<_>>();
-                versions.push(serde_json::json!({
-                    "revision": prior.revision, "kind": prior.kind,
-                    "claim": bounded_text_chars(&prior.text, 240),
-                    "recorded_paths": paths,
-                }));
-                rows[index]["superseded_versions"] = serde_json::json!(versions);
-                let with_history = encode(&rows);
-                if with_history.len() > 4096 {
-                    versions.pop();
-                    if versions.is_empty() {
+            let inferred_head = !exact && selected.is_some_and(|(head, _)| head.id == note.id);
+            if inferred_head {
+                projected_revisions.push(ProjectedNoteRevision {
+                    id: note.id.clone(),
+                    revision: note.revision,
+                    matched: true,
+                    status_shown: true,
+                });
+            }
+            let path_named =
+                |path: &str| agent_contracts::path_exactly_in_directive(directive, path);
+            let explicit_source = std::iter::once(*note)
+                .chain(history.earlier_revisions(&note.id))
+                .flat_map(crate::execution::task_notes::source_paths)
+                .any(path_named);
+            let target = selected
+                .filter(|(head, _)| head.id == note.id)
+                .map(|(_, prior)| prior.revision);
+            for prior in history.earlier_revisions(&note.id) {
+                let matched = Some(prior.revision) == target;
+                let already_shown =
+                    rows[index]["earlier_version"]["revision"].as_u64() == Some(prior.revision);
+                if !matched
+                    && (target.is_some()
+                        || !exact
+                        || (explicit_source
+                            && !crate::execution::task_notes::source_paths(prior).any(path_named)))
+                {
+                    if already_shown {
                         rows[index]
                             .as_object_mut()
-                            .expect("task note row")
-                            .remove("superseded_versions");
-                    } else {
-                        rows[index]["superseded_versions"] = serde_json::json!(versions);
+                            .expect("note row")
+                            .remove("earlier_version");
+                        content = encode(&rows);
                     }
-                    break;
+                    continue;
                 }
-                content = with_history;
+                let (validity, assessment) = history.revision_assessment(prior, directive_revision);
+                let changed = assessment
+                    .changed
+                    .union(&assessment.missing)
+                    .map(String::as_str)
+                    .filter(|path| path.len() <= 192)
+                    .take(2)
+                    .collect::<Vec<_>>();
+                let mut paths = changed.clone();
+                for path in crate::execution::task_notes::source_paths(prior) {
+                    if paths.len() == 2 {
+                        break;
+                    }
+                    if path.len() <= 192 && !paths.contains(&path) {
+                        paths.push(path);
+                    }
+                }
+                let mut version = serde_json::json!({
+                    "recorded_paths":paths,
+                    "source_validity":validity,
+                    "changed_resources":changed,
+                });
+                let saved = rows[index].clone();
+                if already_shown && exact {
+                    // Preserve the existing current-turn excerpt and its shape.
+                    rows[index]["earlier_version_sources"] = version;
+                } else {
+                    if already_shown {
+                        rows[index]
+                            .as_object_mut()
+                            .expect("note row")
+                            .remove("earlier_version");
+                    }
+                    version["revision"] = serde_json::json!(prior.revision);
+                    version["kind"] = serde_json::json!(prior.kind);
+                    version["claim"] = serde_json::json!(bounded_text_chars(&prior.text, 240));
+                    rows[index]
+                        .as_object_mut()
+                        .expect("note row")
+                        .entry("superseded_versions")
+                        .or_insert_with(|| serde_json::json!([]))
+                        .as_array_mut()
+                        .expect("version list")
+                        .push(version);
+                }
+                let mut with_history = encode(&rows);
+                let status_shown = with_history.len() <= 4096;
+                if !status_shown && !(already_shown && exact) {
+                    // Try the existing history shape before dropping a claim
+                    // that fitted without the optional freshness fields.
+                    let version = rows[index]["superseded_versions"]
+                        .as_array_mut()
+                        .and_then(|versions| versions.last_mut())
+                        .expect("appended revision")
+                        .as_object_mut()
+                        .expect("version row");
+                    version.remove("source_validity");
+                    version.remove("changed_resources");
+                    with_history = encode(&rows);
+                }
+                if with_history.len() <= 4096 {
+                    content = with_history;
+                } else {
+                    rows[index] = saved;
+                    if !already_shown {
+                        continue;
+                    }
+                }
+                projected_revisions.push(ProjectedNoteRevision {
+                    id: note.id.clone(),
+                    revision: prior.revision,
+                    matched,
+                    status_shown,
+                });
             }
         }
     }
     let mut message = ModelMessage::user(content);
     message.name = Some("task_notes".into());
-    Some(TaskNotesMessage { message, focused })
+    // Inferred matches remain optional under pressure; explicit IDs keep
+    // their existing reserved position.
+    Some(TaskNotesMessage {
+        message,
+        focused: exact,
+        projected_revisions,
+    })
 }
 
 fn focused_task_note(
@@ -2040,6 +2152,7 @@ pub struct ProtocolBodyAssemblyStats {
     pub(crate) read_feedback_context_index: Option<usize>,
     pub(crate) task_notes_context_index: Option<usize>,
     pub(crate) focused_task_notes_state_index: Option<usize>,
+    pub(crate) projected_note_revisions: Vec<ProjectedNoteRevision>,
     pub(crate) external_context_index: Option<usize>,
     pub(crate) external_refs_kept: usize,
     stable_optional_order: bool,
@@ -2071,20 +2184,9 @@ impl ProtocolBodyAssemblyStats {
         message
     }
 
-    pub(crate) fn update_task_notes(&self, input: &mut ModelInput, notes: ModelMessage) {
-        if let Some(index) = self.focused_task_notes_state_index
-            && let Some(message) = input.current_state_frame.get_mut(index)
-        {
-            *message = notes;
-        } else if let Some(index) = self.task_notes_context_index
-            && let Some(message) = input.context_frame.get_mut(index)
-        {
-            *message = notes;
-        }
-    }
-
     pub(crate) fn take_task_notes(&mut self, input: &mut ModelInput) -> Option<ModelMessage> {
         let index = self.task_notes_context_index.take()?;
+        self.projected_note_revisions.clear();
         Some(self.remove_context_message(input, index))
     }
 
@@ -7010,6 +7112,7 @@ stale={stale_bytes:?}"
                 &[],
                 6,
                 0,
+                None,
             )
         };
         let (input, exposure) = assemble(&progress, vec![context_tool.clone()]);

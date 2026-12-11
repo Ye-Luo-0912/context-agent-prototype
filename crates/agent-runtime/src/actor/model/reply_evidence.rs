@@ -884,6 +884,9 @@ fn asks_only_for_history(prose: &str) -> bool {
             "what did ",
             "what was ",
             "what were ",
+            "why did ",
+            "why was ",
+            "why were ",
             "quote ",
             "只引用",
             "只回顾",
@@ -898,6 +901,12 @@ fn asks_only_for_history(prose: &str) -> bool {
             || ["说了什么", "发现了什么", "当时的结论是什么"]
                 .iter()
                 .any(|cue| clause.ends_with(cue))
+            || (["上次", "之前", "当时"]
+                .iter()
+                .any(|cue| clause.starts_with(cue))
+                && ["为什么暂停", "为何暂停", "为什么失败", "失败的原因是什么"]
+                    .iter()
+                    .any(|cue| clause.ends_with(cue)))
             || (clause.contains("哪些")
                 && ["未核实", "没有测"].iter().any(|cue| clause.ends_with(cue)));
         if report {
@@ -1294,7 +1303,7 @@ impl RuntimeActor {
             })
             .collect::<Vec<_>>();
         let query = crate::execution::task_notes::TaskNoteQuery::new(directive);
-        let note_records = execution
+        let mut note_records = execution
             .task_notes
             .entries
             .iter()
@@ -1323,6 +1332,23 @@ impl RuntimeActor {
                     .cloned(),
             )
             .collect::<Vec<_>>();
+        // Only versions surviving final pack can create a new dependency.
+        // The original identity protects current claims about the source;
+        // the round's checked identity protects the status we showed.
+        for projection in &stats.projected_note_revisions {
+            let notes = &execution.task_notes;
+            if let Some(note) = notes
+                .get(&projection.id)
+                .into_iter()
+                .chain(notes.earlier_revisions(&projection.id))
+                .find(|note| note.revision == projection.revision)
+            {
+                note_records.push(crate::execution::task_notes::reply_dependency(note));
+                if projection.status_shown {
+                    note_records.push(notes.checked_reply_dependency(note));
+                }
+            }
+        }
         let paths = execution
             .checked_files
             .iter()
@@ -1367,9 +1393,16 @@ impl RuntimeActor {
         let related = continuation_file_paths(&turn.execution, directive);
         let mut sources = ReplySources::default();
         if !retrospective && !note_records.is_empty() {
-            let named_record = note_records.iter().any(|record| {
-                crate::execution::task_notes::mentions_note_id(directive, &record.note_id)
-            });
+            let addressed_note = |id: &str| {
+                crate::execution::task_notes::mentions_note_id(directive, id)
+                    || stats
+                        .projected_note_revisions
+                        .iter()
+                        .any(|row| row.matched && row.id == id)
+            };
+            let named_record = note_records
+                .iter()
+                .any(|record| addressed_note(&record.note_id));
             let explicit_target =
                 named_record || !named.is_empty() || contains_file_spelling(directive);
             let targets = |path: &str| {
@@ -1377,9 +1410,7 @@ impl RuntimeActor {
                     && (named.len() == 1 || !historical.contains(path) || current.contains(path))
             };
             for record in &note_records {
-                let addressed =
-                    crate::execution::task_notes::mentions_note_id(directive, &record.note_id);
-                if !addressed
+                if !addressed_note(&record.note_id)
                     && explicit_target
                     && !record.files.iter().any(|window| targets(&window.path))
                     && !record.absent_paths.iter().any(|path| targets(path))

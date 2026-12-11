@@ -137,6 +137,9 @@ jobs:
       - name: Recheck note and project sources before delivery
         run: python -B scripts/decision_sources_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/decision-sources"
 
+      - name: Recall historical judgments by topic or business identifier
+        run: python -B scripts/natural_note_recall_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/natural-note-recall"
+
       - name: Current file and search evidence after late edits
         run: python -B scripts/reply_evidence_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/reply-evidence"
 

@@ -635,7 +635,7 @@ impl RuntimeActor {
         }
         let check_resources = has_oracle
             && (turn.execution.has_pending_file_revalidation()
-                || turn.execution.task_notes.has_resources()
+                || turn.execution.task_notes.has_resources_for_query(directive)
                 || !candidates.is_empty()
                 || !prior_review_paths.is_empty());
         let scopes = turn.execution.recipe_source_scopes(entering);

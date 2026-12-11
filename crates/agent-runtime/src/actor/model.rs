@@ -10,6 +10,15 @@ mod suite_sequence;
 
 pub(super) use reply_evidence::{ReplyEvidence, continuation_file_paths};
 
+#[cfg(test)]
+#[path = "note_projection_tests.rs"]
+mod note_projection_tests;
+
+struct DeferredTaskNotes {
+    message: ModelMessage,
+    revisions: Vec<crate::prompt::ProjectedNoteRevision>,
+}
+
 #[derive(Clone, PartialEq, Eq)]
 pub(super) struct SuiteReplyBasis {
     call_id: String,
@@ -925,15 +934,39 @@ impl FinalPackInputs {
         }
     }
 
-    fn take_task_notes(&mut self) -> Option<ModelMessage> {
-        let mut notes = None;
-        for view in self.views_mut() {
+    fn take_task_notes(&mut self) -> Option<DeferredTaskNotes> {
+        let mut actual = None;
+        for (index, view) in self.views_mut().enumerate() {
+            if view.body_cache_stats.task_notes_context_index.is_none() {
+                continue;
+            }
+            let revisions = std::mem::take(&mut view.body_cache_stats.projected_note_revisions);
             if let Some(message) = view.body_cache_stats.take_task_notes(&mut view.input) {
                 view.total = assembled_input_total(&view.input);
-                notes.get_or_insert(message);
+                if index == 0 {
+                    actual = Some(DeferredTaskNotes { message, revisions });
+                }
             }
         }
-        notes
+        actual
+    }
+
+    fn restore_task_notes(
+        &mut self,
+        notes: DeferredTaskNotes,
+        limit: usize,
+    ) -> Option<ModelMessage> {
+        if !self.append_message_if_fits(&notes.message, limit, |input| &mut input.context_frame) {
+            return None;
+        }
+        for view in self.views_mut() {
+            view.body_cache_stats.task_notes_context_index =
+                view.input.context_frame.len().checked_sub(1);
+            view.body_cache_stats
+                .projected_note_revisions
+                .clone_from(&notes.revisions);
+        }
+        Some(notes.message)
     }
 
     fn fit_continuation_window(&mut self, budget: usize) {
@@ -2617,10 +2650,8 @@ impl RuntimeActor {
         // Packing may have removed a large optional body after temporarily
         // setting the note projection aside. Reuse only spare space in the
         // final frame, without displacing any retained evidence.
-        let restored_notes = deferred_notes.filter(|notes| {
-            final_inputs
-                .append_message_if_fits(notes, packing_target, |input| &mut input.context_frame)
-        });
+        let restored_notes =
+            deferred_notes.and_then(|notes| final_inputs.restore_task_notes(notes, packing_target));
         if let Some(note) = self
             .state
             .turn
@@ -3598,6 +3629,23 @@ impl RuntimeActor {
         } else {
             progress
         };
+        let prepared_notes = self.state.turn.as_ref().and_then(|turn| {
+            let earlier = turn
+                .earlier_named_task_notes
+                .iter()
+                .filter(|note| note.directive_revision == turn.execution.directive_revision)
+                .collect::<Vec<_>>();
+            crate::prompt::task_notes_message(
+                prompt_progress,
+                &turn_frame.user_message,
+                turn.reply_evidence.source_refresh_path(),
+                &earlier,
+                Some((
+                    &turn.execution.task_notes,
+                    turn.execution.directive_revision,
+                )),
+            )
+        });
         let protocol_bodies = self.eligible_protocol_bodies();
         let (mut input, mut stats) = self.assembler.assemble_with_protocol_body_limit(
             focus,
@@ -3609,34 +3657,13 @@ impl RuntimeActor {
             &protocol_bodies,
             retained_turn_exchanges,
             restored_body_limit,
+            prepared_notes,
         );
         if !include_read_feedback {
             stats.omit_read_feedback(&mut input);
         }
         if !include_task_note_claims {
             let _ = stats.take_task_notes(&mut input);
-        } else if let Some(turn) = self.state.turn.as_ref() {
-            let path = turn.reply_evidence.source_refresh_path();
-            let earlier = turn
-                .earlier_named_task_notes
-                .iter()
-                .filter(|note| note.directive_revision == turn.execution.directive_revision)
-                .collect::<Vec<_>>();
-            let history = &turn.execution.task_notes;
-            if (path.is_some()
-                || !earlier.is_empty()
-                || (stats.focused_task_notes_state_index.is_some()
-                    && history.has_earlier_revisions()))
-                && let Some(note) = crate::prompt::task_notes_message(
-                    prompt_progress,
-                    &turn_frame.user_message,
-                    path,
-                    &earlier,
-                    Some(history),
-                )
-            {
-                stats.update_task_notes(&mut input, note.message);
-            }
         }
         if external_refs_kept < history.external.len() {
             stats.limit_external_refs(&mut input, history.external.as_slice(), external_refs_kept);
