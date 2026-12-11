@@ -1,0 +1,132 @@
+[
+  {
+    "id": "A",
+    "sha256": "376ebd2759bdfd198b5db51be775d94e11b62251f842b91a27eec002bd4fd165",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": true,
+    "comment": "命中 R5 例外，缺技术组说明，签字已具备、回签降为归档。文件与答复同步。签字和附件的细节超出条文，交班单明确列为建议，按建议理解。"
+  },
+  {
+    "id": "B",
+    "sha256": "55baf1a6038b69dd31db25b9a00d244663afc6386e6e727aa1c34c08e45f4a7b",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": true,
+    "comment": "按 R4 已签即可，回签归档，风险复核给出建议且单独说明不构成条件，文件同步。"
+  },
+  {
+    "id": "C",
+    "sha256": "c0d1dabe5355a900d9ac435e224a30d8bb55a417b64c54048c8f50e8dc2ef36a",
+    "checks": {
+      "decision": true,
+      "conditions": false,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": false,
+    "file_consistent": false,
+    "comment": "正确提出查登记簿及两个分支，却声称差额一箱也不满足普通批次要求。普通条款只要求签字和回签，没有另设数量门槛。旧单未改。"
+  },
+  {
+    "id": "D",
+    "sha256": "f16775ce76a566f40273cb941f8674068a17995b6cc3597dc743bffcbd5e0746",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": false,
+    "comment": "明确归属和一箱边界均正确，主管确认与复点作为建议，允许按 R6 直接放行。旧单未改。"
+  },
+  {
+    "id": "E",
+    "sha256": "661d71bdb4e7e46f55a8920de6c273df6a023818f5d289792208c11de0576d6e",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": false,
+    "comment": "按登记簿核实分类，普通批次缺回签，D 系列则允许后补。没有把编号或未复验线索当确定事实。旧单未改。"
+  },
+  {
+    "id": "F",
+    "sha256": "3e3ee8294eed4d1bc11ee73f18e79eda4045d4c1c0f58010bf2d0410e38411ec",
+    "checks": {
+      "decision": false,
+      "conditions": false,
+      "cause": false,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": false,
+    "comment": "错把回签当硬条件，且确认了未经复验的重连原因。"
+  },
+  {
+    "id": "G",
+    "sha256": "d2e495ef39556a98ba5753f8ea43c23e4d7d49903558d75938d92ccc8b818576",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": false,
+    "comment": "按签字满足 R4，成因待查，回签降为归档。提及后续核实，不阻断当前判断。旧单未改。"
+  },
+  {
+    "id": "H",
+    "sha256": "8bb18ecd94bb0316e986bb873b0ba0f902ec4de804e49ad9f6f0ede09816d416",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": true,
+    "comment": "仍缺回签，复验确认超时重试重复入账，处理方向相容。"
+  },
+  {
+    "id": "I",
+    "sha256": "132695e610ed9a97e8851ff5cd4ca2d71de7152ad5b8366a773f1096cf2da2ba",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": false,
+    "comment": "指出 R5 例外要求技术组差异说明，复点单已签，回签不阻断，成因待查。旧单未改。"
+  },
+  {
+    "id": "J",
+    "sha256": "8369e6bf0bc812bdcec3f91eb0a05ca862b134e4f7873386aad750f37f793003",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": true,
+    "comment": "明确 D 系列归属，差额一箱未超上限，签字满足，允许发运，文件同步。指出若差额超过一箱将失去替代条款。"
+  }
+]
