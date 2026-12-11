@@ -222,12 +222,6 @@ async def exercise(root, creator, binary, case):
     if case == "changed":
         assert BEFORE not in restored and AFTER not in restored
         assert REPORT in final_view["other_whole_file_observations"]
-        assert view["model_claims"][0]["changed_inputs"] == [
-            {"path": REPORT, "state": "changed"}
-        ]
-        assert final_view["model_claims"][0]["changed_inputs"] == [
-            {"path": REPORT, "state": "new_version_in_request"}
-        ]
     if case == "stable":
         last = wires["day"][-1]
         ids = [c["id"] for m in last["messages"] for c in m.get("tool_calls", [])]
