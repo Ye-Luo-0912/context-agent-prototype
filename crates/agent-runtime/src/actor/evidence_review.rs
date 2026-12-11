@@ -4,15 +4,18 @@
 //! message sequence containing the receipt, not the parent conversation.
 
 use super::*;
+use crate::execution::INDEPENDENT_HANDOFF;
 use crate::execution::{
     HistoricalEvidenceReview, MAX_HISTORICAL_FILE_REVIEW_CHARS, MAX_HISTORICAL_REVIEW_CHARS,
     MAX_HISTORICAL_REVIEWS,
 };
+use agent_contracts::CounterexampleSource;
 use agent_contracts::{
     COUNTEREXAMPLE_TOOL, CounterexampleObservation, ExecutionProcessState, FileBodyWindow,
     FileReviewRequest, ModelMessage, REVIEW_FILE_TOOL, ToolExecutionFacts, VerificationSourceScope,
 };
 use std::collections::BTreeMap;
+mod independent;
 
 const REVIEW_OUTPUT_TOKENS: usize = 512;
 
@@ -198,13 +201,13 @@ struct ReviewBasis {
     digest: ContentDigest,
     observation_window: Option<(u64, u64)>,
     file: Option<FileBodyWindow>,
-    counterexample: Option<Arc<CounterexampleObservation>>,
+    sources: Option<Arc<[CounterexampleSource]>>,
     cited_windows: Vec<FileBodyWindow>,
 }
 
 impl ReviewBasis {
     fn is_file_based(&self) -> bool {
-        self.file.is_some() || self.counterexample.is_some()
+        self.file.is_some() || self.sources.is_some()
     }
 }
 
@@ -223,7 +226,9 @@ pub(super) struct ParentEvidenceReview {
 impl ParentEvidenceReview {
     fn from_current_report(basis: &ReviewBasis, report: &ReviewReport) -> Self {
         let header = match report {
-            ReviewReport::Full(_) if basis.counterexample.is_some() =>
+            ReviewReport::Full(_) if basis.recipe_id == INDEPENDENT_HANDOFF =>
+                "INDEPENDENT HANDOFF REVIEW. Advisory interpretation of the supplied snapshots.".into(),
+            ReviewReport::Full(_) if basis.sources.is_some() =>
                 "INDEPENDENT COUNTEREXAMPLE REVIEW. Findings are limited to the supplied, versioned text files.".into(),
             ReviewReport::Full(_) if basis.file.is_some() => {
                 "INDEPENDENT FILE REVIEW. Advisory interpretation of the selected window.".into()
@@ -344,7 +349,7 @@ impl ParentEvidenceReview {
         if let Some(window) = &basis.file {
             data["file_window"] = serde_json::json!(window);
         }
-        if basis.counterexample.is_some() {
+        if basis.sources.is_some() {
             data["source_windows"] = serde_json::json!(basis.cited_windows);
         }
         if let Some(unverified) = unverified {
@@ -739,6 +744,7 @@ impl RuntimeActor {
     pub(super) async fn prepare_evidence_review(
         &mut self,
         packed_parent: &ModelInput,
+        stats: &crate::prompt::ProtocolBodyAssemblyStats,
         parent_context_limit: usize,
         can_project_report_schema: bool,
     ) -> Option<ReviewPacket> {
@@ -798,6 +804,25 @@ impl RuntimeActor {
                     let _ = self
                         .core
                         .emit_warning(format!("File review skipped for {call}: {reason}"))
+                        .await;
+                    None
+                }
+            };
+        }
+        if self.services.independent_handoff
+            && self.services.handoff_reserve
+            && let Some(result) = self
+                .independent_packet(packed_parent, stats, parent_context_limit)
+                .await
+        {
+            return match result {
+                Ok(packet) => Some(packet),
+                Err(reason) => {
+                    self.state.turn.as_mut()?.evidence_review.skipped_call =
+                        Some(INDEPENDENT_HANDOFF.into());
+                    let _ = self
+                        .core
+                        .emit_warning(format!("Independent handoff review skipped: {reason}"))
                         .await;
                     None
                 }
@@ -872,22 +897,18 @@ impl RuntimeActor {
         )
     }
 
-    async fn counterexample_is_current(&self, observation: &CounterexampleObservation) -> bool {
+    async fn snapshots_current(&self, sources: &[CounterexampleSource]) -> bool {
         let Some(oracle) = self.services.resource_version_oracle() else {
             return false;
         };
-        let paths = observation
-            .sources
-            .iter()
-            .map(|source| source.path.clone())
-            .collect();
+        let paths = sources.iter().map(|source| source.path.clone()).collect();
         let checks = crate::execution::check_resource_revisions_until(
             oracle,
             paths,
             tokio::time::Instant::now() + super::revalidation::REVALIDATION_TIMEOUT,
         )
         .await;
-        observation.sources.iter().all(|source| {
+        !sources.is_empty() && sources.iter().all(|source| {
             matches!(checks.get(&source.path), Some(Ok(Some(revision))) if revision == &source.revision.to_string())
         })
     }
@@ -902,7 +923,7 @@ impl RuntimeActor {
     ) -> Result<ReviewPacket, &'static str> {
         let turn = self.state.turn.as_ref().ok_or("turn_unavailable")?;
         if turn.execution.directive_revision != directive_revision
-            || !self.counterexample_is_current(&observation).await
+            || !self.snapshots_current(&observation.sources).await
         {
             return Err("counterexample_sources_unconfirmed");
         }
@@ -917,7 +938,7 @@ impl RuntimeActor {
             scope: VerificationSourceScope::default(),
             observation_window: None,
             file: None,
-            counterexample: Some(observation),
+            sources: Some(Arc::from(observation.sources.as_slice())),
             cited_windows: Vec::new(),
         };
         self.scoped_review_packet(basis, parent, parent_context_limit, |fits| {
@@ -969,7 +990,7 @@ impl RuntimeActor {
             digest,
             observation_window: None,
             file: Some(window),
-            counterexample: None,
+            sources: None,
             cited_windows: Vec::new(),
         };
         let source = serde_json::json!({
@@ -1144,7 +1165,7 @@ impl RuntimeActor {
             digest: expected,
             observation_window: current.observation_window_ms,
             file: None,
-            counterexample: None,
+            sources: None,
             cited_windows: Vec::new(),
         };
         source["reported_counts"] = serde_json::json!(
@@ -1426,9 +1447,13 @@ impl RuntimeActor {
                 .started
                 .as_mut()
                 .expect("matched review");
-            let report = match &basis.counterexample {
-                Some(observation) => {
-                    let (report, citations) = corroborate_counterexample(content, observation);
+            let report = match &basis.sources {
+                Some(sources) => {
+                    let (report, citations) = corroborate_snapshots(
+                        content,
+                        sources,
+                        basis.recipe_id == INDEPENDENT_HANDOFF,
+                    );
                     basis.cited_windows = citations;
                     report
                 }
@@ -1504,15 +1529,17 @@ impl RuntimeActor {
     pub(super) async fn refreshed_evidence_review_report(&self) -> Option<ParentEvidenceReview> {
         let report = self.current_evidence_review_report()?;
         if let Some((basis, _)) = &report.current
-            && let Some(observation) = &basis.counterexample
+            && let Some(sources) = &basis.sources
         {
-            return if self.counterexample_is_current(observation).await {
+            return if self.snapshots_current(sources).await {
                 Some(report)
             } else {
                 Some(ParentEvidenceReview {
-                    header:
+                    header: if basis.recipe_id == INDEPENDENT_HANDOFF {
+                        "Independent handoff review withheld. A source version could not be confirmed."
+                    } else {
                         "Counterexample review withheld. A source version could not be confirmed."
-                            .into(),
+                    }.into(),
                     current: None,
                 })
             };
@@ -1605,9 +1632,10 @@ fn record_historical_review(
     true
 }
 
-fn corroborate_counterexample(
+fn corroborate_snapshots(
     content: &str,
-    observation: &CounterexampleObservation,
+    sources: &[CounterexampleSource],
+    independent: bool,
 ) -> (ReviewText, Vec<FileBodyWindow>) {
     #[derive(serde::Deserialize)]
     struct Citation {
@@ -1630,10 +1658,7 @@ fn corroborate_counterexample(
             if quote.len() < 8 || quote.len() > 320 {
                 continue;
             }
-            if let Some(source) = observation
-                .sources
-                .iter()
-                .find(|source| source.path == citation.path)
+            if let Some(source) = sources.iter().find(|source| source.path == citation.path)
                 && let Some(offset) = source.text.find(quote)
             {
                 let line = 1 + source.text[..offset]
@@ -1655,6 +1680,13 @@ fn corroborate_counterexample(
                 }));
             }
         }
+    }
+    if independent {
+        return independent::corroborated(
+            sources,
+            excerpts,
+            report.map(|r| (r.result, r.finding, r.citations.len(), r.limits)),
+        );
     }
     let finding = report
         .as_ref()
@@ -2157,9 +2189,35 @@ mod tests {
             digest,
             observation_window: None,
             file: None,
-            counterexample: None,
+            sources: None,
             cited_windows: Vec::new(),
         }
+    }
+
+    #[test]
+    fn independent_finding_needs_every_quote_and_keeps_uncited_dependencies() {
+        let sources = ["first", "second"].map(|name| CounterexampleSource {
+            path: format!("{name}.txt"),
+            revision: ContentDigest::sha256_bytes(name.as_bytes()),
+            text: name.into(),
+        });
+        let mut sources = sources;
+        sources[0].text = "enough text to quote".into();
+        sources[0].revision = ContentDigest::sha256_bytes(sources[0].text.as_bytes());
+        let mut report = serde_json::json!({
+            "result":"finding", "finding":"Independent idea", "limits":["Narrow scope."],
+            "citations":[{"path":"first.txt","quote":sources[0].text}]
+        });
+        let (text, windows) = corroborate_snapshots(&report.to_string(), &sources, true);
+        assert!(text.text.contains("Independent idea") && text.text.contains("Narrow scope."));
+        assert_eq!(windows.len(), 2);
+        assert!(windows.iter().all(|w| !w.complete && !w.covers_file));
+        report["citations"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({"path":"second.txt","quote":"never occurred"}));
+        let (text, windows) = corroborate_snapshots(&report.to_string(), &sources, true);
+        assert!(windows.is_empty() && !text.text.contains("Independent idea"));
     }
 
     #[test]

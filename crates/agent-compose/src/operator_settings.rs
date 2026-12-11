@@ -172,6 +172,7 @@ fn provider_key(name: &str) -> bool {
                 | "FOCUS_AGENT_REPLY_SEARCH_REFRESH"
                 | "FOCUS_AGENT_COMPACT_BACKGROUND_READS"
                 | "FOCUS_AGENT_HANDOFF_RESERVE"
+                | "FOCUS_AGENT_INDEPENDENT_HANDOFF"
                 | "AGENT_DEMO"
         )
 }

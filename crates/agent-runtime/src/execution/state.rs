@@ -232,7 +232,9 @@ impl HistoricalEvidenceReview {
                 .is_ok_and(|locator| locator.owner() == "process");
         };
         let valid_kind = match self.recipe_id.as_str() {
-            agent_contracts::COUNTEREXAMPLE_TOOL => self.receipt.is_empty(),
+            agent_contracts::COUNTEREXAMPLE_TOOL | super::INDEPENDENT_HANDOFF => {
+                self.receipt.is_empty()
+            }
             "fs.read" => {
                 windows.len() <= 1
                     && ArtifactLocator::parse_sealed(&self.receipt).is_ok_and(|locator| {

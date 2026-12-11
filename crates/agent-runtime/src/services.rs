@@ -120,6 +120,7 @@ pub struct RuntimeServices {
     prompt_layout: PromptLayout,
     pub(crate) compact_background_reads: bool,
     pub(crate) handoff_reserve: bool,
+    pub(crate) independent_handoff: bool,
     pub(crate) file_review: bool,
     pub(crate) counterexample_review: bool,
     pub(crate) project_recall: bool,
@@ -328,6 +329,7 @@ impl RuntimeServices {
             system_policy_pin: None,
             compact_background_reads: false,
             handoff_reserve: false,
+            independent_handoff: false,
             file_review: false,
             counterexample_review: false,
             project_recall: false,
@@ -748,6 +750,13 @@ impl RuntimeServices {
     /// next turn of a multi-turn investigation.
     pub fn with_handoff_reserve(mut self, enabled: bool) -> Self {
         self.handoff_reserve = enabled;
+        self
+    }
+
+    /// Offer a single read-only second opinion on changed handoff evidence.
+    /// Only effective with the handoff policy and its write receipts enabled.
+    pub fn with_independent_handoff(mut self, enabled: bool) -> Self {
+        self.independent_handoff = enabled;
         self
     }
 

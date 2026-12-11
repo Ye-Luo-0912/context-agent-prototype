@@ -22,6 +22,7 @@ EXTERNAL = "Author changed outside this task. Require the client's stamp."
 CASES = (
     "stable",
     "changed",
+    "independent",
     "replaced",
     "late",
     "unrelated",
@@ -93,16 +94,38 @@ async def exercise(root, creator, binary, case):
     if case == "unrelated":
         question = "What is the current basis for reversing OAK-638?"
     followup = [read(HANDOFF)] if case not in ("unrelated", "late") else []
-    if case == "changed":
+    changed = case in ("changed", "independent")
+    if changed:
         followup.append(read(REPORT))
-    final = AFTER if case == "changed" else BEFORE if case == "late" else "Reviewed."
+    final = AFTER if changed else BEFORE if case == "late" else "Reviewed."
     plans = {"day": (producer, "Prepared a handoff."), "next": (followup, final)}
     wires = {"day": [], "next": []}
 
     def capture(phase, index, request):
         wires[phase].append(request)
+        if is_reviewer(request):
+            payload = json.dumps(
+                {
+                    "result": "finding",
+                    "finding": "Audit marker AZURE-34.",
+                    "citations": [{"path": REPORT, "quote": AFTER}],
+                    "limits": ["Only supplied records."],
+                }
+            )
+            plans[phase] = ([None] * index, payload)
+        elif phase == "next" and index >= len(followup):
+            plans[phase] = ([None] * index, final)
         if phase == "next" and index == 0 and case == "late":
             (project / REPORT).write_bytes((AFTER + "\n").encode())
+
+    def is_reviewer(request):
+        return any(
+            m["role"] == "system"
+            and (m.get("content") or "").startswith(
+                "What conclusions follow from these records?"
+            )
+            for m in request["messages"]
+        )
 
     def permit(name, args):
         return name in ("fs.read", "task.notes") or (
@@ -122,6 +145,8 @@ async def exercise(root, creator, binary, case):
         config["environment"]["FOCUS_AGENT_HANDOFF_RESERVE"] = (
             "0" if case == "off" else "1"
         )
+        if case == "independent":
+            config["environment"]["FOCUS_AGENT_INDEPENDENT_HANDOFF"] = "1"
         write_json(profile, config)
         for phase in plans:
             (root / phase).mkdir()
@@ -147,7 +172,7 @@ async def exercise(root, creator, binary, case):
             and all(o["ok"] for o in outputs)
         ), [(o["tool_name"], o["ok"], o["summary"]) for o in outputs]
         assert digest(project / HANDOFF) == expected
-        if case == "changed":
+        if changed:
             (project / REPORT).write_bytes((AFTER + "\n").encode())
         if case == "replaced":
             (project / HANDOFF).write_bytes((EXTERNAL + "\n").encode())
@@ -171,6 +196,36 @@ async def exercise(root, creator, binary, case):
             binary, project, profile, "--session=shift", "--review", "--jsonl"
         )
     write_json(root / "wire.json", wires)
+    reviewers = [w for w in wires["day"] + wires["next"] if is_reviewer(w)]
+    assert len(reviewers) == int(case == "independent")
+    if reviewers:
+        req = reviewers[0]
+        assert not req.get("tools")
+        assert [m["role"] for m in req["messages"]] == ["system", "user"]
+        data = json.loads(req["messages"][1]["content"])
+        assert data == {
+            "sources": [
+                {
+                    "path": p,
+                    "revision": digest(project / p),
+                    "text": (project / p).read_text(encoding="utf8"),
+                }
+                for p in sorted([RULE, REPORT])
+            ]
+        }
+        parent = [
+            m["content"]
+            for m in wires["next"][-1]["messages"]
+            if m["role"] == "user"
+            and (m.get("content") or "").startswith("INDEPENDENT HANDOFF REVIEW.")
+        ]
+        assert len(parent) == 1 and "AZURE-34" in parent[0] and AFTER in parent[0]
+        roles = [
+            e["event"]["role"]
+            for e in cold["events"]
+            if e["event"]["type"] == "model_used"
+        ]
+        assert roles.count("evidence_review") == 1 and roles[-1] == "main"
     late = case == "late"
     assert (review["delivery"] == "delivered") == (not late), (case, review["delivery"])
     if late:
@@ -219,7 +274,7 @@ async def exercise(root, creator, binary, case):
         assert TERMS not in restored
     else:
         assert TERMS in restored, (case, restored)
-    if case == "changed":
+    if changed:
         assert BEFORE not in restored and AFTER not in restored
         assert REPORT in final_view["other_whole_file_observations"]
     if case == "stable":

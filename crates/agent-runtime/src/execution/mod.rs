@@ -65,6 +65,8 @@ pub use repair::RepairFocus;
 mod repair_tests;
 mod snapshot;
 mod state;
+
+pub(crate) const INDEPENDENT_HANDOFF: &str = "review.handoff";
 pub(crate) use state::MAX_INTERPRETATION_WINDOWS;
 #[doc(hidden)]
 pub use state::{HistoricalEvidenceReview, InterpretationBasis};

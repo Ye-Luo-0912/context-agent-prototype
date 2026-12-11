@@ -2691,6 +2691,7 @@ impl RuntimeActor {
         if materialized.required_misses.is_empty()
             && let Some(review) = Box::pin(self.prepare_evidence_review(
                 &final_inputs.actual.input,
+                &final_inputs.actual.body_cache_stats,
                 extra_note_limit,
                 reserve_current_receipt
                     && self.report_only_directive().is_some()
