@@ -407,7 +407,7 @@ async def delivery_receipts(root, binary, false_claim, *, correct=False):
     producer = [("fs_write", {"path": p, "content": old + p}) for p in names] + [
         read(p) for p in names
     ]
-    consumer = [read(p) for p in names]
+    consumer = [read(names[0])] if correct else [read(p) for p in names]
     if not false_claim:
         consumer.append(("fs_write", {"path": names[0], "content": updated + names[0]}))
     if correct:

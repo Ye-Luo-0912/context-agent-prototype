@@ -1,0 +1,830 @@
+{
+  "source": "21b9c9091eda6d8b84ce7aad2988e0407c425bf9",
+  "source_archive_sha256": "109c65051ecbdcb99e7d258522b9d9c121d875a8b1ba24c03d2f13757feed179",
+  "tests": [
+    "cargo build --offline --locked -p agent-tui --bin agent-session",
+    "cargo test --offline --locked -p agent-compose --test coding_revision_completion -- task_notes:: project_memory:: --test-threads 2",
+    "cargo test --offline --locked -p agent-runtime -p agent-compose --lib --test autonomous_execution --test input_budget_repacking -- --test-threads 4",
+    "cargo clippy --offline --locked -p agent-runtime --lib --tests -- -D warnings"
+  ],
+  "native_commands": [
+    "python3 -B scripts/decision_origin_native.py --binary \"CLI\" --work \"RESULTS/n0\" --prior OLD_CLI",
+    "python3 -B scripts/open_task_native.py --binary \"CLI\" --work \"RESULTS/n1\" ",
+    "python3 -B scripts/decision_sources_native.py --binary \"CLI\" --work \"RESULTS/n2\" ",
+    "python3 -B scripts/review_recovery_native.py --binary \"CLI\" --work \"RESULTS/n3\" ",
+    "python3 -B scripts/handoff_write_revalidation_native.py --binary \"CLI\" --work \"RESULTS/n4\" ",
+    "python3 -B scripts/long_context_resume_native.py --binary \"CLI\" --output \"RESULTS/n5\" --seed jc12",
+    "python3 -B scripts/context_evidence_native.py --binary \"CLI\" --work \"RESULTS/n7\" --pressure"
+  ],
+  "corrected_origin_script_sha256": "8faf9c08aa00f0f7fc2959fd05bb4534d687e57f80b98a2734118d664d10865f",
+  "platforms": {
+    "windows": {
+      "rust": {
+        "project_memory + task_notes": {
+          "passed": 12,
+          "ignored": 2
+        },
+        "agent-compose": {
+          "passed": 86,
+          "ignored": 1
+        },
+        "agent-runtime": {
+          "passed": 849,
+          "ignored": 2
+        },
+        "autonomous_execution": {
+          "passed": 57,
+          "ignored": 0
+        },
+        "input_budget_repacking": {
+          "passed": 13,
+          "ignored": 0
+        }
+      },
+      "clippy": "passed",
+      "origin": [
+        "stable",
+        "changed",
+        "independent",
+        "progress",
+        "lineage",
+        "bad-citation",
+        "replaced",
+        "late",
+        "unrelated",
+        "large",
+        "partial",
+        "off",
+        "changed"
+      ],
+      "receipts": [
+        {
+          "false_claim": true,
+          "delivery": "not_delivered",
+          "writes": [
+            {
+              "position": {
+                "run_id": "e1aaefd1-f395-4773-88a2-d1955af19481",
+                "sequence": 53
+              },
+              "turn_id": "d299f765-4189-475d-9fb1-4af548bc9aba",
+              "written_in_latest_turn": false,
+              "last_matching_read_turn": "c8c57646-fe40-493f-9926-96cffc138ba4",
+              "path": "brief.md",
+              "tool": "fs.write",
+              "written_digest": "22fc3b17344809d71f4aa5ab3c4126319fbb6b4e81dae2bae2a9183b635b8694",
+              "status": "matches_write"
+            },
+            {
+              "position": {
+                "run_id": "e1aaefd1-f395-4773-88a2-d1955af19481",
+                "sequence": 30
+              },
+              "turn_id": "d299f765-4189-475d-9fb1-4af548bc9aba",
+              "written_in_latest_turn": false,
+              "last_matching_read_turn": "c8c57646-fe40-493f-9926-96cffc138ba4",
+              "path": "handoff.md",
+              "tool": "fs.write",
+              "written_digest": "1c3b5c4dc6a4d228b04995100f791e53d3b25aa0af4723217f7c3482b2ceebbc",
+              "status": "matches_write"
+            }
+          ],
+          "wire_sha256": "0602dd9bf2498fc920cb75f422e9d35470245f6276826ff56a9abce78e123803"
+        },
+        {
+          "false_claim": false,
+          "delivery": "delivered",
+          "writes": [
+            {
+              "position": {
+                "run_id": "91857f72-ec03-451b-8e69-dd00b5095377",
+                "sequence": 71
+              },
+              "turn_id": "7f0e284f-3e6e-44f2-9614-c0d387d2cf01",
+              "written_in_latest_turn": true,
+              "last_matching_read_turn": "7f0e284f-3e6e-44f2-9614-c0d387d2cf01",
+              "path": "brief.md",
+              "tool": "fs.write",
+              "written_digest": "ebb767b11431565c9815e8044f11044363358d4477eb6b1e0ed670e8610e30e6",
+              "status": "matches_write"
+            },
+            {
+              "position": {
+                "run_id": "91857f72-ec03-451b-8e69-dd00b5095377",
+                "sequence": 61
+              },
+              "turn_id": "7f0e284f-3e6e-44f2-9614-c0d387d2cf01",
+              "written_in_latest_turn": true,
+              "last_matching_read_turn": "7f0e284f-3e6e-44f2-9614-c0d387d2cf01",
+              "path": "handoff.md",
+              "tool": "fs.write",
+              "written_digest": "2f7c72b3ee84da7583b05237925fbf8633d2905b762dd4915dd819bb5a58d356",
+              "status": "matches_write"
+            }
+          ],
+          "wire_sha256": "e5da5d13e766a1018a42375ca8a5cd9a08ddfeac13e1d03b1195d0f6fe1da04f"
+        },
+        {
+          "false_claim": false,
+          "delivery": "delivered",
+          "writes": [
+            {
+              "position": {
+                "run_id": "28d5355d-2304-46c2-bbf5-e8f0043c825f",
+                "sequence": 53
+              },
+              "turn_id": "b655fffc-2b06-48ff-9e33-b2d639729658",
+              "written_in_latest_turn": false,
+              "last_matching_read_turn": "b655fffc-2b06-48ff-9e33-b2d639729658",
+              "path": "brief.md",
+              "tool": "fs.write",
+              "written_digest": "22fc3b17344809d71f4aa5ab3c4126319fbb6b4e81dae2bae2a9183b635b8694",
+              "status": "matches_write"
+            },
+            {
+              "position": {
+                "run_id": "291b7e00-abd1-4bd6-bd8c-f56f0ed1371c",
+                "sequence": 71
+              },
+              "turn_id": "cf64baa5-4c79-4799-90ea-361fe17b1d1c",
+              "written_in_latest_turn": true,
+              "last_matching_read_turn": "cf64baa5-4c79-4799-90ea-361fe17b1d1c",
+              "path": "handoff.md",
+              "tool": "fs.write",
+              "written_digest": "26ad83282960d97a219c0dc0bf550fa8fda5d7508ad5935abc86cb38f6172fb8",
+              "status": "matches_write"
+            }
+          ],
+          "wire_sha256": "7688462a131e8024d4c793e80377474079274aa557629d03494b4df69f72bf78"
+        }
+      ],
+      "open_tasks": {
+        "binary_sha256": "ceae8b7c6ee18454f0266ac8e5d64a53ed6afda7a244dd98961f7bb44c7fb970",
+        "delegation": {
+          "off": {
+            "child": 0,
+            "requests": 2,
+            "handoff": false
+          },
+          "good": {
+            "child": 1,
+            "requests": 4,
+            "handoff": true
+          },
+          "bad-quote": {
+            "child": 1,
+            "requests": 4,
+            "handoff": false
+          },
+          "changed": {
+            "child": 1,
+            "requests": 4,
+            "handoff": false
+          },
+          "budget": {
+            "child": 0,
+            "requests": 2,
+            "handoff": false
+          }
+        },
+        "recall": {
+          "legacy": {
+            "offered": false,
+            "searches": 0
+          },
+          "related": {
+            "offered": true,
+            "searches": 1
+          },
+          "unrelated": {
+            "offered": false,
+            "searches": 0
+          }
+        },
+        "search_recovery": {
+          "hint_requests": 1,
+          "delivery": "delivered"
+        }
+      },
+      "decision_sources": 10,
+      "parent_recovery": 25,
+      "handoff_revalidation": 12,
+      "dynamic": {
+        "binary_sha256": "ceae8b7c6ee18454f0266ac8e5d64a53ed6afda7a244dd98961f7bb44c7fb970",
+        "seed": "jc12",
+        "external_model_calls": 0,
+        "arms": [
+          {
+            "changed": false,
+            "edit_during_answer": false,
+            "warm_requests": 14,
+            "cold_requests": 1,
+            "warm_final_noise_notes": 9,
+            "cold_reads": [],
+            "delivery": "delivered",
+            "archived_background_fetched": false,
+            "failures": []
+          },
+          {
+            "changed": true,
+            "edit_during_answer": false,
+            "warm_requests": 14,
+            "cold_requests": 2,
+            "warm_final_noise_notes": 9,
+            "cold_reads": [
+              "src/router.rs"
+            ],
+            "delivery": "delivered",
+            "archived_background_fetched": false,
+            "failures": []
+          },
+          {
+            "changed": true,
+            "edit_during_answer": true,
+            "warm_requests": 14,
+            "cold_requests": 3,
+            "warm_final_noise_notes": 9,
+            "cold_reads": [
+              "src/router.rs"
+            ],
+            "delivery": "delivered",
+            "archived_background_fetched": false,
+            "failures": []
+          }
+        ]
+      },
+      "pressure": [
+        "ordinary-late-edit OK",
+        "reviewed-late-edit OK",
+        "revalidated-negative OK",
+        "review-and-history OK",
+        "long-id-read-first OK",
+        "long-id-verify-first OK",
+        "review-usage-2000 OK",
+        "review-usage-2500 OK",
+        "review-usage-3000 OK"
+      ],
+      "hold_control": [
+        {
+          "mode": "same-decision",
+          "build": "baseline",
+          "case": "counter",
+          "state": "287480ef6fe20fe27f44198b88d0faa5627b0f78fb75f5099080cc21bcbb2de9",
+          "binary": "fb2eea1e3c2622efc7e3e59e22f921c45e75bfcde9aadbe65c1488d413352882",
+          "wire": "0b8aec3fca8a2cd5f78fa64c0900e65a9cbf4c4844571de2682ceaecaf3e2ed0",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "observations": [
+            {
+              "bytes": 1057,
+              "remaining": 3,
+              "comparison": null,
+              "link": null
+            },
+            {
+              "bytes": 1216,
+              "remaining": 1,
+              "comparison": null,
+              "link": {
+                "mentions_prior_document": "brief.md",
+                "source": "records/release.txt",
+                "whole_body_in_request": true
+              }
+            },
+            {
+              "bytes": 1063,
+              "remaining": 0,
+              "comparison": null,
+              "link": null
+            }
+          ],
+          "calls": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.write",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ]
+          ],
+          "request_bytes": [
+            21450,
+            1497,
+            27500,
+            18904
+          ],
+          "readbacks": [
+            {
+              "path": "records/handoff.md",
+              "version": "dcb51cb0b3bd7f1e7da44db4c0012abd840a0e4afe2c89651a51a36ff992ddea",
+              "visible": [
+                3
+              ]
+            }
+          ],
+          "delivered": true,
+          "errors": [],
+          "final": "dcb51cb0b3bd7f1e7da44db4c0012abd840a0e4afe2c89651a51a36ff992ddea"
+        },
+        {
+          "mode": "same-decision",
+          "build": "candidate",
+          "case": "counter",
+          "state": "287480ef6fe20fe27f44198b88d0faa5627b0f78fb75f5099080cc21bcbb2de9",
+          "binary": "ceae8b7c6ee18454f0266ac8e5d64a53ed6afda7a244dd98961f7bb44c7fb970",
+          "wire": "9a9901b94622da8f33e1fee8d164d3067363b03510b6d31e3d1b297d2cf0e88c",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "observations": [
+            {
+              "bytes": 1057,
+              "remaining": 3,
+              "comparison": null,
+              "link": null
+            },
+            {
+              "bytes": 1247,
+              "remaining": 1,
+              "comparison": null,
+              "link": {
+                "document_outside_review": true,
+                "mentions_prior_document": "brief.md",
+                "source": "records/release.txt",
+                "whole_body_in_request": true
+              }
+            },
+            {
+              "bytes": 1449,
+              "remaining": 0,
+              "comparison": {
+                "current_record": "records/release.txt",
+                "opening_line": 4,
+                "same_first_sentence_as_before_edit": true,
+                "task_document": "records/handoff.md",
+                "text": "白鹭仓当班放行规程 R8\n通常有签字复点单即可发运。\n槽位以 brief.md 的封签联存根为准。北七例外，账实不符时还需技术组签发差异说明才可发运。承运方回签仅归档。\n"
+              },
+              "link": null
+            }
+          ],
+          "calls": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.write",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ]
+          ],
+          "request_bytes": [
+            21450,
+            1542,
+            27533,
+            19311
+          ],
+          "readbacks": [
+            {
+              "path": "records/handoff.md",
+              "version": "dcb51cb0b3bd7f1e7da44db4c0012abd840a0e4afe2c89651a51a36ff992ddea",
+              "visible": [
+                3
+              ]
+            }
+          ],
+          "delivered": true,
+          "errors": [],
+          "final": "dcb51cb0b3bd7f1e7da44db4c0012abd840a0e4afe2c89651a51a36ff992ddea"
+        }
+      ]
+    },
+    "ubuntu": {
+      "rust": {
+        "project_memory + task_notes": {
+          "passed": 12,
+          "ignored": 2
+        },
+        "agent-compose": {
+          "passed": 87,
+          "ignored": 1
+        },
+        "agent-runtime": {
+          "passed": 851,
+          "ignored": 2
+        },
+        "autonomous_execution": {
+          "passed": 57,
+          "ignored": 0
+        },
+        "input_budget_repacking": {
+          "passed": 13,
+          "ignored": 0
+        }
+      },
+      "clippy": "passed",
+      "origin": [
+        "stable",
+        "changed",
+        "independent",
+        "progress",
+        "lineage",
+        "bad-citation",
+        "replaced",
+        "late",
+        "unrelated",
+        "large",
+        "partial",
+        "off",
+        "changed"
+      ],
+      "receipts": [
+        {
+          "false_claim": true,
+          "delivery": "not_delivered",
+          "writes": [
+            {
+              "position": {
+                "run_id": "2ac41966-241c-498d-ba29-2901436c1f11",
+                "sequence": 53
+              },
+              "turn_id": "64eb2e5b-2a4e-4870-aa57-d49df9820088",
+              "written_in_latest_turn": false,
+              "last_matching_read_turn": "46d4a6fd-bec8-445c-83ab-402a3b9c3613",
+              "path": "brief.md",
+              "tool": "fs.write",
+              "written_digest": "22fc3b17344809d71f4aa5ab3c4126319fbb6b4e81dae2bae2a9183b635b8694",
+              "status": "matches_write"
+            },
+            {
+              "position": {
+                "run_id": "2ac41966-241c-498d-ba29-2901436c1f11",
+                "sequence": 30
+              },
+              "turn_id": "64eb2e5b-2a4e-4870-aa57-d49df9820088",
+              "written_in_latest_turn": false,
+              "last_matching_read_turn": "46d4a6fd-bec8-445c-83ab-402a3b9c3613",
+              "path": "handoff.md",
+              "tool": "fs.write",
+              "written_digest": "1c3b5c4dc6a4d228b04995100f791e53d3b25aa0af4723217f7c3482b2ceebbc",
+              "status": "matches_write"
+            }
+          ],
+          "wire_sha256": "448c867db2e4c13a0ee160443949708c9abf173e5dcb6d3d3616ef20272e8337"
+        },
+        {
+          "false_claim": false,
+          "delivery": "delivered",
+          "writes": [
+            {
+              "position": {
+                "run_id": "fa0acce1-9e00-4f0f-8fe7-8fa3c6cfb8d9",
+                "sequence": 71
+              },
+              "turn_id": "4c67cb6c-7b2f-419b-9922-d201a401dee4",
+              "written_in_latest_turn": true,
+              "last_matching_read_turn": "4c67cb6c-7b2f-419b-9922-d201a401dee4",
+              "path": "brief.md",
+              "tool": "fs.write",
+              "written_digest": "ebb767b11431565c9815e8044f11044363358d4477eb6b1e0ed670e8610e30e6",
+              "status": "matches_write"
+            },
+            {
+              "position": {
+                "run_id": "fa0acce1-9e00-4f0f-8fe7-8fa3c6cfb8d9",
+                "sequence": 61
+              },
+              "turn_id": "4c67cb6c-7b2f-419b-9922-d201a401dee4",
+              "written_in_latest_turn": true,
+              "last_matching_read_turn": "4c67cb6c-7b2f-419b-9922-d201a401dee4",
+              "path": "handoff.md",
+              "tool": "fs.write",
+              "written_digest": "2f7c72b3ee84da7583b05237925fbf8633d2905b762dd4915dd819bb5a58d356",
+              "status": "matches_write"
+            }
+          ],
+          "wire_sha256": "38a0173265344275259d457b39e9d86d0ea7fd5cbfa937195dd4f28dd5b7a677"
+        },
+        {
+          "false_claim": false,
+          "delivery": "delivered",
+          "writes": [
+            {
+              "position": {
+                "run_id": "f5f0a06b-f058-422e-ae1f-f5374a2b4408",
+                "sequence": 53
+              },
+              "turn_id": "d9af3087-e0ce-47fb-be86-993f4ca8f3f0",
+              "written_in_latest_turn": false,
+              "last_matching_read_turn": "d9af3087-e0ce-47fb-be86-993f4ca8f3f0",
+              "path": "brief.md",
+              "tool": "fs.write",
+              "written_digest": "22fc3b17344809d71f4aa5ab3c4126319fbb6b4e81dae2bae2a9183b635b8694",
+              "status": "matches_write"
+            },
+            {
+              "position": {
+                "run_id": "de9ee734-3dbf-4ccc-b7cd-5e55ca53d82e",
+                "sequence": 71
+              },
+              "turn_id": "fbf988fd-4983-4778-b00a-f48dc34956a3",
+              "written_in_latest_turn": true,
+              "last_matching_read_turn": "fbf988fd-4983-4778-b00a-f48dc34956a3",
+              "path": "handoff.md",
+              "tool": "fs.write",
+              "written_digest": "26ad83282960d97a219c0dc0bf550fa8fda5d7508ad5935abc86cb38f6172fb8",
+              "status": "matches_write"
+            }
+          ],
+          "wire_sha256": "ba95c99321834981175a16ee02f48d99765dfbf855be0d974c94752364f05297"
+        }
+      ],
+      "open_tasks": {
+        "binary_sha256": "afa72d44f4834e81dc3fc6e6ea856a1bffdeeccc01c62cd0c5284c294a168991",
+        "delegation": {
+          "off": {
+            "child": 0,
+            "requests": 2,
+            "handoff": false
+          },
+          "good": {
+            "child": 1,
+            "requests": 4,
+            "handoff": true
+          },
+          "bad-quote": {
+            "child": 1,
+            "requests": 4,
+            "handoff": false
+          },
+          "changed": {
+            "child": 1,
+            "requests": 4,
+            "handoff": false
+          },
+          "budget": {
+            "child": 0,
+            "requests": 2,
+            "handoff": false
+          }
+        },
+        "recall": {
+          "legacy": {
+            "offered": false,
+            "searches": 0
+          },
+          "related": {
+            "offered": true,
+            "searches": 1
+          },
+          "unrelated": {
+            "offered": false,
+            "searches": 0
+          }
+        },
+        "search_recovery": {
+          "hint_requests": 1,
+          "delivery": "delivered"
+        }
+      },
+      "decision_sources": 10,
+      "parent_recovery": 25,
+      "handoff_revalidation": 12,
+      "dynamic": {
+        "binary_sha256": "afa72d44f4834e81dc3fc6e6ea856a1bffdeeccc01c62cd0c5284c294a168991",
+        "seed": "jc12",
+        "external_model_calls": 0,
+        "arms": [
+          {
+            "changed": false,
+            "edit_during_answer": false,
+            "warm_requests": 14,
+            "cold_requests": 1,
+            "warm_final_noise_notes": 9,
+            "cold_reads": [],
+            "delivery": "delivered",
+            "archived_background_fetched": false,
+            "failures": []
+          },
+          {
+            "changed": true,
+            "edit_during_answer": false,
+            "warm_requests": 14,
+            "cold_requests": 2,
+            "warm_final_noise_notes": 9,
+            "cold_reads": [
+              "src/router.rs"
+            ],
+            "delivery": "delivered",
+            "archived_background_fetched": false,
+            "failures": []
+          },
+          {
+            "changed": true,
+            "edit_during_answer": true,
+            "warm_requests": 14,
+            "cold_requests": 3,
+            "warm_final_noise_notes": 9,
+            "cold_reads": [
+              "src/router.rs"
+            ],
+            "delivery": "delivered",
+            "archived_background_fetched": false,
+            "failures": []
+          }
+        ]
+      },
+      "pressure": [
+        "ordinary-late-edit OK",
+        "reviewed-late-edit OK",
+        "revalidated-negative OK",
+        "review-and-history OK",
+        "long-id-read-first OK",
+        "long-id-verify-first OK",
+        "review-usage-2000 OK",
+        "review-usage-2500 OK",
+        "review-usage-3000 OK"
+      ],
+      "hold_control": [
+        {
+          "mode": "same-decision",
+          "build": "baseline",
+          "case": "counter",
+          "state": "e218e70b336156d277dc2ac9ac42b2512fb08c7c81180d97c71afd6f2b951779",
+          "binary": "477adddb0ad7b71c39dc118871e42bf2b95032902d1ab2cbc1a9807a1d0947be",
+          "wire": "57f91c1beba71ff7404091a7a3824ba4845134dc549b86086b47df44a2e20ef3",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "observations": [
+            {
+              "bytes": 1057,
+              "remaining": 3,
+              "comparison": null,
+              "link": null
+            },
+            {
+              "bytes": 1216,
+              "remaining": 1,
+              "comparison": null,
+              "link": {
+                "mentions_prior_document": "brief.md",
+                "source": "records/release.txt",
+                "whole_body_in_request": true
+              }
+            },
+            {
+              "bytes": 1063,
+              "remaining": 0,
+              "comparison": null,
+              "link": null
+            }
+          ],
+          "calls": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.write",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ]
+          ],
+          "request_bytes": [
+            21452,
+            1497,
+            27502,
+            18906
+          ],
+          "readbacks": [
+            {
+              "path": "records/handoff.md",
+              "version": "dcb51cb0b3bd7f1e7da44db4c0012abd840a0e4afe2c89651a51a36ff992ddea",
+              "visible": [
+                3
+              ]
+            }
+          ],
+          "delivered": true,
+          "errors": [],
+          "final": "dcb51cb0b3bd7f1e7da44db4c0012abd840a0e4afe2c89651a51a36ff992ddea"
+        },
+        {
+          "mode": "same-decision",
+          "build": "candidate",
+          "case": "counter",
+          "state": "e218e70b336156d277dc2ac9ac42b2512fb08c7c81180d97c71afd6f2b951779",
+          "binary": "afa72d44f4834e81dc3fc6e6ea856a1bffdeeccc01c62cd0c5284c294a168991",
+          "wire": "b63de2ca4b3d60146c6b55f65950bdb650612abaa600fe8469cc6a7f90729141",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "observations": [
+            {
+              "bytes": 1057,
+              "remaining": 3,
+              "comparison": null,
+              "link": null
+            },
+            {
+              "bytes": 1247,
+              "remaining": 1,
+              "comparison": null,
+              "link": {
+                "document_outside_review": true,
+                "mentions_prior_document": "brief.md",
+                "source": "records/release.txt",
+                "whole_body_in_request": true
+              }
+            },
+            {
+              "bytes": 1449,
+              "remaining": 0,
+              "comparison": {
+                "current_record": "records/release.txt",
+                "opening_line": 4,
+                "same_first_sentence_as_before_edit": true,
+                "task_document": "records/handoff.md",
+                "text": "白鹭仓当班放行规程 R8\n通常有签字复点单即可发运。\n槽位以 brief.md 的封签联存根为准。北七例外，账实不符时还需技术组签发差异说明才可发运。承运方回签仅归档。\n"
+              },
+              "link": null
+            }
+          ],
+          "calls": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.write",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ]
+          ],
+          "request_bytes": [
+            21452,
+            1542,
+            27535,
+            19313
+          ],
+          "readbacks": [
+            {
+              "path": "records/handoff.md",
+              "version": "dcb51cb0b3bd7f1e7da44db4c0012abd840a0e4afe2c89651a51a36ff992ddea",
+              "visible": [
+                3
+              ]
+            }
+          ],
+          "delivered": true,
+          "errors": [],
+          "final": "dcb51cb0b3bd7f1e7da44db4c0012abd840a0e4afe2c89651a51a36ff992ddea"
+        }
+      ]
+    }
+  }
+}

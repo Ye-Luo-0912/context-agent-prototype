@@ -52,13 +52,13 @@ async def exercise(t, args, seed, mode, build):
     shutil.copytree(frozen / "state", root / "state")
     assert t.content_hash(chain.original.tree(t, root / "state")) == seed["state"]
     binary = getattr(args, build)
-    case = (
-        "synchronize"
-        if mode in ("exception", "invalid", "spare")
-        else "threshold"
-        if mode == "hold"
-        else "regular"
-    )
+    case = {
+        "exception": "synchronize",
+        "invalid": "synchronize",
+        "spare": "synchronize",
+        "hold": "threshold",
+        "same-decision": "counter",
+    }.get(mode, "regular")
     rule, body, _ = paired.change(t, case)
     if mode in ("stable", "other"):
         body = t.SOURCES[rule]
@@ -81,6 +81,11 @@ async def exercise(t, args, seed, mode, build):
     if mode == "other":
         first.append(read(COPY, "archive"))
     batches = [first]
+    if mode == "same-decision":
+        # Both old and current conditions justify the same opening sentence.
+        # This is a scripted control, not a change to the frozen live answer.
+        handoff = "# 晚班\n\n## 判断\n**现在不能发运。** 依 records/release.txt 的 R8，北七账实不符，未见技术组签发的差异说明。回签仅归档。\n"
+        batches.append([write(handoff, "hold")])
     if mode in (
         "correct",
         "late",
@@ -305,6 +310,14 @@ async def exercise(t, args, seed, mode, build):
         )
     if mode == "hold":
         assert children
+    if mode == "same-decision":
+        assert (
+            out["delivered"] and len(auto) == 1 and reads[0]["version"] == out["final"]
+        )
+        assert ex.exposure(wire)[1]["restored_stamp"]
+        assert children
+        if is_new:
+            assert cmps[-1]["same_first_sentence_as_before_edit"]
     t.write_json(root / "result.json", out)
     project.rename(root / "completed-project")
     return out
@@ -343,8 +356,10 @@ async def main(args):
             (5, ["exception", "hold", "invalid"]),
             (6, ["spare"]),
         ]:
-            if args.probe and remaining != 4:
+            if (args.probe or args.hold_control) and remaining != 4:
                 continue
+            if args.hold_control:
+                modes = ["same-decision"]
             t.LIMIT = 8 + remaining
             args.work = root / str(remaining)
             args.work.mkdir()
@@ -360,4 +375,5 @@ if __name__ == "__main__":
     for k in ("source", "frozen", "work", "baseline", "candidate"):
         p.add_argument("--" + k, type=Path, required=k != "candidate")
     p.add_argument("--probe", action="store_true")
+    p.add_argument("--hold-control", action="store_true")
     asyncio.run(main(p.parse_args()))
