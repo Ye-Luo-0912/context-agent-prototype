@@ -114,6 +114,13 @@ struct SuiteRecovery {
 }
 
 impl ReplyEvidence {
+    pub(in crate::actor) fn included_file(&self, window: &FileBodyWindow) -> bool {
+        self.observed
+            .files
+            .get(&window.path)
+            .is_some_and(|rows| rows.contains(window))
+    }
+
     /// A co-scheduled search may precede the readbacks. Only the Runtime's
     /// exact search call can occupy that slot, never another model action.
     pub(in crate::actor) fn readback_steps<'a>(

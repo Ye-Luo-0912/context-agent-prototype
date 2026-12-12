@@ -1014,14 +1014,23 @@ impl RuntimeActor {
             "file_window": basis.file,
             "call_id": basis.call_id,
         });
-        self.scoped_review_packet(basis, packed_parent, parent_context_limit, 1, |fits| {
-            fit_review_input(
-                source,
-                Some(&output.model_content),
-                output.model_content.len() as u64,
-                fits,
-            )
-        })
+        // A separate, already enabled review.file request is also a way
+        // to ask after reading without issuing any more filesystem calls.
+        let parent_calls = if self.handoff_choice_context() { 2 } else { 1 };
+        self.scoped_review_packet(
+            basis,
+            packed_parent,
+            parent_context_limit,
+            parent_calls,
+            |fits| {
+                fit_review_input(
+                    source,
+                    Some(&output.model_content),
+                    output.model_content.len() as u64,
+                    fits,
+                )
+            },
+        )
     }
 
     fn scoped_review_packet(

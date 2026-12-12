@@ -315,24 +315,39 @@ impl RuntimeActor {
             if turn.execution.directive_revision < 2 {
                 return None;
             }
-            match super::pair::choice(turn)? {
+            let choice = super::pair::choice(turn)?;
+            // At this point the prospective child decision has already
+            // been reserved. The schema is not proof of remaining capacity.
+            if self
+                .decision_round_limit()
+                .saturating_sub(self.handoff_decisions_used(turn))
+                < 2
+            {
+                return Some(Err("parent_delivery_reserved"));
+            }
+            match choice {
                 super::pair::Choice::Unavailable => {
                     return Some(Err("review_scope_or_budget_unavailable"));
                 }
                 super::pair::Choice::Pair(id) => {
                     return Some(self.pair_packet(turn, id, parent, stats, limit).await);
                 }
-                super::pair::Choice::Records(id) => Some(id),
+                super::pair::Choice::Records(id) => {
+                    let valid = unique_file_review_source(&turn.turn_frame, id)
+                        .and_then(|(o, f)| admitted_file_window(o, f?))
+                        .is_some_and(|w| w.covers_file && stats.file_body_windows.contains(&w));
+                    if !valid {
+                        return Some(Err("request_read_unconfirmed"));
+                    }
+                    Some(id)
+                }
             }
         } else {
             None
         };
-        let Some((call_id, sources)) = inputs(turn, stats) else {
+        let Some((call_id, sources)) = inputs(turn, stats, requested) else {
             return requested.map(|_| Err("changed_cited_records_unavailable"));
         };
-        if requested.is_some_and(|id| id != call_id) {
-            return Some(Err("requested_record_not_trigger"));
-        }
         let parent_calls = if requested.is_some() {
             // The model chose this check. Keep one edit and the answer,
             // without reserving hypothetical inspections of other files.
@@ -499,12 +514,14 @@ fn delivery_calls(stages: &[(bool, bool)], can_read_back: bool) -> usize {
     1 + usize::from(inspect) + usize::from(edits > 0) + usize::from(verify)
 }
 
-// A trigger must be a new native read of a changed, previously cited input.
+// Automatic reviews still require a changed input in the latest batch.
+// A later explicit request may reuse one unambiguous previously seen set.
 // No new filesystem access, model-authored text, task history or user input
 // is added to the reviewer request. All cited inputs must fit as a set.
 fn inputs(
     turn: &ActiveTurn,
     stats: &ProtocolBodyAssemblyStats,
+    requested: Option<&str>,
 ) -> Option<(String, Vec<CounterexampleSource>)> {
     let state = &turn.execution;
     if stats.projected_note_revisions.is_empty()
@@ -517,6 +534,8 @@ fn inputs(
     }
     let query = TaskNoteQuery::new(&turn.turn_frame.user_message);
     let rows = turn.protocol_bodies.eligible_rows(&[]);
+    let mut prior = None;
+    let mut ambiguous = false;
     'notes: for note in state.task_notes.entries.iter().rev() {
         if note.directive_revision >= state.directive_revision
             || !stats
@@ -529,6 +548,7 @@ fn inputs(
         }
         let mut sources = Vec::new();
         let mut trigger = None;
+        let mut newly_changed = false;
         for evidence in &note.evidence {
             let Some(old) = evidence.observed_body.as_ref().filter(|w| {
                 evidence.ok
@@ -568,7 +588,7 @@ fn inputs(
             }) else {
                 continue 'notes;
             };
-            let read = turn
+            let mut read = turn
                 .turn_frame
                 .steps
                 .iter()
@@ -583,10 +603,33 @@ fn inputs(
                     _ => None,
                 });
             if w.revision != old.revision {
-                let Some(output) = read else {
+                if let Some(output) = read {
+                    newly_changed = true;
+                    if requested.is_none_or(|id| id == output.call_id) {
+                        trigger = Some(output.call_id.clone());
+                    }
+                } else if requested.is_some() && turn.reply_evidence.included_file(w) {
+                    let Some((out, facts)) =
+                        turn.turn_frame.steps.iter().rev().find_map(|s| match s {
+                            TurnFrameStep::ToolResult { output, facts, .. }
+                                if output.tool_name == "fs.read"
+                                    && output.file_path() == Some(w.path.as_str()) =>
+                            {
+                                Some((output, facts.as_deref()))
+                            }
+                            _ => None,
+                        })
+                    else {
+                        continue 'notes;
+                    };
+                    if facts.and_then(|f| admitted_file_window(out, f)).as_ref() != Some(w) {
+                        continue 'notes;
+                    }
+                    trigger.get_or_insert_with(|| out.call_id.clone());
+                    read = Some(out);
+                } else {
                     continue 'notes;
-                };
-                trigger = Some(output.call_id.clone());
+                }
             }
             let text = read
                 .map(|o| o.model_content.as_str())
@@ -611,10 +654,20 @@ fn inputs(
             && let Some(call) = trigger
         {
             sources.sort_by(|a, b| a.path.cmp(&b.path));
-            return Some((call, sources));
+            if newly_changed {
+                if requested.is_none_or(|id| id == call) {
+                    return Some((call, sources));
+                }
+                continue 'notes;
+            }
+            if let Some((_, previous)) = &prior {
+                ambiguous |= *previous != sources;
+            } else {
+                prior = Some((call, sources));
+            }
         }
     }
-    None
+    if ambiguous { None } else { prior }
 }
 
 #[derive(serde::Deserialize)]

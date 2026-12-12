@@ -493,13 +493,7 @@ pub(super) fn project(
                 })
             })
             .count();
-        let used = actor
-            .state
-            .task_id
-            .and_then(|id| actor.state.autonomous_budgets.get(&id))
-            .map_or(turn.model_round, |budget| {
-                turn.model_round.max(budget.decisions_used)
-            });
+        let used = actor.handoff_decisions_used(turn);
         let room = if input.tool_schemas.is_empty() {
             0
         } else {
@@ -511,14 +505,31 @@ pub(super) fn project(
             "current_whole_files_in_request":visible,
             "tool_rounds_including_current":room,
         });
-        if actor.services.handoff_choice
-            && input.tool_schemas.iter().any(|s| {
-                s.input_schema["properties"].get("review_handoff").is_some()
-                    || s.input_schema["properties"].get("review_pair").is_some()
-            })
-        {
-            progress["tool_rounds_after_action_and_review"] =
-                serde_json::json!(room.saturating_sub(2));
+        if actor.handoff_choice_context() && room > 0 {
+            let available = actor.offer_handoff_choice();
+            let has = |tool: &str, field: &str| {
+                available
+                    && input.tool_schemas.iter().any(|s| {
+                        s.name == tool && s.input_schema["properties"].get(field).is_some()
+                    })
+            };
+            let read = has("fs.read", "review_handoff");
+            let pair = has("fs.write", "review_pair") && actor.offer_pair_choice();
+            let standalone = available
+                && actor.services.file_review
+                && input
+                    .tool_schemas
+                    .iter()
+                    .any(|t| t.name == agent_contracts::REVIEW_FILE_TOOL);
+            progress["review_options"] =
+                serde_json::json!({"review_handoff":read,"review_pair":pair});
+            if standalone {
+                progress["review_options"]["review.file"] = serde_json::json!(true);
+            }
+            if read || pair || standalone {
+                progress["tool_rounds_after_action_and_review"] =
+                    serde_json::json!(room.saturating_sub(2));
+            }
         }
         // Keep the leading mention and the actual remaining opportunity
         // even if there are too many paths for a full progress list.
@@ -605,6 +616,16 @@ pub(super) fn project(
         }
         if let Some(mentions) = document_mentions(turn, stats, &documents) {
             append_if_fits(&mut data, "updated_file_mentions", mentions);
+        }
+        if actor.handoff_choice_context()
+            && let Some(paths) = data
+                .as_object_mut()?
+                .remove("other_whole_file_observations")
+            && paths.as_array().is_some_and(|a| !a.is_empty())
+        {
+            // This is exposure, not a tool receipt. A caller still needs a
+            // current-turn call to submit one as evidence.
+            data["current_full_text_in_request"] = paths;
         }
         // Use only spare space after all attribution, coverage and handoff
         // facts. In particular, never evict a newly relevant reference.

@@ -1752,6 +1752,11 @@ impl RuntimeActor {
                 let assembler = PromptAssembler::new(services.system_prompt())
                     .with_layout(services.prompt_layout())
                     .with_stable_optional_order(services.compact_background_reads)
+                    .with_compact_carried_headers(
+                        services.handoff_reserve
+                            && services.independent_handoff
+                            && services.handoff_choice,
+                    )
                     .with_compact_verification_receipts(services.compact_receipts);
                 match services.artifact_workspace() {
                     Some(workspace) => assembler.with_runtime_facts(workspace.runtime_facts()),

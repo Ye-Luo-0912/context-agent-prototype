@@ -90,6 +90,7 @@ pub struct PromptAssembler {
     layout: PromptLayout,
     stable_optional_order: bool,
     compact_verification_receipts: bool,
+    compact_carried_headers: bool,
 }
 
 /// Deterministic evidence produced before a settlement off/on live pair.
@@ -260,6 +261,7 @@ impl PromptAssembler {
             stable_optional_order: false,
             layout: PromptLayout::CurrentStateLast,
             compact_verification_receipts: false,
+            compact_carried_headers: false,
         }
     }
 
@@ -277,6 +279,11 @@ impl PromptAssembler {
 
     pub fn with_compact_verification_receipts(mut self, enabled: bool) -> Self {
         self.compact_verification_receipts = enabled;
+        self
+    }
+
+    pub(crate) fn with_compact_carried_headers(mut self, enabled: bool) -> Self {
+        self.compact_carried_headers = enabled;
         self
     }
 
@@ -805,9 +812,24 @@ impl PromptAssembler {
             let mut restored_block =
                 String::from("RESTORED TURN BODIES (verified windows included in this request)\n");
             for row in &restored {
-                restored_block.push_str(&row.identity);
+                // Suppress only an exact duplicate of fields in the
+                // serialized window. Keep the complete range and digest.
+                let duplicate = self.compact_carried_headers
+                    && row.carried
+                    && row.window.as_ref().is_some_and(|w| {
+                        w.complete
+                            && w.covers_file
+                            && w.revision
+                                .as_ref()
+                                .is_some_and(|r| row.identity == format!("{}@{}", w.path, r))
+                    });
+                if !duplicate {
+                    restored_block.push_str(&row.identity);
+                }
                 if let Some(window) = &row.window {
-                    restored_block.push(' ');
+                    if !duplicate {
+                        restored_block.push(' ');
+                    }
                     restored_block
                         .push_str(&serde_json::to_string(window).expect("read window serializes"));
                 }

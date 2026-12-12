@@ -1495,11 +1495,11 @@ impl RuntimeActor {
                 let (key, description) = match spec.name.as_str() {
                     "fs.read" => (
                         "review_handoff",
-                        "Optional independent check of changed, previously cited records. Costs one decision.",
+                        "Optional second opinion on changed records from this or an earlier read this turn. Costs one decision when available.",
                     ),
                     "fs.write" if self.offer_pair_choice() => (
                         "review_pair",
-                        "Optional independent consistency check of two documents written together. Compares readback excerpts. Costs one decision.",
+                        "Optional check of two documents written together. Compares readback excerpts. Costs one decision when available.",
                     ),
                     _ => continue,
                 };

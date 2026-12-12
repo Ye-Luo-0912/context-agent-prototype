@@ -78,19 +78,39 @@ pub(super) fn choice(turn: &ActiveTurn) -> Option<Choice<'_>> {
 }
 
 impl RuntimeActor {
-    pub(in crate::actor) fn offer_handoff_choice(&self) -> bool {
+    pub(in crate::actor) fn handoff_choice_context(&self) -> bool {
         self.services.handoff_choice
             && self.services.handoff_reserve
             && self.services.independent_handoff
             && self.autonomous_enabled()
+            && self
+                .state
+                .turn
+                .as_ref()
+                .is_some_and(|t| t.execution.directive_revision > 1)
+    }
+
+    pub(in crate::actor) fn offer_handoff_choice(&self) -> bool {
+        self.handoff_choice_context()
             && self.state.turn.as_ref().is_some_and(|t| {
-                t.execution.directive_revision > 1
-                    && !t.autonomous_review_pending
+                !t.autonomous_review_pending
                     && t.evidence_review.started.is_none()
+                    && t.evidence_review.requested_file.is_none()
+                    && t.evidence_review.requested_counterexample.is_none()
                     && t.evidence_review.file_review_notice.is_none()
                     && t.evidence_review.skipped_call.is_none()
-                    && self.decision_round_limit().saturating_sub(t.model_round) >= 3
+                    && self
+                        .decision_round_limit()
+                        .saturating_sub(self.handoff_decisions_used(t))
+                        >= 3
             })
+    }
+
+    pub(in crate::actor) fn handoff_decisions_used(&self, turn: &ActiveTurn) -> usize {
+        self.state
+            .task_id
+            .and_then(|id| self.state.autonomous_budgets.get(&id))
+            .map_or(turn.model_round, |b| turn.model_round.max(b.decisions_used))
     }
 
     pub(in crate::actor) fn offer_pair_choice(&self) -> bool {
