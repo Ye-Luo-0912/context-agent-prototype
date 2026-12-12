@@ -2,6 +2,9 @@
 
 import argparse
 import json
+import shutil
+import tempfile
+from contextlib import contextmanager
 from copy import deepcopy
 from hashlib import sha256
 from pathlib import Path
@@ -275,8 +278,25 @@ def inspect_arm(t, run, m, entry, row):
     }
 
 
+@contextmanager
+def registered(t):
+    # The older ledger checker reads the common digest at the top level.
+    # This registration keeps it per platform. Validate both pins before
+    # adapting the layout in a temporary copy.
+    pins = t.load(HERE / "admission.json")
+    digest = t.digest(Path(ablation.__file__))
+    assert pins["windows"]["runner_sha256"] == pins["ubuntu"]["runner_sha256"] == digest
+    with tempfile.TemporaryDirectory() as tmp:
+        t.write_json(Path(tmp) / "admission.json", pins | {"runner_sha256": digest})
+        yield Path(tmp)
+
+
 def collect(args):
-    with patch.multiple(prior, HERE=HERE, group=ablation, inspect_arm=inspect_arm):
+    t, _ = load(args.frozen)
+    with (
+        registered(t) as tmp,
+        patch.multiple(prior, HERE=tmp, group=ablation, inspect_arm=inspect_arm),
+    ):
         prior.collect(args)
 
 
@@ -286,7 +306,19 @@ def offline(args):
     def get(name):
         return t.load(HERE / (name + ".json"))
 
-    with patch.multiple(audit.verify, HERE=HERE, load=load, packets=audit.packets):
+    with (
+        registered(t) as tmp,
+        patch.multiple(audit.verify, HERE=tmp, load=load, packets=audit.packets),
+    ):
+        for key in (
+            "measurement",
+            "outcomes",
+            "settlement",
+            "traces",
+            "ratings",
+            "assignment",
+        ):
+            shutil.copyfile(HERE / (key + ".json"), tmp / (key + ".json"))
         summary = audit.verify.summary(args.frozen)
     traces, flow, results = get("traces"), get("trajectory"), get("outcomes")
     ledger = get("settlement")

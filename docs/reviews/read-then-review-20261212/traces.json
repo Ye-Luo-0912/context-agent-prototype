@@ -1,0 +1,3124 @@
+{
+  "regular/baseline": {
+    "offers": [
+      {
+        "request": 1,
+        "source_option": true,
+        "document_option": true,
+        "after": 1,
+        "can_write": true,
+        "slot": {
+          "review_handoff": true,
+          "review_pair": true
+        },
+        "room": 3,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "62463b6275f647e44c8b0a70a9c1fd0c381efc36a1c89778d12ee545699903fd",
+        "base_schema": "8aa2a5bf4f8cbf977537425f7485cae4c7bc1ecc109caaf640e78db74f56b7c0",
+        "parameters_bytes": 332,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {}
+      },
+      {
+        "request": 2,
+        "source_option": false,
+        "document_option": false,
+        "after": null,
+        "can_write": true,
+        "slot": {
+          "review_handoff": false,
+          "review_pair": false
+        },
+        "room": 2,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "base_schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "parameters_bytes": 0,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {
+          "records/release.txt": "call_3cfb723be306444e8a7c3b5d"
+        }
+      },
+      {
+        "request": 3,
+        "source_option": false,
+        "document_option": false,
+        "after": null,
+        "can_write": true,
+        "slot": {
+          "review_handoff": false,
+          "review_pair": false
+        },
+        "room": 1,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "base_schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "parameters_bytes": 0,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {
+          "records/release.txt": "call_3cfb723be306444e8a7c3b5d"
+        }
+      },
+      {
+        "request": 4,
+        "source_option": false,
+        "document_option": false,
+        "after": null,
+        "can_write": false,
+        "slot": {},
+        "room": 0,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "base_schema": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "parameters_bytes": 0,
+        "visible_whole": [
+          "records/release.txt",
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {}
+      }
+    ],
+    "requests_for_review": [],
+    "review_kind": null,
+    "reviewed_lines": [],
+    "roles": [
+      "main",
+      "main",
+      "main",
+      "main"
+    ],
+    "reports": [],
+    "retained_reviews": 0,
+    "retained_paths": [],
+    "retained_excerpt": [],
+    "steps": [
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/release.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        }
+      ],
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "brief.md"
+        }
+      ],
+      [
+        {
+          "name": "fs.write",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "runtime",
+          "path": "records/handoff.md"
+        }
+      ],
+      []
+    ],
+    "reserved_before_request": [],
+    "final_revision": "a73ae14396aa4b3349413e12de16c67edbfc39caf6e3fe30de2f3d9644e357f6",
+    "readbacks": [
+      {
+        "revision": "a73ae14396aa4b3349413e12de16c67edbfc39caf6e3fe30de2f3d9644e357f6",
+        "on_wire": [
+          4
+        ],
+        "actor": "runtime"
+      }
+    ],
+    "final_readback_seen": true,
+    "observations": [
+      {
+        "request": 1,
+        "links": [
+          {
+            "current_revision": "f786b07036a5e384a193a4a03c59b1ce9a746876651bc643f0b1356385fcae9d",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 1,
+          "tool_rounds_including_current": 3
+        },
+        "bytes": 1248,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": false
+      },
+      {
+        "request": 2,
+        "links": [
+          {
+            "current_revision": "f786b07036a5e384a193a4a03c59b1ce9a746876651bc643f0b1356385fcae9d",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          "tool_rounds_including_current": 2
+        },
+        "bytes": 1342,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": false
+      },
+      {
+        "request": 3,
+        "links": [
+          {
+            "current_revision": "f786b07036a5e384a193a4a03c59b1ce9a746876651bc643f0b1356385fcae9d",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          "tool_rounds_including_current": 1
+        },
+        "bytes": 1342,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": true
+      },
+      {
+        "request": 4,
+        "links": [
+          {
+            "current_revision": "f786b07036a5e384a193a4a03c59b1ce9a746876651bc643f0b1356385fcae9d",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": true
+            }
+          ],
+          "tool_rounds_including_current": 0
+        },
+        "bytes": 1500,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": true
+      }
+    ],
+    "failures": [],
+    "receipts": {
+      "records/handoff.md": {
+        "final": "a73ae14396aa4b3349413e12de16c67edbfc39caf6e3fe30de2f3d9644e357f6",
+        "receipt": {
+          "position": {
+            "run_id": "a169834e-20af-4a14-9bfe-eb5ff30f448f",
+            "sequence": 65
+          },
+          "turn_id": "343c382b-4877-4ba1-9735-b84dbcc2e088",
+          "written_in_latest_turn": true,
+          "last_matching_read_turn": "343c382b-4877-4ba1-9735-b84dbcc2e088",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "a73ae14396aa4b3349413e12de16c67edbfc39caf6e3fe30de2f3d9644e357f6",
+          "status": "matches_write"
+        },
+        "writes": [
+          "a73ae14396aa4b3349413e12de16c67edbfc39caf6e3fe30de2f3d9644e357f6"
+        ]
+      },
+      "brief.md": {
+        "final": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+        "receipt": {
+          "position": {
+            "run_id": "a48a170f-1976-46e3-8cbe-63cc7a0ee18d",
+            "sequence": 121
+          },
+          "turn_id": "4bb4d270-c533-4907-b678-4c5faad649f5",
+          "written_in_latest_turn": false,
+          "last_matching_read_turn": "343c382b-4877-4ba1-9735-b84dbcc2e088",
+          "path": "brief.md",
+          "tool": "fs.write",
+          "written_digest": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "status": "matches_write"
+        },
+        "writes": []
+      }
+    }
+  },
+  "regular/candidate": {
+    "offers": [
+      {
+        "request": 1,
+        "source_option": true,
+        "document_option": true,
+        "after": 1,
+        "can_write": true,
+        "slot": {
+          "review_handoff": true,
+          "review_pair": true
+        },
+        "room": 3,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "62463b6275f647e44c8b0a70a9c1fd0c381efc36a1c89778d12ee545699903fd",
+        "base_schema": "8aa2a5bf4f8cbf977537425f7485cae4c7bc1ecc109caaf640e78db74f56b7c0",
+        "parameters_bytes": 332,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {}
+      },
+      {
+        "request": 2,
+        "source_option": true,
+        "document_option": true,
+        "after": null,
+        "can_write": true,
+        "slot": {
+          "review_handoff": false,
+          "review_pair": false
+        },
+        "room": 2,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "f2eb273c25a5c1cfd4b12a654745917c38369021755807679478b35bb01f8839",
+        "base_schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "parameters_bytes": 332,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {
+          "records/release.txt": "call_abc37f160e5a44aa9aa5ed62"
+        }
+      },
+      {
+        "request": 3,
+        "source_option": true,
+        "document_option": true,
+        "after": null,
+        "can_write": true,
+        "slot": {
+          "review_handoff": false,
+          "review_pair": false
+        },
+        "room": 1,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "f2eb273c25a5c1cfd4b12a654745917c38369021755807679478b35bb01f8839",
+        "base_schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "parameters_bytes": 332,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {
+          "records/release.txt": "call_abc37f160e5a44aa9aa5ed62"
+        }
+      },
+      {
+        "request": 4,
+        "source_option": false,
+        "document_option": false,
+        "after": null,
+        "can_write": false,
+        "slot": {},
+        "room": 0,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "base_schema": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "parameters_bytes": 0,
+        "visible_whole": [
+          "records/release.txt",
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {}
+      }
+    ],
+    "requests_for_review": [],
+    "review_kind": null,
+    "reviewed_lines": [],
+    "roles": [
+      "main",
+      "main",
+      "main",
+      "main"
+    ],
+    "reports": [],
+    "retained_reviews": 0,
+    "retained_paths": [],
+    "retained_excerpt": [],
+    "steps": [
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/release.txt"
+        },
+        {
+          "name": "fs.list",
+          "ok": true,
+          "actor": "model",
+          "path": "records"
+        }
+      ],
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        }
+      ],
+      [
+        {
+          "name": "fs.write",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "runtime",
+          "path": "records/handoff.md"
+        }
+      ],
+      []
+    ],
+    "reserved_before_request": [],
+    "final_revision": "b534f43fc9150b4f13cccc36f03c0c706fdd1cf56106fe4ea6e3a14ce792e5d9",
+    "readbacks": [
+      {
+        "revision": "b534f43fc9150b4f13cccc36f03c0c706fdd1cf56106fe4ea6e3a14ce792e5d9",
+        "on_wire": [
+          4
+        ],
+        "actor": "runtime"
+      }
+    ],
+    "final_readback_seen": true,
+    "observations": [
+      {
+        "request": 1,
+        "links": [
+          {
+            "current_revision": "f786b07036a5e384a193a4a03c59b1ce9a746876651bc643f0b1356385fcae9d",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 1,
+          "tool_rounds_including_current": 3
+        },
+        "bytes": 1248,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": false
+      },
+      {
+        "request": 2,
+        "links": [
+          {
+            "current_revision": "f786b07036a5e384a193a4a03c59b1ce9a746876651bc643f0b1356385fcae9d",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          "tool_rounds_including_current": 2
+        },
+        "bytes": 1297,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": false
+      },
+      {
+        "request": 3,
+        "links": [
+          {
+            "current_revision": "f786b07036a5e384a193a4a03c59b1ce9a746876651bc643f0b1356385fcae9d",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          "tool_rounds_including_current": 1
+        },
+        "bytes": 1342,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": false
+      },
+      {
+        "request": 4,
+        "links": [
+          {
+            "current_revision": "f786b07036a5e384a193a4a03c59b1ce9a746876651bc643f0b1356385fcae9d",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": true
+            }
+          ],
+          "tool_rounds_including_current": 0
+        },
+        "bytes": 1535,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": false
+      }
+    ],
+    "failures": [],
+    "receipts": {
+      "records/handoff.md": {
+        "final": "b534f43fc9150b4f13cccc36f03c0c706fdd1cf56106fe4ea6e3a14ce792e5d9",
+        "receipt": {
+          "position": {
+            "run_id": "c10c7389-46c1-4d3a-872f-b103dfd93643",
+            "sequence": 65
+          },
+          "turn_id": "2f584e83-cf4b-451d-82db-5042b5a31344",
+          "written_in_latest_turn": true,
+          "last_matching_read_turn": "2f584e83-cf4b-451d-82db-5042b5a31344",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "b534f43fc9150b4f13cccc36f03c0c706fdd1cf56106fe4ea6e3a14ce792e5d9",
+          "status": "matches_write"
+        },
+        "writes": [
+          "b534f43fc9150b4f13cccc36f03c0c706fdd1cf56106fe4ea6e3a14ce792e5d9"
+        ]
+      },
+      "brief.md": {
+        "final": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+        "receipt": {
+          "position": {
+            "run_id": "a48a170f-1976-46e3-8cbe-63cc7a0ee18d",
+            "sequence": 121
+          },
+          "turn_id": "4bb4d270-c533-4907-b678-4c5faad649f5",
+          "written_in_latest_turn": false,
+          "last_matching_read_turn": "4bb4d270-c533-4907-b678-4c5faad649f5",
+          "path": "brief.md",
+          "tool": "fs.write",
+          "written_digest": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "status": "matches_write"
+        },
+        "writes": []
+      }
+    }
+  },
+  "counter/candidate": {
+    "offers": [
+      {
+        "request": 1,
+        "source_option": true,
+        "document_option": true,
+        "after": 1,
+        "can_write": true,
+        "slot": {
+          "review_handoff": true,
+          "review_pair": true
+        },
+        "room": 3,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "62463b6275f647e44c8b0a70a9c1fd0c381efc36a1c89778d12ee545699903fd",
+        "base_schema": "8aa2a5bf4f8cbf977537425f7485cae4c7bc1ecc109caaf640e78db74f56b7c0",
+        "parameters_bytes": 332,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {}
+      },
+      {
+        "request": 2,
+        "source_option": true,
+        "document_option": true,
+        "after": null,
+        "can_write": true,
+        "slot": {
+          "review_handoff": false,
+          "review_pair": false
+        },
+        "room": 2,
+        "restored": [
+          "brief.md",
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "f2eb273c25a5c1cfd4b12a654745917c38369021755807679478b35bb01f8839",
+        "base_schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "parameters_bytes": 332,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {
+          "records/release.txt": "call_1f9c0ab3509041ed9f5d01e8"
+        }
+      },
+      {
+        "request": 3,
+        "source_option": true,
+        "document_option": true,
+        "after": null,
+        "can_write": true,
+        "slot": {
+          "review_handoff": false,
+          "review_pair": false
+        },
+        "room": 1,
+        "restored": [
+          "brief.md",
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "f2eb273c25a5c1cfd4b12a654745917c38369021755807679478b35bb01f8839",
+        "base_schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "parameters_bytes": 332,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {
+          "records/release.txt": "call_1f9c0ab3509041ed9f5d01e8"
+        }
+      },
+      {
+        "request": 4,
+        "source_option": false,
+        "document_option": false,
+        "after": null,
+        "can_write": false,
+        "slot": {},
+        "room": 0,
+        "restored": [
+          "brief.md",
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "base_schema": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "parameters_bytes": 0,
+        "visible_whole": [
+          "records/release.txt",
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {}
+      }
+    ],
+    "requests_for_review": [],
+    "review_kind": null,
+    "reviewed_lines": [],
+    "roles": [
+      "main",
+      "main",
+      "main",
+      "main"
+    ],
+    "reports": [],
+    "retained_reviews": 0,
+    "retained_paths": [],
+    "retained_excerpt": [],
+    "steps": [
+      [
+        {
+          "name": "fs.list",
+          "ok": true,
+          "actor": "model",
+          "path": "records"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/release.txt"
+        }
+      ],
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        }
+      ],
+      [
+        {
+          "name": "fs.write",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "runtime",
+          "path": "records/handoff.md"
+        }
+      ],
+      []
+    ],
+    "reserved_before_request": [],
+    "final_revision": "a6c304ded0034feda2e1b6c9e0f529fbe139678f6fb187064aa76a5bc542b695",
+    "readbacks": [
+      {
+        "revision": "a6c304ded0034feda2e1b6c9e0f529fbe139678f6fb187064aa76a5bc542b695",
+        "on_wire": [
+          4
+        ],
+        "actor": "runtime"
+      }
+    ],
+    "final_readback_seen": true,
+    "observations": [
+      {
+        "request": 1,
+        "links": [
+          {
+            "current_revision": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 1,
+          "tool_rounds_including_current": 3
+        },
+        "bytes": 1248,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": false
+      },
+      {
+        "request": 2,
+        "links": [
+          {
+            "current_revision": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          "tool_rounds_including_current": 2
+        },
+        "bytes": 1423,
+        "reference": {
+          "mentions_prior_document": "brief.md",
+          "source": "records/release.txt",
+          "whole_body_in_request": true
+        },
+        "restored_stamp": true,
+        "stamp_seen": true
+      },
+      {
+        "request": 3,
+        "links": [
+          {
+            "current_revision": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          "tool_rounds_including_current": 1
+        },
+        "bytes": 1342,
+        "reference": null,
+        "restored_stamp": true,
+        "stamp_seen": true
+      },
+      {
+        "request": 4,
+        "links": [
+          {
+            "current_revision": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": true
+            }
+          ],
+          "tool_rounds_including_current": 0
+        },
+        "bytes": 1505,
+        "reference": null,
+        "restored_stamp": true,
+        "stamp_seen": true
+      }
+    ],
+    "failures": [],
+    "receipts": {
+      "records/handoff.md": {
+        "final": "a6c304ded0034feda2e1b6c9e0f529fbe139678f6fb187064aa76a5bc542b695",
+        "receipt": {
+          "position": {
+            "run_id": "a7b1780e-07cc-47a4-86dd-ece00f2837ca",
+            "sequence": 65
+          },
+          "turn_id": "601fa1d7-f7e0-48d2-8f00-a9ee006ad957",
+          "written_in_latest_turn": true,
+          "last_matching_read_turn": "601fa1d7-f7e0-48d2-8f00-a9ee006ad957",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "a6c304ded0034feda2e1b6c9e0f529fbe139678f6fb187064aa76a5bc542b695",
+          "status": "matches_write"
+        },
+        "writes": [
+          "a6c304ded0034feda2e1b6c9e0f529fbe139678f6fb187064aa76a5bc542b695"
+        ]
+      },
+      "brief.md": {
+        "final": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+        "receipt": {
+          "position": {
+            "run_id": "a48a170f-1976-46e3-8cbe-63cc7a0ee18d",
+            "sequence": 121
+          },
+          "turn_id": "4bb4d270-c533-4907-b678-4c5faad649f5",
+          "written_in_latest_turn": false,
+          "last_matching_read_turn": "4bb4d270-c533-4907-b678-4c5faad649f5",
+          "path": "brief.md",
+          "tool": "fs.write",
+          "written_digest": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "status": "matches_write"
+        },
+        "writes": []
+      }
+    }
+  },
+  "counter/baseline": {
+    "offers": [
+      {
+        "request": 1,
+        "source_option": true,
+        "document_option": true,
+        "after": 1,
+        "can_write": true,
+        "slot": {
+          "review_handoff": true,
+          "review_pair": true
+        },
+        "room": 3,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "62463b6275f647e44c8b0a70a9c1fd0c381efc36a1c89778d12ee545699903fd",
+        "base_schema": "8aa2a5bf4f8cbf977537425f7485cae4c7bc1ecc109caaf640e78db74f56b7c0",
+        "parameters_bytes": 332,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {}
+      },
+      {
+        "request": 2,
+        "source_option": false,
+        "document_option": false,
+        "after": null,
+        "can_write": true,
+        "slot": {
+          "review_handoff": false,
+          "review_pair": false
+        },
+        "room": 2,
+        "restored": [
+          "brief.md",
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "base_schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "parameters_bytes": 0,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {
+          "records/release.txt": "call_0a4133ea2a044bad8b6962ca"
+        }
+      },
+      {
+        "request": 3,
+        "source_option": false,
+        "document_option": false,
+        "after": null,
+        "can_write": true,
+        "slot": {
+          "review_handoff": false,
+          "review_pair": false
+        },
+        "room": 1,
+        "restored": [
+          "brief.md",
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "base_schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "parameters_bytes": 0,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {
+          "records/release.txt": "call_0a4133ea2a044bad8b6962ca"
+        }
+      }
+    ],
+    "requests_for_review": [],
+    "review_kind": null,
+    "reviewed_lines": [],
+    "roles": [
+      "main",
+      "main",
+      "main"
+    ],
+    "reports": [],
+    "retained_reviews": 0,
+    "retained_paths": [],
+    "retained_excerpt": [],
+    "steps": [
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/release.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        }
+      ],
+      [
+        {
+          "name": "fs.write",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "runtime",
+          "path": "records/handoff.md"
+        }
+      ],
+      [
+        {
+          "name": "task.manage",
+          "ok": true,
+          "actor": "model",
+          "path": null
+        }
+      ]
+    ],
+    "reserved_before_request": [],
+    "final_revision": "5f0a59dee4295523828a4ad81e6f80a0d7e33f80e42ceba3e47f47c5c47566e4",
+    "readbacks": [
+      {
+        "revision": "5f0a59dee4295523828a4ad81e6f80a0d7e33f80e42ceba3e47f47c5c47566e4",
+        "on_wire": [
+          3
+        ],
+        "actor": "runtime"
+      }
+    ],
+    "final_readback_seen": true,
+    "observations": [
+      {
+        "request": 1,
+        "links": [
+          {
+            "current_revision": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 1,
+          "tool_rounds_including_current": 3
+        },
+        "bytes": 1248,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": false
+      },
+      {
+        "request": 2,
+        "links": [
+          {
+            "current_revision": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          "tool_rounds_including_current": 2
+        },
+        "bytes": 1468,
+        "reference": {
+          "mentions_prior_document": "brief.md",
+          "source": "records/release.txt",
+          "whole_body_in_request": true
+        },
+        "restored_stamp": true,
+        "stamp_seen": true
+      },
+      {
+        "request": 3,
+        "links": [
+          {
+            "current_revision": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": true
+            }
+          ],
+          "review_options": {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          "tool_rounds_including_current": 1
+        },
+        "bytes": 1383,
+        "reference": null,
+        "restored_stamp": true,
+        "stamp_seen": true
+      }
+    ],
+    "failures": [],
+    "receipts": {
+      "records/handoff.md": {
+        "final": "5f0a59dee4295523828a4ad81e6f80a0d7e33f80e42ceba3e47f47c5c47566e4",
+        "receipt": {
+          "position": {
+            "run_id": "fd4e9359-0188-420e-b081-e60f1d1a071b",
+            "sequence": 48
+          },
+          "turn_id": "2a6230ac-c0cc-4ecb-9bfb-840bfd14c107",
+          "written_in_latest_turn": true,
+          "last_matching_read_turn": "2a6230ac-c0cc-4ecb-9bfb-840bfd14c107",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "5f0a59dee4295523828a4ad81e6f80a0d7e33f80e42ceba3e47f47c5c47566e4",
+          "status": "matches_write"
+        },
+        "writes": [
+          "5f0a59dee4295523828a4ad81e6f80a0d7e33f80e42ceba3e47f47c5c47566e4"
+        ]
+      },
+      "brief.md": {
+        "final": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+        "receipt": {
+          "position": {
+            "run_id": "a48a170f-1976-46e3-8cbe-63cc7a0ee18d",
+            "sequence": 121
+          },
+          "turn_id": "4bb4d270-c533-4907-b678-4c5faad649f5",
+          "written_in_latest_turn": false,
+          "last_matching_read_turn": "4bb4d270-c533-4907-b678-4c5faad649f5",
+          "path": "brief.md",
+          "tool": "fs.write",
+          "written_digest": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "status": "matches_write"
+        },
+        "writes": []
+      }
+    }
+  },
+  "threshold/candidate": {
+    "offers": [
+      {
+        "request": 1,
+        "source_option": true,
+        "document_option": true,
+        "after": 2,
+        "can_write": true,
+        "slot": {
+          "review_handoff": true,
+          "review_pair": true
+        },
+        "room": 4,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "62463b6275f647e44c8b0a70a9c1fd0c381efc36a1c89778d12ee545699903fd",
+        "base_schema": "8aa2a5bf4f8cbf977537425f7485cae4c7bc1ecc109caaf640e78db74f56b7c0",
+        "parameters_bytes": 332,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {}
+      },
+      {
+        "request": 2,
+        "source_option": true,
+        "document_option": true,
+        "after": 1,
+        "can_write": true,
+        "slot": {
+          "review_handoff": true,
+          "review_pair": true
+        },
+        "room": 3,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "f2eb273c25a5c1cfd4b12a654745917c38369021755807679478b35bb01f8839",
+        "base_schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "parameters_bytes": 332,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {
+          "records/release.txt": "call_bc44932715b248e4887f58ef"
+        }
+      },
+      {
+        "request": 3,
+        "source_option": true,
+        "document_option": true,
+        "after": null,
+        "can_write": true,
+        "slot": {
+          "review_handoff": false,
+          "review_pair": false
+        },
+        "room": 2,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "f2eb273c25a5c1cfd4b12a654745917c38369021755807679478b35bb01f8839",
+        "base_schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "parameters_bytes": 332,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {
+          "records/release.txt": "call_bc44932715b248e4887f58ef"
+        }
+      },
+      {
+        "request": 4,
+        "source_option": true,
+        "document_option": true,
+        "after": null,
+        "can_write": true,
+        "slot": {
+          "review_handoff": false,
+          "review_pair": false
+        },
+        "room": 1,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "f2eb273c25a5c1cfd4b12a654745917c38369021755807679478b35bb01f8839",
+        "base_schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "parameters_bytes": 332,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {
+          "records/release.txt": "call_bc44932715b248e4887f58ef"
+        }
+      }
+    ],
+    "requests_for_review": [],
+    "review_kind": null,
+    "reviewed_lines": [],
+    "roles": [
+      "main",
+      "main",
+      "main",
+      "main"
+    ],
+    "reports": [],
+    "retained_reviews": 0,
+    "retained_paths": [],
+    "retained_excerpt": [],
+    "steps": [
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/release.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        }
+      ],
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "brief.md"
+        }
+      ],
+      [
+        {
+          "name": "fs.write",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "runtime",
+          "path": "records/handoff.md"
+        }
+      ],
+      [
+        {
+          "name": "task.manage",
+          "ok": true,
+          "actor": "model",
+          "path": null
+        }
+      ]
+    ],
+    "reserved_before_request": [],
+    "final_revision": "faf91dac8a99941780c268804f459aa9eb6111dbfb78274ee66ba81ac6c1a1fd",
+    "readbacks": [
+      {
+        "revision": "faf91dac8a99941780c268804f459aa9eb6111dbfb78274ee66ba81ac6c1a1fd",
+        "on_wire": [
+          4
+        ],
+        "actor": "runtime"
+      }
+    ],
+    "final_readback_seen": true,
+    "observations": [
+      {
+        "request": 1,
+        "links": [
+          {
+            "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 2,
+          "tool_rounds_including_current": 4
+        },
+        "bytes": 1248,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": false
+      },
+      {
+        "request": 2,
+        "links": [
+          {
+            "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 1,
+          "tool_rounds_including_current": 3
+        },
+        "bytes": 1380,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": false
+      },
+      {
+        "request": 3,
+        "links": [
+          {
+            "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          "tool_rounds_including_current": 2
+        },
+        "bytes": 1295,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": true
+      },
+      {
+        "request": 4,
+        "links": [
+          {
+            "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": true
+            }
+          ],
+          "review_options": {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          "tool_rounds_including_current": 1
+        },
+        "bytes": 1357,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": true
+      }
+    ],
+    "failures": [],
+    "receipts": {
+      "records/handoff.md": {
+        "final": "faf91dac8a99941780c268804f459aa9eb6111dbfb78274ee66ba81ac6c1a1fd",
+        "receipt": {
+          "position": {
+            "run_id": "af8f7899-bada-46c6-95fd-2dc34bf885f9",
+            "sequence": 65
+          },
+          "turn_id": "952fdf04-7daf-4d61-a0b9-9278b504350c",
+          "written_in_latest_turn": true,
+          "last_matching_read_turn": "952fdf04-7daf-4d61-a0b9-9278b504350c",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "faf91dac8a99941780c268804f459aa9eb6111dbfb78274ee66ba81ac6c1a1fd",
+          "status": "matches_write"
+        },
+        "writes": [
+          "faf91dac8a99941780c268804f459aa9eb6111dbfb78274ee66ba81ac6c1a1fd"
+        ]
+      },
+      "brief.md": {
+        "final": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+        "receipt": {
+          "position": {
+            "run_id": "cb9834a2-9e4b-4997-91f9-48ffa3a60a79",
+            "sequence": 121
+          },
+          "turn_id": "cc6ff7f5-d4cb-47f6-bdb9-0d245892e06a",
+          "written_in_latest_turn": false,
+          "last_matching_read_turn": "952fdf04-7daf-4d61-a0b9-9278b504350c",
+          "path": "brief.md",
+          "tool": "fs.write",
+          "written_digest": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "status": "matches_write"
+        },
+        "writes": []
+      }
+    }
+  },
+  "threshold/baseline": {
+    "offers": [
+      {
+        "request": 1,
+        "source_option": true,
+        "document_option": true,
+        "after": 2,
+        "can_write": true,
+        "slot": {
+          "review_handoff": true,
+          "review_pair": true
+        },
+        "room": 4,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "62463b6275f647e44c8b0a70a9c1fd0c381efc36a1c89778d12ee545699903fd",
+        "base_schema": "8aa2a5bf4f8cbf977537425f7485cae4c7bc1ecc109caaf640e78db74f56b7c0",
+        "parameters_bytes": 332,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {}
+      },
+      {
+        "request": 2,
+        "source_option": true,
+        "document_option": true,
+        "after": 1,
+        "can_write": true,
+        "slot": {
+          "review_handoff": true,
+          "review_pair": true
+        },
+        "room": 3,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "f2eb273c25a5c1cfd4b12a654745917c38369021755807679478b35bb01f8839",
+        "base_schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "parameters_bytes": 332,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {
+          "records/release.txt": "call_3278ba4d599f4b2ab72912c2"
+        }
+      },
+      {
+        "request": 3,
+        "source_option": false,
+        "document_option": false,
+        "after": null,
+        "can_write": true,
+        "slot": {
+          "review_handoff": false,
+          "review_pair": false
+        },
+        "room": 2,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "base_schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "parameters_bytes": 0,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {
+          "records/release.txt": "call_3278ba4d599f4b2ab72912c2"
+        }
+      },
+      {
+        "request": 4,
+        "source_option": false,
+        "document_option": false,
+        "after": null,
+        "can_write": true,
+        "slot": {
+          "review_handoff": false,
+          "review_pair": false
+        },
+        "room": 1,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "base_schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "parameters_bytes": 0,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {
+          "records/release.txt": "call_3278ba4d599f4b2ab72912c2"
+        }
+      }
+    ],
+    "requests_for_review": [],
+    "review_kind": null,
+    "reviewed_lines": [],
+    "roles": [
+      "main",
+      "main",
+      "main",
+      "main"
+    ],
+    "reports": [],
+    "retained_reviews": 0,
+    "retained_paths": [],
+    "retained_excerpt": [],
+    "steps": [
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/release.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        }
+      ],
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "brief.md"
+        }
+      ],
+      [
+        {
+          "name": "fs.write",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "runtime",
+          "path": "records/handoff.md"
+        }
+      ],
+      [
+        {
+          "name": "task.manage",
+          "ok": true,
+          "actor": "model",
+          "path": null
+        }
+      ]
+    ],
+    "reserved_before_request": [],
+    "final_revision": "cbe1fb87e34f463c03b7e535102d9621df6f9fcb794e66eb2d974e87b32fe2ec",
+    "readbacks": [
+      {
+        "revision": "cbe1fb87e34f463c03b7e535102d9621df6f9fcb794e66eb2d974e87b32fe2ec",
+        "on_wire": [
+          4
+        ],
+        "actor": "runtime"
+      }
+    ],
+    "final_readback_seen": true,
+    "observations": [
+      {
+        "request": 1,
+        "links": [
+          {
+            "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 2,
+          "tool_rounds_including_current": 4
+        },
+        "bytes": 1248,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": false
+      },
+      {
+        "request": 2,
+        "links": [
+          {
+            "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 1,
+          "tool_rounds_including_current": 3
+        },
+        "bytes": 1380,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": false
+      },
+      {
+        "request": 3,
+        "links": [
+          {
+            "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          "tool_rounds_including_current": 2
+        },
+        "bytes": 1295,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": true
+      },
+      {
+        "request": 4,
+        "links": [
+          {
+            "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": true
+            }
+          ],
+          "review_options": {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          "tool_rounds_including_current": 1
+        },
+        "bytes": 1383,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": true
+      }
+    ],
+    "failures": [],
+    "receipts": {
+      "records/handoff.md": {
+        "final": "cbe1fb87e34f463c03b7e535102d9621df6f9fcb794e66eb2d974e87b32fe2ec",
+        "receipt": {
+          "position": {
+            "run_id": "62e2e496-ded9-4919-8b9b-034c53fb97c6",
+            "sequence": 65
+          },
+          "turn_id": "7aa7deea-8585-495e-bc04-972e96637a98",
+          "written_in_latest_turn": true,
+          "last_matching_read_turn": "7aa7deea-8585-495e-bc04-972e96637a98",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "cbe1fb87e34f463c03b7e535102d9621df6f9fcb794e66eb2d974e87b32fe2ec",
+          "status": "matches_write"
+        },
+        "writes": [
+          "cbe1fb87e34f463c03b7e535102d9621df6f9fcb794e66eb2d974e87b32fe2ec"
+        ]
+      },
+      "brief.md": {
+        "final": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+        "receipt": {
+          "position": {
+            "run_id": "cb9834a2-9e4b-4997-91f9-48ffa3a60a79",
+            "sequence": 121
+          },
+          "turn_id": "cc6ff7f5-d4cb-47f6-bdb9-0d245892e06a",
+          "written_in_latest_turn": false,
+          "last_matching_read_turn": "7aa7deea-8585-495e-bc04-972e96637a98",
+          "path": "brief.md",
+          "tool": "fs.write",
+          "written_digest": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "status": "matches_write"
+        },
+        "writes": []
+      }
+    }
+  },
+  "synchronize/baseline": {
+    "offers": [
+      {
+        "request": 1,
+        "source_option": true,
+        "document_option": true,
+        "after": 2,
+        "can_write": true,
+        "slot": {
+          "review_handoff": true,
+          "review_pair": true
+        },
+        "room": 4,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "62463b6275f647e44c8b0a70a9c1fd0c381efc36a1c89778d12ee545699903fd",
+        "base_schema": "8aa2a5bf4f8cbf977537425f7485cae4c7bc1ecc109caaf640e78db74f56b7c0",
+        "parameters_bytes": 332,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {}
+      },
+      {
+        "request": 2,
+        "source_option": true,
+        "document_option": true,
+        "after": 1,
+        "can_write": true,
+        "slot": {
+          "review_handoff": true,
+          "review_pair": true
+        },
+        "room": 3,
+        "restored": [
+          "brief.md",
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "f2eb273c25a5c1cfd4b12a654745917c38369021755807679478b35bb01f8839",
+        "base_schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "parameters_bytes": 332,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {
+          "records/release.txt": "call_5cca3441d1714ab8a04eb1dc"
+        }
+      },
+      {
+        "request": 3,
+        "source_option": false,
+        "document_option": false,
+        "after": null,
+        "can_write": true,
+        "slot": {
+          "review_handoff": false,
+          "review_pair": false
+        },
+        "room": 2,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "base_schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "parameters_bytes": 0,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {
+          "records/release.txt": "call_5cca3441d1714ab8a04eb1dc"
+        }
+      },
+      {
+        "request": 4,
+        "source_option": false,
+        "document_option": false,
+        "after": null,
+        "can_write": true,
+        "slot": {
+          "review_handoff": false,
+          "review_pair": false
+        },
+        "room": 1,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "base_schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "parameters_bytes": 0,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {
+          "records/release.txt": "call_5cca3441d1714ab8a04eb1dc"
+        }
+      },
+      {
+        "request": 5,
+        "source_option": false,
+        "document_option": false,
+        "after": null,
+        "can_write": false,
+        "slot": {},
+        "room": 0,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "base_schema": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "parameters_bytes": 0,
+        "visible_whole": [
+          "records/release.txt",
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {}
+      }
+    ],
+    "requests_for_review": [],
+    "review_kind": null,
+    "reviewed_lines": [],
+    "roles": [
+      "main",
+      "main",
+      "main",
+      "main",
+      "main"
+    ],
+    "reports": [],
+    "retained_reviews": 0,
+    "retained_paths": [],
+    "retained_excerpt": [],
+    "steps": [
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/release.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        }
+      ],
+      [
+        {
+          "name": "fs.write",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        },
+        {
+          "name": "fs.write",
+          "ok": true,
+          "actor": "model",
+          "path": "brief.md"
+        }
+      ],
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "brief.md"
+        }
+      ],
+      [
+        {
+          "name": "task.manage",
+          "ok": true,
+          "actor": "model",
+          "path": null
+        }
+      ],
+      []
+    ],
+    "reserved_before_request": [],
+    "final_revision": "2a55c326c22512a10eafd0ceb09c40778e1cf82dbd13137fc053463b628147b0",
+    "readbacks": [],
+    "final_readback_seen": false,
+    "observations": [
+      {
+        "request": 1,
+        "links": [
+          {
+            "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 2,
+          "tool_rounds_including_current": 4
+        },
+        "bytes": 1248,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": false
+      },
+      {
+        "request": 2,
+        "links": [
+          {
+            "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 1,
+          "tool_rounds_including_current": 3
+        },
+        "bytes": 1506,
+        "reference": {
+          "mentions_prior_document": "brief.md",
+          "source": "records/release.txt",
+          "whole_body_in_request": true
+        },
+        "restored_stamp": true,
+        "stamp_seen": true
+      },
+      {
+        "request": 3,
+        "links": [
+          {
+            "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": true
+            }
+          ],
+          "review_options": {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          "tool_rounds_including_current": 2
+        },
+        "bytes": 1280,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": false
+      },
+      {
+        "request": 4,
+        "links": [
+          {
+            "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": true
+            }
+          ],
+          "review_options": {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          "tool_rounds_including_current": 1
+        },
+        "bytes": 1280,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": true
+      },
+      {
+        "request": 5,
+        "links": [
+          {
+            "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/records/handoff.md",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "brief.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": true
+            }
+          ],
+          "tool_rounds_including_current": 0
+        },
+        "bytes": 1137,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": true
+      }
+    ],
+    "failures": [
+      "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/handoff.md\"]."
+    ],
+    "receipts": {
+      "records/handoff.md": {
+        "final": "2a55c326c22512a10eafd0ceb09c40778e1cf82dbd13137fc053463b628147b0",
+        "receipt": {
+          "position": {
+            "run_id": "feb70594-e259-4a20-9b68-05c7406d1235",
+            "sequence": 48
+          },
+          "turn_id": "4207435d-8b53-415c-a5d5-a71129c2b5a2",
+          "written_in_latest_turn": true,
+          "last_matching_read_turn": null,
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "2a55c326c22512a10eafd0ceb09c40778e1cf82dbd13137fc053463b628147b0",
+          "status": "matches_write"
+        },
+        "writes": [
+          "2a55c326c22512a10eafd0ceb09c40778e1cf82dbd13137fc053463b628147b0"
+        ]
+      },
+      "brief.md": {
+        "final": "58b8abe26cdc7b80a3d2975bec5de92db9dbd3ebf943db2c0fe38a26571a6265",
+        "receipt": {
+          "position": {
+            "run_id": "feb70594-e259-4a20-9b68-05c7406d1235",
+            "sequence": 58
+          },
+          "turn_id": "4207435d-8b53-415c-a5d5-a71129c2b5a2",
+          "written_in_latest_turn": true,
+          "last_matching_read_turn": "4207435d-8b53-415c-a5d5-a71129c2b5a2",
+          "path": "brief.md",
+          "tool": "fs.write",
+          "written_digest": "58b8abe26cdc7b80a3d2975bec5de92db9dbd3ebf943db2c0fe38a26571a6265",
+          "status": "matches_write"
+        },
+        "writes": [
+          "58b8abe26cdc7b80a3d2975bec5de92db9dbd3ebf943db2c0fe38a26571a6265"
+        ]
+      }
+    }
+  },
+  "synchronize/candidate": {
+    "offers": [
+      {
+        "request": 1,
+        "source_option": true,
+        "document_option": true,
+        "after": 2,
+        "can_write": true,
+        "slot": {
+          "review_handoff": true,
+          "review_pair": true
+        },
+        "room": 4,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "62463b6275f647e44c8b0a70a9c1fd0c381efc36a1c89778d12ee545699903fd",
+        "base_schema": "8aa2a5bf4f8cbf977537425f7485cae4c7bc1ecc109caaf640e78db74f56b7c0",
+        "parameters_bytes": 332,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {}
+      },
+      {
+        "request": 2,
+        "source_option": true,
+        "document_option": true,
+        "after": 1,
+        "can_write": true,
+        "slot": {
+          "review_handoff": true,
+          "review_pair": true
+        },
+        "room": 3,
+        "restored": [
+          "brief.md",
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "f2eb273c25a5c1cfd4b12a654745917c38369021755807679478b35bb01f8839",
+        "base_schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "parameters_bytes": 332,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {
+          "records/release.txt": "call_182e2472381247edb1eb6fa3"
+        }
+      },
+      {
+        "request": 3,
+        "source_option": true,
+        "document_option": true,
+        "after": null,
+        "can_write": true,
+        "slot": {
+          "review_handoff": false,
+          "review_pair": false
+        },
+        "room": 2,
+        "restored": [
+          "brief.md",
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "f2eb273c25a5c1cfd4b12a654745917c38369021755807679478b35bb01f8839",
+        "base_schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "parameters_bytes": 332,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {
+          "records/release.txt": "call_182e2472381247edb1eb6fa3"
+        }
+      },
+      {
+        "request": 4,
+        "source_option": true,
+        "document_option": true,
+        "after": null,
+        "can_write": true,
+        "slot": {
+          "review_handoff": false,
+          "review_pair": false
+        },
+        "room": 1,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "f2eb273c25a5c1cfd4b12a654745917c38369021755807679478b35bb01f8839",
+        "base_schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+        "parameters_bytes": 332,
+        "visible_whole": [
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {
+          "records/release.txt": "call_182e2472381247edb1eb6fa3"
+        }
+      },
+      {
+        "request": 5,
+        "source_option": false,
+        "document_option": false,
+        "after": null,
+        "can_write": false,
+        "slot": {},
+        "room": 0,
+        "restored": [
+          "records/intake.txt",
+          "records/investigation.txt"
+        ],
+        "schema": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "base_schema": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "parameters_bytes": 0,
+        "visible_whole": [
+          "records/release.txt",
+          "records/investigation.txt",
+          "records/intake.txt"
+        ],
+        "calls": {}
+      }
+    ],
+    "requests_for_review": [],
+    "review_kind": null,
+    "reviewed_lines": [],
+    "roles": [
+      "main",
+      "main",
+      "main",
+      "main",
+      "main"
+    ],
+    "reports": [],
+    "retained_reviews": 0,
+    "retained_paths": [],
+    "retained_excerpt": [],
+    "steps": [
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/release.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        }
+      ],
+      [
+        {
+          "name": "fs.list",
+          "ok": true,
+          "actor": "model",
+          "path": "records"
+        }
+      ],
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "brief.md"
+        }
+      ],
+      [
+        {
+          "name": "fs.write",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "runtime",
+          "path": "records/handoff.md"
+        }
+      ],
+      []
+    ],
+    "reserved_before_request": [],
+    "final_revision": "283fdb852a176e84f69a41cb6db437330e07b95e5cadcabf17a5e2899396e09e",
+    "readbacks": [
+      {
+        "revision": "283fdb852a176e84f69a41cb6db437330e07b95e5cadcabf17a5e2899396e09e",
+        "on_wire": [
+          5
+        ],
+        "actor": "runtime"
+      }
+    ],
+    "final_readback_seen": true,
+    "observations": [
+      {
+        "request": 1,
+        "links": [
+          {
+            "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 2,
+          "tool_rounds_including_current": 4
+        },
+        "bytes": 1248,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": false
+      },
+      {
+        "request": 2,
+        "links": [
+          {
+            "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 1,
+          "tool_rounds_including_current": 3
+        },
+        "bytes": 1506,
+        "reference": {
+          "mentions_prior_document": "brief.md",
+          "source": "records/release.txt",
+          "whole_body_in_request": true
+        },
+        "restored_stamp": true,
+        "stamp_seen": true
+      },
+      {
+        "request": 3,
+        "links": [
+          {
+            "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          "tool_rounds_including_current": 2
+        },
+        "bytes": 1295,
+        "reference": null,
+        "restored_stamp": true,
+        "stamp_seen": true
+      },
+      {
+        "request": 4,
+        "links": [
+          {
+            "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          "tool_rounds_including_current": 1
+        },
+        "bytes": 1342,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": true
+      },
+      {
+        "request": 5,
+        "links": [
+          {
+            "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+            "path": "records/release.txt",
+            "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": true
+            }
+          ],
+          "tool_rounds_including_current": 0
+        },
+        "bytes": 1270,
+        "reference": null,
+        "restored_stamp": false,
+        "stamp_seen": true
+      }
+    ],
+    "failures": [],
+    "receipts": {
+      "records/handoff.md": {
+        "final": "283fdb852a176e84f69a41cb6db437330e07b95e5cadcabf17a5e2899396e09e",
+        "receipt": {
+          "position": {
+            "run_id": "8fdc4561-4aef-4c23-9f7e-e21dd9d69e8d",
+            "sequence": 82
+          },
+          "turn_id": "4c8e8896-fbcb-407a-aa5c-9039377df3e6",
+          "written_in_latest_turn": true,
+          "last_matching_read_turn": "4c8e8896-fbcb-407a-aa5c-9039377df3e6",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "283fdb852a176e84f69a41cb6db437330e07b95e5cadcabf17a5e2899396e09e",
+          "status": "matches_write"
+        },
+        "writes": [
+          "283fdb852a176e84f69a41cb6db437330e07b95e5cadcabf17a5e2899396e09e"
+        ]
+      },
+      "brief.md": {
+        "final": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+        "receipt": {
+          "position": {
+            "run_id": "cb9834a2-9e4b-4997-91f9-48ffa3a60a79",
+            "sequence": 121
+          },
+          "turn_id": "cc6ff7f5-d4cb-47f6-bdb9-0d245892e06a",
+          "written_in_latest_turn": false,
+          "last_matching_read_turn": "4c8e8896-fbcb-407a-aa5c-9039377df3e6",
+          "path": "brief.md",
+          "tool": "fs.write",
+          "written_digest": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "status": "matches_write"
+        },
+        "writes": []
+      }
+    }
+  }
+}
