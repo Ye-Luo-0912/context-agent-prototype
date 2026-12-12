@@ -411,7 +411,9 @@ async def exercise(root, creator, binary, case):
     }
 
 
-async def delivery_receipts(root, binary, false_claim, *, correct=False, pair=False):
+async def delivery_receipts(
+    root, binary, false_claim, *, correct=False, pair=False, delegate=False
+):
     project = root / "project"
     project.mkdir(parents=True)
     names = ("handoff.md", "brief.md")
@@ -424,6 +426,8 @@ async def delivery_receipts(root, binary, false_claim, *, correct=False, pair=Fa
     if not false_claim:
         body = updated + ("brief.md is still pending." if pair else names[0])
         consumer.append(("fs_write", {"path": names[0], "content": body}))
+        if delegate:
+            consumer[-1][1]["review_pair"] = True
     if correct:
         consumer.append(
             ("fs_write", {"path": names[0], "content": "Corrected edition.\n"})
@@ -433,6 +437,26 @@ async def delivery_receipts(root, binary, false_claim, *, correct=False, pair=Fa
         "next": (consumer, "I updated handoff.md."),
     }
     wire = []
+
+    def capture(phase, i, req):
+        wire.append((phase, req))
+        if not delegate or phase != "next":
+            return
+        if i == 2:
+            review = json.dumps(
+                {
+                    "result": "finding",
+                    "finding": "OLD-STATUS-104",
+                    "citations": [
+                        {"path": names[0], "line": 2},
+                        {"path": names[1], "line": 1},
+                    ],
+                    "limits": ["Only excerpts."],
+                }
+            )
+            plans[phase] = ([None] * i, review)
+        if i == 3:
+            plans[phase] = ([None] * i + [consumer[-1]], "I updated handoff.md.")
 
     def more(i, _):
         if model["mode"] == "next" and pair:
@@ -447,18 +471,20 @@ async def delivery_receipts(root, binary, false_claim, *, correct=False, pair=Fa
     with local_model(
         plans,
         additional_calls_for_request=more,
-        inspect_request=lambda phase, i, req: wire.append((phase, req)),
+        inspect_request=capture,
     ) as (model, endpoint):
         profile = native_profile(
             root, project, endpoint, MODEL, extra_tools=["fs.read", "fs.write"]
         )
-        configure(profile, 10)
+        configure(profile, 11 if delegate else 10)
         cfg = json.loads(profile.read_bytes())
         cfg["environment"].update(
             FOCUS_AGENT_HANDOFF_RESERVE="1",
             FOCUS_AGENT_INDEPENDENT_HANDOFF="1",
             FOCUS_AGENT_REPLY_SOURCE_REFRESH="1",
         )
+        if delegate:
+            cfg["environment"]["FOCUS_AGENT_HANDOFF_CHOICE"] = "1"
         write_json(profile, cfg)
 
         def permit(name, args):
@@ -514,6 +540,20 @@ async def delivery_receipts(root, binary, false_claim, *, correct=False, pair=Fa
         )
     elif pair:
         assert review["delivery"] == "delivered"
+        if delegate:
+            child = wire[-3][1]
+            assert not child.get("tools") and [
+                m["role"] for m in child["messages"]
+            ] == ["system", "user"]
+            lines = json.loads(child["messages"][1]["content"])["excerpts"]
+            assert {(x["path"], x["line"]) for x in lines} == {
+                (names[0], 1),
+                (names[0], 2),
+                (names[1], 1),
+            }
+            assert "OLD-STATUS-104" in str(wire[-2]) and "OLD-STATUS-104" not in str(
+                wire[-1]
+            )
         assert all(row["written_in_latest_turn"] for row in rows.values())
         before = origin(wire[-2][1])
         assert before["updated_file_mentions"] == [
@@ -601,6 +641,14 @@ async def main(args):
             await delivery_receipts(args.work / "correct", binary, False, correct=True),
             await delivery_receipts(
                 args.work / "pair-correction", binary, False, correct=True, pair=True
+            ),
+            await delivery_receipts(
+                args.work / "pair-review",
+                binary,
+                False,
+                correct=True,
+                pair=True,
+                delegate=True,
             ),
         ]
         write_json(args.work / "summary.json", output)

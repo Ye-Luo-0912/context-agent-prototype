@@ -43,16 +43,21 @@ pub(super) fn choice(turn: &ActiveTurn) -> Option<Choice<'_>> {
     let mut batches = calls(turn);
     let latest = batches.next()?;
     let refreshed = !latest.is_empty()
-        && latest
-            .iter()
-            .all(|c| turn.reply_evidence.is_source_refresh_call(&c.id));
+        && latest.iter().all(|c| {
+            turn.reply_evidence.is_source_refresh_call(&c.id)
+                || turn.reply_evidence.is_search_refresh_call(&c.id)
+        });
     let action = if refreshed { batches.next()? } else { latest };
     if action
         .iter()
         .any(|c| c.name == "fs.write" && c.arguments["review_pair"] == true)
     {
         if refreshed
-            && latest.len() == 2
+            && latest
+                .iter()
+                .filter(|c| turn.reply_evidence.is_source_refresh_call(&c.id))
+                .count()
+                == 2
             && offered(turn, "fs.write", "review_pair")
             && let Some(id) = requested_pair(action)
         {
@@ -158,22 +163,11 @@ fn readbacks(
     turn: &ActiveTurn,
     stats: &ProtocolBodyAssemblyStats,
 ) -> Option<Vec<CounterexampleSource>> {
-    let [
-        ..,
-        write_a,
-        write_b,
-        TurnFrameStep::AssistantToolCalls { calls, .. },
-        read_a,
-        read_b,
-    ] = turn.turn_frame.steps.as_slice()
-    else {
-        return None;
-    };
-    if calls.len() != 2 {
-        return None;
-    }
+    let (writes, reads) = turn
+        .reply_evidence
+        .readback_steps(&turn.turn_frame.steps, 2)?;
     let mut sources = Vec::new();
-    for step in [read_a, read_b] {
+    for step in reads {
         let TurnFrameStep::ToolResult {
             output,
             facts: Some(facts),
@@ -185,7 +179,7 @@ fn readbacks(
         let w = admitted_file_window(output, facts)?;
         let digest = w.revision.as_deref()?;
         let fact = turn.execution.fact_for(&w.path)?;
-        let matched = [write_a, write_b].iter().any(|step| {
+        let matched = writes.iter().any(|step| {
             let TurnFrameStep::ToolResult { output: written, facts: Some(f), .. } = step else { return false; };
             written.ok && written.tool_name == "fs.write" && f.may_mutate_workspace() == Some(true)
                 && matches!(f.resource_touches(), [touch] if touch.path == w.path && touch.revision == w.revision)
@@ -202,9 +196,6 @@ fn readbacks(
                 .iter()
                 .any(|r| r.window == w && r.validate())
             || !turn.reply_evidence.is_source_refresh_call(&output.call_id)
-            || !calls
-                .iter()
-                .any(|c| c.name == "fs.read" && c.id == output.call_id)
         {
             return None;
         }

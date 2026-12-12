@@ -114,6 +114,46 @@ struct SuiteRecovery {
 }
 
 impl ReplyEvidence {
+    /// A co-scheduled search may precede the readbacks. Only the Runtime's
+    /// exact search call can occupy that slot, never another model action.
+    pub(in crate::actor) fn readback_steps<'a>(
+        &self,
+        history: &'a [TurnFrameStep],
+        n: usize,
+    ) -> Option<(&'a [TurnFrameStep], &'a [TurnFrameStep])> {
+        let index = history
+            .iter()
+            .rposition(|s| matches!(s, TurnFrameStep::AssistantToolCalls { .. }))?;
+        let TurnFrameStep::AssistantToolCalls { calls, .. } = &history[index] else {
+            return None;
+        };
+        let results = &history[index + 1..];
+        if calls.len() != results.len() {
+            return None;
+        }
+        let offset = match calls.len().checked_sub(n)? {
+            0 => 0,
+            1 if self.is_search_refresh_call(&calls[0].id)
+                && matches!(&results[0],TurnFrameStep::ToolResult{output,..}
+                    if output.ok && output.tool_name=="search.grep" && output.call_id==calls[0].id) =>
+            {
+                1
+            }
+            _ => return None,
+        };
+        for c in &calls[offset..] {
+            if c.name != "fs.read"
+                || !self.is_source_refresh_call(&c.id)
+                || !results[offset..].iter().any(
+                    |s| matches!(s,TurnFrameStep::ToolResult{output,..} if output.call_id==c.id),
+                )
+            {
+                return None;
+            }
+        }
+        Some((&history[index.checked_sub(n)?..index], &results[offset..]))
+    }
+
     /// Confirm the exact preceding batch: one or two committed writes, a
     /// complete Runtime read of each, then the model's single correction.
     /// A sibling must remain a delivery dependency even if a later pack
@@ -134,26 +174,19 @@ impl ReplyEvidence {
         {
             return None;
         }
-        let tail = history.get(history.len().checked_sub(2 * n + 2)?..)?;
-        let (writes, rest) = tail.split_at(n);
         let [
-            TurnFrameStep::AssistantToolCalls {
-                calls: scheduled, ..
-            },
-            reads @ ..,
+            before @ ..,
             TurnFrameStep::AssistantToolCalls { calls: edit, .. },
-        ] = rest
+        ] = history
         else {
             return None;
         };
-        if scheduled.len() != n || edit.len() != 1 || edit[0].name != "fs.write" {
+        let (writes, reads) = self.readback_steps(before, n)?;
+        if edit.len() != 1 || edit[0].name != "fs.write" {
             return None;
         }
         let mut peers = Vec::new();
         for (id, path) in calls {
-            if !scheduled.iter().any(|c| c.name == "fs.read" && &c.id == id) {
-                return None;
-            }
             let window = reads.iter().find_map(|step| match step {
                 TurnFrameStep::ToolResult {
                     output,
@@ -2086,10 +2119,40 @@ impl RuntimeActor {
         newly_invalidated
     }
 
+    /// Both checks inspect the same settled write batch. Queue their
+    /// independent obligations together so neither hides the other.
+    pub(in crate::actor) fn queue_reply_refreshes(&mut self) {
+        let mut calls = Vec::new();
+        self.stage_search_refresh(&mut calls);
+        let search = !calls.is_empty();
+        self.stage_handoff_readback(&mut calls);
+        if calls.is_empty() {
+            return;
+        }
+        let turn = self
+            .state
+            .turn
+            .as_mut()
+            .expect("refreshes require an active turn");
+        turn.action_batch
+            .as_mut()
+            .expect("refreshes require a settled batch")
+            .requested += calls.len();
+        let note = match (search, calls.len()) {
+            (true, 1) => "Runtime requested a recheck of the earlier search after the write.",
+            (true, _) => "Runtime requested a search recheck and readback of the updated files.",
+            (false, 1) => "Runtime requested a readback of the updated file.",
+            _ => "Runtime requested readback of both updated files.",
+        };
+        turn.turn_frame
+            .push_model_response(note.into(), calls.clone(), None);
+        turn.pending_tools.extend(calls);
+    }
+
     /// Bring the exact prior search up to date before the next decision
     /// prices a prompt. The operation is read-only and still goes through
     /// the current surface, Core admission, approval and tool journal.
-    pub(in crate::actor) fn queue_reply_search_refresh(&mut self) {
+    fn stage_search_refresh(&mut self, calls: &mut Vec<ToolCall>) {
         if !self.services.reply_search_refresh
             || self.state.recovery_required
             || !self.autonomous_enabled()
@@ -2148,19 +2211,13 @@ impl RuntimeActor {
         // validated complete observation on the answer wire can repair it.
         evidence.pending_searches.insert(prior.query, prior.clone());
         evidence.search_refresh_call = Some(call.id.clone());
-        batch.requested += 1;
-        turn.turn_frame.push_model_response(
-            "Runtime requested a recheck of the earlier search after the write.".into(),
-            vec![call.clone()],
-            None,
-        );
-        turn.pending_tools.push_back(call);
+        calls.push(call);
     }
 
     /// At the end of a handoff a stale answer can leave only a text-only
     /// retry. Keep room for one answer and its review by reading back a
     /// bounded batch of overwritten files through normal read admission.
-    pub(in crate::actor) fn queue_handoff_readback(&mut self) {
+    fn stage_handoff_readback(&mut self, calls: &mut Vec<ToolCall>) {
         if !self.services.handoff_reserve
             || !self.services.reply_source_refresh
             || !self.autonomous_enabled()
@@ -2348,7 +2405,6 @@ impl RuntimeActor {
                 windows.push(peer);
             }
         }
-        let mut calls = Vec::new();
         for (call, prior) in pending {
             let evidence = &mut turn.reply_evidence;
             evidence
@@ -2361,18 +2417,6 @@ impl RuntimeActor {
                 .push(prior);
             calls.push(call);
         }
-        batch.requested += calls.len();
-        turn.turn_frame.push_model_response(
-            if calls.len() == 1 {
-                "Runtime requested a readback of the updated file."
-            } else {
-                "Runtime requested readback of both updated files."
-            }
-            .into(),
-            calls.clone(),
-            None,
-        );
-        turn.pending_tools.extend(calls);
     }
 
     /// Offer one Core-admitted read only after an ordinary answer hit the

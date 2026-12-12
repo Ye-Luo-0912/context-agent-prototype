@@ -24,6 +24,8 @@ CASES = (
     "search-off",
     "search-opt-out",
     "search-late",
+    "search-read",
+    "search-read-late",
     "outside",
 )
 
@@ -35,6 +37,9 @@ async def exercise(root, binary, scenario):
     search = scenario.startswith("search") or scenario == "outside"
     path = "outside.txt" if scenario == "outside" else NOTE
     target = project / path
+    combined = scenario in ("search-read", "search-read-late")
+    if combined:
+        target.write_bytes(OLD.encode())
     if search:
         first = (
             "search_grep",
@@ -59,7 +64,12 @@ async def exercise(root, binary, scenario):
         if ordinal == 2 and scenario.endswith("-late"):
             target.write_bytes(b"Entry BLUE: superseded again.\n")
 
-    with local_model(plans, inspect_request=capture) as (model, endpoint):
+    def extra(i, _):
+        return [("fs_read", {"path": path})] if combined and i == 0 else []
+
+    with local_model(
+        plans, inspect_request=capture, additional_calls_for_request=extra
+    ) as (model, endpoint):
         profile = native_profile(
             root,
             project,
@@ -108,16 +118,19 @@ async def exercise(root, binary, scenario):
     assert len(actions) >= 2 and all(a["ok"] for a in actions[:2])
     refreshed = [o for o in actions if o["call_id"].startswith("runtime-")]
     should_refresh = scenario in ("read", "search", "read-late", "search-late")
-    assert len(refreshed) == int(should_refresh), (
+    assert len(refreshed) == (2 if combined else int(should_refresh)), (
         scenario,
         [o["tool_name"] for o in refreshed],
     )
-    if should_refresh:
-        refresh = refreshed[0]
+    if combined:
+        assert [o["tool_name"] for o in refreshed] == ["search.grep", "fs.read"]
+    for refresh in refreshed:
         assert (
             refresh["ok"]
             and refresh["metadata"][
-                "runtime_search_refresh" if search else "runtime_source_refresh"
+                "runtime_search_refresh"
+                if refresh["tool_name"] == "search.grep"
+                else "runtime_source_refresh"
             ]
         )
         assert any(
@@ -129,7 +142,9 @@ async def exercise(root, binary, scenario):
     delivered = review["delivery"] == "delivered"
     if scenario != "spare":
         assert len(packets) == 3 and not packets[-1].get("tools")
-        assert delivered == (scenario in ("read", "search", "same", "outside")), (
+        assert delivered == (
+            scenario in ("read", "search", "search-read", "same", "outside")
+        ), (
             scenario,
             review["delivery"],
         )
