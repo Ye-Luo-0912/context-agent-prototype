@@ -8,6 +8,9 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(in crate::actor) struct ReplyEvidence {
     pub(in crate::actor) disputed_output: Option<String>,
     observed: ReplySources,
+    // Version dependencies of an actually presented question. No permission
+    // or coverage is inferred when a later request omits the original body.
+    decision_versions: BTreeMap<String, String>,
     // A subsequent assembly may omit a stale body, or include a different
     // window of the same file. Neither repairs an invalidated dependency.
     pending_files: BTreeMap<String, Vec<FileBodyWindow>>,
@@ -229,6 +232,35 @@ impl ReplyEvidence {
         (peers.len() + 1 == n).then_some(peers)
     }
 
+    pub(super) fn bind_decision_inputs(
+        &mut self,
+        versions: Option<BTreeMap<String, String>>,
+        stats: &crate::prompt::ProtocolBodyAssemblyStats,
+        execution: &crate::execution::ExecutionState,
+        sources: &mut ReplySources,
+    ) {
+        if let Some(versions) = versions {
+            self.decision_versions.extend(versions);
+        }
+        if self.decision_versions.is_empty() {
+            return;
+        }
+        for window in &stats.file_body_windows {
+            if window.complete
+                && window.covers_file
+                && let Some(expected) = self.decision_versions.get_mut(&window.path)
+                && let Some(rev) = window.revision.as_ref()
+                && execution.fact_for(&window.path).is_some_and(|fact| {
+                    fact.freshness == agent_contracts::ResourceFreshness::Fresh
+                        && fact.digest == *rev
+                })
+            {
+                expected.clone_from(rev);
+                sources.add_file(window.clone());
+            }
+        }
+    }
+
     pub(super) fn set_sources(&mut self, sources: ReplySources, reviewing_draft: bool) {
         if reviewing_draft {
             // Only the immediately preceding input can support a readback.
@@ -364,6 +396,11 @@ impl ReplyEvidence {
         self.pending_files.retain(|path, _| !absent(path));
         self.pending_file_bodies
             .retain(|path| !confirmed_body(path));
+        for (path, expected) in &self.decision_versions {
+            if current(path) != Some(expected) {
+                changed |= self.pending_file_bodies.insert(path.clone());
+            }
+        }
         let missing_confirmed = |path: &str| matches!(checks.get(path), Some(Ok(None)));
         self.pending_note_absences
             .retain(|path| !missing_confirmed(path) && !confirmed_body(path));
@@ -2061,7 +2098,8 @@ impl RuntimeActor {
             return false;
         };
         let observed = &turn.reply_evidence.observed;
-        if observed.files.is_empty()
+        if turn.reply_evidence.decision_versions.is_empty()
+            && observed.files.is_empty()
             && observed.searches.is_empty()
             && observed.required_bodies.is_empty()
             && observed.note_absences.is_empty()
@@ -2077,6 +2115,7 @@ impl RuntimeActor {
         let paths = observed
             .files
             .keys()
+            .chain(turn.reply_evidence.decision_versions.keys())
             .chain(observed.searches.values().flat_map(|row| row.files.keys()))
             .chain(observed.required_bodies.iter())
             .chain(observed.note_absences.iter())

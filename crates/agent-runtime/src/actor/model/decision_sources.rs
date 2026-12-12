@@ -8,6 +8,45 @@ use agent_contracts::ResourceFreshness;
 use agent_contracts::{ResourceKey, TaskNote};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod applicability;
+
+pub(super) struct Projection {
+    pub(super) note: ModelMessage,
+    pub(super) basis: Option<Basis>,
+}
+
+pub(super) struct Basis {
+    message: ModelMessage,
+    pub(super) versions: BTreeMap<String, String>,
+}
+
+impl Basis {
+    pub(super) async fn checked_message(&self, actor: &RuntimeActor) -> Option<ModelMessage> {
+        let checks = crate::execution::check_resource_revisions_until(
+            actor.services.resource_version_oracle()?,
+            self.versions.keys().cloned().collect(),
+            tokio::time::Instant::now() + crate::actor::revalidation::REVALIDATION_TIMEOUT,
+        )
+        .await;
+        let unconfirmed: Vec<_> = self
+            .versions
+            .iter()
+            .filter_map(|(path, rev)| {
+                (!matches!(checks.get(path), Some(Ok(Some(current))) if current == rev))
+                    .then_some(path)
+            })
+            .collect();
+        if unconfirmed.is_empty() {
+            return Some(self.message.clone());
+        }
+        let mut notice = ModelMessage::user(
+            serde_json::json!({"current_versions_unconfirmed":unconfirmed}).to_string(),
+        );
+        notice.name = Some("decision_basis_unconfirmed".into());
+        Some(notice)
+    }
+}
+
 const MAX_LABEL_BYTES: usize = 1536;
 
 fn append_if_fits(data: &mut serde_json::Value, name: &str, value: serde_json::Value) -> bool {
@@ -436,7 +475,7 @@ pub(super) fn project(
     stats: &ProtocolBodyAssemblyStats,
     input: &ModelInput,
     packed_review: Option<&crate::execution::HistoricalEvidenceReview>,
-) -> Option<ModelMessage> {
+) -> Option<Projection> {
     let execution = &turn.execution;
     let handoff = actor.services.independent_handoff
         && actor.autonomous_enabled()
@@ -730,7 +769,8 @@ pub(super) fn project(
         append_if_fits(&mut data, "delivery_comparison", lines);
     }
     let mut content = data.to_string();
-    if content.len() > MAX_LABEL_BYTES {
+    let full = content.len() <= MAX_LABEL_BYTES;
+    if !full {
         // Preserve an exact, bounded version label even with many long paths.
         let first = documents.first()?;
         content =
@@ -740,9 +780,14 @@ pub(super) fn project(
             return None;
         }
     }
-    let mut message = ModelMessage::user(content);
-    message.name = Some("decision_sources".into());
-    Some(message)
+    let basis = if full && handoff && actor.services.decision_basis {
+        applicability::project(turn, input, stats, &data)
+    } else {
+        None
+    };
+    let mut note = ModelMessage::user(content);
+    note.name = Some("decision_sources".into());
+    Some(Projection { note, basis })
 }
 
 #[cfg(test)]

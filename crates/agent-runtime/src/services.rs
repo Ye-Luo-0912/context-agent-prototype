@@ -122,6 +122,7 @@ pub struct RuntimeServices {
     pub(crate) handoff_reserve: bool,
     pub(crate) independent_handoff: bool,
     pub(crate) handoff_choice: bool,
+    pub(crate) decision_basis: bool,
     pub(crate) file_review: bool,
     pub(crate) counterexample_review: bool,
     pub(crate) project_recall: bool,
@@ -332,6 +333,7 @@ impl RuntimeServices {
             handoff_reserve: false,
             independent_handoff: false,
             handoff_choice: false,
+            decision_basis: false,
             file_review: false,
             counterexample_review: false,
             project_recall: false,
@@ -766,6 +768,13 @@ impl RuntimeServices {
     /// the review slot on changed records or on a pair of written documents.
     pub fn with_handoff_choice(mut self, enabled: bool) -> Self {
         self.handoff_choice = enabled;
+        self
+    }
+
+    /// During independent handoffs, relate an explicitly named record to
+    /// the current inputs it cites while the model can still edit the draft.
+    pub fn with_decision_basis(mut self, enabled: bool) -> Self {
+        self.decision_basis = enabled;
         self
     }
 

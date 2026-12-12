@@ -2825,9 +2825,10 @@ impl RuntimeActor {
                 });
             final_inputs.append_priced_state_note(hint, extra_note_limit, wire.as_mut());
         }
+        let mut decision_versions = None;
         if self.services.handoff_reserve
             && let Some(turn) = self.state.turn.as_ref()
-            && let Some(note) = decision_sources::project(
+            && let Some(projection) = decision_sources::project(
                 self,
                 turn,
                 &final_inputs.actual.body_cache_stats,
@@ -2835,11 +2836,26 @@ impl RuntimeActor {
                 file_review_handoff.as_ref().filter(|_| review_included),
             )
         {
-            let priced =
-                final_inputs.price_state_note(note, extra_note_limit, wire.as_ref(), |input| {
-                    self.closeout_body_bytes(input)
-                });
-            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+            // Price the optional question last. A tight request still gets
+            // the original attribution and delivery comparison unchanged.
+            let priced = final_inputs.price_state_note(
+                projection.note,
+                extra_note_limit,
+                wire.as_ref(),
+                |input| self.closeout_body_bytes(input),
+            );
+            if final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut())
+                && let Some(basis) = projection.basis
+                && let Some(note) = basis.checked_message(self).await
+            {
+                let priced =
+                    final_inputs.price_state_note(note, extra_note_limit, wire.as_ref(), |input| {
+                        self.closeout_body_bytes(input)
+                    });
+                if final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut()) {
+                    decision_versions = Some(basis.versions);
+                }
+            }
         }
         if let Some(room) = wire.as_ref() {
             let body_bytes = room.body_bytes;
@@ -3296,6 +3312,12 @@ impl RuntimeActor {
         turn.tool_surface = Some(tool_surface);
         turn.model_finalization = model_finalization;
         turn.suite_reply_basis = suite_reply_basis;
+        turn.reply_evidence.bind_decision_inputs(
+            decision_versions,
+            &body_cache_stats,
+            &turn.execution,
+            &mut reply_sources,
+        );
         turn.reply_evidence
             .set_sources(reply_sources, turn.autonomous_review_pending);
         turn.reply_evidence
