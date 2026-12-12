@@ -173,6 +173,7 @@ fn provider_key(name: &str) -> bool {
                 | "FOCUS_AGENT_COMPACT_BACKGROUND_READS"
                 | "FOCUS_AGENT_HANDOFF_RESERVE"
                 | "FOCUS_AGENT_INDEPENDENT_HANDOFF"
+                | "FOCUS_AGENT_HANDOFF_CHOICE"
                 | "AGENT_DEMO"
         )
 }
@@ -667,11 +668,15 @@ mod tests {
     fn session_can_opt_into_the_handoff_window_without_changing_its_task_cap() {
         let dir = tempfile::tempdir().unwrap();
         let mut config = value(dir.path());
-        config["environment"] = serde_json::json!({"FOCUS_AGENT_HANDOFF_RESERVE":"1"});
+        config["environment"] = serde_json::json!({"FOCUS_AGENT_HANDOFF_RESERVE":"1", "FOCUS_AGENT_INDEPENDENT_HANDOFF":"1","FOCUS_AGENT_HANDOFF_CHOICE":"1"});
         let settings: Settings = serde_json::from_value(config).unwrap();
         settings.validate().unwrap();
         assert_eq!(
             settings.environment_plan().unwrap()["FOCUS_AGENT_HANDOFF_RESERVE"],
+            "1"
+        );
+        assert_eq!(
+            settings.environment_plan().unwrap()["FOCUS_AGENT_HANDOFF_CHOICE"],
             "1"
         );
         assert_eq!(settings.max_decisions, 10);

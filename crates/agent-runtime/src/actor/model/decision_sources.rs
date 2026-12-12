@@ -511,6 +511,15 @@ pub(super) fn project(
             "current_whole_files_in_request":visible,
             "tool_rounds_including_current":room,
         });
+        if actor.services.handoff_choice
+            && input.tool_schemas.iter().any(|s| {
+                s.input_schema["properties"].get("review_handoff").is_some()
+                    || s.input_schema["properties"].get("review_pair").is_some()
+            })
+        {
+            progress["tool_rounds_after_action_and_review"] =
+                serde_json::json!(room.saturating_sub(2));
+        }
         // Keep the leading mention and the actual remaining opportunity
         // even if there are too many paths for a full progress list.
         let base = data.to_string().len() + 16;

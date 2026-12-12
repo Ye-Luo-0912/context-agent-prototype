@@ -2180,13 +2180,14 @@ impl RuntimeActor {
             return;
         }
         let limit = self.decision_round_limit();
+        let choice_readback = self.choice_readback();
         let Some(turn) = self.state.turn.as_mut() else {
             return;
         };
         let Some(batch) = turn.action_batch.as_mut() else {
             return;
         };
-        if !(1..=2).contains(&limit.saturating_sub(turn.model_round))
+        if (!(1..=2).contains(&limit.saturating_sub(turn.model_round)) && !choice_readback)
             || turn.op.is_some()
             || !turn.pending_tools.is_empty()
             || !(batch.requested == 1 || self.services.independent_handoff && batch.requested == 2)
@@ -2214,7 +2215,10 @@ impl RuntimeActor {
             && (!self.services.independent_handoff
                 || batch.requested != 1
                 || prior_reads.len() > 2
-                || limit.saturating_sub(turn.model_round) != 1)
+                || (limit.saturating_sub(turn.model_round) != 1
+                    && !(self.services.handoff_choice
+                        && prior_reads.len() == 2
+                        && limit.saturating_sub(turn.model_round) == 2)))
         {
             return;
         }

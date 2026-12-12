@@ -311,8 +311,35 @@ impl RuntimeActor {
         {
             return None;
         }
-        let (call_id, sources) = inputs(turn, stats)?;
-        let parent_calls = self.handoff_parent_calls(turn, parent, stats);
+        let requested = if self.services.handoff_choice {
+            if turn.execution.directive_revision < 2 {
+                return None;
+            }
+            match super::pair::choice(turn)? {
+                super::pair::Choice::Unavailable => {
+                    return Some(Err("eligible_pair_or_budget_unavailable"));
+                }
+                super::pair::Choice::Pair(id) => {
+                    return Some(self.pair_packet(turn, id, parent, stats, limit).await);
+                }
+                super::pair::Choice::Records(id) => Some(id),
+            }
+        } else {
+            None
+        };
+        let Some((call_id, sources)) = inputs(turn, stats) else {
+            return requested.map(|_| Err("changed_cited_records_unavailable"));
+        };
+        if requested.is_some_and(|id| id != call_id) {
+            return Some(Err("requested_record_not_trigger"));
+        }
+        let parent_calls = if requested.is_some() {
+            // The model chose this check. Keep one edit and the answer,
+            // without reserving hypothetical inspections of other files.
+            2
+        } else {
+            self.handoff_parent_calls(turn, parent, stats)
+        };
         if !self.snapshots_current(&sources).await {
             return Some(Err("handoff_sources_unconfirmed"));
         }
@@ -665,6 +692,7 @@ fn resolve(
 fn validate_report(
     content: &str,
     sources: &[CounterexampleSource],
+    selected: Option<&[super::pair::Excerpt<'_>]>,
 ) -> Result<(Assessment, Vec<serde_json::Value>), &'static str> {
     let report: Assessment =
         serde_json::from_str(content.trim()).map_err(|_| "invalid report format")?;
@@ -675,6 +703,23 @@ fn validate_report(
     }
     if !(1..=4).contains(&report.citations.len()) {
         return Err("citation count outside 1–4");
+    }
+    // Reject references outside the packet before resolving a single
+    // quote against retained source bytes, including valid but hidden lines.
+    if let Some(lines) = selected {
+        let mut covered = std::collections::BTreeSet::new();
+        for cite in &report.citations {
+            let (Citation::Line { path, line } | Citation::Both { path, line, .. }) = cite else {
+                return Err("paired references need line numbers");
+            };
+            if !lines.iter().any(|l| l.path == path && l.line == *line) {
+                return Err("citations must cover both files within the supplied lines");
+            }
+            covered.insert(path);
+        }
+        if covered.len() != 2 {
+            return Err("citations must cover both files within the supplied lines");
+        }
     }
     let excerpts = report
         .citations
@@ -688,10 +733,45 @@ pub(super) fn corroborated(
     sources: &[CounterexampleSource],
     content: &str,
 ) -> (ReviewText, Vec<FileBodyWindow>) {
-    let mut limits = vec!["Only the supplied snapshots were examined.".to_owned()];
+    render_report(sources, validate_report(content, sources, None), None)
+}
+
+pub(super) fn corroborated_pair(
+    sources: &[CounterexampleSource],
+    content: &str,
+) -> (ReviewText, Vec<FileBodyWindow>) {
+    let lines = super::pair::selected_lines(sources).unwrap_or_default();
+    let checked = validate_report(content, sources, Some(&lines));
+    let windows = lines
+        .iter()
+        .map(|l| FileBodyWindow {
+            path: l.path.into(),
+            revision: Some(l.revision.to_string()),
+            start_line: Some(l.line),
+            end_line: Some(l.line),
+            complete: false,
+            covers_file: false,
+        })
+        .collect();
+    render_report(sources, checked, Some(windows))
+}
+
+fn render_report(
+    sources: &[CounterexampleSource],
+    checked: Result<(Assessment, Vec<serde_json::Value>), &'static str>,
+    scope: Option<Vec<FileBodyWindow>>,
+) -> (ReviewText, Vec<FileBodyWindow>) {
+    let mut limits = vec![
+        if scope.is_some() {
+            "Only the supplied document lines were examined."
+        } else {
+            "Only the supplied snapshots were examined."
+        }
+        .to_owned(),
+    ];
     let mut windows = Vec::new();
     // Report only the failed check, never child prose from a rejected report.
-    let finding = match validate_report(content, sources) {
+    let finding = match checked {
         Err(reason) => {
             format!(
                 "Independent assessment unavailable: citations unconfirmed. Failed check: {reason}."
@@ -708,12 +788,17 @@ pub(super) fn corroborated(
             } = report;
             // Relationships can depend on an uncited input too. Retain every
             // reviewed scope for final and future freshness, never body coverage.
-            for source in sources {
-                let mut w = source.window();
-                w.complete = false;
-                w.covers_file = false;
-                windows.push(w);
-            }
+            windows = scope.unwrap_or_else(|| {
+                sources
+                    .iter()
+                    .map(|source| {
+                        let mut w = source.window();
+                        w.complete = false;
+                        w.covers_file = false;
+                        w
+                    })
+                    .collect()
+            });
             // Keep competing interpretations separate from quoted observations.
             // Partial questions can reverse meaning. Retain only whole items.
             for (label, items) in [

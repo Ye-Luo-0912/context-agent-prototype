@@ -121,6 +121,7 @@ pub struct RuntimeServices {
     pub(crate) compact_background_reads: bool,
     pub(crate) handoff_reserve: bool,
     pub(crate) independent_handoff: bool,
+    pub(crate) handoff_choice: bool,
     pub(crate) file_review: bool,
     pub(crate) counterexample_review: bool,
     pub(crate) project_recall: bool,
@@ -330,6 +331,7 @@ impl RuntimeServices {
             compact_background_reads: false,
             handoff_reserve: false,
             independent_handoff: false,
+            handoff_choice: false,
             file_review: false,
             counterexample_review: false,
             project_recall: false,
@@ -757,6 +759,13 @@ impl RuntimeServices {
     /// Only effective with the handoff policy and its write receipts enabled.
     pub fn with_independent_handoff(mut self, enabled: bool) -> Self {
         self.independent_handoff = enabled;
+        self
+    }
+
+    /// Within independent handoffs only, let the parent explicitly spend
+    /// the review slot on changed records or on a pair of written documents.
+    pub fn with_handoff_choice(mut self, enabled: bool) -> Self {
+        self.handoff_choice = enabled;
         self
     }
 

@@ -1414,6 +1414,9 @@ async fn compose_runtime(
             env.var_os("FOCUS_AGENT_INDEPENDENT_HANDOFF").as_deref()
                 == Some(std::ffi::OsStr::new("1")),
         )
+        .with_handoff_choice(
+            env.var_os("FOCUS_AGENT_HANDOFF_CHOICE").as_deref() == Some(std::ffi::OsStr::new("1")),
+        )
         .with_compact_background_reads(
             env.var_os("FOCUS_AGENT_COMPACT_BACKGROUND_READS")
                 .as_deref()

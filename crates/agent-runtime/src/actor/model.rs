@@ -1490,6 +1490,31 @@ impl RuntimeActor {
         // set. Runtime owns the sole bounded projection so Task MustSurface
         // can never disappear inside a provider adapter before policy sees it.
         let mut candidates = self.services.tool_snapshot();
+        if self.offer_handoff_choice() {
+            for spec in &mut candidates.specs {
+                let (key, description) = match spec.name.as_str() {
+                    "fs.read" => (
+                        "review_handoff",
+                        "Optional independent check of changed, previously cited records. Costs one decision.",
+                    ),
+                    "fs.write" if self.offer_pair_choice() => (
+                        "review_pair",
+                        "Optional independent consistency check of two documents written together. Compares readback excerpts. Costs one decision.",
+                    ),
+                    _ => continue,
+                };
+                if let Some(properties) = spec
+                    .input_schema
+                    .get_mut("properties")
+                    .and_then(serde_json::Value::as_object_mut)
+                {
+                    properties.insert(
+                        key.into(),
+                        serde_json::json!({"type":"boolean","description":description}),
+                    );
+                }
+            }
+        }
         if self.services.file_review
             && let Some(properties) = candidates
                 .specs
