@@ -23,6 +23,7 @@ CASES = (
     "stable",
     "changed",
     "independent",
+    "deferred",
     "progress",
     "lineage",
     "bad-citation",
@@ -99,7 +100,7 @@ async def exercise(root, creator, binary, case):
     if case == "unrelated":
         question = "What is the current basis for reversing OAK-638?"
     followup = [read(HANDOFF)] if case not in ("unrelated", "late") else []
-    if case in ("progress", "lineage"):
+    if case in ("progress", "lineage", "deferred"):
         producer.append(
             (
                 "task_manage",
@@ -109,10 +110,21 @@ async def exercise(root, creator, binary, case):
                 },
             )
         )
-    independent = case in ("independent", "bad-citation", "progress", "lineage")
+    independent = case in (
+        "independent",
+        "bad-citation",
+        "progress",
+        "lineage",
+        "deferred",
+    )
     changed = case == "changed" or independent
     if changed:
         followup.append(read(REPORT))
+    if case == "deferred":
+        followup = [
+            read(REPORT),
+            ("fs_read", {"path": HANDOFF, "review_handoff": True}),
+        ]
     final = AFTER if changed else BEFORE if case == "late" else "Reviewed."
     plans = {"day": (producer, "Prepared a handoff."), "next": (followup, final)}
     wires = {"day": [], "next": []}
@@ -154,7 +166,7 @@ async def exercise(root, creator, binary, case):
         )
 
     def permit(name, args):
-        if case in ("progress", "lineage") and name == "task.manage":
+        if case in ("progress", "lineage", "deferred") and name == "task.manage":
             return True
         return name in ("fs.read", "task.notes") or (
             name == "fs.write" and args.get("path") == HANDOFF
@@ -175,6 +187,8 @@ async def exercise(root, creator, binary, case):
         )
         if independent:
             config["environment"]["FOCUS_AGENT_INDEPENDENT_HANDOFF"] = "1"
+        if case == "deferred":
+            config["environment"]["FOCUS_AGENT_HANDOFF_CHOICE"] = "1"
         write_json(profile, config)
         for phase in plans:
             (root / phase).mkdir()
@@ -351,6 +365,33 @@ async def exercise(root, creator, binary, case):
         assert REPORT in final_view.get(
             "other_whole_file_observations", []
         ) or REPORT in final_view.get("call_id_by_path", {})
+    if case == "deferred":
+        assert roles == ["main", "main", "evidence_review", "main"]
+        assert view["current_full_text_in_request"] == [RULE]
+        assert restored.count(digest(project / RULE)) == 1
+        assert saved[0]["call_id"] == "call-next-0"
+        assert origin(wires["next"][1])["handoff"]["review_options"]["review_handoff"]
+        assert not final_view["handoff"]["review_options"]["review_handoff"]
+        schemas = [
+            next(
+                t["function"]["parameters"]
+                for t in q["tools"]
+                if t["function"]["name"] == "fs_read"
+            )
+            for q in wires["next"]
+            if not is_reviewer(q)
+        ]
+        assert all(
+            s == schemas[0] and "review_handoff" in s["properties"] for s in schemas
+        )
+        assert (
+            sum(
+                e["event"]["type"] == "tool_finished"
+                and e["event"]["output"]["metadata"].get("path") == REPORT
+                for e in cold["events"]
+            )
+            == 1
+        )
     if case == "lineage":
         assert "call_id_by_path" not in view
         call = final_view["call_id_by_path"][REPORT]
