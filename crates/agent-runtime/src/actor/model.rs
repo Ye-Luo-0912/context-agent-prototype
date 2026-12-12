@@ -1490,7 +1490,10 @@ impl RuntimeActor {
         // set. Runtime owns the sole bounded projection so Task MustSurface
         // can never disappear inside a provider adapter before policy sees it.
         let mut candidates = self.services.tool_snapshot();
-        if self.offer_handoff_choice() {
+        // Keep argument definitions independent of decision count. The
+        // current-state frame describes the slot; dispatch checks it again.
+        // Tool selection, authorization and text-only finalization still apply.
+        if self.handoff_choice_context() {
             for spec in &mut candidates.specs {
                 let (key, description) = match spec.name.as_str() {
                     "fs.read" => (
