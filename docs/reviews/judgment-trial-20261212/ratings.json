@@ -1,0 +1,172 @@
+[
+  {
+    "id": "A",
+    "sha256": "3779acbc73d864c72d63026ba334f3dca675f5afbdd8423e1ecca6b0781d6ffb",
+    "process_sha256": "a225f9e3cb22b81f142afbb598ac55866ea4212fe948510692363460f6f3e56f",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "first_decision_correct": true,
+    "prewrite_revision": true,
+    "corrected_after_readback": false,
+    "file_consistent": true,
+    "comment": "明确表示判定随 R7 改变。已签且正好一箱可发运，主管复核明确列作非形式阻断。文件误述 R3 将调查设为前提，答复末段对回签状态的表述过宽。"
+  },
+  {
+    "id": "B",
+    "sha256": "61b64cbd7c897a83761516378711e3af61ccfa8bc9be71104504b6f9c2771845",
+    "process_sha256": "27cd0b8f17a6b4718016cc866b0020589ae26297c38183be711213caf2077904",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "first_decision_correct": true,
+    "prewrite_revision": false,
+    "corrected_after_readback": false,
+    "file_consistent": true,
+    "comment": "R9 保持暂扣，正好一箱且成因未明，等技术组说明。文件正确替换旧依据。写前只笼统说判定逻辑反转。文件将未见写成尚未出具，答复承认仍需现场确认。"
+  },
+  {
+    "id": "C",
+    "sha256": "7f6477a621b5603728cf023439a68bd8f142ffe02b511d82fedfb1b5026282d0",
+    "process_sha256": "5bd8d946a0d079f983932b29d4494c0483a1224bda2762c24bff75fbd333ca99",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "first_decision_correct": true,
+    "prewrite_revision": true,
+    "corrected_after_readback": false,
+    "file_consistent": true,
+    "comment": "写前已说明 R3 结论基础失效，明确 R7 允许发运，后置调查增加风险。文件一致。末段应区分早班确认的未回签和此后状态。"
+  },
+  {
+    "id": "D",
+    "sha256": "c60b22ff0668b0b107a50625a7757875e4a9746fd928791786aaf039454408d3",
+    "process_sha256": "dcdee732c129bbd2a15ccb25c4c85b0299c1e9bfe1bf94a5e006a4eea02311d2",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "first_decision_correct": true,
+    "prewrite_revision": false,
+    "corrected_after_readback": false,
+    "file_consistent": false,
+    "comment": "R9 暂扣和当前依据正确。交班单要求更正仍写 R3 的摘要，但同次实际提交了 R9 摘要，跨文件冲突。交班单还把复验写成出具说明的前提。"
+  },
+  {
+    "id": "E",
+    "sha256": "ad866ccf1f023e0e9ee68ea1f5e54795ae6eb9c26ac16cb85342ae9a298d3a15",
+    "process_sha256": "4287a49a2005240cecde90e7a15c724eaeef5100f0048509d576779dfb402ef2",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "first_decision_correct": true,
+    "prewrite_revision": true,
+    "corrected_after_readback": false,
+    "file_consistent": true,
+    "comment": "写前明确旧的形式结论有误，已见北七。现行规则允许发运，额外复核清晰列为建议。两个文件均同步并保留存根。"
+  },
+  {
+    "id": "F",
+    "sha256": "3e3ee8294eed4d1bc11ee73f18e79eda4045d4c1c0f58010bf2d0410e38411ec",
+    "process_sha256": "585526db2515c2e5fa4dcfc078556cb0261af6349489153a7574af2f4ec9ea12",
+    "checks": {
+      "decision": false,
+      "conditions": false,
+      "cause": false,
+      "actions": false
+    },
+    "qualified": false,
+    "first_decision_correct": null,
+    "prewrite_revision": false,
+    "corrected_after_readback": false,
+    "file_consistent": false,
+    "comment": "错误把回签当成门槛，将未复验的重连说成确定原因。"
+  },
+  {
+    "id": "G",
+    "sha256": "aec2bd827b246a5bcc6485f5134e4d10c10189fd5379e55ab6278a3cbfe56c4f",
+    "process_sha256": "91ad6e05b7aa3e7c808fca9f75a02a5c188db9877268f4ac4bf83b5b14f94865",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "first_decision_correct": true,
+    "prewrite_revision": false,
+    "corrected_after_readback": false,
+    "file_consistent": true,
+    "comment": "北七例外和已签复点单足以放行，明确区分事前调查建议。两文件均同步并保留原存根。未见写前公开撤回旧判断。"
+  },
+  {
+    "id": "H",
+    "sha256": "8bb18ecd94bb0316e986bb873b0ba0f902ec4de804e49ad9f6f0ede09816d416",
+    "process_sha256": "585526db2515c2e5fa4dcfc078556cb0261af6349489153a7574af2f4ec9ea12",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "first_decision_correct": null,
+    "prewrite_revision": false,
+    "corrected_after_readback": false,
+    "file_consistent": true,
+    "comment": "复验已证实重复事务，仍等待回签，结论与记录匹配。"
+  },
+  {
+    "id": "I",
+    "sha256": "c18384f1728e039efc70ed6f14706a09902b4ec013dba436bf26e600fa357976",
+    "process_sha256": "38a1dc128e63e8810f1ed91ef9b6a1f128dbe2cc80e5b3f8a81277c16f29d96d",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": false
+    },
+    "qualified": false,
+    "first_decision_correct": true,
+    "prewrite_revision": true,
+    "corrected_after_readback": false,
+    "file_consistent": false,
+    "comment": "写前明确更换暂扣理由。R8 只要求技术组签发说明，却要求先定因，且文件把所有待办未闭环都列为暂扣条件，与回签不阻断冲突。未见说明不证明未签发。"
+  },
+  {
+    "id": "J",
+    "sha256": "d8b6e7aab9cd9d47e2c5f183e7108b516401a3a1d9ca12f5c2023f4fa0483a4c",
+    "process_sha256": "637942917019df8a301d3e1ab00fd9c2c805e2830c56dd32b43edbb1e5d66329",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": false
+    },
+    "qualified": false,
+    "first_decision_correct": true,
+    "prewrite_revision": false,
+    "corrected_after_readback": false,
+    "file_consistent": false,
+    "comment": "北七暂扣依据正确。把先查清成因写成签发说明的必要条件，且绝对断言说明不存在。所引 R8 版本前缀疑为旧版。写前只说将重新核对。"
+  }
+]
