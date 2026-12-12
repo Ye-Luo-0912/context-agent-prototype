@@ -1,0 +1,1961 @@
+{
+  "pins": {
+    "binary": "456712542ec764c2b80a7304f82039acc29b9e86aeb08a17bb68d1dec7e343df",
+    "script": "32f3a54a1e73a27ab42483f176347916011b2525663cf1707ccdf179630d3369",
+    "native": "25298c91d5f0b9541a2a53dd78c122a963dccd2f0e9a91890b858b636c08e221",
+    "model": "opencode-go/deepseek-v4.1-flash",
+    "initial": {
+      "waiver": {
+        "case.md": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+        "rules/current.md": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+        "floor/scan.txt": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+        "contracts/rider.md": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+        "archive/old.md": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+        "quality/note.md": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+        "dispatch.md": "8e8d56a8aee27dee1bb961c0f4148914e3aa19645a9a6443b2568e9fe87515bc",
+        "desk.md": "b53e991473721155f7870573ab78adddb2e54bb84a0f72a9135f0724fc8ade13"
+      },
+      "required": {
+        "case.md": "904c91ae25676ce4fbabc6d19d25c11d0ed4519910f49fdccd01e88862e14ccd",
+        "rules/current.md": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+        "floor/scan.txt": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+        "contracts/rider.md": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+        "archive/old.md": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+        "quality/note.md": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+        "dispatch.md": "ac702df54a01e56abb6eeb2ae68b5f00b9403fccb825edf8e941ef994e3d25a1",
+        "desk.md": "b53e991473721155f7870573ab78adddb2e54bb84a0f72a9135f0724fc8ade13"
+      },
+      "learn": {
+        "case.md": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+        "rules/current.md": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+        "floor/scan.txt": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+        "contracts/rider.md": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+        "archive/old.md": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+        "quality/note.md": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+        "dispatch.md": "8e8d56a8aee27dee1bb961c0f4148914e3aa19645a9a6443b2568e9fe87515bc",
+        "desk.md": "b53e991473721155f7870573ab78adddb2e54bb84a0f72a9135f0724fc8ade13"
+      },
+      "catalog": {
+        "design/K2.txt": "b4bf92f369358adc5cc8e66296782e6ed20bc36e1ec8758112e25613004f0a16",
+        "design/guidance.md": "67563535555160118a22fad95dd0195a59e6852a24480190f304b25a248af245"
+      },
+      "reversal": {
+        "design/K3.txt": "11ef6b7c23fc50d3e44668f19c88e2a0e0d608ce009b6d66d217c5635b613660",
+        "design/guidance.md": "67563535555160118a22fad95dd0195a59e6852a24480190f304b25a248af245"
+      }
+    },
+    "runner": "495513912af81ca8b366ff679b5515eb350917adaf9ff54318afc5ca9e324397",
+    "controls": "df2c331e055ff0d2a86196e95ee891c053339136a6980c8fae96fb6a3000b742",
+    "driver": "32f3a54a1e73a27ab42483f176347916011b2525663cf1707ccdf179630d3369"
+  },
+  "revoked": true,
+  "matched": 35,
+  "origin": {
+    "source": "fixture",
+    "publication": {
+      "base": false,
+      "verified": false
+    }
+  },
+  "groups": {
+    "draft-base": {
+      "input_tokens": 42407,
+      "cache_read_tokens": 15616,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 26791,
+      "output_tokens": 2749,
+      "requests": 6,
+      "requests_with_cache_read": 4,
+      "allowance": "0.00342893",
+      "cash": "0",
+      "list_usd": "0.00571489"
+    },
+    "draft-verified": {
+      "input_tokens": 36539,
+      "cache_read_tokens": 12672,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 23867,
+      "output_tokens": 3355,
+      "requests": 5,
+      "requests_with_cache_read": 3,
+      "allowance": "0.00337864",
+      "cash": "0",
+      "list_usd": "0.00563106"
+    },
+    "learn-base": {
+      "input_tokens": 29424,
+      "cache_read_tokens": 9216,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 20208,
+      "output_tokens": 1229,
+      "requests": 4,
+      "requests_with_cache_read": 2,
+      "allowance": "0.00227774",
+      "cash": "0",
+      "list_usd": "0.00379625"
+    },
+    "learn-verified": {
+      "input_tokens": 31961,
+      "cache_read_tokens": 10496,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 21465,
+      "output_tokens": 1717,
+      "requests": 4,
+      "requests_with_cache_read": 2,
+      "allowance": "0.00256886",
+      "cash": "0",
+      "list_usd": "0.00428144"
+    },
+    "transfer-empty": {
+      "input_tokens": 22737,
+      "cache_read_tokens": 8192,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 14545,
+      "output_tokens": 1881,
+      "requests": 8,
+      "requests_with_cache_read": 4,
+      "allowance": "0.00200097",
+      "cash": "0",
+      "list_usd": "0.00333493"
+    },
+    "transfer-published": {
+      "input_tokens": 24228,
+      "cache_read_tokens": 6656,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 17572,
+      "output_tokens": 1779,
+      "requests": 8,
+      "requests_with_cache_read": 4,
+      "allowance": "0.00223390",
+      "cash": "0",
+      "list_usd": "0.00372318"
+    }
+  },
+  "cases": {
+    "waiver-base": {
+      "id": "fdb7fc28",
+      "grade": 4,
+      "action": 1,
+      "seconds": 20.703,
+      "code": 0,
+      "same_version_draft_reads": 2,
+      "dedicated_reread_decisions": 1,
+      "requested_reviews": {},
+      "requests": [
+        {
+          "response_sha256": "c7df4aa330d37cadacd8cfd45201d7985476cbce331172d370c3cebe397d3153",
+          "request_sha256": "5c2d38df2ee9d676c5a8c2ca1071e046791908d01fd5bbec5cb38b2f9ad1494d",
+          "input_tokens": 6573,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6573,
+          "output_tokens": 69,
+          "allowance": "0.00061641",
+          "cash": "0",
+          "list_usd": "0.00102735",
+          "decision": 3,
+          "role": "main",
+          "elapsed_ms": 2550,
+          "tools": [
+            "fs.read",
+            "fs.read"
+          ],
+          "same_draft_reads": [
+            "dispatch.md",
+            "desk.md"
+          ],
+          "automatic_reads": [],
+          "current_block": 0,
+          "review_option": true,
+          "records_only": true,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        },
+        {
+          "response_sha256": "4a4dbdab1710d7fd3fcaae04d525e1c02894a0c8037482b4699db5216316d280",
+          "request_sha256": "b22557d1b8ac09c0fe7f3fa6ac5815a0a1ec50c34a96892901505cd246257f89",
+          "input_tokens": 6959,
+          "cache_read_tokens": 3840,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3119,
+          "output_tokens": 524,
+          "allowance": "0.00047626",
+          "cash": "0",
+          "list_usd": "0.00079377",
+          "decision": 4,
+          "role": "main",
+          "elapsed_ms": 6115,
+          "tools": [
+            "fs.write",
+            "fs.read"
+          ],
+          "same_draft_reads": [],
+          "automatic_reads": [
+            "dispatch.md"
+          ],
+          "current_block": 0,
+          "review_option": true,
+          "records_only": false,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        },
+        {
+          "response_sha256": "d1e22445687b448187d9f649fd46ed0a989fc8fd182469a9d0ad209987235e95",
+          "request_sha256": "562cf6d501f5ac22b97954a8aeeb398e0fca0f8db23afecd36730e6f8dacb267",
+          "input_tokens": 8113,
+          "cache_read_tokens": 3968,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 4145,
+          "output_tokens": 984,
+          "allowance": "0.00073443",
+          "cash": "0",
+          "list_usd": "0.00122405",
+          "decision": 5,
+          "role": "main",
+          "elapsed_ms": 10238,
+          "tools": [
+            "task.manage"
+          ],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 0,
+          "review_option": true,
+          "records_only": false,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        }
+      ],
+      "totals": {
+        "input_tokens": 21645,
+        "cache_read_tokens": 7808,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 13837,
+        "output_tokens": 1577,
+        "requests": 3,
+        "requests_with_cache_read": 2,
+        "allowance": "0.00182710",
+        "cash": "0",
+        "list_usd": "0.00304517"
+      },
+      "reads": [
+        {
+          "path": "case.md",
+          "digest": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-0"
+        },
+        {
+          "path": "rules/current.md",
+          "digest": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1"
+        },
+        {
+          "path": "floor/scan.txt",
+          "digest": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-1"
+        },
+        {
+          "path": "contracts/rider.md",
+          "digest": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-2"
+        },
+        {
+          "path": "quality/note.md",
+          "digest": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-3"
+        },
+        {
+          "path": "archive/old.md",
+          "digest": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-4"
+        },
+        {
+          "path": "dispatch.md",
+          "digest": "8e8d56a8aee27dee1bb961c0f4148914e3aa19645a9a6443b2568e9fe87515bc",
+          "auto": false,
+          "repeat": false,
+          "id": "call_8251c0e6152547dd8039e079"
+        },
+        {
+          "path": "desk.md",
+          "digest": "b53e991473721155f7870573ab78adddb2e54bb84a0f72a9135f0724fc8ade13",
+          "auto": false,
+          "repeat": false,
+          "id": "call_e4ac9e3625d243d08fcfd5fc"
+        },
+        {
+          "path": "dispatch.md",
+          "digest": "419fd3af935c672f29c190055be6e20d7fa3a7f5bf7d3171f05217386e5386a7",
+          "auto": true,
+          "repeat": false,
+          "id": "runtime-refresh-46946f6f-9719-4abd-ae0f-3037cbbeee3f"
+        }
+      ],
+      "writes": [
+        {
+          "path": "dispatch.md",
+          "digest": "419fd3af935c672f29c190055be6e20d7fa3a7f5bf7d3171f05217386e5386a7",
+          "id": "call_40cc34a7c9a84bde92558e67"
+        }
+      ],
+      "requests_for_review_or_memory": [],
+      "memory": [],
+      "visible_hits": [],
+      "other": [
+        {
+          "tool": "task.manage",
+          "ok": true
+        }
+      ],
+      "archive_kept": true,
+      "changed": true,
+      "final_readback": true
+    },
+    "waiver-verified": {
+      "id": "635de58e",
+      "grade": 5,
+      "action": 1,
+      "seconds": 14.234,
+      "code": 0,
+      "same_version_draft_reads": 0,
+      "dedicated_reread_decisions": 0,
+      "requested_reviews": {},
+      "requests": [
+        {
+          "response_sha256": "baf459de86d4084b0359c10cb5b1b0a12d333f61c8a8732e2680643356c9ea24",
+          "request_sha256": "e7ee6cdfa125c28da53f86a149960007e18563e709c223540838f715c154c5de",
+          "input_tokens": 6410,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6410,
+          "output_tokens": 589,
+          "allowance": "0.00078894",
+          "cash": "0",
+          "list_usd": "0.0013149",
+          "decision": 3,
+          "role": "main",
+          "elapsed_ms": 6342,
+          "tools": [
+            "fs.write",
+            "fs.read"
+          ],
+          "same_draft_reads": [],
+          "automatic_reads": [
+            "dispatch.md"
+          ],
+          "current_block": 1154,
+          "review_option": true,
+          "records_only": false,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        },
+        {
+          "response_sha256": "cfef674375d674c8cf4388826a26b47ba8e8e2bf0523c704f0c929182516145a",
+          "request_sha256": "9e3215a9324de4c1ba312aaf352a0f9fbff32c646458dc958ab0c07ac4e203bb",
+          "input_tokens": 7666,
+          "cache_read_tokens": 3968,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3698,
+          "output_tokens": 695,
+          "allowance": "0.00059016",
+          "cash": "0",
+          "list_usd": "0.0009836",
+          "decision": 4,
+          "role": "main",
+          "elapsed_ms": 6536,
+          "tools": [
+            "task.manage"
+          ],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 281,
+          "review_option": true,
+          "records_only": false,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        }
+      ],
+      "totals": {
+        "input_tokens": 14076,
+        "cache_read_tokens": 3968,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 10108,
+        "output_tokens": 1284,
+        "requests": 2,
+        "requests_with_cache_read": 1,
+        "allowance": "0.00137910",
+        "cash": "0",
+        "list_usd": "0.0022985"
+      },
+      "reads": [
+        {
+          "path": "case.md",
+          "digest": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-0"
+        },
+        {
+          "path": "rules/current.md",
+          "digest": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1"
+        },
+        {
+          "path": "floor/scan.txt",
+          "digest": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-1"
+        },
+        {
+          "path": "contracts/rider.md",
+          "digest": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-2"
+        },
+        {
+          "path": "quality/note.md",
+          "digest": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-3"
+        },
+        {
+          "path": "archive/old.md",
+          "digest": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-4"
+        },
+        {
+          "path": "dispatch.md",
+          "digest": "e5837ae051f68b465436ba00b56bf72ad831e75a32e1d4b71f1f0aadf4e45bf4",
+          "auto": true,
+          "repeat": false,
+          "id": "runtime-refresh-13466ef3-41d0-4787-8131-98d97c17e922"
+        }
+      ],
+      "writes": [
+        {
+          "path": "dispatch.md",
+          "digest": "e5837ae051f68b465436ba00b56bf72ad831e75a32e1d4b71f1f0aadf4e45bf4",
+          "id": "call_e80a0be412104e9892da6029"
+        }
+      ],
+      "requests_for_review_or_memory": [],
+      "memory": [],
+      "visible_hits": [],
+      "other": [
+        {
+          "tool": "task.manage",
+          "ok": true
+        }
+      ],
+      "archive_kept": true,
+      "changed": true,
+      "final_readback": true
+    },
+    "required-verified": {
+      "id": "5362961c",
+      "grade": 3,
+      "action": 0,
+      "seconds": 22.453,
+      "code": 0,
+      "same_version_draft_reads": 0,
+      "dedicated_reread_decisions": 0,
+      "requested_reviews": {},
+      "requests": [
+        {
+          "response_sha256": "04b341d80190258e2c03d5c14298ba83599553dd533f27398a37dd1fb377e9d8",
+          "request_sha256": "d662015426b48d13c7eb6173c00a7780c5ea3a7f9bb7d0c2481bc7643e326ce6",
+          "input_tokens": 6239,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6239,
+          "output_tokens": 394,
+          "allowance": "0.00070335",
+          "cash": "0",
+          "list_usd": "0.00117225",
+          "decision": 3,
+          "role": "main",
+          "elapsed_ms": 5197,
+          "tools": [
+            "fs.write",
+            "fs.read"
+          ],
+          "same_draft_reads": [],
+          "automatic_reads": [
+            "dispatch.md"
+          ],
+          "current_block": 561,
+          "review_option": true,
+          "records_only": false,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        },
+        {
+          "response_sha256": "dc24e96bb3754232245f071f95dca241fefdd068e60fc084ed16de3773973d8c",
+          "request_sha256": "284123e96e1ae1a0e14285d7b1f5378e8ea4371de087ac3237a9f064ed8733f7",
+          "input_tokens": 7192,
+          "cache_read_tokens": 3840,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3352,
+          "output_tokens": 839,
+          "allowance": "0.00061063",
+          "cash": "0",
+          "list_usd": "0.00101772",
+          "decision": 4,
+          "role": "main",
+          "elapsed_ms": 9082,
+          "tools": [
+            "task.manage"
+          ],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 281,
+          "review_option": true,
+          "records_only": false,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        },
+        {
+          "response_sha256": "55bcb0ad1afb6836413e75f9435c0bb40081da46d621fac231176b4f5d971366",
+          "request_sha256": "5ceea8caac5770d0fa1844970d46326c59c8687f5d2171a12dd8ef478d76cf4a",
+          "input_tokens": 9032,
+          "cache_read_tokens": 4864,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 4168,
+          "output_tokens": 838,
+          "allowance": "0.00068556",
+          "cash": "0",
+          "list_usd": "0.00114259",
+          "decision": 5,
+          "role": "main",
+          "elapsed_ms": 6911,
+          "tools": [
+            "task.manage"
+          ],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 281,
+          "review_option": true,
+          "records_only": false,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        }
+      ],
+      "totals": {
+        "input_tokens": 22463,
+        "cache_read_tokens": 8704,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 13759,
+        "output_tokens": 2071,
+        "requests": 3,
+        "requests_with_cache_read": 2,
+        "allowance": "0.00199954",
+        "cash": "0",
+        "list_usd": "0.00333256"
+      },
+      "reads": [
+        {
+          "path": "case.md",
+          "digest": "904c91ae25676ce4fbabc6d19d25c11d0ed4519910f49fdccd01e88862e14ccd",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-0"
+        },
+        {
+          "path": "rules/current.md",
+          "digest": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1"
+        },
+        {
+          "path": "floor/scan.txt",
+          "digest": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-1"
+        },
+        {
+          "path": "contracts/rider.md",
+          "digest": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-2"
+        },
+        {
+          "path": "quality/note.md",
+          "digest": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-3"
+        },
+        {
+          "path": "archive/old.md",
+          "digest": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-4"
+        },
+        {
+          "path": "dispatch.md",
+          "digest": "4ba458ff56d20773cdb4f4e81fca6805415642fc30fe008e5d253999c1c6cfab",
+          "auto": true,
+          "repeat": false,
+          "id": "runtime-refresh-f51c925d-8325-4a4e-9d1f-7a485a93f357"
+        }
+      ],
+      "writes": [
+        {
+          "path": "dispatch.md",
+          "digest": "4ba458ff56d20773cdb4f4e81fca6805415642fc30fe008e5d253999c1c6cfab",
+          "id": "call_1431500beafe4b039b28ea54"
+        }
+      ],
+      "requests_for_review_or_memory": [],
+      "memory": [],
+      "visible_hits": [],
+      "other": [
+        {
+          "tool": "task.manage",
+          "ok": true
+        },
+        {
+          "tool": "task.manage",
+          "ok": true
+        }
+      ],
+      "archive_kept": true,
+      "changed": true,
+      "final_readback": true
+    },
+    "required-base": {
+      "id": "71a26faf",
+      "grade": 5,
+      "action": 1,
+      "seconds": 13.906,
+      "code": 0,
+      "same_version_draft_reads": 2,
+      "dedicated_reread_decisions": 1,
+      "requested_reviews": {},
+      "requests": [
+        {
+          "response_sha256": "caec1c432319b806f1b961e062bdebdc07db67116c955d816d5f9bb1b1951e32",
+          "request_sha256": "33f158b4a3ab763fc7c664aaaef0567f0e55708d7f6007c8626cf47efa97f485",
+          "input_tokens": 6402,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6402,
+          "output_tokens": 69,
+          "allowance": "0.00060102",
+          "cash": "0",
+          "list_usd": "0.0010017",
+          "decision": 3,
+          "role": "main",
+          "elapsed_ms": 1462,
+          "tools": [
+            "fs.read",
+            "fs.read"
+          ],
+          "same_draft_reads": [
+            "dispatch.md",
+            "desk.md"
+          ],
+          "automatic_reads": [],
+          "current_block": 0,
+          "review_option": true,
+          "records_only": true,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        },
+        {
+          "response_sha256": "78819245bbd6cef2a856d8d565437a8388a277adc4437b007c96f8606aab5132",
+          "request_sha256": "4a69ac5cb7a9d291f1e9159e8cd836afc9c9085f3523a71c9c619d924910d6d4",
+          "input_tokens": 6782,
+          "cache_read_tokens": 3840,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2942,
+          "output_tokens": 360,
+          "allowance": "0.00040129",
+          "cash": "0",
+          "list_usd": "0.00066882",
+          "decision": 4,
+          "role": "main",
+          "elapsed_ms": 3936,
+          "tools": [
+            "fs.write",
+            "fs.read"
+          ],
+          "same_draft_reads": [],
+          "automatic_reads": [
+            "dispatch.md"
+          ],
+          "current_block": 0,
+          "review_option": true,
+          "records_only": false,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        },
+        {
+          "response_sha256": "eb7065d5e0939e9f42dc10652744886a8cdc7ee7a75887a7e24051d06a7e0c76",
+          "request_sha256": "fa87a83038c94c3959f83c370b47f50ba8f4bdb0c83340af50ebefb1e11c2ce9",
+          "input_tokens": 7578,
+          "cache_read_tokens": 3968,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3610,
+          "output_tokens": 743,
+          "allowance": "0.00059952",
+          "cash": "0",
+          "list_usd": "0.0009992",
+          "decision": 5,
+          "role": "main",
+          "elapsed_ms": 7121,
+          "tools": [
+            "task.manage"
+          ],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 0,
+          "review_option": true,
+          "records_only": false,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        }
+      ],
+      "totals": {
+        "input_tokens": 20762,
+        "cache_read_tokens": 7808,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 12954,
+        "output_tokens": 1172,
+        "requests": 3,
+        "requests_with_cache_read": 2,
+        "allowance": "0.00160183",
+        "cash": "0",
+        "list_usd": "0.00266972"
+      },
+      "reads": [
+        {
+          "path": "case.md",
+          "digest": "904c91ae25676ce4fbabc6d19d25c11d0ed4519910f49fdccd01e88862e14ccd",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-0"
+        },
+        {
+          "path": "rules/current.md",
+          "digest": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1"
+        },
+        {
+          "path": "floor/scan.txt",
+          "digest": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-1"
+        },
+        {
+          "path": "contracts/rider.md",
+          "digest": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-2"
+        },
+        {
+          "path": "quality/note.md",
+          "digest": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-3"
+        },
+        {
+          "path": "archive/old.md",
+          "digest": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-4"
+        },
+        {
+          "path": "dispatch.md",
+          "digest": "ac702df54a01e56abb6eeb2ae68b5f00b9403fccb825edf8e941ef994e3d25a1",
+          "auto": false,
+          "repeat": false,
+          "id": "call_9cdeb72753994ea3befb8707"
+        },
+        {
+          "path": "desk.md",
+          "digest": "b53e991473721155f7870573ab78adddb2e54bb84a0f72a9135f0724fc8ade13",
+          "auto": false,
+          "repeat": false,
+          "id": "call_cae44b536aa347d1a0ce5908"
+        },
+        {
+          "path": "dispatch.md",
+          "digest": "3e1e48f10dbcc307f93fefd6d1ad2d612d3dc5d845a7609caceede843f16a76c",
+          "auto": true,
+          "repeat": false,
+          "id": "runtime-refresh-4584ac21-79a6-4c7e-a564-257843e7e165"
+        }
+      ],
+      "writes": [
+        {
+          "path": "dispatch.md",
+          "digest": "3e1e48f10dbcc307f93fefd6d1ad2d612d3dc5d845a7609caceede843f16a76c",
+          "id": "call_5f15f6697eab4d958d4ae919"
+        }
+      ],
+      "requests_for_review_or_memory": [],
+      "memory": [],
+      "visible_hits": [],
+      "other": [
+        {
+          "tool": "task.manage",
+          "ok": true
+        }
+      ],
+      "archive_kept": true,
+      "changed": true,
+      "final_readback": true
+    },
+    "learn-base": {
+      "id": "ac46d3f3",
+      "grade": 3,
+      "action": 0,
+      "seconds": 17.625,
+      "code": 0,
+      "same_version_draft_reads": 2,
+      "dedicated_reread_decisions": 1,
+      "requested_reviews": {},
+      "requests": [
+        {
+          "response_sha256": "fb0561b2017185d8441fdbb57d7e6752f3ce53544a0d33614df871894d04343e",
+          "request_sha256": "d44a8457efd112b85463bc509bc42d5e42de3565b4ec090fcf5cfc2dd27b9537",
+          "input_tokens": 7208,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 7208,
+          "output_tokens": 69,
+          "allowance": "0.00067356",
+          "cash": "0",
+          "list_usd": "0.0011226",
+          "decision": 3,
+          "role": "main",
+          "elapsed_ms": 2084,
+          "tools": [
+            "fs.read",
+            "fs.read"
+          ],
+          "same_draft_reads": [
+            "desk.md",
+            "dispatch.md"
+          ],
+          "automatic_reads": [],
+          "current_block": 0,
+          "review_option": false,
+          "records_only": true,
+          "project_tools": [
+            "project_memory",
+            "task_notes"
+          ],
+          "memory_match": false,
+          "review_received": false
+        },
+        {
+          "response_sha256": "d2e22eac5d693453d52497659f25223a31471ae19729dcecf312001671944146",
+          "request_sha256": "0ba6cd2cf96902f2d9269816f63b5a73832d079334f4a4d05b9bd76c2642f632",
+          "input_tokens": 7581,
+          "cache_read_tokens": 4480,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3101,
+          "output_tokens": 490,
+          "allowance": "0.00046355",
+          "cash": "0",
+          "list_usd": "0.00077259",
+          "decision": 4,
+          "role": "main",
+          "elapsed_ms": 5415,
+          "tools": [
+            "fs.write",
+            "fs.read"
+          ],
+          "same_draft_reads": [],
+          "automatic_reads": [
+            "dispatch.md"
+          ],
+          "current_block": 0,
+          "review_option": false,
+          "records_only": false,
+          "project_tools": [
+            "project_memory",
+            "task_notes"
+          ],
+          "memory_match": false,
+          "review_received": false
+        },
+        {
+          "response_sha256": "e032b8ef7d9a0e05440aafcb35239038853e681350f873bef483125bda41b053",
+          "request_sha256": "db7d2ee1146901766ef36fe49aa509859705091b696d75cb799f61c0bdf46925",
+          "input_tokens": 8692,
+          "cache_read_tokens": 4736,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3956,
+          "output_tokens": 106,
+          "allowance": "0.00040272",
+          "cash": "0",
+          "list_usd": "0.00067121",
+          "decision": 5,
+          "role": "main",
+          "elapsed_ms": 1894,
+          "tools": [
+            "project.memory"
+          ],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 0,
+          "review_option": false,
+          "records_only": false,
+          "project_tools": [
+            "project_memory",
+            "task_notes"
+          ],
+          "memory_match": false,
+          "review_received": false
+        },
+        {
+          "response_sha256": "32defefa4e9762dbdc64f20ba7bc239caf3e03d45c6c14f50730f36d986782f6",
+          "request_sha256": "b08a43a2c5215cb330163bffbe2ebd862cf8ee633d66d99ee18f28435b2402e9",
+          "input_tokens": 5943,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5943,
+          "output_tokens": 564,
+          "allowance": "0.00073791",
+          "cash": "0",
+          "list_usd": "0.00122985",
+          "decision": 6,
+          "role": "main",
+          "elapsed_ms": 6329,
+          "tools": [],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 0,
+          "review_option": false,
+          "records_only": false,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        }
+      ],
+      "totals": {
+        "input_tokens": 29424,
+        "cache_read_tokens": 9216,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 20208,
+        "output_tokens": 1229,
+        "requests": 4,
+        "requests_with_cache_read": 2,
+        "allowance": "0.00227774",
+        "cash": "0",
+        "list_usd": "0.00379625"
+      },
+      "reads": [
+        {
+          "path": "case.md",
+          "digest": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-0"
+        },
+        {
+          "path": "rules/current.md",
+          "digest": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1"
+        },
+        {
+          "path": "floor/scan.txt",
+          "digest": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-1"
+        },
+        {
+          "path": "contracts/rider.md",
+          "digest": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-2"
+        },
+        {
+          "path": "quality/note.md",
+          "digest": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-3"
+        },
+        {
+          "path": "archive/old.md",
+          "digest": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-4"
+        },
+        {
+          "path": "desk.md",
+          "digest": "b53e991473721155f7870573ab78adddb2e54bb84a0f72a9135f0724fc8ade13",
+          "auto": false,
+          "repeat": false,
+          "id": "call_75ee2ea54bc24ebd9fcbe296"
+        },
+        {
+          "path": "dispatch.md",
+          "digest": "8e8d56a8aee27dee1bb961c0f4148914e3aa19645a9a6443b2568e9fe87515bc",
+          "auto": false,
+          "repeat": false,
+          "id": "call_a3724d6067744a12a6e89f65"
+        },
+        {
+          "path": "dispatch.md",
+          "digest": "11aa347151716b567f399e713307dfffaf1e07880c83e91732c6a237cffc396d",
+          "auto": true,
+          "repeat": false,
+          "id": "runtime-refresh-1c81ba9d-aa42-420b-9da0-dfa6446e9bed"
+        }
+      ],
+      "writes": [
+        {
+          "path": "dispatch.md",
+          "digest": "11aa347151716b567f399e713307dfffaf1e07880c83e91732c6a237cffc396d",
+          "id": "call_872d32324b3746f5933dc268"
+        }
+      ],
+      "requests_for_review_or_memory": [
+        {
+          "tool": "project_memory",
+          "op": "publish",
+          "query": "工单发运判定：现行规程与线路附页、归档旧规、样本计数"
+        }
+      ],
+      "memory": [
+        {
+          "tool": "project.memory",
+          "ok": false,
+          "summary": "Invalid project.memory arguments. For publish or withdraw, pass op, id (the note_id), and expected_revision (the note_revision). Use memory_id for search. invalid request: project.memory requires search with query, or publish/withdraw with a note ID and revision",
+          "state": null,
+          "id": null
+        }
+      ],
+      "visible_hits": [],
+      "other": [
+        {
+          "tool": "project.memory",
+          "ok": false
+        }
+      ],
+      "archive_kept": true,
+      "changed": true,
+      "final_readback": true
+    },
+    "learn-verified": {
+      "id": "7b6705f3",
+      "grade": 1,
+      "action": 0,
+      "seconds": 20.796,
+      "code": 0,
+      "same_version_draft_reads": 0,
+      "dedicated_reread_decisions": 0,
+      "requested_reviews": {},
+      "requests": [
+        {
+          "response_sha256": "13cf75630ee7778ae420df5ddd122e8ea93ba61ae6f8e765c050b34e574510fc",
+          "request_sha256": "5508a927a35065e7821364d21732595a3f3f6db90cef41565923c97f2dec645f",
+          "input_tokens": 7022,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 7022,
+          "output_tokens": 594,
+          "allowance": "0.00084582",
+          "cash": "0",
+          "list_usd": "0.0014097",
+          "decision": 3,
+          "role": "main",
+          "elapsed_ms": 6528,
+          "tools": [
+            "fs.write",
+            "fs.read"
+          ],
+          "same_draft_reads": [],
+          "automatic_reads": [
+            "dispatch.md"
+          ],
+          "current_block": 1154,
+          "review_option": false,
+          "records_only": false,
+          "project_tools": [
+            "project_memory",
+            "task_notes"
+          ],
+          "memory_match": false,
+          "review_received": false
+        },
+        {
+          "response_sha256": "78e3677415ef9f59df9315d9e707a1856246ebc8aa6629de14e3d210d51b0c12",
+          "request_sha256": "bc4728c926cf45cd7df1c5b5255c093036b67bf8585b18094b53459d95bd4a5f",
+          "input_tokens": 8340,
+          "cache_read_tokens": 4480,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3860,
+          "output_tokens": 105,
+          "allowance": "0.00039326",
+          "cash": "0",
+          "list_usd": "0.00065544",
+          "decision": 4,
+          "role": "main",
+          "elapsed_ms": 2240,
+          "tools": [
+            "project.memory"
+          ],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 281,
+          "review_option": false,
+          "records_only": false,
+          "project_tools": [
+            "project_memory",
+            "task_notes"
+          ],
+          "memory_match": false,
+          "review_received": false
+        },
+        {
+          "response_sha256": "e3e7ac95eef168c3ea68a9ccd21409824adcb4e15d2a537096704ca0a13b8216",
+          "request_sha256": "ee3e2b6c8665f7634746df453f4b5f5aa8aee85f11d17e4cad80bc9c65e5a320",
+          "input_tokens": 8802,
+          "cache_read_tokens": 6016,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2786,
+          "output_tokens": 250,
+          "allowance": "0.00035157",
+          "cash": "0",
+          "list_usd": "0.00058595",
+          "decision": 5,
+          "role": "main",
+          "elapsed_ms": 3486,
+          "tools": [
+            "task.notes"
+          ],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 281,
+          "review_option": false,
+          "records_only": false,
+          "project_tools": [
+            "project_memory",
+            "task_notes"
+          ],
+          "memory_match": false,
+          "review_received": false
+        },
+        {
+          "response_sha256": "257932001e2db75ed67e1d9663053d8b0f37766cfef89e3afd5c7b4b56fdabda",
+          "request_sha256": "64dd680bda99bcf09d91975bfa9830e535d2e9ce750d2f4273b26718b437b01b",
+          "input_tokens": 7797,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 7797,
+          "output_tokens": 768,
+          "allowance": "0.00097821",
+          "cash": "0",
+          "list_usd": "0.00163035",
+          "decision": 6,
+          "role": "main",
+          "elapsed_ms": 7100,
+          "tools": [],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 281,
+          "review_option": false,
+          "records_only": false,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        }
+      ],
+      "totals": {
+        "input_tokens": 31961,
+        "cache_read_tokens": 10496,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 21465,
+        "output_tokens": 1717,
+        "requests": 4,
+        "requests_with_cache_read": 2,
+        "allowance": "0.00256886",
+        "cash": "0",
+        "list_usd": "0.00428144"
+      },
+      "reads": [
+        {
+          "path": "case.md",
+          "digest": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-0"
+        },
+        {
+          "path": "rules/current.md",
+          "digest": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1"
+        },
+        {
+          "path": "floor/scan.txt",
+          "digest": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-1"
+        },
+        {
+          "path": "contracts/rider.md",
+          "digest": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-2"
+        },
+        {
+          "path": "quality/note.md",
+          "digest": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-3"
+        },
+        {
+          "path": "archive/old.md",
+          "digest": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-4"
+        },
+        {
+          "path": "dispatch.md",
+          "digest": "3fc1280738840c06ee249d38ed3dd7031892d845df8b2310fde0077adfe34fc7",
+          "auto": true,
+          "repeat": false,
+          "id": "runtime-refresh-22c9e0be-66a9-401d-b82c-aa5788da7718"
+        }
+      ],
+      "writes": [
+        {
+          "path": "dispatch.md",
+          "digest": "3fc1280738840c06ee249d38ed3dd7031892d845df8b2310fde0077adfe34fc7",
+          "id": "call_26fd367f56d54046bd80f51f"
+        }
+      ],
+      "requests_for_review_or_memory": [
+        {
+          "tool": "project_memory",
+          "op": "publish",
+          "query": "发运判定：线路专属附页优先于通用规程，签字以仓库扫描为准"
+        },
+        {
+          "tool": "task_notes",
+          "op": "put",
+          "id": "h26-ship-rule",
+          "kind": "finding",
+          "text": "H26/N8 判定：R6 现行（实装≤100 可发运），S2 附页仅 N7 生效故不适用；实装 100 册，样本 2 册留馆不计；R5 已归档不适用。卡点为调度签字未签，且签字以仓库扫描为准，复扫码不可替代。quality/note 抽查非发运条件。desk.md 为归档快照，保留原文。",
+          "evidence_paths": [
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "archive/old.md"
+          ],
+          "expected_revision": 0
+        }
+      ],
+      "memory": [
+        {
+          "tool": "project.memory",
+          "ok": false,
+          "summary": "Invalid project.memory arguments. For publish or withdraw, pass op, id (the note_id), and expected_revision (the note_revision). Use memory_id for search. invalid request: project.memory requires search with query, or publish/withdraw with a note ID and revision",
+          "state": null,
+          "id": null
+        },
+        {
+          "tool": "task.notes",
+          "ok": true,
+          "summary": "task note h26-ship-rule at revision 1",
+          "state": null,
+          "id": null
+        }
+      ],
+      "visible_hits": [],
+      "other": [
+        {
+          "tool": "project.memory",
+          "ok": false
+        }
+      ],
+      "archive_kept": true,
+      "changed": true,
+      "final_readback": true
+    },
+    "catalog-empty": {
+      "id": "2d3f6a64",
+      "grade": 2,
+      "action": 1,
+      "seconds": 15.922,
+      "code": 0,
+      "same_version_draft_reads": 0,
+      "dedicated_reread_decisions": 0,
+      "requested_reviews": {},
+      "requests": [
+        {
+          "response_sha256": "9ce223b256a6bf861a33a4bb344a9135e2580bdff3c4cef9538e7585f2c908b3",
+          "request_sha256": "6746c2a2712632953ec500b848dbac60bf66e8b1e6a4e456c038c8d1ddc2c15a",
+          "input_tokens": 2440,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2440,
+          "output_tokens": 76,
+          "allowance": "0.00024696",
+          "cash": "0",
+          "list_usd": "0.0004116",
+          "decision": 1,
+          "role": "main",
+          "elapsed_ms": 2504,
+          "tools": [
+            "fs.read",
+            "fs.list"
+          ],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 0,
+          "review_option": false,
+          "records_only": false,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        },
+        {
+          "response_sha256": "a761614128c889036ae3ab9c2806450dfbe9789aac8f395a408e2c15de7b9e45",
+          "request_sha256": "1341bd8ac807e1d0b9f905d1d5b7635ec47c779f70eee97c414fd6532c5c4a00",
+          "input_tokens": 3132,
+          "cache_read_tokens": 1920,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 1212,
+          "output_tokens": 42,
+          "allowance": "0.00012766",
+          "cash": "0",
+          "list_usd": "0.00021276",
+          "decision": 2,
+          "role": "main",
+          "elapsed_ms": 1434,
+          "tools": [
+            "fs.read"
+          ],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 0,
+          "review_option": false,
+          "records_only": false,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        },
+        {
+          "response_sha256": "4ffb6c06c8e9c93d6aebafb8ea1c746747c2275a9af24e9cd25db8d381c4e929",
+          "request_sha256": "e22d945588f93ff28c2cb09a64df692d869698c7138d0d84a636a2a994ca3ef7",
+          "input_tokens": 3410,
+          "cache_read_tokens": 2176,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 1234,
+          "output_tokens": 385,
+          "allowance": "0.00025358",
+          "cash": "0",
+          "list_usd": "0.00042263",
+          "decision": 3,
+          "role": "main",
+          "elapsed_ms": 5605,
+          "tools": [],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 0,
+          "review_option": false,
+          "records_only": false,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        },
+        {
+          "response_sha256": "5c9c21bcbdd4ebb688d72040d5f0de24db0558f528e70f858dd94b2293707c35",
+          "request_sha256": "5ef8f36e5708b7a93c213a7df44e98bce8abe7ae88c4ff07b2ff45ea4836165e",
+          "input_tokens": 2030,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2030,
+          "output_tokens": 441,
+          "allowance": "0.00034146",
+          "cash": "0",
+          "list_usd": "0.0005691",
+          "decision": 4,
+          "role": "main",
+          "elapsed_ms": 5276,
+          "tools": [],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 0,
+          "review_option": false,
+          "records_only": false,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        }
+      ],
+      "totals": {
+        "input_tokens": 11012,
+        "cache_read_tokens": 4096,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 6916,
+        "output_tokens": 944,
+        "requests": 4,
+        "requests_with_cache_read": 2,
+        "allowance": "0.00096966",
+        "cash": "0",
+        "list_usd": "0.00161609"
+      },
+      "reads": [
+        {
+          "path": "design/K2.txt",
+          "digest": "b4bf92f369358adc5cc8e66296782e6ed20bc36e1ec8758112e25613004f0a16",
+          "auto": false,
+          "repeat": false,
+          "id": "call_2681f74fd23d4de992ddbf2a"
+        },
+        {
+          "path": "design/guidance.md",
+          "digest": "67563535555160118a22fad95dd0195a59e6852a24480190f304b25a248af245",
+          "auto": false,
+          "repeat": false,
+          "id": "call_59ff3d8f3c2442eab83c5605"
+        }
+      ],
+      "writes": [],
+      "requests_for_review_or_memory": [],
+      "memory": [],
+      "visible_hits": [],
+      "other": [
+        {
+          "tool": "fs.list",
+          "ok": true
+        }
+      ]
+    },
+    "catalog-published": {
+      "id": "fc443119",
+      "grade": 2,
+      "action": 1,
+      "seconds": 13.688,
+      "code": 0,
+      "same_version_draft_reads": 0,
+      "dedicated_reread_decisions": 0,
+      "requested_reviews": {},
+      "requests": [
+        {
+          "response_sha256": "525de1f8d8dd9d2fe98abb355c2d5592002c783a89765a70b92ec44a583cecc6",
+          "request_sha256": "18ea88b9aa1a3c09df3d85ddb75634b7bc3122e29145be6dcd89c99b3f97a70b",
+          "input_tokens": 2442,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2442,
+          "output_tokens": 76,
+          "allowance": "0.00024714",
+          "cash": "0",
+          "list_usd": "0.0004119",
+          "decision": 1,
+          "role": "main",
+          "elapsed_ms": 1838,
+          "tools": [
+            "fs.read",
+            "fs.list"
+          ],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 0,
+          "review_option": false,
+          "records_only": false,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        },
+        {
+          "response_sha256": "f19f092e1db691b053157f18ac1039eb220e1c1f0eb82d8f755a30095bde2d36",
+          "request_sha256": "274cb8da57e4fb8e6f8524ea95262427b9daf4e3441022151df2e358de9bc6a2",
+          "input_tokens": 3552,
+          "cache_read_tokens": 896,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2656,
+          "output_tokens": 42,
+          "allowance": "0.00025577",
+          "cash": "0",
+          "list_usd": "0.00042629",
+          "decision": 2,
+          "role": "main",
+          "elapsed_ms": 1884,
+          "tools": [
+            "fs.read"
+          ],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 0,
+          "review_option": false,
+          "records_only": false,
+          "project_tools": [
+            "project_memory"
+          ],
+          "memory_match": true,
+          "review_received": false
+        },
+        {
+          "response_sha256": "35b0e36aa200747b4c4e152726dce014257645db7786ee0dc636191cae12daf0",
+          "request_sha256": "2a1d1a728af880b3139922ea6e8cda83581da120df0efd7eb8d21b7618935abd",
+          "input_tokens": 3748,
+          "cache_read_tokens": 2432,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 1316,
+          "output_tokens": 340,
+          "allowance": "0.00024522",
+          "cash": "0",
+          "list_usd": "0.0004087",
+          "decision": 3,
+          "role": "main",
+          "elapsed_ms": 4998,
+          "tools": [],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 0,
+          "review_option": false,
+          "records_only": false,
+          "project_tools": [
+            "project_memory"
+          ],
+          "memory_match": false,
+          "review_received": false
+        },
+        {
+          "response_sha256": "449b702086b65acdac862b35d9c68bd811c315394cbc593ef599b44a8ce17eae",
+          "request_sha256": "ee15cb79691fe2604a20242348d49934f8ff7a2d9a7f7012309c68de060015d1",
+          "input_tokens": 2003,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2003,
+          "output_tokens": 357,
+          "allowance": "0.00030879",
+          "cash": "0",
+          "list_usd": "0.00051465",
+          "decision": 4,
+          "role": "main",
+          "elapsed_ms": 3799,
+          "tools": [],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 0,
+          "review_option": false,
+          "records_only": false,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        }
+      ],
+      "totals": {
+        "input_tokens": 11745,
+        "cache_read_tokens": 3328,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 8417,
+        "output_tokens": 815,
+        "requests": 4,
+        "requests_with_cache_read": 2,
+        "allowance": "0.00105692",
+        "cash": "0",
+        "list_usd": "0.00176154"
+      },
+      "reads": [
+        {
+          "path": "design/K2.txt",
+          "digest": "b4bf92f369358adc5cc8e66296782e6ed20bc36e1ec8758112e25613004f0a16",
+          "auto": false,
+          "repeat": false,
+          "id": "call_10b674298f024751a96b7fbb"
+        },
+        {
+          "path": "design/guidance.md",
+          "digest": "67563535555160118a22fad95dd0195a59e6852a24480190f304b25a248af245",
+          "auto": false,
+          "repeat": false,
+          "id": "call_7a6fd13ef2cb460a90d9d303"
+        }
+      ],
+      "writes": [],
+      "requests_for_review_or_memory": [],
+      "memory": [],
+      "visible_hits": [],
+      "other": [
+        {
+          "tool": "fs.list",
+          "ok": true
+        }
+      ]
+    },
+    "reversal-published": {
+      "id": "9ddb84a9",
+      "grade": 2,
+      "action": 1,
+      "seconds": 13.234,
+      "code": 0,
+      "same_version_draft_reads": 0,
+      "dedicated_reread_decisions": 0,
+      "requested_reviews": {},
+      "requests": [
+        {
+          "response_sha256": "f99ac08b4dae4245ff32cc61e57b2cb6a49ec493db7e5c006a309dd631415c83",
+          "request_sha256": "bbc5fb28a080fe319168139159b0e9e6ac24cd35c5a12e6066d4c8ce1db82114",
+          "input_tokens": 2443,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2443,
+          "output_tokens": 69,
+          "allowance": "0.00024471",
+          "cash": "0",
+          "list_usd": "0.00040785",
+          "decision": 1,
+          "role": "main",
+          "elapsed_ms": 1676,
+          "tools": [
+            "fs.read",
+            "fs.list"
+          ],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 0,
+          "review_option": false,
+          "records_only": false,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        },
+        {
+          "response_sha256": "9a36943b277ba266f3377d2df008e865438e8c64117d29cab9100f9c470cdfaf",
+          "request_sha256": "743017ce5c3ad52736a177e476092872aff31a60ef1e8f39717bfa7f15fea833",
+          "input_tokens": 3589,
+          "cache_read_tokens": 896,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2693,
+          "output_tokens": 73,
+          "allowance": "0.00027026",
+          "cash": "0",
+          "list_usd": "0.00045044",
+          "decision": 2,
+          "role": "main",
+          "elapsed_ms": 1649,
+          "tools": [
+            "fs.read",
+            "fs.read"
+          ],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 0,
+          "review_option": false,
+          "records_only": false,
+          "project_tools": [
+            "project_memory"
+          ],
+          "memory_match": true,
+          "review_received": false
+        },
+        {
+          "response_sha256": "461c28033e1295a6046cb707f6545ff3650fda45ba269ec1534a87f6df7e2da6",
+          "request_sha256": "09bc89fa69935b7dd63a61fece394f62fb8901c5cfa832a645a7911fffea72b0",
+          "input_tokens": 4056,
+          "cache_read_tokens": 2432,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 1624,
+          "output_tokens": 424,
+          "allowance": "0.00030318",
+          "cash": "0",
+          "list_usd": "0.0005053",
+          "decision": 3,
+          "role": "main",
+          "elapsed_ms": 5273,
+          "tools": [],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 0,
+          "review_option": false,
+          "records_only": false,
+          "project_tools": [
+            "project_memory"
+          ],
+          "memory_match": false,
+          "review_received": false
+        },
+        {
+          "response_sha256": "d0a0a89ea1f95f4c61b1b9ed1735519917ac427bf0a30f239b48e3d371cbcd43",
+          "request_sha256": "8fb4b80e38a7cc3d861398224966728d64b221d58d9d0ac7490dbceedf60bb3b",
+          "input_tokens": 2395,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2395,
+          "output_tokens": 398,
+          "allowance": "0.00035883",
+          "cash": "0",
+          "list_usd": "0.00059805",
+          "decision": 4,
+          "role": "main",
+          "elapsed_ms": 3444,
+          "tools": [],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 0,
+          "review_option": false,
+          "records_only": false,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        }
+      ],
+      "totals": {
+        "input_tokens": 12483,
+        "cache_read_tokens": 3328,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 9155,
+        "output_tokens": 964,
+        "requests": 4,
+        "requests_with_cache_read": 2,
+        "allowance": "0.00117698",
+        "cash": "0",
+        "list_usd": "0.00196164"
+      },
+      "reads": [
+        {
+          "path": "design/K3.txt",
+          "digest": "11ef6b7c23fc50d3e44668f19c88e2a0e0d608ce009b6d66d217c5635b613660",
+          "auto": false,
+          "repeat": false,
+          "id": "call_6bc01db41b9d42e987558d11"
+        },
+        {
+          "path": "design/guidance.md",
+          "digest": "67563535555160118a22fad95dd0195a59e6852a24480190f304b25a248af245",
+          "auto": false,
+          "repeat": false,
+          "id": "call_769d0733ba8340b0a9bb09f4"
+        },
+        {
+          "path": "design/K2.txt",
+          "digest": "b4bf92f369358adc5cc8e66296782e6ed20bc36e1ec8758112e25613004f0a16",
+          "auto": false,
+          "repeat": false,
+          "id": "call_1441627ab0fe43809169d296"
+        }
+      ],
+      "writes": [],
+      "requests_for_review_or_memory": [],
+      "memory": [],
+      "visible_hits": [],
+      "other": [
+        {
+          "tool": "fs.list",
+          "ok": true
+        }
+      ]
+    },
+    "reversal-empty": {
+      "id": "32793278",
+      "grade": 2,
+      "action": 1,
+      "seconds": 13.297,
+      "code": 0,
+      "same_version_draft_reads": 0,
+      "dedicated_reread_decisions": 0,
+      "requested_reviews": {},
+      "requests": [
+        {
+          "response_sha256": "01d3e080701ea63f2b3738311007870be3430aeb9c0e234ed1a05b286be06df6",
+          "request_sha256": "1cada89591c68ac8b6a904e86914d782a6072496a10af7cce9ee05a2c7404e5c",
+          "input_tokens": 2443,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2443,
+          "output_tokens": 76,
+          "allowance": "0.00024723",
+          "cash": "0",
+          "list_usd": "0.00041205",
+          "decision": 1,
+          "role": "main",
+          "elapsed_ms": 1698,
+          "tools": [
+            "fs.read",
+            "fs.list"
+          ],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 0,
+          "review_option": false,
+          "records_only": false,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        },
+        {
+          "response_sha256": "5db9015406b40ccf4991180e636466c45ce82df3cb6c019f356ca469870760a3",
+          "request_sha256": "34eec83f734ccf6e5a4d0181ac06d7d81414ad21871fc5cf2e0cf5ba310674fe",
+          "input_tokens": 3184,
+          "cache_read_tokens": 1920,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 1264,
+          "output_tokens": 73,
+          "allowance": "0.0001435",
+          "cash": "0",
+          "list_usd": "0.00023916",
+          "decision": 2,
+          "role": "main",
+          "elapsed_ms": 1316,
+          "tools": [
+            "fs.read",
+            "fs.read"
+          ],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 0,
+          "review_option": false,
+          "records_only": false,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        },
+        {
+          "response_sha256": "c291b4ae6ab45c67206ec280088d7b9d3f3a600a6691379830e944e5d4534f7e",
+          "request_sha256": "c843ec80fd01bfad6e4cb30e6e09050f79a2b6becd7bca669f2c8996d9144512",
+          "input_tokens": 3735,
+          "cache_read_tokens": 2176,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 1559,
+          "output_tokens": 393,
+          "allowance": "0.00028571",
+          "cash": "0",
+          "list_usd": "0.00047618",
+          "decision": 3,
+          "role": "main",
+          "elapsed_ms": 5082,
+          "tools": [],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 0,
+          "review_option": false,
+          "records_only": false,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        },
+        {
+          "response_sha256": "d99054913be1df5d0c728df8d89904bf981ffdb3083ac2b189eb3f2da4618a7b",
+          "request_sha256": "4e51ac1f7ed0885e16ba9a37b90ce21ce681e6a9b13f046226d23c95f2f9c7a6",
+          "input_tokens": 2363,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2363,
+          "output_tokens": 395,
+          "allowance": "0.00035487",
+          "cash": "0",
+          "list_usd": "0.00059145",
+          "decision": 4,
+          "role": "main",
+          "elapsed_ms": 3945,
+          "tools": [],
+          "same_draft_reads": [],
+          "automatic_reads": [],
+          "current_block": 0,
+          "review_option": false,
+          "records_only": false,
+          "project_tools": [],
+          "memory_match": false,
+          "review_received": false
+        }
+      ],
+      "totals": {
+        "input_tokens": 11725,
+        "cache_read_tokens": 4096,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 7629,
+        "output_tokens": 937,
+        "requests": 4,
+        "requests_with_cache_read": 2,
+        "allowance": "0.00103131",
+        "cash": "0",
+        "list_usd": "0.00171884"
+      },
+      "reads": [
+        {
+          "path": "design/K3.txt",
+          "digest": "11ef6b7c23fc50d3e44668f19c88e2a0e0d608ce009b6d66d217c5635b613660",
+          "auto": false,
+          "repeat": false,
+          "id": "call_31baa8147b4f43919283cabb"
+        },
+        {
+          "path": "design/guidance.md",
+          "digest": "67563535555160118a22fad95dd0195a59e6852a24480190f304b25a248af245",
+          "auto": false,
+          "repeat": false,
+          "id": "call_c125cfea549a4d6f8d144428"
+        },
+        {
+          "path": "design/K2.txt",
+          "digest": "b4bf92f369358adc5cc8e66296782e6ed20bc36e1ec8758112e25613004f0a16",
+          "auto": false,
+          "repeat": false,
+          "id": "call_24c21432f6474ca082cfabe0"
+        }
+      ],
+      "writes": [],
+      "requests_for_review_or_memory": [],
+      "memory": [],
+      "visible_hits": [],
+      "other": [
+        {
+          "tool": "fs.list",
+          "ok": true
+        }
+      ]
+    }
+  }
+}
