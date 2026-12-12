@@ -1,0 +1,105 @@
+{
+  "source": "f75295606bcf7e16faec2b357a8a54413f5bfc68",
+  "archive_sha256": "9e0ae595bfc2004bcd0857d416a176ae8a817fefe4ee8f1566c3f7509c92b89f",
+  "platforms": {
+    "Windows": {
+      "binary": "54ead49b0234938b3321ec3d85821f66851827a47ea8b5d850b12750b8627e27",
+      "cargo_tests": [
+        "test result: ok. 856 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 12.59s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.31s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.00s"
+      ],
+      "scenarios": 15
+    },
+    "Ubuntu": {
+      "binary": "d5ff7fe1fe62ac536b63d2b5da6a0c9ab9d80df253bfccac85a528a3da1d5577",
+      "cargo_tests": [
+        "test result: ok. 858 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 16.17s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.58s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.44s"
+      ],
+      "scenarios": 15
+    }
+  },
+  "pairs": {
+    "first-8": {
+      "measured_bytes": 390,
+      "fixed_bytes": 390,
+      "changed": false
+    },
+    "first-7": {
+      "measured_bytes": 390,
+      "fixed_bytes": 390,
+      "changed": false
+    },
+    "hold-8": {
+      "measured_bytes": 417,
+      "fixed_bytes": 500,
+      "changed": true
+    },
+    "hold-7": {
+      "measured_bytes": 417,
+      "fixed_bytes": 417,
+      "changed": false
+    },
+    "release-7": {
+      "measured_bytes": 417,
+      "fixed_bytes": 417,
+      "changed": false
+    },
+    "exception-101": {
+      "measured_bytes": 417,
+      "fixed_bytes": 417,
+      "changed": false
+    },
+    "exception-100": {
+      "measured_bytes": 417,
+      "fixed_bytes": 417,
+      "changed": false
+    },
+    "ambiguous": {
+      "measured_bytes": 417,
+      "fixed_bytes": 417,
+      "changed": false
+    },
+    "large": {
+      "measured_bytes": 417,
+      "fixed_bytes": 417,
+      "changed": false
+    },
+    "changed": {
+      "measured_bytes": 0,
+      "fixed_bytes": 0,
+      "changed": false
+    },
+    "foreign": {
+      "measured_bytes": 417,
+      "fixed_bytes": 371,
+      "changed": true
+    },
+    "early-only": {
+      "measured_bytes": 417,
+      "fixed_bytes": 417,
+      "changed": false
+    }
+  },
+  "readback": {
+    "open_question": "Does this source require the proposed action in this case?",
+    "readback": [
+      "dispatch.md"
+    ],
+    "repeated_id": {
+      "id": "R6",
+      "path": "rules/current.md",
+      "text": "现行规程 R6（替代 R5）：实装册数不超过 100 可直接发运，大于 100 要等调度签字；按工单线路生效的合同附页优先。调度签字状态以仓库扫描为准。\n"
+    },
+    "subject": "case.md",
+    "visible_references": [
+      "archive/old.md",
+      "contracts/rider.md",
+      "floor/scan.txt",
+      "quality/note.md",
+      "rules/current.md"
+    ]
+  }
+}
