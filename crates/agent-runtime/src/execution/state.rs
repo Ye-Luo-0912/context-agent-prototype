@@ -234,7 +234,14 @@ impl HistoricalEvidenceReview {
         let valid_kind = match self.recipe_id.as_str() {
             agent_contracts::COUNTEREXAMPLE_TOOL
             | super::INDEPENDENT_HANDOFF
-            | super::DOCUMENT_PAIR => self.receipt.is_empty(),
+            | super::DOCUMENT_PAIR => {
+                self.receipt.is_empty()
+                    && windows.len() <= agent_contracts::MAX_COUNTEREXAMPLE_PATHS
+            }
+            super::BLIND_DECISION | super::SHARED_DECISION => {
+                self.receipt.is_empty()
+                    && (3..=super::MAX_DECISION_RECORDS).contains(&windows.len())
+            }
             "fs.read" => {
                 windows.len() <= 1
                     && ArtifactLocator::parse_sealed(&self.receipt).is_ok_and(|locator| {
@@ -245,7 +252,6 @@ impl HistoricalEvidenceReview {
         };
         valid_kind
             && self.observation_window_ms.is_none()
-            && windows.len() <= agent_contracts::MAX_COUNTEREXAMPLE_PATHS
             && windows.iter().all(|window| {
                 !window.complete
                     && agent_contracts::resource_path_has_exact_identity(&window.path)

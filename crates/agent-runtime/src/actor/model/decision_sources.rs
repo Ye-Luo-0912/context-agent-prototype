@@ -9,6 +9,7 @@ use agent_contracts::{ResourceKey, TaskNote};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod applicability;
+pub(in crate::actor) use applicability::decision_records;
 
 pub(super) struct Projection {
     pub(super) note: ModelMessage,

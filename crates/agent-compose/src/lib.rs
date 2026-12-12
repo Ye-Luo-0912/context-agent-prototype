@@ -1418,6 +1418,12 @@ async fn compose_runtime(
             env.var_os("FOCUS_AGENT_HANDOFF_CHOICE").as_deref() == Some(std::ffi::OsStr::new("1")),
         )
         .with_decision_basis(env.var("FOCUS_AGENT_DECISION_BASIS").as_deref() == Ok("1"))
+        .with_decision_review(match env.var("FOCUS_AGENT_DECISION_REVIEW").as_deref() {
+            Ok("solo") => agent_runtime::DecisionReview::Solo,
+            Ok("shared") => agent_runtime::DecisionReview::Shared,
+            Ok("blind") => agent_runtime::DecisionReview::Blind,
+            _ => agent_runtime::DecisionReview::Off,
+        })
         .with_compact_background_reads(
             env.var_os("FOCUS_AGENT_COMPACT_BACKGROUND_READS")
                 .as_deref()

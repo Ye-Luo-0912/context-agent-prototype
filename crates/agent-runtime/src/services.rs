@@ -10,6 +10,17 @@
 
 use std::{path::Path, sync::Arc};
 
+/// Operator-selected review of a verified, single-document handoff.
+/// Solo retains the same earlier readback without spending a review decision.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum DecisionReview {
+    #[default]
+    Off,
+    Solo,
+    Shared,
+    Blind,
+}
+
 use agent_contracts::{
     AgentError, AgentResult, ApprovalGate, ContextEngine, ContextIngress, ContextItemId,
     ContextItemSummary, ContextMaintenanceReport, ContextMaintenanceTrigger,
@@ -123,6 +134,7 @@ pub struct RuntimeServices {
     pub(crate) independent_handoff: bool,
     pub(crate) handoff_choice: bool,
     pub(crate) decision_basis: bool,
+    pub(crate) decision_review: DecisionReview,
     pub(crate) file_review: bool,
     pub(crate) counterexample_review: bool,
     pub(crate) project_recall: bool,
@@ -334,6 +346,7 @@ impl RuntimeServices {
             independent_handoff: false,
             handoff_choice: false,
             decision_basis: false,
+            decision_review: DecisionReview::Off,
             file_review: false,
             counterexample_review: false,
             project_recall: false,
@@ -775,6 +788,11 @@ impl RuntimeServices {
     /// the current inputs it cites while the model can still edit the draft.
     pub fn with_decision_basis(mut self, enabled: bool) -> Self {
         self.decision_basis = enabled;
+        self
+    }
+
+    pub fn with_decision_review(mut self, mode: DecisionReview) -> Self {
+        self.decision_review = mode;
         self
     }
 

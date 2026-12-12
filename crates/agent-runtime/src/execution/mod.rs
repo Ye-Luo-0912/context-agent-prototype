@@ -72,6 +72,9 @@ mod state;
 
 pub(crate) const INDEPENDENT_HANDOFF: &str = "review.handoff";
 pub(crate) const DOCUMENT_PAIR: &str = "review.document_pair";
+pub(crate) const BLIND_DECISION: &str = "review.decision.blind";
+pub(crate) const SHARED_DECISION: &str = "review.decision.shared";
+pub(crate) const MAX_DECISION_RECORDS: usize = 8;
 pub(crate) use state::MAX_INTERPRETATION_WINDOWS;
 #[doc(hidden)]
 pub use state::{HistoricalEvidenceReview, InterpretationBasis};

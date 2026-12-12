@@ -175,6 +175,7 @@ fn provider_key(name: &str) -> bool {
                 | "FOCUS_AGENT_INDEPENDENT_HANDOFF"
                 | "FOCUS_AGENT_HANDOFF_CHOICE"
                 | "FOCUS_AGENT_DECISION_BASIS"
+                | "FOCUS_AGENT_DECISION_REVIEW"
                 | "AGENT_DEMO"
         )
 }

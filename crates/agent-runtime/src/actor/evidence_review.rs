@@ -4,7 +4,7 @@
 //! message sequence containing the receipt, not the parent conversation.
 
 use super::*;
-use crate::execution::{DOCUMENT_PAIR, INDEPENDENT_HANDOFF};
+use crate::execution::{BLIND_DECISION, DOCUMENT_PAIR, INDEPENDENT_HANDOFF, SHARED_DECISION};
 use crate::execution::{
     HistoricalEvidenceReview, MAX_HISTORICAL_FILE_REVIEW_CHARS, MAX_HISTORICAL_REVIEW_CHARS,
     MAX_HISTORICAL_REVIEWS,
@@ -15,6 +15,7 @@ use agent_contracts::{
     FileReviewRequest, ModelMessage, REVIEW_FILE_TOOL, ToolExecutionFacts, VerificationSourceScope,
 };
 use std::collections::BTreeMap;
+mod decision;
 mod explore;
 mod independent;
 mod pair;
@@ -30,6 +31,7 @@ pub(super) struct EvidenceReview {
     requested_file: Option<(String, FileReviewRequest)>,
     requested_counterexample: Option<(String, u64, Arc<CounterexampleObservation>)>,
     exploration: Option<Exploration>,
+    decision_draft: Option<FileBodyWindow>,
     file_review_notice: Option<String>,
     included_with: Option<PackedParentReview>,
     complete_parent_reservation: Option<u64>,
@@ -230,6 +232,10 @@ pub(super) struct ParentEvidenceReview {
 impl ParentEvidenceReview {
     fn from_current_report(basis: &ReviewBasis, report: &ReviewReport) -> Self {
         let header = match report {
+            ReviewReport::Full(_) if basis.recipe_id == BLIND_DECISION =>
+                "DECISION REVIEW. Advisory on the original records without the parent draft.".into(),
+            ReviewReport::Full(_) if basis.recipe_id == SHARED_DECISION =>
+                "DECISION REVIEW. Advisory on the original records with the parent draft visible.".into(),
             ReviewReport::Full(_) if basis.recipe_id == INDEPENDENT_HANDOFF =>
                 "INDEPENDENT HANDOFF REVIEW. Advisory interpretation of the supplied snapshots.".into(),
             ReviewReport::Full(_) if basis.recipe_id == DOCUMENT_PAIR =>
@@ -281,7 +287,11 @@ impl ParentEvidenceReview {
         // There is no assessment to carry into another turn.
         if matches!(
             basis.recipe_id.as_str(),
-            INDEPENDENT_HANDOFF | DOCUMENT_PAIR | COUNTEREXAMPLE_TOOL
+            INDEPENDENT_HANDOFF
+                | DOCUMENT_PAIR
+                | COUNTEREXAMPLE_TOOL
+                | BLIND_DECISION
+                | SHARED_DECISION
         ) && basis.cited_windows.is_empty()
         {
             return None;
@@ -293,6 +303,8 @@ impl ParentEvidenceReview {
         if packed["call_id"].as_str() != Some(&basis.call_id)
             || basis.call_id.is_empty()
             || basis.call_id.chars().count() > agent_contracts::MAX_TASK_ANCHOR_ITEM_CHARS
+            || (matches!(basis.recipe_id.as_str(), BLIND_DECISION | SHARED_DECISION)
+                && packed.get("source_windows").is_none())
         {
             return None;
         }
@@ -550,6 +562,11 @@ impl RuntimeActor {
             return;
         };
         review.complete_parent_reservation = packed.reservation;
+        // One comparison at the editable decision. Do not inject the old
+        // draft's review again after the parent takes action.
+        if review.decision_draft.is_some() {
+            review.report = None;
+        }
         if review
             .started
             .as_ref()
@@ -840,6 +857,23 @@ impl RuntimeActor {
                         .core
                         .emit_warning(format!("File review skipped for {call}: {reason}"))
                         .await;
+                    None
+                }
+            };
+        }
+        if let Some(outcome) = self
+            .decision_packet(turn, packed_parent, stats, parent_context_limit)
+            .await
+        {
+            let review = &mut self.state.turn.as_mut()?.evidence_review;
+            return match outcome {
+                Ok((packet, draft)) => {
+                    review.decision_draft = Some(draft);
+                    Some(packet)
+                }
+                Err(reason) => {
+                    review.file_review_notice =
+                        Some(format!("Decision review unavailable: {reason}."));
                     None
                 }
             };
@@ -1525,7 +1559,10 @@ impl RuntimeActor {
                         corroborate_snapshots(
                             content,
                             sources,
-                            basis.recipe_id == INDEPENDENT_HANDOFF,
+                            matches!(
+                                basis.recipe_id.as_str(),
+                                INDEPENDENT_HANDOFF | BLIND_DECISION | SHARED_DECISION
+                            ),
                         )
                     };
                     // A change in an unquoted premise also invalidates the
@@ -1617,6 +1654,21 @@ impl RuntimeActor {
 
     pub(super) async fn refreshed_evidence_review_report(&self) -> Option<ParentEvidenceReview> {
         let report = self.current_evidence_review_report()?;
+        if let Some(w) = self
+            .state
+            .turn
+            .as_ref()?
+            .evidence_review
+            .decision_draft
+            .as_ref()
+            && !self.review_file_is_current(w).await
+        {
+            return Some(ParentEvidenceReview {
+                header: "Decision review withheld. The draft version could not be confirmed."
+                    .into(),
+                current: None,
+            });
+        }
         if let Some((basis, _)) = &report.current
             && let Some(sources) = &basis.sources
         {
@@ -1626,6 +1678,8 @@ impl RuntimeActor {
                 Some(ParentEvidenceReview {
                     header: if basis.recipe_id == DOCUMENT_PAIR {
                         "Document review withheld. A file version could not be confirmed."
+                    } else if matches!(basis.recipe_id.as_str(), BLIND_DECISION | SHARED_DECISION) {
+                        "Decision review withheld. A source version could not be confirmed."
                     } else if basis.recipe_id == INDEPENDENT_HANDOFF {
                         "Independent handoff review withheld. A source version could not be confirmed."
                     } else {

@@ -6,7 +6,7 @@ use crate::execution::references_document;
 use serde_json::{Value, json};
 
 const MAX_BYTES: usize = 512;
-const MAX_RECORDS: usize = 8;
+use crate::execution::MAX_DECISION_RECORDS;
 
 /// Resolve literal references to whole, current inputs. Keep the full
 /// group or nothing: dropping one member could drop an exception.
@@ -181,6 +181,49 @@ pub(super) fn project(
         return None;
     }
 
+    let VisibleInputs {
+        subject,
+        links,
+        recent,
+        texts,
+    } = visible_inputs(turn, stats)?;
+    if !recent.contains(subject)
+        && !links.iter().any(|p| recent.contains(*p))
+        && !outputs.iter().any(|o| {
+            o["version_confirmed"] == true && o["path"].as_str().is_some_and(|p| recent.contains(p))
+        })
+    {
+        return None;
+    }
+    let draft = match (drafts.as_slice(), readbacks) {
+        ([path], [(name, body)]) if path == name => Some(body.as_str()),
+        _ => None,
+    };
+    let message = question(subject, &links, &drafts, &texts, draft)?;
+    let versions = links
+        .into_iter()
+        .chain([subject])
+        .map(|path| {
+            Some((
+                path.to_owned(),
+                turn.execution.fact_for(path)?.digest.clone(),
+            ))
+        })
+        .collect::<Option<_>>()?;
+    Some(Basis { message, versions })
+}
+
+struct VisibleInputs<'a> {
+    subject: &'a str,
+    links: Vec<&'a str>,
+    recent: BTreeSet<String>,
+    texts: BTreeMap<String, String>,
+}
+
+fn visible_inputs<'a>(
+    turn: &ActiveTurn,
+    stats: &'a ProtocolBodyAssemblyStats,
+) -> Option<VisibleInputs<'a>> {
     let state = &turn.execution;
     let mut originals = BTreeSet::new();
     for w in &stats.file_body_windows {
@@ -193,7 +236,7 @@ pub(super) fn project(
             && !state.task_written_versions.iter().any(|d| d.path == w.path)
         {
             originals.insert(w.path.as_str());
-            if originals.len() > MAX_RECORDS {
+            if originals.len() > MAX_DECISION_RECORDS {
                 return None;
             }
         }
@@ -240,25 +283,46 @@ pub(super) fn project(
         texts.get(subject)?,
         originals.into_iter().filter(|&p| p != subject),
     )?;
-    if !recent.contains(subject)
-        && !links.iter().any(|p| recent.contains(*p))
-        && !outputs.iter().any(|o| {
-            o["version_confirmed"] == true && o["path"].as_str().is_some_and(|p| recent.contains(p))
+    Some(VisibleInputs {
+        subject,
+        links,
+        recent,
+        texts,
+    })
+}
+
+/// Only original, complete, sealed records. The subject is first and the
+/// other records are ordered by path, never by the parent's argument order.
+pub(in crate::actor) fn decision_records(
+    turn: &ActiveTurn,
+    stats: &ProtocolBodyAssemblyStats,
+) -> Option<Vec<agent_contracts::CounterexampleSource>> {
+    let VisibleInputs {
+        subject,
+        links,
+        mut texts,
+        ..
+    } = visible_inputs(turn, stats)?;
+    std::iter::once(subject)
+        .chain(links)
+        .map(|path| {
+            let text = texts.remove(path)?;
+            if text.is_empty() || text.len() > agent_contracts::MAX_COUNTEREXAMPLE_SOURCE_BYTES {
+                return None;
+            }
+            let source = agent_contracts::CounterexampleSource {
+                path: path.into(),
+                revision: ContentDigest::sha256_bytes(text.as_bytes()),
+                text,
+            };
+            let window = source.window();
+            turn.execution
+                .carried_reads
+                .iter()
+                .any(|r| r.window == window && r.validate())
+                .then_some(source)
         })
-    {
-        return None;
-    }
-    let draft = match (drafts.as_slice(), readbacks) {
-        ([path], [(name, body)]) if path == name => Some(body.as_str()),
-        _ => None,
-    };
-    let message = question(subject, &links, &drafts, &texts, draft)?;
-    let versions = links
-        .into_iter()
-        .chain([subject])
-        .map(|path| Some((path.to_owned(), state.fact_for(path)?.digest.clone())))
-        .collect::<Option<_>>()?;
-    Some(Basis { message, versions })
+        .collect()
 }
 
 #[cfg(test)]

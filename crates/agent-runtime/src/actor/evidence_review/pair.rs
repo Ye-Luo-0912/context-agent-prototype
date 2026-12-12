@@ -147,7 +147,7 @@ impl RuntimeActor {
         stats: &ProtocolBodyAssemblyStats,
         limit: usize,
     ) -> Result<ReviewPacket, &'static str> {
-        let sources = readbacks(turn, stats).ok_or("pair_readbacks_unconfirmed")?;
+        let sources = readbacks(turn, stats, 2).ok_or("pair_readbacks_unconfirmed")?;
         let lines = selected_lines(&sources).ok_or("pair_lines_unavailable")?;
         if !self.snapshots_current(&sources).await {
             return Err("pair_versions_changed");
@@ -179,13 +179,14 @@ impl RuntimeActor {
     }
 }
 
-fn readbacks(
+pub(super) fn readbacks(
     turn: &ActiveTurn,
     stats: &ProtocolBodyAssemblyStats,
+    count: usize,
 ) -> Option<Vec<CounterexampleSource>> {
     let (writes, reads) = turn
         .reply_evidence
-        .readback_steps(&turn.turn_frame.steps, 2)?;
+        .readback_steps(&turn.turn_frame.steps, count)?;
     let mut sources = Vec::new();
     for step in reads {
         let TurnFrameStep::ToolResult {
@@ -226,7 +227,11 @@ fn readbacks(
             text,
         });
     }
-    (sources[0].path != sources[1].path).then_some(sources)
+    match sources.as_slice() {
+        [_] if count == 1 => Some(sources),
+        [a, b] if count == 2 && a.path != b.path => Some(sources),
+        _ => None,
+    }
 }
 
 #[derive(serde::Serialize)]
