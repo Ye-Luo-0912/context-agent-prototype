@@ -2217,6 +2217,7 @@ pub struct CompletionProposal {
 pub const REVIEW_FILE_TOOL: &str = "review.file";
 pub const COUNTEREXAMPLE_TOOL: &str = "review.counterexample";
 pub const MAX_COUNTEREXAMPLE_PATHS: usize = 4;
+pub const MAX_COUNTEREXAMPLE_CANDIDATES: usize = 12;
 pub const MAX_COUNTEREXAMPLE_SOURCE_BYTES: usize = 2048;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -2224,6 +2225,9 @@ pub const MAX_COUNTEREXAMPLE_SOURCE_BYTES: usize = 2048;
 pub struct CounterexampleRequest {
     pub claim: String,
     pub paths: Vec<String>,
+    /// Names only. Selecting a file still needs a separate admitted read.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub candidates: Vec<String>,
 }
 
 impl CounterexampleRequest {
@@ -2242,6 +2246,21 @@ impl CounterexampleRequest {
         {
             return Err(
                 "supply one to four distinct, canonical workspace-relative file paths".into(),
+            );
+        }
+        if self.candidates.len() > MAX_COUNTEREXAMPLE_CANDIDATES
+            || (!self.candidates.is_empty() && self.paths.len() >= MAX_COUNTEREXAMPLE_PATHS)
+            || self.candidates.iter().enumerate().any(|(index, path)| {
+                !crate::resource_path_has_exact_identity(path)
+                    || crate::canonical_workspace_relative_path(path).as_deref()
+                        != Some(path.as_str())
+                    || self.paths.contains(path)
+                    || self.candidates[..index].contains(path)
+            })
+        {
+            return Err(
+                "use up to twelve distinct candidate paths and leave at least one review slot"
+                    .into(),
             );
         }
         Ok(())

@@ -204,7 +204,18 @@ impl BuiltinToolDispatcher {
     }
 
     pub fn with_counterexample_review(mut self) -> Self {
-        self.register_configured_tool(Arc::new(CounterexampleTool::new(self.workspace.clone())));
+        self.register_configured_tool(Arc::new(CounterexampleTool::new(
+            self.workspace.clone(),
+            false,
+        )));
+        self
+    }
+
+    pub fn with_counterexample_exploration(mut self) -> Self {
+        self.register_configured_tool(Arc::new(CounterexampleTool::new(
+            self.workspace.clone(),
+            true,
+        )));
         self
     }
 

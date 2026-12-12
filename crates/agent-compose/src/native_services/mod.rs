@@ -335,9 +335,11 @@ pub(super) fn install_from_environment(
     if env.var("FOCUS_AGENT_FILE_REVIEW").as_deref() == Ok("1") {
         dispatcher = dispatcher.with_file_review();
     }
-    if env.var("FOCUS_AGENT_COUNTEREXAMPLE").as_deref() == Ok("1") {
-        dispatcher = dispatcher.with_counterexample_review();
-    }
+    dispatcher = match env.var("FOCUS_AGENT_COUNTEREXAMPLE").as_deref() {
+        Ok("1") => dispatcher.with_counterexample_review(),
+        Ok("explore") => dispatcher.with_counterexample_exploration(),
+        _ => dispatcher,
+    };
     let services = Services::from_lookup(|key| env.var(key).ok(), Duration::from_secs(75))?;
     Ok(match services {
         Some(services) => dispatcher.with_native_provider(Arc::new(services)),

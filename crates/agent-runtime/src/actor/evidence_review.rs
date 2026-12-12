@@ -15,8 +15,10 @@ use agent_contracts::{
     FileReviewRequest, ModelMessage, REVIEW_FILE_TOOL, ToolExecutionFacts, VerificationSourceScope,
 };
 use std::collections::BTreeMap;
+mod explore;
 mod independent;
 mod pair;
+use explore::Exploration;
 
 const REVIEW_OUTPUT_TOKENS: usize = 512;
 
@@ -27,6 +29,7 @@ pub(super) struct EvidenceReview {
     skipped_call: Option<String>,
     requested_file: Option<(String, FileReviewRequest)>,
     requested_counterexample: Option<(String, u64, Arc<CounterexampleObservation>)>,
+    exploration: Option<Exploration>,
     file_review_notice: Option<String>,
     included_with: Option<PackedParentReview>,
     complete_parent_reservation: Option<u64>,
@@ -278,7 +281,7 @@ impl ParentEvidenceReview {
         // There is no assessment to carry into another turn.
         if matches!(
             basis.recipe_id.as_str(),
-            INDEPENDENT_HANDOFF | DOCUMENT_PAIR
+            INDEPENDENT_HANDOFF | DOCUMENT_PAIR | COUNTEREXAMPLE_TOOL
         ) && basis.cited_windows.is_empty()
         {
             return None;
@@ -637,14 +640,26 @@ impl RuntimeActor {
             observation
                 .validate()
                 .map_err(|_| "invalid counterexample observations")?;
+            if let Some(turn) = self.state.turn.as_mut()
+                && matches!(
+                    turn.evidence_review.exploration,
+                    Some(Exploration::Reading { .. })
+                )
+            {
+                return explore::receive(turn, &output.call_id, observation);
+            }
             if !self.offer_counterexample_review() {
                 return Err("the independent review slot is unavailable");
             }
             let turn = self.state.turn.as_mut().ok_or("turn is unavailable")?;
+            let observation = Arc::new(observation);
+            if !observation.request.candidates.is_empty() {
+                explore::begin(turn, &output.call_id, observation.clone())?;
+            }
             turn.evidence_review.requested_counterexample = Some((
                 output.call_id.clone(),
                 turn.execution.directive_revision,
-                Arc::new(observation),
+                observation,
             ));
             Ok(())
         })();
@@ -762,6 +777,14 @@ impl RuntimeActor {
     ) -> Option<ReviewPacket> {
         self.state.task_id?;
         let turn = self.state.turn.as_mut()?;
+        if matches!(
+            turn.evidence_review.exploration,
+            Some(Exploration::Reading { .. })
+        ) {
+            turn.evidence_review.file_review_notice =
+                Some("Independent review incomplete. The selected read was not confirmed.".into());
+            return None;
+        }
         if turn.evidence_review.started.is_some() {
             return None;
         }
@@ -957,11 +980,26 @@ impl RuntimeActor {
             sources: Some(Arc::from(observation.sources.as_slice())),
             cited_windows: Vec::new(),
         };
-        self.scoped_review_packet(basis, parent, parent_context_limit, 1, |fits| {
+        // Leave a correction and a final answer after an investigation.
+        // The optional second dispatch has its own admission check.
+        let reserve = match turn.evidence_review.exploration {
+            Some(Exploration::Selecting(_)) => 3,
+            Some(Exploration::Reporting) => 2,
+            Some(Exploration::Reading { .. }) => return Err("selection_pending"),
+            None => 1,
+        };
+        self.scoped_review_packet(basis, parent, parent_context_limit, reserve, |fits| {
+            let mut policy = String::from(
+                "You are a fresh, read-only counterexample reviewer. Examine only the supplied files as evidence. Look for a concrete case that defeats the claim. Return a JSON object with result (counterexample, none, or inconclusive), finding (a concise explanation), citations (array of objects with path and a short verbatim quote), and limits (array of complete statements). A missing source or an absence of a counterexample in this scope does not establish the claim."
+            );
+            if !observation.request.candidates.is_empty() {
+                policy.push_str(&format!(
+                    " Alternatively request further evidence once with only {{\"inspect\":[\"path\"]}}, selecting at most {} paths from candidates.",
+                    agent_contracts::MAX_COUNTEREXAMPLE_PATHS - observation.request.paths.len()
+                ));
+            }
             let input = ModelInput {
-                system_policy: vec![ModelMessage::system(
-                    "You are a fresh, read-only counterexample reviewer. Examine only the supplied files as evidence. Look for a concrete case that defeats the claim. Return a JSON object with result (counterexample, none, or inconclusive), finding (a concise explanation), citations (array of objects with path and a short verbatim quote), and limits (array of complete statements). A missing source or an absence of a counterexample in this scope does not establish the claim."
-                )],
+                system_policy: vec![ModelMessage::system(policy)],
                 turn_frame: TurnFrame::new(payload),
                 ..Default::default()
             };
@@ -1450,6 +1488,9 @@ impl RuntimeActor {
         content: &str,
         tool_calls: &[ToolCall],
     ) -> bool {
+        if tool_calls.is_empty() && self.select_review_files(operation_id, content).await {
+            return true;
+        }
         let Some(turn) = self.state.turn.as_mut() else {
             return false;
         };
@@ -1488,7 +1529,22 @@ impl RuntimeActor {
                             basis.recipe_id == INDEPENDENT_HANDOFF,
                         )
                     };
-                    basis.cited_windows = citations;
+                    // A change in an unquoted premise also invalidates the
+                    // interpretation. Carry the whole examined scope while
+                    // keeping excerpts separate from native body coverage.
+                    basis.cited_windows =
+                        if turn.evidence_review.exploration.is_some() && !citations.is_empty() {
+                            sources
+                                .iter()
+                                .map(|source| FileBodyWindow {
+                                    complete: false,
+                                    covers_file: false,
+                                    ..source.window()
+                                })
+                                .collect()
+                        } else {
+                            citations
+                        };
                     report
                 }
                 None => ReviewText::from_model(content),
@@ -1677,11 +1733,13 @@ fn corroborate_snapshots(
         return independent::corroborated(sources, content);
     }
     #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
     struct Citation {
         path: String,
         quote: String,
     }
     #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
     struct Report {
         result: String,
         finding: String,
@@ -1720,6 +1778,16 @@ fn corroborate_snapshots(
             }
         }
     }
+    if report.as_ref().is_some_and(|r| {
+        r.citations.len() != citations.len()
+            || !matches!(
+                r.result.as_str(),
+                "counterexample" | "none" | "inconclusive"
+            )
+    }) {
+        excerpts.clear();
+        citations.clear();
+    }
     let finding = report
         .as_ref()
         .filter(|report| report.result == "counterexample" && !excerpts.is_empty())
@@ -1731,7 +1799,7 @@ fn corroborate_snapshots(
         })
         .unwrap_or_else(|| "No counterexample with a verified excerpt was supplied.".into());
     let mut limits = vec!["Only the supplied file snapshots were examined.".to_owned()];
-    if let Some(report) = report {
+    if let Some(report) = report.filter(|_| !citations.is_empty()) {
         limits.extend(
             report
                 .limits

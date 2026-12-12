@@ -13,11 +13,12 @@ use tokio::io::AsyncReadExt;
 
 pub(crate) struct CounterexampleTool {
     workspace: Workspace,
+    explore: bool,
 }
 
 impl CounterexampleTool {
-    pub(crate) fn new(workspace: Workspace) -> Self {
-        Self { workspace }
+    pub(crate) fn new(workspace: Workspace, explore: bool) -> Self {
+        Self { workspace, explore }
     }
 
     async fn snapshot(&self, path: &str) -> Option<CounterexampleSource> {
@@ -52,7 +53,7 @@ impl CounterexampleTool {
 #[async_trait]
 impl super::Tool for CounterexampleTool {
     fn spec(&self) -> ToolSpec {
-        ToolSpec {
+        let mut spec = ToolSpec {
             name: COUNTEREXAMPLE_TOOL.into(),
             description: "Delegate a claim to a fresh reviewer to find a concrete counterexample. Supply up to four relevant small text files, including ones you have not read. The reviewer returns excerpt-backed findings.".into(),
             input_schema: json!({
@@ -66,7 +67,16 @@ impl super::Tool for CounterexampleTool {
             risk: ToolRisk::ReadOnly,
             output_budget: None,
             roles: Vec::new(),
+        };
+        if self.explore {
+            spec.description = "Independent check of a proposed conclusion or action against small files. A reviewer can select further evidence before you deliver. Four files total, 2048 bytes each.".into();
+            spec.input_schema["properties"]["candidates"] = json!({
+                "type":"array","maxItems":agent_contracts::MAX_COUNTEREXAMPLE_CANDIDATES,
+                "description":"Optional additional file names for the reviewer to choose from after reading paths. A second review decision and separate read approval may be needed.",
+                "items":{"type":"string","minLength":1,"maxLength":MAX_RESOURCE_PATH_CHARS}
+            });
         }
+        spec
     }
 
     async fn execute(
@@ -80,6 +90,11 @@ impl super::Tool for CounterexampleTool {
         let request: CounterexampleRequest = serde_json::from_value(arguments)
             .map_err(|err| AgentError::InvalidRequest(format!("review.counterexample: {err}")))?;
         request.validate().map_err(AgentError::InvalidRequest)?;
+        if !self.explore && !request.candidates.is_empty() {
+            return Err(AgentError::InvalidRequest(
+                "independent selection disabled".into(),
+            ));
+        }
         let mut sources = Vec::new();
         for path in &request.paths {
             let source = tokio::select! {

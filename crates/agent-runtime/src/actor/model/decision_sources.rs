@@ -84,16 +84,12 @@ fn source_calls<'a>(
     calls
 }
 
-/// Point at exact references between two read-back task documents. Both
-/// files are current and visible. The relationship is not a semantic verdict.
-fn document_mentions(
+/// Only complete visible versions read after this turn's matching write.
+fn written_readbacks<'a>(
     turn: &ActiveTurn,
     stats: &ProtocolBodyAssemblyStats,
-    docs: &[&ResourceKey],
-) -> Option<serde_json::Value> {
-    if docs.len() < 2 {
-        return None;
-    }
+    docs: &[&'a ResourceKey],
+) -> Vec<(&'a str, String)> {
     let mut visible = Vec::new();
     for doc in docs {
         let mut read = None;
@@ -131,9 +127,13 @@ fn document_mentions(
             }
         }
     }
+    visible
+}
+
+fn document_mentions(visible: &[(&str, String)]) -> Option<serde_json::Value> {
     let mut links = Vec::new();
-    for (from, body) in &visible {
-        for (to, _) in &visible {
+    for (from, body) in visible {
+        for (to, _) in visible {
             if from == to {
                 continue;
             }
@@ -153,6 +153,41 @@ fn document_mentions(
         }
     }
     (!links.is_empty()).then_some(serde_json::Value::Array(links))
+}
+
+/// Put the literal opening and subsequent labelled fields side by side.
+/// The model decides whether they disagree. Omit the entire comparison if
+/// a line would need clipping: a trailing exception can reverse the advice.
+fn delivery_lines(visible: &[(&str, String)]) -> Option<serde_json::Value> {
+    if !(1..=2).contains(&visible.len()) {
+        return None;
+    }
+    let mut rows = Vec::new();
+    for (path, body) in visible {
+        let mut lines = Vec::new();
+        for (n, line) in body.lines().enumerate() {
+            let text = line.trim();
+            if text.is_empty() || text.starts_with('#') {
+                continue;
+            }
+            if !lines.is_empty()
+                && !text.split_once([':', '：']).is_some_and(|(key, value)| {
+                    !value.trim().is_empty() && (1..=24).contains(&key.chars().count())
+                })
+            {
+                continue;
+            }
+            if text.len() > 240 || lines.len() == 5 {
+                return None;
+            }
+            lines.push(serde_json::json!([n + 1, text]));
+        }
+        if lines.is_empty() || (visible.len() == 1 && lines.len() == 1) {
+            return None;
+        }
+        rows.push(serde_json::json!({"path":path, "lines":lines}));
+    }
+    Some(serde_json::Value::Array(rows))
 }
 
 /// Line location and literal first sentence only. Matching words are not
@@ -545,6 +580,11 @@ pub(super) fn project(
             progress["outputs"].as_array_mut()?.pop();
         }
     }
+    let readbacks = if actor.services.independent_handoff && actor.autonomous_enabled() {
+        written_readbacks(turn, stats, &documents)
+    } else {
+        Vec::new()
+    };
     if handoff {
         let mut groups = shared_sources(actor, turn, stats, &projected, &documents);
         if !groups.is_empty() {
@@ -614,7 +654,7 @@ pub(super) fn project(
                     .remove("other_whole_file_observations");
             }
         }
-        if let Some(mentions) = document_mentions(turn, stats, &documents) {
+        if let Some(mentions) = document_mentions(&readbacks) {
             append_if_fits(&mut data, "updated_file_mentions", mentions);
         }
         if actor.handoff_choice_context()
@@ -649,6 +689,25 @@ pub(super) fn project(
             append_if_fits(&mut data, "comparison", row);
         }
     }
+    // The comparison belongs to the first decision after a readback.
+    // Do not keep paying for it on unrelated steps or final reflection.
+    if !readbacks.is_empty()
+        && turn
+            .turn_frame
+            .steps
+            .iter()
+            .rev()
+            .take_while(|s| matches!(s, TurnFrameStep::ToolResult { .. }))
+            .any(|s| {
+                matches!(s, TurnFrameStep::ToolResult { output, facts: Some(f), .. }
+                if admitted_file_window(output, f).is_some_and(|w| w.covers_file
+                    && stats.file_body_windows.contains(&w)
+                    && readbacks.iter().any(|(p,_)| *p == w.path)))
+            })
+        && let Some(lines) = delivery_lines(&readbacks)
+    {
+        append_if_fits(&mut data, "delivery_comparison", lines);
+    }
     let mut content = data.to_string();
     if content.len() > MAX_LABEL_BYTES {
         // Preserve an exact, bounded version label even with many long paths.
@@ -668,6 +727,31 @@ pub(super) fn project(
 #[cfg(test)]
 mod tests {
     use super::opening;
+
+    #[test]
+    fn literal_delivery_comparison_preserves_exceptions() {
+        let rows = [
+            (
+                "a",
+                "# Heading\nShip\nDetails\nAction: Hold unless signed".into(),
+            ),
+            ("b", "暂缓\n建议：仅抽查".into()),
+        ];
+        let labels = super::delivery_lines(&rows).unwrap();
+        assert_eq!(
+            labels[0]["lines"][1],
+            serde_json::json!([4, "Action: Hold unless signed"])
+        );
+        assert_eq!(labels[1]["lines"][1][1], "建议：仅抽查");
+        assert!(super::delivery_lines(&[("a", "one line".into())]).is_none());
+        assert!(
+            super::delivery_lines(&[(
+                "a",
+                format!("Ship\nAction: {} unless signed", "x".repeat(240))
+            )])
+            .is_none()
+        );
+    }
 
     #[test]
     fn opening_is_a_literal_location_not_a_decision_classifier() {

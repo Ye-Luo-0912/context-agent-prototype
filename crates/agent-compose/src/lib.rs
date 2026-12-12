@@ -1442,9 +1442,10 @@ async fn compose_runtime(
         .with_file_review(
             env.var_os("FOCUS_AGENT_FILE_REVIEW").as_deref() == Some(std::ffi::OsStr::new("1")),
         )
-        .with_counterexample_review(
-            env.var_os("FOCUS_AGENT_COUNTEREXAMPLE").as_deref() == Some(std::ffi::OsStr::new("1")),
-        )
+        .with_counterexample_review(matches!(
+            env.var("FOCUS_AGENT_COUNTEREXAMPLE").as_deref(),
+            Ok("1" | "explore")
+        ))
         .with_project_recall(
             env.var_os("FOCUS_AGENT_PROJECT_RECALL").as_deref() == Some(std::ffi::OsStr::new("1")),
         )
