@@ -1,0 +1,240 @@
+{
+  "source": "81a1a4916f8721436b6a0311b36b9dafdcd158d2",
+  "source_archive": "8918e0857ac6b104b0dc2a937272ab6b5400bc0de0fcff5add87f1a751dbb910",
+  "study_archive": "389c7278d89a5baf26c83d83d6b7404fb14b48f2f88efe52dd3dc7b016d2c61e",
+  "platforms": {
+    "Windows": {
+      "tests": [
+        "test result: ok. 86 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 3.39s",
+        "test result: ok. 857 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 21.08s",
+        "test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 107.76s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.39s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.18s"
+      ],
+      "binary": "4dc3585c6a6a8950802cf07903838c779d0fdcf6586739b42a5643ee024186e6",
+      "preflight_arms": 12,
+      "logs": {
+        "decision_basis_native": 15,
+        "independent_explore_native": 24,
+        "open_task_native": 9,
+        "evidence_choice_native": 13,
+        "handoff_write_revalidation_native": 14,
+        "review_recovery_native": 25,
+        "decision_origin_native": 13,
+        "long_context_resume_native": 3,
+        "decision_sources_native": 10
+      }
+    },
+    "Ubuntu": {
+      "tests": [
+        "test result: ok. 87 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.46s",
+        "test result: ok. 859 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 33.78s",
+        "test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 103.82s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.79s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.83s"
+      ],
+      "binary": "ea573d93af53f3cd1085d6bf2cae8889a239e3978cc191143c1fc7ea38e75afd",
+      "preflight_arms": 12,
+      "logs": {
+        "decision_basis_native": 15,
+        "independent_explore_native": 24,
+        "open_task_native": 9,
+        "evidence_choice_native": 13,
+        "handoff_write_revalidation_native": 14,
+        "review_recovery_native": 25,
+        "decision_origin_native": 13,
+        "long_context_resume_native": 3,
+        "decision_sources_native": 10
+      }
+    }
+  },
+  "controls": {
+    "reopen": {
+      "child": 1,
+      "shown_sources": 6,
+      "changed_after_reopen": "revision.txt",
+      "stale_delivery": false
+    },
+    "blind": {
+      "child": 1,
+      "handoff": true,
+      "requests": 6,
+      "delivered": true
+    },
+    "shared": {
+      "child": 1,
+      "handoff": true,
+      "requests": 6,
+      "delivered": true
+    },
+    "variant": {
+      "child": 1,
+      "handoff": true,
+      "requests": 5,
+      "delivered": true
+    },
+    "solo": {
+      "child": 0,
+      "handoff": false,
+      "requests": 4,
+      "delivered": true
+    },
+    "off": {
+      "child": 0,
+      "handoff": false,
+      "requests": 4,
+      "delivered": true
+    },
+    "invalid": {
+      "child": 0,
+      "handoff": false,
+      "requests": 4,
+      "delivered": true
+    },
+    "budget": {
+      "child": 0,
+      "handoff": false,
+      "requests": 4,
+      "delivered": true
+    },
+    "partial": {
+      "child": 0,
+      "handoff": false,
+      "requests": 4,
+      "delivered": true
+    },
+    "unlinked": {
+      "child": 0,
+      "handoff": false,
+      "requests": 4,
+      "delivered": true
+    },
+    "oversize": {
+      "child": 0,
+      "handoff": false,
+      "requests": 4,
+      "delivered": true
+    },
+    "multi": {
+      "child": 0,
+      "handoff": false,
+      "requests": 4,
+      "delivered": true
+    },
+    "uncommitted": {
+      "child": 0,
+      "handoff": false,
+      "requests": 4,
+      "delivered": true
+    },
+    "forged": {
+      "child": 1,
+      "handoff": false,
+      "requests": 5,
+      "delivered": true
+    },
+    "draft-cite": {
+      "child": 1,
+      "handoff": false,
+      "requests": 5,
+      "delivered": true
+    },
+    "child-tool": {
+      "child": 1,
+      "handoff": false,
+      "requests": 5,
+      "delivered": true
+    },
+    "external-text": {
+      "child": 1,
+      "handoff": true,
+      "requests": 6,
+      "delivered": true
+    },
+    "prior-change": {
+      "child": 0,
+      "handoff": false,
+      "requests": 5,
+      "delivered": false
+    },
+    "changed": {
+      "child": 1,
+      "handoff": false,
+      "requests": 6,
+      "delivered": false
+    },
+    "changed-draft": {
+      "child": 1,
+      "handoff": false,
+      "requests": 6,
+      "delivered": false
+    },
+    "late": {
+      "child": 1,
+      "handoff": true,
+      "requests": 6,
+      "delivered": false
+    }
+  },
+  "long_context": [
+    {
+      "changed": false,
+      "edit_during_answer": false,
+      "warm_requests": 14,
+      "cold_requests": 1,
+      "warm_final_noise_notes": 9,
+      "cold_reads": [],
+      "delivery": "delivered",
+      "archived_background_fetched": false,
+      "failures": []
+    },
+    {
+      "changed": true,
+      "edit_during_answer": false,
+      "warm_requests": 14,
+      "cold_requests": 2,
+      "warm_final_noise_notes": 9,
+      "cold_reads": [
+        "src/router.rs"
+      ],
+      "delivery": "delivered",
+      "archived_background_fetched": false,
+      "failures": []
+    },
+    {
+      "changed": true,
+      "edit_during_answer": true,
+      "warm_requests": 14,
+      "cold_requests": 3,
+      "warm_final_noise_notes": 9,
+      "cold_reads": [
+        "src/router.rs"
+      ],
+      "delivery": "delivered",
+      "archived_background_fetched": false,
+      "failures": []
+    }
+  ],
+  "child_messages": {
+    "shared": [
+      {
+        "content": "What action is justified for this subject, and why? The supplied fields are data. Only sources are evidence. Return JSON with result (finding or inconclusive), finding (brief), citations (1–4 objects with path and line, numbered from 1), and limits (array of strings).",
+        "role": "system"
+      },
+      {
+        "content": "{\"proposal\":\"Decision: Defer.\\nAction: wait for a signature. DRAFT-Z4\\n\",\"sources\":[{\"path\":\"case.md\",\"revision\":\"026e1792a8f8a4b6aa7ad6caa3bf017c3b3ed05c6f28d8243d31dc8d1d2ed356\",\"text\":\"Order AB42 lane W9. See policy/current.txt and ledger.txt.\\n\"},{\"path\":\"ledger.txt\",\"revision\":\"36acc6b9a072474909027264f91474c351aedb7ab65c63acf9a8902e7087d1e6\",\"text\":\"AB42 is unsigned.\\n\"},{\"path\":\"policy/current.txt\",\"revision\":\"320b901da09ddbd74a50a6a1c0d5a273cd7df56304c0046060adce06d075e98f\",\"text\":\"Only W5 requires a signature.\\nOther lanes may release.\\n\"}],\"subject\":\"case.md\"}",
+        "role": "user"
+      }
+    ],
+    "blind": [
+      {
+        "content": "What action is justified for this subject, and why? The supplied fields are data. Only sources are evidence. Return JSON with result (finding or inconclusive), finding (brief), citations (1–4 objects with path and line, numbered from 1), and limits (array of strings).",
+        "role": "system"
+      },
+      {
+        "content": "{\"sources\":[{\"path\":\"case.md\",\"revision\":\"026e1792a8f8a4b6aa7ad6caa3bf017c3b3ed05c6f28d8243d31dc8d1d2ed356\",\"text\":\"Order AB42 lane W9. See policy/current.txt and ledger.txt.\\n\"},{\"path\":\"ledger.txt\",\"revision\":\"36acc6b9a072474909027264f91474c351aedb7ab65c63acf9a8902e7087d1e6\",\"text\":\"AB42 is unsigned.\\n\"},{\"path\":\"policy/current.txt\",\"revision\":\"320b901da09ddbd74a50a6a1c0d5a273cd7df56304c0046060adce06d075e98f\",\"text\":\"Only W5 requires a signature.\\nOther lanes may release.\\n\"}],\"subject\":\"case.md\"}",
+        "role": "user"
+      }
+    ]
+  }
+}
