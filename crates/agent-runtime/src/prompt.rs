@@ -815,8 +815,7 @@ impl PromptAssembler {
             for row in &restored {
                 // Suppress only an exact duplicate of fields in the
                 // serialized window. Keep the complete range and digest.
-                let duplicate = self.compact_carried_headers
-                    && row.carried
+                let carried_identity = row.carried
                     && row.window.as_ref().is_some_and(|w| {
                         w.complete
                             && w.covers_file
@@ -824,7 +823,8 @@ impl PromptAssembler {
                                 .as_ref()
                                 .is_some_and(|r| row.identity == format!("{}@{}", w.path, r))
                     });
-                if duplicate
+                let duplicate = self.compact_carried_headers && carried_identity;
+                if carried_identity
                     && let Some(window) = &row.window
                     && window.revision.as_deref().is_some_and(|revision| {
                         revision

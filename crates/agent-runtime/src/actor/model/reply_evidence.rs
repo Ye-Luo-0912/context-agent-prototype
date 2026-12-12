@@ -1794,7 +1794,14 @@ impl RuntimeActor {
                     && agent_contracts::file_body_identity(&window.path, revision).is_some()
             }) && relevant(&window.path)
             {
-                if self.handoff_choice_context()
+                // Readback is an evidence dependency, independent of the
+                // optional reviewer. Only the last packed, validated pre-edit
+                // version of an output authored by this task can qualify.
+                if self.services.handoff_reserve
+                    && self.services.independent_handoff
+                    && self.services.reply_source_refresh
+                    && self.autonomous_enabled()
+                    && execution.directive_revision > 1
                     && stats.verified_carried_windows.contains(window)
                     && window.revision.as_deref().is_some_and(|rev| {
                         execution.task_wrote(&window.path, rev)
@@ -2411,12 +2418,10 @@ impl RuntimeActor {
                     };
                     peers = other;
                 }
-            } else if batch.requested != 2
-                || !prior_reads.is_empty()
-                || !evidence.observed.restored_outputs.contains(prior)
+            } else if !prior_reads.is_empty() || !evidence.observed.restored_outputs.contains(prior)
             {
                 // Reusing a sealed, revalidated pre-edit body does not
-                // create a call ID. Both new versions still require a fresh
+                // create a call ID. Every new version still requires a fresh
                 // Core-admitted read. A failed or partial attempt above
                 // must never fall back to a restored body.
                 return;

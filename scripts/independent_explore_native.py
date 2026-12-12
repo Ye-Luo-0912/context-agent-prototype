@@ -304,10 +304,101 @@ async def delivery(binary, root, mode):
     return [len(s) for s in seen]
 
 
+async def restored_output(binary, root, mode):
+    project = root / "project"
+    project.mkdir(parents=True)
+    early = root / "early"
+    early.mkdir()
+    paths = ["order.md", "desk.md"]
+    draft = "Decision: Hold.\nAction: Wait.\n"
+    edited = "Decision: Go.\nAction: Dispatch.\n"
+
+    def write(path, body):
+        return ("fs_write", {"path": path, "content": body})
+
+    def read(path):
+        return ("fs_read", {"path": path})
+
+    def allow(name, args):
+        return name in {"fs.read", "fs.write"} and args["path"] in paths
+
+    plans = {
+        "early": ([write(paths[0], draft), read(paths[0])], "Draft saved."),
+        "late": ([write(paths[0], edited)], "The current order is ready."),
+    }
+    requests = []
+
+    def extra(i, _):
+        if session["mode"] == "early":
+            return [[write(paths[1], draft)], [read(paths[1])]][i]
+        return [write(paths[1], edited)] if mode == "pair" else []
+
+    def capture(phase, _, q):
+        if phase == "late":
+            requests.append(q)
+
+    with local_model(
+        plans, inspect_request=capture, additional_calls_for_request=extra
+    ) as (session, url):
+        p = native_profile(
+            root, project, url, "local", extra_tools=("fs.read", "fs.write")
+        )
+        configure(p, 7)
+        cfg = json.loads(p.read_bytes())
+        cfg["environment"].update(
+            FOCUS_AGENT_HANDOFF_RESERVE="1",
+            FOCUS_AGENT_INDEPENDENT_HANDOFF="1",
+            FOCUS_AGENT_HANDOFF_CHOICE="0",
+            FOCUS_AGENT_REPLY_SOURCE_REFRESH=str(int(mode != "disabled")),
+        )
+        write_json(p, cfg)
+        session.update(mode="early", round=0)
+        first = await native_turn(
+            binary,
+            early,
+            project,
+            p,
+            "local",
+            "draft",
+            "Save the two drafts.",
+            allow,
+            timeout=90,
+        )
+        assert first["code"] == 0 and session["round"] == 4
+        if mode == "changed":
+            (project / paths[0]).write_text("Replaced before resume.", encoding="utf8")
+        session.update(mode="late", round=0)
+        result = await native_turn(
+            binary,
+            root,
+            project,
+            p,
+            "local",
+            "draft",
+            "Update order.md and keep desk.md in its agreed role.",
+            allow,
+            expected_task=first["task_id"],
+            timeout=90,
+        )
+    write_json(root / "wire.json", requests)
+    assert result["ready"]["resumed_from_checkpoint"]
+    reads = [o for o in tools_done(result) if o["tool_name"] == "fs.read"]
+    expected = {"pair": 2, "single": 1, "changed": 0, "disabled": 0}[mode]
+    assert len(reads) == expected and all(
+        o["ok"] and o["call_id"].startswith("runtime-refresh-") for o in reads
+    ), mode
+    assert ("delivery_comparison" in str(requests[1])) == bool(expected), mode
+    return len(reads)
+
+
 async def main(args):
     binary = args.binary.resolve(strict=True)
     args.work.mkdir()
     summary = {"binary_sha256": sha256(binary.read_bytes()).hexdigest()}
+    for mode in ("single", "pair", "changed", "disabled"):
+        name = "restored-" + mode
+        summary[name] = await restored_output(binary, args.work / name, mode)
+        print(name, summary[name], flush=True)
     for mode in ("repair", "pair", "changed", "unread", "disabled"):
         name = "delivery-" + mode
         summary[name] = await delivery(binary, args.work / name, mode)
