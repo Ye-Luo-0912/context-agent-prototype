@@ -129,7 +129,15 @@ pub(super) fn project(
     input: &ModelInput,
 ) -> Option<ModelMessage> {
     let execution = &turn.execution;
-    let documents: Vec<_> = execution
+    let handoff = actor.services.independent_handoff
+        && actor.autonomous_enabled()
+        && execution.directive_revision > 1;
+    let outputs = if handoff {
+        actor.handoff_outputs(turn, stats)
+    } else {
+        Vec::new()
+    };
+    let mut documents: Vec<_> = execution
         .task_written_versions
         .iter()
         .filter(|key| {
@@ -138,8 +146,18 @@ pub(super) fn project(
                     && Some(fact.digest.as_str()) == key.revision.as_deref()
             })
         })
-        .take(4)
         .collect();
+    // An explicit user mention ranks ahead of a proposal, then other
+    // recent writes. A mention is not an instruction to change the file.
+    if !outputs.is_empty() {
+        documents.sort_by_key(|k| {
+            outputs
+                .iter()
+                .position(|o| o.path == k.path)
+                .unwrap_or(usize::MAX)
+        });
+    }
+    documents.truncate(4);
     if documents.is_empty() && stats.projected_note_revisions.is_empty() {
         return None;
     }
@@ -193,66 +211,64 @@ pub(super) fn project(
         "prior_user_inputs": prior_inputs,
         "plans_and_handoff_advice": "proposals",
     });
-    if actor.services.independent_handoff
-        && actor.autonomous_enabled()
-        && execution.directive_revision > 1
-        && !documents.is_empty()
-    {
-        let outputs = actor.handoff_outputs(turn, stats);
-        if !outputs.is_empty() {
-            // Report exposure, never infer semantic sufficiency or completion.
-            // Only paths bound to the actual projected revision participate.
-            let cited = projected
-                .iter()
-                .flat_map(|note| &note.evidence)
-                .filter(|e| e.ok && e.tool == "fs.read")
-                .filter_map(|e| e.observed_body.as_ref())
-                .filter(|w| w.complete && w.covers_file)
-                .map(|w| w.path.as_str())
-                .collect::<std::collections::BTreeSet<_>>();
-            let visible = cited
-                .iter()
-                .filter(|path| {
-                    stats.file_body_windows.iter().any(|w| {
-                        w.path == **path
-                            && w.complete
-                            && w.covers_file
-                            && execution.fact_for(&w.path).is_some_and(|f| {
-                                f.freshness == ResourceFreshness::Fresh
-                                    && Some(f.digest.as_str()) == w.revision.as_deref()
-                            })
-                    })
+    if !outputs.is_empty() {
+        // Report exposure, never infer semantic sufficiency or completion.
+        // Only paths bound to the actual projected revision participate.
+        let cited = projected
+            .iter()
+            .flat_map(|note| &note.evidence)
+            .filter(|e| e.ok && e.tool == "fs.read")
+            .filter_map(|e| e.observed_body.as_ref())
+            .filter(|w| w.complete && w.covers_file)
+            .map(|w| w.path.as_str())
+            .collect::<std::collections::BTreeSet<_>>();
+        let visible = cited
+            .iter()
+            .filter(|path| {
+                stats.file_body_windows.iter().any(|w| {
+                    w.path == **path
+                        && w.complete
+                        && w.covers_file
+                        && execution.fact_for(&w.path).is_some_and(|f| {
+                            f.freshness == ResourceFreshness::Fresh
+                                && Some(f.digest.as_str()) == w.revision.as_deref()
+                        })
                 })
-                .count();
-            let used = actor
-                .state
-                .task_id
-                .and_then(|id| actor.state.autonomous_budgets.get(&id))
-                .map_or(turn.model_round, |budget| {
-                    turn.model_round.max(budget.decisions_used)
-                });
-            let room = if input.tool_schemas.is_empty() {
-                0
-            } else {
-                actor.decision_round_limit().saturating_sub(used)
-            };
-            let progress = serde_json::json!({
-                "outputs":outputs,
-                "cited_files":cited.len(),
-                "current_whole_files_in_request":visible,
-                "tool_rounds_including_current":room,
+            })
+            .count();
+        let used = actor
+            .state
+            .task_id
+            .and_then(|id| actor.state.autonomous_budgets.get(&id))
+            .map_or(turn.model_round, |budget| {
+                turn.model_round.max(budget.decisions_used)
             });
-            // Prefer the existing version labels if the additional facts
-            // would push the whole observation out of its fixed byte budget.
-            if data.to_string().len() + progress.to_string().len() + 16 <= 1536 {
-                data["handoff"] = progress;
+        let room = if input.tool_schemas.is_empty() {
+            0
+        } else {
+            actor.decision_round_limit().saturating_sub(used)
+        };
+        let mut progress = serde_json::json!({
+            "outputs":&outputs[..outputs.len().min(4)],
+            "cited_files":cited.len(),
+            "current_whole_files_in_request":visible,
+            "tool_rounds_including_current":room,
+        });
+        // Keep the leading mention and the actual remaining opportunity
+        // even if there are too many paths for a full progress list.
+        let base = data.to_string().len() + 16;
+        for count in (1..=outputs.len().min(4)).rev() {
+            if count < outputs.len() {
+                progress["more_outputs"] = serde_json::json!(outputs.len() - count);
             }
+            if base + progress.to_string().len() <= 1536 {
+                data["handoff"] = progress;
+                break;
+            }
+            progress["outputs"].as_array_mut()?.pop();
         }
     }
-    if actor.services.independent_handoff
-        && actor.autonomous_enabled()
-        && execution.directive_revision > 1
-    {
+    if handoff {
         let mut groups = shared_sources(actor, turn, stats, &projected, &documents);
         if !groups.is_empty() {
             let remaining = 1536usize.saturating_sub(data.to_string().len() + 64);
@@ -275,6 +291,22 @@ pub(super) fn project(
             if !groups.is_empty() {
                 data["more_shared_versions"] = serde_json::json!(original - groups.len());
                 data["shared_source_versions"] = serde_json::Value::Array(groups);
+            }
+        }
+        // Shared inputs alone say nothing about a document's other contents.
+        // Attribute a new mention only when the full current input survived
+        // final packing. Report the linked window separately from a tool read.
+        if let Some((index, source)) = actor.handoff_reference(turn)
+            && observed.contains(&source)
+        {
+            let w = &execution.carried_reads[index].window;
+            let reference = serde_json::json!({
+                "source":source,
+                "mentions_prior_document":w.path,
+                "whole_body_in_request":stats.file_body_windows.contains(w),
+            });
+            if data.to_string().len() + reference.to_string().len() + 32 <= 1536 {
+                data["changed_source_reference"] = reference;
             }
         }
     }

@@ -573,6 +573,17 @@ impl RuntimeActor {
         has_external_context: bool,
         op_tx: &mpsc::Sender<OperationCompletion>,
     ) {
+        let linked = self.state.turn.as_ref().and_then(|turn| {
+            let (index, _) = self.handoff_reference(turn)?;
+            let read = &turn.execution.carried_reads[index];
+            (!turn.revalidate_entry
+                && !turn.protocol_bodies.eligible_rows(&[]).iter().any(|r| {
+                    r.window
+                        .as_ref()
+                        .is_some_and(|w| covers_read_window(w, &read.window))
+                }))
+            .then_some(index)
+        });
         let prior_review_paths = self
             .state
             .turn
@@ -648,7 +659,7 @@ impl RuntimeActor {
         );
         let mut unique = std::collections::HashSet::new();
         related_paths.retain(|path| unique.insert(path.clone()));
-        let comparison_only = self.services.handoff_reserve
+        let mut comparison_only = self.services.handoff_reserve
             && revisit_reads
             && related_paths.is_empty()
             && prior_review_paths.is_empty()
@@ -693,6 +704,15 @@ impl RuntimeActor {
                 }) && !turn.protocol_bodies.has_carried_window(window)
             });
         }
+        // Never displace explicit demand. A changed source naming an old
+        // document can bring back one small, already sealed window. Recheck
+        // that exact version even if it matched at turn entry.
+        let follow_link = linked.filter(|_| has_oracle && candidates.is_empty());
+        if let Some(index) = follow_link {
+            candidates.push(index);
+            related_paths.push(turn.execution.carried_reads[index].window.path.clone());
+            comparison_only = true;
+        }
         let check_resources = has_oracle
             && (turn.execution.has_pending_file_revalidation()
                 || turn.execution.task_notes.has_resources_for_query(directive)
@@ -711,7 +731,7 @@ impl RuntimeActor {
             let read = &execution.carried_reads[index];
             // A file can change between the initial failed body open and
             // the follow-up. Confirm the exact revision again before use.
-            if retrying.contains(&read.artifact_ref)
+            if (retrying.contains(&read.artifact_ref) || follow_link == Some(index))
                 && let Some(fact) = execution.checked_files.iter_mut().find(|fact| {
                     fact.path == read.window.path
                         && Some(fact.digest.as_str()) == read.window.revision.as_deref()

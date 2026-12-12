@@ -153,11 +153,25 @@ impl ExecutionState {
     }
 }
 
-fn references(body: &str, path: &str) -> bool {
-    body.contains(&format!("**{path}**"))
-        || agent_contracts::path_mentions_in_directive(body, path)
-            .iter()
-            .any(|span| span.len() == path.len())
+/// General search treats '/' as a token boundary and accepts basenames.
+/// A version link needs the whole relative path, including both edges.
+pub(crate) fn references(body: &str, path: &str) -> bool {
+    let body = body.replace('\\', "/");
+    let tokens = body.replace("**", "  ");
+    agent_contracts::path_mentions_in_directive(&tokens, path)
+        .iter()
+        .any(|span| {
+            let before = body[..span.start].trim_end_matches("**");
+            let after = body[span.end..].trim_start_matches("**");
+            &body[span.clone()] == path
+                && (!before.ends_with('/')
+                    || before.strip_suffix("./").is_some_and(|s| {
+                        s.chars()
+                            .next_back()
+                            .is_none_or(|c| c.is_whitespace() || matches!(c, '`' | '"' | '('))
+                    }))
+                && !after.starts_with('/')
+        })
 }
 
 #[cfg(test)]
@@ -167,6 +181,14 @@ mod tests {
     fn exact_paths_only_and_version_links_survive_restore() {
         assert!(references("See **data/a.txt**.", "data/a.txt"));
         assert!(!references("See a.txt or other/a.txt.", "data/a.txt"));
+        assert!(references("见 `data\\a.txt`。", "data/a.txt"));
+        assert!(!references("other/a.txt", "a.txt"));
+        assert!(!references("other/**a.txt**", "a.txt"));
+        assert!(references("see ./a.txt", "a.txt"));
+        assert!(!references("../a.txt", "a.txt"));
+        assert!(!references("a**.txt", "a.txt"));
+        assert!(!references("other/data/a.txt", "data/a.txt"));
+        assert!(!references("data/a.txt/more", "data/a.txt"));
         let key = |path: &str, bytes: &[u8]| ResourceKey {
             path: path.into(),
             revision: Some(ContentDigest::sha256_bytes(bytes).to_string()),

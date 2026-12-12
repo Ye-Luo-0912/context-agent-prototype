@@ -8,7 +8,8 @@ use agent_contracts::{
 
 #[derive(serde::Serialize)]
 pub(in crate::actor) struct OutputObservation<'a> {
-    path: &'a str,
+    pub(in crate::actor) path: &'a str,
+    mentioned_in: &'static str,
     version_confirmed: bool,
     written_this_turn: bool,
     read_this_version_this_turn: bool,
@@ -16,6 +17,75 @@ pub(in crate::actor) struct OutputObservation<'a> {
 }
 
 impl RuntimeActor {
+    /// A new, complete observation can make an old document interesting again.
+    /// Only consider the last tool batch and an existing, version-bound link
+    /// back to the changed input. Text cannot introduce a path to open.
+    pub(in crate::actor) fn handoff_reference<'a>(
+        &self,
+        turn: &'a ActiveTurn,
+    ) -> Option<(usize, &'a str)> {
+        let state = &turn.execution;
+        if !self.services.independent_handoff
+            || !self.services.handoff_reserve
+            || !self.autonomous_enabled()
+            || state.directive_revision < 2
+            || state.document_origins.is_empty()
+        {
+            return None;
+        }
+        let task = self.state.tasks.get(self.state.task_id?)?;
+        let opted_out = super::super::model::opts_out_of_source_refresh;
+        if opted_out(&turn.turn_frame.user_message)
+            || task.anchor.constraints.iter().any(|c| opted_out(c))
+        {
+            return None;
+        }
+        for step in turn.turn_frame.steps.iter().rev() {
+            let TurnFrameStep::ToolResult { output, facts, .. } = step else {
+                break;
+            };
+            let Some(window) = facts.as_ref().and_then(|f| admitted_file_window(output, f)) else {
+                continue;
+            };
+            let Some(source) = state.fact_for(&window.path).filter(|f| {
+                window.covers_file
+                    && f.freshness == ResourceFreshness::Fresh
+                    && window.revision.as_deref() == Some(f.digest.as_str())
+                    && !state
+                        .task_written_versions
+                        .iter()
+                        .any(|k| k.path == window.path)
+            }) else {
+                continue;
+            };
+            let Some(text) = compact_whole_read(&window, &output.model_content) else {
+                continue;
+            };
+            for link in &state.document_origins {
+                let doc = &link.document;
+                if link
+                    .sources
+                    .iter()
+                    .any(|k| k.path == window.path && k.revision != window.revision)
+                    && crate::execution::references_document(&text, &doc.path)
+                    && state.fact_for(&doc.path).is_some_and(|f| {
+                        f.freshness == ResourceFreshness::Fresh
+                            && Some(f.digest.as_str()) == doc.revision.as_deref()
+                    })
+                    && let Some(index) = state.carried_reads.iter().position(|read| {
+                        read.window.path == doc.path
+                            && read.window.revision == doc.revision
+                            && read.window.covers_file
+                            && read.validate()
+                    })
+                {
+                    return Some((index, &source.path));
+                }
+            }
+        }
+        None
+    }
+
     pub(in crate::actor) fn unsupported_handoff_write(&self, content: &str) -> Option<String> {
         if !self.services.independent_handoff
             || !self.services.handoff_reserve
@@ -141,17 +211,18 @@ impl RuntimeActor {
         for key in &turn.execution.task_written_versions {
             // An interpretation can prioritize a previously written path.
             // It cannot invent the path or authorize modifying the file.
-            if agent_contracts::path_exactly_in_directive(directive, &key.path)
-                || agent_contracts::path_exactly_in_directive(
+            let named = crate::execution::references_document(directive, &key.path);
+            if named
+                || crate::execution::references_document(
                     &task.anchor.current_interpretation,
                     &key.path,
                 )
             {
-                outputs.insert(key.path.as_str());
+                outputs.insert((!named, key.path.as_str()));
             }
         }
         let mut stages = Vec::new();
-        for path in outputs {
+        for (from_anchor, path) in outputs {
             let current = turn
                 .execution
                 .fact_for(path)
@@ -194,6 +265,11 @@ impl RuntimeActor {
             }
             stages.push(OutputObservation {
                 path,
+                mentioned_in: if from_anchor {
+                    "prior_interpretation"
+                } else {
+                    "user_message"
+                },
                 version_confirmed: current.is_some(),
                 written_this_turn: wrote,
                 read_this_version_this_turn: inspected,

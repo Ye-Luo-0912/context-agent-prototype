@@ -59,6 +59,7 @@ mod needs;
 mod origins;
 #[doc(hidden)]
 pub use origins::DocumentOrigin;
+pub(crate) use origins::references as references_document;
 mod output_limit;
 pub use output_limit::ModelOutputRecovery;
 pub(crate) use output_limit::ModelOutputRejection;

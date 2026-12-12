@@ -462,6 +462,10 @@ async def delivery_receipts(root, binary, false_claim):
         )
     rows = {r["path"]: r for r in review["writes"]}
     assert set(rows) == set(names)
+    opening = origin(next(req for phase, req in wire if phase == "next"))
+    assert {
+        o["path"]: o["mentioned_in"] for o in opening["handoff"]["outputs"]
+    } == dict.fromkeys(names, "user_message")
     outputs = [
         e["event"]["output"]
         for e in result["events"]
