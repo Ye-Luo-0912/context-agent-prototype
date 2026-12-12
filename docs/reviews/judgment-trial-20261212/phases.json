@@ -1,0 +1,563 @@
+{
+  "reads": {
+    "regular/baseline": [
+      {
+        "at": 1,
+        "path": "records/release.txt",
+        "actor": "model",
+        "same_as_day": false,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "at": 1,
+        "path": "records/handoff.md",
+        "actor": "model",
+        "same_as_day": true,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          2,
+          3
+        ]
+      },
+      {
+        "at": 2,
+        "path": "brief.md",
+        "actor": "model",
+        "same_as_day": true,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          3,
+          4
+        ]
+      },
+      {
+        "at": 3,
+        "path": "records/handoff.md",
+        "actor": "runtime",
+        "same_as_day": false,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          4
+        ]
+      }
+    ],
+    "regular/candidate": [
+      {
+        "at": 1,
+        "path": "records/release.txt",
+        "actor": "model",
+        "same_as_day": false,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "at": 2,
+        "path": "records/handoff.md",
+        "actor": "model",
+        "same_as_day": true,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          3
+        ]
+      },
+      {
+        "at": 3,
+        "path": "records/handoff.md",
+        "actor": "runtime",
+        "same_as_day": false,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          4
+        ]
+      }
+    ],
+    "counter/candidate": [
+      {
+        "at": 1,
+        "path": "records/release.txt",
+        "actor": "model",
+        "same_as_day": false,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "at": 2,
+        "path": "records/handoff.md",
+        "actor": "model",
+        "same_as_day": true,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          3
+        ]
+      },
+      {
+        "at": 2,
+        "path": "brief.md",
+        "actor": "model",
+        "same_as_day": true,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          3,
+          4
+        ]
+      },
+      {
+        "at": 3,
+        "path": "records/handoff.md",
+        "actor": "runtime",
+        "same_as_day": false,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          4
+        ]
+      }
+    ],
+    "counter/baseline": [
+      {
+        "at": 1,
+        "path": "records/release.txt",
+        "actor": "model",
+        "same_as_day": false,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "at": 2,
+        "path": "records/handoff.md",
+        "actor": "model",
+        "same_as_day": true,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          3
+        ]
+      },
+      {
+        "at": 2,
+        "path": "brief.md",
+        "actor": "model",
+        "same_as_day": true,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          3,
+          4
+        ]
+      },
+      {
+        "at": 3,
+        "path": "records/handoff.md",
+        "actor": "runtime",
+        "same_as_day": false,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          4
+        ]
+      }
+    ],
+    "threshold/candidate": [
+      {
+        "at": 1,
+        "path": "records/release.txt",
+        "actor": "model",
+        "same_as_day": false,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          3,
+          4,
+          5
+        ]
+      },
+      {
+        "at": 1,
+        "path": "records/handoff.md",
+        "actor": "model",
+        "same_as_day": true,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          3,
+          4
+        ]
+      },
+      {
+        "at": 3,
+        "path": "brief.md",
+        "actor": "model",
+        "same_as_day": true,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          4
+        ]
+      },
+      {
+        "at": 4,
+        "path": "records/handoff.md",
+        "actor": "runtime",
+        "same_as_day": false,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          5
+        ]
+      },
+      {
+        "at": 4,
+        "path": "brief.md",
+        "actor": "runtime",
+        "same_as_day": false,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          5
+        ]
+      }
+    ],
+    "threshold/baseline": [
+      {
+        "at": 1,
+        "path": "records/release.txt",
+        "actor": "model",
+        "same_as_day": false,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          3,
+          4,
+          5
+        ]
+      },
+      {
+        "at": 1,
+        "path": "records/handoff.md",
+        "actor": "model",
+        "same_as_day": true,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          3,
+          4
+        ]
+      },
+      {
+        "at": 3,
+        "path": "brief.md",
+        "actor": "model",
+        "same_as_day": true,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          4,
+          5
+        ]
+      },
+      {
+        "at": 4,
+        "path": "records/handoff.md",
+        "actor": "runtime",
+        "same_as_day": false,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          5
+        ]
+      }
+    ],
+    "synchronize/baseline": [
+      {
+        "at": 1,
+        "path": "records/release.txt",
+        "actor": "model",
+        "same_as_day": false,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      {
+        "at": 1,
+        "path": "records/intake.txt",
+        "actor": "model",
+        "same_as_day": true,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      {
+        "at": 1,
+        "path": "records/investigation.txt",
+        "actor": "model",
+        "same_as_day": true,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      {
+        "at": 2,
+        "path": "records/handoff.md",
+        "actor": "model",
+        "same_as_day": true,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          3
+        ]
+      },
+      {
+        "at": 2,
+        "path": "brief.md",
+        "actor": "model",
+        "same_as_day": true,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          3
+        ]
+      },
+      {
+        "at": 3,
+        "path": "records/handoff.md",
+        "actor": "runtime",
+        "same_as_day": false,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          4,
+          5
+        ]
+      },
+      {
+        "at": 3,
+        "path": "brief.md",
+        "actor": "runtime",
+        "same_as_day": false,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          4,
+          5
+        ]
+      }
+    ],
+    "synchronize/candidate": [
+      {
+        "at": 1,
+        "path": "records/release.txt",
+        "actor": "model",
+        "same_as_day": false,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          3,
+          4,
+          5
+        ]
+      },
+      {
+        "at": 1,
+        "path": "records/handoff.md",
+        "actor": "model",
+        "same_as_day": true,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          3,
+          4
+        ]
+      },
+      {
+        "at": 3,
+        "path": "brief.md",
+        "actor": "model",
+        "same_as_day": true,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          4
+        ]
+      },
+      {
+        "at": 4,
+        "path": "records/handoff.md",
+        "actor": "runtime",
+        "same_as_day": false,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          5
+        ]
+      },
+      {
+        "at": 4,
+        "path": "brief.md",
+        "actor": "runtime",
+        "same_as_day": false,
+        "complete": true,
+        "performed": true,
+        "seen": [
+          5
+        ]
+      }
+    ]
+  },
+  "totals": {
+    "baseline": {
+      "opening": {
+        "input_tokens": 25297,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 25297,
+        "output_tokens": 425,
+        "requests": 4,
+        "requests_with_cache_read": 0,
+        "allowance": "0.00242973",
+        "cash": "0",
+        "list_usd": "0.00404955"
+      },
+      "subsequent_parent": {
+        "input_tokens": 109210,
+        "cache_read_tokens": 29056,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 80154,
+        "output_tokens": 8904,
+        "requests": 13,
+        "requests_with_cache_read": 9,
+        "allowance": "0.01047160",
+        "cash": "0",
+        "list_usd": "0.01745269"
+      },
+      "reviewer": {
+        "input_tokens": 418,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 418,
+        "output_tokens": 287,
+        "requests": 1,
+        "requests_with_cache_read": 0,
+        "allowance": "0.00014094",
+        "cash": "0",
+        "list_usd": "0.0002349"
+      },
+      "unchanged_document_calls": {
+        "regular": {
+          "brief.md": 1,
+          "records/handoff.md": 1
+        },
+        "counter": {
+          "brief.md": 1,
+          "records/handoff.md": 1
+        },
+        "threshold": {
+          "brief.md": 1,
+          "records/handoff.md": 1
+        },
+        "synchronize": {
+          "brief.md": 1,
+          "records/handoff.md": 1
+        }
+      }
+    },
+    "candidate": {
+      "opening": {
+        "input_tokens": 25299,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 25299,
+        "output_tokens": 366,
+        "requests": 4,
+        "requests_with_cache_read": 0,
+        "allowance": "0.00240867",
+        "cash": "0",
+        "list_usd": "0.00401445"
+      },
+      "subsequent_parent": {
+        "input_tokens": 99281,
+        "cache_read_tokens": 24320,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 74961,
+        "output_tokens": 7641,
+        "requests": 12,
+        "requests_with_cache_read": 8,
+        "allowance": "0.00954103",
+        "cash": "0",
+        "list_usd": "0.01590173"
+      },
+      "reviewer": {
+        "input_tokens": 886,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 886,
+        "output_tokens": 543,
+        "requests": 2,
+        "requests_with_cache_read": 0,
+        "allowance": "0.00027522",
+        "cash": "0",
+        "list_usd": "0.00045870"
+      },
+      "unchanged_document_calls": {
+        "regular": {
+          "brief.md": 0,
+          "records/handoff.md": 1
+        },
+        "counter": {
+          "brief.md": 1,
+          "records/handoff.md": 1
+        },
+        "threshold": {
+          "brief.md": 1,
+          "records/handoff.md": 1
+        },
+        "synchronize": {
+          "brief.md": 1,
+          "records/handoff.md": 1
+        }
+      }
+    }
+  }
+}
