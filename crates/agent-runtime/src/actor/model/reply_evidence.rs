@@ -25,6 +25,7 @@ pub(in crate::actor) struct ReplyEvidence {
 #[derive(Default)]
 pub(super) struct ReplySources {
     files: BTreeMap<String, Vec<FileBodyWindow>>,
+    restored_outputs: Vec<FileBodyWindow>,
     searches: BTreeMap<ContentDigest, SearchObservation>,
     required_bodies: BTreeSet<String>,
     observed_absences: BTreeSet<String>,
@@ -230,6 +231,8 @@ impl ReplyEvidence {
 
     pub(super) fn set_sources(&mut self, sources: ReplySources, reviewing_draft: bool) {
         if reviewing_draft {
+            // Only the immediately preceding input can support a readback.
+            self.observed.restored_outputs = sources.restored_outputs;
             // The next answer can reuse the draft even when a late pack
             // removed the corresponding tool exchange.
             for (path, windows) in sources.files {
@@ -1791,6 +1794,22 @@ impl RuntimeActor {
                     && agent_contracts::file_body_identity(&window.path, revision).is_some()
             }) && relevant(&window.path)
             {
+                if self.handoff_choice_context()
+                    && stats.verified_carried_windows.contains(window)
+                    && window.revision.as_deref().is_some_and(|rev| {
+                        execution.task_wrote(&window.path, rev)
+                            && execution.fact_for(&window.path).is_some_and(|f| {
+                                f.freshness == agent_contracts::ResourceFreshness::Fresh
+                                    && f.digest == rev
+                            })
+                    })
+                    && execution
+                        .carried_reads
+                        .iter()
+                        .any(|r| r.window == *window && r.validate())
+                {
+                    sources.restored_outputs.push(window.clone());
+                }
                 sources
                     .files
                     .entry(window.path.clone())
@@ -2352,45 +2371,55 @@ impl RuntimeActor {
                     }
                     _ => None,
                 });
-            let Some(attempt) = prior_attempt else {
-                return;
-            };
-            let confirmed = turn
-                .turn_frame
-                .steps
-                .iter()
-                .rev()
-                .find_map(|step| match step {
-                    TurnFrameStep::ToolResult { output, facts, .. }
-                        if output.call_id == attempt.id =>
-                    {
-                        Some(
-                            output.tool_name == "fs.read"
-                                && output.ok
-                                && facts.as_deref().is_some_and(|facts| {
-                                    facts.resource_touches().iter().any(|touch| {
-                                        agent_contracts::file_read_window_from_output(output, touch)
+            if let Some(attempt) = prior_attempt {
+                let confirmed = turn
+                    .turn_frame
+                    .steps
+                    .iter()
+                    .rev()
+                    .find_map(|step| match step {
+                        TurnFrameStep::ToolResult { output, facts, .. }
+                            if output.call_id == attempt.id =>
+                        {
+                            Some(
+                                output.tool_name == "fs.read"
+                                    && output.ok
+                                    && facts.as_deref().is_some_and(|facts| {
+                                        facts.resource_touches().iter().any(|touch| {
+                                            agent_contracts::file_read_window_from_output(
+                                                output, touch,
+                                            )
                                             .as_ref()
-                                            == Some(prior)
-                                    })
-                                }),
-                        )
-                    }
-                    _ => None,
-                });
-            if confirmed != Some(true) {
-                return;
-            }
-            if !prior_reads.is_empty() {
-                let Some(other) = evidence.correction_basis(
-                    &turn.turn_frame.steps[..first],
-                    &turn.execution,
-                    &attempt.id,
-                    prior,
-                ) else {
+                                                == Some(prior)
+                                        })
+                                    }),
+                            )
+                        }
+                        _ => None,
+                    });
+                if confirmed != Some(true) {
                     return;
-                };
-                peers = other;
+                }
+                if !prior_reads.is_empty() {
+                    let Some(other) = evidence.correction_basis(
+                        &turn.turn_frame.steps[..first],
+                        &turn.execution,
+                        &attempt.id,
+                        prior,
+                    ) else {
+                        return;
+                    };
+                    peers = other;
+                }
+            } else if batch.requested != 2
+                || !prior_reads.is_empty()
+                || !evidence.observed.restored_outputs.contains(prior)
+            {
+                // Reusing a sealed, revalidated pre-edit body does not
+                // create a call ID. Both new versions still require a fresh
+                // Core-admitted read. A failed or partial attempt above
+                // must never fall back to a restored body.
+                return;
             }
             let call = ToolCall {
                 id: format!("runtime-refresh-{}", OperationId::new()),

@@ -803,6 +803,7 @@ impl PromptAssembler {
             referenced_replies,
             read_feedback: agent_contracts::ReadExposureFeedbackStats::default(),
             file_body_windows: visible_body_windows,
+            verified_carried_windows: Vec::new(),
             continuation_receipt: None,
         };
         if !restored.is_empty() {
@@ -823,6 +824,18 @@ impl PromptAssembler {
                                 .as_ref()
                                 .is_some_and(|r| row.identity == format!("{}@{}", w.path, r))
                     });
+                if duplicate
+                    && let Some(window) = &row.window
+                    && window.revision.as_deref().is_some_and(|revision| {
+                        revision
+                            == agent_contracts::ContentDigest::sha256_bytes(row.body.as_bytes())
+                                .to_string()
+                    })
+                {
+                    // Record only bytes actually rendered, never a descriptor
+                    // or an otherwise eligible window dropped in repacking.
+                    body_stats.verified_carried_windows.push(window.clone());
+                }
                 if !duplicate {
                     restored_block.push_str(&row.identity);
                 }
@@ -2354,6 +2367,8 @@ pub struct ProtocolBodyAssemblyStats {
     /// and consumption use this same proof, rather than re-deriving it from
     /// an earlier tail or a cache row that was never rendered.
     pub(crate) file_body_windows: Vec<FileBodyWindow>,
+    /// Fully reconstructed carried files whose rendered bytes match the digest.
+    pub(crate) verified_carried_windows: Vec<FileBodyWindow>,
     /// Exact current verification included by the actor's takeover note.
     pub(crate) continuation_receipt: Option<String>,
 }
