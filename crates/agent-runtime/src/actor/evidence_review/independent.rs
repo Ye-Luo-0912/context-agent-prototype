@@ -160,7 +160,18 @@ impl RuntimeActor {
                 )
             })
             .collect::<Vec<_>>();
-        let calls = delivery_calls(&stages, allows_readback);
+        // A new cross-reference outside the reviewer's input set can also
+        // change the scope of the edit. Until the parent inspects its
+        // primary document, don't count on the single-file readback shortcut.
+        // A restored window alone is not a read in this turn.
+        let unsettled_scope = stages.iter().any(|(written, seen)| !written && !seen)
+            && requests_update(directive)
+            && self.handoff_reference(turn).is_some_and(|(index, _)| {
+                let window = &turn.execution.carried_reads[index].window;
+                !outputs.iter().any(|o| o.path == window.path)
+                    && stats.file_body_windows.contains(window)
+            });
+        let calls = delivery_calls(&stages, allows_readback && !unsettled_scope);
         // A linked document may still need inspection. Reserve at most one
         // shared inspection opportunity, never a mandatory secondary write.
         if !outputs.iter().any(|o| !o.written_this_turn) || stages.iter().any(|(w, r)| !w && !r) {
