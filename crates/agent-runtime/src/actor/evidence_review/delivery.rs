@@ -1,0 +1,464 @@
+//! Facts about replacements and their readbacks. These are neither
+//! completion proofs nor permission to retry an edit.
+use super::*;
+use crate::execution::body_cache::compact_whole_read;
+use crate::execution::references_document;
+use crate::prompt::ProtocolBodyAssemblyStats;
+use agent_contracts::ResourceFreshness;
+use serde_json::json;
+
+impl EvidenceReview {
+    pub(in crate::actor) fn for_turn(
+        state: &crate::execution::ExecutionState,
+        enabled: bool,
+    ) -> Self {
+        let mut review = Self::default();
+        if enabled {
+            for key in &state.task_written_versions {
+                if let Some(rev) = key.revision.as_ref()
+                    && state.fact_for(&key.path).is_some_and(|f| f.digest == *rev)
+                {
+                    review
+                        .original_outputs
+                        .entry(key.path.clone())
+                        .or_insert_with(|| rev.clone());
+                }
+            }
+        }
+        review
+    }
+}
+
+struct Receipt<'a> {
+    path: &'a str,
+    previous: &'a str,
+    write: &'a str,
+    version: &'a str,
+    read: Option<(&'a str, FileBodyWindow, String)>,
+}
+
+// Stop at the most recent committed mutation. An older body, partial read,
+// tool summary or model-supplied argument cannot certify the current bytes.
+fn receipt<'a>(turn: &'a ActiveTurn, path: &'a str, previous: &'a str) -> Option<Receipt<'a>> {
+    let current = turn.execution.fact_for(path)?;
+    if current.freshness != ResourceFreshness::Fresh {
+        return None;
+    }
+    let mut read = None;
+    for step in turn.turn_frame.steps.iter().rev() {
+        let TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            ..
+        } = step
+        else {
+            continue;
+        };
+        if !output.ok || !facts.resource_touches().iter().any(|t| t.path == path) {
+            continue;
+        }
+        if facts.may_mutate_workspace() == Some(true) {
+            let [touch] = facts.resource_touches() else {
+                return None;
+            };
+            let version = touch.revision.as_deref()?;
+            if output.tool_name != "fs.write"
+                || output.native_execution_facts().is_none()
+                || version != current.digest
+                || !turn.execution.task_wrote(path, version)
+            {
+                return None;
+            }
+            return Some(Receipt {
+                path,
+                previous,
+                write: &output.call_id,
+                version,
+                read,
+            });
+        }
+        if read.is_none()
+            && let Some(w) = admitted_file_window(output, facts)
+            && w.covers_file
+            && w.revision.as_deref() == Some(&current.digest)
+            && let Some(text) = compact_whole_read(&w, &output.model_content)
+        {
+            read = Some((output.call_id.as_str(), w, text));
+        }
+    }
+    None
+}
+
+fn copies<'a>(
+    turn: &'a ActiveTurn,
+    r: &'a Receipt<'a>,
+) -> impl Iterator<Item = FileBodyWindow> + 'a {
+    turn.turn_frame.steps.iter().rev().filter_map(move |step| {
+        let TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            ..
+        } = step
+        else {
+            return None;
+        };
+        let w = admitted_file_window(output, facts)?;
+        (w.covers_file
+            && w.path != r.path
+            && w.revision.as_deref() == Some(r.previous)
+            && turn
+                .execution
+                .fact_for(&w.path)
+                .is_some_and(|f| f.freshness == ResourceFreshness::Fresh && f.digest == r.previous)
+            && compact_whole_read(&w, &output.model_content).is_some())
+        .then_some(w)
+    })
+}
+
+fn assertions(content: &str) -> impl Iterator<Item = &str> {
+    let mut fenced = false;
+    content
+        .lines()
+        .filter_map(move |l| {
+            let l = l.trim();
+            if l.starts_with("```") || l.starts_with("~~~") {
+                fenced = !fenced;
+                return None;
+            }
+            (!fenced && !l.starts_with('>')).then_some(l)
+        })
+        .flat_map(|l| l.split(['。', '！', '!', ';', '；']))
+        .filter(|s| !s.contains(['“', '”', '"', '?', '？']))
+}
+
+// Check only an explicit field=value assignment associated with an
+// affirmative file update. Do not infer a decision from unrestricted prose.
+fn mismatched_field(content: &str, path: &str, body: &str) -> Option<String> {
+    for sentence in assertions(content) {
+        let Some((head, value)) = sentence.split_once(['=', '＝']) else {
+            continue;
+        };
+        if !independent::claims_update(head, path) {
+            continue;
+        }
+        let Some((_, key)) = head.rsplit_once(['(', '（', ' ', ':', '：']) else {
+            continue;
+        };
+        let key = key.trim_matches([' ', '*', '`']);
+        let value = value
+            .split([',', '，', ')', '）'])
+            .next()?
+            .trim_matches([' ', '*', '`']);
+        if !matches!(
+            key.to_ascii_lowercase().as_str(),
+            "结论" | "决定" | "decision" | "result" | "status" | "状态"
+        ) || value.is_empty()
+            || value.len() > 96
+        {
+            continue;
+        }
+        let mut lines = body.lines().filter_map(|line| {
+            let (label, text) = line.split_once(['：', ':', '='])?;
+            (label
+                .trim_matches([' ', '*', '-'])
+                .eq_ignore_ascii_case(key))
+            .then_some(text.trim())
+        });
+        if let Some(actual) = lines.next()
+            && !actual.is_empty()
+            && lines.next().is_none()
+            && !actual
+                .split(['，', ',', '。', '；', ';'])
+                .next()?
+                .trim()
+                .trim_matches(['*', '`', '.'])
+                .eq_ignore_ascii_case(value.trim_end_matches('.'))
+        {
+            return Some(key.to_owned());
+        }
+    }
+    None
+}
+
+fn claims_preserved_pair(content: &str) -> bool {
+    assertions(content).any(|sentence| {
+        let text = sentence.to_ascii_lowercase().replace("**", "");
+        let Some(start) = [
+            "两份草稿",
+            "两份早班草稿",
+            "两份原稿",
+            "both original drafts",
+            "both drafts",
+        ]
+        .iter()
+        .filter_map(|s| text.find(s))
+        .min() else {
+            return false;
+        };
+        let Some(end) = [
+            "原样留存",
+            "原样保留",
+            "保留原样",
+            "kept intact",
+            "preserved unchanged",
+        ]
+        .iter()
+        .filter_map(|s| text[start..].find(s))
+        .min() else {
+            return false;
+        };
+        let prefix = &text[..start + end];
+        // Ignore a short section label before the subject. Preserve
+        // negations in the clause and reject quoted or hypothetical text.
+        if [
+            "示例",
+            "引用",
+            "错误说法",
+            "声称",
+            "假设",
+            "example",
+            "hypothetical",
+        ]
+        .iter()
+        .any(|s| text.contains(s))
+        {
+            return false;
+        }
+        let prefix = match text[..start].split_once([':', '：']) {
+            Some((heading, _)) if heading.chars().count() <= 20 => prefix
+                .split_once([':', '：'])
+                .map_or(prefix, |(_, tail)| tail),
+            _ => prefix,
+        };
+        end <= 180
+            && ![
+                "其中", "仅", "只有", "一份", "其一", "only ", "one of", "except ",
+            ]
+            .iter()
+            .any(|s| prefix.contains(s))
+            && ![
+                "是否",
+                "若",
+                "如果",
+                "假如",
+                "无法",
+                "未",
+                "不",
+                "没有",
+                "希望",
+                "请",
+                "需要",
+                "应当",
+                "建议",
+                "可能",
+                "计划",
+                "之前",
+                "曾经",
+                "原称",
+                "声称",
+                "not ",
+                "never ",
+                "if ",
+                "would ",
+                "could ",
+                "should ",
+                "were previously ",
+            ]
+            .iter()
+            .any(|s| prefix.contains(s))
+    })
+}
+
+impl RuntimeActor {
+    fn receipt_turn(&self) -> Option<&ActiveTurn> {
+        let turn = self.state.turn.as_ref()?;
+        (self.services.delivery_receipts
+            && self.services.handoff_reserve
+            && self.services.independent_handoff
+            && self.autonomous_enabled()
+            && turn.execution.directive_revision > 1
+            && independent::requests_update(&turn.turn_frame.user_message))
+        .then_some(turn)
+    }
+
+    pub(in crate::actor) fn delivery_receipt_note(
+        &self,
+        stats: &ProtocolBodyAssemblyStats,
+        input: &ModelInput,
+    ) -> Option<ModelMessage> {
+        let turn = self.receipt_turn()?;
+        let mut facts = Vec::new();
+        for (path, version) in &turn.evidence_review.original_outputs {
+            if !references_document(&turn.turn_frame.user_message, path) {
+                continue;
+            }
+            let Some(r) = receipt(turn, path, version) else {
+                continue;
+            };
+            let mut item = json!({"path":path,"write":r.write,"revision":r.version});
+            if let Some((id, window, body)) = &r.read
+                && stats.file_body_windows.contains(window)
+            {
+                item["readback"] = json!(id);
+                if let Some(first) = body
+                    .lines()
+                    .find(|line| !line.trim().is_empty() && !line.starts_with('#'))
+                    && first.len() <= 160
+                {
+                    item["opening"] = json!(first);
+                }
+            }
+            if r.previous != r.version {
+                item["previous_version"] = json!("replaced");
+                item["prior_copy_observed"] = json!(
+                    copies(turn, &r)
+                        .find(|w| stats.file_body_windows.contains(w))
+                        .map(|w| w.path)
+                );
+                if item.get("readback").is_some()
+                    && self.offer_correction_memory()
+                    && ["task.notes", agent_contracts::PROJECT_MEMORY_TOOL]
+                        .iter()
+                        .all(|n| input.tool_schemas.iter().any(|s| s.name == *n))
+                {
+                    item["optional_project_learning"] = json!({"note":"task.notes","publish":"project.memory","applicability":"source-bound","permission":"required"});
+                }
+            }
+            facts.push(item);
+            if facts.len() > 2 {
+                return None;
+            }
+        }
+        if facts.is_empty() {
+            return None;
+        }
+        let mut content = json!(facts).to_string();
+        if content.len() > 640 {
+            for item in &mut facts {
+                item.as_object_mut()?.remove("opening");
+            }
+            content = json!(facts).to_string();
+        }
+        if content.len() > 640 {
+            return None;
+        }
+        let mut message = ModelMessage::user(content);
+        message.name = Some("delivery_receipts".into());
+        Some(message)
+    }
+
+    /// A verified replacement is a chance to record a lesson, not proof
+    /// that one exists. Neither a note nor publication is created here.
+    pub(in crate::actor) fn offer_correction_memory(&self) -> bool {
+        let Some(turn) = self.receipt_turn() else {
+            return false;
+        };
+        if !self.services.project_recall
+            || self.services.project_memory_workspace().is_none()
+            || self
+                .decision_round_limit()
+                .saturating_sub(self.handoff_decisions_used(turn))
+                < 1
+        {
+            return false;
+        }
+        let Some(TurnFrameStep::ToolResult { output, .. }) = turn.turn_frame.steps.last() else {
+            return false;
+        };
+        if !output.ok || !matches!(output.tool_name.as_str(), "fs.read" | "task.notes") {
+            return false;
+        }
+        turn.evidence_review
+            .original_outputs
+            .iter()
+            .any(|(path, version)| {
+                references_document(&turn.turn_frame.user_message, path)
+                    && receipt(turn, path, version).is_some_and(|r| {
+                        r.version != r.previous
+                            && r.read.is_some_and(|(id, _, _)| {
+                                id == output.call_id || output.tool_name == "task.notes"
+                            })
+                    })
+            })
+    }
+
+    pub(in crate::actor) async fn unsupported_delivery_claim(
+        &self,
+        content: &str,
+    ) -> Option<String> {
+        let turn = self.receipt_turn()?;
+        let prior = &turn.evidence_review.original_outputs;
+        let pair = prior.len() == 2
+            && prior
+                .keys()
+                .all(|p| references_document(&turn.turn_frame.user_message, p))
+            && claims_preserved_pair(content);
+        for (path, version) in prior {
+            if !references_document(&turn.turn_frame.user_message, path) {
+                continue;
+            }
+            let Some(r) = receipt(turn, path, version) else {
+                continue;
+            };
+            if let Some((_, _, body)) = &r.read
+                && let Some(key) = mismatched_field(content, path, body)
+            {
+                return Some(
+                    json!({"unconfirmed_output_field":key,"path":path,"latest_revision":r.version})
+                        .to_string(),
+                );
+            }
+            if pair && r.previous != r.version {
+                let mut confirmed = false;
+                for w in copies(turn, &r).take(2) {
+                    if self.review_file_is_current(&w).await {
+                        confirmed = true;
+                        break;
+                    }
+                }
+                if !confirmed {
+                    return Some(json!({"original_pair_unconfirmed":true,"replaced_path":path,"separate_copy":"not verified"}).to_string());
+                }
+            }
+        }
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn distinguish_update_assignments_from_proposals() {
+        let test = |claim| mismatched_field(claim, "plan.md", "Decision: defer.\n");
+        assert_eq!(
+            test("I updated plan.md (Decision=go)").as_deref(),
+            Some("Decision")
+        );
+        for claim in [
+            "I updated plan.md (Decision=defer)",
+            "I updated plan.md to explain my preference",
+            "I updated other/plan.md (Decision=go)",
+            "> I updated plan.md (Decision=go)",
+            "If I updated plan.md (Decision=go)",
+        ] {
+            assert!(test(claim).is_none(), "{claim}");
+        }
+    }
+    #[test]
+    fn pair_preservation_needs_an_assertion() {
+        assert!(claims_preserved_pair("两份早班草稿原样留存，未清理。"));
+        for claim in [
+            "两份草稿没有原样留存",
+            "如果两份草稿原样保留",
+            "仅摘要原样保留",
+            "两份草稿是否原样保留",
+            "两份草稿原样保留？",
+            "两份草稿中仅一份原样留存。",
+            "Both drafts were not kept intact.",
+            "```\n两份草稿原样保留\n```",
+        ] {
+            assert!(!claims_preserved_pair(claim), "{claim}");
+        }
+    }
+}

@@ -2100,6 +2100,22 @@ impl RuntimeActor {
         content: &str,
         retry: Option<&mpsc::Sender<OperationCompletion>>,
     ) -> bool {
+        if let Some(issue) = self.unsupported_delivery_claim(content).await {
+            if let Some(op_tx) = retry
+                && !self.state.recovery_required
+                && self.autonomous_admission_stop_reason(false).is_none()
+                && let Some(turn) = self.state.turn.as_mut()
+                && turn.reply_evidence.disputed_receipt.is_none()
+                && turn.reply_evidence.disputed_output.is_none()
+                && turn.pending_tools.is_empty()
+            {
+                turn.reply_evidence.disputed_receipt = Some(issue);
+                self.advance_turn(op_tx).await;
+            } else {
+                self.stop_unconfirmed_reply(issue).await;
+            }
+            return true;
+        }
         let Some(path) = self.unsupported_handoff_write(content) else {
             return false;
         };

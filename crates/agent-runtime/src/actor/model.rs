@@ -1452,6 +1452,19 @@ impl RuntimeActor {
                 reason: "related published observations available for lookup".into(),
             });
         }
+        if self.offer_correction_memory() {
+            for name in ["task.notes", agent_contracts::PROJECT_MEMORY_TOOL] {
+                if !requirements.iter().any(|r| r.tool_name == name)
+                    && self.services.tools().inspect_tool(name).is_some()
+                {
+                    requirements.push(ToolSurfaceRequirement {
+                        tool_name: name.into(),
+                        demand: ToolSurfaceDemand::PreferSurface,
+                        reason: "optional reuse of an observed change".into(),
+                    });
+                }
+            }
+        }
         if self.offer_file_review() {
             requirements.push(ToolSurfaceRequirement {
                 tool_name: agent_contracts::REVIEW_FILE_TOOL.into(),
@@ -1491,6 +1504,20 @@ impl RuntimeActor {
         // set. Runtime owns the sole bounded projection so Task MustSurface
         // can never disappear inside a provider adapter before policy sees it.
         let mut candidates = self.services.tool_snapshot();
+        if self.services.decision_review == crate::DecisionReview::Choice
+            && self.decision_review_context()
+            && self.offer_pair_choice()
+            && let Some(fields) = candidates
+                .specs
+                .iter_mut()
+                .find(|s| s.name == "fs.write")
+                .and_then(|s| s.input_schema["properties"].as_object_mut())
+        {
+            fields.insert("review_decision".into(),serde_json::json!({
+                "type":"string","enum":["shared","blind"],
+                "description":"Optional second opinion on this single draft and the referenced records. Shared includes your draft, blind uses originals only. Costs one decision if admitted."
+            }));
+        }
         // Keep argument definitions independent of decision count. The
         // current-state frame describes the slot; dispatch checks it again.
         // Tool selection, authorization and text-only finalization still apply.
@@ -2857,6 +2884,16 @@ impl RuntimeActor {
                     decision_versions = Some(basis.versions);
                 }
             }
+        }
+        if let Some(note) = self.delivery_receipt_note(
+            &final_inputs.actual.body_cache_stats,
+            &final_inputs.actual.input,
+        ) {
+            let priced =
+                final_inputs.price_state_note(note, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
         }
         if let Some(room) = wire.as_ref() {
             let body_bytes = room.body_bytes;

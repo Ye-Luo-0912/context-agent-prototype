@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Default)]
 pub(in crate::actor) struct ReplyEvidence {
     pub(in crate::actor) disputed_output: Option<String>,
+    pub(in crate::actor) disputed_receipt: Option<String>,
     observed: ReplySources,
     // Version dependencies of an actually presented question. No permission
     // or coverage is inferred when a later request omits the original body.
@@ -580,6 +581,10 @@ impl ReplyEvidence {
                 note.push_str(&serde_json::json!({"unconfirmed_write_this_turn":path}).to_string());
                 note.push('\n');
             }
+        }
+        if let Some(issue) = &self.disputed_receipt {
+            note.push_str(issue);
+            note.push('\n');
         }
         if let Some(suite) = self.pending_suite() {
             note.push_str(&format!(
@@ -2311,6 +2316,12 @@ impl RuntimeActor {
         let limit = self.decision_round_limit();
         let choice_readback = self.choice_readback();
         let decision_readback = self.decision_review_context();
+        let requested = decision_readback
+            && self
+                .state
+                .turn
+                .as_ref()
+                .is_some_and(|turn| self.early_decision_readback(turn));
         let Some(turn) = self.state.turn.as_mut() else {
             return;
         };
@@ -2320,7 +2331,9 @@ impl RuntimeActor {
         let remaining = limit.saturating_sub(turn.model_round);
         if (!(1..=2).contains(&remaining)
             && !choice_readback
-            && !(decision_readback && remaining == 3 && batch.requested == 1))
+            && !(decision_readback
+                && (remaining == 3 || requested && remaining > 3)
+                && batch.requested == 1))
             || turn.op.is_some()
             || !turn.pending_tools.is_empty()
             || !(batch.requested == 1 || self.services.independent_handoff && batch.requested == 2)

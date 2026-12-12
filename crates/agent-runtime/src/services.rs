@@ -19,6 +19,8 @@ pub enum DecisionReview {
     Solo,
     Shared,
     Blind,
+    /// Only a request on the actual write can spend the review slot.
+    Choice,
 }
 
 use agent_contracts::{
@@ -135,6 +137,7 @@ pub struct RuntimeServices {
     pub(crate) handoff_choice: bool,
     pub(crate) decision_basis: bool,
     pub(crate) decision_review: DecisionReview,
+    pub(crate) delivery_receipts: bool,
     pub(crate) file_review: bool,
     pub(crate) counterexample_review: bool,
     pub(crate) project_recall: bool,
@@ -347,6 +350,7 @@ impl RuntimeServices {
             handoff_choice: false,
             decision_basis: false,
             decision_review: DecisionReview::Off,
+            delivery_receipts: false,
             file_review: false,
             counterexample_review: false,
             project_recall: false,
@@ -793,6 +797,12 @@ impl RuntimeServices {
 
     pub fn with_decision_review(mut self, mode: DecisionReview) -> Self {
         self.decision_review = mode;
+        self
+    }
+
+    /// Surface version-bound write/readback facts during a resumed handoff.
+    pub fn with_delivery_receipts(mut self, enabled: bool) -> Self {
+        self.delivery_receipts = enabled;
         self
     }
 

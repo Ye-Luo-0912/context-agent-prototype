@@ -16,6 +16,7 @@ use agent_contracts::{
 };
 use std::collections::BTreeMap;
 mod decision;
+mod delivery;
 mod explore;
 mod independent;
 mod pair;
@@ -32,6 +33,7 @@ pub(super) struct EvidenceReview {
     requested_counterexample: Option<(String, u64, Arc<CounterexampleObservation>)>,
     exploration: Option<Exploration>,
     decision_draft: Option<FileBodyWindow>,
+    original_outputs: BTreeMap<String, String>,
     file_review_notice: Option<String>,
     included_with: Option<PackedParentReview>,
     complete_parent_reservation: Option<u64>,
@@ -880,6 +882,8 @@ impl RuntimeActor {
         }
         if self.services.independent_handoff
             && self.services.handoff_reserve
+            && (self.services.decision_review != crate::DecisionReview::Choice
+                || self.services.handoff_choice)
             && let Some(result) = self
                 .independent_packet(packed_parent, stats, parent_context_limit)
                 .await

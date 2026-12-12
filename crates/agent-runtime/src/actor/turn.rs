@@ -696,6 +696,10 @@ impl RuntimeActor {
             };
             tokio::time::Instant::now() + Duration::from_millis(remaining_ms)
         });
+        let evidence_review = super::evidence_review::EvidenceReview::for_turn(
+            &execution,
+            self.services.delivery_receipts,
+        );
         self.state.turn = Some(ActiveTurn {
             initial_handoff: self.services.handoff_reserve
                 && self.state.autonomous_policy.is_some()
@@ -744,7 +748,7 @@ impl RuntimeActor {
             input_consumed: false,
             structurally_empty_retries: 0,
             pending_scope_closes: VecDeque::new(),
-            evidence_review: Default::default(),
+            evidence_review,
         });
         self.spawn_maintenance(
             maintenance::MaintenanceContinuation::UserInput(Box::new(

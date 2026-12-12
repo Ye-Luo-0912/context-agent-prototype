@@ -388,7 +388,7 @@ impl RuntimeActor {
     }
 }
 
-fn requests_update(text: &str) -> bool {
+pub(super) fn requests_update(text: &str) -> bool {
     let goal = text.to_ascii_lowercase();
     [
         "update ", "revise ", "rewrite ", "更新", "改写", "修订", "同步",
@@ -399,7 +399,7 @@ fn requests_update(text: &str) -> bool {
 
 // Recognize a narrow, affirmative output declaration. Ambiguity leaves the
 // ordinary final path intact. Text can never establish that a write occurred.
-fn claims_update(content: &str, path: &str) -> bool {
+pub(super) fn claims_update(content: &str, path: &str) -> bool {
     let mut fenced = false;
     for line in content.lines() {
         let line = line.trim();

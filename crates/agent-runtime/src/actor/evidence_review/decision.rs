@@ -4,6 +4,46 @@ use super::*;
 use crate::DecisionReview;
 use crate::prompt::ProtocolBodyAssemblyStats;
 
+fn decision_choice(turn: &ActiveTurn) -> Option<(&str, DecisionReview)> {
+    let mut batches = turn
+        .turn_frame
+        .steps
+        .iter()
+        .rev()
+        .filter_map(|step| match step {
+            TurnFrameStep::AssistantToolCalls { calls, .. } => Some(calls.as_slice()),
+            _ => None,
+        });
+    let latest = batches.next()?;
+    let action = if latest.iter().all(|call| {
+        turn.reply_evidence.is_source_refresh_call(&call.id)
+            || turn.reply_evidence.is_search_refresh_call(&call.id)
+    }) {
+        batches.next()?
+    } else {
+        latest
+    };
+    let [call] = action else {
+        return None;
+    };
+    if call.name != "fs.write"
+        || !turn.tool_surface.as_ref()?.specs.iter().any(|s| {
+            s.name == "fs.write"
+                && s.input_schema["properties"]
+                    .get("review_decision")
+                    .is_some()
+        })
+    {
+        return None;
+    }
+    let selected = match call.arguments["review_decision"].as_str()? {
+        "shared" => DecisionReview::Shared,
+        "blind" => DecisionReview::Blind,
+        _ => return None,
+    };
+    Some((&call.id, selected))
+}
+
 fn packet_input(sources: &[CounterexampleSource], draft: Option<&str>) -> ModelInput {
     let mut data = serde_json::json!({"subject":sources[0].path,"sources":sources});
     if let Some(proposal) = draft {
@@ -19,6 +59,11 @@ fn packet_input(sources: &[CounterexampleSource], draft: Option<&str>) -> ModelI
 }
 
 impl RuntimeActor {
+    pub(in crate::actor) fn early_decision_readback(&self, turn: &ActiveTurn) -> bool {
+        self.services.decision_review == DecisionReview::Choice
+            && decision_choice(turn).is_some()
+            && turn.evidence_review.started.is_none()
+    }
     pub(in crate::actor) fn decision_review_context(&self) -> bool {
         self.services.decision_review != DecisionReview::Off
             && self.services.handoff_reserve
@@ -39,7 +84,13 @@ impl RuntimeActor {
         stats: &ProtocolBodyAssemblyStats,
         limit: usize,
     ) -> Option<Result<(ReviewPacket, FileBodyWindow), &'static str>> {
-        let recipe = match self.services.decision_review {
+        let choice = self.services.decision_review == DecisionReview::Choice;
+        let selected = if choice {
+            Some(decision_choice(turn)?)
+        } else {
+            None
+        };
+        let recipe = match selected.map_or(self.services.decision_review, |(_, mode)| mode) {
             DecisionReview::Blind => BLIND_DECISION,
             DecisionReview::Shared => SHARED_DECISION,
             _ => return None,
@@ -49,12 +100,17 @@ impl RuntimeActor {
             || turn.evidence_review.file_review_notice.is_some()
             || turn.evidence_review.skipped_call.is_some()
             || !parent.tool_schemas.iter().any(|t| t.name == "fs.write")
-            || self
-                .decision_round_limit()
-                .saturating_sub(self.handoff_decisions_used(turn))
-                != 2
         {
             return None;
+        }
+        let room = self
+            .decision_round_limit()
+            .saturating_sub(self.handoff_decisions_used(turn));
+        if !choice && room != 2 {
+            return None;
+        }
+        if room < 2 {
+            return Some(Err("parent_delivery_reserved"));
         }
         // Never infer the preliminary decision from assistant prose, a
         // proposed edit or an unrelated read of a task output.
@@ -64,6 +120,9 @@ impl RuntimeActor {
         let [TurnFrameStep::ToolResult { output, .. }] = writes else {
             return None;
         };
+        if selected.is_some_and(|(id, _)| id != output.call_id) {
+            return Some(Err("review_write_unconfirmed"));
+        }
         let unique = turn
             .turn_frame
             .steps
