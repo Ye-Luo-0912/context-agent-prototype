@@ -53,7 +53,7 @@ def observe_wire(request):
     current_items = set()
     for msg in messages:
         if msg["role"] == "user" and msg["content"].startswith("WORKING SET STATE "):
-            current_items.update(re.findall(r"(?m)^id=([\w-]+) [^\n]*\bworkspace_identity=current\b",
+            current_items.update(re.findall(r"(?m)^(?:context_)?id=([\w-]+) [^\n]*\bworkspace_identity=current\b",
                                             msg["content"]))
     current_handlers = set()
     for msg in messages:
@@ -62,8 +62,8 @@ def observe_wire(request):
             if body.startswith(f'file="{SOURCE}" '):
                 current_handlers.update(HANDLER.findall(body))
         elif msg["role"] == "user":
-            for block in re.split(r"(?m)(?=^\[[^\n]* \| id=)", body):
-                item = re.match(r"^\[[^\n]*? \| id=([\w-]+) \| path=([^@\n]+)@", block)
+            for block in re.split(r"(?m)(?=^\[[^\n]* \| (?:context_)?id=)", body):
+                item = re.match(r"^\[[^\n]*? \| (?:context_)?id=([\w-]+) \| path=([^@\n]+)@", block)
                 if item and item[1] in current_items and item[2] == SOURCE:
                     current_handlers.update(HANDLER.findall(block))
     return {

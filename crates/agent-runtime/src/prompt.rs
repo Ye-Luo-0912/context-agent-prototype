@@ -6137,9 +6137,23 @@ fn render_selected_item(
         String::new()
     };
     format!(
-        "\n[{:?} | {:?} | id={}{path}{coverage}{completeness} | semantic={:?}]\n{body}\n",
-        item.kind, item.scope, item.item_id, item.semantic
+        "\n[{:?} | {:?} | {}={}{path}{coverage}{completeness} | semantic={:?}]\n{body}\n",
+        item.kind,
+        item.scope,
+        item_id_label(item),
+        item.item_id,
+        item.semantic
     )
+}
+
+// A context handle addresses a retained observation. It is never a tool
+// call receipt, even for an identical current file window.
+fn item_id_label(item: &MaterializedItem) -> &'static str {
+    if item.kind == ContextKind::ToolObservation && item.file_path.is_some() {
+        "context_id"
+    } else {
+        "id"
+    }
 }
 
 /// C3/R4: the identity-referenced dynamic state segment for the selected
@@ -6155,8 +6169,10 @@ fn render_working_set_state<'a>(
     for item in items {
         let current = selected_file_currency(item, progress);
         state.push_str(&format!(
-            "id={} attention={:?}{current}\n",
-            item.item_id, item.attention
+            "{}={} attention={:?}{current}\n",
+            item_id_label(item),
+            item.item_id,
+            item.attention
         ));
     }
     // The selected evidence header carries the path and revision. The same

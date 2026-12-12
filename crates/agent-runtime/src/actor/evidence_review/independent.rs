@@ -204,7 +204,14 @@ impl RuntimeActor {
                             .any(|k| !current(k) && other.sources.contains(k))
                 })
         });
-        calls + usize::from(has_linked_copy)
+        // An unseen linked document may be edited alongside the primary.
+        // Leave a decision after their joint readback if a single-file
+        // shortcut was assumed. Do not require either edit or a correction.
+        let allow_correction = has_linked_copy
+            && requests_update(directive)
+            && allows_readback
+            && stages.iter().filter(|(written, _)| !written).count() == 1;
+        calls + usize::from(has_linked_copy) + usize::from(allow_correction)
     }
 
     // The budget estimate and the optional model-facing facts use the same

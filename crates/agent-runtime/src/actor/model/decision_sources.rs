@@ -8,6 +8,153 @@ use agent_contracts::ResourceFreshness;
 use agent_contracts::{ResourceKey, TaskNote};
 use std::collections::{BTreeMap, BTreeSet};
 
+const MAX_LABEL_BYTES: usize = 1536;
+
+fn append_if_fits(data: &mut serde_json::Value, name: &str, value: serde_json::Value) -> bool {
+    // Static ASCII field names, non-empty object. Include comma, quotes and colon.
+    if data.to_string().len() + name.len() + 4 + value.to_string().len() > MAX_LABEL_BYTES {
+        return false;
+    }
+    data[name] = value;
+    true
+}
+
+/// A complete file visible through history alone has no current-turn call.
+/// Use native results, not the rendered header or an item's context handle.
+fn source_calls<'a>(
+    turn: &'a ActiveTurn,
+    input: &ModelInput,
+    stats: &ProtocolBodyAssemblyStats,
+    paths: &[&str],
+) -> BTreeMap<&'a str, &'a str> {
+    let mut calls = BTreeMap::new();
+    if paths.is_empty()
+        || !input
+            .tool_schemas
+            .iter()
+            .any(|t| matches!(t.name.as_str(), "task.manage" | "task.notes"))
+    {
+        return calls;
+    }
+    for step in turn.turn_frame.steps.iter().rev() {
+        let TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            ..
+        } = step
+        else {
+            continue;
+        };
+        let id = output.call_id.as_str();
+        if id.is_empty() || id.len() > 128 || id.chars().any(char::is_control) {
+            continue;
+        }
+        let Some(w) = admitted_file_window(output, facts) else {
+            continue;
+        };
+        if !w.covers_file
+            || !paths.contains(&w.path.as_str())
+            || !stats.file_body_windows.contains(&w)
+        {
+            continue;
+        }
+        let Some(fact) = turn.execution.fact_for(&w.path).filter(|f| {
+            f.freshness == ResourceFreshness::Fresh
+                && w.revision.as_deref() == Some(f.digest.as_str())
+        }) else {
+            continue;
+        };
+        if input.turn_frame.steps.iter().any(|s| {
+            let TurnFrameStep::ToolResult {
+                output: packed,
+                facts: Some(packed_facts),
+                ..
+            } = s
+            else {
+                return false;
+            };
+            packed.call_id == id && admitted_file_window(packed, packed_facts).as_ref() == Some(&w)
+        }) {
+            calls.entry(fact.path.as_str()).or_insert(id);
+        }
+        if calls.len() == paths.len() {
+            break;
+        }
+    }
+    calls
+}
+
+/// Point at exact references between two read-back task documents. Both
+/// files are current and visible. The relationship is not a semantic verdict.
+fn document_mentions(
+    turn: &ActiveTurn,
+    stats: &ProtocolBodyAssemblyStats,
+    docs: &[&ResourceKey],
+) -> Option<serde_json::Value> {
+    if docs.len() < 2 {
+        return None;
+    }
+    let mut visible = Vec::new();
+    for doc in docs {
+        let mut read = None;
+        for step in turn.turn_frame.steps.iter().rev() {
+            let TurnFrameStep::ToolResult {
+                output,
+                facts: Some(facts),
+                ..
+            } = step
+            else {
+                continue;
+            };
+            let [touch] = facts.resource_touches() else {
+                continue;
+            };
+            if !output.ok || touch.path != doc.path {
+                continue;
+            }
+            if facts.may_mutate_workspace() == Some(true) {
+                if output.tool_name == "fs.write"
+                    && touch.revision == doc.revision
+                    && let Some(body) = read
+                {
+                    visible.push((doc.path.as_str(), body));
+                }
+                break;
+            }
+            if read.is_none()
+                && let Some(w) = admitted_file_window(output, facts)
+                && w.covers_file
+                && w.revision == doc.revision
+                && stats.file_body_windows.contains(&w)
+            {
+                read = compact_whole_read(&w, &output.model_content);
+            }
+        }
+    }
+    let mut links = Vec::new();
+    for (from, body) in &visible {
+        for (to, _) in &visible {
+            if from == to {
+                continue;
+            }
+            let lines = body
+                .lines()
+                .enumerate()
+                .filter(|(_, line)| crate::execution::references_document(line, to))
+                .map(|(n, _)| n + 1)
+                .take(4)
+                .collect::<Vec<_>>();
+            if !lines.is_empty() {
+                links.push(serde_json::json!({"from":from,"to":to,"lines":lines}));
+                if links.len() == 2 {
+                    return Some(serde_json::Value::Array(links));
+                }
+            }
+        }
+    }
+    (!links.is_empty()).then_some(serde_json::Value::Array(links))
+}
+
 /// Line location and literal first sentence only. Matching words are not
 /// a semantic verdict: a different rule can still lead to the same decision.
 fn opening(body: &str) -> Option<(usize, &str)> {
@@ -216,7 +363,15 @@ fn shared_sources(
             Some(ResourceFreshness::Missing) => "missing",
             _ => "unconfirmed",
         };
-        let row = serde_json::json!({"path":path,"revision":version,"via":via,"status":status});
+        let mut row = serde_json::json!({"path":path,"via":via,"status":status});
+        if let Some(fact) = current.filter(|f| f.freshness == ResourceFreshness::Fresh) {
+            row["current_revision"] = serde_json::json!(fact.digest);
+            if fact.digest != version {
+                row["prior_revision"] = serde_json::json!(version);
+            }
+        } else {
+            row["prior_revision"] = serde_json::json!(version);
+        }
         groups.push((matches!(status, "same" | "unconfirmed"), row));
     }
     groups.sort_by_key(|r| r.0);
@@ -363,7 +518,7 @@ pub(super) fn project(
             if count < outputs.len() {
                 progress["more_outputs"] = serde_json::json!(outputs.len() - count);
             }
-            if base + progress.to_string().len() <= 1536 {
+            if base + progress.to_string().len() <= MAX_LABEL_BYTES {
                 data["handoff"] = progress;
                 break;
             }
@@ -373,7 +528,7 @@ pub(super) fn project(
     if handoff {
         let mut groups = shared_sources(actor, turn, stats, &projected, &documents);
         if !groups.is_empty() {
-            let remaining = 1536usize.saturating_sub(data.to_string().len() + 64);
+            let remaining = MAX_LABEL_BYTES.saturating_sub(data.to_string().len() + 64);
             let original = groups.len();
             // Changed versions dominate the exception. Repeating
             // unchanged source lists would bury the one that moved.
@@ -423,33 +578,55 @@ pub(super) fn project(
             {
                 reference["document_outside_review"] = serde_json::json!(true);
             }
-            if data.to_string().len() + reference.to_string().len() + 32 <= 1536 {
-                data["changed_source_reference"] = reference;
+            append_if_fits(&mut data, "changed_source_reference", reference);
+        }
+        let calls = source_calls(turn, input, stats, &observed);
+        if !calls.is_empty()
+            && append_if_fits(&mut data, "call_id_by_path", serde_json::json!(calls))
+        {
+            // Do not repeat current call paths as historical observations.
+            // Keep other visible windows (including restored reads) separate.
+            data["other_whole_file_observations"]
+                .as_array_mut()?
+                .retain(|p| p.as_str().is_none_or(|p| !calls.contains_key(p)));
+            if data["other_whole_file_observations"].as_array()?.is_empty() {
+                data.as_object_mut()?
+                    .remove("other_whole_file_observations");
             }
+        }
+        if let Some(mentions) = document_mentions(turn, stats, &documents) {
+            append_if_fits(&mut data, "updated_file_mentions", mentions);
         }
         // Use only spare space after all attribution, coverage and handoff
         // facts. In particular, never evict a newly relevant reference.
         if let Some(primary) = outputs.first()
             && let Some(document) = documents.iter().find(|d| d.path == primary.path)
-            && let Some(row) = comparison(
+            && let Some(mut row) = comparison(
                 turn,
                 stats,
                 document,
                 data["handoff"]["tool_rounds_including_current"] == 1,
             )
-            && data.to_string().len() + row.to_string().len() + 16 <= 1536
         {
-            data["comparison"] = row;
+            // Under pressure drop only redundant input identifiers before
+            // giving up the short quotation. Never clip a condition.
+            if data.to_string().len() + row.to_string().len() + 14 > MAX_LABEL_BYTES {
+                data.as_object_mut()?.remove("prior_user_inputs");
+            }
+            if data.to_string().len() + row.to_string().len() + 14 > MAX_LABEL_BYTES {
+                row.as_object_mut()?.remove("text");
+            }
+            append_if_fits(&mut data, "comparison", row);
         }
     }
     let mut content = data.to_string();
-    if content.len() > 1536 {
+    if content.len() > MAX_LABEL_BYTES {
         // Preserve an exact, bounded version label even with many long paths.
         let first = documents.first()?;
         content =
             serde_json::json!({"written_in_this_task":[first],"additional_origins_omitted":true})
                 .to_string();
-        if content.len() > 1536 {
+        if content.len() > MAX_LABEL_BYTES {
             return None;
         }
     }

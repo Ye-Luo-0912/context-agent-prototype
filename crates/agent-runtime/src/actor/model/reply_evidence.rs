@@ -114,6 +114,80 @@ struct SuiteRecovery {
 }
 
 impl ReplyEvidence {
+    /// Confirm the exact preceding batch: one or two committed writes, a
+    /// complete Runtime read of each, then the model's single correction.
+    /// A sibling must remain a delivery dependency even if a later pack
+    /// drops its observation.
+    fn correction_basis(
+        &self,
+        history: &[TurnFrameStep],
+        execution: &crate::execution::ExecutionState,
+        attempt: &str,
+        prior: &FileBodyWindow,
+    ) -> Option<Vec<FileBodyWindow>> {
+        let calls = &self.source_refresh_calls;
+        let n = calls.len();
+        if !(1..=2).contains(&n)
+            || !calls
+                .iter()
+                .any(|(id, path)| id == attempt && path == &prior.path)
+        {
+            return None;
+        }
+        let tail = history.get(history.len().checked_sub(2 * n + 2)?..)?;
+        let (writes, rest) = tail.split_at(n);
+        let [
+            TurnFrameStep::AssistantToolCalls {
+                calls: scheduled, ..
+            },
+            reads @ ..,
+            TurnFrameStep::AssistantToolCalls { calls: edit, .. },
+        ] = rest
+        else {
+            return None;
+        };
+        if scheduled.len() != n || edit.len() != 1 || edit[0].name != "fs.write" {
+            return None;
+        }
+        let mut peers = Vec::new();
+        for (id, path) in calls {
+            if !scheduled.iter().any(|c| c.name == "fs.read" && &c.id == id) {
+                return None;
+            }
+            let window = reads.iter().find_map(|step| match step {
+                TurnFrameStep::ToolResult {
+                    output,
+                    facts: Some(facts),
+                    ..
+                } if &output.call_id == id => {
+                    crate::actor::evidence_review::admitted_file_window(output, facts)
+                }
+                _ => None,
+            })?;
+            let matches_write = writes.iter().any(|step| {
+                let TurnFrameStep::ToolResult { output, facts: Some(facts), .. } = step else {return false;};
+                output.ok
+                    && output.tool_name == "fs.write"
+                    && facts.may_mutate_workspace() == Some(true)
+                    && matches!(facts.resource_touches(), [t] if t.path == *path && t.revision == window.revision)
+            });
+            if window.path != *path
+                || !window.covers_file
+                || !self.observed.files.get(path)?.contains(&window)
+                || !execution.task_wrote(path, window.revision.as_deref()?)
+                || !matches_write
+            {
+                return None;
+            }
+            if path != &prior.path {
+                peers.push(window);
+            } else if window != *prior {
+                return None;
+            }
+        }
+        (peers.len() + 1 == n).then_some(peers)
+    }
+
     pub(super) fn set_sources(&mut self, sources: ReplySources, reviewing_draft: bool) {
         if reviewing_draft {
             // The next answer can reuse the draft even when a late pack
@@ -2133,18 +2207,19 @@ impl RuntimeActor {
         // Mixed batches, duplicate paths or an unproven member cannot use
         // this shortcut. Both paths remain separate delivery dependencies.
         let first = turn.turn_frame.steps.len().saturating_sub(batch.requested);
-        // A correction may follow a successful, single-document readback.
+        // A correction may follow a successful single or paired readback.
         // This is a new write, never a retry of a failed read or of a write.
         let prior_reads = &turn.reply_evidence.source_refresh_calls;
         if !prior_reads.is_empty()
             && (!self.services.independent_handoff
                 || batch.requested != 1
-                || prior_reads.len() != 1
+                || prior_reads.len() > 2
                 || limit.saturating_sub(turn.model_round) != 1)
         {
             return;
         }
         let mut pending: Vec<(ToolCall, FileBodyWindow)> = Vec::new();
+        let mut peers = Vec::new();
         for step in &turn.turn_frame.steps[first..] {
             let TurnFrameStep::ToolResult {
                 output,
@@ -2238,37 +2313,16 @@ impl RuntimeActor {
             if confirmed != Some(true) {
                 return;
             }
-            if let [(id, previous)] = prior_reads.as_slice() {
-                // Require the actual adjacent write -> Runtime read -> edit,
-                // and the intermediate version in the preceding model input.
-                let [
-                    ..,
-                    TurnFrameStep::ToolResult {
-                        output: write,
-                        facts: Some(facts),
-                        ..
-                    },
-                    TurnFrameStep::AssistantToolCalls { .. },
-                    TurnFrameStep::ToolResult { output: read, .. },
-                    TurnFrameStep::AssistantToolCalls { .. },
-                ] = &turn.turn_frame.steps[..first]
-                else {
+            if !prior_reads.is_empty() {
+                let Some(other) = evidence.correction_basis(
+                    &turn.turn_frame.steps[..first],
+                    &turn.execution,
+                    &attempt.id,
+                    prior,
+                ) else {
                     return;
                 };
-                if previous != path
-                    || id != &attempt.id
-                    || id != &read.call_id
-                    || !write.ok
-                    || write.tool_name != "fs.write"
-                    || facts.may_mutate_workspace() != Some(true)
-                    || !matches!(facts.resource_touches(), [t] if t.path == *path && t.revision == prior.revision)
-                    || !prior
-                        .revision
-                        .as_deref()
-                        .is_some_and(|old| turn.execution.task_wrote(path, old))
-                {
-                    return;
-                }
+                peers = other;
             }
             let call = ToolCall {
                 id: format!("runtime-refresh-{}", OperationId::new()),
@@ -2279,6 +2333,16 @@ impl RuntimeActor {
         }
         if pending.len() != batch.requested {
             return;
+        }
+        for peer in peers {
+            let windows = turn
+                .reply_evidence
+                .pending_files
+                .entry(peer.path.clone())
+                .or_default();
+            if !windows.contains(&peer) {
+                windows.push(peer);
+            }
         }
         let mut calls = Vec::new();
         for (call, prior) in pending {

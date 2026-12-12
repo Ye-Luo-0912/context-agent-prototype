@@ -348,11 +348,17 @@ async def exercise(root, creator, binary, case):
         assert TERMS in restored, (case, restored)
     if changed:
         assert BEFORE not in restored and AFTER not in restored
-        assert REPORT in final_view["other_whole_file_observations"]
+        assert REPORT in final_view.get(
+            "other_whole_file_observations", []
+        ) or REPORT in final_view.get("call_id_by_path", {})
     if case == "lineage":
         initial = view["shared_source_versions"][0]
         assert initial["path"] == REPORT and initial["status"] == "changed"
-        assert initial["revision"] == sha256((BEFORE + "\n").encode()).hexdigest()
+        assert initial["prior_revision"] == sha256((BEFORE + "\n").encode()).hexdigest()
+        assert (
+            initial["current_revision"] == sha256((AFTER + "\n").encode()).hexdigest()
+        )
+        assert "revision" not in initial
         assert {f"file/{HANDOFF}", "interpretation", "note/incident@1"}.issubset(
             initial["via"]
         )

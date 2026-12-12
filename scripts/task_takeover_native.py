@@ -161,10 +161,10 @@ async def run_case(binary, root, changed, upstream=None, *, authorized=False, de
         recent = next((m["content"] for m in wire["messages"] if m["role"] == "tool"
                        and (m["content"] or "").startswith(f'file="{SOURCE}"')), None)
         valid = recent and (new or old) in recent
-        current_items = set(re.findall(r"(?m)^id=([\w-]+) [^\n]*\bworkspace_identity=current\b", data))
+        current_items = set(re.findall(r"(?m)^(?:context_)?id=([\w-]+) [^\n]*\bworkspace_identity=current\b", data))
         current_body = any(
             item.group(1) in current_items and f"path={SOURCE}@" in item.group(0) and old in item.group(0)
-            for item in re.finditer(r"(?ms)^\[[^\n]*\| id=([\w-]+)[^\n]*\][^\n]*\n.*?(?=^\[|\Z)", data)
+            for item in re.finditer(r"(?ms)^\[[^\n]*\| (?:context_)?id=([\w-]+)[^\n]*\][^\n]*\n.*?(?=^\[|\Z)", data)
         )
         restored = any(m["role"] == "user" and
                        (m.get("content") or "").startswith("RESTORED TURN BODIES (verified windows")
