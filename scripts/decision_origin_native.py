@@ -394,6 +394,111 @@ async def exercise(root, creator, binary, case):
     }
 
 
+async def delivery_receipts(root, binary, false_claim):
+    project = root / "project"
+    project.mkdir(parents=True)
+    names = ("handoff.md", "brief.md")
+    old = "Prior edition, pending.\n"
+    updated = "New edition, reviewed.\n"
+    producer = [("fs_write", {"path": p, "content": old + p}) for p in names] + [
+        read(p) for p in names
+    ]
+    consumer = [read(p) for p in names]
+    if not false_claim:
+        consumer.append(("fs_write", {"path": names[0], "content": updated + names[0]}))
+    plans = {
+        "day": (producer, "Recorded both documents."),
+        "next": (consumer, "I updated handoff.md."),
+    }
+    wire = []
+
+    def more(i, _):
+        if model["mode"] == "next" and i == 2 and not false_claim:
+            return [("fs_write", {"path": names[1], "content": updated + names[1]})]
+        return []
+
+    with local_model(
+        plans,
+        additional_calls_for_request=more,
+        inspect_request=lambda phase, i, req: wire.append((phase, req)),
+    ) as (model, endpoint):
+        profile = native_profile(
+            root, project, endpoint, MODEL, extra_tools=["fs.read", "fs.write"]
+        )
+        configure(profile, 10)
+        cfg = json.loads(profile.read_bytes())
+        cfg["environment"].update(
+            FOCUS_AGENT_HANDOFF_RESERVE="1",
+            FOCUS_AGENT_INDEPENDENT_HANDOFF="1",
+            FOCUS_AGENT_REPLY_SOURCE_REFRESH="1",
+        )
+        write_json(profile, cfg)
+
+        def permit(name, args):
+            return name in ("fs.read", "fs.write") and args.get("path") in names
+
+        task = None
+        for phase, goal in [
+            ("day", "Prepare the two documents."),
+            ("next", "Update handoff.md and brief.md. Report their current status."),
+        ]:
+            stage = root / phase
+            stage.mkdir()
+            model.update(mode=phase, round=0)
+            result = await native_turn(
+                binary,
+                stage,
+                project,
+                profile,
+                "loopback",
+                "receipt",
+                goal,
+                permit,
+                expected_task=task,
+            )
+            task = result["task_id"]
+        review = await inspect(
+            binary, project, profile, "--session=receipt", "--review", "--jsonl"
+        )
+    rows = {r["path"]: r for r in review["writes"]}
+    assert set(rows) == set(names)
+    outputs = [
+        e["event"]["output"]
+        for e in result["events"]
+        if e["event"]["type"] == "tool_finished"
+    ]
+    if false_claim:
+        assert review["delivery"] == "not_delivered"
+        assert all(not r["written_in_latest_turn"] for r in rows.values())
+        assert not any(o["tool_name"] == "fs.write" for o in outputs)
+        assert any(
+            e["event"]["type"] == "failure"
+            and "no confirmed write receipt" in e["event"]["message"]
+            for e in result["events"]
+        )
+    else:
+        assert review["delivery"] == "delivered"
+        assert all(
+            r["written_in_latest_turn"] and r["turn_id"] == r["last_matching_read_turn"]
+            for r in rows.values()
+        )
+        auto = [o for o in outputs if o["metadata"].get("runtime_source_refresh")]
+        assert len(auto) == 2 and {o["metadata"]["path"] for o in auto} == set(names)
+        for o in auto:
+            assert any(
+                m.get("tool_call_id") == o["call_id"]
+                and m["content"] == o["model_content"]
+                for m in wire[-1][1]["messages"]
+            )
+    write_json(root / "wire.json", wire)
+    return {
+        "false_claim": false_claim,
+        "delivery": review["delivery"],
+        "writes": list(rows.values()),
+        "wire_sha256": digest(root / "wire.json"),
+    }
+
+
 async def main(args):
     args.work.mkdir(parents=True, exist_ok=False)
     binary = args.binary.resolve(strict=True)
@@ -414,6 +519,13 @@ async def main(args):
             result["delivery"],
             flush=True,
         )
+
+    if not args.case:
+        output["delivery_receipts"] = [
+            await delivery_receipts(args.work / "no-write", binary, True),
+            await delivery_receipts(args.work / "two-writes", binary, False),
+        ]
+        write_json(args.work / "summary.json", output)
 
 
 if __name__ == "__main__":

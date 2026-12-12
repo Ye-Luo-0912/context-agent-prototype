@@ -80,8 +80,8 @@ impl RuntimeActor {
                 .tool_schemas
                 .iter()
                 .any(|t| t.name == "fs.read" && t.risk == agent_contracts::ToolRisk::ReadOnly);
-        let stages = self
-            .handoff_outputs(turn, stats)
+        let outputs = self.handoff_outputs(turn, stats);
+        let stages = outputs
             .iter()
             .map(|o| {
                 (
@@ -90,7 +90,40 @@ impl RuntimeActor {
                 )
             })
             .collect::<Vec<_>>();
-        delivery_calls(&stages, allows_readback)
+        let calls = delivery_calls(&stages, allows_readback);
+        // A linked document may still need inspection. Reserve at most one
+        // shared inspection opportunity, never a mandatory secondary write.
+        if !outputs.iter().any(|o| !o.written_this_turn) || stages.iter().any(|(w, r)| !w && !r) {
+            return calls;
+        }
+        let state = &turn.execution;
+        let current = |k: &agent_contracts::ResourceKey| {
+            state.fact_for(&k.path).is_some_and(|f| {
+                f.freshness == ResourceFreshness::Fresh
+                    && Some(f.digest.as_str()) == k.revision.as_deref()
+            })
+        };
+        let has_linked_copy = state.document_origins.iter().any(|other| {
+            current(&other.document)
+                && !outputs.iter().any(|o| o.path == other.document.path)
+                && !stats.file_body_windows.iter().any(|w| {
+                    w.complete
+                        && w.covers_file
+                        && w.path == other.document.path
+                        && w.revision == other.document.revision
+                })
+                && state.document_origins.iter().any(|primary| {
+                    current(&primary.document)
+                        && outputs
+                            .iter()
+                            .any(|o| !o.written_this_turn && o.path == primary.document.path)
+                        && primary
+                            .sources
+                            .iter()
+                            .any(|k| !current(k) && other.sources.contains(k))
+                })
+        });
+        calls + usize::from(has_linked_copy)
     }
 
     // The budget estimate and the optional model-facing facts use the same

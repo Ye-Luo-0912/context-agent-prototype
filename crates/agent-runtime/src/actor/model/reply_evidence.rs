@@ -15,7 +15,7 @@ pub(in crate::actor) struct ReplyEvidence {
     pending_file_bodies: BTreeSet<String>,
     pending_note_absences: BTreeSet<String>,
     refreshable_file: Option<FileBodyWindow>,
-    source_refresh_call: Option<(String, String)>,
+    source_refresh_calls: Vec<(String, String)>,
     search_refresh_call: Option<String>,
     suite_recovery: Option<SuiteRecovery>,
     receipts: Vec<ReceiptReplyBasis>,
@@ -355,9 +355,9 @@ impl ReplyEvidence {
     }
 
     pub(in crate::actor) fn is_source_refresh_call(&self, call_id: &str) -> bool {
-        self.source_refresh_call
-            .as_ref()
-            .is_some_and(|(id, _)| id == call_id)
+        self.source_refresh_calls
+            .iter()
+            .any(|(id, _)| id == call_id)
     }
 
     pub(in crate::actor) fn is_search_refresh_call(&self, call_id: &str) -> bool {
@@ -365,13 +365,15 @@ impl ReplyEvidence {
     }
 
     pub(in crate::actor) fn source_refresh_path(&self) -> Option<&str> {
-        self.source_refresh_call
-            .as_ref()
-            .map(|(_, path)| path.as_str())
+        let [(_, path)] = self.source_refresh_calls.as_slice() else {
+            return None;
+        };
+        Some(path)
     }
 
     pub(super) fn just_refreshed_source(&self, frame: &TurnFrame) -> bool {
-        matches!(frame.steps.last(), Some(TurnFrameStep::ToolResult { output, .. })
+        self.source_refresh_calls.len() == 1
+            && matches!(frame.steps.last(), Some(TurnFrameStep::ToolResult { output, .. })
             if output.ok && output.tool_name == "fs.read" && self.is_source_refresh_call(&output.call_id))
     }
 
@@ -2082,7 +2084,7 @@ impl RuntimeActor {
 
     /// At the end of a handoff a stale answer can leave only a text-only
     /// retry. Keep room for one answer and its review by reading back a
-    /// single just-overwritten file through the normal admission path.
+    /// bounded batch of overwritten files through normal read admission.
     pub(in crate::actor) fn queue_handoff_readback(&mut self) {
         if !self.services.handoff_reserve
             || !self.services.reply_source_refresh
@@ -2112,11 +2114,11 @@ impl RuntimeActor {
         if !(1..=2).contains(&limit.saturating_sub(turn.model_round))
             || turn.op.is_some()
             || !turn.pending_tools.is_empty()
-            || batch.requested != 1
-            || batch.terminal != 1
-            || batch.succeeded != 1
-            || batch.known_mutation_results != 1
-            || turn.reply_evidence.source_refresh_call.is_some()
+            || !(batch.requested == 1 || self.services.independent_handoff && batch.requested == 2)
+            || batch.terminal != batch.requested
+            || batch.succeeded != batch.requested
+            || batch.known_mutation_results != batch.requested
+            || !turn.reply_evidence.source_refresh_calls.is_empty()
             || opts_out_of_source_refresh(&turn.turn_frame.user_message)
             || turn.tool_surface.as_ref().is_none_or(|surface| {
                 !surface
@@ -2127,103 +2129,139 @@ impl RuntimeActor {
         {
             return;
         }
-        let Some(TurnFrameStep::ToolResult {
-            output,
-            facts: Some(facts),
-            ..
-        }) = turn.turn_frame.steps.last()
-        else {
-            return;
-        };
-        if !output.ok
-            || output.tool_name != "fs.write"
-            || facts.may_mutate_workspace() != Some(true)
-        {
-            return;
-        }
-        let [touch] = facts.resource_touches() else {
-            return;
-        };
-        let Some(revision) = touch
-            .revision
-            .as_deref()
-            .filter(|digest| digest.parse::<ContentDigest>().is_ok())
-        else {
-            return;
-        };
-        let path = &touch.path;
-        let evidence = &mut turn.reply_evidence;
-        let Some(prior) = evidence.observed.files.get(path).and_then(|windows| {
-            windows.iter().find(|w| {
-                w.complete
-                    && w.covers_file
-                    && w.revision.as_deref().is_some_and(|old| old != revision)
-            })
-        }) else {
-            return;
-        };
-        // A failed read or denied approval never authorizes another attempt.
-        let prior_attempt = turn
-            .turn_frame
-            .steps
-            .iter()
-            .rev()
-            .find_map(|step| match step {
-                TurnFrameStep::AssistantToolCalls { calls, .. } => {
-                    calls.iter().rev().find(|call| {
-                        call.name == "fs.read"
-                            && call.arguments["path"].as_str().is_some_and(|p| {
-                                agent_contracts::normalize_resource_path(p) == *path
-                            })
-                    })
-                }
-                _ => None,
-            });
-        let Some(attempt) = prior_attempt else {
-            return;
-        };
-        let confirmed = turn
-            .turn_frame
-            .steps
-            .iter()
-            .rev()
-            .find_map(|step| match step {
-                TurnFrameStep::ToolResult { output, facts, .. } if output.call_id == attempt.id => {
-                    Some(
-                        output.tool_name == "fs.read"
-                            && output.ok
-                            && facts.as_deref().is_some_and(|facts| {
-                                facts.resource_touches().iter().any(|touch| {
-                                    agent_contracts::file_read_window_from_output(output, touch)
-                                        .as_ref()
-                                        == Some(prior)
+        // Check every prior read and settled write before queuing anything.
+        // Mixed batches, duplicate paths or an unproven member cannot use
+        // this shortcut. Both paths remain separate delivery dependencies.
+        let first = turn.turn_frame.steps.len().saturating_sub(batch.requested);
+        let mut pending: Vec<(ToolCall, FileBodyWindow)> = Vec::new();
+        for step in &turn.turn_frame.steps[first..] {
+            let TurnFrameStep::ToolResult {
+                output,
+                facts: Some(facts),
+                ..
+            } = step
+            else {
+                return;
+            };
+            if !output.ok
+                || output.tool_name != "fs.write"
+                || facts.may_mutate_workspace() != Some(true)
+            {
+                return;
+            }
+            let [touch] = facts.resource_touches() else {
+                return;
+            };
+            let Some(revision) = touch
+                .revision
+                .as_deref()
+                .filter(|digest| digest.parse::<ContentDigest>().is_ok())
+            else {
+                return;
+            };
+            let path = &touch.path;
+            if pending.iter().any(|(_, w)| w.path == *path) {
+                return;
+            }
+            let evidence = &turn.reply_evidence;
+            let Some(prior) = evidence.observed.files.get(path).and_then(|windows| {
+                windows.iter().find(|w| {
+                    w.complete
+                        && w.covers_file
+                        && w.revision.as_deref().is_some_and(|old| old != revision)
+                })
+            }) else {
+                return;
+            };
+            if batch.requested == 2
+                && !prior
+                    .revision
+                    .as_deref()
+                    .is_some_and(|old| turn.execution.task_wrote(path, old))
+            {
+                return;
+            }
+            // A failed read or denied approval never authorizes another attempt.
+            let prior_attempt = turn
+                .turn_frame
+                .steps
+                .iter()
+                .rev()
+                .find_map(|step| match step {
+                    TurnFrameStep::AssistantToolCalls { calls, .. } => {
+                        calls.iter().rev().find(|call| {
+                            call.name == "fs.read"
+                                && call.arguments["path"].as_str().is_some_and(|p| {
+                                    agent_contracts::normalize_resource_path(p) == *path
                                 })
-                            }),
-                    )
-                }
-                _ => None,
-            });
-        if confirmed != Some(true) {
+                        })
+                    }
+                    _ => None,
+                });
+            let Some(attempt) = prior_attempt else {
+                return;
+            };
+            let confirmed = turn
+                .turn_frame
+                .steps
+                .iter()
+                .rev()
+                .find_map(|step| match step {
+                    TurnFrameStep::ToolResult { output, facts, .. }
+                        if output.call_id == attempt.id =>
+                    {
+                        Some(
+                            output.tool_name == "fs.read"
+                                && output.ok
+                                && facts.as_deref().is_some_and(|facts| {
+                                    facts.resource_touches().iter().any(|touch| {
+                                        agent_contracts::file_read_window_from_output(output, touch)
+                                            .as_ref()
+                                            == Some(prior)
+                                    })
+                                }),
+                        )
+                    }
+                    _ => None,
+                });
+            if confirmed != Some(true) {
+                return;
+            }
+            let call = ToolCall {
+                id: format!("runtime-refresh-{}", OperationId::new()),
+                name: "fs.read".into(),
+                arguments: serde_json::json!({"path":path}),
+            };
+            pending.push((call, prior.clone()));
+        }
+        if pending.len() != batch.requested {
             return;
         }
-        let call = ToolCall {
-            id: format!("runtime-refresh-{}", OperationId::new()),
-            name: "fs.read".into(),
-            arguments: serde_json::json!({"path":path}),
-        };
-        evidence
-            .pending_files
-            .entry(path.clone())
-            .or_default()
-            .push(prior.clone());
-        evidence.source_refresh_call = Some((call.id.clone(), path.clone()));
-        batch.requested += 1;
+        let mut calls = Vec::new();
+        for (call, prior) in pending {
+            let evidence = &mut turn.reply_evidence;
+            evidence
+                .source_refresh_calls
+                .push((call.id.clone(), prior.path.clone()));
+            evidence
+                .pending_files
+                .entry(prior.path.clone())
+                .or_default()
+                .push(prior);
+            calls.push(call);
+        }
+        batch.requested += calls.len();
         turn.turn_frame.push_model_response(
-            "Runtime requested a readback of the updated file.".into(),
-            vec![call.clone()],
+            if calls.len() == 1 {
+                "Runtime requested a readback of the updated file."
+            } else {
+                "Runtime requested readback of both updated files."
+            }
+            .into(),
+            calls.clone(),
             None,
         );
-        turn.pending_tools.push_back(call);
+        turn.pending_tools.extend(calls);
     }
 
     /// Offer one Core-admitted read only after an ordinary answer hit the
@@ -2252,7 +2290,7 @@ impl RuntimeActor {
         let Some(window) = &evidence.refreshable_file else {
             return;
         };
-        if evidence.source_refresh_call.is_some()
+        if !evidence.source_refresh_calls.is_empty()
             || !evidence.pending_searches.is_empty()
             || !evidence.pending_receipts.is_empty()
             || evidence.pending_suite().is_some()
@@ -2305,7 +2343,9 @@ impl RuntimeActor {
             name: "fs.read".into(),
             arguments,
         };
-        evidence.source_refresh_call = Some((call.id.clone(), window.path.clone()));
+        evidence
+            .source_refresh_calls
+            .push((call.id.clone(), window.path.clone()));
         turn.turn_frame.push_model_response(
             "Runtime requested one current source observation for the pending answer.".into(),
             vec![call.clone()],
