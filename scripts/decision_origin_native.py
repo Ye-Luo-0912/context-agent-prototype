@@ -352,6 +352,13 @@ async def exercise(root, creator, binary, case):
             "other_whole_file_observations", []
         ) or REPORT in final_view.get("call_id_by_path", {})
     if case == "lineage":
+        assert "call_id_by_path" not in view
+        call = final_view["call_id_by_path"][REPORT]
+        assert any(
+            m.get("tool_call_id") == call
+            and m["content"].startswith(f'file="{REPORT}" ')
+            for m in wires["next"][-1]["messages"]
+        )
         initial = view["shared_source_versions"][0]
         assert initial["path"] == REPORT and initial["status"] == "changed"
         assert initial["prior_revision"] == sha256((BEFORE + "\n").encode()).hexdigest()
@@ -404,7 +411,7 @@ async def exercise(root, creator, binary, case):
     }
 
 
-async def delivery_receipts(root, binary, false_claim, *, correct=False):
+async def delivery_receipts(root, binary, false_claim, *, correct=False, pair=False):
     project = root / "project"
     project.mkdir(parents=True)
     names = ("handoff.md", "brief.md")
@@ -415,7 +422,8 @@ async def delivery_receipts(root, binary, false_claim, *, correct=False):
     ]
     consumer = [read(names[0])] if correct else [read(p) for p in names]
     if not false_claim:
-        consumer.append(("fs_write", {"path": names[0], "content": updated + names[0]}))
+        body = updated + ("brief.md is still pending." if pair else names[0])
+        consumer.append(("fs_write", {"path": names[0], "content": body}))
     if correct:
         consumer.append(
             ("fs_write", {"path": names[0], "content": "Corrected edition.\n"})
@@ -427,6 +435,11 @@ async def delivery_receipts(root, binary, false_claim, *, correct=False):
     wire = []
 
     def more(i, _):
+        if model["mode"] == "next" and pair:
+            if i == 0:
+                return [read(names[1])]
+            if i == 1:
+                return [("fs_write", {"path": names[1], "content": updated + names[1]})]
         if model["mode"] == "next" and i == 2 and not false_claim and not correct:
             return [("fs_write", {"path": names[1], "content": updated + names[1]})]
         return []
@@ -457,7 +470,7 @@ async def delivery_receipts(root, binary, false_claim, *, correct=False):
             (
                 "next",
                 "Update handoff.md only. Leave brief.md unchanged."
-                if correct
+                if correct and not pair
                 else "Update handoff.md and brief.md. Report their current status.",
             ),
         ]:
@@ -499,6 +512,25 @@ async def delivery_receipts(root, binary, false_claim, *, correct=False):
             and "no confirmed write receipt" in e["event"]["message"]
             for e in result["events"]
         )
+    elif pair:
+        assert review["delivery"] == "delivered"
+        assert all(row["written_in_latest_turn"] for row in rows.values())
+        before = origin(wire[-2][1])
+        assert before["updated_file_mentions"] == [
+            {"from": names[0], "to": names[1], "lines": [2]}
+        ]
+        assert before["handoff"]["tool_rounds_including_current"] == 1
+        assert "updated_file_mentions" not in origin(wire[-1][1])
+        auto = [o for o in outputs if o["metadata"].get("runtime_source_refresh")]
+        assert [o["metadata"]["path"] for o in auto] == [*names, names[0]]
+        assert auto[-1]["metadata"]["revision"] == digest(project / names[0])
+        for o in auto:
+            req = wire[-1 if o is auto[-1] else -2][1]
+            assert any(
+                m.get("tool_call_id") == o["call_id"]
+                and m["content"] == o["model_content"]
+                for m in req["messages"]
+            )
     elif correct:
         assert review["delivery"] == "delivered"
         assert (
@@ -567,6 +599,9 @@ async def main(args):
             await delivery_receipts(args.work / "no-write", binary, True),
             await delivery_receipts(args.work / "two-writes", binary, False),
             await delivery_receipts(args.work / "correct", binary, False, correct=True),
+            await delivery_receipts(
+                args.work / "pair-correction", binary, False, correct=True, pair=True
+            ),
         ]
         write_json(args.work / "summary.json", output)
 
