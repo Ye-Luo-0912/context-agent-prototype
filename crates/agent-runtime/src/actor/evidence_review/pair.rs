@@ -42,31 +42,34 @@ fn offered(turn: &ActiveTurn, tool: &str, field: &str) -> bool {
 pub(super) fn choice(turn: &ActiveTurn) -> Option<Choice<'_>> {
     let mut batches = calls(turn);
     let latest = batches.next()?;
-    if latest.len() == 2
+    let refreshed = !latest.is_empty()
         && latest
             .iter()
-            .all(|c| turn.reply_evidence.is_source_refresh_call(&c.id))
-    {
-        let id = requested_pair(batches.next()?)?;
-        return Some(if offered(turn, "fs.write", "review_pair") {
-            Choice::Pair(id)
-        } else {
-            Choice::Unavailable
-        });
-    }
-    if latest
+            .all(|c| turn.reply_evidence.is_source_refresh_call(&c.id));
+    let action = if refreshed { batches.next()? } else { latest };
+    if action
         .iter()
         .any(|c| c.name == "fs.write" && c.arguments["review_pair"] == true)
     {
+        if refreshed
+            && latest.len() == 2
+            && offered(turn, "fs.write", "review_pair")
+            && let Some(id) = requested_pair(action)
+        {
+            return Some(Choice::Pair(id));
+        }
         return Some(Choice::Unavailable);
     }
-    if offered(turn, "fs.read", "review_handoff") {
-        return latest
-            .iter()
-            .find(|c| c.name == "fs.read" && c.arguments["review_handoff"] == true)
-            .map(|c| Choice::Records(&c.id));
-    }
-    None
+    let record = action
+        .iter()
+        .find(|c| c.name == "fs.read" && c.arguments["review_handoff"] == true)?;
+    Some(
+        if !refreshed && offered(turn, "fs.read", "review_handoff") {
+            Choice::Records(&record.id)
+        } else {
+            Choice::Unavailable
+        },
+    )
 }
 
 impl RuntimeActor {

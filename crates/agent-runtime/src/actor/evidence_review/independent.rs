@@ -317,7 +317,7 @@ impl RuntimeActor {
             }
             match super::pair::choice(turn)? {
                 super::pair::Choice::Unavailable => {
-                    return Some(Err("eligible_pair_or_budget_unavailable"));
+                    return Some(Err("review_scope_or_budget_unavailable"));
                 }
                 super::pair::Choice::Pair(id) => {
                     return Some(self.pair_packet(turn, id, parent, stats, limit).await);

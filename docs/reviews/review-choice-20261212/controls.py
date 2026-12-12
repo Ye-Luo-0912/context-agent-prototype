@@ -248,7 +248,9 @@ async def test(t, args, seed, mode):
     ]
     assert len(roles) <= seed["decisions_left"] and len(pairs) + len(sources) <= 1
     assert bool(pairs) == (mode in ("pair", "outside", "one-sided", "changed", "late"))
-    assert bool(sources) == (mode in ("on-read", "sources", "off"))
+    # Without selection mode the previous host policy still reviews the
+    # eligible changed source. A write flag cannot turn this into a pair.
+    assert bool(sources) == (mode in ("on-read", "sources", "off", "disabled"))
     assert flags(main[0]) == (
         mode not in ("disabled", "off"),
         mode not in ("disabled", "off", "opt-out", "no-readback"),
