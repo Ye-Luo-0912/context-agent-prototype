@@ -1,0 +1,53 @@
+{
+  "journal_sha256": "dc38bd79fb7929149ef43285e3bc30e4737fa911a980fb29c88a6c4d8946388c",
+  "batches": [
+    [
+      {
+        "arguments": {
+          "path": "records/release.txt"
+        },
+        "id": "call_9c32490e404f4be8a1c8737a",
+        "name": "fs.read"
+      },
+      {
+        "arguments": {
+          "path": "records"
+        },
+        "id": "call_f5ec2ce0cdd6476f9595102a",
+        "name": "fs.list"
+      }
+    ],
+    [
+      {
+        "arguments": {
+          "path": "brief.md"
+        },
+        "id": "call_e0fc47fba1b749e39f634b61",
+        "name": "fs.read"
+      },
+      {
+        "arguments": {
+          "path": "records/handoff.md"
+        },
+        "id": "call_f87ac8ecd3724ff2a2317dfe",
+        "name": "fs.read"
+      }
+    ],
+    [
+      {
+        "arguments": {
+          "path": "records/intake.txt"
+        },
+        "id": "call_a217a08f2e0741d789711ad8",
+        "name": "fs.read"
+      },
+      {
+        "arguments": {
+          "path": "records/investigation.txt"
+        },
+        "id": "call_333dc67cb8e7480b98150280",
+        "name": "fs.read"
+      }
+    ]
+  ]
+}
