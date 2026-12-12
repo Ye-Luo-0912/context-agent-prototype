@@ -1,0 +1,94 @@
+{
+  "source": "7413d4ebedc2bb3fb64219a0fae69d5c7224ce96",
+  "archive_sha256": "b97484c15f1102890450d37df1417b034d41892c7f26f645f42672175f8f1cbc",
+  "platforms": {
+    "Windows": {
+      "binary": "3b805cb2bd4b992f514120c5ada8aeb5f0867dcbc88a6c11e5eb08c14a5d2a0b",
+      "tests": [
+        "test result: ok. 859 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 16.47s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.37s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.38s",
+        "test result: ok. 164 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 7.63s"
+      ],
+      "reruns": [
+        6,
+        16,
+        20,
+        5,
+        15
+      ]
+    },
+    "Ubuntu": {
+      "binary": "d52291435b52c0fb4717c8ac38fd5f791ac9dbfd7daebd1edb88a9cbc090cc25",
+      "tests": [
+        "test result: ok. 861 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 26.46s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.12s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.32s",
+        "test result: ok. 164 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 22.15s"
+      ],
+      "reruns": [
+        6,
+        16,
+        20,
+        5,
+        15
+      ]
+    }
+  },
+  "controls": {
+    "measured": {
+      "published": false,
+      "leaked_text": true,
+      "tools_together": []
+    },
+    "adjusted": {
+      "published": false,
+      "leaked_text": false,
+      "tools_together": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "blind": {
+      "child": 1,
+      "wire": 6
+    },
+    "shared": {
+      "child": 1,
+      "wire": 6
+    },
+    "late": {
+      "child": 0,
+      "wire": 4
+    },
+    "other": {
+      "child": 0,
+      "wire": 4
+    },
+    "partial": {
+      "child": 0,
+      "wire": 4
+    },
+    "twice": {
+      "child": 0,
+      "wire": 4
+    },
+    "declined": {
+      "child": 0,
+      "wire": 4
+    },
+    "catalog": [
+      "操作条件",
+      "未确认",
+      "状态记录"
+    ],
+    "reversal": [
+      "操作条件",
+      "未确认",
+      "状态记录"
+    ]
+  }
+}
