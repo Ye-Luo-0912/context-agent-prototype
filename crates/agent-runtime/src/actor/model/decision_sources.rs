@@ -156,13 +156,14 @@ fn document_mentions(visible: &[(&str, String)]) -> Option<serde_json::Value> {
 }
 
 /// Put the literal opening and subsequent labelled fields side by side.
-/// The model decides whether they disagree. Omit the entire comparison if
-/// a line would need clipping: a trailing exception can reverse the advice.
-fn delivery_lines(visible: &[(&str, String)]) -> Option<serde_json::Value> {
+/// The model decides whether they disagree. Keep line numbers instead of
+/// clipping text: a trailing exception can reverse the advice.
+fn delivery_lines(visible: &[(&str, String)], room: usize) -> Option<serde_json::Value> {
     if !(1..=2).contains(&visible.len()) {
         return None;
     }
     let mut rows = Vec::new();
+    let mut fields = Vec::new();
     for (path, body) in visible {
         let mut lines = Vec::new();
         for (n, line) in body.lines().enumerate() {
@@ -171,23 +172,39 @@ fn delivery_lines(visible: &[(&str, String)]) -> Option<serde_json::Value> {
                 continue;
             }
             if !lines.is_empty()
-                && !text.split_once([':', '：']).is_some_and(|(key, value)| {
-                    !value.trim().is_empty() && (1..=24).contains(&key.chars().count())
-                })
+                && !text
+                    .split_once([':', '：'])
+                    .is_some_and(|(key, _)| (1..=24).contains(&key.chars().count()))
             {
                 continue;
             }
-            if text.len() > 240 || lines.len() == 5 {
-                return None;
+            if lines.len() == 6 {
+                break;
             }
-            lines.push(serde_json::json!([n + 1, text]));
+            if text.len() <= room {
+                fields.push((rows.len(), lines.len(), text));
+            }
+            lines.push(serde_json::json!([n + 1]));
         }
         if lines.is_empty() || (visible.len() == 1 && lines.len() == 1) {
             return None;
         }
         rows.push(serde_json::json!({"path":path, "lines":lines}));
     }
-    Some(serde_json::Value::Array(rows))
+    let mut rows = serde_json::Value::Array(rows);
+    let mut remaining = room.checked_sub(rows.to_string().len())?;
+    // Preserve both openings before spending space on detailed fields.
+    // Prefer a complete longer statement over a short label alone.
+    fields.sort_by_key(|(_, index, text)| (*index != 0, std::cmp::Reverse(text.len())));
+    for (doc, line, text) in fields {
+        let value = serde_json::json!(text);
+        let cost = value.to_string().len() + 1;
+        if let Some(left) = remaining.checked_sub(cost) {
+            rows[doc]["lines"][line].as_array_mut()?.push(value);
+            remaining = left;
+        }
+    }
+    Some(rows)
 }
 
 /// Line location and literal first sentence only. Matching words are not
@@ -704,7 +721,11 @@ pub(super) fn project(
                     && stats.file_body_windows.contains(&w)
                     && readbacks.iter().any(|(p,_)| *p == w.path)))
             })
-        && let Some(lines) = delivery_lines(&readbacks)
+        && let Some(lines) = delivery_lines(
+            &readbacks,
+            MAX_LABEL_BYTES
+                .saturating_sub(data.to_string().len() + "delivery_comparison".len() + 4),
+        )
     {
         append_if_fits(&mut data, "delivery_comparison", lines);
     }
@@ -737,20 +758,30 @@ mod tests {
             ),
             ("b", "暂缓\n建议：仅抽查".into()),
         ];
-        let labels = super::delivery_lines(&rows).unwrap();
+        let labels = super::delivery_lines(&rows, 500).unwrap();
         assert_eq!(
             labels[0]["lines"][1],
             serde_json::json!([4, "Action: Hold unless signed"])
         );
         assert_eq!(labels[1]["lines"][1][1], "建议：仅抽查");
-        assert!(super::delivery_lines(&[("a", "one line".into())]).is_none());
+        assert!(super::delivery_lines(&[("a", "one line".into())], 500).is_none());
+        let long = [(
+            "a",
+            format!("Ship\nAction: {} unless signed", "x".repeat(240)),
+        )];
+        let compact = super::delivery_lines(&long, 70).unwrap();
+        assert_eq!(compact[0]["lines"], serde_json::json!([[1, "Ship"], [2]]));
+        assert!(super::delivery_lines(&long, 10).is_none());
+        let full = super::delivery_lines(&long, 500).unwrap();
         assert!(
-            super::delivery_lines(&[(
-                "a",
-                format!("Ship\nAction: {} unless signed", "x".repeat(240))
-            )])
-            .is_none()
+            full[0]["lines"][1][1]
+                .as_str()
+                .unwrap()
+                .ends_with("unless signed")
         );
+        let exact = full.to_string().len();
+        assert_eq!(super::delivery_lines(&long, exact), Some(full));
+        assert_eq!(super::delivery_lines(&long, exact - 1), Some(compact));
     }
 
     #[test]
