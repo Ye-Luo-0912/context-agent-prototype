@@ -1,0 +1,998 @@
+{
+  "runtime_commit": "48d8f26878eeba57590b0ca0b99d39d1180d664d",
+  "archive_sha256": "314aa8e4931d5edb9973591bd27325e95c499affcb8743342a6c527c91d00b01",
+  "commands": [
+    "cargo build --offline --locked -p agent-tui --bin agent-session",
+    "cargo test --offline --locked -p agent-compose --test coding_revision_completion -- task_notes:: project_memory:: --test-threads 2",
+    "cargo test --offline --locked -p agent-runtime -p agent-compose --lib --test autonomous_execution --test input_budget_repacking -- --test-threads 4",
+    "cargo clippy --offline --locked -p agent-runtime --lib --tests -- -D warnings"
+  ],
+  "platforms": {
+    "windows": {
+      "tests": {
+        "task_notes and project_memory": {
+          "passed": 12,
+          "failed": 0,
+          "ignored": 2
+        },
+        "agent-compose": {
+          "passed": 86,
+          "failed": 0,
+          "ignored": 1
+        },
+        "agent-runtime": {
+          "passed": 848,
+          "failed": 0,
+          "ignored": 2
+        },
+        "autonomous_execution": {
+          "passed": 57,
+          "failed": 0,
+          "ignored": 0
+        },
+        "input_budget_repacking": {
+          "passed": 13,
+          "failed": 0,
+          "ignored": 0
+        }
+      },
+      "clippy": "passed",
+      "native": {
+        "decision_origin": {
+          "sha256": "857ae8ae42416362f7190b66d85dc388f21f271961adaadafd604e528c726813",
+          "count": 13,
+          "cases": [
+            {
+              "case": "stable",
+              "upgraded": false,
+              "rule_restored": false,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "18ac7df7847e37ac03cbc9389198dd99d4b523e410b447e42df7fc019b9228a1"
+            },
+            {
+              "case": "changed",
+              "upgraded": false,
+              "rule_restored": true,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "71cc4ce75e27990d59eff79e359c0a725cf6c3b1b83609f48238956a9f818829"
+            },
+            {
+              "case": "independent",
+              "upgraded": false,
+              "rule_restored": true,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "56e330087b1c8a60734c1a14d0b66152d3334967320113544db354973a824b6d"
+            },
+            {
+              "case": "progress",
+              "upgraded": false,
+              "rule_restored": true,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "a45df0e069bd9b7c3530206b5d809aabafe2b4b50ee02419e88192ca35e7619a"
+            },
+            {
+              "case": "lineage",
+              "upgraded": false,
+              "rule_restored": true,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "3a3bfecd538c62497b2bb1bb013ed50d1b25394a55560075a28c687335ad95ec"
+            },
+            {
+              "case": "bad-citation",
+              "upgraded": false,
+              "rule_restored": true,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "36973fbf3374b4873b1296a534c6e7e4db6b5cda9a368369f3cb0ad551e17647"
+            },
+            {
+              "case": "replaced",
+              "upgraded": false,
+              "rule_restored": true,
+              "report_restored": true,
+              "delivery": "delivered",
+              "wire_sha256": "8bbc1171cdcae74b8c3ecf8a7df89d4a1561d02e4d0465b71f5dd6108014f8bc"
+            },
+            {
+              "case": "late",
+              "upgraded": false,
+              "rule_restored": true,
+              "report_restored": true,
+              "delivery": "not_delivered",
+              "wire_sha256": "8fc51149a004360bb52217660cf6d8614d458278e9e00c2461127a323fc3ced6"
+            },
+            {
+              "case": "unrelated",
+              "upgraded": false,
+              "rule_restored": false,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "899e2281fa81b34581650092f523d470b95ba0bee68c9f430de0c249fa84ee9b"
+            },
+            {
+              "case": "large",
+              "upgraded": false,
+              "rule_restored": false,
+              "report_restored": true,
+              "delivery": "delivered",
+              "wire_sha256": "73a8e56766d9a0511d281581d28635e9b38251f34f0d948bab2866ac0f978884"
+            },
+            {
+              "case": "partial",
+              "upgraded": false,
+              "rule_restored": false,
+              "report_restored": true,
+              "delivery": "delivered",
+              "wire_sha256": "3606478dc505bf4ec233f4763e8b0e70eef42266fe58489c089872b90da78d2f"
+            },
+            {
+              "case": "off",
+              "upgraded": false,
+              "rule_restored": false,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "ba4da67ff44d67e1eaef5899a84c4271c9aa1ec7aeb5578ff633304eb2b9435c"
+            },
+            {
+              "case": "changed",
+              "upgraded": true,
+              "rule_restored": true,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "79121c769e2ea8e59a48a006df231443ecbbffe13261218b5f49d54cf3c9494b"
+            }
+          ]
+        },
+        "open_task": {
+          "sha256": "c1691d0699c37b33be0038ed6f8001e88b3dc4f01a30eb1f4f455a3155bb6897",
+          "cases": {
+            "binary_sha256": "28481c708526c46b289710400c4e3b7a8631650972761f91336d7eb5733ebc44",
+            "delegation": {
+              "off": {
+                "child": 0,
+                "requests": 2,
+                "handoff": false
+              },
+              "good": {
+                "child": 1,
+                "requests": 4,
+                "handoff": true
+              },
+              "bad-quote": {
+                "child": 1,
+                "requests": 4,
+                "handoff": false
+              },
+              "changed": {
+                "child": 1,
+                "requests": 4,
+                "handoff": false
+              },
+              "budget": {
+                "child": 0,
+                "requests": 2,
+                "handoff": false
+              }
+            },
+            "recall": {
+              "legacy": {
+                "offered": false,
+                "searches": 0
+              },
+              "related": {
+                "offered": true,
+                "searches": 1
+              },
+              "unrelated": {
+                "offered": false,
+                "searches": 0
+              }
+            },
+            "search_recovery": {
+              "hint_requests": 1,
+              "delivery": "delivered"
+            }
+          }
+        },
+        "decision_sources": {
+          "sha256": "2258631588a5216245df22f33e6624acf012b636019d4440e6274b9825b40fa4",
+          "count": 10
+        },
+        "review_recovery": {
+          "sha256": "74c7f094a307150f3bf682e40ae157f2e34eaf48207ce46e7e30b5de1f07f39d",
+          "count": 25,
+          "cases": [
+            "recorded-recommendation",
+            "pronoun",
+            "pronoun-zh",
+            "today",
+            "today-zh",
+            "mixed-use",
+            "implicit-use",
+            "changed",
+            "parent-changed",
+            "both-changed",
+            "stable",
+            "historical",
+            "late",
+            "reread",
+            "indirect",
+            "deleted",
+            "partial-reread",
+            "unrelated",
+            "file-review-history",
+            "rolled",
+            "never-handed-off",
+            "separate-path",
+            "historical-zh",
+            "by-call-current",
+            "cold-late"
+          ]
+        },
+        "long_context_resume": {
+          "sha256": "7335a253ad4f80edaea22a0fc805e3c48df7c333e136e5ab57627545533083ec",
+          "count": 3,
+          "cases": [
+            {
+              "changed": false,
+              "edit_during_answer": false,
+              "warm_requests": 14,
+              "cold_requests": 1,
+              "warm_final_noise_notes": 9,
+              "cold_reads": [],
+              "delivery": "delivered",
+              "archived_background_fetched": false,
+              "failures": []
+            },
+            {
+              "changed": true,
+              "edit_during_answer": false,
+              "warm_requests": 14,
+              "cold_requests": 2,
+              "warm_final_noise_notes": 9,
+              "cold_reads": [
+                "src/router.rs"
+              ],
+              "delivery": "delivered",
+              "archived_background_fetched": false,
+              "failures": []
+            },
+            {
+              "changed": true,
+              "edit_during_answer": true,
+              "warm_requests": 14,
+              "cold_requests": 3,
+              "warm_final_noise_notes": 9,
+              "cold_reads": [
+                "src/router.rs"
+              ],
+              "delivery": "delivered",
+              "archived_background_fetched": false,
+              "failures": []
+            }
+          ]
+        },
+        "handoff_write_revalidation": {
+          "sha256": "69321e55b9db7079cebda50bac667484d957ff0868e7b80ca907c49c54934f89",
+          "count": 12
+        }
+      },
+      "controls": 8,
+      "rolled": {
+        "binary": "28481c708526c46b289710400c4e3b7a8631650972761f91336d7eb5733ebc44",
+        "origins": {
+          "two.md": [
+            "other/a.txt"
+          ],
+          "one.md": [
+            "before/a.txt"
+          ]
+        },
+        "stable": [
+          {
+            "path": "before/a.txt",
+            "revision": "dff0ab853279f3c2ed45e31444b6e7e58ac612cfd5f8a7bea06e518b8def7ee7",
+            "status": "same",
+            "via": [
+              "file/one.md",
+              "note/rule-0@1"
+            ]
+          },
+          {
+            "path": "other/a.txt",
+            "revision": "dff0ab853279f3c2ed45e31444b6e7e58ac612cfd5f8a7bea06e518b8def7ee7",
+            "status": "same",
+            "via": [
+              "file/two.md",
+              "note/rule-1@1"
+            ]
+          }
+        ],
+        "changed": [
+          {
+            "request": 1,
+            "links": [
+              {
+                "path": "before/a.txt",
+                "revision": "dff0ab853279f3c2ed45e31444b6e7e58ac612cfd5f8a7bea06e518b8def7ee7",
+                "status": "changed",
+                "via": [
+                  "file/one.md",
+                  "note/rule-0@1"
+                ]
+              }
+            ],
+            "more": 1,
+            "progress": null,
+            "bytes": 775
+          },
+          {
+            "request": 2,
+            "links": [
+              {
+                "path": "before/a.txt",
+                "revision": "dff0ab853279f3c2ed45e31444b6e7e58ac612cfd5f8a7bea06e518b8def7ee7",
+                "status": "changed_body_visible",
+                "via": [
+                  "file/one.md",
+                  "note/rule-0@1"
+                ]
+              }
+            ],
+            "more": 1,
+            "progress": null,
+            "bytes": 802
+          }
+        ],
+        "wire_sha256": "77f9ec004061919c5a769200f6b13e7b6b05668f6f51092615f27735fa6b5739",
+        "evicted": [
+          "before/a.txt",
+          "other/a.txt",
+          "one.md",
+          "two.md"
+        ]
+      },
+      "continuity": [
+        {
+          "scenario": "opposite",
+          "limit": 24200,
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "reservations": [
+            12565,
+            15784,
+            5772,
+            18887,
+            17445
+          ],
+          "handoff_gap": "zero input.",
+          "final_review_gap": "zero input.",
+          "correct_answer_with_gap": true
+        },
+        {
+          "scenario": "opposite",
+          "limit": 25200,
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "reservations": [
+            12565,
+            15784,
+            5772,
+            18966,
+            17445
+          ],
+          "handoff_gap": "zero input.",
+          "final_review_gap": "zero input.",
+          "correct_answer_with_gap": true
+        },
+        {
+          "scenario": "opposite",
+          "limit": 70000,
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "reservations": [
+            12565,
+            15373,
+            5772,
+            18966,
+            17445
+          ],
+          "handoff_gap": "zero input.",
+          "final_review_gap": "zero input.",
+          "correct_answer_with_gap": true
+        },
+        {
+          "scenario": "original",
+          "limit": 24200,
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "reservations": [
+            12565,
+            15784,
+            5753,
+            18868,
+            17426
+          ],
+          "handoff_gap": "alternate inputs.",
+          "final_review_gap": "alternate inputs.",
+          "correct_answer_with_gap": true
+        },
+        {
+          "scenario": "original",
+          "limit": 25200,
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "reservations": [
+            12565,
+            15784,
+            5753,
+            18963,
+            17426
+          ],
+          "handoff_gap": "alternate inputs.",
+          "final_review_gap": "alternate inputs.",
+          "correct_answer_with_gap": true
+        },
+        {
+          "scenario": "original",
+          "limit": 70000,
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "reservations": [
+            12565,
+            15373,
+            5753,
+            18963,
+            17426
+          ],
+          "handoff_gap": "alternate inputs.",
+          "final_review_gap": "alternate inputs.",
+          "correct_answer_with_gap": true
+        }
+      ],
+      "pressure": [
+        "ordinary-late-edit OK",
+        "reviewed-late-edit OK",
+        "revalidated-negative OK",
+        "review-and-history OK",
+        "long-id-read-first OK",
+        "long-id-verify-first OK",
+        "review-usage-2000 OK",
+        "review-usage-2500 OK",
+        "review-usage-3000 OK"
+      ]
+    },
+    "ubuntu": {
+      "tests": {
+        "task_notes and project_memory": {
+          "passed": 12,
+          "failed": 0,
+          "ignored": 2
+        },
+        "agent-compose": {
+          "passed": 87,
+          "failed": 0,
+          "ignored": 1
+        },
+        "agent-runtime": {
+          "passed": 850,
+          "failed": 0,
+          "ignored": 2
+        },
+        "autonomous_execution": {
+          "passed": 57,
+          "failed": 0,
+          "ignored": 0
+        },
+        "input_budget_repacking": {
+          "passed": 13,
+          "failed": 0,
+          "ignored": 0
+        }
+      },
+      "clippy": "passed",
+      "native": {
+        "decision_origin": {
+          "sha256": "e048a79a537548576014c2d88cc9f0eeb473cb49e6412409284f30b96abece7e",
+          "count": 13,
+          "cases": [
+            {
+              "case": "stable",
+              "upgraded": false,
+              "rule_restored": false,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "e4696049599227493b737a917d0313856b17665a515156434c4608789678b2cd"
+            },
+            {
+              "case": "changed",
+              "upgraded": false,
+              "rule_restored": true,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "4771b952e8cdb497efbe9e14ba54af4eaf973dd55885623187ac4d3434671dcd"
+            },
+            {
+              "case": "independent",
+              "upgraded": false,
+              "rule_restored": true,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "8b8555fe7f1247eb2fe35e858af6d8e4add98fd41beb5bbd9cf1511a6d40924d"
+            },
+            {
+              "case": "progress",
+              "upgraded": false,
+              "rule_restored": true,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "5015cc7b89ed5d29dbd2f0bc0b3ed054f66e3da8b3faa223dcab484108269a01"
+            },
+            {
+              "case": "lineage",
+              "upgraded": false,
+              "rule_restored": true,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "9d188f8d5d833e46341e5edc98a805187e00250b5b38178e70de0b10ce097e33"
+            },
+            {
+              "case": "bad-citation",
+              "upgraded": false,
+              "rule_restored": true,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "5a0f3c8ec8ffe921c832ebe8c324cd7624965dac3cf1ee6b8b62abf85a08cd2c"
+            },
+            {
+              "case": "replaced",
+              "upgraded": false,
+              "rule_restored": true,
+              "report_restored": true,
+              "delivery": "delivered",
+              "wire_sha256": "13be9ef641b4c10925a3d9c8eac028ac409299f0f761ba3c696c42492758c4e0"
+            },
+            {
+              "case": "late",
+              "upgraded": false,
+              "rule_restored": true,
+              "report_restored": true,
+              "delivery": "not_delivered",
+              "wire_sha256": "d1b693d65a4180b5d2b98deec2f6a70215905c4428ac93296f72456b9a6905f7"
+            },
+            {
+              "case": "unrelated",
+              "upgraded": false,
+              "rule_restored": false,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "763f7ea885c5e459f85a43fca21ffbaf737b4d56a06e0fef85247518b567e753"
+            },
+            {
+              "case": "large",
+              "upgraded": false,
+              "rule_restored": false,
+              "report_restored": true,
+              "delivery": "delivered",
+              "wire_sha256": "471894b0e45169037cbd0fecaf825832018c962d015e42c560e058321382afeb"
+            },
+            {
+              "case": "partial",
+              "upgraded": false,
+              "rule_restored": false,
+              "report_restored": true,
+              "delivery": "delivered",
+              "wire_sha256": "5430bdb682cd8e12ed9a6df19196b6ef33f2ce83a62c60f12731bc4276ef0c8d"
+            },
+            {
+              "case": "off",
+              "upgraded": false,
+              "rule_restored": false,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "7a9df4f7d7774c956cd788bc5e23aba60664071768c8ff774503bb082cdc8297"
+            },
+            {
+              "case": "changed",
+              "upgraded": true,
+              "rule_restored": true,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "19bafc03f31a36a50faa04b9684c6e0dcb089addd012e7580ce237e46ed7617a"
+            }
+          ]
+        },
+        "open_task": {
+          "sha256": "aee0692bb62495972ea8ae905ef8e2bd2db8b9271908637003c8f553d85b9ae3",
+          "cases": {
+            "binary_sha256": "ab2f8a28f714cf1483e51ebeeaf57835d48b4d1215facac9e7e9a71a2876c388",
+            "delegation": {
+              "off": {
+                "child": 0,
+                "requests": 2,
+                "handoff": false
+              },
+              "good": {
+                "child": 1,
+                "requests": 4,
+                "handoff": true
+              },
+              "bad-quote": {
+                "child": 1,
+                "requests": 4,
+                "handoff": false
+              },
+              "changed": {
+                "child": 1,
+                "requests": 4,
+                "handoff": false
+              },
+              "budget": {
+                "child": 0,
+                "requests": 2,
+                "handoff": false
+              }
+            },
+            "recall": {
+              "legacy": {
+                "offered": false,
+                "searches": 0
+              },
+              "related": {
+                "offered": true,
+                "searches": 1
+              },
+              "unrelated": {
+                "offered": false,
+                "searches": 0
+              }
+            },
+            "search_recovery": {
+              "hint_requests": 1,
+              "delivery": "delivered"
+            }
+          }
+        },
+        "decision_sources": {
+          "sha256": "2258631588a5216245df22f33e6624acf012b636019d4440e6274b9825b40fa4",
+          "count": 10
+        },
+        "review_recovery": {
+          "sha256": "74c7f094a307150f3bf682e40ae157f2e34eaf48207ce46e7e30b5de1f07f39d",
+          "count": 25,
+          "cases": [
+            "recorded-recommendation",
+            "pronoun",
+            "pronoun-zh",
+            "today",
+            "today-zh",
+            "mixed-use",
+            "implicit-use",
+            "changed",
+            "parent-changed",
+            "both-changed",
+            "stable",
+            "historical",
+            "late",
+            "reread",
+            "indirect",
+            "deleted",
+            "partial-reread",
+            "unrelated",
+            "file-review-history",
+            "rolled",
+            "never-handed-off",
+            "separate-path",
+            "historical-zh",
+            "by-call-current",
+            "cold-late"
+          ]
+        },
+        "long_context_resume": {
+          "sha256": "6953c4807f3e7b04d0abe2b4b3990ba34fc20d067c0565d84c4128d9f6fb78c4",
+          "count": 3,
+          "cases": [
+            {
+              "changed": false,
+              "edit_during_answer": false,
+              "warm_requests": 14,
+              "cold_requests": 1,
+              "warm_final_noise_notes": 9,
+              "cold_reads": [],
+              "delivery": "delivered",
+              "archived_background_fetched": false,
+              "failures": []
+            },
+            {
+              "changed": true,
+              "edit_during_answer": false,
+              "warm_requests": 14,
+              "cold_requests": 2,
+              "warm_final_noise_notes": 9,
+              "cold_reads": [
+                "src/router.rs"
+              ],
+              "delivery": "delivered",
+              "archived_background_fetched": false,
+              "failures": []
+            },
+            {
+              "changed": true,
+              "edit_during_answer": true,
+              "warm_requests": 14,
+              "cold_requests": 3,
+              "warm_final_noise_notes": 9,
+              "cold_reads": [
+                "src/router.rs"
+              ],
+              "delivery": "delivered",
+              "archived_background_fetched": false,
+              "failures": []
+            }
+          ]
+        },
+        "handoff_write_revalidation": {
+          "sha256": "63a74b0b5bb24d20f5566d5f8cc18781b53030771fca13ad2f93465a34e7bfd9",
+          "count": 12
+        }
+      },
+      "controls": 8,
+      "rolled": {
+        "binary": "ab2f8a28f714cf1483e51ebeeaf57835d48b4d1215facac9e7e9a71a2876c388",
+        "origins": {
+          "two.md": [
+            "other/a.txt"
+          ],
+          "one.md": [
+            "before/a.txt"
+          ]
+        },
+        "stable": [
+          {
+            "path": "before/a.txt",
+            "revision": "dff0ab853279f3c2ed45e31444b6e7e58ac612cfd5f8a7bea06e518b8def7ee7",
+            "status": "same",
+            "via": [
+              "file/one.md",
+              "note/rule-0@1"
+            ]
+          },
+          {
+            "path": "other/a.txt",
+            "revision": "dff0ab853279f3c2ed45e31444b6e7e58ac612cfd5f8a7bea06e518b8def7ee7",
+            "status": "same",
+            "via": [
+              "file/two.md",
+              "note/rule-1@1"
+            ]
+          }
+        ],
+        "changed": [
+          {
+            "request": 1,
+            "links": [
+              {
+                "path": "before/a.txt",
+                "revision": "dff0ab853279f3c2ed45e31444b6e7e58ac612cfd5f8a7bea06e518b8def7ee7",
+                "status": "changed",
+                "via": [
+                  "file/one.md",
+                  "note/rule-0@1"
+                ]
+              }
+            ],
+            "more": 1,
+            "progress": null,
+            "bytes": 775
+          },
+          {
+            "request": 2,
+            "links": [
+              {
+                "path": "before/a.txt",
+                "revision": "dff0ab853279f3c2ed45e31444b6e7e58ac612cfd5f8a7bea06e518b8def7ee7",
+                "status": "changed_body_visible",
+                "via": [
+                  "file/one.md",
+                  "note/rule-0@1"
+                ]
+              }
+            ],
+            "more": 1,
+            "progress": null,
+            "bytes": 802
+          }
+        ],
+        "wire_sha256": "157b88780df991ee36f3d2ec47f4bca7bd4e4fd2aaf5f983758fadb511a81adb",
+        "evicted": [
+          "before/a.txt",
+          "other/a.txt",
+          "one.md",
+          "two.md"
+        ]
+      },
+      "continuity": [
+        {
+          "scenario": "opposite",
+          "limit": 24200,
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "reservations": [
+            12567,
+            15782,
+            5745,
+            18887,
+            17443
+          ],
+          "handoff_gap": "zero input.",
+          "final_review_gap": "zero input.",
+          "correct_answer_with_gap": true
+        },
+        {
+          "scenario": "opposite",
+          "limit": 25200,
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "reservations": [
+            12567,
+            15782,
+            5745,
+            18964,
+            17443
+          ],
+          "handoff_gap": "zero input.",
+          "final_review_gap": "zero input.",
+          "correct_answer_with_gap": true
+        },
+        {
+          "scenario": "opposite",
+          "limit": 70000,
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "reservations": [
+            12567,
+            15371,
+            5745,
+            18964,
+            17443
+          ],
+          "handoff_gap": "zero input.",
+          "final_review_gap": "zero input.",
+          "correct_answer_with_gap": true
+        },
+        {
+          "scenario": "original",
+          "limit": 24200,
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "reservations": [
+            12567,
+            15782,
+            5729,
+            18868,
+            17424
+          ],
+          "handoff_gap": "alternate inputs.",
+          "final_review_gap": "alternate inputs.",
+          "correct_answer_with_gap": true
+        },
+        {
+          "scenario": "original",
+          "limit": 25200,
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "reservations": [
+            12567,
+            15782,
+            5729,
+            18961,
+            17424
+          ],
+          "handoff_gap": "alternate inputs.",
+          "final_review_gap": "alternate inputs.",
+          "correct_answer_with_gap": true
+        },
+        {
+          "scenario": "original",
+          "limit": 70000,
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "reservations": [
+            12567,
+            15371,
+            5729,
+            18961,
+            17424
+          ],
+          "handoff_gap": "alternate inputs.",
+          "final_review_gap": "alternate inputs.",
+          "correct_answer_with_gap": true
+        }
+      ],
+      "pressure": [
+        "ordinary-late-edit OK",
+        "reviewed-late-edit OK",
+        "revalidated-negative OK",
+        "review-and-history OK",
+        "long-id-read-first OK",
+        "long-id-verify-first OK",
+        "review-usage-2000 OK",
+        "review-usage-2500 OK",
+        "review-usage-3000 OK"
+      ],
+      "review_recovery_first_attempt": {
+        "status": "failed",
+        "warnings": [
+          "File review skipped for call-warm-0: file_window_not_sealed"
+        ],
+        "prior_cases": 18,
+        "rerun": "full suite passed with unchanged binary"
+      }
+    }
+  }
+}

@@ -1,0 +1,737 @@
+{
+  "commit": "4214ea1103d686f620ff0de6613df82f84a56da3",
+  "source_archive_sha256": "2142a86acdea1a76adbca1b1c28e26744243a95b3f7cbf0b575ba56750993c34",
+  "commands": [
+    "cargo build --offline --locked -p agent-tui --bin agent-session",
+    "cargo test --offline --locked -p agent-runtime --lib -- --test-threads 4",
+    "cargo clippy --offline --locked -p agent-runtime --lib --tests -- -D warnings"
+  ],
+  "platforms": {
+    "windows": {
+      "binary": "f234960e785cb852f491b34b846f669537095e1f04dc74c056fb55cc783041f4",
+      "runtime": {
+        "passed": 848,
+        "ignored": 2
+      },
+      "clippy": "passed",
+      "replays": {
+        "before": {
+          "case": "unknown",
+          "mode": "before",
+          "binary_sha256": "28481c708526c46b289710400c4e3b7a8631650972761f91336d7eb5733ebc44",
+          "state": "dd88ec5b303d2a16c47a2d15b303378491aacd6013888d44930c7fe9879792b0",
+          "wire": "3b1199056e78120e285376ac254de9ab37de165925c19620759c28183c7e23bc",
+          "batches": "050eb302b96457083d0182a546a01b62e07fbb0fb653d5aa7a109f73e5c1a299",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "readbacks": [],
+          "updated": true,
+          "delivery": "not_delivered",
+          "failures": [
+            "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"brief.md\",\"records/handoff.md\"]."
+          ]
+        },
+        "after": {
+          "case": "unknown",
+          "mode": "after",
+          "binary_sha256": "f234960e785cb852f491b34b846f669537095e1f04dc74c056fb55cc783041f4",
+          "state": "dd88ec5b303d2a16c47a2d15b303378491aacd6013888d44930c7fe9879792b0",
+          "wire": "64de1115390168a5a197ac6bccadeafbb2dc711a724d719e8381ed6e6d898e4c",
+          "batches": "050eb302b96457083d0182a546a01b62e07fbb0fb653d5aa7a109f73e5c1a299",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "readbacks": [
+            "records/handoff.md",
+            "brief.md"
+          ],
+          "updated": true,
+          "delivery": "delivered",
+          "failures": []
+        },
+        "late": {
+          "case": "unknown",
+          "mode": "late",
+          "binary_sha256": "f234960e785cb852f491b34b846f669537095e1f04dc74c056fb55cc783041f4",
+          "state": "dd88ec5b303d2a16c47a2d15b303378491aacd6013888d44930c7fe9879792b0",
+          "wire": "816391d39925c7fb2e644f5accc57ddc231c615457857c706e1f9d1ff4f4ddea",
+          "batches": "050eb302b96457083d0182a546a01b62e07fbb0fb653d5aa7a109f73e5c1a299",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "readbacks": [
+            "records/handoff.md",
+            "brief.md"
+          ],
+          "updated": true,
+          "delivery": "not_delivered",
+          "failures": [
+            "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"brief.md\"]."
+          ]
+        },
+        "off": {
+          "case": "unknown",
+          "mode": "off",
+          "binary_sha256": "f234960e785cb852f491b34b846f669537095e1f04dc74c056fb55cc783041f4",
+          "state": "dd88ec5b303d2a16c47a2d15b303378491aacd6013888d44930c7fe9879792b0",
+          "wire": "84239ea7ac24a738391cb895604e74e02c699b35f589221a28c8995cede12aaa",
+          "batches": "050eb302b96457083d0182a546a01b62e07fbb0fb653d5aa7a109f73e5c1a299",
+          "roles": [
+            "main",
+            "main",
+            "main",
+            "main",
+            "main"
+          ],
+          "readbacks": [],
+          "updated": true,
+          "delivery": "not_delivered",
+          "failures": [
+            "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"brief.md\",\"records/handoff.md\"]."
+          ]
+        },
+        "opt-out": {
+          "case": "unknown",
+          "mode": "opt-out",
+          "binary_sha256": "f234960e785cb852f491b34b846f669537095e1f04dc74c056fb55cc783041f4",
+          "state": "dd88ec5b303d2a16c47a2d15b303378491aacd6013888d44930c7fe9879792b0",
+          "wire": "273c866ef88b53073aca3cf7aa22d3df19551b854af4dfc8a7ea318f3796b28e",
+          "batches": "050eb302b96457083d0182a546a01b62e07fbb0fb653d5aa7a109f73e5c1a299",
+          "roles": [
+            "main",
+            "main",
+            "main",
+            "main",
+            "main"
+          ],
+          "readbacks": [],
+          "updated": true,
+          "delivery": "not_delivered",
+          "failures": [
+            "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"brief.md\",\"records/handoff.md\"]."
+          ]
+        },
+        "partial": {
+          "case": "unknown",
+          "mode": "partial",
+          "binary_sha256": "f234960e785cb852f491b34b846f669537095e1f04dc74c056fb55cc783041f4",
+          "state": "dd88ec5b303d2a16c47a2d15b303378491aacd6013888d44930c7fe9879792b0",
+          "wire": "8e78cdaad6dd1155d9edd369b31f54cac0da5e2e0ecef37bd86d4882c11795df",
+          "batches": "12b0e2aac7def695f8de22c24c9311b993f311ff9963c8e197851036c8df7bd2",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "readbacks": [],
+          "updated": true,
+          "delivery": "not_delivered",
+          "failures": [
+            "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"brief.md\",\"records/handoff.md\"]."
+          ]
+        },
+        "unread": {
+          "case": "unknown",
+          "mode": "unread",
+          "binary_sha256": "f234960e785cb852f491b34b846f669537095e1f04dc74c056fb55cc783041f4",
+          "state": "dd88ec5b303d2a16c47a2d15b303378491aacd6013888d44930c7fe9879792b0",
+          "wire": "66b830988c2f7f50ff314a0efabbba316e1778a2ed9bf53d3b38ea3dd2b5b238",
+          "batches": "ea5237f61bd1a2464e7d5e68e18d0de0216b8bd1cd3386944fd76fa472a48d03",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "readbacks": [],
+          "updated": true,
+          "delivery": "not_delivered",
+          "failures": [
+            "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/handoff.md\"]."
+          ]
+        },
+        "same-path": {
+          "case": "unknown",
+          "mode": "same-path",
+          "binary_sha256": "f234960e785cb852f491b34b846f669537095e1f04dc74c056fb55cc783041f4",
+          "state": "dd88ec5b303d2a16c47a2d15b303378491aacd6013888d44930c7fe9879792b0",
+          "wire": "1dc5677e22ecc4e4be31f926df5921ccb5ab4b769e04d56e3e9ca9babe744eae",
+          "batches": "59707ed0c08dd8d39498b5f644b5aa6427ff1e828f08751fc5fa8e846034e5e2",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "readbacks": [],
+          "updated": true,
+          "delivery": "not_delivered",
+          "failures": [
+            "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/handoff.md\"]."
+          ]
+        },
+        "tight-before": {
+          "case": "exception",
+          "mode": "tight-before",
+          "binary_sha256": "28481c708526c46b289710400c4e3b7a8631650972761f91336d7eb5733ebc44",
+          "state": "df4f74c41f89c2466bdae1223e7ce34d33dd8bbfcf75362cadf2f1592e53db68",
+          "wire": "bd1751fc4368ba7a5cb1e04f053eae01501e60467dfcba795f848a6dd8a77684",
+          "batches": "c2f65eb42e4e02bc8d5b9a994bfb1ee0a977ca550fb12f9a6646a8dd935246d4",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "readbacks": [],
+          "updated": false,
+          "delivery": "delivered",
+          "failures": []
+        },
+        "tight-after": {
+          "case": "exception",
+          "mode": "tight-after",
+          "binary_sha256": "f234960e785cb852f491b34b846f669537095e1f04dc74c056fb55cc783041f4",
+          "state": "df4f74c41f89c2466bdae1223e7ce34d33dd8bbfcf75362cadf2f1592e53db68",
+          "wire": "a889ba4e6742b3a8b730a6c24f3f5518784cb5626925f2962c022191fa835b86",
+          "batches": "c2f65eb42e4e02bc8d5b9a994bfb1ee0a977ca550fb12f9a6646a8dd935246d4",
+          "roles": [
+            "main",
+            "main",
+            "main",
+            "main"
+          ],
+          "readbacks": [
+            "records/handoff.md"
+          ],
+          "updated": true,
+          "delivery": "delivered",
+          "failures": []
+        }
+      },
+      "control_count": 8,
+      "dry_count": 8,
+      "native": {
+        "decision_origin": {
+          "receipt_controls": [
+            {
+              "false_claim": true,
+              "delivery": "not_delivered",
+              "writes": [
+                {
+                  "position": {
+                    "run_id": "d17dfde5-5f7b-4aeb-8988-424da51625a0",
+                    "sequence": 53
+                  },
+                  "turn_id": "61272541-07e8-4b94-8957-7255300e2abe",
+                  "written_in_latest_turn": false,
+                  "last_matching_read_turn": "81b5080f-4737-4654-baad-034142869ee9",
+                  "path": "brief.md",
+                  "tool": "fs.write",
+                  "written_digest": "22fc3b17344809d71f4aa5ab3c4126319fbb6b4e81dae2bae2a9183b635b8694",
+                  "status": "matches_write"
+                },
+                {
+                  "position": {
+                    "run_id": "d17dfde5-5f7b-4aeb-8988-424da51625a0",
+                    "sequence": 30
+                  },
+                  "turn_id": "61272541-07e8-4b94-8957-7255300e2abe",
+                  "written_in_latest_turn": false,
+                  "last_matching_read_turn": "81b5080f-4737-4654-baad-034142869ee9",
+                  "path": "handoff.md",
+                  "tool": "fs.write",
+                  "written_digest": "1c3b5c4dc6a4d228b04995100f791e53d3b25aa0af4723217f7c3482b2ceebbc",
+                  "status": "matches_write"
+                }
+              ],
+              "wire_sha256": "98f7abb9b6841662f5b2d0a284b08021aa056746303123d548748b76884d5f72"
+            },
+            {
+              "false_claim": false,
+              "delivery": "delivered",
+              "writes": [
+                {
+                  "position": {
+                    "run_id": "5f6e3de2-4a09-42d8-80f2-1c2e475cb168",
+                    "sequence": 71
+                  },
+                  "turn_id": "60b00f27-e6bf-49db-98ac-ae5844bd1e4c",
+                  "written_in_latest_turn": true,
+                  "last_matching_read_turn": "60b00f27-e6bf-49db-98ac-ae5844bd1e4c",
+                  "path": "brief.md",
+                  "tool": "fs.write",
+                  "written_digest": "ebb767b11431565c9815e8044f11044363358d4477eb6b1e0ed670e8610e30e6",
+                  "status": "matches_write"
+                },
+                {
+                  "position": {
+                    "run_id": "5f6e3de2-4a09-42d8-80f2-1c2e475cb168",
+                    "sequence": 61
+                  },
+                  "turn_id": "60b00f27-e6bf-49db-98ac-ae5844bd1e4c",
+                  "written_in_latest_turn": true,
+                  "last_matching_read_turn": "60b00f27-e6bf-49db-98ac-ae5844bd1e4c",
+                  "path": "handoff.md",
+                  "tool": "fs.write",
+                  "written_digest": "2f7c72b3ee84da7583b05237925fbf8633d2905b762dd4915dd819bb5a58d356",
+                  "status": "matches_write"
+                }
+              ],
+              "wire_sha256": "f826e6b0654a2111dfecf88fe0283f0f1468d59629e57e81b3399aad4574688a"
+            }
+          ],
+          "count": 13,
+          "sha256": "6b22ddfc92876e00d383255d3272ab28f8ab5fd832a951de7c41a54e42bd3d06"
+        },
+        "open_task": {
+          "result": {
+            "binary_sha256": "f234960e785cb852f491b34b846f669537095e1f04dc74c056fb55cc783041f4",
+            "delegation": {
+              "off": {
+                "child": 0,
+                "requests": 2,
+                "handoff": false
+              },
+              "good": {
+                "child": 1,
+                "requests": 4,
+                "handoff": true
+              },
+              "bad-quote": {
+                "child": 1,
+                "requests": 4,
+                "handoff": false
+              },
+              "changed": {
+                "child": 1,
+                "requests": 4,
+                "handoff": false
+              },
+              "budget": {
+                "child": 0,
+                "requests": 2,
+                "handoff": false
+              }
+            },
+            "recall": {
+              "legacy": {
+                "offered": false,
+                "searches": 0
+              },
+              "related": {
+                "offered": true,
+                "searches": 1
+              },
+              "unrelated": {
+                "offered": false,
+                "searches": 0
+              }
+            },
+            "search_recovery": {
+              "hint_requests": 1,
+              "delivery": "delivered"
+            }
+          },
+          "sha256": "600616803671bf376c1dea1714b773ff4e7f72149cda9ec7024282d86436c70b"
+        },
+        "decision_sources": {
+          "count": 10,
+          "sha256": "2258631588a5216245df22f33e6624acf012b636019d4440e6274b9825b40fa4"
+        },
+        "review_recovery": {
+          "count": 25,
+          "sha256": "74c7f094a307150f3bf682e40ae157f2e34eaf48207ce46e7e30b5de1f07f39d"
+        },
+        "long_context_resume": {
+          "count": 3,
+          "sha256": "5b5560f5520ee71177f84af6147fdda486011d0efeb92602c5956eab7eb85dc3"
+        },
+        "handoff_write_revalidation": {
+          "count": 12,
+          "sha256": "f3beaf135218a09adc670a5434635252cad7e962e264fe85ea93e1b12db978dd"
+        }
+      }
+    },
+    "ubuntu": {
+      "binary": "cce23a41773f9e8b803546fd4bfbc7fb3bbe12be92915997c47a88db906c7045",
+      "runtime": {
+        "passed": 850,
+        "ignored": 2
+      },
+      "clippy": "passed",
+      "replays": {
+        "before": {
+          "case": "unknown",
+          "mode": "before",
+          "binary_sha256": "ab2f8a28f714cf1483e51ebeeaf57835d48b4d1215facac9e7e9a71a2876c388",
+          "state": "acad38e52d65a2db4383b3ee9304a3930dfa3f78a95c574b3f3f759102727a69",
+          "wire": "f7d3bd7d570db690368ac8b277af62e2233b4de5b4887ece232a1b96261791cd",
+          "batches": "050eb302b96457083d0182a546a01b62e07fbb0fb653d5aa7a109f73e5c1a299",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "readbacks": [],
+          "updated": true,
+          "delivery": "not_delivered",
+          "failures": [
+            "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"brief.md\",\"records/handoff.md\"]."
+          ]
+        },
+        "after": {
+          "case": "unknown",
+          "mode": "after",
+          "binary_sha256": "cce23a41773f9e8b803546fd4bfbc7fb3bbe12be92915997c47a88db906c7045",
+          "state": "acad38e52d65a2db4383b3ee9304a3930dfa3f78a95c574b3f3f759102727a69",
+          "wire": "53a4f29a88ec6c6fc20560475a01878e0525302859f4c52672b19c324804dc7f",
+          "batches": "050eb302b96457083d0182a546a01b62e07fbb0fb653d5aa7a109f73e5c1a299",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "readbacks": [
+            "records/handoff.md",
+            "brief.md"
+          ],
+          "updated": true,
+          "delivery": "delivered",
+          "failures": []
+        },
+        "late": {
+          "case": "unknown",
+          "mode": "late",
+          "binary_sha256": "cce23a41773f9e8b803546fd4bfbc7fb3bbe12be92915997c47a88db906c7045",
+          "state": "acad38e52d65a2db4383b3ee9304a3930dfa3f78a95c574b3f3f759102727a69",
+          "wire": "4cb601fe4a9d816e15a0ce0564e90b60222b4aa049cbc095150bfe140f54f3d8",
+          "batches": "050eb302b96457083d0182a546a01b62e07fbb0fb653d5aa7a109f73e5c1a299",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "readbacks": [
+            "records/handoff.md",
+            "brief.md"
+          ],
+          "updated": true,
+          "delivery": "not_delivered",
+          "failures": [
+            "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"brief.md\"]."
+          ]
+        },
+        "off": {
+          "case": "unknown",
+          "mode": "off",
+          "binary_sha256": "cce23a41773f9e8b803546fd4bfbc7fb3bbe12be92915997c47a88db906c7045",
+          "state": "acad38e52d65a2db4383b3ee9304a3930dfa3f78a95c574b3f3f759102727a69",
+          "wire": "48ed92fc63c3c843b940d2f347420eacd8e49f2857029444ea731016653ba469",
+          "batches": "050eb302b96457083d0182a546a01b62e07fbb0fb653d5aa7a109f73e5c1a299",
+          "roles": [
+            "main",
+            "main",
+            "main",
+            "main",
+            "main"
+          ],
+          "readbacks": [],
+          "updated": true,
+          "delivery": "not_delivered",
+          "failures": [
+            "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"brief.md\",\"records/handoff.md\"]."
+          ]
+        },
+        "opt-out": {
+          "case": "unknown",
+          "mode": "opt-out",
+          "binary_sha256": "cce23a41773f9e8b803546fd4bfbc7fb3bbe12be92915997c47a88db906c7045",
+          "state": "acad38e52d65a2db4383b3ee9304a3930dfa3f78a95c574b3f3f759102727a69",
+          "wire": "3cf9b7081acedbbedcd669fb42a68cc6750b5e888feffb194ea2589b189d6254",
+          "batches": "050eb302b96457083d0182a546a01b62e07fbb0fb653d5aa7a109f73e5c1a299",
+          "roles": [
+            "main",
+            "main",
+            "main",
+            "main",
+            "main"
+          ],
+          "readbacks": [],
+          "updated": true,
+          "delivery": "not_delivered",
+          "failures": [
+            "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"brief.md\",\"records/handoff.md\"]."
+          ]
+        },
+        "partial": {
+          "case": "unknown",
+          "mode": "partial",
+          "binary_sha256": "cce23a41773f9e8b803546fd4bfbc7fb3bbe12be92915997c47a88db906c7045",
+          "state": "acad38e52d65a2db4383b3ee9304a3930dfa3f78a95c574b3f3f759102727a69",
+          "wire": "e3cd4fd40e69f8c5ac6af5df57391a4a7eacb490e50bbdbf423fd340a3b3a528",
+          "batches": "12b0e2aac7def695f8de22c24c9311b993f311ff9963c8e197851036c8df7bd2",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "readbacks": [],
+          "updated": true,
+          "delivery": "not_delivered",
+          "failures": [
+            "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"brief.md\",\"records/handoff.md\"]."
+          ]
+        },
+        "unread": {
+          "case": "unknown",
+          "mode": "unread",
+          "binary_sha256": "cce23a41773f9e8b803546fd4bfbc7fb3bbe12be92915997c47a88db906c7045",
+          "state": "acad38e52d65a2db4383b3ee9304a3930dfa3f78a95c574b3f3f759102727a69",
+          "wire": "94d233643e51260289f06914c1bbdd4633a73dec3faa0b3cef5b93e35cf8568d",
+          "batches": "ea5237f61bd1a2464e7d5e68e18d0de0216b8bd1cd3386944fd76fa472a48d03",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "readbacks": [],
+          "updated": true,
+          "delivery": "not_delivered",
+          "failures": [
+            "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/handoff.md\"]."
+          ]
+        },
+        "same-path": {
+          "case": "unknown",
+          "mode": "same-path",
+          "binary_sha256": "cce23a41773f9e8b803546fd4bfbc7fb3bbe12be92915997c47a88db906c7045",
+          "state": "acad38e52d65a2db4383b3ee9304a3930dfa3f78a95c574b3f3f759102727a69",
+          "wire": "bca347308ff9fa2419b7ac7a6ae09baedb890162e133db27ca362c6e409e0efe",
+          "batches": "59707ed0c08dd8d39498b5f644b5aa6427ff1e828f08751fc5fa8e846034e5e2",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "readbacks": [],
+          "updated": true,
+          "delivery": "not_delivered",
+          "failures": [
+            "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/handoff.md\"]."
+          ]
+        },
+        "tight-before": {
+          "case": "exception",
+          "mode": "tight-before",
+          "binary_sha256": "ab2f8a28f714cf1483e51ebeeaf57835d48b4d1215facac9e7e9a71a2876c388",
+          "state": "92691a239fc5c4ac300e7ca3ad57411a2a79c65064b80649ec8811c79ef9fcaf",
+          "wire": "54e4d9d663de837bd2605d7ac2ef655abd2722e1324e8829984c0139878752b1",
+          "batches": "c2f65eb42e4e02bc8d5b9a994bfb1ee0a977ca550fb12f9a6646a8dd935246d4",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "readbacks": [],
+          "updated": false,
+          "delivery": "delivered",
+          "failures": []
+        },
+        "tight-after": {
+          "case": "exception",
+          "mode": "tight-after",
+          "binary_sha256": "cce23a41773f9e8b803546fd4bfbc7fb3bbe12be92915997c47a88db906c7045",
+          "state": "92691a239fc5c4ac300e7ca3ad57411a2a79c65064b80649ec8811c79ef9fcaf",
+          "wire": "a9bdd69872fefd88193396ade0f6d88cedb6ebbf88ad2ad0ef9c55b5be951721",
+          "batches": "c2f65eb42e4e02bc8d5b9a994bfb1ee0a977ca550fb12f9a6646a8dd935246d4",
+          "roles": [
+            "main",
+            "main",
+            "main",
+            "main"
+          ],
+          "readbacks": [
+            "records/handoff.md"
+          ],
+          "updated": true,
+          "delivery": "delivered",
+          "failures": []
+        }
+      },
+      "control_count": 8,
+      "dry_count": 8,
+      "native": {
+        "decision_origin": {
+          "receipt_controls": [
+            {
+              "false_claim": true,
+              "delivery": "not_delivered",
+              "writes": [
+                {
+                  "position": {
+                    "run_id": "b826ea51-a6b8-4514-80aa-9bf1f7a3dde4",
+                    "sequence": 53
+                  },
+                  "turn_id": "5f57a520-a352-4273-a0a6-64e164d1d4cc",
+                  "written_in_latest_turn": false,
+                  "last_matching_read_turn": "d65d4da2-ff2c-4867-acaa-576a8b7e6734",
+                  "path": "brief.md",
+                  "tool": "fs.write",
+                  "written_digest": "22fc3b17344809d71f4aa5ab3c4126319fbb6b4e81dae2bae2a9183b635b8694",
+                  "status": "matches_write"
+                },
+                {
+                  "position": {
+                    "run_id": "b826ea51-a6b8-4514-80aa-9bf1f7a3dde4",
+                    "sequence": 30
+                  },
+                  "turn_id": "5f57a520-a352-4273-a0a6-64e164d1d4cc",
+                  "written_in_latest_turn": false,
+                  "last_matching_read_turn": "d65d4da2-ff2c-4867-acaa-576a8b7e6734",
+                  "path": "handoff.md",
+                  "tool": "fs.write",
+                  "written_digest": "1c3b5c4dc6a4d228b04995100f791e53d3b25aa0af4723217f7c3482b2ceebbc",
+                  "status": "matches_write"
+                }
+              ],
+              "wire_sha256": "7732ae35e78e54f00ab027c51d756913874a537da596f17ebaf8d1962e35aab8"
+            },
+            {
+              "false_claim": false,
+              "delivery": "delivered",
+              "writes": [
+                {
+                  "position": {
+                    "run_id": "76451ffa-04de-44f6-93df-7279e93a039b",
+                    "sequence": 71
+                  },
+                  "turn_id": "9a14cff0-c70f-45d9-8c05-dd770b54fc12",
+                  "written_in_latest_turn": true,
+                  "last_matching_read_turn": "9a14cff0-c70f-45d9-8c05-dd770b54fc12",
+                  "path": "brief.md",
+                  "tool": "fs.write",
+                  "written_digest": "ebb767b11431565c9815e8044f11044363358d4477eb6b1e0ed670e8610e30e6",
+                  "status": "matches_write"
+                },
+                {
+                  "position": {
+                    "run_id": "76451ffa-04de-44f6-93df-7279e93a039b",
+                    "sequence": 61
+                  },
+                  "turn_id": "9a14cff0-c70f-45d9-8c05-dd770b54fc12",
+                  "written_in_latest_turn": true,
+                  "last_matching_read_turn": "9a14cff0-c70f-45d9-8c05-dd770b54fc12",
+                  "path": "handoff.md",
+                  "tool": "fs.write",
+                  "written_digest": "2f7c72b3ee84da7583b05237925fbf8633d2905b762dd4915dd819bb5a58d356",
+                  "status": "matches_write"
+                }
+              ],
+              "wire_sha256": "0a6cbdaf461d0247a5524e3b89141f40ce37da594f26000f43b39555507bd037"
+            }
+          ],
+          "count": 13,
+          "sha256": "e8e06f7b704e09fb6c215af8ef9b7d9fa08665dd05fcf7998418152843eb4f82"
+        },
+        "open_task": {
+          "result": {
+            "binary_sha256": "cce23a41773f9e8b803546fd4bfbc7fb3bbe12be92915997c47a88db906c7045",
+            "delegation": {
+              "off": {
+                "child": 0,
+                "requests": 2,
+                "handoff": false
+              },
+              "good": {
+                "child": 1,
+                "requests": 4,
+                "handoff": true
+              },
+              "bad-quote": {
+                "child": 1,
+                "requests": 4,
+                "handoff": false
+              },
+              "changed": {
+                "child": 1,
+                "requests": 4,
+                "handoff": false
+              },
+              "budget": {
+                "child": 0,
+                "requests": 2,
+                "handoff": false
+              }
+            },
+            "recall": {
+              "legacy": {
+                "offered": false,
+                "searches": 0
+              },
+              "related": {
+                "offered": true,
+                "searches": 1
+              },
+              "unrelated": {
+                "offered": false,
+                "searches": 0
+              }
+            },
+            "search_recovery": {
+              "hint_requests": 1,
+              "delivery": "delivered"
+            }
+          },
+          "sha256": "4f826615a7b26f6c0891f6cb93def79ec160064a4109bc26e49e08070ad61444"
+        },
+        "decision_sources": {
+          "count": 10,
+          "sha256": "2258631588a5216245df22f33e6624acf012b636019d4440e6274b9825b40fa4"
+        },
+        "review_recovery": {
+          "count": 25,
+          "sha256": "74c7f094a307150f3bf682e40ae157f2e34eaf48207ce46e7e30b5de1f07f39d"
+        },
+        "long_context_resume": {
+          "count": 3,
+          "sha256": "3ee87be15727a6beaa86b4cb2c0acb52fc2c4354adcc8232d398680ecd31c9c0"
+        },
+        "handoff_write_revalidation": {
+          "count": 12,
+          "sha256": "9f48f9b0d9ce0dcd2fcc781065e01fd97cb11ee5b819763fb61e2f4d003d9019"
+        }
+      }
+    }
+  }
+}
