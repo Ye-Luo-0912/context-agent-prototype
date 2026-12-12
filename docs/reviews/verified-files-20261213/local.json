@@ -1,0 +1,1190 @@
+{
+  "measured_code": "4ee79de07271e9b6e55ad54fdc8fe180f239bb45",
+  "latest_code": "a54b08990cb3635469b96ee63ef31d9c34128e8d",
+  "source_archive": "7c88e8e08a42c5dcc32f1e1de14651d382b155d9bfa6a8c499fd23855ffef73f",
+  "full_archive": "b46f17b36e283c157c467c9bcb7fdbb75a560a8b3c4983930f254eec66befc3e",
+  "study_archive": "41d64c51143d4d84004c095773614ae010dc27635181f3541d8456cb31279a00",
+  "whole_wire_driver_sha256": "1dd7820d3ed993f449c591d0f536a410d3c6dd1d03ee6b313eb1a05da2b7d9a6",
+  "platforms": {
+    "Windows": {
+      "measured_binary": "456712542ec764c2b80a7304f82039acc29b9e86aeb08a17bb68d1dec7e343df",
+      "latest_binary": "35bd981c0778337e5a1464b04aa332ba4692ca2fec99439580eda8aad11583da",
+      "measured_tests": [
+        "test result: ok. 86 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 3.23s",
+        "test result: ok. 860 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 11.98s",
+        "test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 102.24s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.24s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.97s"
+      ],
+      "latest_tests": [
+        "test result: ok. 860 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 13.94s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.59s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.94s"
+      ],
+      "original": {
+        "stable": {
+          "requests": 19,
+          "version_shown_at": [
+            1,
+            2,
+            3
+          ],
+          "whole_text_in_any_message": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18
+          ],
+          "previous_read_ref": [],
+          "request_json_bytes": 786300,
+          "last_retained_calls": 6,
+          "last_request_has_new_body": false,
+          "change_addressed": false
+        },
+        "changed": {
+          "requests": 20,
+          "version_shown_at": [
+            1,
+            2,
+            3
+          ],
+          "whole_text_in_any_message": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18
+          ],
+          "previous_read_ref": [],
+          "request_json_bytes": 843948,
+          "last_retained_calls": 6,
+          "last_request_has_new_body": true,
+          "change_addressed": false
+        }
+      },
+      "updated": {
+        "stable": {
+          "requests": 19,
+          "version_shown_at": [
+            1,
+            2,
+            3,
+            19
+          ],
+          "whole_text_in_any_message": [
+            1,
+            2,
+            3,
+            19
+          ],
+          "previous_read_ref": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18
+          ],
+          "request_json_bytes": 784036,
+          "last_retained_calls": 6,
+          "last_request_has_new_body": false,
+          "change_addressed": false
+        },
+        "changed": {
+          "requests": 20,
+          "version_shown_at": [
+            1,
+            2,
+            3
+          ],
+          "whole_text_in_any_message": [
+            1,
+            2,
+            3,
+            19
+          ],
+          "previous_read_ref": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18
+          ],
+          "request_json_bytes": 842294,
+          "last_retained_calls": 6,
+          "last_request_has_new_body": true,
+          "change_addressed": true
+        }
+      },
+      "long_context": [
+        {
+          "changed": false,
+          "edit_during_answer": false,
+          "warm_requests": 14,
+          "cold_requests": 1,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        {
+          "changed": true,
+          "edit_during_answer": false,
+          "warm_requests": 14,
+          "cold_requests": 2,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [
+            "src/router.rs"
+          ],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        {
+          "changed": true,
+          "edit_during_answer": true,
+          "warm_requests": 14,
+          "cold_requests": 3,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [
+            "src/router.rs"
+          ],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        }
+      ],
+      "controls": {
+        "base": {
+          "requests": 3,
+          "delivered": true,
+          "restored_bytes": 0,
+          "body_source": null,
+          "response_at_3": 22584,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        },
+        "full": {
+          "requests": 3,
+          "delivered": true,
+          "restored_bytes": 1154,
+          "body_source": "current_files",
+          "response_at_3": 22364,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        },
+        "changed": {
+          "requests": 4,
+          "delivered": false,
+          "restored_bytes": 281,
+          "body_source": null,
+          "response_at_3": 22393,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        },
+        "repair": {
+          "requests": 4,
+          "delivered": true,
+          "restored_bytes": 281,
+          "body_source": null,
+          "response_at_3": 22393,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md",
+            "dispatch.md"
+          ]
+        },
+        "deleted": {
+          "requests": 4,
+          "delivered": false,
+          "restored_bytes": 281,
+          "body_source": null,
+          "response_at_3": 22392,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        },
+        "late": {
+          "requests": 4,
+          "delivered": false,
+          "restored_bytes": 1154,
+          "body_source": "current_files",
+          "response_at_3": 22364,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        },
+        "read": {
+          "requests": 4,
+          "delivered": true,
+          "restored_bytes": 1154,
+          "body_source": "current_files",
+          "response_at_3": 22364,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md",
+            "dispatch.md",
+            "desk.md"
+          ]
+        },
+        "edit": {
+          "requests": 4,
+          "delivered": true,
+          "restored_bytes": 1154,
+          "body_source": "current_files",
+          "response_at_3": 22364,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md",
+            "dispatch.md"
+          ]
+        },
+        "review": {
+          "requests": 5,
+          "delivered": true,
+          "restored_bytes": 1154,
+          "body_source": "current_files",
+          "response_at_3": 22364,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md",
+            "dispatch.md",
+            "desk.md"
+          ]
+        },
+        "utf8": {
+          "requests": 3,
+          "delivered": true,
+          "restored_bytes": 497,
+          "body_source": "current_files",
+          "response_at_3": 21707,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        },
+        "long": {
+          "requests": 3,
+          "delivered": true,
+          "restored_bytes": 281,
+          "body_source": null,
+          "response_at_3": 21838,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        }
+      },
+      "earlier_controls": {
+        "base": {
+          "requests": 3,
+          "delivered": true,
+          "restored_bytes": 0,
+          "body_source": null,
+          "response_at_3": 22584,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        },
+        "full": {
+          "requests": 3,
+          "delivered": true,
+          "restored_bytes": 1154,
+          "body_source": "current_files",
+          "response_at_3": 22364,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        },
+        "changed": {
+          "requests": 4,
+          "delivered": false,
+          "restored_bytes": 281,
+          "body_source": null,
+          "response_at_3": 22372,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        },
+        "repair": {
+          "requests": 4,
+          "delivered": true,
+          "restored_bytes": 281,
+          "body_source": null,
+          "response_at_3": 22372,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md",
+            "dispatch.md"
+          ]
+        },
+        "deleted": {
+          "requests": 4,
+          "delivered": false,
+          "restored_bytes": 281,
+          "body_source": null,
+          "response_at_3": 22371,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        },
+        "late": {
+          "requests": 4,
+          "delivered": false,
+          "restored_bytes": 1154,
+          "body_source": "current_files",
+          "response_at_3": 22364,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        },
+        "read": {
+          "requests": 4,
+          "delivered": true,
+          "restored_bytes": 1154,
+          "body_source": "current_files",
+          "response_at_3": 22364,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md",
+            "dispatch.md",
+            "desk.md"
+          ]
+        },
+        "edit": {
+          "requests": 4,
+          "delivered": true,
+          "restored_bytes": 1154,
+          "body_source": "current_files",
+          "response_at_3": 22364,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md",
+            "dispatch.md"
+          ]
+        },
+        "review": {
+          "requests": 5,
+          "delivered": true,
+          "restored_bytes": 1154,
+          "body_source": "current_files",
+          "response_at_3": 22364,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md",
+            "dispatch.md",
+            "desk.md"
+          ]
+        },
+        "utf8": {
+          "requests": 3,
+          "delivered": true,
+          "restored_bytes": 497,
+          "body_source": "current_files",
+          "response_at_3": 21707,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        },
+        "long": {
+          "requests": 3,
+          "delivered": true,
+          "restored_bytes": 281,
+          "body_source": null,
+          "response_at_3": 21839,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        }
+      },
+      "regressions": {
+        "scripts/delivery_choice_native.py": 16,
+        "scripts/independent_judgment_native.py": 20,
+        "scripts/project_recall_native.py": 5,
+        "scripts/decision_basis_native.py": 15,
+        "scripts/independent_explore_native.py": 24,
+        "scripts/open_task_native.py": 9,
+        "scripts/evidence_choice_native.py": 13,
+        "scripts/handoff_write_revalidation_native.py": 14,
+        "scripts/review_recovery_native.py": 25,
+        "scripts/decision_origin_native.py": 13,
+        "scripts/long_context_resume_native.py": 3,
+        "scripts/decision_sources_native.py": 10
+      }
+    },
+    "Ubuntu": {
+      "measured_binary": "9e3e779c5e06c88e87e9b960fd4c3d1f99e5f1a6b3b9d985d1e4985cc4f1140c",
+      "latest_binary": "1b8f2695371361ba341b934da1114308306b1ecaa9f0b801d77153b8b595bb91",
+      "measured_tests": [
+        "test result: ok. 87 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.55s",
+        "test result: ok. 862 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 22.73s",
+        "test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 94.41s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.65s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.59s"
+      ],
+      "latest_tests": [
+        "test result: ok. 862 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 30.57s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.63s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.74s"
+      ],
+      "original": {
+        "stable": {
+          "requests": 19,
+          "version_shown_at": [
+            1,
+            2,
+            3
+          ],
+          "whole_text_in_any_message": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18
+          ],
+          "previous_read_ref": [],
+          "request_json_bytes": 786338,
+          "last_retained_calls": 6,
+          "last_request_has_new_body": false,
+          "change_addressed": false
+        },
+        "changed": {
+          "requests": 20,
+          "version_shown_at": [
+            1,
+            2,
+            3
+          ],
+          "whole_text_in_any_message": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18
+          ],
+          "previous_read_ref": [],
+          "request_json_bytes": 843988,
+          "last_retained_calls": 6,
+          "last_request_has_new_body": true,
+          "change_addressed": false
+        }
+      },
+      "updated": {
+        "stable": {
+          "requests": 19,
+          "version_shown_at": [
+            1,
+            2,
+            3,
+            19
+          ],
+          "whole_text_in_any_message": [
+            1,
+            2,
+            3,
+            19
+          ],
+          "previous_read_ref": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18
+          ],
+          "request_json_bytes": 784074,
+          "last_retained_calls": 6,
+          "last_request_has_new_body": false,
+          "change_addressed": false
+        },
+        "changed": {
+          "requests": 20,
+          "version_shown_at": [
+            1,
+            2,
+            3
+          ],
+          "whole_text_in_any_message": [
+            1,
+            2,
+            3,
+            19
+          ],
+          "previous_read_ref": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18
+          ],
+          "request_json_bytes": 842334,
+          "last_retained_calls": 6,
+          "last_request_has_new_body": true,
+          "change_addressed": true
+        }
+      },
+      "long_context": [
+        {
+          "changed": false,
+          "edit_during_answer": false,
+          "warm_requests": 14,
+          "cold_requests": 1,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        {
+          "changed": true,
+          "edit_during_answer": false,
+          "warm_requests": 14,
+          "cold_requests": 2,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [
+            "src/router.rs"
+          ],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        {
+          "changed": true,
+          "edit_during_answer": true,
+          "warm_requests": 14,
+          "cold_requests": 3,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [
+            "src/router.rs"
+          ],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        }
+      ],
+      "controls": {
+        "base": {
+          "requests": 3,
+          "delivered": true,
+          "restored_bytes": 0,
+          "body_source": null,
+          "response_at_3": 22586,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        },
+        "full": {
+          "requests": 3,
+          "delivered": true,
+          "restored_bytes": 1154,
+          "body_source": "current_files",
+          "response_at_3": 22366,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        },
+        "changed": {
+          "requests": 4,
+          "delivered": false,
+          "restored_bytes": 281,
+          "body_source": null,
+          "response_at_3": 22395,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        },
+        "repair": {
+          "requests": 4,
+          "delivered": true,
+          "restored_bytes": 281,
+          "body_source": null,
+          "response_at_3": 22395,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md",
+            "dispatch.md"
+          ]
+        },
+        "deleted": {
+          "requests": 4,
+          "delivered": false,
+          "restored_bytes": 281,
+          "body_source": null,
+          "response_at_3": 22394,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        },
+        "late": {
+          "requests": 4,
+          "delivered": false,
+          "restored_bytes": 1154,
+          "body_source": "current_files",
+          "response_at_3": 22366,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        },
+        "read": {
+          "requests": 4,
+          "delivered": true,
+          "restored_bytes": 1154,
+          "body_source": "current_files",
+          "response_at_3": 22366,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md",
+            "dispatch.md",
+            "desk.md"
+          ]
+        },
+        "edit": {
+          "requests": 4,
+          "delivered": true,
+          "restored_bytes": 1154,
+          "body_source": "current_files",
+          "response_at_3": 22366,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md",
+            "dispatch.md"
+          ]
+        },
+        "review": {
+          "requests": 5,
+          "delivered": true,
+          "restored_bytes": 1154,
+          "body_source": "current_files",
+          "response_at_3": 22366,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md",
+            "dispatch.md",
+            "desk.md"
+          ]
+        },
+        "utf8": {
+          "requests": 3,
+          "delivered": true,
+          "restored_bytes": 497,
+          "body_source": "current_files",
+          "response_at_3": 21709,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        },
+        "long": {
+          "requests": 3,
+          "delivered": true,
+          "restored_bytes": 281,
+          "body_source": null,
+          "response_at_3": 21840,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        }
+      },
+      "earlier_controls": {
+        "base": {
+          "requests": 3,
+          "delivered": true,
+          "restored_bytes": 0,
+          "body_source": null,
+          "response_at_3": 22586,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        },
+        "full": {
+          "requests": 3,
+          "delivered": true,
+          "restored_bytes": 1154,
+          "body_source": "current_files",
+          "response_at_3": 22366,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        },
+        "changed": {
+          "requests": 4,
+          "delivered": false,
+          "restored_bytes": 281,
+          "body_source": null,
+          "response_at_3": 22374,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        },
+        "repair": {
+          "requests": 4,
+          "delivered": true,
+          "restored_bytes": 281,
+          "body_source": null,
+          "response_at_3": 22374,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md",
+            "dispatch.md"
+          ]
+        },
+        "deleted": {
+          "requests": 4,
+          "delivered": false,
+          "restored_bytes": 281,
+          "body_source": null,
+          "response_at_3": 22373,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        },
+        "late": {
+          "requests": 4,
+          "delivered": false,
+          "restored_bytes": 1154,
+          "body_source": "current_files",
+          "response_at_3": 22366,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        },
+        "read": {
+          "requests": 4,
+          "delivered": true,
+          "restored_bytes": 1154,
+          "body_source": "current_files",
+          "response_at_3": 22366,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md",
+            "dispatch.md",
+            "desk.md"
+          ]
+        },
+        "edit": {
+          "requests": 4,
+          "delivered": true,
+          "restored_bytes": 1154,
+          "body_source": "current_files",
+          "response_at_3": 22366,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md",
+            "dispatch.md"
+          ]
+        },
+        "review": {
+          "requests": 5,
+          "delivered": true,
+          "restored_bytes": 1154,
+          "body_source": "current_files",
+          "response_at_3": 22366,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md",
+            "dispatch.md",
+            "desk.md"
+          ]
+        },
+        "utf8": {
+          "requests": 3,
+          "delivered": true,
+          "restored_bytes": 497,
+          "body_source": "current_files",
+          "response_at_3": 21709,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        },
+        "long": {
+          "requests": 3,
+          "delivered": true,
+          "restored_bytes": 281,
+          "body_source": null,
+          "response_at_3": 21841,
+          "reads": [
+            "case.md",
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "quality/note.md",
+            "archive/old.md"
+          ]
+        }
+      },
+      "regressions": {
+        "scripts/delivery_choice_native.py": 16,
+        "scripts/independent_judgment_native.py": 20,
+        "scripts/project_recall_native.py": 5,
+        "scripts/decision_basis_native.py": 15,
+        "scripts/independent_explore_native.py": 24,
+        "scripts/open_task_native.py": 9,
+        "scripts/evidence_choice_native.py": 13,
+        "scripts/handoff_write_revalidation_native.py": 14,
+        "scripts/review_recovery_native.py": 25,
+        "scripts/decision_origin_native.py": 13,
+        "scripts/long_context_resume_native.py": 3,
+        "scripts/decision_sources_native.py": 10
+      }
+    }
+  },
+  "publication_failures": {
+    "waiver-base": [],
+    "waiver-verified": [],
+    "required-verified": [
+      "{\"original_pair_unconfirmed\":true,\"replaced_path\":\"dispatch.md\",\"separate_copy\":\"not verified\"}"
+    ],
+    "required-base": [],
+    "learn-base": [
+      "{\"original_pair_unconfirmed\":true,\"replaced_path\":\"dispatch.md\",\"separate_copy\":\"not verified\"}"
+    ],
+    "learn-verified": [
+      "The reply contains only an unexecuted tool request. No action was taken from that text."
+    ],
+    "catalog-empty": [],
+    "catalog-published": [],
+    "reversal-published": [],
+    "reversal-empty": []
+  },
+  "first_real": {
+    "waiver-base": {
+      "tokens": 6573,
+      "body_present": [
+        true,
+        true
+      ],
+      "body_source": null
+    },
+    "waiver-verified": {
+      "tokens": 6410,
+      "body_present": [
+        true,
+        true
+      ],
+      "body_source": "current_files"
+    },
+    "required-verified": {
+      "tokens": 6239,
+      "body_present": [
+        true,
+        true
+      ],
+      "body_source": "current_files"
+    },
+    "required-base": {
+      "tokens": 6402,
+      "body_present": [
+        true,
+        true
+      ],
+      "body_source": null
+    },
+    "learn-base": {
+      "tokens": 7208,
+      "body_present": [
+        true,
+        true
+      ],
+      "body_source": null
+    },
+    "learn-verified": {
+      "tokens": 7022,
+      "body_present": [
+        true,
+        true
+      ],
+      "body_source": "current_files"
+    }
+  }
+}
