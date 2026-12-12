@@ -19,26 +19,66 @@ fn linked<'a>(case: &str, paths: impl Iterator<Item = &'a str>) -> Option<Vec<&'
 
 // Literal identifiers only. In particular, no equality of meaning or
 // applicability is implied by a shared spelling or prefix.
+fn codes(text: &str) -> impl Iterator<Item = (&str, &str)> {
+    text.split(|c: char| !c.is_ascii_alphanumeric() && !matches!(c, '_' | '-'))
+        .filter_map(|token| {
+            let i = token.find(|c: char| c.is_ascii_digit())?;
+            if !(1..=12).contains(&i)
+                || token.len() > 24
+                || !token[..i].bytes().all(|b| b.is_ascii_alphabetic())
+                || !token[i..].bytes().all(|b| b.is_ascii_digit())
+            {
+                return None;
+            }
+            Some((&token[..i], token))
+        })
+}
+
 fn identifiers(text: &str) -> Option<BTreeMap<&str, BTreeSet<&str>>> {
     let mut ids = BTreeMap::<_, BTreeSet<_>>::new();
-    for token in text.split(|c: char| !c.is_ascii_alphanumeric() && !matches!(c, '_' | '-')) {
-        let Some(i) = token.find(|c: char| c.is_ascii_digit()) else {
-            continue;
-        };
-        if !(1..=12).contains(&i)
-            || token.len() > 24
-            || !token[..i].bytes().all(|b| b.is_ascii_alphabetic())
-            || !token[i..].bytes().all(|b| b.is_ascii_digit())
-        {
-            continue;
-        }
-        let entry = ids.entry(&token[..i]).or_default();
+    for (prefix, token) in codes(text) {
+        let entry = ids.entry(prefix).or_default();
         entry.insert(token);
         if entry.len() > 4 || ids.len() > 8 {
             return None;
         }
     }
     Some(ids)
+}
+
+/// A draft can repeat a mistaken paraphrase several times. Compare its
+/// repeated code with a single visible original, without treating repetition
+/// as support. Never concatenate excerpts or cut off a trailing exception.
+fn original(
+    draft: &str,
+    subject: &str,
+    links: &[&str],
+    texts: &BTreeMap<String, String>,
+) -> Option<Value> {
+    let mut seen = BTreeSet::new();
+    let mut repeated = None;
+    for (_, code) in codes(draft) {
+        if !seen.insert(code) && repeated.replace(code).is_some_and(|old| old != code) {
+            return None;
+        }
+        if seen.len() > 32 {
+            return None;
+        }
+    }
+    let id = repeated?;
+    let mentions = |text: &str| codes(text).any(|(_, c)| c == id);
+    if mentions(texts.get(subject)?) {
+        return None;
+    }
+    let mut matched = None;
+    for &path in links {
+        let body = texts.get(path)?;
+        if mentions(body) && matched.replace((path, body)).is_some() {
+            return None;
+        }
+    }
+    let (path, text) = matched?;
+    (text.len() <= MAX_BYTES).then(|| json!({"id":id,"path":path,"text":text}))
 }
 
 fn parallels(subject: &str, links: &[&str], texts: &BTreeMap<String, String>) -> Option<Value> {
@@ -63,6 +103,7 @@ fn question(
     sources: &[&str],
     drafts: &[&str],
     texts: &BTreeMap<String, String>,
+    draft: Option<&str>,
 ) -> Option<ModelMessage> {
     let mut data = json!({
         "subject":subject,
@@ -72,7 +113,20 @@ fn question(
     if !drafts.is_empty() {
         data["readback"] = json!(drafts);
     }
-    if let Some(groups) = parallels(subject, sources, texts) {
+    if let Some(body) = draft
+        && let Some(source) = original(body, subject, sources, texts)
+    {
+        let mut comparison = data.clone();
+        comparison["repeated_id"] = source;
+        comparison["open_question"] =
+            json!("Does this source require the proposed action in this case?");
+        if comparison.to_string().len() <= MAX_BYTES {
+            data = comparison;
+        }
+    }
+    if data.get("repeated_id").is_none()
+        && let Some(groups) = parallels(subject, sources, texts)
+    {
         data["literal_ids"] = groups;
         if data.to_string().len() > MAX_BYTES {
             data.as_object_mut()?.remove("literal_ids");
@@ -92,6 +146,7 @@ pub(super) fn project(
     input: &ModelInput,
     stats: &ProtocolBodyAssemblyStats,
     data: &Value,
+    readbacks: &[(&str, String)],
 ) -> Option<Basis> {
     let handoff = &data["handoff"];
     let remaining = handoff["tool_rounds_including_current"].as_u64()?;
@@ -193,7 +248,11 @@ pub(super) fn project(
     {
         return None;
     }
-    let message = question(subject, &links, &drafts, &texts)?;
+    let draft = match (drafts.as_slice(), readbacks) {
+        ([path], [(name, body)]) if path == name => Some(body.as_str()),
+        _ => None,
+    };
+    let message = question(subject, &links, &drafts, &texts, draft)?;
     let versions = links
         .into_iter()
         .chain([subject])
@@ -234,17 +293,56 @@ mod tests {
     }
 
     #[test]
+    fn only_a_unique_visible_original_can_displace_the_index() {
+        let mut texts = BTreeMap::from([
+            ("case".into(), "Lane X9".into()),
+            (
+                "rule".into(),
+                "Rule AZ4 requires authorization unless exempt.\r\n".into(),
+            ),
+            ("later".into(), "AZ40".into()),
+        ]);
+        let links = ["rule", "later"];
+        let draft = "AZ4 states ... AZ4.";
+        assert_eq!(
+            original(draft, "case", &links, &texts).unwrap()["text"],
+            texts["rule"]
+        );
+        assert!(original("AZ4 once", "case", &links, &texts).is_none());
+        assert!(original("AZ4 AZ4 AZ40 AZ40", "case", &links, &texts).is_none());
+        assert!(original("X9 X9", "case", &links, &texts).is_none());
+        texts.insert("later".into(), "AZ4".into());
+        assert!(original(draft, "case", &links, &texts).is_none());
+        texts.insert("later".into(), "other".into());
+        texts.insert(
+            "rule".into(),
+            format!("AZ4 {} unless exempt", "x".repeat(400)),
+        );
+        let fallback = question("case", &links, &["result"], &texts, Some(draft)).unwrap();
+        assert!(!fallback.content.contains("repeated_id"));
+        assert!(!fallback.content.contains("xxxx"));
+    }
+
+    #[test]
     fn no_partial_links_or_instructions_from_record_text() {
         assert!(
             question(
                 "index",
                 &["a", &"b".repeat(MAX_BYTES)],
                 &[],
-                &BTreeMap::new()
+                &BTreeMap::new(),
+                None
             )
             .is_none()
         );
-        let msg = question("工单.md", &["目录/a", "b"], &["稿件"], &BTreeMap::new()).unwrap();
+        let msg = question(
+            "工单.md",
+            &["目录/a", "b"],
+            &["稿件"],
+            &BTreeMap::new(),
+            None,
+        )
+        .unwrap();
         assert_eq!(msg, {
             let mut user = ModelMessage::user(msg.content.clone());
             user.name = Some("decision_basis".into());

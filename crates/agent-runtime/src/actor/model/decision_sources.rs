@@ -781,7 +781,7 @@ pub(super) fn project(
         }
     }
     let basis = if full && handoff && actor.services.decision_basis {
-        applicability::project(turn, input, stats, &data)
+        applicability::project(turn, input, stats, &data, &readbacks)
     } else {
         None
     };
