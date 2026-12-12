@@ -637,6 +637,29 @@ impl RuntimeActor {
             .map(|read| read.window.path.as_str());
         let directive = &turn.turn_frame.user_message;
         let entering = std::mem::take(&mut turn.revalidate_entry);
+        // A resident, sealed body can stay visible for several decisions.
+        // Recheck the workspace identity of named files in the existing
+        // bounded worker, without reopening their artifacts or granting a read.
+        if self.services.verified_file_context
+            && !entering
+            && self.services.resource_version_oracle().is_some()
+        {
+            for read in &turn.execution.carried_reads {
+                let window = &read.window;
+                if window.covers_file
+                    && read.validate()
+                    && crate::execution::references_document(directive, &window.path)
+                    && turn.protocol_bodies.has_carried_window(window)
+                    && let Some(fact) = turn.execution.checked_files.iter_mut().find(|f| {
+                        f.path == window.path
+                            && Some(f.digest.as_str()) == window.revision.as_deref()
+                            && f.freshness == ResourceFreshness::Fresh
+                    })
+                {
+                    fact.freshness = ResourceFreshness::NeedsRevalidation;
+                }
+            }
+        }
         let retrying = &turn.protocol_bodies.carried_read_retries;
         let revisit_reads = !turn.execution.carried_reads.is_empty()
             && (entering || turn.execution.has_pending_file_revalidation() || !retrying.is_empty());

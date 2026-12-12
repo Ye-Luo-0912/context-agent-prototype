@@ -74,6 +74,28 @@ pub struct ProtocolBodyRow {
     pub(crate) carried: bool,
 }
 
+impl ProtocolBodyRow {
+    fn carried_identity(&self) -> Option<&FileBodyWindow> {
+        self.window.as_ref().filter(|w| {
+            self.carried
+                && w.complete
+                && w.covers_file
+                && w.revision
+                    .as_ref()
+                    .is_some_and(|r| self.identity == format!("{}@{}", w.path, r))
+        })
+    }
+
+    fn verified_carried_window(&self) -> Option<FileBodyWindow> {
+        let w = self.carried_identity()?;
+        (w.start_line == Some(1)
+            && w.end_line == Some(self.body.lines().count().max(1) as u32)
+            && w.revision.as_deref()?
+                == agent_contracts::ContentDigest::sha256_bytes(self.body.as_bytes()).to_string())
+        .then(|| w.clone())
+    }
+}
+
 /// Assembles the model input for one model request.
 ///
 /// ```text
@@ -91,6 +113,7 @@ pub struct PromptAssembler {
     stable_optional_order: bool,
     compact_verification_receipts: bool,
     compact_carried_headers: bool,
+    verified_file_context: bool,
 }
 
 /// Deterministic evidence produced before a settlement off/on live pair.
@@ -262,6 +285,7 @@ impl PromptAssembler {
             layout: PromptLayout::CurrentStateLast,
             compact_verification_receipts: false,
             compact_carried_headers: false,
+            verified_file_context: false,
         }
     }
 
@@ -284,6 +308,11 @@ impl PromptAssembler {
 
     pub(crate) fn with_compact_carried_headers(mut self, enabled: bool) -> Self {
         self.compact_carried_headers = enabled;
+        self
+    }
+
+    pub(crate) fn with_verified_file_context(mut self, enabled: bool) -> Self {
+        self.verified_file_context = enabled;
         self
     }
 
@@ -524,6 +553,24 @@ impl PromptAssembler {
             (Vec::new(), Vec::new())
         };
         let visible_body_windows = visible_body_windows_from_parts(&turn_frame, &restored);
+        // Derive the display from the selected bytes of this assembly only.
+        // A cache candidate or an external locator alone confers no coverage.
+        let verified_carried_windows: Vec<_> = restored
+            .iter()
+            .filter_map(ProtocolBodyRow::verified_carried_window)
+            .collect();
+        let current_files: Vec<_> = if self.verified_file_context {
+            verified_carried_windows
+                .iter()
+                .filter(|w| {
+                    visible_body_windows.contains(w)
+                        && crate::execution::references_document(&turn_frame.user_message, &w.path)
+                })
+                .cloned()
+                .collect()
+        } else {
+            Vec::new()
+        };
         // Empty-history budget probes have no consumers for these maps.
         let (complete_receipts, retained_receipts, user_texts) =
             if history.items.is_empty() && history.foreground.is_empty() {
@@ -640,6 +687,7 @@ impl PromptAssembler {
                 history.external.as_slice(),
                 history.external.len(),
                 self.stable_optional_order,
+                &current_files,
             );
             context_frame.push(ModelMessage::user(external));
         }
@@ -803,39 +851,34 @@ impl PromptAssembler {
             referenced_replies,
             read_feedback: agent_contracts::ReadExposureFeedbackStats::default(),
             file_body_windows: visible_body_windows,
-            verified_carried_windows: Vec::new(),
+            verified_carried_windows,
+            current_files,
             continuation_receipt: None,
         };
         if !restored.is_empty() {
             // PROMPT-AUTH-01：正文是低权限内容，必须走 user-role 的
             // context frame；focus_frame 会渲染成 System policy，把
             // 文件正文（可能含对抗指令）提权到系统层。
-            let mut restored_block =
-                String::from("RESTORED TURN BODIES (verified windows included in this request)\n");
+            let mut restored_block = String::new();
+            let mut current_block = String::new();
             for row in &restored {
                 // Suppress only an exact duplicate of fields in the
                 // serialized window. Keep the complete range and digest.
-                let carried_identity = row.carried
-                    && row.window.as_ref().is_some_and(|w| {
-                        w.complete
-                            && w.covers_file
-                            && w.revision
-                                .as_ref()
-                                .is_some_and(|r| row.identity == format!("{}@{}", w.path, r))
-                    });
-                let duplicate = self.compact_carried_headers && carried_identity;
-                if carried_identity
-                    && let Some(window) = &row.window
-                    && window.revision.as_deref().is_some_and(|revision| {
-                        revision
-                            == agent_contracts::ContentDigest::sha256_bytes(row.body.as_bytes())
-                                .to_string()
-                    })
-                {
-                    // Record only bytes actually rendered, never a descriptor
-                    // or an otherwise eligible window dropped in repacking.
-                    body_stats.verified_carried_windows.push(window.clone());
+                let carried = row.carried_identity();
+                if let Some(window) = carried.filter(|w| body_stats.current_files.contains(w)) {
+                    current_block
+                        .push_str(&serde_json::to_string(window).expect("read window serializes"));
+                    current_block.push('\n');
+                    current_block.push_str(&row.body);
+                    current_block.push('\n');
+                    continue;
                 }
+                if restored_block.is_empty() {
+                    restored_block.push_str(
+                        "RESTORED TURN BODIES (verified windows included in this request)\n",
+                    );
+                }
+                let duplicate = self.compact_carried_headers && carried.is_some();
                 if !duplicate {
                     restored_block.push_str(&row.identity);
                 }
@@ -850,7 +893,16 @@ impl PromptAssembler {
                 restored_block.push_str(&row.body);
                 restored_block.push('\n');
             }
-            context_frame.push(ModelMessage::user(restored_block));
+            if !restored_block.is_empty() {
+                context_frame.push(ModelMessage::user(restored_block));
+            }
+            if !current_block.is_empty() {
+                let mut files = ModelMessage::user(format!(
+                    "CURRENT WORKSPACE FILES (full text from prior reads, revisions rechecked)\n{current_block}"
+                ));
+                files.name = Some("current_files".into());
+                context_frame.push(files);
+            }
         }
         let (feedback, read_feedback) = fs_read_feedback_for_turn(turn, &turn_frame, task_progress);
         body_stats.read_feedback = read_feedback;
@@ -2369,6 +2421,8 @@ pub struct ProtocolBodyAssemblyStats {
     pub(crate) file_body_windows: Vec<FileBodyWindow>,
     /// Fully reconstructed carried files whose rendered bytes match the digest.
     pub(crate) verified_carried_windows: Vec<FileBodyWindow>,
+    /// Subset rendered in current_files. A display fact, never a new call ID.
+    pub(crate) current_files: Vec<FileBodyWindow>,
     /// Exact current verification included by the actor's takeover note.
     pub(crate) continuation_receipt: Option<String>,
 }
@@ -2419,6 +2473,7 @@ impl ProtocolBodyAssemblyStats {
                 entries,
                 self.external_refs_kept,
                 self.stable_optional_order,
+                &self.current_files,
             ));
         }
     }
@@ -2428,6 +2483,7 @@ fn render_external_refs(
     entries: &[agent_contracts::ExternalizedContext],
     keep: usize,
     stable_order: bool,
+    current_files: &[FileBodyWindow],
 ) -> String {
     let kept = keep.min(entries.len());
     let omitted = entries.len() - kept;
@@ -2453,13 +2509,22 @@ fn render_external_refs(
         } else {
             format!(" | id={id}")
         };
+        // Retain the retrievable URI and lifecycle metadata. Only an exact
+        // path@revision summary may yield to the already shown full body.
+        let summary = if current_files.iter().any(|w| {
+            entry.file_path.as_deref() == Some(w.path.as_str())
+                && entry.file_revision == w.revision
+                && w.revision
+                    .as_ref()
+                    .is_some_and(|rev| entry.context_ref.summary == format!("{}@{}", w.path, rev))
+        }) {
+            "full text in current_files"
+        } else {
+            entry.context_ref.summary.as_str()
+        };
         text.push_str(&format!(
             "\n{}{id_field} | kind={:?} scope={:?} residency={:?}{path} | {}",
-            entry.context_ref.uri,
-            entry.kind,
-            entry.scope,
-            entry.residency,
-            entry.context_ref.summary
+            entry.context_ref.uri, entry.kind, entry.scope, entry.residency, summary
         ));
     }
     text
@@ -6639,6 +6704,71 @@ mod tests {
     }
 
     #[test]
+    fn carried_display_requires_exact_current_bytes_and_extent() {
+        let body = "alpha\r\nβ\r\n";
+        let revision = agent_contracts::ContentDigest::sha256_bytes(body.as_bytes()).to_string();
+        let w = FileBodyWindow {
+            path: "prior.md".into(),
+            revision: Some(revision.clone()),
+            start_line: Some(1),
+            end_line: Some(2),
+            complete: true,
+            covers_file: true,
+        };
+        let row = ProtocolBodyRow {
+            identity: format!("prior.md@{revision}"),
+            body: body.into(),
+            window: Some(w.clone()),
+            carried: true,
+        };
+        assert_eq!(row.verified_carried_window(), Some(w.clone()));
+        for invalid in [
+            ProtocolBodyRow {
+                carried: false,
+                ..row.clone()
+            },
+            ProtocolBodyRow {
+                identity: format!("other.md@{revision}"),
+                ..row.clone()
+            },
+            ProtocolBodyRow {
+                body: body.replace("\r\n", "\n"),
+                ..row.clone()
+            },
+            ProtocolBodyRow {
+                window: Some(FileBodyWindow {
+                    complete: false,
+                    ..w.clone()
+                }),
+                ..row.clone()
+            },
+            ProtocolBodyRow {
+                window: Some(FileBodyWindow {
+                    end_line: Some(1),
+                    ..w.clone()
+                }),
+                ..row.clone()
+            },
+        ] {
+            assert!(invalid.verified_carried_window().is_none());
+        }
+        let mut entry = external_entry(&row.identity);
+        entry.file_path = Some(w.path.clone());
+        entry.file_revision = w.revision.clone();
+        let show = |e: &ExternalizedContext| {
+            render_external_refs(std::slice::from_ref(e), 1, false, std::slice::from_ref(&w))
+        };
+        assert!(show(&entry).contains("full text in current_files"));
+        assert!(show(&entry).contains(&entry.context_ref.uri));
+        entry.context_ref.summary = "Other observation of prior.md".into();
+        assert!(show(&entry).contains("Other observation"));
+        entry.context_ref.summary = row.identity;
+        entry.file_revision = None;
+        assert!(show(&entry).contains(&revision));
+        assert!(!render_external_refs(&[entry], 0, false, &[w]).contains("current_files"));
+    }
+
+    #[test]
     fn handoff_reference_requires_both_complete_current_windows_and_an_optional_reply() {
         let key = |path: &str| agent_contracts::ResourceKey {
             path: path.into(),
@@ -8231,7 +8361,7 @@ stale={stale_bytes:?}"
         ref_entry.context_ref.uri = format!("context://run/{id}");
         ref_entry.context_ref.item_id = id;
         ref_entry.file_path = Some("controls.csv".into());
-        let text = render_external_refs(&[ref_entry], 1, false);
+        let text = render_external_refs(&[ref_entry], 1, false, &[]);
         assert_eq!(text.matches(&id.to_string()).count(), 1);
         assert!(text.contains("path=controls.csv"));
         assert!(text.contains("control source"));

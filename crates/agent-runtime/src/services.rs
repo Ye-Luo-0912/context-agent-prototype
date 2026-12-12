@@ -138,6 +138,7 @@ pub struct RuntimeServices {
     pub(crate) decision_basis: bool,
     pub(crate) decision_review: DecisionReview,
     pub(crate) delivery_receipts: bool,
+    pub(crate) verified_file_context: bool,
     pub(crate) file_review: bool,
     pub(crate) counterexample_review: bool,
     pub(crate) project_recall: bool,
@@ -351,6 +352,7 @@ impl RuntimeServices {
             decision_basis: false,
             decision_review: DecisionReview::Off,
             delivery_receipts: false,
+            verified_file_context: false,
             file_review: false,
             counterexample_review: false,
             project_recall: false,
@@ -803,6 +805,13 @@ impl RuntimeServices {
     /// Surface version-bound write/readback facts during a resumed handoff.
     pub fn with_delivery_receipts(mut self, enabled: bool) -> Self {
         self.delivery_receipts = enabled;
+        self
+    }
+
+    /// Distinguish a fully exposed, revalidated file from the absence
+    /// of a new tool invocation. Does not suppress explicit reads.
+    pub fn with_verified_file_context(mut self, enabled: bool) -> Self {
+        self.verified_file_context = enabled;
         self
     }
 

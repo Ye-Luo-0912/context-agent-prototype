@@ -12,7 +12,12 @@ pub(in crate::actor) struct OutputObservation<'a> {
     mentioned_in: &'static str,
     version_confirmed: bool,
     written_this_turn: bool,
-    read_this_version_this_turn: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    read_this_version_this_turn: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    body_source: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    body_unavailable: Option<&'static str>,
     whole_body_in_request: bool,
 }
 
@@ -156,7 +161,7 @@ impl RuntimeActor {
             .map(|o| {
                 (
                     o.written_this_turn,
-                    o.whole_body_in_request && o.read_this_version_this_turn,
+                    o.whole_body_in_request && o.read_this_version_this_turn == Some(true),
                 )
             })
             .collect::<Vec<_>>();
@@ -281,6 +286,35 @@ impl RuntimeActor {
                     inspected = true;
                 }
             }
+            let restored = !inspected
+                && visible
+                && current.is_some_and(|fact| {
+                    stats
+                        .current_files
+                        .iter()
+                        .any(|w| w.path == path && w.revision.as_deref() == Some(&fact.digest))
+                });
+            let unavailable = if self.services.verified_file_context && !visible {
+                Some(match turn.execution.fact_for(path) {
+                    Some(fact) if fact.freshness == ResourceFreshness::Missing => "file_missing",
+                    Some(fact) if fact.freshness == ResourceFreshness::Fresh => {
+                        if turn
+                            .execution
+                            .task_written_versions
+                            .iter()
+                            .find(|d| d.path == path)
+                            .is_some_and(|d| d.revision.as_deref() != Some(fact.digest.as_str()))
+                        {
+                            "changed_since_write"
+                        } else {
+                            "full_text_not_in_request"
+                        }
+                    }
+                    _ => "version_unconfirmed",
+                })
+            } else {
+                None
+            };
             stages.push(OutputObservation {
                 path,
                 mentioned_in: if from_anchor {
@@ -290,7 +324,10 @@ impl RuntimeActor {
                 },
                 version_confirmed: current.is_some(),
                 written_this_turn: wrote,
-                read_this_version_this_turn: inspected,
+                read_this_version_this_turn: (!restored && unavailable.is_none())
+                    .then_some(inspected),
+                body_source: restored.then_some("current_files"),
+                body_unavailable: unavailable,
                 whole_body_in_request: visible,
             });
         }

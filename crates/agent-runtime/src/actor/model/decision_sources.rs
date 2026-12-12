@@ -507,7 +507,10 @@ pub(super) fn project(
         });
     }
     documents.truncate(4);
-    if documents.is_empty() && stats.projected_note_revisions.is_empty() {
+    if documents.is_empty()
+        && stats.projected_note_revisions.is_empty()
+        && !(actor.services.verified_file_context && !outputs.is_empty())
+    {
         return None;
     }
     let mut observed = Vec::new();
