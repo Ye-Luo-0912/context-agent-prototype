@@ -597,6 +597,20 @@ pub(super) fn project(
             "current_whole_files_in_request":visible,
             "tool_rounds_including_current":room,
         });
+        if actor.services.decision_review == crate::DecisionReview::Choice
+            && room > 0
+            && input.tool_schemas.iter().any(|t| {
+                t.input_schema["properties"]
+                    .get("review_decision")
+                    .is_some()
+            })
+        {
+            progress["review_decision_budget"] = serde_json::json!(if room >= 3 {
+                "review_edit_reply"
+            } else {
+                "reserved_for_delivery"
+            });
+        }
         if actor.handoff_choice_context() && room > 0 {
             let available = actor.offer_handoff_choice();
             let has = |tool: &str, field: &str| {

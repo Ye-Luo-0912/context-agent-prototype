@@ -1507,16 +1507,19 @@ impl RuntimeActor {
         if self.services.decision_review == crate::DecisionReview::Choice
             && self.decision_review_context()
             && self.offer_pair_choice()
-            && let Some(fields) = candidates
-                .specs
-                .iter_mut()
-                .find(|s| s.name == "fs.write")
-                .and_then(|s| s.input_schema["properties"].as_object_mut())
         {
-            fields.insert("review_decision".into(),serde_json::json!({
+            for spec in &mut candidates.specs {
+                if !matches!(spec.name.as_str(), "fs.write" | "fs.read") {
+                    continue;
+                }
+                let Some(fields) = spec.input_schema["properties"].as_object_mut() else {
+                    continue;
+                };
+                fields.insert("review_decision".into(),serde_json::json!({
                 "type":"string","enum":["shared","blind"],
-                "description":"Optional second opinion on this single draft and the referenced records. Shared includes your draft, blind uses originals only. Costs one decision if admitted."
+                "description":"Optional second opinion on one task draft. Shared includes the draft, blind uses the original records only. Costs one decision if admitted."
             }));
+            }
         }
         // Keep argument definitions independent of decision count. The
         // current-state frame describes the slot; dispatch checks it again.

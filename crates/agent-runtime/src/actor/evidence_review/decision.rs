@@ -4,7 +4,7 @@ use super::*;
 use crate::DecisionReview;
 use crate::prompt::ProtocolBodyAssemblyStats;
 
-fn decision_choice(turn: &ActiveTurn) -> Option<(&str, DecisionReview)> {
+fn decision_choice(turn: &ActiveTurn) -> Option<(&ToolCall, DecisionReview)> {
     let mut batches = turn
         .turn_frame
         .steps
@@ -23,17 +23,22 @@ fn decision_choice(turn: &ActiveTurn) -> Option<(&str, DecisionReview)> {
     } else {
         latest
     };
-    let [call] = action else {
-        return None;
-    };
-    if call.name != "fs.write"
-        || !turn.tool_surface.as_ref()?.specs.iter().any(|s| {
-            s.name == "fs.write"
-                && s.input_schema["properties"]
-                    .get("review_decision")
-                    .is_some()
-        })
+    let mut selections = action
+        .iter()
+        .filter(|c| c.arguments.get("review_decision").is_some());
+    let call = selections.next()?;
+    if selections.next().is_some()
+        || !(action.iter().all(|c| c.name == "fs.read")
+            || action.len() == 1 && call.name == "fs.write")
     {
+        return None;
+    }
+    if !turn.tool_surface.as_ref()?.specs.iter().any(|s| {
+        s.name == call.name
+            && s.input_schema["properties"]
+                .get("review_decision")
+                .is_some()
+    }) {
         return None;
     }
     let selected = match call.arguments["review_decision"].as_str()? {
@@ -41,7 +46,44 @@ fn decision_choice(turn: &ActiveTurn) -> Option<(&str, DecisionReview)> {
         "blind" => DecisionReview::Blind,
         _ => return None,
     };
-    Some((&call.id, selected))
+    Some((call, selected))
+}
+
+// A targeted second opinion during the parent's ordinary read of a
+// resumed draft needs no new tool operation or speculative body fetch.
+fn existing_draft<'a>(
+    turn: &'a ActiveTurn,
+    stats: &ProtocolBodyAssemblyStats,
+    call: &ToolCall,
+) -> Option<(&'a ToolOutput, CounterexampleSource)> {
+    let (output, facts) = unique_file_review_source(&turn.turn_frame, &call.id)?;
+    let window = admitted_file_window(output, facts?)?;
+    let version = window.revision.as_deref()?;
+    let state = &turn.execution;
+    if !window.covers_file
+        || !stats.file_body_windows.contains(&window)
+        || !state.task_wrote(&window.path, version)
+        || !state.fact_for(&window.path).is_some_and(|f| {
+            f.freshness == agent_contracts::ResourceFreshness::Fresh && f.digest == version
+        })
+        || !state
+            .carried_reads
+            .iter()
+            .any(|r| r.window == window && r.validate())
+        || call.arguments["path"].as_str() != Some(window.path.as_str())
+        || turn.reply_evidence.is_source_refresh_call(&call.id)
+    {
+        return None;
+    }
+    let text = crate::execution::body_cache::compact_whole_read(&window, &output.model_content)?;
+    Some((
+        output,
+        CounterexampleSource {
+            path: window.path,
+            revision: ContentDigest::sha256_bytes(text.as_bytes()),
+            text,
+        },
+    ))
 }
 
 fn packet_input(sources: &[CounterexampleSource], draft: Option<&str>) -> ModelInput {
@@ -61,7 +103,7 @@ fn packet_input(sources: &[CounterexampleSource], draft: Option<&str>) -> ModelI
 impl RuntimeActor {
     pub(in crate::actor) fn early_decision_readback(&self, turn: &ActiveTurn) -> bool {
         self.services.decision_review == DecisionReview::Choice
-            && decision_choice(turn).is_some()
+            && decision_choice(turn).is_some_and(|(c, _)| c.name == "fs.write")
             && turn.evidence_review.started.is_none()
     }
     pub(in crate::actor) fn decision_review_context(&self) -> bool {
@@ -114,15 +156,25 @@ impl RuntimeActor {
         }
         // Never infer the preliminary decision from assistant prose, a
         // proposed edit or an unrelated read of a task output.
-        let (writes, _) = turn
-            .reply_evidence
-            .readback_steps(&turn.turn_frame.steps, 1)?;
-        let [TurnFrameStep::ToolResult { output, .. }] = writes else {
-            return None;
+        let (output, draft) = if let Some((call, _)) = selected
+            && call.name == "fs.read"
+        {
+            let Some(pair) = existing_draft(turn, stats, call) else {
+                return Some(Err("review_read_unconfirmed"));
+            };
+            pair
+        } else {
+            let (writes, _) = turn
+                .reply_evidence
+                .readback_steps(&turn.turn_frame.steps, 1)?;
+            let [TurnFrameStep::ToolResult { output, .. }] = writes else {
+                return None;
+            };
+            if selected.is_some_and(|(call, _)| call.id != output.call_id) {
+                return Some(Err("review_write_unconfirmed"));
+            }
+            (output, pair::readbacks(turn, stats, 1)?.pop()?)
         };
-        if selected.is_some_and(|(id, _)| id != output.call_id) {
-            return Some(Err("review_write_unconfirmed"));
-        }
         let unique = turn
             .turn_frame
             .steps
@@ -140,7 +192,6 @@ impl RuntimeActor {
         {
             return None;
         }
-        let draft = pair::readbacks(turn, stats, 1)?.pop()?;
         if !crate::execution::references_document(&turn.turn_frame.user_message, &draft.path)
             || draft.text.trim().is_empty()
             || draft.text.len() > agent_contracts::MAX_COUNTEREXAMPLE_SOURCE_BYTES

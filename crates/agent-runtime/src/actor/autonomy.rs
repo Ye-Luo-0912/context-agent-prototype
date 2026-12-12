@@ -2104,6 +2104,11 @@ impl RuntimeActor {
             if let Some(op_tx) = retry
                 && !self.state.recovery_required
                 && self.autonomous_admission_stop_reason(false).is_none()
+                && self
+                    .state
+                    .turn
+                    .as_ref()
+                    .is_some_and(|t| self.handoff_decisions_used(t) < self.decision_round_limit())
                 && let Some(turn) = self.state.turn.as_mut()
                 && turn.reply_evidence.disputed_receipt.is_none()
                 && turn.reply_evidence.disputed_output.is_none()

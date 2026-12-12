@@ -347,8 +347,9 @@ impl RuntimeActor {
         Some(message)
     }
 
-    /// A verified replacement is a chance to record a lesson, not proof
-    /// that one exists. Neither a note nor publication is created here.
+    /// An explicit request for reusable experience can need the tools
+    /// before the write. A verified replacement offers the same option.
+    /// Neither a note nor publication is created here.
     pub(in crate::actor) fn offer_correction_memory(&self) -> bool {
         let Some(turn) = self.receipt_turn() else {
             return false;
@@ -361,6 +362,21 @@ impl RuntimeActor {
                 < 1
         {
             return false;
+        }
+        let goal = turn.turn_frame.user_message.to_ascii_lowercase();
+        if [
+            "可复用",
+            "经验",
+            "教训",
+            "reusable",
+            "lesson",
+            "future tasks",
+        ]
+        .iter()
+        .any(|s| goal.contains(s))
+            && !turn.evidence_review.original_outputs.is_empty()
+        {
+            return true;
         }
         let Some(TurnFrameStep::ToolResult { output, .. }) = turn.turn_frame.steps.last() else {
             return false;
@@ -388,6 +404,14 @@ impl RuntimeActor {
     ) -> Option<String> {
         let turn = self.receipt_turn()?;
         let prior = &turn.evidence_review.original_outputs;
+        // Text formatted like a tool invocation is not a dispatched call.
+        // Never parse it into a ToolCall, enqueue it, or replay its effects.
+        if !turn.turn_frame.user_message.contains("DSML")
+            && content.trim_start().starts_with("<｜DSML｜ calls>")
+            && content.contains("<｜DSML｜ invoke ")
+        {
+            return Some("The reply contains only an unexecuted tool request. No action was taken from that text.".into());
+        }
         let pair = prior.len() == 2
             && prior
                 .keys()

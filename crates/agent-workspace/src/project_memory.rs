@@ -121,6 +121,8 @@ pub struct ProjectMemoryCandidate {
 pub struct ProjectMemoryDiscovery {
     pub memory_id: ContentDigest,
     pub note_id: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub matching_observation_terms: Vec<String>,
 }
 
 pub fn valid_project_session_name(value: &str) -> bool {
@@ -227,11 +229,20 @@ impl Workspace {
             let entry = observations
                 .iter()
                 .find_map(|text| catalog.index().related(&text.to_lowercase()))
-                .and_then(|index| catalog.catalog.entries.get(index));
-            Ok(entry.map(|entry| ProjectMemoryDiscovery {
-                memory_id: scope.entry_id(entry),
-                note_id: entry.note.id.clone(),
-            }))
+                .and_then(|(index, terms)| {
+                    catalog
+                        .catalog
+                        .entries
+                        .get(index)
+                        .map(|entry| (entry, terms))
+                });
+            Ok(entry.map(
+                |(entry, matching_observation_terms)| ProjectMemoryDiscovery {
+                    memory_id: scope.entry_id(entry),
+                    note_id: entry.note.id.clone(),
+                    matching_observation_terms,
+                },
+            ))
         })
         .await
         .map_err(|error| storage("discovery worker", error))?
