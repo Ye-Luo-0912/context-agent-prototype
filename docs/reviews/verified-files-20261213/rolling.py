@@ -41,8 +41,20 @@ async def run(binary, folder, change, before):
     assert result["code"] == 0 and all(o["ok"] for o in t.tools_done(result))
     assert files[p.OUTPUT] in snapshots(wire[0])
     shown = []
+    anywhere = []
+    references = []
     cold_calls = []
     for i, q in enumerate(wire):
+        # Search every message, including ordinary selected history whose
+        # fs.read renderer numbers individual lines. No static answer strings.
+        messages = [m.get("content") or "" for m in q["messages"]]
+        if any(
+            all(line in text for line in files[p.OUTPUT].splitlines())
+            for text in messages
+        ):
+            anywhere.append(i + 1)
+        if any('"earlier_full_read":true' in text for text in messages):
+            references.append(i + 1)
         body = snapshots(q)
         marked = outputs(q).get(p.OUTPUT, {}).get("body_source") == "current_files"
         if marked:
@@ -58,6 +70,11 @@ async def run(binary, folder, change, before):
     assert 10 not in shown
     if not change:
         assert (19 in shown) != before, shown
+    if not before:
+        assert all(n not in anywhere for n in range(4, 19)), anywhere
+        assert 10 in references
+        if not change:
+            assert anywhere == shown and 19 in anywhere
     paths = [
         line
         for m in wire[18]["messages"]
@@ -74,6 +91,11 @@ async def run(binary, folder, change, before):
     return {
         "requests": len(wire),
         "version_shown_at": shown,
+        "whole_text_in_any_message": anywhere,
+        "previous_read_ref": references,
+        "request_json_bytes": sum(
+            len(json.dumps(q, ensure_ascii=False).encode()) for q in wire
+        ),
         "last_retained_calls": cold_calls[-1],
         "last_request_has_new_body": updated.strip() in str(wire[-1]),
         "change_addressed": bool(paths),

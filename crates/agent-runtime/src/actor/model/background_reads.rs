@@ -116,11 +116,8 @@ impl RuntimeActor {
         materialized: &mut MaterializedContext,
     ) -> std::collections::HashSet<agent_contracts::ContextItemId> {
         let mut projected = std::collections::HashSet::new();
-        if !frame.steps.iter().any(|step| matches!(step,
-            TurnFrameStep::ToolResult { output, .. } if output.metadata["background_reference_projected"] == true))
-        {
-            return projected;
-        }
+        let background=frame.steps.iter().any(|step| matches!(step,
+            TurnFrameStep::ToolResult { output, .. } if output.metadata["background_reference_projected"] == true));
         let (Some(turn), Some(task)) = (
             self.state.turn.as_ref(),
             self.state.task_id.and_then(|id| self.state.tasks.get(id)),
@@ -128,6 +125,18 @@ impl RuntimeActor {
             return projected;
         };
         let (directive, _) = turn.verification_directives(task);
+        let during_investigation = self.services.verified_file_context
+            && self.services.handoff_reserve
+            && self.services.independent_handoff
+            && self.offer_pair_choice()
+            && self.autonomous_enabled()
+            && self
+                .decision_round_limit()
+                .saturating_sub(self.handoff_decisions_used(turn))
+                > 3;
+        if !background && !during_investigation {
+            return projected;
+        }
         let protected = turn
             .execution
             .validation_source_paths(&task.anchor.validation_checks, turn.model_round);
@@ -135,7 +144,6 @@ impl RuntimeActor {
             if item.retention == agent_contracts::ContextRetention::Pinned
                 || materialized.required_item_ids.contains(&item.item_id)
                 || item.partial_body
-                || item.content.len() < MIN_BODY_BYTES
                 || item.source.as_deref() != Some("tool:fs.read")
             {
                 continue;
@@ -148,8 +156,10 @@ impl RuntimeActor {
             ) else {
                 continue;
             };
+            let named = path_exactly_in_directive(directive, path);
             if protected.contains(path)
-                || path_exactly_in_directive(directive, path)
+                || (named && !during_investigation)
+                || (!named && (!background || item.content.len() < MIN_BODY_BYTES))
                 || path_exactly_in_directive(&task.anchor.next_action, path)
                 || !turn.execution.fact_for(path).is_some_and(|fact| {
                     fact.freshness == ResourceFreshness::Fresh && fact.digest == *revision
@@ -173,7 +183,25 @@ impl RuntimeActor {
             else {
                 continue;
             };
-            let descriptor = read_descriptor(read, &window);
+            let descriptor = if named {
+                // Only compact optional history after the exact verified
+                // draft has actually been seen and left the body cache.
+                if !crate::execution::references_document(&frame.user_message, path)
+                    || !turn
+                        .reply_evidence
+                        .previously_shown(turn.execution.directive_revision, &read.window)
+                    || turn.protocol_bodies.has_carried_window(&read.window)
+                    || !turn.execution.carried_reads.contains(read)
+                    || crate::execution::body_cache::compact_whole_read(&read.window, &item.content)
+                        .is_none()
+                {
+                    continue;
+                }
+                serde_json::json!({"earlier_full_read":true,"artifact_ref":read.artifact_ref})
+                    .to_string()
+            } else {
+                read_descriptor(read, &window)
+            };
             let body_tokens = agent_contracts::tokens::approx_tokens(&descriptor);
             if descriptor.len() >= item.content.len() {
                 continue;

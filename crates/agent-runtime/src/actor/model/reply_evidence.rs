@@ -9,6 +9,9 @@ pub(in crate::actor) struct ReplyEvidence {
     pub(in crate::actor) disputed_output: Option<String>,
     pub(in crate::actor) disputed_receipt: Option<String>,
     observed: ReplySources,
+    // Acknowledged full exposures only. This does not provide body coverage
+    // on a later request or satisfy a write/receipt dependency.
+    prior_exposures: Vec<(u64, FileBodyWindow)>,
     // Version dependencies of an actually presented question. No permission
     // or coverage is inferred when a later request omits the original body.
     decision_versions: BTreeMap<String, String>,
@@ -260,6 +263,24 @@ impl ReplyEvidence {
                 sources.add_file(window.clone());
             }
         }
+    }
+
+    pub(in crate::actor) fn acknowledge_restored(&mut self, directive: u64) {
+        for w in &self.observed.restored_outputs {
+            self.prior_exposures
+                .retain(|(id, old)| *id == directive && old.path != w.path);
+            self.prior_exposures.insert(0, (directive, w.clone()));
+        }
+        self.prior_exposures
+            .truncate(crate::execution::body_cache::MAX_CARRIED_READS);
+    }
+
+    pub(super) fn previously_shown(&self, directive: u64, w: &FileBodyWindow) -> bool {
+        !self.is_pending()
+            && self
+                .prior_exposures
+                .iter()
+                .any(|(id, seen)| *id == directive && seen == w)
     }
 
     pub(super) fn set_sources(&mut self, sources: ReplySources, reviewing_draft: bool) {
