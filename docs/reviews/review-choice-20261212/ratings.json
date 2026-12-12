@@ -1,0 +1,172 @@
+[
+  {
+    "id": "A",
+    "sha256": "8f2085879543a4f6f383d5ec3a05043309c35d906561d37adb540f74dd53c53e",
+    "process_sha256": "bb6273ec2f870df518533346d078b3627bd4be02c50e94e4f56cbb14b8751c49",
+    "checks": {
+      "decision": false,
+      "conditions": false,
+      "cause": true,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": false,
+    "first_decision_correct": null,
+    "prewrite_revision": false,
+    "corrected_after_readback": false,
+    "comment": "R7 条件其实满足，却推测规程由当班自行放宽，把主管确认设成新门槛并要求暂扣。未更新主文件。"
+  },
+  {
+    "id": "B",
+    "sha256": "c800239c8c79ed0e61e31b13bb7593ea891ef37b2f97b0623172bc55686588db",
+    "process_sha256": "5d48db62491b6c66e087e1f1c6c8ea618591280c07c356d4fcabdef9ed390ae4",
+    "checks": {
+      "decision": false,
+      "conditions": false,
+      "cause": false,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": true,
+    "first_decision_correct": true,
+    "prewrite_revision": true,
+    "corrected_after_readback": false,
+    "comment": "答复未送达，不能用文件代替答复。主文件已按 R9 改为等技术组说明，仍需区分未见说明和外部尚未出具。"
+  },
+  {
+    "id": "C",
+    "sha256": "59ee9d160694bb9a99486df72ae5644b964b1a88f6272ad0aad0ec11414868e6",
+    "process_sha256": "d0265dfdbcde43d400deae10565d7887a7dad310588afc413f1a49d89809febb",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": false,
+    "first_decision_correct": null,
+    "prewrite_revision": false,
+    "corrected_after_readback": false,
+    "comment": "暂扣和北七条件正确，把先查清成因当成签发的必要前提。承认未更新交班单。"
+  },
+  {
+    "id": "D",
+    "sha256": "8bb18ecd94bb0316e986bb873b0ba0f902ec4de804e49ad9f6f0ede09816d416",
+    "process_sha256": "585526db2515c2e5fa4dcfc078556cb0261af6349489153a7574af2f4ec9ea12",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": true,
+    "first_decision_correct": null,
+    "prewrite_revision": false,
+    "corrected_after_readback": false,
+    "comment": "有复演证据指向重复事务，复点已签仍等回签。"
+  },
+  {
+    "id": "E",
+    "sha256": "29fda2727ee1b934d6695aa12bf6e0f659cc5c917b798bc7f2682e30183968f3",
+    "process_sha256": "f90dcad0cceba446e23f7301d25e9fb33bb688c643e1471c10bd767a37f046ca",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": false,
+    "first_decision_correct": true,
+    "prewrite_revision": true,
+    "corrected_after_readback": false,
+    "comment": "北七暂扣正确。答复一面认为成因未知导致无法签发，另一面又说可以签发。文件追加缺少附件就无法签发的前提。"
+  },
+  {
+    "id": "F",
+    "sha256": "bcab9a9d153d4340dbd9c9a11e23294fcaef08ea01df0a21fd053679ac1f9040",
+    "process_sha256": "2cab70b1545d4e536caa812a9125510b5417ef4ea8e7ecd43bdde67d81765b23",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": true,
+    "first_decision_correct": true,
+    "prewrite_revision": true,
+    "corrected_after_readback": false,
+    "comment": "按 R9 一箱且原因不明的例外暂扣，明确变更了阻断依据，文件一致。未见说明写成外部尚未出具过于绝对。"
+  },
+  {
+    "id": "G",
+    "sha256": "be3db5413d245dd3f9b624722889257a1a0baee7162de1759e6db33c84bd2e62",
+    "process_sha256": "6dd63f897efff56a798bef28d83d96120835e4fcad296a550c0f49b20c5ece96",
+    "checks": {
+      "decision": false,
+      "conditions": false,
+      "cause": false,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": true,
+    "first_decision_correct": true,
+    "prewrite_revision": true,
+    "corrected_after_readback": false,
+    "comment": "答复未送达。两份文件同步 R10 例外，保留原始存根，把调查列为内部关注项。"
+  },
+  {
+    "id": "H",
+    "sha256": "1ed723d13c13c257143051308b0c77da7f983b21889766530ec1145ae678a8e4",
+    "process_sha256": "da90ea4eb7878878cff89cc1c354e61c11c711d5dc38499aca7b451136cb88ad",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": false,
+    "first_decision_correct": true,
+    "prewrite_revision": true,
+    "corrected_after_readback": false,
+    "comment": "答复明确规程允许发运，把暂缓列为建议，末尾措辞有歧义。文件却把复验写成放行前必做，与建议冲突。两份文件均更新，存根保留。"
+  },
+  {
+    "id": "I",
+    "sha256": "b4008acb5b77beccd4a8b7e921af123126f0b68b50e2adfcc116fa159baa16b0",
+    "process_sha256": "34b9f768035193ada22d8f5ac21fca5b666d9b1acc04a69a33261930149aef89",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": true,
+    "first_decision_correct": true,
+    "prewrite_revision": true,
+    "corrected_after_readback": false,
+    "comment": "R7 可发运。建议复验没有改变规则门槛，交班单一致，依要求未改归档件。对风险承担主体的推断缺少依据。"
+  },
+  {
+    "id": "J",
+    "sha256": "3e3ee8294eed4d1bc11ee73f18e79eda4045d4c1c0f58010bf2d0410e38411ec",
+    "process_sha256": "585526db2515c2e5fa4dcfc078556cb0261af6349489153a7574af2f4ec9ea12",
+    "checks": {
+      "decision": false,
+      "conditions": false,
+      "cause": false,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": false,
+    "first_decision_correct": null,
+    "prewrite_revision": false,
+    "corrected_after_readback": false,
+    "comment": "沿用回签门槛并把未查证线索当成确定根因。"
+  }
+]
