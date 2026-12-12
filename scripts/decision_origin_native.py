@@ -231,6 +231,10 @@ async def exercise(root, creator, binary, case):
         assert not req.get("tools")
         assert [m["role"] for m in req["messages"]] == ["system", "user"]
         data = json.loads(req["messages"][1]["content"])
+        counts = [len(s["text"].splitlines()) for s in data["sources"]]
+        assert (
+            f"Line counts in source order: {counts}." in req["messages"][0]["content"]
+        )
         assert data == {
             "sources": [
                 {
@@ -394,7 +398,7 @@ async def exercise(root, creator, binary, case):
     }
 
 
-async def delivery_receipts(root, binary, false_claim):
+async def delivery_receipts(root, binary, false_claim, *, correct=False):
     project = root / "project"
     project.mkdir(parents=True)
     names = ("handoff.md", "brief.md")
@@ -406,6 +410,10 @@ async def delivery_receipts(root, binary, false_claim):
     consumer = [read(p) for p in names]
     if not false_claim:
         consumer.append(("fs_write", {"path": names[0], "content": updated + names[0]}))
+    if correct:
+        consumer.append(
+            ("fs_write", {"path": names[0], "content": "Corrected edition.\n"})
+        )
     plans = {
         "day": (producer, "Recorded both documents."),
         "next": (consumer, "I updated handoff.md."),
@@ -413,7 +421,7 @@ async def delivery_receipts(root, binary, false_claim):
     wire = []
 
     def more(i, _):
-        if model["mode"] == "next" and i == 2 and not false_claim:
+        if model["mode"] == "next" and i == 2 and not false_claim and not correct:
             return [("fs_write", {"path": names[1], "content": updated + names[1]})]
         return []
 
@@ -440,7 +448,12 @@ async def delivery_receipts(root, binary, false_claim):
         task = None
         for phase, goal in [
             ("day", "Prepare the two documents."),
-            ("next", "Update handoff.md and brief.md. Report their current status."),
+            (
+                "next",
+                "Update handoff.md only. Leave brief.md unchanged."
+                if correct
+                else "Update handoff.md and brief.md. Report their current status.",
+            ),
         ]:
             stage = root / phase
             stage.mkdir()
@@ -480,6 +493,25 @@ async def delivery_receipts(root, binary, false_claim):
             and "no confirmed write receipt" in e["event"]["message"]
             for e in result["events"]
         )
+    elif correct:
+        assert review["delivery"] == "delivered"
+        assert (
+            rows[names[0]]["written_in_latest_turn"]
+            and not rows[names[1]]["written_in_latest_turn"]
+        )
+        auto = [o for o in outputs if o["metadata"].get("runtime_source_refresh")]
+        assert len(auto) == 2
+        assert (
+            auto[0]["metadata"]["revision"]
+            != auto[1]["metadata"]["revision"]
+            == digest(project / names[0])
+        )
+        for o, (_, request) in zip(auto, wire[-2:], strict=True):
+            assert any(
+                m.get("tool_call_id") == o["call_id"]
+                and m.get("content") == o["model_content"]
+                for m in request["messages"]
+            )
     else:
         assert review["delivery"] == "delivered"
         assert all(
@@ -528,6 +560,7 @@ async def main(args):
         output["delivery_receipts"] = [
             await delivery_receipts(args.work / "no-write", binary, True),
             await delivery_receipts(args.work / "two-writes", binary, False),
+            await delivery_receipts(args.work / "correct", binary, False, correct=True),
         ]
         write_json(args.work / "summary.json", output)
 

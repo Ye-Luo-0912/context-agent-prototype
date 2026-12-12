@@ -2804,6 +2804,7 @@ impl RuntimeActor {
                 turn,
                 &final_inputs.actual.body_cache_stats,
                 &final_inputs.actual.input,
+                file_review_handoff.as_ref().filter(|_| review_included),
             )
         {
             let priced =

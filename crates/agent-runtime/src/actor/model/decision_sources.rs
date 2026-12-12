@@ -1,10 +1,111 @@
 //! Task-local attribution for an already packed handoff. These are labels,
 //! never a source window, a verification result, or an instruction.
 use super::*;
+use crate::actor::evidence_review::admitted_file_window;
+use crate::execution::body_cache::compact_whole_read;
 use crate::prompt::ProtocolBodyAssemblyStats;
 use agent_contracts::ResourceFreshness;
 use agent_contracts::{ResourceKey, TaskNote};
 use std::collections::{BTreeMap, BTreeSet};
+
+/// Line location and literal first sentence only. Matching words are not
+/// a semantic verdict: a different rule can still lead to the same decision.
+fn opening(body: &str) -> Option<(usize, &str)> {
+    let (line, text) = body.lines().take(12).enumerate().find_map(|(i, line)| {
+        let text = line.trim();
+        (!text.is_empty() && !text.starts_with('#')).then_some((i + 1, text))
+    })?;
+    let first = text.split_inclusive(['。', '！', '？', '!', '?']).next()?;
+    let first = first
+        .split_once(". ")
+        .map_or(first, |(s, _)| &first[..=s.len()]);
+    (first.len() >= 12).then_some((line, first))
+}
+
+/// Put one short, already exposed record next to the location of the
+/// authored opening. Never truncate conditions or synthesize a judgment.
+fn comparison(
+    turn: &ActiveTurn,
+    stats: &ProtocolBodyAssemblyStats,
+    document: &ResourceKey,
+    last_tool_round: bool,
+) -> Option<serde_json::Value> {
+    let state = &turn.execution;
+    let reads = || {
+        turn.turn_frame.steps.iter().filter_map(|step| {
+            let TurnFrameStep::ToolResult {
+                output,
+                facts: Some(facts),
+                ..
+            } = step
+            else {
+                return None;
+            };
+            let w = admitted_file_window(output, facts)?;
+            w.covers_file.then_some((w, output))
+        })
+    };
+    let (prior, prior_output) = reads().find(|(w, _)| w.path == document.path)?;
+    let sources = state.document_sources(&ResourceKey {
+        path: prior.path.clone(),
+        revision: prior.revision.clone(),
+    })?;
+    let mut changed = sources.iter().filter_map(|k| {
+        let fact = state.fact_for(&k.path)?;
+        (fact.freshness == ResourceFreshness::Fresh
+            && Some(fact.digest.as_str()) != k.revision.as_deref()
+            && !state.task_written_versions.iter().any(|d| d.path == k.path))
+        .then_some(fact)
+    });
+    let source = changed.next()?;
+    if changed.next().is_some() {
+        return None;
+    }
+    // Only surface this pair on a new observation or at the last editing
+    // opportunity. Ordinary follow-ups keep the compact provenance labels.
+    if !last_tool_round
+        && !turn
+            .turn_frame
+            .steps
+            .iter()
+            .rev()
+            .take_while(|s| matches!(s, TurnFrameStep::ToolResult { .. }))
+            .any(|step| {
+                matches!(step, TurnFrameStep::ToolResult { output, facts: Some(facts), .. }
+            if admitted_file_window(output, facts).is_some_and(|w| w.covers_file &&
+                (w.path == source.path || w.path == document.path)))
+            })
+    {
+        return None;
+    }
+    let (input, output) = reads().rev().find(|(w, _)| {
+        w.path == source.path
+            && w.revision.as_deref() == Some(source.digest.as_str())
+            && stats.file_body_windows.contains(w)
+    })?;
+    let text = compact_whole_read(&input, &output.model_content)?;
+    if text.trim().is_empty() || text.len() > 320 {
+        return None;
+    }
+    let (latest, current_output) = reads().rev().find(|(w, _)| {
+        w.path == document.path
+            && w.revision == document.revision
+            && stats.file_body_windows.contains(w)
+    })?;
+    let body = compact_whole_read(&latest, &current_output.model_content)?;
+    let (line, lead) = opening(&body)?;
+    let mut item = serde_json::json!({
+        "current_record":source.path, "text":text,
+        "task_document":document.path, "opening_line":line,
+    });
+    if prior.revision != latest.revision
+        && let Some(old) = compact_whole_read(&prior, &prior_output.model_content)
+        && let Some((_, before)) = opening(&old)
+    {
+        item["same_first_sentence_as_before_edit"] = serde_json::json!(lead == before);
+    }
+    Some(item)
+}
 
 /// Group mentions of the same input bytes, without equating the associated
 /// conclusions or granting body coverage to a reference.
@@ -127,6 +228,7 @@ pub(super) fn project(
     turn: &ActiveTurn,
     stats: &ProtocolBodyAssemblyStats,
     input: &ModelInput,
+    packed_review: Option<&crate::execution::HistoricalEvidenceReview>,
 ) -> Option<ModelMessage> {
     let execution = &turn.execution;
     let handoff = actor.services.independent_handoff
@@ -300,14 +402,44 @@ pub(super) fn project(
             && observed.contains(&source)
         {
             let w = &execution.carried_reads[index].window;
-            let reference = serde_json::json!({
+            let mut reference = serde_json::json!({
                 "source":source,
                 "mentions_prior_document":w.path,
                 "whole_body_in_request":stats.file_body_windows.contains(w),
             });
+            // An independent interpretation of the original records
+            // cannot establish whether a condition in another file holds.
+            if let Some(review) = packed_review
+                && review.recipe_id == crate::execution::INDEPENDENT_HANDOFF
+                && !review.partial
+                && let Some(scope) = &review.source_windows
+                && scope.iter().any(|s| {
+                    s.path == source
+                        && execution
+                            .fact_for(source)
+                            .is_some_and(|f| s.revision.as_deref() == Some(f.digest.as_str()))
+                })
+                && !scope.iter().any(|s| s.path == w.path)
+            {
+                reference["document_outside_review"] = serde_json::json!(true);
+            }
             if data.to_string().len() + reference.to_string().len() + 32 <= 1536 {
                 data["changed_source_reference"] = reference;
             }
+        }
+        // Use only spare space after all attribution, coverage and handoff
+        // facts. In particular, never evict a newly relevant reference.
+        if let Some(primary) = outputs.first()
+            && let Some(document) = documents.iter().find(|d| d.path == primary.path)
+            && let Some(row) = comparison(
+                turn,
+                stats,
+                document,
+                data["handoff"]["tool_rounds_including_current"] == 1,
+            )
+            && data.to_string().len() + row.to_string().len() + 16 <= 1536
+        {
+            data["comparison"] = row;
         }
     }
     let mut content = data.to_string();
@@ -324,4 +456,22 @@ pub(super) fn project(
     let mut message = ModelMessage::user(content);
     message.name = Some("decision_sources".into());
     Some(message)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::opening;
+
+    #[test]
+    fn opening_is_a_literal_location_not_a_decision_classifier() {
+        assert_eq!(
+            opening("# Summary\n\n## Today\n**现在不能发运。** 已签。"),
+            Some((4, "**现在不能发运。"))
+        );
+        assert_eq!(
+            opening("Total is 41.5 today. More."),
+            Some((1, "Total is 41.5 today."))
+        );
+        assert_eq!(opening("# Heading only\n"), None);
+    }
 }

@@ -1726,7 +1726,7 @@ fn corroborate_snapshots(
     )
 }
 
-fn admitted_file_window(
+pub(super) fn admitted_file_window(
     output: &ToolOutput,
     facts: &ToolExecutionFacts,
 ) -> Option<agent_contracts::FileBodyWindow> {
