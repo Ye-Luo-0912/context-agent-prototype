@@ -321,7 +321,11 @@ impl RuntimeActor {
                         .iter()
                         .all(|n| input.tool_schemas.iter().any(|s| s.name == *n))
                 {
-                    item["optional_project_learning"] = json!({"note":"task.notes","publish":"project.memory","applicability":"source-bound","permission":"required"});
+                    item["optional_project_learning"] = json!({
+                        "task.notes":{"put":"finding with evidence_paths or evidence_call_ids"},
+                        "project.memory":{"publish":["id","expected_revision"],"search":["query"]},
+                        "permission":"required"
+                    });
                 }
             }
             facts.push(item);

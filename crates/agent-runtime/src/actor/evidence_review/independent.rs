@@ -307,7 +307,7 @@ impl RuntimeActor {
                         {
                             "changed_since_write"
                         } else {
-                            "full_text_not_in_request"
+                            "full_window_unconfirmed"
                         }
                     }
                     _ => "version_unconfirmed",

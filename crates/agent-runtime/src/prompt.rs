@@ -547,6 +547,8 @@ impl PromptAssembler {
                     progress,
                     &protocol_bodies,
                     restored_body_limit,
+                    self.verified_file_context
+                        .then_some(turn_frame.user_message.as_str()),
                 ),
             )
         } else {
@@ -712,6 +714,8 @@ impl PromptAssembler {
         if let Some(state) = render_working_set_state(
             history.foreground.iter().chain(&history.items),
             task_progress,
+            self.verified_file_context
+                .then_some(turn_frame.user_message.as_str()),
         ) {
             current_state_frame.push(state);
         }
@@ -2556,6 +2560,7 @@ fn rehydrated_protocol_bodies(
         progress,
         protocol_bodies,
         agent_contracts::MAX_PROTOCOL_BODY_ROWS,
+        None,
     )
 }
 
@@ -2565,6 +2570,7 @@ fn rehydrated_protocol_bodies_from_sources(
     progress: &TaskProgressView,
     protocol_bodies: &[ProtocolBodyRow],
     requested_limit: usize,
+    named_directive: Option<&str>,
 ) -> Vec<ProtocolBodyRow> {
     let retained_count = retained_windows
         .iter()
@@ -2654,8 +2660,26 @@ fn rehydrated_protocol_bodies_from_sources(
         .iter()
         .copied()
         .map(|(row, window)| (None, RestorationSource::Carried(row, window)));
+    // A re-opened named original should not lose to a stream of one-off
+    // spills. Existing validation demands keep first choice of the same slots.
+    let named_carried = carried_steps
+        .iter()
+        .copied()
+        .filter(|(row, w)| {
+            w.covers_file
+                && fresh.contains(&row.identity)
+                && !window_already_satisfied(retained_windows, w)
+                && named_directive
+                    .is_some_and(|d| crate::execution::references_document(d, &w.path))
+        })
+        .take(2)
+        .map(|(row, w)| (None, RestorationSource::Carried(row, w)));
     let mut admitted_related = None;
-    for (related, source) in related_steps.chain(current_steps).chain(spare_carried) {
+    for (related, source) in related_steps
+        .chain(named_carried)
+        .chain(current_steps)
+        .chain(spare_carried)
+    {
         if related.is_some() && related == admitted_related {
             continue;
         }
@@ -6264,14 +6288,28 @@ fn item_id_label(item: &MaterializedItem) -> &'static str {
 fn render_working_set_state<'a>(
     items: impl IntoIterator<Item = &'a MaterializedItem>,
     progress: Option<&TaskProgressView>,
+    named_directive: Option<&str>,
 ) -> Option<ModelMessage> {
     let mut items = items.into_iter().peekable();
     items.peek()?;
     let mut state = String::from("WORKING SET STATE (identity-referenced; dynamic)\n");
     for item in items {
-        let current = selected_file_currency(item, progress);
+        let (current, needs_check) = selected_file_currency(item, progress);
+        // The optional decision_sources projection may not fit under
+        // pressure. Keep a named mismatch addressable in the dynamic tail.
+        let address = item
+            .file_path
+            .as_deref()
+            .filter(|path| {
+                needs_check
+                    && path.len() <= 128
+                    && named_directive
+                        .is_some_and(|d| crate::execution::references_document(d, path))
+            })
+            .map(|path| format!(" path={}", serde_json::json!(path)))
+            .unwrap_or_default();
         state.push_str(&format!(
-            "{}={} attention={:?}{current}\n",
+            "{}={} attention={:?}{current}{address}\n",
             item_id_label(item),
             item.item_id,
             item.attention
@@ -6285,21 +6323,24 @@ fn render_working_set_state<'a>(
 fn selected_file_currency(
     item: &MaterializedItem,
     progress: Option<&TaskProgressView>,
-) -> &'static str {
+) -> (&'static str, bool) {
     let Some(path) = item
         .file_path
         .as_deref()
         .map(str::trim)
         .filter(|p| !p.is_empty())
     else {
-        return "";
+        return ("", false);
     };
     if item.kind != ContextKind::FileObservation && item.source.as_deref() != Some("tool:fs.read") {
-        return "";
+        return ("", false);
     }
     if let Some(progress) = progress {
         if progress.missing_files.iter().any(|missing| missing == path) {
-            return " workspace_identity=missing_at_last_check historical_observation=true";
+            return (
+                " workspace_identity=missing_at_last_check historical_observation=true",
+                true,
+            );
         }
         if let Some(revision) = item
             .file_revision
@@ -6315,17 +6356,23 @@ fn selected_file_currency(
             {
                 if checked_path == path {
                     if checked_revision == revision {
-                        return " workspace_identity=current";
+                        return (" workspace_identity=current", false);
                     }
                     older_version = true;
                 }
             }
             if older_version {
-                return " workspace_identity=older_version reread_before_current_use=true";
+                return (
+                    " workspace_identity=older_version reread_before_current_use=true",
+                    true,
+                );
             }
         }
     }
-    " workspace_identity=unconfirmed reread_before_current_use=true"
+    (
+        " workspace_identity=unconfirmed reread_before_current_use=true",
+        true,
+    )
 }
 
 fn render_selected_path(item: &MaterializedItem) -> String {
@@ -7339,7 +7386,7 @@ stale={stale_bytes:?}"
         file.file_revision = Some("old".into());
         let mut progress = TaskProgressView::default();
         let state_for = |facts: &TaskProgressView| {
-            render_working_set_state(std::slice::from_ref(&file), Some(facts))
+            render_working_set_state(std::slice::from_ref(&file), Some(facts), None)
                 .unwrap()
                 .content
         };
@@ -9391,6 +9438,7 @@ stale={stale_bytes:?}"
                 progress,
                 std::slice::from_ref(&carried),
                 1,
+                None,
             )
         };
         assert_eq!(
@@ -9445,6 +9493,7 @@ stale={stale_bytes:?}"
             &progress,
             &[],
             1,
+            None,
         );
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].body, "required earlier lines");
@@ -9479,8 +9528,14 @@ stale={stale_bytes:?}"
             (&[][..], "newest carried source"),
             (std::slice::from_ref(&newest), "older carried source"),
         ] {
-            let restored =
-                rehydrated_protocol_bodies_from_sources(&[], retained, &progress, &carried, 1);
+            let restored = rehydrated_protocol_bodies_from_sources(
+                &[],
+                retained,
+                &progress,
+                &carried,
+                1,
+                None,
+            );
             assert_eq!(restored.len(), 1);
             assert_eq!(restored[0].body, expected);
         }

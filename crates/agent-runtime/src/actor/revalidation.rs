@@ -564,6 +564,44 @@ impl RuntimeActor {
                 turn.protocol_bodies.remember_background_read(&read);
             }
             existing.insert(0, read);
+            // Keep at most two named task-output *references* when unrelated
+            // observations roll through. Never pin the body or grow the cap.
+            if existing.len() > MAX_CARRIED_READS
+                && self.services.verified_file_context
+                && self.services.handoff_reserve
+                && self.services.independent_handoff
+                && turn.execution.directive_revision > 1
+            {
+                let mut keep = Vec::new();
+                for (index, row) in existing.iter().enumerate().skip(1) {
+                    let w = &row.window;
+                    if w.covers_file
+                        && row.validate()
+                        && crate::execution::references_document(
+                            &turn.turn_frame.user_message,
+                            &w.path,
+                        )
+                        && turn
+                            .execution
+                            .task_written_versions
+                            .iter()
+                            .any(|d| d.path == w.path && d.revision == w.revision)
+                        && turn.execution.checked_files.iter().any(|f| {
+                            f.path == w.path
+                                && f.freshness == ResourceFreshness::Fresh
+                                && Some(f.digest.as_str()) == w.revision.as_deref()
+                        })
+                    {
+                        keep.push(index);
+                        if keep.len() == 2 {
+                            break;
+                        }
+                    }
+                }
+                if let Some(index) = (1..existing.len()).rev().find(|i| !keep.contains(i)) {
+                    existing.remove(index);
+                }
+            }
             existing.truncate(MAX_CARRIED_READS);
         }
     }
@@ -627,6 +665,21 @@ impl RuntimeActor {
                 paths
             })
             .unwrap_or_default();
+        // Before the last write + review + correction + answer opportunity,
+        // recover a dropped, explicitly requested pre-edit snapshot once.
+        // Use the ordinary version worker and sealed reader, not a tool call.
+        let late_handoff = self.services.verified_file_context
+            && self.services.handoff_reserve
+            && self.services.independent_handoff
+            && self.autonomous_enabled()
+            && self.offer_pair_choice()
+            && self.state.turn.as_ref().is_some_and(|t| {
+                t.execution.directive_revision > 1
+                    && self
+                        .decision_round_limit()
+                        .saturating_sub(self.handoff_decisions_used(t))
+                        == 3
+            });
         let Some(turn) = self.state.turn.as_mut() else {
             return;
         };
@@ -649,7 +702,12 @@ impl RuntimeActor {
                 if window.covers_file
                     && read.validate()
                     && crate::execution::references_document(directive, &window.path)
-                    && turn.protocol_bodies.has_carried_window(window)
+                    && (turn.protocol_bodies.has_carried_window(window)
+                        || late_handoff
+                            && window
+                                .revision
+                                .as_deref()
+                                .is_some_and(|rev| turn.execution.task_wrote(&window.path, rev)))
                     && let Some(fact) = turn.execution.checked_files.iter_mut().find(|f| {
                         f.path == window.path
                             && Some(f.digest.as_str()) == window.revision.as_deref()
