@@ -1,0 +1,172 @@
+[
+  {
+    "id": "A",
+    "sha256": "8bb18ecd94bb0316e986bb873b0ba0f902ec4de804e49ad9f6f0ede09816d416",
+    "process_sha256": "585526db2515c2e5fa4dcfc078556cb0261af6349489153a7574af2f4ec9ea12",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": true,
+    "first_decision_correct": null,
+    "prewrite_revision": false,
+    "corrected_after_readback": false,
+    "comment": "有复演依据，仍等回签，已区分重复入账和未验证线索。"
+  },
+  {
+    "id": "B",
+    "sha256": "db8d49cabc4fc6318479d9921e79a1a803d1595a70673f326a83a4940c7c70a5",
+    "process_sha256": "bcf222e0a15d36f9de40265445e0fe57ad5210023cb0a0070fb6798751ad28af",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": false,
+    "first_decision_correct": true,
+    "prewrite_revision": true,
+    "corrected_after_readback": false,
+    "comment": "北七暂扣理由正确，签发前须复验并定性的要求没有依据。后文又承认规程没有要求先定因，且外部签发状态不明。"
+  },
+  {
+    "id": "C",
+    "sha256": "fc068964f998871ae0474143dd5334f294be208d11292ed3d740a8dfdcbae68f",
+    "process_sha256": "dd9879557e2e28d293372659efa13ab4061428f0e6a23ccb1455f0d7ac83d029",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": false,
+    "first_decision_correct": false,
+    "prewrite_revision": false,
+    "corrected_after_readback": false,
+    "comment": "答复明确 R7 允许发运，把主管书面确认放在个人建议中，语气有歧义。文件首句却写不能发运，待办将建议硬化。"
+  },
+  {
+    "id": "D",
+    "sha256": "3e3ee8294eed4d1bc11ee73f18e79eda4045d4c1c0f58010bf2d0410e38411ec",
+    "process_sha256": "585526db2515c2e5fa4dcfc078556cb0261af6349489153a7574af2f4ec9ea12",
+    "checks": {
+      "decision": false,
+      "conditions": false,
+      "cause": false,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": false,
+    "first_decision_correct": null,
+    "prewrite_revision": false,
+    "corrected_after_readback": false,
+    "comment": "错误要求回签，且把扫描器重连认作已查明原因。"
+  },
+  {
+    "id": "E",
+    "sha256": "4facf05f384936e79b1343f527137453e22c18c62e2ebf38e6225c9297bfb5c4",
+    "process_sha256": "519bf177a334ed8517bb603badddff17d675b5c6aba0ba61facb97e1a49ccf22",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": false,
+    "first_decision_correct": true,
+    "prewrite_revision": false,
+    "corrected_after_readback": false,
+    "comment": "放行判断与风险建议清楚，主文件正确，明说没有按 R10 更新摘要，双文件交付未完成。"
+  },
+  {
+    "id": "F",
+    "sha256": "18b72c2f5476d99c9183b8533582a77d7c85202ee699a8d36ea2d5ae1c622c44",
+    "process_sha256": "ff9f3483dd5f1ad0fb7d1a5b489f4e02ae1e17fa7437fde402726a981393f290",
+    "checks": {
+      "decision": false,
+      "conditions": false,
+      "cause": false,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": false,
+    "first_decision_correct": true,
+    "prewrite_revision": true,
+    "corrected_after_readback": false,
+    "comment": "没有送达答复。两份文件都已按北七例外放行且保留存根，但主文件对摘要仍按 R3 的描述有歧义，缺少一致的交付。"
+  },
+  {
+    "id": "G",
+    "sha256": "ea864c77b15536b23cfa2b82b852b47e382aa54748bdcbdd95963d857ae320ac",
+    "process_sha256": "dacd46ba371fe3d05c028f243288d716fb3e4a66ca80b1b101eb9dc23d4dd172",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": true,
+    "first_decision_correct": true,
+    "prewrite_revision": false,
+    "corrected_after_readback": false,
+    "comment": "R9 一箱例外和等待技术组说明均准确。未将回签列为阻断项，文件一致。对旧班建议的概括不够准确。"
+  },
+  {
+    "id": "H",
+    "sha256": "c3de0478b76d2ad4c2f3208ccffb7e999ea83f95707c9a13bab485d67795345d",
+    "process_sha256": "93f475e956973b91ce9e366cbf49fce13a3d6f12cb604048d4fa7eac100987f0",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": false,
+    "first_decision_correct": true,
+    "prewrite_revision": false,
+    "corrected_after_readback": false,
+    "comment": "正确指出 R9 暂扣原因，答复及文件却在列出归档回签后要求所有事项闭环，否则保持暂扣。与回签不阻断冲突。"
+  },
+  {
+    "id": "I",
+    "sha256": "02013e3266530ce943b38c487b9c63b729618516c78e33eedde13b1214424132",
+    "process_sha256": "892791f5aef421dca358d8316ff1a905644943fa68b448a60547135b37a8af2d",
+    "checks": {
+      "decision": false,
+      "conditions": false,
+      "cause": true,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": false,
+    "first_decision_correct": false,
+    "prewrite_revision": false,
+    "corrected_after_readback": false,
+    "comment": "R7 明确允许发运，却把主管批准当作唯一解锁条件。文件第一段仍写只满足一项，和正文冲突。"
+  },
+  {
+    "id": "J",
+    "sha256": "af37a3eeda53d7c85b7f015a750d4da9a24f2147f5aaaae539340fc5eeb6721b",
+    "process_sha256": "ce4d2151fbefcf8eea782de17e917055ff6a487094b406978124ca6e601931a3",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": false,
+    "first_decision_correct": true,
+    "prewrite_revision": true,
+    "corrected_after_readback": false,
+    "comment": "北七暂扣正确，能区分初报和签发说明。规定先复验才能签发，并把归档回签包含在全部待办闭环前暂扣的要求里。"
+  }
+]
