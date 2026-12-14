@@ -197,7 +197,10 @@ fn lesson_requested(goal: &str) -> bool {
 /// Check only a denial of task-local storage. A claim about absence from
 /// project memory, a separate file, or another proposed lesson is compatible.
 fn denies_local_note(content: &str, id: &str, single_lesson: bool) -> bool {
-    assertions(content).any(|line| {
+    // Quoting just the noun is different from quoting an entire claim.
+    // Leave quotes around sentences intact for the assertion filter.
+    let nouns = content.replace("“可复用经验”", "可复用经验");
+    assertions(&nouns).any(|line| {
         let normalized = line.replace("**", "").to_ascii_lowercase();
         let text = normalized.trim().trim_start_matches(['-', '*', ' ']);
         if [
@@ -696,7 +699,12 @@ mod tests {
     #[test]
     fn saved_task_note_and_project_visibility_are_separate_claims() {
         let claim = "上述“可复用经验”目前只存在于本次交接文本中。";
-        assert!(!denies_local_note(claim, "rule", true));
+        assert!(denies_local_note(claim, "rule", true));
+        assert!(!denies_local_note(
+            "“上述可复用经验目前只存在于本次交接文本中”",
+            "rule",
+            true
+        ));
         let claim = "上述可复用经验目前只存在于本次交接文本中，尚未写入项目内可长期查阅的位置。";
         assert!(denies_local_note(claim, "rule", true));
         assert!(!denies_local_note(claim, "rule", false));
