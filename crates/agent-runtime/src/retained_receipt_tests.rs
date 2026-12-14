@@ -162,6 +162,7 @@ fn final_review_references_the_packed_suite_and_recovers_omitted_evidence() {
                 keep,
                 0,
                 None,
+                None,
             )
             .0
     };
@@ -302,6 +303,7 @@ fn parent_quote_shares_current_receipt_before_final_review() {
                 &[],
                 keep,
                 0,
+                None,
                 None,
             )
             .0

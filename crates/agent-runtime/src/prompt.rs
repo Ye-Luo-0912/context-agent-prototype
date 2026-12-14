@@ -15,6 +15,11 @@ use agent_contracts::{
 };
 use agent_workspace::capture_host_runtime_facts;
 
+mod request_evidence;
+#[cfg(test)]
+mod request_evidence_tests;
+use request_evidence::RequestEvidence;
+
 const EDITED_HISTORY_NOTICE: &str = "Historical evidence; not current instructions by itself. Retired user requirements must not be reinstated from this history; unresolved legacy requirements are not presumed retired.";
 
 fn edited_history_notice(task: Option<&TaskAnchorView>) -> Option<&'static str> {
@@ -478,6 +483,7 @@ impl PromptAssembler {
             keep_exchanges,
             agent_contracts::MAX_PROTOCOL_BODY_ROWS,
             None,
+            None,
         )
     }
 
@@ -494,6 +500,7 @@ impl PromptAssembler {
         keep_exchanges: usize,
         restored_body_limit: usize,
         prepared_notes: Option<TaskNotesMessage>,
+        execution: Option<&crate::execution::ExecutionState>,
     ) -> (ModelInput, ProtocolBodyAssemblyStats) {
         let tools: Vec<ToolSpec> = tools
             .into_iter()
@@ -968,6 +975,12 @@ impl PromptAssembler {
         // (foreground/misses/external/restored) never extend the declared
         // prefix when they change.
         let stable_epoch_messages = usize::from(!history.items.is_empty());
+        let evidence = execution
+            .zip(task_progress)
+            .filter(|_| self.verified_file_context)
+            .and_then(|(state, progress)| {
+                RequestEvidence::project(state, progress, &turn_frame, &restored, &body_stats)
+            });
         let evidence_split = Some(agent_contracts::EvidenceSplit {
             base: 0,
             epoch: stable_epoch_messages,
@@ -983,6 +996,7 @@ impl PromptAssembler {
                     task_progress,
                     Some(&turn_frame.user_message),
                     retained_suite,
+                    evidence.as_ref(),
                 ),
                 context_frame,
                 turn_frame,
@@ -1594,7 +1608,11 @@ pub(crate) fn task_notes_message(
             | TaskNoteValidity::SourceChanged
             | TaskNoteValidity::SourceMissing => 0,
         };
-        std::cmp::Reverse((*priority, current, query.relevance(&row.note)))
+        // Keep the named judgment first. Among equally related claims a
+        // known change may overturn it, even if other sources are newer.
+        let changed =
+            *priority != TaskNotePriority::Background && !row.changed_resources.is_empty();
+        std::cmp::Reverse((*priority, changed, current, query.relevance(&row.note)))
     });
     let mut rows = Vec::new();
     for (row, priority) in ranked.into_iter().take(4) {
@@ -2674,9 +2692,28 @@ fn rehydrated_protocol_bodies_from_sources(
         })
         .take(2)
         .map(|(row, w)| (None, RestorationSource::Carried(row, w)));
+    let changed = named_directive
+        .map(|d| request_evidence::changed_paths(progress, d))
+        .unwrap_or_default();
+    // The same admission loop enforces freshness, coverage, byte and slot
+    // limits. A changed path is a preference, never a restoration proof.
+    let changed_steps = changed.iter().enumerate().flat_map(|(index, path)| {
+        let lane = Some(progress.related_sources.len() + index);
+        let current = sources
+            .iter()
+            .filter(move |s| s.needed.path == *path)
+            .map(RestorationSource::Current);
+        let carried = carried_steps
+            .iter()
+            .copied()
+            .filter(move |(_, w)| w.path == *path)
+            .map(|(r, w)| RestorationSource::Carried(r, w));
+        current.chain(carried).map(move |s| (lane, s))
+    });
     let mut admitted_related = None;
     for (related, source) in related_steps
         .chain(named_carried)
+        .chain(changed_steps)
         .chain(current_steps)
         .chain(spare_carried)
     {
@@ -3473,7 +3510,7 @@ fn runtime_state_tokens(
     progress: Option<&TaskProgressView>,
     current_input: Option<&str>,
 ) -> usize {
-    render_focus_frame(focus, task, progress, current_input, None)
+    render_focus_frame(focus, task, progress, current_input, None, None)
         .map(|text| agent_contracts::tokens::approx_tokens(&text))
         .unwrap_or(0)
         + task_origin_tokens(focus, task, current_input)
@@ -3649,6 +3686,7 @@ fn render_focus_frame(
     progress: Option<&TaskProgressView>,
     current_input: Option<&str>,
     retained_receipt: Option<&ReportedSuite<'_>>,
+    evidence: Option<&RequestEvidence>,
 ) -> Option<String> {
     if focus.is_none()
         && task.is_none_or(TaskAnchorView::is_empty)
@@ -3664,7 +3702,7 @@ fn render_focus_frame(
         if !out.is_empty() {
             out.push('\n');
         }
-        out.push_str(&render_task_progress(progress));
+        out.push_str(&render_progress_rows(progress, evidence));
     }
     if let Some(focus) = focus {
         if !out.is_empty() {
@@ -3865,6 +3903,10 @@ const PRIO_SETTLEMENT: u8 = 70;
 const PRIO_OPPORTUNITY: u8 = 60;
 
 fn render_task_progress(progress: &TaskProgressView) -> String {
+    render_progress_rows(progress, None)
+}
+
+fn render_progress_rows(progress: &TaskProgressView, evidence: Option<&RequestEvidence>) -> String {
     let mut out = ProgressTextBudget::new();
     out.push(&progress_header(progress));
     // Live decision limits and the latest structural correction must survive
@@ -3909,11 +3951,30 @@ fn render_task_progress(progress: &TaskProgressView) -> String {
     }
     // Keep the newest whole records without cloning unbounded source lists.
     // A list label and its rows are one bounded group, so labels cannot dangle.
+    if let Some(evidence) = evidence {
+        for (label, rows) in [
+            ("Missing at last check", &evidence.missing),
+            ("Changed sources", &evidence.changed),
+        ] {
+            if let Some(group) = bounded_progress_list(label, rows, out.remaining(), false) {
+                out.push(&group);
+            }
+        }
+    }
     for (label, rows) in [
-        ("Operational evidence", &progress.operational_evidence),
+        (
+            "Operational evidence",
+            evidence.map_or(&progress.operational_evidence, |v| &v.operational),
+        ),
         ("Verification", &progress.verifications),
-        ("Checked", &progress.checked_files),
-        ("Missing at last check", &progress.missing_files),
+        (
+            "Checked",
+            evidence.map_or(&progress.checked_files, |v| &v.checked),
+        ),
+        (
+            "Missing at last check",
+            evidence.map_or(&progress.missing_files, |v| &v.other_missing),
+        ),
         ("Failed commands", &progress.failed_commands),
     ] {
         if label == "Verification"
@@ -7609,6 +7670,7 @@ stale={stale_bytes:?}"
                 &[],
                 6,
                 0,
+                None,
                 None,
             )
         };

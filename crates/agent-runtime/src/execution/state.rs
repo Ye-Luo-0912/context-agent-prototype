@@ -2285,23 +2285,31 @@ impl ExecutionState {
     /// 类型化证据行，最新在前、有界。只含 key + 结果 + world 版本；
     /// Resource 有效性附带 path@digest 身份。无任何正文。投影前先按
     /// currentness 谓词过滤——过期证据不渲染。
-    fn evidence_rows(&self) -> Vec<String> {
+    pub(crate) fn current_evidence_rows(&self) -> impl Iterator<Item = &ExecutionEvidence> {
         self.evidence
             .iter()
             .filter(|row| self.evidence_is_current(row))
+    }
+
+    pub(crate) fn evidence_summary(row: &ExecutionEvidence) -> String {
+        match &row.validity {
+            EvidenceValidity::Resource { digest, .. } if !digest.is_empty() => {
+                format!(
+                    "{}@{}: {} @ world={}",
+                    row.key, digest, row.outcome, row.observed_world_revision
+                )
+            }
+            _ => format!(
+                "{}: {} @ world={}",
+                row.key, row.outcome, row.observed_world_revision
+            ),
+        }
+    }
+
+    fn evidence_rows(&self) -> Vec<String> {
+        self.current_evidence_rows()
             .take(6)
-            .map(|row| match &row.validity {
-                EvidenceValidity::Resource { digest, .. } if !digest.is_empty() => {
-                    format!(
-                        "{}@{}: {} @ world={}",
-                        row.key, digest, row.outcome, row.observed_world_revision
-                    )
-                }
-                _ => format!(
-                    "{}: {} @ world={}",
-                    row.key, row.outcome, row.observed_world_revision
-                ),
-            })
+            .map(Self::evidence_summary)
             .collect()
     }
 

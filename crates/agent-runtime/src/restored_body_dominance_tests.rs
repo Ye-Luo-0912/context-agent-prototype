@@ -154,6 +154,7 @@ fn wider_final_read_set_keeps_exact_windows_and_reports_compacted_read_revisits(
             1,
             limit,
             None,
+            None,
         )
     };
     let (input, stats) = assemble(&progress, agent_contracts::MAX_VISIBLE_BODY_WINDOWS);

@@ -174,6 +174,7 @@ fn a_retained_earlier_claim_keeps_its_identity_when_its_source_status_cannot_fit
         4,
         0,
         Some(packet),
+        None,
     );
     let refs = stats.projected_note_revisions;
     assert_eq!(refs.len(), 1);

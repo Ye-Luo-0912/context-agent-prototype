@@ -3861,6 +3861,7 @@ impl RuntimeActor {
             retained_turn_exchanges,
             restored_body_limit,
             prepared_notes,
+            self.state.turn.as_ref().map(|turn| &turn.execution),
         );
         if !include_read_feedback {
             stats.omit_read_feedback(&mut input);
