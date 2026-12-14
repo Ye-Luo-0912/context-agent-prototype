@@ -207,10 +207,42 @@ fn claims_preserved_pair(content: &str, include_joint: bool) -> bool {
         .min();
         let joint = include_joint
             .then(|| {
-                ["都保留着", "均保留了原件", "both preserved"]
+                [
+                    "都保留着",
+                    "均保留了原件",
+                    "both preserved",
+                    "均留存",
+                    "均已留存",
+                    "都已留存",
+                ]
+                .iter()
+                .filter_map(|s| {
+                    let clause = &text[start..];
+                    let offset = clause.find(s)?;
+                    // A record about the drafts is not a copy of them.
+                    let subject = &clause[..offset];
+                    let tail = clause[offset + s.len()..].trim_start();
+                    if [
+                        "理由",
+                        "记录",
+                        "说明",
+                        "摘要",
+                        "路径",
+                        "文件名",
+                        "差异",
+                        "并非",
+                    ]
                     .iter()
-                    .filter_map(|s| text[start..].find(s))
-                    .min()
+                    .any(|part| subject.contains(part))
+                        || (s.ends_with("留存")
+                            && !tail.is_empty()
+                            && !tail.starts_with(['，', ',', '。', '.', '！', '!', '；', ';']))
+                    {
+                        return None;
+                    }
+                    Some(offset)
+                })
+                .min()
             })
             .flatten();
         let Some(end) = preservation.or(joint) else {
@@ -446,16 +478,24 @@ impl RuntimeActor {
         &self,
         content: &str,
     ) -> Option<String> {
-        let turn = self.receipt_turn()?;
-        let prior = &turn.evidence_review.original_outputs;
+        let receipt_turn = self.receipt_turn();
         // Text formatted like a tool invocation is not a dispatched call.
         // Never parse it into a ToolCall, enqueue it, or replay its effects.
-        if !turn.turn_frame.user_message.contains("DSML")
+        if (self.services.decision_checks || receipt_turn.is_some())
             && content.trim_start().starts_with("<｜DSML｜ calls>")
             && content.contains("<｜DSML｜ invoke ")
+            && !self
+                .state
+                .turn
+                .as_ref()?
+                .turn_frame
+                .user_message
+                .contains("DSML")
         {
             return Some("The reply contains only an unexecuted tool request. No action was taken from that text.".into());
         }
+        let turn = receipt_turn?;
+        let prior = &turn.evidence_review.original_outputs;
         let pair = prior.len() == 2
             && prior
                 .keys()
@@ -525,6 +565,18 @@ mod tests {
         ));
         assert!(claims_preserved_pair("两份原稿都保留着。", true));
         assert!(!claims_preserved_pair("两份原稿都保留着。", false));
+        let joint = "早班两份草稿（desk.md 与 dispatch.md 原稿）均留存，供晚班核对。";
+        assert!(claims_preserved_pair(joint, true));
+        assert!(!claims_preserved_pair(joint, false));
+        for claim in [
+            "两份草稿的修改理由均留存。",
+            "两份草稿均留存了修改记录。",
+            "两份草稿并非均已留存。",
+            "请确认两份草稿均留存。",
+            "两份原稿的文件名都已留存。",
+        ] {
+            assert!(!claims_preserved_pair(claim, true), "{claim}");
+        }
         for claim in [
             "两份草稿没有原样留存",
             "如果两份草稿原样保留",
