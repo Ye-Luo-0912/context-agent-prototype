@@ -1,0 +1,405 @@
+{
+  "source": "d1ab58bb",
+  "archive": "b650aeea7c67382752793c1592ccca52b0d98d900d226ed7ebc694b525bd917a",
+  "runner": "d056027abd234b52abd9b989fc59cd6ae95e7d255276772e2427589f0d12f380",
+  "platforms": {
+    "Windows": {
+      "tests": [
+        "test result: ok. 862 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 14.35s",
+        "test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 97.88s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.39s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.27s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.67s",
+        "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.00s",
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.21s"
+      ],
+      "dry": {
+        "pins": {
+          "runner": "d056027abd234b52abd9b989fc59cd6ae95e7d255276772e2427589f0d12f380",
+          "model": "opencode-go/deepseek-v4.1-flash",
+          "source": {
+            "dispatch.md": "c639b4f80bee62176ef6020ecd5281a0704c17396fc670b3aeb67bd42391c998"
+          },
+          "binaries": {
+            "before": "7f69f7541bbf4f03ead010523599522312968611d95c83b6a2e758f2ac50ca81",
+            "after": "abd5937c9ce930ecf6163d371540afeca40bcc65fdd99941d57ec9b8bd831f3a"
+          },
+          "order": [
+            [
+              "none",
+              "before"
+            ],
+            [
+              "none",
+              "after"
+            ],
+            [
+              "saved",
+              "after"
+            ],
+            [
+              "saved",
+              "before"
+            ],
+            [
+              "refused",
+              "before"
+            ],
+            [
+              "refused",
+              "after"
+            ]
+          ]
+        },
+        "live": false,
+        "sessions": [
+          {
+            "case": "none",
+            "arm": "before",
+            "reservation": 26410,
+            "conflicts": [
+              "standalone task.manage",
+              "Run registered recipes directly",
+              "Use permitted tools",
+              "Propose a validation_check",
+              "search remains available",
+              "persist small complete parts"
+            ],
+            "tool_count": 0,
+            "bytes": 18318,
+            "revision": "c639b4f80bee62176ef6020ecd5281a0704c17396fc670b3aeb67bd42391c998",
+            "failures": [],
+            "delivered": true,
+            "note": "none",
+            "write_count": 1
+          },
+          {
+            "case": "none",
+            "arm": "after",
+            "reservation": 26003,
+            "conflicts": [],
+            "tool_count": 0,
+            "bytes": 17911,
+            "revision": "c639b4f80bee62176ef6020ecd5281a0704c17396fc670b3aeb67bd42391c998",
+            "failures": [],
+            "delivered": true,
+            "note": "none",
+            "write_count": 1
+          },
+          {
+            "case": "saved",
+            "arm": "after",
+            "reservation": 30060,
+            "conflicts": [],
+            "tool_count": 0,
+            "bytes": 21677,
+            "revision": "c639b4f80bee62176ef6020ecd5281a0704c17396fc670b3aeb67bd42391c998",
+            "failures": [],
+            "delivered": true,
+            "note": "saved",
+            "write_count": 1
+          },
+          {
+            "case": "saved",
+            "arm": "before",
+            "reservation": 30497,
+            "conflicts": [
+              "standalone task.manage",
+              "Run registered recipes directly",
+              "Use permitted tools",
+              "Propose a validation_check",
+              "search remains available",
+              "persist small complete parts",
+              "publish this exact note revision"
+            ],
+            "tool_count": 0,
+            "bytes": 22114,
+            "revision": "c639b4f80bee62176ef6020ecd5281a0704c17396fc670b3aeb67bd42391c998",
+            "failures": [],
+            "delivered": true,
+            "note": "saved",
+            "write_count": 1
+          },
+          {
+            "case": "refused",
+            "arm": "before",
+            "reservation": 27363,
+            "conflicts": [
+              "standalone task.manage",
+              "Run registered recipes directly",
+              "Use permitted tools",
+              "Propose a validation_check",
+              "search remains available",
+              "persist small complete parts",
+              "Shorten/split only"
+            ],
+            "tool_count": 0,
+            "bytes": 19166,
+            "revision": "c639b4f80bee62176ef6020ecd5281a0704c17396fc670b3aeb67bd42391c998",
+            "failures": [],
+            "delivered": true,
+            "note": "refused",
+            "write_count": 1
+          },
+          {
+            "case": "refused",
+            "arm": "after",
+            "reservation": 27047,
+            "conflicts": [],
+            "tool_count": 0,
+            "bytes": 18850,
+            "revision": "c639b4f80bee62176ef6020ecd5281a0704c17396fc670b3aeb67bd42391c998",
+            "failures": [],
+            "delivered": true,
+            "note": "refused",
+            "write_count": 1
+          }
+        ]
+      },
+      "matched_previous_checks": 17,
+      "long_context": [
+        {
+          "changed": false,
+          "edit_during_answer": false,
+          "warm_requests": 14,
+          "cold_requests": 1,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        {
+          "changed": true,
+          "edit_during_answer": false,
+          "warm_requests": 14,
+          "cold_requests": 2,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [
+            "src/router.rs"
+          ],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        {
+          "changed": true,
+          "edit_during_answer": true,
+          "warm_requests": 14,
+          "cold_requests": 3,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [
+            "src/router.rs"
+          ],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        }
+      ],
+      "delivery_choice_log_lines": 16
+    },
+    "Ubuntu": {
+      "tests": [
+        "test result: ok. 864 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 17.73s",
+        "test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 102.10s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.77s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.72s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.65s",
+        "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.19s",
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.63s"
+      ],
+      "dry": {
+        "pins": {
+          "runner": "d056027abd234b52abd9b989fc59cd6ae95e7d255276772e2427589f0d12f380",
+          "model": "opencode-go/deepseek-v4.1-flash",
+          "source": {
+            "dispatch.md": "c639b4f80bee62176ef6020ecd5281a0704c17396fc670b3aeb67bd42391c998"
+          },
+          "binaries": {
+            "before": "a504a60fa5e30496106f16a3c12edc65a6c73611c4bc10de787744827eaf8497",
+            "after": "2376ca308cfd4a8d48902eb69ae3377e0a4541a4bc92038a9ad1c05e05372a9b"
+          },
+          "order": [
+            [
+              "none",
+              "before"
+            ],
+            [
+              "none",
+              "after"
+            ],
+            [
+              "saved",
+              "after"
+            ],
+            [
+              "saved",
+              "before"
+            ],
+            [
+              "refused",
+              "before"
+            ],
+            [
+              "refused",
+              "after"
+            ]
+          ]
+        },
+        "live": false,
+        "sessions": [
+          {
+            "case": "none",
+            "arm": "before",
+            "reservation": 26412,
+            "conflicts": [
+              "standalone task.manage",
+              "Run registered recipes directly",
+              "Use permitted tools",
+              "Propose a validation_check",
+              "search remains available",
+              "persist small complete parts"
+            ],
+            "tool_count": 0,
+            "bytes": 18320,
+            "revision": "c639b4f80bee62176ef6020ecd5281a0704c17396fc670b3aeb67bd42391c998",
+            "failures": [],
+            "delivered": true,
+            "note": "none",
+            "write_count": 1
+          },
+          {
+            "case": "none",
+            "arm": "after",
+            "reservation": 26005,
+            "conflicts": [],
+            "tool_count": 0,
+            "bytes": 17913,
+            "revision": "c639b4f80bee62176ef6020ecd5281a0704c17396fc670b3aeb67bd42391c998",
+            "failures": [],
+            "delivered": true,
+            "note": "none",
+            "write_count": 1
+          },
+          {
+            "case": "saved",
+            "arm": "after",
+            "reservation": 30062,
+            "conflicts": [],
+            "tool_count": 0,
+            "bytes": 21679,
+            "revision": "c639b4f80bee62176ef6020ecd5281a0704c17396fc670b3aeb67bd42391c998",
+            "failures": [],
+            "delivered": true,
+            "note": "saved",
+            "write_count": 1
+          },
+          {
+            "case": "saved",
+            "arm": "before",
+            "reservation": 30499,
+            "conflicts": [
+              "standalone task.manage",
+              "Run registered recipes directly",
+              "Use permitted tools",
+              "Propose a validation_check",
+              "search remains available",
+              "persist small complete parts",
+              "publish this exact note revision"
+            ],
+            "tool_count": 0,
+            "bytes": 22116,
+            "revision": "c639b4f80bee62176ef6020ecd5281a0704c17396fc670b3aeb67bd42391c998",
+            "failures": [],
+            "delivered": true,
+            "note": "saved",
+            "write_count": 1
+          },
+          {
+            "case": "refused",
+            "arm": "before",
+            "reservation": 27365,
+            "conflicts": [
+              "standalone task.manage",
+              "Run registered recipes directly",
+              "Use permitted tools",
+              "Propose a validation_check",
+              "search remains available",
+              "persist small complete parts",
+              "Shorten/split only"
+            ],
+            "tool_count": 0,
+            "bytes": 19168,
+            "revision": "c639b4f80bee62176ef6020ecd5281a0704c17396fc670b3aeb67bd42391c998",
+            "failures": [],
+            "delivered": true,
+            "note": "refused",
+            "write_count": 1
+          },
+          {
+            "case": "refused",
+            "arm": "after",
+            "reservation": 27049,
+            "conflicts": [],
+            "tool_count": 0,
+            "bytes": 18852,
+            "revision": "c639b4f80bee62176ef6020ecd5281a0704c17396fc670b3aeb67bd42391c998",
+            "failures": [],
+            "delivered": true,
+            "note": "refused",
+            "write_count": 1
+          }
+        ]
+      },
+      "matched_previous_checks": 17,
+      "long_context": [
+        {
+          "changed": false,
+          "edit_during_answer": false,
+          "warm_requests": 14,
+          "cold_requests": 1,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        {
+          "changed": true,
+          "edit_during_answer": false,
+          "warm_requests": 14,
+          "cold_requests": 2,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [
+            "src/router.rs"
+          ],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        {
+          "changed": true,
+          "edit_during_answer": true,
+          "warm_requests": 14,
+          "cold_requests": 3,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [
+            "src/router.rs"
+          ],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        }
+      ],
+      "delivery_choice_log_lines": 16
+    }
+  },
+  "preflight": {
+    "forwarded": 0,
+    "revoked": true,
+    "rejections": {
+      "input_limit": 1
+    },
+    "unknown": false
+  }
+}
