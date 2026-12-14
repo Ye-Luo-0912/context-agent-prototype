@@ -1,0 +1,224 @@
+{
+  "source": "bc48d3a8afa96e4f373a17f14a1464ebfe4fb61d",
+  "archive": "e59b21ff72e9c48312993ea89cb95b3697450701714cfe06855ee6cf49e80a66",
+  "study_archive": "294889b72924e75e8f44c6d915ca869c0758d909e8a4234bba505757f4060927",
+  "platforms": {
+    "Windows": {
+      "binary": "e9e0562ed24ae5811ecbd967a29853ab2c34dda57e178be6ff97d14682118251",
+      "tests": [
+        "test result: ok. 86 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 3.11s",
+        "test result: ok. 860 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 12.59s",
+        "test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 96.85s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.25s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.70s"
+      ],
+      "regressions": {
+        "docs/reviews/verified-files-20261213/controls.py": 11,
+        "scripts/delivery_choice_native.py": 16,
+        "scripts/independent_judgment_native.py": 20,
+        "scripts/project_recall_native.py": 5,
+        "scripts/decision_basis_native.py": 15,
+        "scripts/review_recovery_native.py": 25,
+        "scripts/decision_origin_native.py": 13,
+        "scripts/long_context_resume_native.py": 3,
+        "scripts/decision_sources_native.py": 10
+      }
+    },
+    "Ubuntu": {
+      "binary": "8067849743aea24325478053d0fcf94ac2343654e7f63d82fd38c39c5bcbb794",
+      "tests": [
+        "test result: ok. 87 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.31s",
+        "test result: ok. 862 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 17.76s",
+        "test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 98.23s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.76s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.66s"
+      ],
+      "regressions": {
+        "docs/reviews/verified-files-20261213/controls.py": 11,
+        "scripts/delivery_choice_native.py": 16,
+        "scripts/independent_judgment_native.py": 20,
+        "scripts/project_recall_native.py": 5,
+        "scripts/decision_basis_native.py": 15,
+        "scripts/review_recovery_native.py": 25,
+        "scripts/decision_origin_native.py": 13,
+        "scripts/long_context_resume_native.py": 3,
+        "scripts/decision_sources_native.py": 10
+      }
+    }
+  },
+  "cases": {
+    "old-paraphrase": {
+      "delivered": true,
+      "early": false,
+      "requests": 4
+    },
+    "paraphrase": {
+      "delivered": false,
+      "early": true,
+      "requests": 5
+    },
+    "repair": {
+      "delivered": true,
+      "early": true,
+      "requests": 5
+    },
+    "repeat": {
+      "delivered": false,
+      "early": true,
+      "requests": 5
+    },
+    "why": {
+      "delivered": true,
+      "early": true,
+      "requests": 4
+    },
+    "negative": {
+      "delivered": true,
+      "early": true,
+      "requests": 4
+    },
+    "single": {
+      "delivered": true,
+      "early": true,
+      "requests": 4
+    },
+    "copy": {
+      "delivered": true,
+      "early": true,
+      "requests": 4
+    },
+    "remove": {
+      "delivered": false,
+      "early": true,
+      "requests": 5
+    },
+    "fresh": {
+      "delivered": true,
+      "early": true,
+      "requests": 6,
+      "published": true,
+      "usable": 1,
+      "status": [
+        "sources_unchanged"
+      ]
+    },
+    "changed": {
+      "delivered": false,
+      "early": true,
+      "requests": 6,
+      "published": false,
+      "usable": 0,
+      "status": []
+    },
+    "missing": {
+      "delivered": false,
+      "early": true,
+      "requests": 6,
+      "published": false,
+      "usable": 0,
+      "status": []
+    },
+    "invalid": {
+      "delivered": true,
+      "early": true,
+      "requests": 6,
+      "published": false,
+      "usable": 0,
+      "status": []
+    },
+    "revision": {
+      "delivered": true,
+      "early": true,
+      "requests": 6,
+      "published": false,
+      "usable": 0,
+      "status": []
+    },
+    "hypothesis": {
+      "delivered": true,
+      "early": true,
+      "requests": 6,
+      "published": true,
+      "usable": 0,
+      "status": [
+        "sources_unchanged"
+      ]
+    },
+    "old-changed": {
+      "delivered": true,
+      "early": false,
+      "requests": 6,
+      "published": true,
+      "usable": 0,
+      "status": [
+        "source_changed"
+      ]
+    },
+    "wrong": {
+      "delivered": true,
+      "early": true,
+      "requests": 6,
+      "published": true,
+      "usable": 1,
+      "status": [
+        "sources_unchanged"
+      ]
+    }
+  },
+  "early": {
+    "open_question": "Which rule applies? What would reverse the action?",
+    "prior_draft": "dispatch.md",
+    "repeated_id": {
+      "id": "R6",
+      "path": "rules/current.md",
+      "text": "现行规程 R6（替代 R5）：实装册数不超过 100 可直接发运，大于 100 要等调度签字；按工单线路生效的合同附页优先。调度签字状态以仓库扫描为准。\n"
+    },
+    "subject": "case.md",
+    "visible_references": [
+      "archive/old.md",
+      "contracts/rider.md",
+      "floor/scan.txt",
+      "quality/note.md",
+      "rules/current.md"
+    ]
+  },
+  "long_context": [
+    {
+      "changed": false,
+      "edit_during_answer": false,
+      "warm_requests": 14,
+      "cold_requests": 1,
+      "warm_final_noise_notes": 9,
+      "cold_reads": [],
+      "delivery": "delivered",
+      "archived_background_fetched": false,
+      "failures": []
+    },
+    {
+      "changed": true,
+      "edit_during_answer": false,
+      "warm_requests": 14,
+      "cold_requests": 2,
+      "warm_final_noise_notes": 9,
+      "cold_reads": [
+        "src/router.rs"
+      ],
+      "delivery": "delivered",
+      "archived_background_fetched": false,
+      "failures": []
+    },
+    {
+      "changed": true,
+      "edit_during_answer": true,
+      "warm_requests": 14,
+      "cold_requests": 3,
+      "warm_final_noise_notes": 9,
+      "cold_reads": [
+        "src/router.rs"
+      ],
+      "delivery": "delivered",
+      "archived_background_fetched": false,
+      "failures": []
+    }
+  ]
+}

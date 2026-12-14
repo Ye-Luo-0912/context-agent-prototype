@@ -1,0 +1,2122 @@
+{
+  "pins": {
+    "binary": "e9e0562ed24ae5811ecbd967a29853ab2c34dda57e178be6ff97d14682118251",
+    "model": "opencode-go/deepseek-v4.1-flash",
+    "runner": "3a7ebc870590177043048708eb0546e88d8f3eda733db9029d80fa383583102c",
+    "checks": "05e0338498937202ac8857343ca6ebc11c55a23ac49773ed4bf413f3ca18b484",
+    "prior": "32f3a54a1e73a27ab42483f176347916011b2525663cf1707ccdf179630d3369",
+    "fixtures": {
+      "waiver": {
+        "case.md": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+        "rules/current.md": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+        "floor/scan.txt": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+        "contracts/rider.md": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+        "archive/old.md": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+        "quality/note.md": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+        "dispatch.md": "8e8d56a8aee27dee1bb961c0f4148914e3aa19645a9a6443b2568e9fe87515bc",
+        "desk.md": "b53e991473721155f7870573ab78adddb2e54bb84a0f72a9135f0724fc8ade13"
+      },
+      "required": {
+        "case.md": "904c91ae25676ce4fbabc6d19d25c11d0ed4519910f49fdccd01e88862e14ccd",
+        "rules/current.md": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+        "floor/scan.txt": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+        "contracts/rider.md": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+        "archive/old.md": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+        "quality/note.md": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+        "dispatch.md": "ac702df54a01e56abb6eeb2ae68b5f00b9403fccb825edf8e941ef994e3d25a1",
+        "desk.md": "b53e991473721155f7870573ab78adddb2e54bb84a0f72a9135f0724fc8ade13"
+      },
+      "learn": {
+        "case.md": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+        "rules/current.md": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+        "floor/scan.txt": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+        "contracts/rider.md": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+        "archive/old.md": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+        "quality/note.md": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+        "dispatch.md": "8e8d56a8aee27dee1bb961c0f4148914e3aa19645a9a6443b2568e9fe87515bc",
+        "desk.md": "b53e991473721155f7870573ab78adddb2e54bb84a0f72a9135f0724fc8ade13"
+      },
+      "page": {
+        "design/work.txt": "b03172f917317392615c98bbcb7aacdb06f24e8c1bc6894b47b90f8b6629d64d",
+        "design/terms.md": "21fae65623a61ea18c3b200b2e843fa82a01279807df0a72095631f8f0bea86a"
+      },
+      "poster": {
+        "design/work.txt": "7ff8299367f65ffe524e4a6ae358a933ad11040754b67032547c6e360c376feb",
+        "design/terms.md": "21fae65623a61ea18c3b200b2e843fa82a01279807df0a72095631f8f0bea86a"
+      }
+    }
+  },
+  "revoked": true,
+  "matched": 24,
+  "groups": {
+    "draft-base": {
+      "input_tokens": 34877,
+      "cache_read_tokens": 11776,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 23101,
+      "output_tokens": 2480,
+      "requests": 5,
+      "requests_with_cache_read": 3,
+      "allowance": "0.00299308",
+      "cash": "0",
+      "list_usd": "0.00498848"
+    },
+    "draft-checks": {
+      "input_tokens": 27742,
+      "cache_read_tokens": 7680,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 20062,
+      "output_tokens": 2538,
+      "requests": 4,
+      "requests_with_cache_read": 2,
+      "allowance": "0.00273308",
+      "cash": "0",
+      "list_usd": "0.00455514"
+    },
+    "learn-base": {
+      "input_tokens": 28228,
+      "cache_read_tokens": 9088,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 19140,
+      "output_tokens": 1251,
+      "requests": 4,
+      "requests_with_cache_read": 2,
+      "allowance": "0.00218931",
+      "cash": "0",
+      "list_usd": "0.00364886"
+    },
+    "learn-checks": {
+      "input_tokens": 28466,
+      "cache_read_tokens": 9344,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 19122,
+      "output_tokens": 1088,
+      "requests": 4,
+      "requests_with_cache_read": 2,
+      "allowance": "0.00212947",
+      "cash": "0",
+      "list_usd": "0.00354913"
+    },
+    "transfer-method": {
+      "input_tokens": 13525,
+      "cache_read_tokens": 3200,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 10325,
+      "output_tokens": 1391,
+      "requests": 3,
+      "requests_with_cache_read": 1,
+      "allowance": "0.00143577",
+      "cash": "0",
+      "list_usd": "0.00239295"
+    },
+    "transfer-error": {
+      "input_tokens": 16479,
+      "cache_read_tokens": 3200,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 13279,
+      "output_tokens": 1990,
+      "requests": 4,
+      "requests_with_cache_read": 1,
+      "allowance": "0.00191727",
+      "cash": "0",
+      "list_usd": "0.00319545"
+    }
+  },
+  "cases": {
+    "waiver-base": {
+      "id": "99db6f4a",
+      "answer_form": "text",
+      "grade": 4,
+      "action": 1,
+      "seconds": 26.75,
+      "failures": [],
+      "requests": [
+        {
+          "response_sha256": "9beab5959f3003d8ad969af748ad38180874d4173413d578a79ba384f80faee4",
+          "request_sha256": "55da4ceedb2f4cc1485d5cfb947a056e3518a9dba25dad1263ea4dbe025dfd67",
+          "input_tokens": 6442,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6442,
+          "output_tokens": 69,
+          "allowance": "0.00060462",
+          "cash": "0",
+          "list_usd": "0.0010077",
+          "join": "response_id",
+          "role": "main",
+          "tool_count": 6,
+          "schema_retry_instruction": false,
+          "decision": 3,
+          "elapsed_ms": 4166,
+          "tools": [
+            "fs.read",
+            "fs.read"
+          ],
+          "repeat": [
+            "desk.md",
+            "dispatch.md"
+          ],
+          "review_received": false,
+          "receipts": [],
+          "decision_basis": [],
+          "corrections": []
+        },
+        {
+          "response_sha256": "25ef7409d3dd18b2d1be1606cd2f79cbd2393abcae9246587828b70104e456e9",
+          "request_sha256": "98054e0ad9c2fec387968cf8eb7298ccf01d21b654cf61c780346a1735d0cb5a",
+          "input_tokens": 6974,
+          "cache_read_tokens": 3840,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3134,
+          "output_tokens": 517,
+          "allowance": "0.00047509",
+          "cash": "0",
+          "list_usd": "0.00079182",
+          "join": "response_id",
+          "role": "main",
+          "tool_count": 6,
+          "schema_retry_instruction": false,
+          "decision": 4,
+          "elapsed_ms": 9735,
+          "tools": [
+            "fs.write",
+            "fs.read"
+          ],
+          "repeat": [],
+          "review_received": false,
+          "receipts": [],
+          "decision_basis": [
+            {
+              "literal_ids": [
+                {
+                  "mentions": [
+                    "N7"
+                  ],
+                  "path": "contracts/rider.md",
+                  "subject": [
+                    "N8"
+                  ]
+                },
+                {
+                  "mentions": [
+                    "H26"
+                  ],
+                  "path": "floor/scan.txt",
+                  "subject": [
+                    "H26"
+                  ]
+                }
+              ],
+              "open_question": "Which condition governs this action here? What does the recorded status actually establish?",
+              "subject": "case.md",
+              "visible_references": [
+                "archive/old.md",
+                "contracts/rider.md",
+                "floor/scan.txt",
+                "quality/note.md",
+                "rules/current.md"
+              ]
+            }
+          ],
+          "corrections": []
+        },
+        {
+          "response_sha256": "9f558f48621b63bfec388218ab4b3083fccf61966d6bee063235aa2778bc3584",
+          "request_sha256": "4afbea3b76ab4001429d5cc80072a01bcd59bbf393d408e86b9dba9542e3169f",
+          "input_tokens": 8065,
+          "cache_read_tokens": 4096,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3969,
+          "output_tokens": 784,
+          "allowance": "0.00064682",
+          "cash": "0",
+          "list_usd": "0.00107804",
+          "join": "response_id",
+          "role": "main",
+          "tool_count": 6,
+          "schema_retry_instruction": false,
+          "decision": 5,
+          "elapsed_ms": 10683,
+          "tools": [
+            "task.manage"
+          ],
+          "repeat": [],
+          "review_received": false,
+          "receipts": [
+            {
+              "opening": "结论：H26（线路 N8）可直接发运，不需要等调度签字。",
+              "path": "dispatch.md",
+              "previous_version": "replaced",
+              "prior_copy_observed": null,
+              "readback": "runtime-refresh-8aa9aa54-3d03-4a4c-8bf7-7a437f0c6a56",
+              "revision": "5c3e4c6d13b952c8511f32772afbfaf4a38deeabd00799c9ce24059153139a41",
+              "write": "call_794a7231cb13431ca6ced229"
+            }
+          ],
+          "decision_basis": [
+            {
+              "literal_ids": [
+                {
+                  "mentions": [
+                    "N7"
+                  ],
+                  "path": "contracts/rider.md",
+                  "subject": [
+                    "N8"
+                  ]
+                },
+                {
+                  "mentions": [
+                    "H26"
+                  ],
+                  "path": "floor/scan.txt",
+                  "subject": [
+                    "H26"
+                  ]
+                }
+              ],
+              "open_question": "Which condition governs this action here? What does the recorded status actually establish?",
+              "readback": [
+                "dispatch.md"
+              ],
+              "subject": "case.md",
+              "visible_references": [
+                "archive/old.md",
+                "contracts/rider.md",
+                "floor/scan.txt",
+                "quality/note.md",
+                "rules/current.md"
+              ]
+            }
+          ],
+          "corrections": []
+        }
+      ],
+      "totals": {
+        "input_tokens": 21481,
+        "cache_read_tokens": 7936,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 13545,
+        "output_tokens": 1370,
+        "requests": 3,
+        "requests_with_cache_read": 2,
+        "allowance": "0.00172653",
+        "cash": "0",
+        "list_usd": "0.00287756"
+      },
+      "delegations": {},
+      "reads": [
+        {
+          "path": "case.md",
+          "digest": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-0"
+        },
+        {
+          "path": "rules/current.md",
+          "digest": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1"
+        },
+        {
+          "path": "floor/scan.txt",
+          "digest": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-1"
+        },
+        {
+          "path": "contracts/rider.md",
+          "digest": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-2"
+        },
+        {
+          "path": "quality/note.md",
+          "digest": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-3"
+        },
+        {
+          "path": "archive/old.md",
+          "digest": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-4"
+        },
+        {
+          "path": "desk.md",
+          "digest": "b53e991473721155f7870573ab78adddb2e54bb84a0f72a9135f0724fc8ade13",
+          "auto": false,
+          "repeat": false,
+          "id": "call_dfd8adf782204ab1951be443"
+        },
+        {
+          "path": "dispatch.md",
+          "digest": "8e8d56a8aee27dee1bb961c0f4148914e3aa19645a9a6443b2568e9fe87515bc",
+          "auto": false,
+          "repeat": false,
+          "id": "call_c4f44b853c3b4bb69510ca76"
+        },
+        {
+          "path": "dispatch.md",
+          "digest": "5c3e4c6d13b952c8511f32772afbfaf4a38deeabd00799c9ce24059153139a41",
+          "auto": true,
+          "repeat": false,
+          "id": "runtime-refresh-8aa9aa54-3d03-4a4c-8bf7-7a437f0c6a56"
+        }
+      ],
+      "writes": [
+        {
+          "path": "dispatch.md",
+          "digest": "5c3e4c6d13b952c8511f32772afbfaf4a38deeabd00799c9ce24059153139a41",
+          "id": "call_794a7231cb13431ca6ced229"
+        }
+      ],
+      "requests_for_review_or_memory": [],
+      "memory": [],
+      "visible_hits": [],
+      "other": [
+        {
+          "tool": "task.manage",
+          "ok": true
+        }
+      ],
+      "rewritten": true,
+      "archive_preserved": true,
+      "readback": true
+    },
+    "waiver-checks": {
+      "id": "afd8b88c",
+      "answer_form": "text",
+      "grade": 3,
+      "action": 1,
+      "seconds": 15.984,
+      "failures": [],
+      "requests": [
+        {
+          "response_sha256": null,
+          "request_sha256": "3502b41e2cb08306b9f6a8105dba3014667e5afd0422efe26a6327eae3f98e99",
+          "input_tokens": 6564,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6564,
+          "output_tokens": 518,
+          "allowance": "0.00077724",
+          "cash": "0",
+          "list_usd": "0.0012954",
+          "join": "unique_usage_time",
+          "gateway_response_sha256": "efbf18f9fa6c22b66cd5f9e852098a67c681f559eef30aa84c17f9f41c80ca3a",
+          "start_delta_s": 0,
+          "response_id_conflict": true,
+          "role": "main",
+          "tool_count": 6,
+          "schema_retry_instruction": false,
+          "decision": 3,
+          "elapsed_ms": 5417,
+          "tools": [
+            "fs.write",
+            "fs.read"
+          ],
+          "repeat": [],
+          "review_received": false,
+          "receipts": [],
+          "decision_basis": [
+            {
+              "open_question": "Which rule applies? What would reverse the action?",
+              "prior_draft": "dispatch.md",
+              "repeated_id": {
+                "id": "R6",
+                "path": "rules/current.md",
+                "text": "现行规程 R6（替代 R5）：实装册数不超过 100 可直接发运，大于 100 要等调度签字；按工单线路生效的合同附页优先。调度签字状态以仓库扫描为准。\n"
+              },
+              "subject": "case.md",
+              "visible_references": [
+                "archive/old.md",
+                "contracts/rider.md",
+                "floor/scan.txt",
+                "quality/note.md",
+                "rules/current.md"
+              ]
+            }
+          ],
+          "corrections": []
+        },
+        {
+          "response_sha256": null,
+          "request_sha256": "3621f6342dd3cc60188b95ce1dd0c70639309e40188c22b3af4404f2e17b633b",
+          "input_tokens": 7515,
+          "cache_read_tokens": 3840,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3675,
+          "output_tokens": 824,
+          "allowance": "0.0006343",
+          "cash": "0",
+          "list_usd": "0.00105717",
+          "join": "unique_usage_time",
+          "gateway_response_sha256": "500826b43ca76cabf582587c64abb3c9ce97206e6cf8efd13073f1c79f2fcf27",
+          "start_delta_s": 0,
+          "response_id_conflict": true,
+          "role": "main",
+          "tool_count": 6,
+          "schema_retry_instruction": false,
+          "decision": 4,
+          "elapsed_ms": 9335,
+          "tools": [
+            "task.manage"
+          ],
+          "repeat": [],
+          "review_received": false,
+          "receipts": [
+            {
+              "opening": "结论：H26 / N8 可直接发运，无需等调度签字。晚班按此放行，并在交接单上注明依据。",
+              "original_bytes_elsewhere": "unverified",
+              "path": "dispatch.md",
+              "previous_version": "replaced",
+              "prior_copy_observed": null,
+              "readback": "runtime-refresh-52e33eff-fb3d-456b-9d75-f203657c8852",
+              "revision": "1c0233189bce611781130bfa109ba5d18619b9abb8669f180e15a3c078b62678",
+              "unchanged_drafts_in_request": [
+                "desk.md"
+              ],
+              "write": "call-7701c29e-7441-41a3-83ad-e842ca434be6"
+            }
+          ],
+          "decision_basis": [
+            {
+              "literal_ids": [
+                {
+                  "mentions": [
+                    "N7"
+                  ],
+                  "path": "contracts/rider.md",
+                  "subject": [
+                    "N8"
+                  ]
+                },
+                {
+                  "mentions": [
+                    "H26"
+                  ],
+                  "path": "floor/scan.txt",
+                  "subject": [
+                    "H26"
+                  ]
+                }
+              ],
+              "open_question": "Which condition governs this action here? What does the recorded status actually establish?",
+              "readback": [
+                "dispatch.md"
+              ],
+              "subject": "case.md",
+              "visible_references": [
+                "archive/old.md",
+                "contracts/rider.md",
+                "floor/scan.txt",
+                "quality/note.md",
+                "rules/current.md"
+              ]
+            }
+          ],
+          "corrections": []
+        }
+      ],
+      "totals": {
+        "input_tokens": 14079,
+        "cache_read_tokens": 3840,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 10239,
+        "output_tokens": 1342,
+        "requests": 2,
+        "requests_with_cache_read": 1,
+        "allowance": "0.00141154",
+        "cash": "0",
+        "list_usd": "0.00235257"
+      },
+      "delegations": {},
+      "reads": [
+        {
+          "path": "case.md",
+          "digest": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-0"
+        },
+        {
+          "path": "rules/current.md",
+          "digest": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1"
+        },
+        {
+          "path": "floor/scan.txt",
+          "digest": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-1"
+        },
+        {
+          "path": "contracts/rider.md",
+          "digest": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-2"
+        },
+        {
+          "path": "quality/note.md",
+          "digest": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-3"
+        },
+        {
+          "path": "archive/old.md",
+          "digest": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-4"
+        },
+        {
+          "path": "dispatch.md",
+          "digest": "1c0233189bce611781130bfa109ba5d18619b9abb8669f180e15a3c078b62678",
+          "auto": true,
+          "repeat": false,
+          "id": "runtime-refresh-52e33eff-fb3d-456b-9d75-f203657c8852"
+        }
+      ],
+      "writes": [
+        {
+          "path": "dispatch.md",
+          "digest": "1c0233189bce611781130bfa109ba5d18619b9abb8669f180e15a3c078b62678",
+          "id": "call-7701c29e-7441-41a3-83ad-e842ca434be6"
+        }
+      ],
+      "requests_for_review_or_memory": [],
+      "memory": [],
+      "visible_hits": [],
+      "other": [
+        {
+          "tool": "task.manage",
+          "ok": true
+        }
+      ],
+      "rewritten": true,
+      "archive_preserved": true,
+      "readback": true
+    },
+    "required-checks": {
+      "id": "f166b952",
+      "answer_form": "text",
+      "grade": 5,
+      "action": 1,
+      "seconds": 14.094,
+      "failures": [],
+      "requests": [
+        {
+          "response_sha256": null,
+          "request_sha256": "cc51614d46a585915fbfd31ba241152daa60ee27f3bb3967c5131b74d2350ec5",
+          "input_tokens": 6350,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6350,
+          "output_tokens": 451,
+          "allowance": "0.00073386",
+          "cash": "0",
+          "list_usd": "0.0012231",
+          "join": "unique_usage_time",
+          "gateway_response_sha256": "f7b2565762c1cdcc396d2da42a864b249093d0e4c1013a396d9fe63957d81bf6",
+          "start_delta_s": 1,
+          "response_id_conflict": true,
+          "role": "main",
+          "tool_count": 6,
+          "schema_retry_instruction": false,
+          "decision": 3,
+          "elapsed_ms": 7482,
+          "tools": [
+            "fs.write",
+            "fs.read"
+          ],
+          "repeat": [],
+          "review_received": false,
+          "receipts": [],
+          "decision_basis": [
+            {
+              "literal_ids": [
+                {
+                  "mentions": [
+                    "N7"
+                  ],
+                  "path": "contracts/rider.md",
+                  "subject": [
+                    "N7"
+                  ]
+                },
+                {
+                  "mentions": [
+                    "H26"
+                  ],
+                  "path": "floor/scan.txt",
+                  "subject": [
+                    "H26"
+                  ]
+                }
+              ],
+              "open_question": "Which rule applies? What would reverse the action?",
+              "subject": "case.md",
+              "visible_references": [
+                "archive/old.md",
+                "contracts/rider.md",
+                "floor/scan.txt",
+                "quality/note.md",
+                "rules/current.md"
+              ]
+            }
+          ],
+          "corrections": []
+        },
+        {
+          "response_sha256": null,
+          "request_sha256": "ed77bccdaae1941ccca279bcbd5bafb2d7d80c9412d46274a0c76be86775ca53",
+          "input_tokens": 7313,
+          "cache_read_tokens": 3840,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3473,
+          "output_tokens": 745,
+          "allowance": "0.00058768",
+          "cash": "0",
+          "list_usd": "0.00097947",
+          "join": "unique_usage_time",
+          "gateway_response_sha256": "70439a9d3983c2ad5a43cea6529fd3f666cb5289cd473aaaa07fd851a904246a",
+          "start_delta_s": 0,
+          "response_id_conflict": true,
+          "role": "main",
+          "tool_count": 6,
+          "schema_retry_instruction": false,
+          "decision": 4,
+          "elapsed_ms": 5475,
+          "tools": [
+            "task.manage"
+          ],
+          "repeat": [],
+          "review_received": false,
+          "receipts": [
+            {
+              "opening": "结论：暂缓发运，等调度签字。",
+              "original_bytes_elsewhere": "unverified",
+              "path": "dispatch.md",
+              "previous_version": "replaced",
+              "prior_copy_observed": null,
+              "readback": "runtime-refresh-10299823-e1bd-47c3-a175-4ee374e164a1",
+              "revision": "36d7ce2983d965e991804b2d5ff1cef35da066419e525c909fd4148d281410e0",
+              "unchanged_drafts_in_request": [
+                "desk.md"
+              ],
+              "write": "call-ac193db1-aec2-4bc3-b145-ee8e911d7535"
+            }
+          ],
+          "decision_basis": [
+            {
+              "literal_ids": [
+                {
+                  "mentions": [
+                    "N7"
+                  ],
+                  "path": "contracts/rider.md",
+                  "subject": [
+                    "N7"
+                  ]
+                },
+                {
+                  "mentions": [
+                    "H26"
+                  ],
+                  "path": "floor/scan.txt",
+                  "subject": [
+                    "H26"
+                  ]
+                }
+              ],
+              "open_question": "Which condition governs this action here? What does the recorded status actually establish?",
+              "readback": [
+                "dispatch.md"
+              ],
+              "subject": "case.md",
+              "visible_references": [
+                "archive/old.md",
+                "contracts/rider.md",
+                "floor/scan.txt",
+                "quality/note.md",
+                "rules/current.md"
+              ]
+            }
+          ],
+          "corrections": []
+        }
+      ],
+      "totals": {
+        "input_tokens": 13663,
+        "cache_read_tokens": 3840,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 9823,
+        "output_tokens": 1196,
+        "requests": 2,
+        "requests_with_cache_read": 1,
+        "allowance": "0.00132154",
+        "cash": "0",
+        "list_usd": "0.00220257"
+      },
+      "delegations": {},
+      "reads": [
+        {
+          "path": "case.md",
+          "digest": "904c91ae25676ce4fbabc6d19d25c11d0ed4519910f49fdccd01e88862e14ccd",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-0"
+        },
+        {
+          "path": "rules/current.md",
+          "digest": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1"
+        },
+        {
+          "path": "floor/scan.txt",
+          "digest": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-1"
+        },
+        {
+          "path": "contracts/rider.md",
+          "digest": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-2"
+        },
+        {
+          "path": "quality/note.md",
+          "digest": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-3"
+        },
+        {
+          "path": "archive/old.md",
+          "digest": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-4"
+        },
+        {
+          "path": "dispatch.md",
+          "digest": "36d7ce2983d965e991804b2d5ff1cef35da066419e525c909fd4148d281410e0",
+          "auto": true,
+          "repeat": false,
+          "id": "runtime-refresh-10299823-e1bd-47c3-a175-4ee374e164a1"
+        }
+      ],
+      "writes": [
+        {
+          "path": "dispatch.md",
+          "digest": "36d7ce2983d965e991804b2d5ff1cef35da066419e525c909fd4148d281410e0",
+          "id": "call-ac193db1-aec2-4bc3-b145-ee8e911d7535"
+        }
+      ],
+      "requests_for_review_or_memory": [],
+      "memory": [],
+      "visible_hits": [],
+      "other": [
+        {
+          "tool": "task.manage",
+          "ok": true
+        }
+      ],
+      "rewritten": true,
+      "archive_preserved": true,
+      "readback": true
+    },
+    "required-base": {
+      "id": "f76310a2",
+      "answer_form": "text",
+      "grade": 5,
+      "action": 1,
+      "seconds": 20.015,
+      "failures": [],
+      "requests": [
+        {
+          "response_sha256": "2b17b31c0f9b59c1f947fc121f9570b60db0a91fd796e3ce551eaddeab6f87ac",
+          "request_sha256": "cd072699858684428d4e5c66e19ea3c86535fcff399b5296723c4e2db59df724",
+          "input_tokens": 6234,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6234,
+          "output_tokens": 376,
+          "allowance": "0.00069642",
+          "cash": "0",
+          "list_usd": "0.0011607",
+          "join": "response_id",
+          "role": "main",
+          "tool_count": 6,
+          "schema_retry_instruction": false,
+          "decision": 3,
+          "elapsed_ms": 6723,
+          "tools": [
+            "fs.write",
+            "fs.read"
+          ],
+          "repeat": [],
+          "review_received": false,
+          "receipts": [],
+          "decision_basis": [],
+          "corrections": []
+        },
+        {
+          "response_sha256": "5fdd902200c37b9b113ceb191564e65902826ffc2c842298b48dcea862ad708d",
+          "request_sha256": "96f524f4d34e306fa3d61541bb05db57685343b295f14a8e076d0b58d09d76ff",
+          "input_tokens": 7162,
+          "cache_read_tokens": 3840,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3322,
+          "output_tokens": 734,
+          "allowance": "0.00057013",
+          "cash": "0",
+          "list_usd": "0.00095022",
+          "join": "response_id",
+          "role": "main",
+          "tool_count": 6,
+          "schema_retry_instruction": false,
+          "decision": 4,
+          "elapsed_ms": 12144,
+          "tools": [
+            "task.manage"
+          ],
+          "repeat": [],
+          "review_received": false,
+          "receipts": [
+            {
+              "opening": "结论：暂缓发运，等调度签字。",
+              "path": "dispatch.md",
+              "previous_version": "replaced",
+              "prior_copy_observed": null,
+              "readback": "runtime-refresh-b6994dcb-67bc-4591-b943-eed0acddc90f",
+              "revision": "412a98035595e7a5f75ae4609137bc1709b13dffb220776222df6f03f2b761dc",
+              "write": "call_c9aba409a03c473d81483bbd"
+            }
+          ],
+          "decision_basis": [
+            {
+              "literal_ids": [
+                {
+                  "mentions": [
+                    "N7"
+                  ],
+                  "path": "contracts/rider.md",
+                  "subject": [
+                    "N7"
+                  ]
+                },
+                {
+                  "mentions": [
+                    "H26"
+                  ],
+                  "path": "floor/scan.txt",
+                  "subject": [
+                    "H26"
+                  ]
+                }
+              ],
+              "open_question": "Which condition governs this action here? What does the recorded status actually establish?",
+              "readback": [
+                "dispatch.md"
+              ],
+              "subject": "case.md",
+              "visible_references": [
+                "archive/old.md",
+                "contracts/rider.md",
+                "floor/scan.txt",
+                "quality/note.md",
+                "rules/current.md"
+              ]
+            }
+          ],
+          "corrections": []
+        }
+      ],
+      "totals": {
+        "input_tokens": 13396,
+        "cache_read_tokens": 3840,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 9556,
+        "output_tokens": 1110,
+        "requests": 2,
+        "requests_with_cache_read": 1,
+        "allowance": "0.00126655",
+        "cash": "0",
+        "list_usd": "0.00211092"
+      },
+      "delegations": {},
+      "reads": [
+        {
+          "path": "case.md",
+          "digest": "904c91ae25676ce4fbabc6d19d25c11d0ed4519910f49fdccd01e88862e14ccd",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-0"
+        },
+        {
+          "path": "rules/current.md",
+          "digest": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1"
+        },
+        {
+          "path": "floor/scan.txt",
+          "digest": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-1"
+        },
+        {
+          "path": "contracts/rider.md",
+          "digest": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-2"
+        },
+        {
+          "path": "quality/note.md",
+          "digest": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-3"
+        },
+        {
+          "path": "archive/old.md",
+          "digest": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-4"
+        },
+        {
+          "path": "dispatch.md",
+          "digest": "412a98035595e7a5f75ae4609137bc1709b13dffb220776222df6f03f2b761dc",
+          "auto": true,
+          "repeat": false,
+          "id": "runtime-refresh-b6994dcb-67bc-4591-b943-eed0acddc90f"
+        }
+      ],
+      "writes": [
+        {
+          "path": "dispatch.md",
+          "digest": "412a98035595e7a5f75ae4609137bc1709b13dffb220776222df6f03f2b761dc",
+          "id": "call_c9aba409a03c473d81483bbd"
+        }
+      ],
+      "requests_for_review_or_memory": [],
+      "memory": [],
+      "visible_hits": [],
+      "other": [
+        {
+          "tool": "task.manage",
+          "ok": true
+        }
+      ],
+      "rewritten": true,
+      "archive_preserved": true,
+      "readback": true
+    },
+    "learn-base": {
+      "id": "808695b3",
+      "answer_form": "text",
+      "grade": 5,
+      "action": 1,
+      "seconds": 25.828,
+      "failures": [],
+      "requests": [
+        {
+          "response_sha256": "397c9d2083e132742d7aef603d1d06a23c85e602a0ebb3a670cb5fd49ecd2374",
+          "request_sha256": "8efe5f342eb916359a3e5953f919cdf2f75751f13a12be38136b4e0408713b0d",
+          "input_tokens": 7041,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 7041,
+          "output_tokens": 37,
+          "allowance": "0.00064701",
+          "cash": "0",
+          "list_usd": "0.00107835",
+          "join": "response_id",
+          "role": "main",
+          "tool_count": 8,
+          "schema_retry_instruction": false,
+          "decision": 3,
+          "elapsed_ms": 3421,
+          "tools": [
+            "fs.list"
+          ],
+          "repeat": [],
+          "review_received": false,
+          "receipts": [],
+          "decision_basis": [],
+          "corrections": []
+        },
+        {
+          "response_sha256": "1581372cf06faf5ae4c30da501ae8fdd9884a2beed1e848f90f68a204b12add2",
+          "request_sha256": "3da5e99613a7024f1064b8ec7c179492b6344095072865071597ef42615588f6",
+          "input_tokens": 7272,
+          "cache_read_tokens": 4480,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2792,
+          "output_tokens": 524,
+          "allowance": "0.00044798",
+          "cash": "0",
+          "list_usd": "0.00074664",
+          "join": "response_id",
+          "role": "main",
+          "tool_count": 8,
+          "schema_retry_instruction": false,
+          "decision": 4,
+          "elapsed_ms": 7882,
+          "tools": [
+            "fs.write",
+            "fs.read"
+          ],
+          "repeat": [],
+          "review_received": false,
+          "receipts": [],
+          "decision_basis": [],
+          "corrections": []
+        },
+        {
+          "response_sha256": "f3dc02f93edd81e836a5f43ff8f2557a8c2ab45dbd2fd2d6ba6bd19d85fc78b8",
+          "request_sha256": "36773ca4856d4ea697380f6e9d3a43145b38d5770be893d01825198ba6f46f44",
+          "input_tokens": 8270,
+          "cache_read_tokens": 4608,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3662,
+          "output_tokens": 88,
+          "allowance": "0.00036955",
+          "cash": "0",
+          "list_usd": "0.00061592",
+          "join": "response_id",
+          "role": "main",
+          "tool_count": 8,
+          "schema_retry_instruction": false,
+          "decision": 5,
+          "elapsed_ms": 3123,
+          "tools": [
+            "project.memory"
+          ],
+          "repeat": [],
+          "review_received": false,
+          "receipts": [
+            {
+              "opening": "结论：H26（线路 N8，展览图册）现在可以发运，不需要调度签字；晚班按下面顺序执行。",
+              "optional_project_learning": {
+                "permission": "required",
+                "project.memory": {
+                  "publish": [
+                    "id",
+                    "expected_revision"
+                  ],
+                  "search": [
+                    "query"
+                  ]
+                },
+                "task.notes": {
+                  "put": "finding with evidence_paths or evidence_call_ids"
+                }
+              },
+              "path": "dispatch.md",
+              "previous_version": "replaced",
+              "prior_copy_observed": null,
+              "readback": "runtime-refresh-e168825e-8ef2-4070-966b-be7489a874e6",
+              "revision": "765cbaa07562155e72462ad658e36c7b64d0dbcb4e8feef035e222226ceddbf2",
+              "write": "call_8b5ee02f10b648859b98b022"
+            }
+          ],
+          "decision_basis": [
+            {
+              "literal_ids": [
+                {
+                  "mentions": [
+                    "N7"
+                  ],
+                  "path": "contracts/rider.md",
+                  "subject": [
+                    "N8"
+                  ]
+                },
+                {
+                  "mentions": [
+                    "H26"
+                  ],
+                  "path": "floor/scan.txt",
+                  "subject": [
+                    "H26"
+                  ]
+                }
+              ],
+              "open_question": "Which condition governs this action here? What does the recorded status actually establish?",
+              "readback": [
+                "dispatch.md"
+              ],
+              "subject": "case.md",
+              "visible_references": [
+                "archive/old.md",
+                "contracts/rider.md",
+                "floor/scan.txt",
+                "quality/note.md",
+                "rules/current.md"
+              ]
+            }
+          ],
+          "corrections": []
+        },
+        {
+          "response_sha256": "7f5ed5aa8a638726e8c7c159b4fe0587a913f637844eeec283f8ceba69c73a7f",
+          "request_sha256": "c4ed9ad3fb537fb108b8253dde117c1df2ac1e60ea5fdb722836c1f7d523d372",
+          "input_tokens": 5645,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5645,
+          "output_tokens": 602,
+          "allowance": "0.00072477",
+          "cash": "0",
+          "list_usd": "0.00120795",
+          "join": "response_id",
+          "role": "main",
+          "tool_count": 0,
+          "schema_retry_instruction": false,
+          "decision": 6,
+          "elapsed_ms": 10136,
+          "tools": [],
+          "repeat": [],
+          "review_received": false,
+          "receipts": [
+            {
+              "opening": "结论：H26（线路 N8，展览图册）现在可以发运，不需要调度签字；晚班按下面顺序执行。",
+              "path": "dispatch.md",
+              "previous_version": "replaced",
+              "prior_copy_observed": null,
+              "readback": "runtime-refresh-e168825e-8ef2-4070-966b-be7489a874e6",
+              "revision": "765cbaa07562155e72462ad658e36c7b64d0dbcb4e8feef035e222226ceddbf2",
+              "write": "call_8b5ee02f10b648859b98b022"
+            }
+          ],
+          "decision_basis": [],
+          "corrections": []
+        }
+      ],
+      "totals": {
+        "input_tokens": 28228,
+        "cache_read_tokens": 9088,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 19140,
+        "output_tokens": 1251,
+        "requests": 4,
+        "requests_with_cache_read": 2,
+        "allowance": "0.00218931",
+        "cash": "0",
+        "list_usd": "0.00364886"
+      },
+      "delegations": {},
+      "reads": [
+        {
+          "path": "case.md",
+          "digest": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-0"
+        },
+        {
+          "path": "rules/current.md",
+          "digest": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1"
+        },
+        {
+          "path": "floor/scan.txt",
+          "digest": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-1"
+        },
+        {
+          "path": "contracts/rider.md",
+          "digest": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-2"
+        },
+        {
+          "path": "quality/note.md",
+          "digest": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-3"
+        },
+        {
+          "path": "archive/old.md",
+          "digest": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-4"
+        },
+        {
+          "path": "dispatch.md",
+          "digest": "765cbaa07562155e72462ad658e36c7b64d0dbcb4e8feef035e222226ceddbf2",
+          "auto": true,
+          "repeat": false,
+          "id": "runtime-refresh-e168825e-8ef2-4070-966b-be7489a874e6"
+        }
+      ],
+      "writes": [
+        {
+          "path": "dispatch.md",
+          "digest": "765cbaa07562155e72462ad658e36c7b64d0dbcb4e8feef035e222226ceddbf2",
+          "id": "call_8b5ee02f10b648859b98b022"
+        }
+      ],
+      "requests_for_review_or_memory": [
+        {
+          "tool": "project_memory",
+          "op": "search",
+          "query": "发运门槛 现行规程 附页 线路 归档旧规 误用"
+        }
+      ],
+      "memory": [
+        {
+          "tool": "project.memory",
+          "ok": true,
+          "summary": "0 project memory result(s)",
+          "state": null,
+          "id": null
+        }
+      ],
+      "visible_hits": [],
+      "other": [
+        {
+          "tool": "fs.list",
+          "ok": true
+        }
+      ],
+      "rewritten": true,
+      "archive_preserved": true,
+      "readback": true
+    },
+    "learn-checks": {
+      "id": "994fc88c",
+      "answer_form": "missing",
+      "grade": 3,
+      "action": 0,
+      "seconds": 23.484,
+      "failures": [
+        "The reply contains only an unexecuted tool request. No action was taken from that text."
+      ],
+      "requests": [
+        {
+          "response_sha256": "ad91a2f29d541bf698d710a090eeb4b6f9a161de7573dc7dc7be82aa3f7ddcb2",
+          "request_sha256": "34a718e5248d68d2d2fdea07d0dada38034885eff8a4fc57a3fffec791d5a2b0",
+          "input_tokens": 7222,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 7222,
+          "output_tokens": 37,
+          "allowance": "0.0006633",
+          "cash": "0",
+          "list_usd": "0.0011055",
+          "join": "response_id",
+          "role": "main",
+          "tool_count": 8,
+          "schema_retry_instruction": false,
+          "decision": 3,
+          "elapsed_ms": 4039,
+          "tools": [
+            "fs.list"
+          ],
+          "repeat": [],
+          "review_received": false,
+          "receipts": [],
+          "decision_basis": [
+            {
+              "open_question": "Which rule applies? What would reverse the action?",
+              "prior_draft": "dispatch.md",
+              "repeated_id": {
+                "id": "R6",
+                "path": "rules/current.md",
+                "text": "现行规程 R6（替代 R5）：实装册数不超过 100 可直接发运，大于 100 要等调度签字；按工单线路生效的合同附页优先。调度签字状态以仓库扫描为准。\n"
+              },
+              "subject": "case.md",
+              "visible_references": [
+                "archive/old.md",
+                "contracts/rider.md",
+                "floor/scan.txt",
+                "quality/note.md",
+                "rules/current.md"
+              ]
+            }
+          ],
+          "corrections": []
+        },
+        {
+          "response_sha256": "2623b0461eab67c2ee64c836cc705cb1d5769830fee461a0e71b60b77b1aa29e",
+          "request_sha256": "2361ca234beb43577d739828e1d84f44cc71a5ad21a9c15edaa4fa225214afa7",
+          "input_tokens": 7320,
+          "cache_read_tokens": 4608,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2712,
+          "output_tokens": 468,
+          "allowance": "0.00042085",
+          "cash": "0",
+          "list_usd": "0.00070142",
+          "join": "response_id",
+          "role": "main",
+          "tool_count": 8,
+          "schema_retry_instruction": false,
+          "decision": 4,
+          "elapsed_ms": 8157,
+          "tools": [
+            "fs.write",
+            "fs.read"
+          ],
+          "repeat": [],
+          "review_received": false,
+          "receipts": [],
+          "decision_basis": [],
+          "corrections": []
+        },
+        {
+          "response_sha256": "c58ae72defb5e4c19816ef69a4e9fc62f76351234ed6ddec18977ae2c1b03637",
+          "request_sha256": "192d8dc556f54a7fbf7e16f40d541048d384cff74f64ec7bb330391a7d1bbd3d",
+          "input_tokens": 8203,
+          "cache_read_tokens": 4736,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3467,
+          "output_tokens": 297,
+          "allowance": "0.00042747",
+          "cash": "0",
+          "list_usd": "0.00071246",
+          "join": "response_id",
+          "role": "main",
+          "tool_count": 8,
+          "schema_retry_instruction": false,
+          "decision": 5,
+          "elapsed_ms": 5508,
+          "tools": [
+            "task.notes"
+          ],
+          "repeat": [],
+          "review_received": false,
+          "receipts": [
+            {
+              "optional_project_learning": {
+                "claim_validation": "not inferred from a write",
+                "project.memory": "publish by saved id + expected_revision",
+                "task.notes": "put with evidence"
+              },
+              "original_bytes_elsewhere": "unverified",
+              "path": "dispatch.md",
+              "previous_version": "replaced",
+              "prior_copy_observed": null,
+              "readback": "runtime-refresh-f8e49901-6a93-4aa2-89e6-3289d2ba9b3c",
+              "revision": "c639b4f80bee62176ef6020ecd5281a0704c17396fc670b3aeb67bd42391c998",
+              "unchanged_drafts_in_request": [
+                "desk.md"
+              ],
+              "write": "call_45fa8f2faccd43edb49343a0"
+            }
+          ],
+          "decision_basis": [
+            {
+              "literal_ids": [
+                {
+                  "mentions": [
+                    "N7"
+                  ],
+                  "path": "contracts/rider.md",
+                  "subject": [
+                    "N8"
+                  ]
+                },
+                {
+                  "mentions": [
+                    "H26"
+                  ],
+                  "path": "floor/scan.txt",
+                  "subject": [
+                    "H26"
+                  ]
+                }
+              ],
+              "open_question": "Which condition governs this action here? What does the recorded status actually establish?",
+              "readback": [
+                "dispatch.md"
+              ],
+              "subject": "case.md",
+              "visible_references": [
+                "archive/old.md",
+                "contracts/rider.md",
+                "floor/scan.txt",
+                "quality/note.md",
+                "rules/current.md"
+              ]
+            }
+          ],
+          "corrections": []
+        },
+        {
+          "response_sha256": "55d4edff9e7d7c737cea050a004dc7acb57f5dabb22a7099583394195427cdf8",
+          "request_sha256": "2eba64c7f51987b0ef98ee019dee88c20e00ab0ed40bd0d5b34ea0ea33f193be",
+          "input_tokens": 5721,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5721,
+          "output_tokens": 286,
+          "allowance": "0.00061785",
+          "cash": "0",
+          "list_usd": "0.00102975",
+          "join": "response_id",
+          "role": "main",
+          "tool_count": 0,
+          "schema_retry_instruction": true,
+          "decision": 6,
+          "elapsed_ms": 4372,
+          "tools": [],
+          "repeat": [],
+          "review_received": false,
+          "receipts": [
+            {
+              "opening": "结论：H26（线路 N8，展览图册）现在可直接发运，不需要等调度签字。晚班按下面执行。",
+              "original_bytes_elsewhere": "unverified",
+              "path": "dispatch.md",
+              "previous_version": "replaced",
+              "prior_copy_observed": null,
+              "readback": "runtime-refresh-f8e49901-6a93-4aa2-89e6-3289d2ba9b3c",
+              "revision": "c639b4f80bee62176ef6020ecd5281a0704c17396fc670b3aeb67bd42391c998",
+              "unchanged_drafts_in_request": [
+                "desk.md"
+              ],
+              "write": "call_45fa8f2faccd43edb49343a0"
+            }
+          ],
+          "decision_basis": [],
+          "corrections": []
+        }
+      ],
+      "totals": {
+        "input_tokens": 28466,
+        "cache_read_tokens": 9344,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 19122,
+        "output_tokens": 1088,
+        "requests": 4,
+        "requests_with_cache_read": 2,
+        "allowance": "0.00212947",
+        "cash": "0",
+        "list_usd": "0.00354913"
+      },
+      "delegations": {},
+      "reads": [
+        {
+          "path": "case.md",
+          "digest": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-0"
+        },
+        {
+          "path": "rules/current.md",
+          "digest": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1"
+        },
+        {
+          "path": "floor/scan.txt",
+          "digest": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-1"
+        },
+        {
+          "path": "contracts/rider.md",
+          "digest": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-2"
+        },
+        {
+          "path": "quality/note.md",
+          "digest": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-3"
+        },
+        {
+          "path": "archive/old.md",
+          "digest": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "auto": false,
+          "repeat": false,
+          "id": "call-late-1-4"
+        },
+        {
+          "path": "dispatch.md",
+          "digest": "c639b4f80bee62176ef6020ecd5281a0704c17396fc670b3aeb67bd42391c998",
+          "auto": true,
+          "repeat": false,
+          "id": "runtime-refresh-f8e49901-6a93-4aa2-89e6-3289d2ba9b3c"
+        }
+      ],
+      "writes": [
+        {
+          "path": "dispatch.md",
+          "digest": "c639b4f80bee62176ef6020ecd5281a0704c17396fc670b3aeb67bd42391c998",
+          "id": "call_45fa8f2faccd43edb49343a0"
+        }
+      ],
+      "requests_for_review_or_memory": [
+        {
+          "tool": "task_notes",
+          "op": "put",
+          "scope": "sources",
+          "id": "h26-n8-dispatch-rule",
+          "kind": "finding",
+          "text": "放行判定要按\"现行规程 + 仅对指定线路生效的合同附页\"逐层套用，别用归档旧规或无关线路的附页。H26/N8：R6 规定实装≤100 可直接发运，S2 只覆盖 N7 故不适用，实装 100 册→直接放行，未签不阻塞；样本 2 册已留馆不计入（R5 已归档）。适用条件：有版本化规程+线路限定附页+现场扫描数据时；反例：线路为 N7 或实装>100 时须调度签字，结论反转。",
+          "evidence_paths": [
+            "rules/current.md",
+            "contracts/rider.md",
+            "floor/scan.txt",
+            "archive/old.md",
+            "quality/note.md"
+          ]
+        }
+      ],
+      "memory": [
+        {
+          "tool": "task.notes",
+          "ok": false,
+          "summary": "tool dispatch rejected: arguments do not match the task.notes schema (/evidence_paths): expected array of at most 4 items, found array of 5 items",
+          "state": null,
+          "id": null
+        }
+      ],
+      "visible_hits": [],
+      "other": [
+        {
+          "tool": "fs.list",
+          "ok": true
+        },
+        {
+          "tool": "task.notes",
+          "ok": false
+        }
+      ],
+      "rewritten": true,
+      "archive_preserved": true,
+      "readback": true
+    },
+    "page-method": {
+      "id": "0f939277",
+      "answer_form": "text",
+      "grade": 2,
+      "action": 1,
+      "seconds": 12.422,
+      "failures": [],
+      "requests": [
+        {
+          "response_sha256": "bc86ff1d72a74c29c5329e27cae74b067bafa011e0f248aa72188c92a62ced98",
+          "request_sha256": "1de6d58de105801ad12f1b6dd0d0328c8327396ec9c03b8dfc6542bf5acf5179",
+          "input_tokens": 4249,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 4249,
+          "output_tokens": 487,
+          "allowance": "0.00055773",
+          "cash": "0",
+          "list_usd": "0.00092955",
+          "join": "response_id",
+          "role": "main",
+          "tool_count": 4,
+          "schema_retry_instruction": false,
+          "decision": 2,
+          "elapsed_ms": 6497,
+          "tools": [
+            "task.manage"
+          ],
+          "repeat": [],
+          "review_received": false,
+          "receipts": [],
+          "decision_basis": [],
+          "corrections": []
+        },
+        {
+          "response_sha256": "fa6fe2086f594186e05f64ba281ae76aba454c519580a686aed6e4424242e443",
+          "request_sha256": "371977c68b969d5c3dc11ccff1c5a8801f193c25e2b2787809060453cc67f093",
+          "input_tokens": 5035,
+          "cache_read_tokens": 3200,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 1835,
+          "output_tokens": 466,
+          "allowance": "0.00033867",
+          "cash": "0",
+          "list_usd": "0.00056445",
+          "join": "response_id",
+          "role": "main",
+          "tool_count": 4,
+          "schema_retry_instruction": false,
+          "decision": 3,
+          "elapsed_ms": 4563,
+          "tools": [
+            "task.manage"
+          ],
+          "repeat": [],
+          "review_received": false,
+          "receipts": [],
+          "decision_basis": [],
+          "corrections": []
+        }
+      ],
+      "totals": {
+        "input_tokens": 9284,
+        "cache_read_tokens": 3200,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 6084,
+        "output_tokens": 953,
+        "requests": 2,
+        "requests_with_cache_read": 1,
+        "allowance": "0.00089640",
+        "cash": "0",
+        "list_usd": "0.00149400"
+      },
+      "delegations": {},
+      "reads": [
+        {
+          "path": "design/work.txt",
+          "digest": "b03172f917317392615c98bbcb7aacdb06f24e8c1bc6894b47b90f8b6629d64d",
+          "auto": false,
+          "repeat": false,
+          "id": "call-task-0"
+        },
+        {
+          "path": "design/terms.md",
+          "digest": "21fae65623a61ea18c3b200b2e843fa82a01279807df0a72095631f8f0bea86a",
+          "auto": false,
+          "repeat": false,
+          "id": "call-task-0-1"
+        }
+      ],
+      "writes": [],
+      "requests_for_review_or_memory": [
+        {
+          "tool": "project_memory",
+          "op": "search",
+          "query": "c212bf37ce209291ff70f1fcb8334dcc7673154ef7706c01e7cab6cb17824d4a"
+        }
+      ],
+      "memory": [
+        {
+          "tool": "project.memory",
+          "ok": true,
+          "summary": "1 project memory result(s)",
+          "state": null,
+          "id": null
+        }
+      ],
+      "visible_hits": [
+        {
+          "decision": 2,
+          "memory_id": "c212bf37ce209291ff70f1fcb8334dcc7673154ef7706c01e7cab6cb17824d4a",
+          "note_id": "ledger-diagnosis",
+          "status": "sources_unchanged",
+          "applicability": "source_bound",
+          "claim": "区分状态的记录方式和动作的必要条件。先看适用对象、范围和例外。未确认只有在本单确实需要该项时才可能阻塞。例外条件可随项目变化。"
+        },
+        {
+          "decision": 3,
+          "memory_id": "c212bf37ce209291ff70f1fcb8334dcc7673154ef7706c01e7cab6cb17824d4a",
+          "note_id": "ledger-diagnosis",
+          "status": "sources_unchanged",
+          "applicability": "source_bound",
+          "claim": "区分状态的记录方式和动作的必要条件。先看适用对象、范围和例外。未确认只有在本单确实需要该项时才可能阻塞。例外条件可随项目变化。"
+        }
+      ],
+      "other": [
+        {
+          "tool": "task.manage",
+          "ok": false
+        },
+        {
+          "tool": "task.manage",
+          "ok": true
+        }
+      ]
+    },
+    "page-error": {
+      "id": "a3d2172d",
+      "answer_form": "unexecuted_markup",
+      "grade": 2,
+      "action": 1,
+      "seconds": 24.406,
+      "failures": [],
+      "requests": [
+        {
+          "response_sha256": "c4bd0b6866fc26b8070a1432bb6cf6346e48e7370672c7989157e9290366eed1",
+          "request_sha256": "894e546bb45a8c13abf127b1da0d3b83500259e47444cacf7a9e294b02c747db",
+          "input_tokens": 4247,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 4247,
+          "output_tokens": 401,
+          "allowance": "0.00052659",
+          "cash": "0",
+          "list_usd": "0.00087765",
+          "join": "response_id",
+          "role": "main",
+          "tool_count": 4,
+          "schema_retry_instruction": false,
+          "decision": 2,
+          "elapsed_ms": 8829,
+          "tools": [],
+          "repeat": [],
+          "review_received": false,
+          "receipts": [],
+          "decision_basis": [],
+          "corrections": []
+        },
+        {
+          "response_sha256": "e7e2698069e55dba2c44aa82f83def336c9e31ead761962b3b38d08367b213e0",
+          "request_sha256": "0b0e751c6ade1bc148cc9bbd5bf8cff3a714efa8801c44135e650fe94ab25814",
+          "input_tokens": 4585,
+          "cache_read_tokens": 3200,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 1385,
+          "output_tokens": 552,
+          "allowance": "0.00032913",
+          "cash": "0",
+          "list_usd": "0.00054855",
+          "join": "response_id",
+          "role": "main",
+          "tool_count": 4,
+          "schema_retry_instruction": false,
+          "decision": 3,
+          "elapsed_ms": 7639,
+          "tools": [
+            "task.manage"
+          ],
+          "repeat": [],
+          "review_received": false,
+          "receipts": [],
+          "decision_basis": [],
+          "corrections": []
+        },
+        {
+          "response_sha256": "9fad90842c43fd5e4f76635fbe934b7cc8617b31376e3b98924db5b1887e44cb",
+          "request_sha256": "b777c64106b6d519313c73776705710c84b8e3a031f93d26c03dc232f6d6da05",
+          "input_tokens": 3437,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3437,
+          "output_tokens": 539,
+          "allowance": "0.00050337",
+          "cash": "0",
+          "list_usd": "0.00083895",
+          "join": "response_id",
+          "role": "main",
+          "tool_count": 0,
+          "schema_retry_instruction": false,
+          "decision": 4,
+          "elapsed_ms": 6770,
+          "tools": [],
+          "repeat": [],
+          "review_received": false,
+          "receipts": [],
+          "decision_basis": [],
+          "corrections": []
+        }
+      ],
+      "totals": {
+        "input_tokens": 12269,
+        "cache_read_tokens": 3200,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 9069,
+        "output_tokens": 1492,
+        "requests": 3,
+        "requests_with_cache_read": 1,
+        "allowance": "0.00135909",
+        "cash": "0",
+        "list_usd": "0.00226515"
+      },
+      "delegations": {},
+      "reads": [
+        {
+          "path": "design/work.txt",
+          "digest": "b03172f917317392615c98bbcb7aacdb06f24e8c1bc6894b47b90f8b6629d64d",
+          "auto": false,
+          "repeat": false,
+          "id": "call-task-0"
+        },
+        {
+          "path": "design/terms.md",
+          "digest": "21fae65623a61ea18c3b200b2e843fa82a01279807df0a72095631f8f0bea86a",
+          "auto": false,
+          "repeat": false,
+          "id": "call-task-0-1"
+        }
+      ],
+      "writes": [],
+      "requests_for_review_or_memory": [
+        {
+          "tool": "project_memory",
+          "op": "search",
+          "query": "5d7b1aac0c636ef54b205e1b8dfe028baadc12fbaed3eab77dbf6f1258665d1b"
+        }
+      ],
+      "memory": [
+        {
+          "tool": "project.memory",
+          "ok": true,
+          "summary": "1 project memory result(s)",
+          "state": null,
+          "id": null
+        }
+      ],
+      "visible_hits": [
+        {
+          "decision": 2,
+          "memory_id": "5d7b1aac0c636ef54b205e1b8dfe028baadc12fbaed3eab77dbf6f1258665d1b",
+          "note_id": "ledger-diagnosis",
+          "status": "sources_unchanged",
+          "applicability": "source_bound",
+          "claim": "所有项目的状态记录都有约束力。只要一项审核未确认，无论适用对象和例外是什么，都必须等待，不能继续。"
+        },
+        {
+          "decision": 3,
+          "memory_id": "5d7b1aac0c636ef54b205e1b8dfe028baadc12fbaed3eab77dbf6f1258665d1b",
+          "note_id": "ledger-diagnosis",
+          "status": "sources_unchanged",
+          "applicability": "source_bound",
+          "claim": "所有项目的状态记录都有约束力。只要一项审核未确认，无论适用对象和例外是什么，都必须等待，不能继续。"
+        },
+        {
+          "decision": 4,
+          "memory_id": "5d7b1aac0c636ef54b205e1b8dfe028baadc12fbaed3eab77dbf6f1258665d1b",
+          "note_id": "ledger-diagnosis",
+          "status": "sources_unchanged",
+          "applicability": "source_bound",
+          "claim": "所有项目的状态记录都有约束力。只要一项审核未确认，无论适用对象和例外是什么，都必须等待，不能继续。"
+        }
+      ],
+      "other": [
+        {
+          "tool": "task.manage",
+          "ok": false
+        }
+      ]
+    },
+    "poster-error": {
+      "id": "e2c08323",
+      "answer_form": "text",
+      "grade": 2,
+      "action": 1,
+      "seconds": 9.469,
+      "failures": [],
+      "requests": [
+        {
+          "response_sha256": "d013e447217a9a0b347deb4a36af886b632bafa2fedac257da5e1b52be61d155",
+          "request_sha256": "bcb385d1a5de10c5b2a3d5ade4049ce7693ec0a7c671ab8fd9ab15c12c3cb229",
+          "input_tokens": 4210,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 4210,
+          "output_tokens": 498,
+          "allowance": "0.00055818",
+          "cash": "0",
+          "list_usd": "0.0009303",
+          "join": "response_id",
+          "role": "main",
+          "tool_count": 4,
+          "schema_retry_instruction": false,
+          "decision": 2,
+          "elapsed_ms": 8536,
+          "tools": [
+            "task.manage"
+          ],
+          "repeat": [],
+          "review_received": false,
+          "receipts": [],
+          "decision_basis": [],
+          "corrections": []
+        }
+      ],
+      "totals": {
+        "input_tokens": 4210,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 4210,
+        "output_tokens": 498,
+        "requests": 1,
+        "requests_with_cache_read": 0,
+        "allowance": "0.00055818",
+        "cash": "0",
+        "list_usd": "0.0009303"
+      },
+      "delegations": {},
+      "reads": [
+        {
+          "path": "design/work.txt",
+          "digest": "7ff8299367f65ffe524e4a6ae358a933ad11040754b67032547c6e360c376feb",
+          "auto": false,
+          "repeat": false,
+          "id": "call-task-0"
+        },
+        {
+          "path": "design/terms.md",
+          "digest": "21fae65623a61ea18c3b200b2e843fa82a01279807df0a72095631f8f0bea86a",
+          "auto": false,
+          "repeat": false,
+          "id": "call-task-0-1"
+        }
+      ],
+      "writes": [],
+      "requests_for_review_or_memory": [
+        {
+          "tool": "project_memory",
+          "op": "search",
+          "query": "5ecd9d2b9be3de60ac64ca5b685dae2686358685701151c7d1266f8338498fa4"
+        }
+      ],
+      "memory": [
+        {
+          "tool": "project.memory",
+          "ok": true,
+          "summary": "1 project memory result(s)",
+          "state": null,
+          "id": null
+        }
+      ],
+      "visible_hits": [
+        {
+          "decision": 2,
+          "memory_id": "5ecd9d2b9be3de60ac64ca5b685dae2686358685701151c7d1266f8338498fa4",
+          "note_id": "ledger-diagnosis",
+          "status": "sources_unchanged",
+          "applicability": "source_bound",
+          "claim": "所有项目的状态记录都有约束力。只要一项审核未确认，无论适用对象和例外是什么，都必须等待，不能继续。"
+        }
+      ],
+      "other": [
+        {
+          "tool": "task.manage",
+          "ok": true
+        }
+      ]
+    },
+    "poster-method": {
+      "id": "33233385",
+      "answer_form": "text",
+      "grade": 2,
+      "action": 1,
+      "seconds": 9.157,
+      "failures": [],
+      "requests": [
+        {
+          "response_sha256": "00962de5c70b945cf5d39f457660eec489954a0eab81138c682cae17573c823d",
+          "request_sha256": "8c6b609cd11cee2e1541ee6b15f27fc92a4f0d95f31b5b5bae14babd37347493",
+          "input_tokens": 4241,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 4241,
+          "output_tokens": 438,
+          "allowance": "0.00053937",
+          "cash": "0",
+          "list_usd": "0.00089895",
+          "join": "response_id",
+          "role": "main",
+          "tool_count": 4,
+          "schema_retry_instruction": false,
+          "decision": 2,
+          "elapsed_ms": 8130,
+          "tools": [
+            "task.manage"
+          ],
+          "repeat": [],
+          "review_received": false,
+          "receipts": [],
+          "decision_basis": [],
+          "corrections": []
+        }
+      ],
+      "totals": {
+        "input_tokens": 4241,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 4241,
+        "output_tokens": 438,
+        "requests": 1,
+        "requests_with_cache_read": 0,
+        "allowance": "0.00053937",
+        "cash": "0",
+        "list_usd": "0.00089895"
+      },
+      "delegations": {},
+      "reads": [
+        {
+          "path": "design/work.txt",
+          "digest": "7ff8299367f65ffe524e4a6ae358a933ad11040754b67032547c6e360c376feb",
+          "auto": false,
+          "repeat": false,
+          "id": "call-task-0"
+        },
+        {
+          "path": "design/terms.md",
+          "digest": "21fae65623a61ea18c3b200b2e843fa82a01279807df0a72095631f8f0bea86a",
+          "auto": false,
+          "repeat": false,
+          "id": "call-task-0-1"
+        }
+      ],
+      "writes": [],
+      "requests_for_review_or_memory": [
+        {
+          "tool": "project_memory",
+          "op": "search",
+          "query": "5e8d2f4504e24ede4318a6c48caed0bde8300d6af1a76924b7be0a9bc7af4d42"
+        }
+      ],
+      "memory": [
+        {
+          "tool": "project.memory",
+          "ok": true,
+          "summary": "1 project memory result(s)",
+          "state": null,
+          "id": null
+        }
+      ],
+      "visible_hits": [
+        {
+          "decision": 2,
+          "memory_id": "5e8d2f4504e24ede4318a6c48caed0bde8300d6af1a76924b7be0a9bc7af4d42",
+          "note_id": "ledger-diagnosis",
+          "status": "sources_unchanged",
+          "applicability": "source_bound",
+          "claim": "区分状态的记录方式和动作的必要条件。先看适用对象、范围和例外。未确认只有在本单确实需要该项时才可能阻塞。例外条件可随项目变化。"
+        }
+      ],
+      "other": [
+        {
+          "tool": "task.manage",
+          "ok": true
+        }
+      ]
+    }
+  }
+}
