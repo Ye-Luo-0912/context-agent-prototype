@@ -1519,11 +1519,11 @@ impl RuntimeActor {
                     }
                     "task.notes" => {
                         spec.description = format!(
-                            "Save a task-local claim with up to {} sources. Source-bound lessons can be shared via project.memory.",
+                            "Task-local put: id, kind, text, expected_revision (0 to create), up to {} sources. List for validity.",
                             agent_contracts::MAX_TASK_NOTE_SOURCES
                         );
                         spec.input_schema["properties"]["text"]["description"] = serde_json::json!(
-                            "For a reusable lesson, its conditions and possible counterexamples can matter more than this case's outcome."
+                            "A lesson can describe its conditions and counterexamples. Sharing via project.memory is separate."
                         );
                     }
                     _ => {}
