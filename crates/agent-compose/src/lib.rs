@@ -1421,6 +1421,13 @@ async fn compose_runtime(
         .with_delivery_receipts(env.var("FOCUS_AGENT_DELIVERY_RECEIPTS").as_deref() == Ok("1"))
         .with_verified_file_context(env.var("FOCUS_AGENT_VERIFIED_FILES").as_deref() == Ok("1"))
         .with_decision_checks(env.var("FOCUS_AGENT_DECISION_CHECKS").as_deref() == Ok("1"))
+        .with_rejected_note_history(
+            match env.var("FOCUS_AGENT_REJECTED_NOTE_HISTORY").as_deref() {
+                Ok("deduplicate") => agent_runtime::RejectedNoteHistory::Deduplicate,
+                Ok("changes") => agent_runtime::RejectedNoteHistory::Changes,
+                _ => agent_runtime::RejectedNoteHistory::Full,
+            },
+        )
         .with_decision_review(match env.var("FOCUS_AGENT_DECISION_REVIEW").as_deref() {
             Ok("solo") => agent_runtime::DecisionReview::Solo,
             Ok("shared") => agent_runtime::DecisionReview::Shared,

@@ -10,6 +10,15 @@
 
 use std::{path::Path, sync::Arc};
 
+/// Display policy for rejected, never-dispatched note text in model history.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum RejectedNoteHistory {
+    #[default]
+    Full,
+    Deduplicate,
+    Changes,
+}
+
 /// Operator-selected review of a verified, single-document handoff.
 /// Solo retains the same earlier readback without spending a review decision.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -140,6 +149,7 @@ pub struct RuntimeServices {
     pub(crate) delivery_receipts: bool,
     pub(crate) verified_file_context: bool,
     pub(crate) decision_checks: bool,
+    pub(crate) rejected_note_history: RejectedNoteHistory,
     pub(crate) file_review: bool,
     pub(crate) counterexample_review: bool,
     pub(crate) project_recall: bool,
@@ -355,6 +365,7 @@ impl RuntimeServices {
             delivery_receipts: false,
             verified_file_context: false,
             decision_checks: false,
+            rejected_note_history: RejectedNoteHistory::Full,
             file_review: false,
             counterexample_review: false,
             project_recall: false,
@@ -820,6 +831,11 @@ impl RuntimeServices {
     /// Offer a check before a draft becomes the basis for another decision.
     pub fn with_decision_checks(mut self, enabled: bool) -> Self {
         self.decision_checks = enabled;
+        self
+    }
+
+    pub fn with_rejected_note_history(mut self, policy: RejectedNoteHistory) -> Self {
+        self.rejected_note_history = policy;
         self
     }
 

@@ -85,7 +85,8 @@ pub use prompt::{
     focus_frame_tokens, focus_frame_tokens_with_input, settlement_projection_preflight,
 };
 pub use services::{
-    AuthorityRecoveryServices, ContextPressurePolicy, DecisionReview, RuntimeServices,
+    AuthorityRecoveryServices, ContextPressurePolicy, DecisionReview, RejectedNoteHistory,
+    RuntimeServices,
 };
 pub use task::{
     AcceptanceCoverage, AcceptanceCriterion, AnchorPatch, ContextRootClaim, RootClaimRole,

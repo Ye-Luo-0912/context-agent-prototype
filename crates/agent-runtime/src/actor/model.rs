@@ -3878,6 +3878,12 @@ impl RuntimeActor {
             prepared_notes,
             self.state.turn.as_ref().map(|turn| &turn.execution),
         );
+        // Only the outgoing checkpoint tail. Both request pricing and
+        // repacking go through here, so references cannot outlive a body.
+        super::note_outcomes::history::project(
+            &mut input.turn_frame,
+            self.services.rejected_note_history,
+        );
         if !include_read_feedback {
             stats.omit_read_feedback(&mut input);
         }
