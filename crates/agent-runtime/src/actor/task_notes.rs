@@ -510,7 +510,7 @@ fn format_note_response(
     if project_memory_available && (!decision_checks || candidate) {
         body["project_publication"] = serde_json::json!({
             "performed_by_this_call": false,
-            "guidance": "If this finding should be visible to another task, publish this exact note revision and wait for its publication receipt.",
+            "guidance": "Cross-task visibility requires a separate publication receipt for this exact note revision.",
             "tool": agent_contracts::PROJECT_MEMORY_TOOL,
             "arguments": {"op":"publish","id":note.id,"expected_revision":note.revision},
             "requires_project_authorization": true,

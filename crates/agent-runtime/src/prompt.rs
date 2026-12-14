@@ -3883,6 +3883,7 @@ fn render_task_progress(progress: &TaskProgressView) -> String {
             &progress.argument_repairs,
             out.remaining()
                 .saturating_sub(report_repair.chars().count()),
+            progress.decision_budget.is_some_and(budget_text_only),
         ));
     }
     out.push(&report_repair);
@@ -3999,7 +4000,13 @@ fn render_validation_report_repair(progress: &TaskProgressView, max: usize) -> S
     let mut value = serde_json::json!({"call_id":row.call_id,
         "pointer":report.repair.as_ref().map(|repair| &repair.pointer),"problem":problem});
     let header = "CHILD REPORT REPAIR (format error, not business acceptance):\n";
-    let render = |value: &serde_json::Value| format!("{header}{value}\n{}\n", problem.guidance());
+    let render = |value: &serde_json::Value| {
+        if progress.decision_budget.is_some_and(budget_text_only) {
+            format!("{header}{value}\n")
+        } else {
+            format!("{header}{value}\n{}\n", problem.guidance())
+        }
+    };
     if render(&value).chars().count() > max {
         value.as_object_mut().unwrap().remove("call_id");
         value["call_ref_omitted"] = serde_json::json!(true);
@@ -4017,9 +4024,19 @@ fn render_validation_report_repair(progress: &TaskProgressView, max: usize) -> S
     }
 }
 
-fn render_argument_repairs(rows: &[agent_contracts::ArgumentRepairView], max: usize) -> String {
+fn render_argument_repairs(
+    rows: &[agent_contracts::ArgumentRepairView],
+    max: usize,
+    text_only: bool,
+) -> String {
     let mut out =
         String::from("ARGUMENT BOUND REPAIR (Core no-dispatch; advisory, not business failure):\n");
+    let guidance = if text_only {
+        ""
+    } else {
+        "Shorten/split only the rejected field; unchanged invalid arguments will be refused.\n"
+    };
+    let reserved = guidance.chars().count();
     for row in rows
         .iter()
         .rev()
@@ -4038,27 +4055,30 @@ fn render_argument_repairs(rows: &[agent_contracts::ArgumentRepairView], max: us
             value["shape_detail_omitted"] = serde_json::json!(true);
             text = format!("{value}\n");
         }
-        if out.chars().count() + text.chars().count() + 80 > max {
+        if out.chars().count() + text.chars().count() + reserved > max {
             // Exact tool/field identities have priority over optional shape
             // prose and the second record. Never clip an identity or JSON.
             value.as_object_mut().unwrap().remove("actual");
             value.as_object_mut().unwrap().remove("expected");
             text = format!("{value}\n");
         }
-        if out.chars().count() + text.chars().count() + 80 > max {
+        if out.chars().count() + text.chars().count() + reserved > max {
             break;
         }
         out.push_str(&text);
     }
-    out.push_str(
-        "Shorten/split only the rejected field; unchanged invalid arguments will be refused.\n",
-    );
+    out.push_str(guidance);
     out
+}
+
+/// Shared with surface selection. A one-decision turn still admits tools.
+pub(crate) fn budget_text_only(budget: agent_contracts::ModelDecisionBudget) -> bool {
+    budget.max_rounds > 1 && budget.current_round >= budget.max_rounds
 }
 
 fn render_decision_budget(budget: agent_contracts::ModelDecisionBudget) -> String {
     let remaining = budget.max_rounds.saturating_sub(budget.current_round);
-    let guidance = if remaining == 0 && budget.max_rounds > 1 {
+    let guidance = if budget_text_only(budget) {
         " This decision is text-only. Provide the final answer now: state verified results, unfinished deliverables and blockers honestly. Budget exhaustion does not establish task completion."
     } else if remaining <= 3 {
         " Complete the requested deliverables and necessary checks within this budget; report any unfinished work honestly in the final answer."
@@ -5234,6 +5254,7 @@ pub(crate) fn recipe_failure_note(
 }
 
 fn progress_header(progress: &TaskProgressView) -> String {
+    let text_only = progress.decision_budget.is_some_and(budget_text_only);
     let mut header = format!(
         "TASK PROGRESS anchor_rev={} world_rev={}\n",
         progress.anchor_revision, progress.workspace_revision
@@ -5259,8 +5280,12 @@ fn progress_header(progress: &TaskProgressView) -> String {
                 run.decision_limit - window.max_rounds
             ));
         }
-        let stopping_rule = if initial_window.is_some_and(|b| b.current_round >= b.max_rounds) {
-            "Text-only handoff."
+        let stopping_rule = if text_only {
+            if run.require_verified_task_completion {
+                "Target=verified_task_completion. A text reply does not close the task."
+            } else {
+                "Text-only handoff."
+            }
         } else if run.require_verified_task_completion {
             "Target=verified_task_completion. After current delivery/verification, use task.complete through the existing Core gate. ready_for_review does not close this run. Missing user input or observed blockers may still be reported. No new authority."
         } else if let Some(kind) = run.reported_disposition.filter(|_| !run.disposition_stale) {
@@ -5339,8 +5364,13 @@ fn progress_header(progress: &TaskProgressView) -> String {
             }
         }
         if let Some(closeout) = &run.convergence {
+            let guidance = if text_only {
+                ""
+            } else {
+                " Stop optional exploration. Reserve remaining decisions for the requested deliverables and final-consumer checks. Use permitted tools for remaining work, then follow the active completion policy and report any gaps."
+            };
             header.push_str(&format!(
-                "CONVERGENCE phase=deliver reasons={}. Stop optional exploration. Reserve remaining decisions for the requested deliverables and final-consumer checks. Use permitted tools for remaining work, then follow the active completion policy and report any gaps.\n",
+                "CONVERGENCE phase=deliver reasons={}.{guidance}\n",
                 serde_json::to_string(&closeout.reasons).expect("bounded convergence reasons"),
             ));
         }
@@ -5383,7 +5413,9 @@ fn progress_header(progress: &TaskProgressView) -> String {
                                     false
                                 }
                         }))));
-        let check_guidance = if coverage_review {
+        let check_guidance = if text_only {
+            "Only observed coverage is evidence."
+        } else if coverage_review {
             header.push_str(if recipe_report {
                 "FINAL REVIEW: A suite is green.\n"
             } else if failed_suite && requested_scope {
@@ -5423,17 +5455,19 @@ fn progress_header(progress: &TaskProgressView) -> String {
             "AUTONOMOUS DISPOSITION current={disposition} disposition_stale={} checks_declared={} proposed_check_gaps={}. {check_guidance} Reports grant no completion or permission.\n",
             run.disposition_stale, run.validation_checks, run.validation_gaps,
         ));
-        if run.disposition_stale {
+        if run.disposition_stale && !text_only {
             header.push_str(
                 "Refresh the stale disposition before final using current observations.\n",
             );
         }
-        if run.final_review_pending && !coverage_review {
+        if run.final_review_pending && !coverage_review && !text_only {
             header.push_str("FINAL REVIEW: Continue feasible authorized work or report an evidenced user-input/external blocker. Failure alone cannot justify stopping.\n");
         }
     }
     if let Some(scope) = progress.completion_repair_scope {
         header.push_str(match scope {
+            agent_contracts::CompletionRepairScope::DurableClosure if text_only =>
+                "COMPLETION CONTROL operator_required/durable_task_closure: task.complete unavailable. Ordinary final does not close Task.\n",
             agent_contracts::CompletionRepairScope::DurableClosure =>
                 "COMPLETION CONTROL operator_required/durable_task_closure: task.complete unavailable; continue authorized work/validation within existing safety and budget gates. Ordinary final does not close Task.\n",
             agent_contracts::CompletionRepairScope::Turn =>
@@ -5798,8 +5832,13 @@ fn progress_fixed_blocks_with_budget(
         blocks.push((PRIO_FRONTIER, line));
     }
     if let Some(used) = progress.discovery_searches_used {
+        let availability = if progress.decision_budget.is_some_and(budget_text_only) {
+            ""
+        } else {
+            "; search remains available within the host total budget"
+        };
         let line = format!(
-            "DISCOVERY USAGE: {used} attempted search call(s) in this user turn; search remains available within the host total budget. Attempts are not successful queries or current-result proof.\n"
+            "DISCOVERY USAGE: {used} attempted search call(s) in this user turn{availability}. Attempts are not successful queries or current-result proof.\n"
         );
         if line.chars().count() <= critical_remaining {
             blocks.push((PRIO_FRONTIER, line));
@@ -10045,6 +10084,49 @@ stale={stale_bytes:?}"
         assert!(text.contains("unfinished deliverables and blockers honestly"));
         assert!(!text.contains("TASK SETTLED"));
         assert!(text.len() <= agent_contracts::MAX_TASK_PROGRESS_PROMPT_CHARS);
+    }
+
+    #[test]
+    fn reserved_text_reply_drops_tool_directions_without_losing_observations() {
+        let mut progress = TaskProgressView {
+            discovery_searches_used: Some(2),
+            autonomous_execution: Some(Box::new(agent_contracts::AutonomousExecutionView {
+                decisions_used: 2,
+                decision_limit: 2,
+                reviews_used: 1,
+                review_limit: 1,
+                remaining_ms: 5000,
+                final_review_pending: true,
+                require_verified_task_completion: false,
+                reported_disposition: None,
+                disposition_stale: true,
+                validation_checks: 0,
+                validation_gaps: 0,
+                cumulative_budget: None,
+                convergence: None,
+            })),
+            ..Default::default()
+        };
+        for (current_round, max_rounds, text_only) in [(1, 1, false), (1, 2, false), (2, 2, true)] {
+            progress.decision_budget = Some(agent_contracts::ModelDecisionBudget {
+                current_round,
+                max_rounds,
+            });
+            let rendered = render_task_progress(&progress);
+            assert!(rendered.contains("2 attempted search"));
+            assert!(rendered.contains("disposition_stale=true"));
+            assert!(rendered.contains("review_pending=true"));
+            for hint in [
+                "standalone task.manage",
+                "verify.run",
+                "search remains available",
+                "Refresh the stale disposition",
+                "Propose a validation_check",
+            ] {
+                assert_eq!(rendered.contains(hint), !text_only, "{hint}: {rendered}");
+            }
+            assert_eq!(rendered.contains("This decision is text-only"), text_only);
+        }
     }
 
     #[test]

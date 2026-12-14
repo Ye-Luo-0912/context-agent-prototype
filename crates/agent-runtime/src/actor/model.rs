@@ -737,7 +737,7 @@ impl VerifiedCloseoutReceipt {
             && reported_validation_is_complete(self.reported.as_ref())
     }
 
-    fn message(&self, packed_turn: Option<&TurnFrame>) -> ModelMessage {
+    fn message(&self, packed_turn: Option<&TurnFrame>, text_only: bool) -> ModelMessage {
         let reference = &self.reference;
         let body = packed_turn.and(self.body.as_deref()).map(str::trim_end);
         let retained_call = self.current_call.as_deref().filter(|call| {
@@ -791,7 +791,11 @@ impl VerifiedCloseoutReceipt {
                     counts.passed, counts.failed, counts.unknown
                 ));
             }
-            summary.push_str("Read the sealed process capture with artifact.read if the answer needs values from its output.");
+            summary.push_str(if text_only {
+                "Full output omitted from this receipt."
+            } else {
+                "Read the sealed process capture with artifact.read if the answer needs values from its output."
+            });
             summary
         };
         let recipe_id = serde_json::json!(&self.recipe_id);
@@ -801,7 +805,11 @@ impl VerifiedCloseoutReceipt {
             "call_id": self.current_call, "source_digest": self.source_digest,
             "source_scope": self.source_scope,
         });
-        let next = if self.supports_direct_delivery() {
+        let next = if text_only && self.supports_direct_delivery() {
+            "Report observed results and any gaps.".to_owned()
+        } else if text_only {
+            "Test coverage is partial or unconfirmed.".to_owned()
+        } else if self.supports_direct_delivery() {
             format!(
                 "Report the observed values and units and any gaps. In task.manage use an execution_disposition object (kind ready_for_review, evidence_call_ids {ids}).",
             )
@@ -1683,7 +1691,10 @@ impl RuntimeActor {
                 .any(|count| *count >= MAX_REPEATED_EXHAUSTED_GRANT_DENIALS)
         }) {
             Some(TextOnlyFinalizationReason::AuthorityGrantExhausted)
-        } else if self.decision_round_limit() > 1 && model_round >= self.decision_round_limit() {
+        } else if crate::prompt::budget_text_only(agent_contracts::ModelDecisionBudget {
+            current_round: model_round,
+            max_rounds: self.decision_round_limit(),
+        }) {
             Some(TextOnlyFinalizationReason::DecisionBudgetExhausted)
         } else if self.requested_suite_observation().is_some()
             || self.requested_suite_sequence().is_some()
@@ -2361,9 +2372,10 @@ impl RuntimeActor {
         });
         // Reserve the compact verified note only when it can support direct
         // delivery. Required evidence still has the full provider budget.
+        let text_delivery = surface_plan.text_only_finalization().is_some();
         let compact_closeout = verified_closeout
             .as_ref()
-            .map(|receipt| receipt.message(None));
+            .map(|receipt| receipt.message(None, text_delivery));
         let reserve_current_receipt = verified_closeout
             .as_ref()
             .is_some_and(VerifiedCloseoutReceipt::supports_direct_delivery)
@@ -2726,8 +2738,10 @@ impl RuntimeActor {
                 .is_some_and(crate::prompt::ordinary_receipt_can_be_foregrounded)
             && let Some(receipt) = verified_closeout
         {
-            let note = receipt
-                .message((!repacking_for_wire).then_some(&final_inputs.actual.input.turn_frame));
+            let note = receipt.message(
+                (!repacking_for_wire).then_some(&final_inputs.actual.input.turn_frame),
+                text_delivery,
+            );
             let included = final_inputs.append_message_if_fits(&note, max_input_budget, |input| {
                 &mut input.current_state_frame
             });
@@ -4140,8 +4154,11 @@ impl RuntimeActor {
             && (compact_closeout
                 || progress.is_some_and(crate::prompt::recipe_report_can_be_considered)))
         .then_some((cap / 4).clamp(64, 2048));
-        let recovery = execution.output_limit_recovery_note(report_chars).or_else(|| {
-            compact_closeout.then(|| {
+        let text_only = progress
+            .and_then(|view| view.decision_budget)
+            .is_some_and(crate::prompt::budget_text_only);
+        let recovery = execution.output_limit_recovery_note(report_chars, text_only).or_else(|| {
+            (compact_closeout && !text_only).then(|| {
                 "CURRENT SOURCE VERIFIED. If this covers the current request, give a short final answer with the result and required references. If a requirement still needs work, choose the next tool to check or complete it.".to_owned()
             })
         });
@@ -4149,7 +4166,11 @@ impl RuntimeActor {
             && progress.is_some_and(crate::prompt::ordinary_receipt_can_be_foregrounded);
         let planning = if self.autonomous_enabled() && cap > 0 && !compact_closeout {
             let chars = (cap / 4).clamp(64, 2048);
-            Some(if ready_receipt {
+            Some(if text_only {
+                format!(
+                    "MODEL OUTPUT BUDGET max_tokens={cap} target_new_text_chars={chars} (planning estimate)."
+                )
+            } else if ready_receipt {
                 format!(
                     "MODEL OUTPUT BUDGET max_tokens={cap} target_new_text_chars={chars} per decision. Tool arguments and answer text share the limit."
                 )
@@ -4166,6 +4187,9 @@ impl RuntimeActor {
             .map(|budget|format!("MODEL TRANSPORT RECOVERY used={}/{}. A previous pure model response failed before acceptance. Its partial calls were discarded; prior accepted observations remain. Make a fresh decision for the original task. Existing decision/deadline/token limits and all unknown usage reservations remain charged. This note grants no effect permission.",budget.transport_recoveries_used,self.state.autonomous_transport_recovery_limit));
         let probe_policy=self.state.retain_settled_probe_failures.then(||"HOST GOAL COMPLETION POLICY: after current trusted verification covers every declared goal criterion, native known-exited unlinked exploratory failures may remain as history. Linked validation failures, unknown/pending work, obligations and Core recovery fences still block. Keep verification current and finish through task.complete; this policy grants no effects.".to_owned());
         let closeout = self.closeout_budget_note();
+        let probe_policy = probe_policy.map(|policy| if text_only {
+            "HOST GOAL COMPLETION POLICY: existing obligations and recovery fences apply. A text reply grants no effects and does not close the task.".to_owned()
+        } else { policy });
         let notes = [planning, recovery, transport, probe_policy, closeout]
             .into_iter()
             .flatten()
