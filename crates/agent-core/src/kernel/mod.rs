@@ -2113,7 +2113,7 @@ fn schema_mismatch_output(
     } else {
         match &repair_shape {
             Some(shape) => format!(
-                "tool error: {message}\nargument_schema_repair: {shape}\nSubmit corrected arguments; this refusal did not execute the tool."
+                "tool error: {message}\nargument_schema_repair: {shape}\nThis refusal did not execute the tool."
             ),
             None => format!("tool error: {message}"),
         }
