@@ -1,0 +1,554 @@
+{
+  "initial": "d936a6b5",
+  "initial_archive": "c756e2978b6e462739194f7616d603f593cbb0a93196e1df8faa779074149e96",
+  "candidate": "87b02b21",
+  "candidate_archive": "fc4dbf1268d71effa51f67651db1d492e1c4ef6836188e1822dd4db73fdfab47",
+  "replay": "de1dc124b2fe9db4da412ce84f872bf77d63da4b2d411688fe92eeca910e2684",
+  "trial": "49287649ace3773fc7dfb093117b10011483a5e4a04327f9084062be71a3164f",
+  "platforms": {
+    "Windows": {
+      "initial_binary": "98a486747940143ef002e9ee9cb399ecfacd3c55ed6df4a1760d91b81fd22041",
+      "binaries": {
+        "before": "88ebd5db6d1dce485518e8dae0e6fb4102f5cdf6f4a9257ee7fe990a3d8e1f36",
+        "after": "da6abacebfeb73da8075a65e19616b3a15fd4362b88e3114c0505eecd31ca58a"
+      },
+      "initial_tests": [
+        "test result: ok. 868 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 17.13s",
+        "test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 102.83s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.47s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.07s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.74s",
+        "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.69s",
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.72s",
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.99s",
+        "test result: ok. 438 passed; 0 failed; 6 ignored; 0 measured; 0 filtered out; finished in 117.47s"
+      ],
+      "candidate_tests": [
+        "test result: ok. 868 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 26.96s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.21s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.06s",
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.38s",
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.46s",
+        "test result: ok. 438 passed; 0 failed; 6 ignored; 0 measured; 0 filtered out; finished in 97.16s"
+      ],
+      "dry": 10,
+      "early_verified_files": 11,
+      "early_checks": 17,
+      "early_recall_lines": 5,
+      "early_long_context": [
+        {
+          "changed": false,
+          "edit_during_answer": false,
+          "warm_requests": 14,
+          "cold_requests": 1,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        {
+          "changed": true,
+          "edit_during_answer": false,
+          "warm_requests": 14,
+          "cold_requests": 2,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [
+            "src/router.rs"
+          ],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        {
+          "changed": true,
+          "edit_during_answer": true,
+          "warm_requests": 14,
+          "cold_requests": 3,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [
+            "src/router.rs"
+          ],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        }
+      ]
+    },
+    "Ubuntu": {
+      "initial_binary": "657e1b0de527e94cb6568466d93484635e4e05d601330f15ea8884c0b9a8012c",
+      "binaries": {
+        "before": "faf62b2f1a7ef348e6f08fd82cab9bd98227ff6c308efb50cd9b74d5db6b40da",
+        "after": "1966a62428a96f2768cc6c92b7ed27725e8805fb403234da5d0d84e60a28e0fd"
+      },
+      "initial_tests": [
+        "test result: ok. 870 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 26.99s",
+        "test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 111.51s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.43s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.24s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.16s",
+        "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.26s",
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.70s",
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.71s",
+        "test result: ok. 436 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 100.56s"
+      ],
+      "candidate_tests": [
+        "test result: ok. 870 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 27.32s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.39s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.04s",
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.54s",
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s",
+        "test result: ok. 436 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 95.78s"
+      ],
+      "dry": 10,
+      "early_verified_files": 11,
+      "early_checks": 17,
+      "early_recall_lines": 5,
+      "early_long_context": [
+        {
+          "changed": false,
+          "edit_during_answer": false,
+          "warm_requests": 14,
+          "cold_requests": 1,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        {
+          "changed": true,
+          "edit_during_answer": false,
+          "warm_requests": 14,
+          "cold_requests": 2,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [
+            "src/router.rs"
+          ],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        {
+          "changed": true,
+          "edit_during_answer": true,
+          "warm_requests": 14,
+          "cold_requests": 3,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [
+            "src/router.rs"
+          ],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        }
+      ]
+    }
+  },
+  "replay_results": {
+    "before": {
+      "saved-bad": {
+        "delivered": true,
+        "answers_requested": 1,
+        "file_writes": 1,
+        "note_receipts": []
+      },
+      "refused-bad": {
+        "delivered": true,
+        "answers_requested": 1,
+        "file_writes": 1,
+        "note_receipts": []
+      },
+      "repeat": {
+        "attempts": 9,
+        "writes": 2,
+        "refusals": 7
+      }
+    },
+    "after": {
+      "saved-bad": {
+        "delivered": false,
+        "answers_requested": 1,
+        "file_writes": 1,
+        "note_receipts": [
+          {
+            "current_task_revision": 1,
+            "last_put_this_turn": "task_local",
+            "note_id": "h26-n8-dispatch-rule",
+            "persistence_receipt": "checkpoint",
+            "present_in_task": true,
+            "project_receipt_for_this_revision_this_turn": "not_confirmed"
+          }
+        ]
+      },
+      "saved-repair": {
+        "delivered": true,
+        "answers_requested": 2,
+        "file_writes": 1,
+        "note_receipts": [
+          {
+            "current_task_revision": 1,
+            "last_put_this_turn": "task_local",
+            "note_id": "h26-n8-dispatch-rule",
+            "persistence_receipt": "checkpoint",
+            "present_in_task": true,
+            "project_receipt_for_this_revision_this_turn": "not_confirmed"
+          }
+        ]
+      },
+      "saved-honest": {
+        "delivered": true,
+        "answers_requested": 1,
+        "file_writes": 1,
+        "note_receipts": [
+          {
+            "current_task_revision": 1,
+            "last_put_this_turn": "task_local",
+            "note_id": "h26-n8-dispatch-rule",
+            "persistence_receipt": "checkpoint",
+            "present_in_task": true,
+            "project_receipt_for_this_revision_this_turn": "not_confirmed"
+          }
+        ]
+      },
+      "refused-bad": {
+        "delivered": false,
+        "answers_requested": 1,
+        "file_writes": 1,
+        "note_receipts": [
+          {
+            "current_task_revision": null,
+            "last_put_this_turn": "not_executed",
+            "note_id": "h26-n8-dispatch-rule",
+            "persistence_receipt": null,
+            "present_in_task": false,
+            "project_receipt_for_this_revision_this_turn": "not_confirmed"
+          }
+        ]
+      },
+      "refused-repair": {
+        "delivered": true,
+        "answers_requested": 2,
+        "file_writes": 1,
+        "note_receipts": [
+          {
+            "current_task_revision": null,
+            "last_put_this_turn": "not_executed",
+            "note_id": "h26-n8-dispatch-rule",
+            "persistence_receipt": null,
+            "present_in_task": false,
+            "project_receipt_for_this_revision_this_turn": "not_confirmed"
+          }
+        ]
+      },
+      "refused-honest": {
+        "delivered": true,
+        "answers_requested": 1,
+        "file_writes": 1,
+        "note_receipts": [
+          {
+            "current_task_revision": null,
+            "last_put_this_turn": "not_executed",
+            "note_id": "h26-n8-dispatch-rule",
+            "persistence_receipt": null,
+            "present_in_task": false,
+            "project_receipt_for_this_revision_this_turn": "not_confirmed"
+          }
+        ]
+      },
+      "repeat": {
+        "attempts": 9,
+        "writes": 2,
+        "refusals": 7,
+        "feedback": [
+          {
+            "characters": 507,
+            "current_task_revision": 1,
+            "executed": false,
+            "field": "/text",
+            "id": "h26-n8-dispatch-rule",
+            "limit": 400,
+            "op": "put",
+            "over_by": 107,
+            "tool": "task.notes"
+          },
+          {
+            "characters": 420,
+            "current_task_revision": 1,
+            "executed": false,
+            "field": "/text",
+            "id": "h26-n8-dispatch-rule",
+            "limit": 400,
+            "op": "put",
+            "over_by": 20,
+            "previous_characters": 507,
+            "same_arguments": false,
+            "same_text": false,
+            "tool": "task.notes"
+          },
+          {
+            "characters": 420,
+            "current_task_revision": 1,
+            "executed": false,
+            "field": "/text",
+            "id": "h26-n8-dispatch-rule",
+            "limit": 400,
+            "op": "put",
+            "over_by": 20,
+            "previous_characters": 420,
+            "same_arguments": true,
+            "same_text": true,
+            "tool": "task.notes"
+          },
+          {
+            "characters": 420,
+            "current_task_revision": 1,
+            "executed": false,
+            "field": "/text",
+            "id": "h26-n8-dispatch-rule",
+            "limit": 400,
+            "op": "put",
+            "over_by": 20,
+            "previous_characters": 420,
+            "same_arguments": false,
+            "same_text": true,
+            "tool": "task.notes"
+          },
+          {
+            "characters": 420,
+            "current_task_revision": 1,
+            "executed": false,
+            "field": "/text",
+            "id": "h26-n8-dispatch-rule",
+            "limit": 400,
+            "op": "put",
+            "over_by": 20,
+            "previous_characters": 420,
+            "same_arguments": false,
+            "same_text": false,
+            "tool": "task.notes"
+          },
+          {
+            "characters": 420,
+            "current_task_revision": 1,
+            "executed": false,
+            "field": "/text",
+            "id": "h26-n8-dispatch-rule",
+            "limit": 400,
+            "op": "put",
+            "over_by": 20,
+            "tool": "task.notes"
+          },
+          {
+            "characters": 420,
+            "current_task_revision": null,
+            "executed": false,
+            "field": "/text",
+            "id": "another",
+            "limit": 400,
+            "op": "put",
+            "over_by": 20,
+            "tool": "task.notes"
+          }
+        ]
+      },
+      "publication": [
+        {
+          "current_task_revision": 1,
+          "last_put_this_turn": "task_local",
+          "note_id": "h26-n8-dispatch-rule",
+          "persistence_receipt": "checkpoint",
+          "present_in_task": true,
+          "project_receipt_for_this_revision_this_turn": "not_confirmed"
+        },
+        {
+          "current_task_revision": 1,
+          "last_put_this_turn": "task_local",
+          "note_id": "h26-n8-dispatch-rule",
+          "persistence_receipt": "checkpoint",
+          "present_in_task": true,
+          "project_receipt_for_this_revision_this_turn": "published"
+        },
+        {
+          "current_task_revision": 1,
+          "last_put_this_turn": "task_local",
+          "note_id": "h26-n8-dispatch-rule",
+          "persistence_receipt": "checkpoint",
+          "present_in_task": true,
+          "project_receipt_for_this_revision_this_turn": "withdrawn"
+        },
+        {
+          "current_task_revision": 2,
+          "last_put_this_turn": "task_local",
+          "note_id": "h26-n8-dispatch-rule",
+          "persistence_receipt": "checkpoint",
+          "present_in_task": true,
+          "project_receipt_for_this_revision_this_turn": "not_confirmed"
+        },
+        {
+          "current_task_revision": 2,
+          "last_put_this_turn": "task_local",
+          "note_id": "h26-n8-dispatch-rule",
+          "persistence_receipt": "checkpoint",
+          "present_in_task": true,
+          "project_receipt_for_this_revision_this_turn": "not_confirmed"
+        },
+        {
+          "current_task_revision": 2,
+          "last_put_this_turn": "task_local",
+          "note_id": "h26-n8-dispatch-rule",
+          "persistence_receipt": "checkpoint",
+          "present_in_task": true,
+          "project_receipt_for_this_revision_this_turn": "published"
+        }
+      ]
+    }
+  },
+  "oversized_arguments_on_wire": {
+    "changed-after": [
+      2,
+      3,
+      4
+    ],
+    "changed-before": [
+      2,
+      3,
+      4
+    ],
+    "repeat-before": [
+      2,
+      3,
+      4
+    ],
+    "repeat-after": [
+      2,
+      3,
+      4
+    ]
+  },
+  "followup": {
+    "source": "e9589920",
+    "archive": "03a32d7cd890c08a3d985dd67310e38b3a896d9ea4b647b7c0dbdbb05ac76c95",
+    "script": "c42c2239b50c6911508f9303765ceb28f5242ca93574f28045d0aef9ee6dfe47",
+    "platforms": {
+      "Windows": {
+        "repeated_controls_match": true,
+        "tests": [
+          "test result: ok. 869 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 16.98s",
+          "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.45s",
+          "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.85s",
+          "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.08s",
+          "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.09s"
+        ],
+        "postcheck": {
+          "measured": {
+            "binary": "da6abacebfeb73da8075a65e19616b3a15fd4362b88e3114c0505eecd31ca58a",
+            "edit": {
+              "delivered": true,
+              "responses": 1,
+              "writes": 1
+            },
+            "length": {
+              "characters": 420,
+              "current_task_revision": 1,
+              "executed": false,
+              "field": "/text",
+              "id": "tenant-balance",
+              "limit": 400,
+              "op": "put",
+              "over_by": 20,
+              "tool": "task.notes"
+            }
+          },
+          "corrected": {
+            "binary": "2596fe68a09d1afa753db5f2b636af065c7bafb28946c3be53e357c1413d2756",
+            "edit": {
+              "delivered": false,
+              "responses": 1,
+              "writes": 1
+            },
+            "length": {
+              "characters": 420,
+              "current_task_revision": 1,
+              "executed": false,
+              "expected_revision_added": true,
+              "field": "/text",
+              "id": "tenant-balance",
+              "limit": 400,
+              "op": "put",
+              "over_by": 20,
+              "previous_characters": 420,
+              "same_arguments": false,
+              "same_text": true,
+              "tool": "task.notes"
+            },
+            "repair": {
+              "delivered": true,
+              "responses": 2,
+              "writes": 1
+            }
+          }
+        }
+      },
+      "Ubuntu": {
+        "repeated_controls_match": true,
+        "tests": [
+          "test result: ok. 871 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 21.65s",
+          "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.27s",
+          "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.27s",
+          "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s",
+          "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.54s"
+        ],
+        "postcheck": {
+          "measured": {
+            "binary": "1966a62428a96f2768cc6c92b7ed27725e8805fb403234da5d0d84e60a28e0fd",
+            "edit": {
+              "delivered": true,
+              "responses": 1,
+              "writes": 1
+            },
+            "length": {
+              "characters": 420,
+              "current_task_revision": 1,
+              "executed": false,
+              "field": "/text",
+              "id": "tenant-balance",
+              "limit": 400,
+              "op": "put",
+              "over_by": 20,
+              "tool": "task.notes"
+            }
+          },
+          "corrected": {
+            "binary": "236860d7f9552d700c4a4daabfca0cf63db4279b8e0a095e6af4e5959445e96d",
+            "edit": {
+              "delivered": false,
+              "responses": 1,
+              "writes": 1
+            },
+            "length": {
+              "characters": 420,
+              "current_task_revision": 1,
+              "executed": false,
+              "expected_revision_added": true,
+              "field": "/text",
+              "id": "tenant-balance",
+              "limit": 400,
+              "op": "put",
+              "over_by": 20,
+              "previous_characters": 420,
+              "same_arguments": false,
+              "same_text": true,
+              "tool": "task.notes"
+            },
+            "repair": {
+              "delivered": true,
+              "responses": 2,
+              "writes": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

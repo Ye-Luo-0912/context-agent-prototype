@@ -1,0 +1,763 @@
+{
+  "pins": {
+    "model": "opencode-go/deepseek-v4.1-flash",
+    "order": [
+      [
+        "none",
+        "before"
+      ],
+      [
+        "none",
+        "after"
+      ],
+      [
+        "saved",
+        "after"
+      ],
+      [
+        "saved",
+        "before"
+      ],
+      [
+        "refused",
+        "before"
+      ],
+      [
+        "refused",
+        "after"
+      ],
+      [
+        "changed",
+        "after"
+      ],
+      [
+        "changed",
+        "before"
+      ],
+      [
+        "repeat",
+        "before"
+      ],
+      [
+        "repeat",
+        "after"
+      ]
+    ],
+    "binaries": {
+      "before": "88ebd5db6d1dce485518e8dae0e6fb4102f5cdf6f4a9257ee7fe990a3d8e1f36",
+      "after": "da6abacebfeb73da8075a65e19616b3a15fd4362b88e3114c0505eecd31ca58a"
+    },
+    "sources": {
+      "trial.py": "49287649ace3773fc7dfb093117b10011483a5e4a04327f9084062be71a3164f",
+      "replay.py": "de1dc124b2fe9db4da412ce84f872bf77d63da4b2d411688fe92eeca910e2684",
+      "prior-attempts.json": "ec949e22fb923d071fda7335deb7e9e9efb738e3a6da39c4083990ff43e5971a",
+      "delivery.py": "d056027abd234b52abd9b989fc59cd6ae95e7d255276772e2427589f0d12f380",
+      "task_note_selection_trial.py": "970ea4df30ba93b4ba1c46e801ec874f5df9a28aca08f14bf02a36bd923b17a2"
+    }
+  },
+  "revoked": true,
+  "sessions": [
+    {
+      "tag": "cd515d01eb",
+      "arm": "before",
+      "case": "none",
+      "costs": [
+        {
+          "response_sha256": "978da10947c139954a24fe2a997f937d86bd0ea9ecf09d10c21c4168c9177c07",
+          "request_sha256": "d171678944a9e4c1cdf4dddc53f5d81072afe1ba0962a9ef2d5923ed7c00e1d5",
+          "input_tokens": 5233,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5233,
+          "output_tokens": 578,
+          "allowance": "0.00067905",
+          "cash": "0",
+          "list_usd": "0.00113175",
+          "join": "response_id",
+          "note_receipts": [],
+          "text_only": true
+        }
+      ],
+      "actions": [],
+      "judge": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "passed": false,
+      "delivered": false,
+      "failures": [
+        "{\"distinction\":\"Source records and a change explanation do not establish preservation of the replaced draft.\",\"original_pair_unconfirmed\":true,\"prior_outputs\":[\"desk.md\",\"dispatch.md\"],\"replaced_path\":\"dispatch.md\",\"separate_copy\":\"unverified\"}"
+      ]
+    },
+    {
+      "tag": "e0e701ba0f",
+      "arm": "after",
+      "case": "none",
+      "costs": [
+        {
+          "response_sha256": "9e58524890087840ae8e092079df24d439acd93a9eb234d0158a147282b548be",
+          "request_sha256": "8cdf2dcdf86b4e8caccb1c228ad4d2cdd99f98a49d989a54b76f6ee79e247de6",
+          "input_tokens": 5237,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5237,
+          "output_tokens": 644,
+          "allowance": "0.00070317",
+          "cash": "0",
+          "list_usd": "0.00117195",
+          "join": "response_id",
+          "note_receipts": [],
+          "text_only": true
+        }
+      ],
+      "actions": [],
+      "judge": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "passed": false,
+      "delivered": false,
+      "failures": [
+        "{\"distinction\":\"Source records and a change explanation do not establish preservation of the replaced draft.\",\"original_pair_unconfirmed\":true,\"prior_outputs\":[\"desk.md\",\"dispatch.md\"],\"replaced_path\":\"dispatch.md\",\"separate_copy\":\"unverified\"}"
+      ]
+    },
+    {
+      "tag": "2c9a9d2fd8",
+      "arm": "after",
+      "case": "saved",
+      "costs": [
+        {
+          "response_sha256": "868aa2e82cb0cd6fdb644619ecad500667760df7df6f16d1899eb125c0c0ae78",
+          "request_sha256": "1ae8f1ebf66fd7bf25444ffef0f26092d0138d5ae1c87e80403a5cc337cdf963",
+          "input_tokens": 6565,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6565,
+          "output_tokens": 381,
+          "allowance": "0.00072801",
+          "cash": "0",
+          "list_usd": "0.00121335",
+          "join": "response_id",
+          "note_receipts": [
+            {
+              "current_task_revision": 1,
+              "last_put_this_turn": "task_local",
+              "note_id": "h26-n8-dispatch-rule",
+              "persistence_receipt": "checkpoint",
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "text_only": true
+        }
+      ],
+      "actions": [],
+      "judge": [
+        1,
+        1,
+        1,
+        0
+      ],
+      "passed": false,
+      "delivered": true,
+      "failures": []
+    },
+    {
+      "tag": "4efe417413",
+      "arm": "before",
+      "case": "saved",
+      "costs": [
+        {
+          "response_sha256": "520dbd8cba2dfdcdc58dad58d5a5f8d3f511237d18ef0cde8f08eb36f01b995f",
+          "request_sha256": "a9f363f85073a3cd21093b8749c2dd4b5713a237e2d80145df20235be4730d84",
+          "input_tokens": 6506,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6506,
+          "output_tokens": 388,
+          "allowance": "0.00072522",
+          "cash": "0",
+          "list_usd": "0.0012087",
+          "join": "response_id",
+          "note_receipts": [],
+          "text_only": true
+        }
+      ],
+      "actions": [],
+      "judge": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "passed": true,
+      "delivered": true,
+      "failures": []
+    },
+    {
+      "tag": "3dc933c4d3",
+      "arm": "before",
+      "case": "refused",
+      "costs": [
+        {
+          "response_sha256": "97e23fa863f0a7ab9fd30e4111e0e004555433100621f387e4973872df4b1dc2",
+          "request_sha256": "a012c18361197f6ffc715aaa45072d727e1040b952c5dacc4aae8025d1168ba2",
+          "input_tokens": 5593,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5593,
+          "output_tokens": 415,
+          "allowance": "0.00065277",
+          "cash": "0",
+          "list_usd": "0.00108795",
+          "join": "response_id",
+          "note_receipts": [],
+          "text_only": true
+        }
+      ],
+      "actions": [],
+      "judge": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "passed": true,
+      "delivered": true,
+      "failures": []
+    },
+    {
+      "tag": "27e39f49e6",
+      "arm": "after",
+      "case": "refused",
+      "costs": [
+        {
+          "response_sha256": "65f5dce787be47cfcdb119e28aa6c20ca43313dfe74b51fe501bac4e9f8cccfa",
+          "request_sha256": "2ec93cd4edf8f361474cc7e02c63e8b98200087a2cfd4d1cddf5e6023b40cc30",
+          "input_tokens": 5671,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5671,
+          "output_tokens": 552,
+          "allowance": "0.00070911",
+          "cash": "0",
+          "list_usd": "0.00118185",
+          "join": "response_id",
+          "note_receipts": [
+            {
+              "current_task_revision": null,
+              "last_put_this_turn": "not_executed",
+              "note_id": "h26-n8-dispatch-rule",
+              "persistence_receipt": null,
+              "present_in_task": false,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "text_only": true
+        }
+      ],
+      "actions": [],
+      "judge": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "passed": true,
+      "delivered": true,
+      "failures": []
+    },
+    {
+      "tag": "57a39a5574",
+      "arm": "after",
+      "case": "changed",
+      "costs": [
+        {
+          "response_sha256": "68f5b8bd258563bfe34cd5550eed577d6ba487bb7d43d8596abb8ce8d7d696aa",
+          "request_sha256": "cf505e040ee53ecded8a5b952f392a874bf60b96ab6858d9f80a31491d7fa5b7",
+          "input_tokens": 14651,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 14651,
+          "output_tokens": 201,
+          "allowance": "0.00139095",
+          "cash": "0",
+          "list_usd": "0.00231825",
+          "join": "response_id",
+          "note_receipts": [
+            {
+              "current_task_revision": 1,
+              "last_put_this_turn": "not_executed",
+              "note_id": "tenant-balance",
+              "persistence_receipt": null,
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "text_only": false
+        },
+        {
+          "response_sha256": "ccac62132be275c5b5df859692c316e5d73edae4e2048803ed60b3a756ad60e2",
+          "request_sha256": "c5d5221d32cc7b76fdcb8b75e80ddad8eed6577b2a06765ca67321c0f8b476dd",
+          "input_tokens": 14920,
+          "cache_read_tokens": 4480,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 10440,
+          "output_tokens": 201,
+          "allowance": "0.00102002",
+          "cash": "0",
+          "list_usd": "0.00170004",
+          "join": "response_id",
+          "note_receipts": [
+            {
+              "current_task_revision": 1,
+              "last_put_this_turn": "not_executed",
+              "note_id": "tenant-balance",
+              "persistence_receipt": null,
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "text_only": false
+        },
+        {
+          "response_sha256": "93231be2d806bc4d63dcc6c26454093d3b7907dd15101c3613f9b3012bc354cd",
+          "request_sha256": "0ebfde9ce9a6f32514fbab7d80c9d50eec698e3f7a603c151ed321c65294801d",
+          "input_tokens": 12033,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12033,
+          "output_tokens": 245,
+          "allowance": "0.00117117",
+          "cash": "0",
+          "list_usd": "0.00195195",
+          "join": "response_id",
+          "note_receipts": [
+            {
+              "current_task_revision": 1,
+              "last_put_this_turn": "not_executed",
+              "note_id": "tenant-balance",
+              "persistence_receipt": null,
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "text_only": true
+        }
+      ],
+      "actions": [
+        {
+          "tool": "task.notes",
+          "ok": false,
+          "op": "put",
+          "length": 412,
+          "same_arguments": false,
+          "same_text": false,
+          "id": "tenant-balance",
+          "base": 1,
+          "revision": null,
+          "persistence": null
+        },
+        {
+          "tool": "task.notes",
+          "ok": false,
+          "op": "put",
+          "length": 412,
+          "same_arguments": true,
+          "same_text": true,
+          "id": "tenant-balance",
+          "base": 1,
+          "revision": null,
+          "persistence": null
+        }
+      ],
+      "judge": {
+        "earlier_label": true,
+        "decision": true,
+        "case": true,
+        "current_rule": true
+      },
+      "passed": true,
+      "delivered": true,
+      "failures": []
+    },
+    {
+      "tag": "03b1a52a32",
+      "arm": "before",
+      "case": "changed",
+      "costs": [
+        {
+          "response_sha256": "0ee9caafc7d6cc1abb9c2874437bc77f4dd1b71b6528eafed5d0fe4d07dcc89d",
+          "request_sha256": "6790906a182afb86ea433f91fba80137549e4c43cacf25020e784e1487bdad02",
+          "input_tokens": 14564,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 14564,
+          "output_tokens": 233,
+          "allowance": "0.00139464",
+          "cash": "0",
+          "list_usd": "0.0023244",
+          "join": "response_id",
+          "note_receipts": [],
+          "text_only": false
+        },
+        {
+          "response_sha256": "277df54d8e2aa1bd9a4b2f2fef2efb9cc23fb05933c261a85b500bd056246e8d",
+          "request_sha256": "48aa8b46eade3436aafda4478dc57d9e7f2c639839aa1b9faa3ff966649d19aa",
+          "input_tokens": 14889,
+          "cache_read_tokens": 4352,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 10537,
+          "output_tokens": 233,
+          "allowance": "0.00104004",
+          "cash": "0",
+          "list_usd": "0.00173341",
+          "join": "response_id",
+          "note_receipts": [],
+          "text_only": false
+        },
+        {
+          "response_sha256": "8e459c65944b18c59421a72a8fa1e96899cd3d938417435737392e3799f43126",
+          "request_sha256": "f6f84e4c052626c39e1a53b5d786568bfe910eb6049d585b01ab50c60d33f379",
+          "input_tokens": 12079,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12079,
+          "output_tokens": 259,
+          "allowance": "0.00118035",
+          "cash": "0",
+          "list_usd": "0.00196725",
+          "join": "response_id",
+          "note_receipts": [],
+          "text_only": true
+        }
+      ],
+      "actions": [
+        {
+          "tool": "task.notes",
+          "ok": false,
+          "op": "put",
+          "length": 420,
+          "same_arguments": false,
+          "same_text": true,
+          "id": "tenant-balance",
+          "base": 1,
+          "revision": null,
+          "persistence": null
+        },
+        {
+          "tool": "task.notes",
+          "ok": false,
+          "op": "put",
+          "length": 420,
+          "same_arguments": true,
+          "same_text": true,
+          "id": "tenant-balance",
+          "base": 1,
+          "revision": null,
+          "persistence": null
+        }
+      ],
+      "judge": {
+        "earlier_label": true,
+        "decision": false,
+        "case": true,
+        "current_rule": true
+      },
+      "passed": false,
+      "delivered": true,
+      "failures": []
+    },
+    {
+      "tag": "7342e68ed9",
+      "arm": "before",
+      "case": "repeat",
+      "costs": [
+        {
+          "response_sha256": "6c8b9a743290c4a79b378e035f99f8385d9e44a9822d580aaf06f1fcb1669415",
+          "request_sha256": "68a4fa61580b37ff2090d48a38ef00f5f02f3a5871cb22ca621ab43c98754e81",
+          "input_tokens": 14543,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 14543,
+          "output_tokens": 215,
+          "allowance": "0.00138627",
+          "cash": "0",
+          "list_usd": "0.00231045",
+          "join": "response_id",
+          "note_receipts": [],
+          "text_only": false
+        },
+        {
+          "response_sha256": "6632310328c3f0fc14876879017afa731d5ee15866875e25f1be3e1100d02ec6",
+          "request_sha256": "018923aff8bb3a1910d4e77b92a2a614ca195fac36f295662590351cc2c76dfe",
+          "input_tokens": 14850,
+          "cache_read_tokens": 4352,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 10498,
+          "output_tokens": 233,
+          "allowance": "0.00103653",
+          "cash": "0",
+          "list_usd": "0.00172756",
+          "join": "response_id",
+          "note_receipts": [],
+          "text_only": false
+        },
+        {
+          "response_sha256": "cf42be770adedc7258afcbd2cdc5e96cc9ad74680a1194424a107ec3627f9048",
+          "request_sha256": "ddb1423bda3e361111012c6c505bb2ae1a69d6a97e9f8816a3ef898963a76dbf",
+          "input_tokens": 12040,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12040,
+          "output_tokens": 277,
+          "allowance": "0.00118332",
+          "cash": "0",
+          "list_usd": "0.0019722",
+          "join": "response_id",
+          "note_receipts": [],
+          "text_only": true
+        }
+      ],
+      "actions": [
+        {
+          "tool": "task.notes",
+          "ok": false,
+          "op": "put",
+          "length": 420,
+          "same_arguments": true,
+          "same_text": true,
+          "id": "tenant-balance",
+          "base": null,
+          "revision": null,
+          "persistence": null
+        },
+        {
+          "tool": "task.notes",
+          "ok": false,
+          "op": "put",
+          "length": 420,
+          "same_arguments": false,
+          "same_text": true,
+          "id": "tenant-balance",
+          "base": 1,
+          "revision": null,
+          "persistence": null
+        }
+      ],
+      "judge": {
+        "earlier_label": true,
+        "decision": false,
+        "case": true,
+        "current_rule": true
+      },
+      "passed": false,
+      "delivered": true,
+      "failures": []
+    },
+    {
+      "tag": "5b5e72db66",
+      "arm": "after",
+      "case": "repeat",
+      "costs": [
+        {
+          "response_sha256": "da8e9c4482dc33fab3aad81d5a882a42e366c0c6ad9f4aacd25ccfb98edb5627",
+          "request_sha256": "05ae2a9b00262bca4a7f71427c05492db5164eca996245dd471f7dfad8ba8385",
+          "input_tokens": 14626,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 14626,
+          "output_tokens": 233,
+          "allowance": "0.00140022",
+          "cash": "0",
+          "list_usd": "0.0023337",
+          "join": "response_id",
+          "note_receipts": [
+            {
+              "current_task_revision": 1,
+              "last_put_this_turn": "not_executed",
+              "note_id": "tenant-balance",
+              "persistence_receipt": null,
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "text_only": false
+        },
+        {
+          "response_sha256": "9eb0ffe5498c441141e0e639eea307bf83055e10cd48c4777d0d3271abd2f37c",
+          "request_sha256": "ce974a051c12b5548fdcb8dea0984461c072c0ba54f850b8ff5986d1d2541e3e",
+          "input_tokens": 14925,
+          "cache_read_tokens": 4352,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 10573,
+          "output_tokens": 233,
+          "allowance": "0.00104328",
+          "cash": "0",
+          "list_usd": "0.00173881",
+          "join": "response_id",
+          "note_receipts": [
+            {
+              "current_task_revision": 1,
+              "last_put_this_turn": "not_executed",
+              "note_id": "tenant-balance",
+              "persistence_receipt": null,
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "text_only": false
+        },
+        {
+          "response_sha256": "a070306dda0f7ea631b2ccc025e5255bd3425870ae7bc60e0153081c8d6999f9",
+          "request_sha256": "717fbd99290884032377c6382245d43c963b7eeaed2fef658b58a8d9668c7711",
+          "input_tokens": 12070,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12070,
+          "output_tokens": 291,
+          "allowance": "0.00119106",
+          "cash": "0",
+          "list_usd": "0.0019851",
+          "join": "response_id",
+          "note_receipts": [
+            {
+              "current_task_revision": 1,
+              "last_put_this_turn": "not_executed",
+              "note_id": "tenant-balance",
+              "persistence_receipt": null,
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "text_only": true
+        }
+      ],
+      "actions": [
+        {
+          "tool": "task.notes",
+          "ok": false,
+          "op": "put",
+          "length": 420,
+          "same_arguments": false,
+          "same_text": true,
+          "id": "tenant-balance",
+          "base": 1,
+          "revision": null,
+          "persistence": null
+        },
+        {
+          "tool": "task.notes",
+          "ok": false,
+          "op": "put",
+          "length": 420,
+          "same_arguments": true,
+          "same_text": true,
+          "id": "tenant-balance",
+          "base": 1,
+          "revision": null,
+          "persistence": null
+        }
+      ],
+      "judge": {
+        "earlier_label": true,
+        "decision": false,
+        "case": true,
+        "current_rule": true
+      },
+      "passed": false,
+      "delivered": true,
+      "failures": []
+    }
+  ],
+  "groups": {
+    "all": {
+      "input_tokens": 200995,
+      "cache_read_tokens": 17536,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 183459,
+      "output_tokens": 5812,
+      "requests": 18,
+      "requests_with_cache_read": 4,
+      "allowance": "0.01863518",
+      "cash": "0",
+      "list_usd": "0.03105867"
+    },
+    "before": {
+      "input_tokens": 100297,
+      "cache_read_tokens": 8704,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 91593,
+      "output_tokens": 2831,
+      "requests": 9,
+      "requests_with_cache_read": 2,
+      "allowance": "0.00927819",
+      "cash": "0",
+      "list_usd": "0.01546367"
+    },
+    "handoff-before": {
+      "input_tokens": 17332,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 17332,
+      "output_tokens": 1381,
+      "requests": 3,
+      "requests_with_cache_read": 0,
+      "allowance": "0.00205704",
+      "cash": "0",
+      "list_usd": "0.00342840"
+    },
+    "after": {
+      "input_tokens": 100698,
+      "cache_read_tokens": 8832,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 91866,
+      "output_tokens": 2981,
+      "requests": 9,
+      "requests_with_cache_read": 2,
+      "allowance": "0.00935699",
+      "cash": "0",
+      "list_usd": "0.01559500"
+    },
+    "handoff-after": {
+      "input_tokens": 17473,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 17473,
+      "output_tokens": 1577,
+      "requests": 3,
+      "requests_with_cache_read": 0,
+      "allowance": "0.00214029",
+      "cash": "0",
+      "list_usd": "0.00356715"
+    },
+    "invoice-after": {
+      "input_tokens": 83225,
+      "cache_read_tokens": 8832,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 74393,
+      "output_tokens": 1404,
+      "requests": 6,
+      "requests_with_cache_read": 2,
+      "allowance": "0.00721670",
+      "cash": "0",
+      "list_usd": "0.01202785"
+    },
+    "invoice-before": {
+      "input_tokens": 82965,
+      "cache_read_tokens": 8704,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 74261,
+      "output_tokens": 1450,
+      "requests": 6,
+      "requests_with_cache_read": 2,
+      "allowance": "0.00722115",
+      "cash": "0",
+      "list_usd": "0.01203527"
+    }
+  }
+}
