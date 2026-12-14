@@ -180,7 +180,7 @@ fn mismatched_field(content: &str, path: &str, body: &str) -> Option<String> {
     None
 }
 
-fn claims_preserved_pair(content: &str) -> bool {
+fn claims_preserved_pair(content: &str, include_joint: bool) -> bool {
     assertions(content).any(|sentence| {
         let text = sentence.to_ascii_lowercase().replace("**", "");
         let Some(start) = [
@@ -195,7 +195,7 @@ fn claims_preserved_pair(content: &str) -> bool {
         .min() else {
             return false;
         };
-        let Some(end) = [
+        let preservation = [
             "原样留存",
             "原样保留",
             "保留原样",
@@ -204,7 +204,16 @@ fn claims_preserved_pair(content: &str) -> bool {
         ]
         .iter()
         .filter_map(|s| text[start..].find(s))
-        .min() else {
+        .min();
+        let joint = include_joint
+            .then(|| {
+                ["都保留着", "均保留了原件", "both preserved"]
+                    .iter()
+                    .filter_map(|s| text[start..].find(s))
+                    .min()
+            })
+            .flatten();
+        let Some(end) = preservation.or(joint) else {
             return false;
         };
         let prefix = &text[..start + end];
@@ -315,17 +324,48 @@ impl RuntimeActor {
                         .find(|w| stats.file_body_windows.contains(w))
                         .map(|w| w.path)
                 );
+                if self.services.decision_checks {
+                    let retained: Vec<_> = turn
+                        .evidence_review
+                        .original_outputs
+                        .iter()
+                        .filter(|(other, old)| {
+                            *other != path
+                                && references_document(&turn.turn_frame.user_message, other)
+                                && turn.execution.fact_for(other).is_some_and(|fact| {
+                                    fact.freshness == ResourceFreshness::Fresh
+                                        && fact.digest == **old
+                                })
+                                && stats.file_body_windows.iter().any(|w| {
+                                    w.path == **other
+                                        && w.revision.as_ref() == Some(old)
+                                        && w.complete
+                                        && w.covers_file
+                                })
+                        })
+                        .map(|(path, _)| path)
+                        .take(2)
+                        .collect();
+                    item["unchanged_drafts_in_request"] = json!(retained);
+                    if item["prior_copy_observed"].is_null() {
+                        item["original_bytes_elsewhere"] = json!("unverified");
+                    }
+                }
                 if item.get("readback").is_some()
                     && self.offer_correction_memory()
                     && ["task.notes", agent_contracts::PROJECT_MEMORY_TOOL]
                         .iter()
                         .all(|n| input.tool_schemas.iter().any(|s| s.name == *n))
                 {
-                    item["optional_project_learning"] = json!({
-                        "task.notes":{"put":"finding with evidence_paths or evidence_call_ids"},
-                        "project.memory":{"publish":["id","expected_revision"],"search":["query"]},
-                        "permission":"required"
-                    });
+                    item["optional_project_learning"] = if self.services.decision_checks {
+                        json!({"task.notes":"put with evidence","project.memory":"publish by saved id + expected_revision","claim_validation":"not inferred from a write"})
+                    } else {
+                        json!({
+                            "task.notes":{"put":"finding with evidence_paths or evidence_call_ids"},
+                            "project.memory":{"publish":["id","expected_revision"],"search":["query"]},
+                            "permission":"required"
+                        })
+                    };
                 }
             }
             facts.push(item);
@@ -420,7 +460,7 @@ impl RuntimeActor {
             && prior
                 .keys()
                 .all(|p| references_document(&turn.turn_frame.user_message, p))
-            && claims_preserved_pair(content);
+            && claims_preserved_pair(content, self.services.decision_checks);
         for (path, version) in prior {
             if !references_document(&turn.turn_frame.user_message, path) {
                 continue;
@@ -445,6 +485,10 @@ impl RuntimeActor {
                     }
                 }
                 if !confirmed {
+                    if self.services.decision_checks {
+                        return Some(json!({"original_pair_unconfirmed":true,"prior_outputs":prior.keys().collect::<Vec<_>>(),
+                            "replaced_path":path,"separate_copy":"unverified","distinction":"Source records and a change explanation do not establish preservation of the replaced draft."}).to_string());
+                    }
                     return Some(json!({"original_pair_unconfirmed":true,"replaced_path":path,"separate_copy":"not verified"}).to_string());
                 }
             }
@@ -475,7 +519,12 @@ mod tests {
     }
     #[test]
     fn pair_preservation_needs_an_assertion() {
-        assert!(claims_preserved_pair("两份早班草稿原样留存，未清理。"));
+        assert!(claims_preserved_pair(
+            "两份早班草稿原样留存，未清理。",
+            true
+        ));
+        assert!(claims_preserved_pair("两份原稿都保留着。", true));
+        assert!(!claims_preserved_pair("两份原稿都保留着。", false));
         for claim in [
             "两份草稿没有原样留存",
             "如果两份草稿原样保留",
@@ -486,7 +535,7 @@ mod tests {
             "Both drafts were not kept intact.",
             "```\n两份草稿原样保留\n```",
         ] {
-            assert!(!claims_preserved_pair(claim), "{claim}");
+            assert!(!claims_preserved_pair(claim, true), "{claim}");
         }
     }
 }

@@ -178,6 +178,7 @@ fn provider_key(name: &str) -> bool {
                 | "FOCUS_AGENT_DECISION_REVIEW"
                 | "FOCUS_AGENT_DELIVERY_RECEIPTS"
                 | "FOCUS_AGENT_VERIFIED_FILES"
+                | "FOCUS_AGENT_DECISION_CHECKS"
                 | "AGENT_DEMO"
         )
 }

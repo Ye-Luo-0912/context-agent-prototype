@@ -317,6 +317,7 @@ impl RuntimeActor {
             active,
             note,
             directive_revision: execution.directive_revision,
+            decision_checks: self.services.decision_checks,
         })
     }
 }
@@ -327,6 +328,7 @@ struct CapturedProjectMemoryWrite {
     active: TaskId,
     note: Option<TaskNote>,
     directive_revision: u64,
+    decision_checks: bool,
 }
 
 impl CapturedProjectMemoryWrite {
@@ -341,6 +343,41 @@ impl CapturedProjectMemoryWrite {
             ));
         }
         if let Some(note) = &self.note {
+            if self.decision_checks
+                && note
+                    .basis
+                    .as_ref()
+                    .is_some_and(|basis| basis.scope == TaskNoteScope::Sources)
+            {
+                // Do not offer an old observation as a current reusable
+                // lesson. Approval, publication and later search retain their
+                // own checks. This verifies inputs, never the inference.
+                let paths = source_paths(note)
+                    .map(str::to_owned)
+                    .collect::<std::collections::BTreeSet<_>>();
+                if paths.len() > MAX_SOURCE_CHECKS {
+                    return Err(AgentError::InvalidRequest(
+                        "Too many sources to confirm for publication".into(),
+                    ));
+                }
+                let checks = tokio::select! {
+                    biased;
+                    _=cancel.cancelled()=>return Err(AgentError::Cancelled),
+                    checks=check_resource_revisions_until(&self.workspace,paths.into_iter().collect(),
+                        Instant::now()+super::revalidation::REVALIDATION_TIMEOUT)=>checks,
+                };
+                let current = assess_sources(note, |path| {
+                    checks
+                        .get(path)
+                        .and_then(|v| v.as_ref().ok())
+                        .map(|v| v.as_deref())
+                });
+                if current.validity(TaskNoteApplicability::SourceBound)
+                    != TaskNoteValidity::SourcesUnchanged
+                {
+                    return Err(AgentError::InvalidRequest("Source-bound note remains local. Its evidence has changed, is missing or cannot be revalidated.".into()));
+                }
+            }
             let references = note
                 .evidence
                 .iter()
@@ -407,14 +444,19 @@ fn mentions_project_memory(directive: &str) -> bool {
     .any(|term| directive.contains(term))
 }
 
+pub(super) struct SearchContext<'a> {
+    pub(super) workspace: Option<&'a Workspace>,
+    pub(super) directive_revision: Option<u64>,
+    pub(super) decision_checks: bool,
+}
+
 /// Search resolves on the admitted tool worker. Only a fenced current
 /// operation can deliver its results to the model.
 pub(super) async fn resolve_search(
-    workspace: Option<&Workspace>,
+    context: SearchContext<'_>,
     output: &mut ToolOutput,
     identity: &ToolOperationIdentity,
     query: ProjectMemoryQuery,
-    active_directive_revision: Option<u64>,
     cancel: &CancellationToken,
     execution_deadline: Option<Instant>,
 ) {
@@ -425,7 +467,7 @@ pub(super) async fn resolve_search(
         Ok(()) => tokio::select! {
             biased;
             _ = cancel.cancelled() => Err(AgentError::Cancelled),
-            result = search(workspace, output, query, identity.task_id.zip(active_directive_revision), deadline) => result,
+            result = search(context.workspace, output, query, identity.task_id.zip(context.directive_revision), deadline,context.decision_checks) => result,
         },
     };
     if let Err(error) = result {
@@ -439,7 +481,18 @@ async fn search(
     query: ProjectMemoryQuery,
     active: Option<(TaskId, u64)>,
     deadline: Instant,
+    decision_checks: bool,
 ) -> AgentResult<()> {
+    // Keep provisional records searchable. Their evidence may still be
+    // current, but an open hypothesis is not a recommendation.
+    let usable = |hit: &ProjectMemoryHit| {
+        current_and_applicable(hit)
+            && (!decision_checks
+                || matches!(
+                    hit.kind,
+                    agent_contracts::TaskNoteKind::Finding | agent_contracts::TaskNoteKind::Failure
+                ))
+    };
     let workspace = workspace.ok_or_else(disabled)?;
     let mut candidates =
         tokio::time::timeout_at(deadline, workspace.search_project_notes_page(query.clone()))
@@ -674,7 +727,7 @@ impl SearchSourceChecks {
     }
 }
 
-fn usable(hit: &ProjectMemoryHit) -> bool {
+fn current_and_applicable(hit: &ProjectMemoryHit) -> bool {
     hit.status == ProjectMemoryStatus::SourcesUnchanged
         && matches!(
             hit.applicability,

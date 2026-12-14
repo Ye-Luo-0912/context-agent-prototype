@@ -898,6 +898,7 @@ impl RuntimeActor {
             .turn
             .as_ref()
             .map(|turn| turn.execution.directive_revision);
+        let decision_checks = self.services.decision_checks;
         let memory_preparer = self.project_memory_preparer(&call);
         let project_workspace = (call.name == agent_contracts::PROJECT_MEMORY_TOOL)
             .then(|| self.services.project_memory_workspace().cloned())
@@ -1023,11 +1024,14 @@ impl RuntimeActor {
                             agent_contracts::ProjectMemoryRequest::Search(query),
                         ) if recovery_required.is_none() => {
                             project_memory::resolve_search(
-                                project_workspace.as_ref(),
+                                project_memory::SearchContext {
+                                    workspace: project_workspace.as_ref(),
+                                    directive_revision: memory_directive_revision,
+                                    decision_checks,
+                                },
                                 &mut output,
                                 &completion_identity,
                                 query,
-                                memory_directive_revision,
                                 &cancel,
                                 deadline,
                             )

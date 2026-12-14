@@ -1504,6 +1504,29 @@ impl RuntimeActor {
         // set. Runtime owns the sole bounded projection so Task MustSurface
         // can never disappear inside a provider adapter before policy sees it.
         let mut candidates = self.services.tool_snapshot();
+        // Keep the operation contract stable across decisions. The first
+        // description line survives provider-side schema shortening.
+        if self.services.decision_checks {
+            for spec in &mut candidates.specs {
+                match spec.name.as_str() {
+                    agent_contracts::PROJECT_MEMORY_TOOL => {
+                        spec.description="Search by query. Publish or withdraw a saved task.notes id and expected_revision with permission.".into();
+                        spec.input_schema["properties"]["op"]["description"] = serde_json::json!(
+                            "search: query. publish / withdraw: id + expected_revision. Publication shares an advisory claim."
+                        );
+                        spec.input_schema["properties"]["query"]["description"] =
+                            serde_json::json!("For search only.");
+                    }
+                    "task.notes" => {
+                        spec.description="Save a task-local claim. A source-bound lesson can later be shared via project.memory.".into();
+                        spec.input_schema["properties"]["text"]["description"] = serde_json::json!(
+                            "For a reusable lesson, its conditions and possible counterexamples can matter more than this case's outcome."
+                        );
+                    }
+                    _ => {}
+                }
+            }
+        }
         if self.services.decision_review == crate::DecisionReview::Choice
             && self.decision_review_context()
             && self.offer_pair_choice()

@@ -192,6 +192,7 @@ impl RuntimeActor {
                     self.checkpoint_store().is_some(),
                     None,
                     self.services.project_memory_workspace().is_some(),
+                    self.services.decision_checks,
                 );
                 return Some(completion);
             }
@@ -306,6 +307,7 @@ impl RuntimeActor {
                     false,
                     None,
                     self.services.project_memory_workspace().is_some(),
+                    self.services.decision_checks,
                 );
             }
             Err(error) => refuse_note_request(output, error),
@@ -404,6 +406,7 @@ impl RuntimeActor {
                 true,
                 Some(sequence),
                 self.services.project_memory_workspace().is_some(),
+                self.services.decision_checks,
             ),
             Err(error) => {
                 completion.recovery_required = Some(crate::output::bound_error_message(format!(
@@ -482,6 +485,7 @@ fn format_note_response(
     durable: bool,
     checkpoint_sequence: Option<u64>,
     project_memory_available: bool,
+    decision_checks: bool,
 ) {
     let persistence = if durable { "checkpoint" } else { "memory_only" };
     output.summary = format!("task note {} at revision {}", note.id, note.revision);
@@ -490,7 +494,20 @@ fn format_note_response(
         "persistence":persistence,"checkpoint_sequence":checkpoint_sequence,
         "storage_scope":"task_local",
     });
-    if project_memory_available {
+    let candidate = !note.evidence.is_empty()
+        && matches!(
+            note.kind,
+            agent_contracts::TaskNoteKind::Finding | agent_contracts::TaskNoteKind::Failure
+        )
+        && note
+            .basis
+            .as_ref()
+            .is_some_and(|basis| basis.scope == agent_contracts::TaskNoteScope::Sources);
+    if decision_checks {
+        body["reusable_candidate"] = serde_json::json!(candidate);
+        body["interpretation_verified"] = serde_json::json!(false);
+    }
+    if project_memory_available && (!decision_checks || candidate) {
         body["project_publication"] = serde_json::json!({
             "performed_by_this_call": false,
             "guidance": "If this finding should be visible to another task, publish this exact note revision and wait for its publication receipt.",

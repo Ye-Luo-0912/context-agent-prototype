@@ -147,10 +147,12 @@ pub(super) fn project(
     stats: &ProtocolBodyAssemblyStats,
     data: &Value,
     readbacks: &[(&str, String)],
+    decision_checks: bool,
 ) -> Option<Basis> {
     let handoff = &data["handoff"];
     let remaining = handoff["tool_rounds_including_current"].as_u64()?;
-    if !(1..=2).contains(&remaining)
+    let early = decision_checks && remaining == 3 && !stats.current_files.is_empty();
+    if !(1..=2).contains(&remaining) && !early
         || !input
             .tool_schemas
             .iter()
@@ -176,7 +178,7 @@ pub(super) fn project(
     // One opening before editing (two tool rounds), and one after
     // readback. No recurring reflection on final text or unrelated tools.
     if drafts.is_empty()
-        && (remaining != 2 || outputs.iter().any(|o| o["written_this_turn"] == true))
+        && ((!early && remaining != 2) || outputs.iter().any(|o| o["written_this_turn"] == true))
     {
         return None;
     }
@@ -199,7 +201,55 @@ pub(super) fn project(
         ([path], [(name, body)]) if path == name => Some(body.as_str()),
         _ => None,
     };
-    let message = question(subject, &links, &drafts, &texts, draft)?;
+    // The first editing opportunity may be the only one with room to
+    // investigate. Bring forward the *original* behind a prior paraphrase.
+    // This is a selection over already displayed snapshots, never a read.
+    let message = if early {
+        let mut repeated = None;
+        for row in turn.protocol_bodies.eligible_rows(&[]) {
+            let Some(w) = row.window.as_ref() else {
+                continue;
+            };
+            if !row.carried
+                || !stats.current_files.contains(w)
+                || !outputs
+                    .iter()
+                    .any(|o| o["path"] == w.path && o["mentioned_in"] == "user_message")
+            {
+                continue;
+            }
+            // The sealed row includes line numbering. Reconstruct and
+            // verify the exact raw bytes, just as for the displayed window.
+            if let Some(previous) = compact_whole_read(w, &row.body)
+                && let Some(source) = original(&previous, subject, &links, &texts)
+            {
+                if repeated.is_some() {
+                    return None;
+                }
+                repeated = Some((w.path.clone(), source));
+            }
+        }
+        let mut data = json!({
+            "subject":subject,
+            "visible_references":links,
+            "open_question":"Which rule applies? What would reverse the action?"
+        });
+        if let Some((path, source)) = repeated {
+            data["prior_draft"] = json!(path);
+            data["repeated_id"] = source;
+        } else {
+            data["literal_ids"] = parallels(subject, &links, &texts)?;
+        }
+        let content = data.to_string();
+        if content.len() > MAX_BYTES {
+            return None;
+        }
+        let mut message = ModelMessage::user(content);
+        message.name = Some("decision_basis".into());
+        message
+    } else {
+        question(subject, &links, &drafts, &texts, draft)?
+    };
     let versions = links
         .into_iter()
         .chain([subject])
