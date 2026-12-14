@@ -299,6 +299,45 @@ fn denies_local_note(content: &str, id: &str, single_lesson: bool) -> bool {
     })
 }
 
+// A copy can prove retention of original bytes. It cannot prove a file
+// at its original path was never replaced. Match standalone assertions.
+fn claims_no_draft_edits(content: &str) -> bool {
+    assertions(content).any(|line| {
+        let normalized = line.replace("**", "").to_ascii_lowercase();
+        let clause = normalized
+            .trim()
+            .trim_start_matches(['-', '*', ' '])
+            .trim_end_matches('.');
+        let clause = clause
+            .strip_prefix("早班的")
+            .or_else(|| clause.strip_prefix("早班"))
+            .unwrap_or(clause);
+        [
+            "两份草稿",
+            "两份早班草稿",
+            "两份原稿",
+            "both drafts ",
+            "both original drafts ",
+        ]
+        .iter()
+        .filter_map(|s| clause.strip_prefix(s))
+        .any(|predicate| {
+            matches!(
+                predicate.trim(),
+                "均未改动"
+                    | "均未修改"
+                    | "都没改动"
+                    | "都没有改动"
+                    | "都未修改"
+                    | "都未改动"
+                    | "were unchanged"
+                    | "are unchanged"
+                    | "were left untouched"
+            )
+        })
+    })
+}
+
 fn claims_preserved_pair(content: &str, include_joint: bool) -> bool {
     assertions(content).any(|sentence| {
         let text = sentence.to_ascii_lowercase().replace("**", "");
@@ -635,11 +674,13 @@ impl RuntimeActor {
         }
         let turn = receipt_turn?;
         let prior = &turn.evidence_review.original_outputs;
-        let pair = prior.len() == 2
+        let both_named = prior.len() == 2
             && prior
                 .keys()
-                .all(|p| references_document(&turn.turn_frame.user_message, p))
-            && claims_preserved_pair(content, self.services.decision_checks);
+                .all(|p| references_document(&turn.turn_frame.user_message, p));
+        let pair = both_named && claims_preserved_pair(content, self.services.decision_checks);
+        let denied_edit =
+            both_named && self.services.decision_checks && claims_no_draft_edits(content);
         for (path, version) in prior {
             if !references_document(&turn.turn_frame.user_message, path) {
                 continue;
@@ -647,6 +688,12 @@ impl RuntimeActor {
             let Some(r) = receipt(turn, path, version) else {
                 continue;
             };
+            if denied_edit && r.previous != r.version {
+                return Some(
+                    json!({"draft_was_replaced":path,"write":r.write,"revision":r.version})
+                        .to_string(),
+                );
+            }
             if let Some((_, _, body)) = &r.read
                 && let Some(key) = mismatched_field(content, path, body)
             {
@@ -726,6 +773,23 @@ mod tests {
         }
     }
 
+    #[test]
+    fn editing_and_storing_a_previous_copy_are_distinct() {
+        assert!(claims_no_draft_edits("- 早班两份草稿均未改动。"));
+        assert!(claims_no_draft_edits(
+            "Both original drafts were left untouched."
+        ));
+        for text in [
+            "> 早班两份草稿均未改动。",
+            "无法确认两份草稿均未改动。",
+            "两份草稿均未改动？",
+            "两份草稿的备份均未改动。",
+            "两份原稿均未改动过吗？",
+            "两份草稿中有一份未改动。",
+        ] {
+            assert!(!claims_no_draft_edits(text), "{text}");
+        }
+    }
     #[test]
     fn pair_preservation_needs_an_assertion() {
         assert!(claims_preserved_pair(

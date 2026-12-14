@@ -84,16 +84,25 @@ pub(super) fn length_feedback(
     if !missing.is_empty() {
         fact["missing_put_fields"] = json!(missing);
     }
-    // Only compare the previous attempt on this exact note and base.
-    // A different base, a successful put, or another error ends the comparison.
+    // Filling in a missing base does not itself shorten the text. Never
+    // treat it as the same call or compare two different explicit bases.
     if let Some((previous, result)) =
         recent(&turn.turn_frame).find(|(c, _)| put(c) && note_id(c) == Some(id))
-        && previous.arguments.get("expected_revision") == call.arguments.get("expected_revision")
         && let Some((prior, prior_count)) = excess(previous, result)
     {
-        fact["previous_characters"] = json!(prior_count);
-        fact["same_text"] = json!(prior == text);
-        fact["same_arguments"] = json!(previous.arguments == call.arguments);
+        let before = previous.arguments.get("expected_revision");
+        let now = call.arguments.get("expected_revision");
+        let added = before.is_none()
+            && now.and_then(|v| v.as_u64())
+                == Some(turn.execution.task_notes.get(id).map_or(0, |n| n.revision));
+        if before == now || added {
+            fact["previous_characters"] = json!(prior_count);
+            fact["same_text"] = json!(prior == text);
+            fact["same_arguments"] = json!(previous.arguments == call.arguments);
+            if added {
+                fact["expected_revision_added"] = json!(true);
+            }
+        }
     }
     Some(format!("argument_schema_repair: {fact}"))
 }
