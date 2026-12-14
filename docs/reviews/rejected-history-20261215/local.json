@@ -1,0 +1,1486 @@
+{
+  "measured": "301d450f",
+  "followup": "4ff5dcba",
+  "measured_archive": "41ca868ef932250376fb1ee1d25a1901302917e8b6eab5a63260ebd7a83b5ac3",
+  "followup_archive": "4c8f35624ae2df7f8c50a6375904262bde4fe43117af4aa20da41b02aafc48f7",
+  "checks": {
+    "compare.py": "cb5b441211897a7eb1b7ff5f5ac859bf285b73a5717ae178d5ab39e26afbfc1d",
+    "integrity.py": "7752d400a2a982bf3de8034c54536b44545129b5c1dc64173be8139d7d7e5ab3",
+    "measure.py": "bef880fe43179e4b287fcf67added4b48bdcb49b877b9aa7821a954e2bcceb94",
+    "recheck.py": "a299c3e080e14d4f5a0567703da115aeae0e7a9ed0619bab4395f5bedde53b8d"
+  },
+  "platforms": {
+    "Windows": {
+      "measured": {
+        "binary": "a2b2a5abd7664b3ef4c1e8332e15f2b78f74f379cb9690bfa1738bc895449579",
+        "tests": [
+          "test result: ok. 86 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 3.27s",
+          "test result: ok. 871 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 12.75s",
+          "test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 101.33s",
+          "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.41s",
+          "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.25s",
+          "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.22s",
+          "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.60s",
+          "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.24s",
+          "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.14s"
+        ],
+        "cold": [
+          {
+            "case": "changed",
+            "mode": "A",
+            "start": 3,
+            "delivered": true,
+            "failures": [],
+            "asks": 2,
+            "packets": [
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              }
+            ]
+          },
+          {
+            "case": "repeat",
+            "mode": "B",
+            "start": 3,
+            "delivered": true,
+            "failures": [],
+            "asks": 2,
+            "packets": [
+              {
+                "full": 1,
+                "refs": 1,
+                "deltas": 0,
+                "field_bytes_saved": 382
+              },
+              {
+                "full": 1,
+                "refs": 1,
+                "deltas": 0,
+                "field_bytes_saved": 382
+              }
+            ]
+          },
+          {
+            "case": "changed",
+            "mode": "C",
+            "start": 3,
+            "delivered": true,
+            "failures": [],
+            "asks": 2,
+            "packets": [
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 1,
+                "field_bytes_saved": 282
+              },
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 1,
+                "field_bytes_saved": 282
+              }
+            ]
+          },
+          {
+            "case": "repeat",
+            "mode": "C",
+            "start": 3,
+            "delivered": true,
+            "failures": [],
+            "asks": 2,
+            "packets": [
+              {
+                "full": 1,
+                "refs": 1,
+                "deltas": 0,
+                "field_bytes_saved": 382
+              },
+              {
+                "full": 1,
+                "refs": 1,
+                "deltas": 0,
+                "field_bytes_saved": 382
+              }
+            ]
+          },
+          {
+            "case": "changed",
+            "mode": "B",
+            "start": 3,
+            "delivered": true,
+            "failures": [],
+            "asks": 2,
+            "packets": [
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              }
+            ]
+          },
+          {
+            "case": "repeat",
+            "mode": "A",
+            "start": 3,
+            "delivered": true,
+            "failures": [],
+            "asks": 2,
+            "packets": [
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              }
+            ]
+          }
+        ],
+        "controls": {
+          "default": {
+            "packets": [
+              {
+                "full": 0,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 3,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 4,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 4,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 5,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              }
+            ],
+            "revision": 2,
+            "refused": 5,
+            "writes": 2,
+            "repeat_prefix_items": [
+              19,
+              21
+            ]
+          },
+          "A": {
+            "packets": [
+              {
+                "full": 0,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 3,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 4,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 4,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 5,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              }
+            ],
+            "revision": 2,
+            "refused": 5,
+            "writes": 2,
+            "repeat_prefix_items": [
+              19,
+              21
+            ]
+          },
+          "B": {
+            "packets": [
+              {
+                "full": 0,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 1,
+                "deltas": 0,
+                "field_bytes_saved": 386
+              },
+              {
+                "full": 2,
+                "refs": 2,
+                "deltas": 0,
+                "field_bytes_saved": 772
+              },
+              {
+                "full": 2,
+                "refs": 2,
+                "deltas": 0,
+                "field_bytes_saved": 772
+              },
+              {
+                "full": 3,
+                "refs": 2,
+                "deltas": 0,
+                "field_bytes_saved": 772
+              }
+            ],
+            "revision": 2,
+            "refused": 5,
+            "writes": 2,
+            "repeat_prefix_items": [
+              19,
+              21
+            ]
+          },
+          "C": {
+            "packets": [
+              {
+                "full": 0,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 1,
+                "field_bytes_saved": 286
+              },
+              {
+                "full": 1,
+                "refs": 1,
+                "deltas": 1,
+                "field_bytes_saved": 672
+              },
+              {
+                "full": 1,
+                "refs": 2,
+                "deltas": 1,
+                "field_bytes_saved": 1058
+              },
+              {
+                "full": 1,
+                "refs": 2,
+                "deltas": 1,
+                "field_bytes_saved": 1058
+              },
+              {
+                "full": 2,
+                "refs": 2,
+                "deltas": 1,
+                "field_bytes_saved": 1058
+              }
+            ],
+            "revision": 2,
+            "refused": 5,
+            "writes": 2,
+            "repeat_prefix_items": [
+              15,
+              15
+            ]
+          }
+        }
+      },
+      "followup": {
+        "binary": "8f7970f560d5abda2f95e858005a7a7d4c1de9c2d0df82640206d4f93da015d0",
+        "tests": [
+          "test result: ok. 86 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 3.66s",
+          "test result: ok. 872 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 12.61s",
+          "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.61s",
+          "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.19s",
+          "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.45s",
+          "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.53s",
+          "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.27s",
+          "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.25s"
+        ],
+        "cold": [
+          {
+            "case": "changed",
+            "mode": "A",
+            "start": 3,
+            "delivered": true,
+            "failures": [],
+            "asks": 2,
+            "packets": [
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              }
+            ]
+          },
+          {
+            "case": "repeat",
+            "mode": "B",
+            "start": 3,
+            "delivered": true,
+            "failures": [],
+            "asks": 2,
+            "packets": [
+              {
+                "full": 1,
+                "refs": 1,
+                "deltas": 0,
+                "field_bytes_saved": 382
+              },
+              {
+                "full": 1,
+                "refs": 1,
+                "deltas": 0,
+                "field_bytes_saved": 382
+              }
+            ]
+          },
+          {
+            "case": "changed",
+            "mode": "C",
+            "start": 3,
+            "delivered": true,
+            "failures": [],
+            "asks": 2,
+            "packets": [
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 1,
+                "field_bytes_saved": 286,
+                "ordered_refs": 1
+              },
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 1,
+                "field_bytes_saved": 286,
+                "ordered_refs": 1
+              }
+            ]
+          },
+          {
+            "case": "repeat",
+            "mode": "C",
+            "start": 3,
+            "delivered": true,
+            "failures": [],
+            "asks": 2,
+            "packets": [
+              {
+                "full": 1,
+                "refs": 1,
+                "deltas": 0,
+                "field_bytes_saved": 386,
+                "ordered_refs": 1
+              },
+              {
+                "full": 1,
+                "refs": 1,
+                "deltas": 0,
+                "field_bytes_saved": 386,
+                "ordered_refs": 1
+              }
+            ]
+          },
+          {
+            "case": "changed",
+            "mode": "B",
+            "start": 3,
+            "delivered": true,
+            "failures": [],
+            "asks": 2,
+            "packets": [
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              }
+            ]
+          },
+          {
+            "case": "repeat",
+            "mode": "A",
+            "start": 3,
+            "delivered": true,
+            "failures": [],
+            "asks": 2,
+            "packets": [
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              }
+            ]
+          }
+        ],
+        "controls": {
+          "default": {
+            "packets": [
+              {
+                "full": 0,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 3,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 4,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 4,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 5,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              }
+            ],
+            "repeat_prefix_items": [
+              19,
+              21
+            ],
+            "revision": 2,
+            "refused": 5,
+            "writes": 2
+          },
+          "A": {
+            "packets": [
+              {
+                "full": 0,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 3,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 4,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 4,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 5,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              }
+            ],
+            "repeat_prefix_items": [
+              19,
+              21
+            ],
+            "revision": 2,
+            "refused": 5,
+            "writes": 2
+          },
+          "B": {
+            "packets": [
+              {
+                "full": 0,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 1,
+                "deltas": 0,
+                "field_bytes_saved": 386
+              },
+              {
+                "full": 2,
+                "refs": 2,
+                "deltas": 0,
+                "field_bytes_saved": 772
+              },
+              {
+                "full": 2,
+                "refs": 2,
+                "deltas": 0,
+                "field_bytes_saved": 772
+              },
+              {
+                "full": 3,
+                "refs": 2,
+                "deltas": 0,
+                "field_bytes_saved": 772
+              }
+            ],
+            "repeat_prefix_items": [
+              19,
+              21
+            ],
+            "revision": 2,
+            "refused": 5,
+            "writes": 2
+          },
+          "C": {
+            "packets": [
+              {
+                "full": 0,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0,
+                "ordered_refs": 0
+              },
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0,
+                "ordered_refs": 0
+              },
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 1,
+                "field_bytes_saved": 286,
+                "ordered_refs": 1
+              },
+              {
+                "full": 1,
+                "refs": 1,
+                "deltas": 1,
+                "field_bytes_saved": 672,
+                "ordered_refs": 2
+              },
+              {
+                "full": 1,
+                "refs": 2,
+                "deltas": 1,
+                "field_bytes_saved": 1058,
+                "ordered_refs": 3
+              },
+              {
+                "full": 1,
+                "refs": 2,
+                "deltas": 1,
+                "field_bytes_saved": 1058,
+                "ordered_refs": 3
+              },
+              {
+                "full": 2,
+                "refs": 2,
+                "deltas": 1,
+                "field_bytes_saved": 1058,
+                "ordered_refs": 3
+              }
+            ],
+            "repeat_prefix_items": [
+              17,
+              19
+            ],
+            "revision": 2,
+            "refused": 5,
+            "writes": 2
+          }
+        }
+      }
+    },
+    "Ubuntu": {
+      "measured": {
+        "binary": "a026157e9bcfd7954559a7e658174495b7b01dc4712e48d481e3fc1f3ef72cfc",
+        "tests": [
+          "test result: ok. 87 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.54s",
+          "test result: ok. 873 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 19.22s",
+          "test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 101.21s",
+          "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.25s",
+          "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s",
+          "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.45s",
+          "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.96s",
+          "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s",
+          "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s"
+        ],
+        "cold": [
+          {
+            "case": "changed",
+            "mode": "A",
+            "start": 3,
+            "delivered": true,
+            "failures": [],
+            "asks": 2,
+            "packets": [
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              }
+            ]
+          },
+          {
+            "case": "repeat",
+            "mode": "B",
+            "start": 3,
+            "delivered": true,
+            "failures": [],
+            "asks": 2,
+            "packets": [
+              {
+                "full": 1,
+                "refs": 1,
+                "deltas": 0,
+                "field_bytes_saved": 382
+              },
+              {
+                "full": 1,
+                "refs": 1,
+                "deltas": 0,
+                "field_bytes_saved": 382
+              }
+            ]
+          },
+          {
+            "case": "changed",
+            "mode": "C",
+            "start": 3,
+            "delivered": true,
+            "failures": [],
+            "asks": 2,
+            "packets": [
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 1,
+                "field_bytes_saved": 282
+              },
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 1,
+                "field_bytes_saved": 282
+              }
+            ]
+          },
+          {
+            "case": "repeat",
+            "mode": "C",
+            "start": 3,
+            "delivered": true,
+            "failures": [],
+            "asks": 2,
+            "packets": [
+              {
+                "full": 1,
+                "refs": 1,
+                "deltas": 0,
+                "field_bytes_saved": 382
+              },
+              {
+                "full": 1,
+                "refs": 1,
+                "deltas": 0,
+                "field_bytes_saved": 382
+              }
+            ]
+          },
+          {
+            "case": "changed",
+            "mode": "B",
+            "start": 3,
+            "delivered": true,
+            "failures": [],
+            "asks": 2,
+            "packets": [
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              }
+            ]
+          },
+          {
+            "case": "repeat",
+            "mode": "A",
+            "start": 3,
+            "delivered": true,
+            "failures": [],
+            "asks": 2,
+            "packets": [
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              }
+            ]
+          }
+        ],
+        "controls": {
+          "default": {
+            "packets": [
+              {
+                "full": 0,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 3,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 4,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 4,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 5,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              }
+            ],
+            "revision": 2,
+            "refused": 5,
+            "writes": 2,
+            "repeat_prefix_items": [
+              19,
+              21
+            ]
+          },
+          "A": {
+            "packets": [
+              {
+                "full": 0,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 3,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 4,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 4,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 5,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              }
+            ],
+            "revision": 2,
+            "refused": 5,
+            "writes": 2,
+            "repeat_prefix_items": [
+              19,
+              21
+            ]
+          },
+          "B": {
+            "packets": [
+              {
+                "full": 0,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 1,
+                "deltas": 0,
+                "field_bytes_saved": 386
+              },
+              {
+                "full": 2,
+                "refs": 2,
+                "deltas": 0,
+                "field_bytes_saved": 772
+              },
+              {
+                "full": 2,
+                "refs": 2,
+                "deltas": 0,
+                "field_bytes_saved": 772
+              },
+              {
+                "full": 3,
+                "refs": 2,
+                "deltas": 0,
+                "field_bytes_saved": 772
+              }
+            ],
+            "revision": 2,
+            "refused": 5,
+            "writes": 2,
+            "repeat_prefix_items": [
+              19,
+              21
+            ]
+          },
+          "C": {
+            "packets": [
+              {
+                "full": 0,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 1,
+                "field_bytes_saved": 286
+              },
+              {
+                "full": 1,
+                "refs": 1,
+                "deltas": 1,
+                "field_bytes_saved": 672
+              },
+              {
+                "full": 1,
+                "refs": 2,
+                "deltas": 1,
+                "field_bytes_saved": 1058
+              },
+              {
+                "full": 1,
+                "refs": 2,
+                "deltas": 1,
+                "field_bytes_saved": 1058
+              },
+              {
+                "full": 2,
+                "refs": 2,
+                "deltas": 1,
+                "field_bytes_saved": 1058
+              }
+            ],
+            "revision": 2,
+            "refused": 5,
+            "writes": 2,
+            "repeat_prefix_items": [
+              15,
+              15
+            ]
+          }
+        }
+      },
+      "followup": {
+        "binary": "255762b219d02d6aa0fd0e219cdfaa703ef7464a34630af3a7003ab54e4d4c2d",
+        "tests": [
+          "test result: ok. 87 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.45s",
+          "test result: ok. 874 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 31.80s",
+          "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.90s",
+          "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s",
+          "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.84s",
+          "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.27s",
+          "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.54s",
+          "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s"
+        ],
+        "cold": [
+          {
+            "case": "changed",
+            "mode": "A",
+            "start": 3,
+            "delivered": true,
+            "failures": [],
+            "asks": 2,
+            "packets": [
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              }
+            ]
+          },
+          {
+            "case": "repeat",
+            "mode": "B",
+            "start": 3,
+            "delivered": true,
+            "failures": [],
+            "asks": 2,
+            "packets": [
+              {
+                "full": 1,
+                "refs": 1,
+                "deltas": 0,
+                "field_bytes_saved": 382
+              },
+              {
+                "full": 1,
+                "refs": 1,
+                "deltas": 0,
+                "field_bytes_saved": 382
+              }
+            ]
+          },
+          {
+            "case": "changed",
+            "mode": "C",
+            "start": 3,
+            "delivered": true,
+            "failures": [],
+            "asks": 2,
+            "packets": [
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 1,
+                "field_bytes_saved": 286,
+                "ordered_refs": 1
+              },
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 1,
+                "field_bytes_saved": 286,
+                "ordered_refs": 1
+              }
+            ]
+          },
+          {
+            "case": "repeat",
+            "mode": "C",
+            "start": 3,
+            "delivered": true,
+            "failures": [],
+            "asks": 2,
+            "packets": [
+              {
+                "full": 1,
+                "refs": 1,
+                "deltas": 0,
+                "field_bytes_saved": 386,
+                "ordered_refs": 1
+              },
+              {
+                "full": 1,
+                "refs": 1,
+                "deltas": 0,
+                "field_bytes_saved": 386,
+                "ordered_refs": 1
+              }
+            ]
+          },
+          {
+            "case": "changed",
+            "mode": "B",
+            "start": 3,
+            "delivered": true,
+            "failures": [],
+            "asks": 2,
+            "packets": [
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              }
+            ]
+          },
+          {
+            "case": "repeat",
+            "mode": "A",
+            "start": 3,
+            "delivered": true,
+            "failures": [],
+            "asks": 2,
+            "packets": [
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              }
+            ]
+          }
+        ],
+        "controls": {
+          "default": {
+            "packets": [
+              {
+                "full": 0,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 3,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 4,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 4,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 5,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              }
+            ],
+            "repeat_prefix_items": [
+              19,
+              21
+            ],
+            "revision": 2,
+            "refused": 5,
+            "writes": 2
+          },
+          "A": {
+            "packets": [
+              {
+                "full": 0,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 3,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 4,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 4,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 5,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              }
+            ],
+            "repeat_prefix_items": [
+              19,
+              21
+            ],
+            "revision": 2,
+            "refused": 5,
+            "writes": 2
+          },
+          "B": {
+            "packets": [
+              {
+                "full": 0,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0
+              },
+              {
+                "full": 2,
+                "refs": 1,
+                "deltas": 0,
+                "field_bytes_saved": 386
+              },
+              {
+                "full": 2,
+                "refs": 2,
+                "deltas": 0,
+                "field_bytes_saved": 772
+              },
+              {
+                "full": 2,
+                "refs": 2,
+                "deltas": 0,
+                "field_bytes_saved": 772
+              },
+              {
+                "full": 3,
+                "refs": 2,
+                "deltas": 0,
+                "field_bytes_saved": 772
+              }
+            ],
+            "repeat_prefix_items": [
+              19,
+              21
+            ],
+            "revision": 2,
+            "refused": 5,
+            "writes": 2
+          },
+          "C": {
+            "packets": [
+              {
+                "full": 0,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0,
+                "ordered_refs": 0
+              },
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 0,
+                "field_bytes_saved": 0,
+                "ordered_refs": 0
+              },
+              {
+                "full": 1,
+                "refs": 0,
+                "deltas": 1,
+                "field_bytes_saved": 286,
+                "ordered_refs": 1
+              },
+              {
+                "full": 1,
+                "refs": 1,
+                "deltas": 1,
+                "field_bytes_saved": 672,
+                "ordered_refs": 2
+              },
+              {
+                "full": 1,
+                "refs": 2,
+                "deltas": 1,
+                "field_bytes_saved": 1058,
+                "ordered_refs": 3
+              },
+              {
+                "full": 1,
+                "refs": 2,
+                "deltas": 1,
+                "field_bytes_saved": 1058,
+                "ordered_refs": 3
+              },
+              {
+                "full": 2,
+                "refs": 2,
+                "deltas": 1,
+                "field_bytes_saved": 1058,
+                "ordered_refs": 3
+              }
+            ],
+            "repeat_prefix_items": [
+              17,
+              19
+            ],
+            "revision": 2,
+            "refused": 5,
+            "writes": 2
+          }
+        }
+      }
+    }
+  }
+}
