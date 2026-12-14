@@ -2938,6 +2938,21 @@ impl RuntimeActor {
                 });
             final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
         }
+        if self.services.decision_checks
+            && let Some(receipt) = self
+                .state
+                .turn
+                .as_ref()
+                .and_then(super::note_outcomes::outcome)
+        {
+            let priced = final_inputs.price_state_note(
+                receipt.message(),
+                extra_note_limit,
+                wire.as_ref(),
+                |input| self.closeout_body_bytes(input),
+            );
+            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+        }
         if let Some(room) = wire.as_ref() {
             let body_bytes = room.body_bytes;
             let reservation = body_bytes.saturating_add(room.overhead);

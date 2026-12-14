@@ -4120,7 +4120,11 @@ fn render_argument_repairs(
 ) -> String {
     let mut out =
         String::from("ARGUMENT BOUND REPAIR (Core no-dispatch; advisory, not business failure):\n");
-    let guidance = if text_only {
+    let guidance = if text_only
+        || rows
+            .iter()
+            .all(|r| r.tool == "task.notes" && r.repair.pointer == "/text")
+    {
         ""
     } else {
         "Shorten/split only the rejected field; unchanged invalid arguments will be refused.\n"

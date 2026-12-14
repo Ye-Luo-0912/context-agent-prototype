@@ -180,6 +180,122 @@ fn mismatched_field(content: &str, path: &str, body: &str) -> Option<String> {
     None
 }
 
+fn lesson_requested(goal: &str) -> bool {
+    let goal = goal.to_ascii_lowercase();
+    [
+        "可复用",
+        "经验",
+        "教训",
+        "reusable",
+        "lesson",
+        "future tasks",
+    ]
+    .iter()
+    .any(|s| goal.contains(s))
+}
+
+/// Check only a denial of task-local storage. A claim about absence from
+/// project memory, a separate file, or another proposed lesson is compatible.
+fn denies_local_note(content: &str, id: &str, single_lesson: bool) -> bool {
+    assertions(content).any(|line| {
+        let normalized = line.replace("**", "").to_ascii_lowercase();
+        let text = normalized.trim().trim_start_matches(['-', '*', ' ']);
+        if [
+            "如果",
+            "假如",
+            "假设",
+            "示例",
+            "引用",
+            "之前",
+            "原先",
+            "并非",
+            "不是",
+            "错误",
+            "误称",
+            "无法",
+            "说法",
+            "请",
+            "可能",
+            "if ",
+            "example",
+            "previously",
+            "not true",
+        ]
+        .iter()
+        .any(|part| text.contains(part))
+        {
+            return false;
+        }
+        if [
+            "本任务没有保存任何笔记",
+            "本任务未保存任何笔记",
+            "本轮未保存任何任务笔记",
+            "no task notes were saved",
+        ]
+        .iter()
+        .any(|s| text.trim_end_matches('.') == *s)
+        {
+            return true;
+        }
+        let named = crate::execution::task_notes::mentions_note_id(text, id);
+        if named
+            && [
+                "未保存到任务笔记",
+                "未写入任务笔记",
+                "not saved to task notes",
+            ]
+            .iter()
+            .any(|s| text.trim_end_matches('.').ends_with(s))
+        {
+            return true;
+        }
+        if !single_lesson {
+            return false;
+        }
+        let Some(rest) = [
+            "上述可复用经验",
+            "这条可复用经验",
+            "上述经验",
+            "这条经验",
+            "该经验",
+            "this lesson ",
+        ]
+        .iter()
+        .find_map(|subject| text.strip_prefix(subject)) else {
+            return false;
+        };
+        let rest = rest
+            .trim_start()
+            .strip_prefix("目前")
+            .unwrap_or(rest.trim_start());
+        let Some(place) = ["只存在于", "仅存在于", "只在", "仅在", "is only in "]
+            .iter()
+            .find_map(|word| rest.strip_prefix(word))
+        else {
+            return false;
+        };
+        let place = place
+            .split(['，', ','])
+            .next()
+            .unwrap_or("")
+            .trim_end_matches('.');
+        [
+            "本次交接文本中",
+            "本次交接文字中",
+            "本回复中",
+            "本回复里",
+            "这条回复里",
+            "本次回复中",
+            "当前答复里",
+            "回复里",
+            "答复中",
+            "this reply",
+            "this response",
+        ]
+        .contains(&place)
+    })
+}
+
 fn claims_preserved_pair(content: &str, include_joint: bool) -> bool {
     assertions(content).any(|sentence| {
         let text = sentence.to_ascii_lowercase().replace("**", "");
@@ -214,6 +330,9 @@ fn claims_preserved_pair(content: &str, include_joint: bool) -> bool {
                     "均留存",
                     "均已留存",
                     "都已留存",
+                    "都还在",
+                    "均还在",
+                    "都还保留",
                 ]
                 .iter()
                 .filter_map(|s| {
@@ -222,6 +341,15 @@ fn claims_preserved_pair(content: &str, include_joint: bool) -> bool {
                     // A record about the drafts is not a copy of them.
                     let subject = &clause[..offset];
                     let tail = clause[offset + s.len()..].trim_start();
+                    let present = matches!(*s, "都还在" | "均还在" | "都还保留");
+                    if present
+                        && (!["原内容", "原文", "原稿", "原件", "原始内容"]
+                            .iter()
+                            .any(|part| subject.contains(part))
+                            || subject.contains("副本路径"))
+                    {
+                        return None;
+                    }
                     if [
                         "理由",
                         "记录",
@@ -234,7 +362,7 @@ fn claims_preserved_pair(content: &str, include_joint: bool) -> bool {
                     ]
                     .iter()
                     .any(|part| subject.contains(part))
-                        || (s.ends_with("留存")
+                        || ((s.ends_with("留存") || present)
                             && !tail.is_empty()
                             && !tail.starts_with(['，', ',', '。', '.', '！', '!', '；', ';']))
                     {
@@ -381,6 +509,9 @@ impl RuntimeActor {
                     item["unchanged_drafts_in_request"] = json!(retained);
                     if item["prior_copy_observed"].is_null() {
                         item["original_bytes_elsewhere"] = json!("unverified");
+                        if turn.evidence_review.original_outputs.len() == 2 {
+                            item["original_pair_preserved"] = json!("not_confirmed");
+                        }
                     }
                 }
                 if item.get("readback").is_some()
@@ -439,17 +570,7 @@ impl RuntimeActor {
         {
             return false;
         }
-        let goal = turn.turn_frame.user_message.to_ascii_lowercase();
-        if [
-            "可复用",
-            "经验",
-            "教训",
-            "reusable",
-            "lesson",
-            "future tasks",
-        ]
-        .iter()
-        .any(|s| goal.contains(s))
+        if lesson_requested(&turn.turn_frame.user_message)
             && !turn.evidence_review.original_outputs.is_empty()
         {
             return true;
@@ -493,6 +614,21 @@ impl RuntimeActor {
                 .contains("DSML")
         {
             return Some("The reply contains only an unexecuted tool request. No action was taken from that text.".into());
+        }
+        if self.services.decision_checks
+            && let Some(turn) = self.state.turn.as_ref()
+            && let Some(note) = crate::actor::note_outcomes::outcome(turn)
+            && note.confirmed_local()
+            && denies_local_note(
+                content,
+                note.id,
+                note.single_lesson(turn) && lesson_requested(&turn.turn_frame.user_message),
+            )
+        {
+            return Some(format!(
+                "Task note storage contradicts the reply. {}",
+                note.message().content
+            ));
         }
         let turn = receipt_turn?;
         let prior = &turn.evidence_review.original_outputs;
@@ -558,6 +694,31 @@ mod tests {
         }
     }
     #[test]
+    fn saved_task_note_and_project_visibility_are_separate_claims() {
+        let claim = "上述“可复用经验”目前只存在于本次交接文本中。";
+        assert!(!denies_local_note(claim, "rule", true));
+        let claim = "上述可复用经验目前只存在于本次交接文本中，尚未写入项目内可长期查阅的位置。";
+        assert!(denies_local_note(claim, "rule", true));
+        assert!(!denies_local_note(claim, "rule", false));
+        assert!(denies_local_note(
+            "笔记 `rule` 未写入任务笔记。",
+            "rule",
+            false
+        ));
+        for text in [
+            "只保存在本任务中，未发布到项目。",
+            "这条经验目前只存在于本任务笔记里。",
+            "笔记 rule-2 未保存到任务笔记。",
+            "如果这条经验只在本回复里，需要再核实。",
+            "> 这条经验只在回复里。",
+            "这条经验尚未写入项目。",
+            "另一条经验只在回复里。",
+        ] {
+            assert!(!denies_local_note(text, "rule", true), "{text}");
+        }
+    }
+
+    #[test]
     fn pair_preservation_needs_an_assertion() {
         assert!(claims_preserved_pair(
             "两份早班草稿原样留存，未清理。",
@@ -568,7 +729,17 @@ mod tests {
         let joint = "早班两份草稿（desk.md 与 dispatch.md 原稿）均留存，供晚班核对。";
         assert!(claims_preserved_pair(joint, true));
         assert!(!claims_preserved_pair(joint, false));
+        let originals =
+            "早班的两份草稿（`desk.md` 和 `dispatch.md` 原内容）都还在，晚班可以对照核对。";
+        assert!(claims_preserved_pair(originals, true));
+        assert!(!claims_preserved_pair(originals, false));
         for claim in [
+            "两份草稿的路径都还在。",
+            "两份草稿都还在，主稿已改写。",
+            "两份草稿原内容都还在吗？",
+            "无法确认两份原稿都还在。",
+            "两份原稿的摘要均还在。",
+            "两份原稿都还在修改中。",
             "两份草稿的修改理由均留存。",
             "两份草稿均留存了修改记录。",
             "两份草稿并非均已留存。",

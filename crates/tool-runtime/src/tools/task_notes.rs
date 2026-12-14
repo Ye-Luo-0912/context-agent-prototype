@@ -66,7 +66,9 @@ impl super::Tool for TaskNotesTool {
             input_schema: json!({
                 "type":"object","additionalProperties":false,"required":["op"],
                 "properties":{
-                    "op":{"type":"string","enum":["list","put"]},
+                    "op":{"type":"string","enum":["list","put"],"description":format!(
+                        "list: optional id, expected_revision only with id. put: id, expected_revision (0 to create), kind, text (max {} characters).",
+                        agent_contracts::MAX_TASK_NOTE_TEXT)},
                     "id":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[A-Za-z0-9_-]+$","description":"Stable note ID. On list, supply it to recheck this note's source versions. Omit for summaries using available round checks."},
                     "expected_revision":{"type":"integer","minimum":0,"description":"On put, 0 for creation or the current note revision for replacement. On list with an ID, selects that exact saved revision and its sources."},
                     "kind":{"type":"string","enum":["finding","hypothesis","work","failure"]},

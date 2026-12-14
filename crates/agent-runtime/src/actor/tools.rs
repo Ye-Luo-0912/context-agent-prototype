@@ -2109,9 +2109,15 @@ impl RuntimeActor {
                 let mut output = output;
                 if let Some(turn) = &self.state.turn
                     && let Some(call) = latest_matching_tool_call(&turn.turn_frame, &output)
-                    && let Some(hint) = turn.execution.patch_argument_example(&output, call)
                 {
-                    output.model_content.push_str(&hint);
+                    if let Some(feedback) =
+                        super::note_outcomes::length_feedback(turn, call, &output)
+                    {
+                        output.model_content = feedback;
+                    } else if let Some(hint) = turn.execution.patch_argument_example(&output, call)
+                    {
+                        output.model_content.push_str(&hint);
+                    }
                 }
                 let mut output = bound_tool_output(output);
                 if self
