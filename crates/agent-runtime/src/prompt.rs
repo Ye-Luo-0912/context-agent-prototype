@@ -1614,8 +1614,36 @@ pub(crate) fn task_notes_message(
             *priority != TaskNotePriority::Background && !row.changed_resources.is_empty();
         std::cmp::Reverse((*priority, changed, current, query.relevance(&row.note)))
     });
+    const NOTE_SLOTS: usize = 4;
+    // If all named claims fit, never evict one for an indirect match.
+    // Otherwise keep the changed judgments and one current observation
+    // linked to those judgments ahead of unchanged background details.
+    if named.len() > NOTE_SLOTS {
+        let changed: Vec<_> = ranked
+            .iter()
+            .take_while(|(row, priority)| {
+                *priority == TaskNotePriority::Named && !row.changed_resources.is_empty()
+            })
+            .map(|(row, _)| &row.note)
+            .collect();
+        if !changed.is_empty()
+            && changed.len() < NOTE_SLOTS
+            && let Some(index) = ranked.iter().position(|(row, priority)| {
+                *priority == TaskNotePriority::Related
+                    && row.validity == TaskNoteValidity::SourcesUnchanged
+                    && matches!(
+                        row.note.kind,
+                        agent_contracts::TaskNoteKind::Finding
+                            | agent_contracts::TaskNoteKind::Failure
+                    )
+                    && task_note_priority(&row.note, &changed) == TaskNotePriority::Related
+            })
+        {
+            ranked[changed.len()..=index].rotate_right(1);
+        }
+    }
     let mut rows = Vec::new();
-    for (row, priority) in ranked.into_iter().take(4) {
+    for (row, priority) in ranked.into_iter().take(NOTE_SLOTS) {
         let note = &row.note;
         if focused {
             let named = priority == TaskNotePriority::Named;

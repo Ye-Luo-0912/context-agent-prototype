@@ -25,7 +25,7 @@ async def main(args):
     case = Crowded(**vars(CASES["invoice"]))
     summary = {}
     with patch.object(notes, "configure", enabled):
-        for arm in ("before", "after"):
+        for arm in ("before", "after", "followup"):
             binary = getattr(args, arm).resolve(strict=True)
             row, wire = await notes.exercise(binary, root / arm, case)
             q = wire[0]
@@ -38,15 +38,19 @@ async def main(args):
             }
             p.write_json(root / "summary.json", summary)
             print(arm, view["note_ids"], view["target_status"], flush=True)
-            if arm == "after":
+            if arm != "before":
                 assert view["target_claim"] == case.earlier
                 assert view["target_status"] == "source_changed"
                 assert view["note_ids"][0] == case.target
                 assert len(view["note_ids"]) <= 4
+            if arm == "followup":
+                assert view["observation_status"] == "sources_unchanged"
+                assert view["example_in_request"]
+                assert view["note_ids"][1] == notes.NOTE
 
 
 if __name__ == "__main__":
     a = argparse.ArgumentParser()
-    for param in ("before", "after", "work"):
+    for param in ("before", "after", "followup", "work"):
         a.add_argument("--" + param, type=Path, required=True)
     asyncio.run(main(a.parse_args()))

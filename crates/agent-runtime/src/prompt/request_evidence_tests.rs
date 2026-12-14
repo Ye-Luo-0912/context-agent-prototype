@@ -258,3 +258,62 @@ fn known_change_survives_competing_named_claims_in_the_four_note_window() {
     assert_eq!(value["task_notes"][0]["source_validity"], "source_changed");
     assert_eq!(value["task_notes"][0]["changed_resources"][0], "rule");
 }
+
+#[test]
+fn only_a_current_finding_for_the_changed_claim_can_take_an_overflow_slot() {
+    use agent_contracts::{
+        ResourceKey, RunId, TaskNoteBasis, TaskNoteEvidence, TaskNoteScope, TurnId,
+    };
+    let mut progress = TaskProgressView::default();
+    for id in ["one", "two", "three", "four"] {
+        progress.task_notes.push(note(id, None));
+    }
+    progress.task_notes.push(note("pivotal", Some("rule")));
+    let mut witness = note("audit", None);
+    witness.note.text = "Counterexample for pivotal".into();
+    witness.note.basis = Some(TaskNoteBasis {
+        scope: TaskNoteScope::Sources,
+        directive_id: None,
+        directive_digest: None,
+    });
+    witness.note.evidence.push(TaskNoteEvidence {
+        run_id: RunId::new(),
+        turn_id: TurnId::new(),
+        call_id: "read".into(),
+        tool: "fs.read".into(),
+        ok: true,
+        failure: None,
+        summary: "Audit result".into(),
+        output_digest: ContentDigest::sha256_bytes(b"result"),
+        artifact_ref: None,
+        resources: vec![ResourceKey {
+            path: "audit.txt".into(),
+            revision: Some("one".into()),
+        }],
+        absent_path: None,
+        observed_body: None,
+        verification: None,
+    });
+    progress.task_notes.push(witness);
+    let visible = |view: &TaskProgressView, query: &str| {
+        let packet = task_notes_message(Some(view), query, None, &[], None).unwrap();
+        assert!(packet.message.content.len() <= 4096);
+        let data: serde_json::Value = serde_json::from_str(&packet.message.content).unwrap();
+        assert_eq!(data["task_notes"].as_array().unwrap().len(), 4);
+        assert_eq!(data["task_notes"][0]["id"], "pivotal");
+        data["task_notes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|n| n["id"] == "audit")
+    };
+    let query = "one two three four pivotal";
+    assert!(visible(&progress, query));
+    assert!(!visible(&progress, "one two three pivotal"));
+    progress.task_notes.last_mut().unwrap().validity = TaskNoteValidity::NeedsRevalidation;
+    assert!(!visible(&progress, query));
+    let witness = progress.task_notes.last_mut().unwrap();
+    witness.validity = TaskNoteValidity::SourcesUnchanged;
+    witness.note.text = "Finding for one".into();
+    assert!(!visible(&progress, query));
+}
