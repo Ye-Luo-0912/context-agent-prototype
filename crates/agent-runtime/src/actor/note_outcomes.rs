@@ -71,6 +71,19 @@ pub(super) fn length_feedback(
     let mut fact = json!({"tool":"task.notes","op":"put","id":id,"executed":false,"field":"/text",
         "characters":count,"limit":limit,"over_by":count-limit,
         "current_task_revision":turn.execution.task_notes.get(id).map(|n|n.revision)});
+    // The schema can reject length before the operation-specific required
+    // fields are checked. Report absence, never supply a write revision.
+    let missing = ["expected_revision", "kind"]
+        .into_iter()
+        .filter(|key| {
+            call.arguments
+                .get(*key)
+                .is_none_or(serde_json::Value::is_null)
+        })
+        .collect::<Vec<_>>();
+    if !missing.is_empty() {
+        fact["missing_put_fields"] = json!(missing);
+    }
     // Only compare the previous attempt on this exact note and base.
     // A different base, a successful put, or another error ends the comparison.
     if let Some((previous, result)) =
