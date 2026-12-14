@@ -202,10 +202,13 @@ fn named_change_beats_recent_noise_but_never_revives_an_old_version() {
     let restore = |progress: &TaskProgressView, query: &str| {
         rehydrated_protocol_bodies_from_sources(&[], &[], progress, &carried, 1, Some(query))
     };
-    assert_eq!(restore(&progress, "revisit decision"), [current.clone()]);
     assert_eq!(
-        restore(&progress, "inspect unrelated data"),
-        [noise.clone()]
+        restore(&progress, "revisit decision").as_slice(),
+        std::slice::from_ref(&current)
+    );
+    assert_eq!(
+        restore(&progress, "inspect unrelated data").as_slice(),
+        std::slice::from_ref(&noise)
     );
     let projected = RequestEvidence::project(
         &state,
