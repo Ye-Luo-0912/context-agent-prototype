@@ -45,17 +45,23 @@ fn original(frame: &TurnFrame, i: usize) -> String {
     if let Some(t) = text.as_str() {
         return t.to_string();
     }
-    let origin = text["same_rejected_text_as_call"]
-        .as_str()
-        .or_else(|| text["rejected_text_from_call"].as_str())
-        .unwrap();
-    let base = (0..frame.steps.len() / 2)
-        .map(|j| call(frame, j))
-        .find(|c| c.id == origin)
-        .unwrap()
-        .arguments["text"]
-        .as_str()
-        .unwrap();
+    let base = if let Some(origin) = text["same_rejected_text_as_call"].as_str() {
+        (0..i)
+            .map(|j| call(frame, j))
+            .find(|c| c.id == origin)
+            .unwrap()
+            .arguments["text"]
+            .as_str()
+            .unwrap()
+    } else {
+        assert!(
+            text["same_as_next_full_rejected_text"] == true
+                || text["from_next_full_rejected_text"] == true
+        );
+        (i + 1..frame.steps.len() / 2)
+            .find_map(|j| call(frame, j).arguments["text"].as_str())
+            .unwrap()
+    };
     let Some(parts) = text["old_parts_literal_or_char_start_count"].as_array() else {
         return base.to_string();
     };
@@ -72,6 +78,27 @@ fn original(frame: &TurnFrame, i: usize) -> String {
         }
     }
     restored
+}
+
+#[test]
+fn repeated_tail_preserves_the_earlier_projection_and_a_literal_fallback_is_an_anchor() {
+    let mut turn = TurnFrame::new("revisit");
+    let a = "a".repeat(420);
+    let b = "b".repeat(420);
+    for (id, text) in [("v1", &a), ("v2", &a), ("v3", &b), ("v4", &b)] {
+        attempt(&mut turn, id, text);
+    }
+    let mut first = turn.clone();
+    project(&mut first, Changes);
+    attempt(&mut turn, "v5", &b);
+    project(&mut turn, Changes);
+    for i in 0..3 {
+        assert_eq!(call(&first, i).arguments, call(&turn, i).arguments);
+    }
+    assert!(call(&turn, 1).arguments["text"].is_string());
+    for (i, value) in [&a, &a, &b, &b, &b].into_iter().enumerate() {
+        assert_eq!(&original(&turn, i), value);
+    }
 }
 
 #[test]

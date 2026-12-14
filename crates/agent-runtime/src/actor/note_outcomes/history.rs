@@ -79,7 +79,7 @@ fn same_target(previous: &ToolCall, current: &ToolCall) -> bool {
 }
 
 // A literal is the old text no longer present at this location. Each span
-// copies Unicode scalar values directly from the latest complete rejection.
+// copies Unicode scalar values from the next complete rejection in this run.
 // No delta ever points to a delta. Keep the original when no space is saved.
 fn delta(old: &str, latest: &Refusal<'_>) -> Option<Value> {
     const MIN: usize = 12;
@@ -116,36 +116,47 @@ fn delta(old: &str, latest: &Refusal<'_>) -> Option<Value> {
     if literal < prior.len() {
         parts.push(json!(prior[literal..].iter().collect::<String>()));
     }
-    Some(
-        json!({"rejected_text_from_call":latest.call.id,"old_parts_literal_or_char_start_count":parts}),
-    )
+    Some(json!({"from_next_full_rejected_text":true,"old_parts_literal_or_char_start_count":parts}))
 }
 
 fn plan(run: &[Refusal<'_>], mode: RejectedNoteHistory, edits: &mut Vec<(usize, Value)>) {
     if run.len() < 2 {
         return;
     }
-    let last = run.last().expect("multiple attempts");
-    let mut first = HashMap::new();
-    for row in run {
-        let to = match mode {
-            RejectedNoteHistory::Full => return,
-            RejectedNoteHistory::Deduplicate => *first.entry(row.text).or_insert(row),
-            RejectedNoteHistory::Changes => last,
-        };
-        if row.index == to.index {
-            continue;
+    // A typed display marker cannot itself be a valid note body.
+    match mode {
+        RejectedNoteHistory::Full => {}
+        RejectedNoteHistory::Deduplicate => {
+            let mut first = HashMap::new();
+            for row in run {
+                let to = *first.entry(row.text).or_insert(row);
+                if row.index != to.index {
+                    let marker = json!({"same_rejected_text_as_call":to.call.id});
+                    if marker.to_string().len() < row.text.len() {
+                        edits.push((row.index, marker));
+                    }
+                }
+            }
         }
-        // A typed display marker cannot itself be a valid note body.
-        let marker = if row.text == to.text {
-            json!({"same_rejected_text_as_call":to.call.id})
-        } else if let Some(value) = delta(row.text, to) {
-            value
-        } else {
-            continue;
-        };
-        if marker.to_string().len() < row.text.len() {
-            edits.push((row.index, marker));
+        RejectedNoteHistory::Changes => {
+            // Embedding the newest call ID in every earlier exchange would
+            // invalidate the prefix on every identical retry. Use order,
+            // without changing the real call IDs or crossing a full body.
+            let (mut base, prior) = run.split_last().expect("multiple attempts");
+            for row in prior.iter().rev() {
+                let marker = if row.text == base.text {
+                    Some(json!({"same_as_next_full_rejected_text":true}))
+                } else {
+                    delta(row.text, base)
+                };
+                if let Some(marker) =
+                    marker.filter(|value| value.to_string().len() < row.text.len())
+                {
+                    edits.push((row.index, marker));
+                } else {
+                    base = row;
+                }
+            }
         }
     }
 }
