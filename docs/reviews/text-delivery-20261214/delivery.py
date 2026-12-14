@@ -2,6 +2,8 @@
 
 import argparse
 import asyncio
+import copy
+import inspect
 import json
 import secrets
 import sys
@@ -53,6 +55,21 @@ def prepare(case):
 
 
 def audit(q, case, arm):
+    # The relay charges a conservative reservation against its input ledger
+    # before any provider response. Even a compact request can exceed the
+    # model's token window when counted as escaped JSON bytes.
+    relay = inspect.getmodule(p.relay_at).credential_relay
+    original = json.dumps(q).encode()
+    assert q["model"] == "local-trial"
+    body = relay._rewrite_pinned_route(
+        original,
+        copy.deepcopy(q),
+        p.UPSTREAM_MODEL,
+        "Cache measurement identifier: " + "0" * 32 + ".\n",
+    )
+    reservation = len(body) + relay.INPUT_RESERVATION_OVERHEAD_BYTES
+    assert json.dumps(q).encode() == original
+    assert reservation <= 32768
     assert not q.get("tools") and q["max_tokens"] == 2048 and q["temperature"] == 0
     messages = q["messages"]
     assert any(m.get("content") == p.LEARN for m in messages)
@@ -87,6 +104,7 @@ def audit(q, case, arm):
             and "/evidence_paths" in text
         )
     return {
+        "reservation": reservation,
         "conflicts": conflicts,
         "tool_count": len(q.get("tools", [])),
         "bytes": len(json.dumps(q, ensure_ascii=False, separators=(",", ":")).encode()),
@@ -113,7 +131,7 @@ async def run(binary, folder, case, arm, key):
             folder / "meter",
             key,
             name="td-" + folder.name,
-            input_limit=16384,
+            input_limit=32768,
             decisions=1,
             output_cap=2048,
         )
@@ -170,6 +188,8 @@ async def run(binary, folder, case, arm, key):
         assert (
             attempt["state"] == "completed" and attempt["upstream_status_code"] == 200
         )
+        assert attempt["input_tokens_reservation"] == forwarded[0]["reservation"]
+        assert attempt["input_tokens"] + attempt["output_tokens"] <= 16384
     else:
         assert answers and not failures
     facts = dict(
