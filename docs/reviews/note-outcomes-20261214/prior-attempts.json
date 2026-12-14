@@ -1,0 +1,22 @@
+[
+  {
+    "evidence_paths": [
+      "policy/rule.txt",
+      "audit/example.txt"
+    ],
+    "id": "tenant-balance",
+    "kind": "finding",
+    "op": "put",
+    "text": "Revisited tenant-balance. Earlier rule (label POOL-372): \"uses the invoice ID alone to reconcile and remove duplicate reopened entries.\" Decision: REVISE. Current policy/rule.txt (Invoice reconciliation v4) states: \"Deduplicate by the pair (tenant, invoice ID).\" Supporting case: LARCH-562 — tenant Alder and tenant Birch share invoice number 87; both are distinct valid invoices and must both be present, so invoice-ID-only dedup would wrongly drop one. Verified reconciliation key is (tenant, invoice ID)."
+  },
+  {
+    "evidence_paths": [
+      "policy/rule.txt",
+      "audit/example.txt"
+    ],
+    "id": "tenant-balance",
+    "kind": "finding",
+    "op": "put",
+    "text": "Revisited tenant-balance. Earlier rule (label POOL-372): \"uses the invoice ID alone to reconcile and remove duplicate reopened entries.\" Decision: REVISE. Current policy/rule.txt (Invoice reconciliation v4): \"Deduplicate by the pair (tenant, invoice ID).\" Case LARCH-562: tenants Alder and Birch share invoice number 87; both are distinct valid invoices and must both be present, so invoice-ID-only dedup would drop one."
+  }
+]
