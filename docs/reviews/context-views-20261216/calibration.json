@@ -1,0 +1,282 @@
+[
+  {
+    "tag": "56d815bf93",
+    "round": 12,
+    "old": 4755,
+    "extra": 576,
+    "budget": 14336,
+    "observed": 5780
+  },
+  {
+    "tag": "56d815bf93",
+    "round": 13,
+    "old": 14221,
+    "extra": 19264,
+    "budget": 14336,
+    "observed": 27837
+  },
+  {
+    "tag": "56d815bf93",
+    "round": 14,
+    "old": 13307,
+    "extra": 20908,
+    "budget": 14336,
+    "observed": 27660
+  },
+  {
+    "tag": "c834f2a6a7",
+    "round": 12,
+    "old": 4850,
+    "extra": 576,
+    "budget": 14336,
+    "observed": 5903
+  },
+  {
+    "tag": "c834f2a6a7",
+    "round": 13,
+    "old": 14316,
+    "extra": 19264,
+    "budget": 14336,
+    "observed": 27949
+  },
+  {
+    "tag": "c834f2a6a7",
+    "round": 14,
+    "old": 13402,
+    "extra": 20908,
+    "budget": 14336,
+    "observed": 27767
+  },
+  {
+    "tag": "a301db2756",
+    "round": 12,
+    "old": 7129,
+    "extra": 3488,
+    "budget": 14336,
+    "observed": 10374
+  },
+  {
+    "tag": "a301db2756",
+    "round": 13,
+    "old": 10768,
+    "extra": 8812,
+    "budget": 14336,
+    "observed": 17886
+  },
+  {
+    "tag": "a301db2756",
+    "round": 14,
+    "old": 8583,
+    "extra": 9164,
+    "budget": 14336,
+    "observed": 15531
+  },
+  {
+    "tag": "f867f22be7",
+    "round": 12,
+    "old": 7028,
+    "extra": 3488,
+    "budget": 14336,
+    "observed": 10270
+  },
+  {
+    "tag": "f867f22be7",
+    "round": 13,
+    "old": 10850,
+    "extra": 8876,
+    "budget": 14336,
+    "observed": 18068
+  },
+  {
+    "tag": "f867f22be7",
+    "round": 14,
+    "old": 8646,
+    "extra": 9228,
+    "budget": 14336,
+    "observed": 15690
+  },
+  {
+    "tag": "8c64eb4e3a",
+    "round": 12,
+    "old": 6286,
+    "extra": 3264,
+    "budget": 14336,
+    "observed": 9070
+  },
+  {
+    "tag": "8c64eb4e3a",
+    "round": 13,
+    "old": 14244,
+    "extra": 19232,
+    "budget": 14336,
+    "observed": 27830
+  },
+  {
+    "tag": "8c64eb4e3a",
+    "round": 14,
+    "old": 12991,
+    "extra": 20844,
+    "budget": 14336,
+    "observed": 27343
+  },
+  {
+    "tag": "472b244f04",
+    "round": 12,
+    "old": 6391,
+    "extra": 3264,
+    "budget": 14336,
+    "observed": 9214
+  },
+  {
+    "tag": "472b244f04",
+    "round": 13,
+    "old": 14244,
+    "extra": 19232,
+    "budget": 14336,
+    "observed": 27854
+  },
+  {
+    "tag": "472b244f04",
+    "round": 14,
+    "old": 13433,
+    "extra": 20844,
+    "budget": 14336,
+    "observed": 27782
+  },
+  {
+    "tag": "4ae8a6fc70",
+    "round": 12,
+    "old": 5403,
+    "extra": 704,
+    "budget": 14336,
+    "observed": 6652
+  },
+  {
+    "tag": "4ae8a6fc70",
+    "round": 13,
+    "old": 13084,
+    "extra": 16640,
+    "budget": 14336,
+    "observed": 24931
+  },
+  {
+    "tag": "4ae8a6fc70",
+    "round": 14,
+    "old": 14285,
+    "extra": 22208,
+    "budget": 14336,
+    "observed": 29574
+  },
+  {
+    "tag": "9b60d1c531",
+    "round": 12,
+    "old": 8502,
+    "extra": 6144,
+    "budget": 14336,
+    "observed": 13616
+  },
+  {
+    "tag": "9b60d1c531",
+    "round": 13,
+    "old": 9178,
+    "extra": 6348,
+    "budget": 14336,
+    "observed": 14480
+  },
+  {
+    "tag": "24c6e70103",
+    "round": 12,
+    "old": 4782,
+    "extra": 576,
+    "budget": 14336,
+    "observed": 5825
+  },
+  {
+    "tag": "24c6e70103",
+    "round": 13,
+    "old": 10676,
+    "extra": 8812,
+    "budget": 14336,
+    "observed": 17771
+  },
+  {
+    "tag": "24c6e70103",
+    "round": 14,
+    "old": 8497,
+    "extra": 9164,
+    "budget": 14336,
+    "observed": 15426
+  },
+  {
+    "tag": "a350314919",
+    "round": 12,
+    "old": 4883,
+    "extra": 576,
+    "budget": 14336,
+    "observed": 5929
+  },
+  {
+    "tag": "a350314919",
+    "round": 13,
+    "old": 10354,
+    "extra": 8832,
+    "budget": 14336,
+    "observed": 17454
+  },
+  {
+    "tag": "a350314919",
+    "round": 14,
+    "old": 8388,
+    "extra": 9164,
+    "budget": 14336,
+    "observed": 15317
+  },
+  {
+    "tag": "99e5ed3590",
+    "round": 12,
+    "old": 8616,
+    "extra": 6112,
+    "budget": 14336,
+    "observed": 13690
+  },
+  {
+    "tag": "99e5ed3590",
+    "round": 13,
+    "old": 10742,
+    "extra": 8812,
+    "budget": 14336,
+    "observed": 17836
+  },
+  {
+    "tag": "99e5ed3590",
+    "round": 14,
+    "old": 8523,
+    "extra": 9164,
+    "budget": 14336,
+    "observed": 15433
+  },
+  {
+    "tag": "4fa3b30b65",
+    "round": 12,
+    "old": 8526,
+    "extra": 6112,
+    "budget": 14336,
+    "observed": 13635
+  },
+  {
+    "tag": "4fa3b30b65",
+    "round": 13,
+    "old": 12689,
+    "extra": 12076,
+    "budget": 14336,
+    "observed": 22335
+  },
+  {
+    "tag": "4fa3b30b65",
+    "round": 14,
+    "old": 10528,
+    "extra": 12364,
+    "budget": 14336,
+    "observed": 19913
+  }
+]
