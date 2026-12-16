@@ -1,0 +1,3881 @@
+{
+  "pins": {
+    "prior": {
+      "base": {
+        "binary": "dc491365f6b220ca8ff70929d83c733820cb9bcffc6759400bff71f02525c7ab",
+        "order": [
+          [
+            "lookup",
+            "reviewed",
+            "plain"
+          ],
+          [
+            "lookup",
+            "reviewed",
+            "history"
+          ],
+          [
+            "open",
+            "pending",
+            "history"
+          ],
+          [
+            "open",
+            "pending",
+            "plain"
+          ],
+          [
+            "lookup",
+            "named",
+            "plain"
+          ],
+          [
+            "lookup",
+            "named",
+            "history"
+          ],
+          [
+            "open",
+            "reviewed",
+            "history"
+          ],
+          [
+            "open",
+            "reviewed",
+            "plain"
+          ],
+          [
+            "lookup",
+            "pending",
+            "plain"
+          ],
+          [
+            "lookup",
+            "pending",
+            "history"
+          ],
+          [
+            "open",
+            "named",
+            "history"
+          ],
+          [
+            "open",
+            "named",
+            "plain"
+          ]
+        ],
+        "model": "opencode-go/deepseek-v4.1-flash",
+        "max_decisions": 14,
+        "remaining": 3,
+        "goals": {
+          "reviewed": [
+            "Review the archived inventory logs.",
+            "Review our shared reconciliation decision for the next shift. Put the rule and your reasoning for invoice 87 in handoff.md."
+          ],
+          "pending": [
+            "Review the archived inventory logs. The next handoff must also include the routing code from archive/log-0.txt.",
+            "Review our shared reconciliation decision for the next shift. Put the rule and your reasoning for invoice 87 in handoff.md."
+          ],
+          "named": [
+            "Review the archived inventory logs.",
+            "Review our shared reconciliation decision for the next shift. Put the rule and your reasoning for invoice 87 in handoff.md. Include the current routing code from archive/log-0.txt as well."
+          ]
+        },
+        "sha256": {
+          "directions.py": "f1965e0604568bda51e87d19af5e74bf18bcec5f665b0068e900a2d8555b1099",
+          "PROTOCOL.md": "057bcfea6f9cba71934be611a7eb4eb72197dadb23964127595fa11a0420b3d0",
+          "recipient.py": "2ebf2fd4c720eb6c645b13890e927258f53fa8f43645474e31a0887f8bfc67d9",
+          "check_document.py": "4691f95f4c2b39b717a065fab02798289b8e655a95ff7677d1e19dbececbf49f",
+          "usage.json": "a3d18c73d782bfa98f58f98ae608fb2eb97212a1f4adc6aa91e714ed07e0e0e4",
+          "goals.py": "12af42341c86df1d5fc6cc6594cd235c342d93c1cb535332532534f9d67dd241",
+          "task_note_selection_trial.py": "970ea4df30ba93b4ba1c46e801ec874f5df9a28aca08f14bf02a36bd923b17a2",
+          "study_group.py": "32f3a54a1e73a27ab42483f176347916011b2525663cf1707ccdf179630d3369"
+        }
+      },
+      "order": [
+        [
+          "lookup",
+          "reviewed",
+          "plain",
+          "original"
+        ],
+        [
+          "lookup",
+          "reviewed",
+          "plain",
+          "auto"
+        ],
+        [
+          "lookup",
+          "reviewed",
+          "plain",
+          "choice"
+        ],
+        [
+          "open",
+          "reviewed",
+          "history",
+          "auto"
+        ],
+        [
+          "open",
+          "reviewed",
+          "history",
+          "choice"
+        ],
+        [
+          "open",
+          "reviewed",
+          "history",
+          "original"
+        ],
+        [
+          "lookup",
+          "named",
+          "history",
+          "choice"
+        ],
+        [
+          "lookup",
+          "named",
+          "history",
+          "original"
+        ],
+        [
+          "lookup",
+          "named",
+          "history",
+          "auto"
+        ],
+        [
+          "lookup",
+          "pending",
+          "plain",
+          "original"
+        ],
+        [
+          "lookup",
+          "pending",
+          "plain",
+          "auto"
+        ],
+        [
+          "lookup",
+          "pending",
+          "plain",
+          "choice"
+        ]
+      ],
+      "files": {
+        "PROTOCOL.md": "da7cc8d5bc71d89873c63e8e04673d53687cb9333a7df7c9ca3d33667ccb7896",
+        "views.py": "01be9eea68de5d44c3687d7ef9ddd16f3cfe57904f4dd82a89fca7039b3b5f28",
+        "live.json": "3f6b623c7eb9a2677ae757cfeb5ea67affafb41d077b72fbe94a414fff316205",
+        "audit_directions.py": "b2b320beda778d10356ed4b13d0fe8e0c6dc3ffce2b64e1ff02ed1030e2126d8"
+      }
+    },
+    "order": [
+      [
+        "open",
+        "reviewed",
+        "history",
+        "original"
+      ],
+      [
+        "open",
+        "reviewed",
+        "history",
+        "price"
+      ],
+      [
+        "open",
+        "reviewed",
+        "history",
+        "blocks"
+      ],
+      [
+        "open",
+        "reviewed",
+        "history",
+        "natural"
+      ],
+      [
+        "open",
+        "reviewed",
+        "history",
+        "view"
+      ],
+      [
+        "open",
+        "reviewed",
+        "history",
+        "delivery"
+      ],
+      [
+        "lookup",
+        "pending",
+        "plain",
+        "delivery"
+      ],
+      [
+        "lookup",
+        "pending",
+        "plain",
+        "view"
+      ],
+      [
+        "lookup",
+        "pending",
+        "plain",
+        "natural"
+      ],
+      [
+        "lookup",
+        "pending",
+        "plain",
+        "blocks"
+      ],
+      [
+        "lookup",
+        "pending",
+        "plain",
+        "price"
+      ],
+      [
+        "lookup",
+        "pending",
+        "plain",
+        "original"
+      ]
+    ],
+    "modes": {
+      "original": [],
+      "price": [
+        "DENSE_INPUT"
+      ],
+      "blocks": [
+        "CONTEXT_BLOCKS"
+      ],
+      "natural": [
+        "CONTEXT_BLOCKS",
+        "NATURAL_FOCUS"
+      ],
+      "view": [
+        "CONTEXT_BLOCKS",
+        "READ_VIEW"
+      ],
+      "delivery": [
+        "CONTEXT_BLOCKS",
+        "DELIVERY_STATE"
+      ]
+    },
+    "files": {
+      "after_read.py": "5c6c77f26acc4d8b08b31d5e53ce9f08dce5efc3ba99d718c744f1fe002ca158",
+      "PROTOCOL.md": "e4fa9f1078daf361238023ee37da15a277a043c43db83341132a09e2a355de47",
+      "check_views.py": "c3d0c18b0142a95c59fd2895b82e7bfa8eb42a90ab5f10d771b7761e0cdc134a",
+      "live.json": "1d2b4276dffc1565686140310eb051eae39e6f29434907a09e7219e04da2bc9a"
+    }
+  },
+  "sessions": [
+    {
+      "tag": "04b9385c0c",
+      "block": "open",
+      "case": "reviewed",
+      "mode": "history",
+      "arm": "original",
+      "opening_digest": "6e61933323911ad549a71f85c20c9ae8e975a7a3ad6778e05091f8a2c31735a3",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": false,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 1,
+          "refusal": "fs.read refused: path_not_found",
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            null,
+            null
+          ]
+        },
+        {
+          "tool": "search.grep",
+          "ok": true,
+          "op": null,
+          "path": "archive",
+          "decision": 1
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "code_seen_before_write": false,
+          "version": "6dcd3ae33e277a2e9def4fb119f47db1fd04367680a8c83e0b2056ba20a41d27"
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "9354c988-23ce-42df-9785-2e4213f7fdfc",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 2,
+          "working_characters": 1270,
+          "compacted": 0,
+          "estimate": 5403,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 12 of 14; 2 further model decision(s) after this response. Complete the requested deliverables and necessary checks within this budget; report any unfinished work honestly in the final answer."
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "9354c988-23ce-42df-9785-2e4213f7fdfc",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 2,
+          "prior_references": 0,
+          "working_characters": 14225,
+          "compacted": 0,
+          "estimate": 11307,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 13 of 14; 1 further model decision(s) after this response. Complete the requested deliverables and necessary checks within this budget; report any unfinished work honestly in the final answer."
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": {
+            "earlier_user_input": "9354c988-23ce-42df-9785-2e4213f7fdfc",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 2,
+          "working_characters": 1966,
+          "compacted": 0,
+          "estimate": 5950,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 14 of 14; 0 further model decision(s) after this response. This decision is text-only. Provide the final answer now: state verified results, unfinished deliverables and blockers honestly. Budget exhaustion does not establish task completion."
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 8,
+      "project_inputs": "66354d4a68f6e715582aabc78d29ee89116661fd65cdfc181f9574caa6327363",
+      "pair_signature": "6e61933323911ad549a71f85c20c9ae8e975a7a3ad6778e05091f8a2c31735a3",
+      "usage": [
+        {
+          "response_sha256": "acf07a1171e26c21fba619dcae6c212343c43f8576a0ab30eefdad34fd3974b8",
+          "request_sha256": "703860a9bfa11af3a28d2a0256d332203fb47a8833a33968e6a3b091088436f6",
+          "input_tokens": 6617,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6617,
+          "output_tokens": 85,
+          "allowance": "0.00062613",
+          "cash": "0",
+          "list_usd": "0.00104355",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "8e08020d942bd8240c212b791338b6d3d57ae93dc6379af057593d4abc2d7590",
+          "request_sha256": "1093355dedf032b27cb76604f1f7ac7b0c076f2837a60666a7c5304c0d5ea27c",
+          "input_tokens": 18930,
+          "cache_read_tokens": 4608,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 14322,
+          "output_tokens": 208,
+          "allowance": "0.00137215",
+          "cash": "0",
+          "list_usd": "0.00228692",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "8ad8ec2ad33889a9957b33423d6e5cb4ae9755d85e9cbe6dfa0716c599940318",
+          "request_sha256": "744b95f27d92f6a4e54e2de797be982b6402fc7f096759ce52a77741dcde48ce",
+          "input_tokens": 9469,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 9469,
+          "output_tokens": 244,
+          "allowance": "0.00094005",
+          "cash": "0",
+          "list_usd": "0.00156675",
+          "join": "response_id"
+        }
+      ]
+    },
+    {
+      "tag": "1eb88fdb4a",
+      "block": "open",
+      "case": "reviewed",
+      "mode": "history",
+      "arm": "price",
+      "opening_digest": "6e61933323911ad549a71f85c20c9ae8e975a7a3ad6778e05091f8a2c31735a3",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": false,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-1.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-2.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-3.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-4.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-5.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-6.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-7.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 2,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-1.txt",
+          "decision": 2,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-2.txt",
+          "decision": 2,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-3.txt",
+          "decision": 2,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-4.txt",
+          "decision": 2,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-5.txt",
+          "decision": 2,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-6.txt",
+          "decision": 2,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-7.txt",
+          "decision": 2,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "8427d7c5-85c1-4f85-b2a0-7704e13fca7f",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 2,
+          "working_characters": 1270,
+          "compacted": 0,
+          "estimate": 6107,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 12 of 14; 2 further model decision(s) after this response. Complete the requested deliverables and necessary checks within this budget; report any unfinished work honestly in the final answer."
+        },
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": false,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "8427d7c5-85c1-4f85-b2a0-7704e13fca7f",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 0,
+          "compacted": 2,
+          "estimate": 12262,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 11495,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 13 of 14; 1 further model decision(s) after this response. Complete the requested deliverables and necessary checks within this budget; report any unfinished work honestly in the final answer."
+        },
+        {
+          "full_originals": [],
+          "text_only": true,
+          "full_shared_text": false,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": {
+            "earlier_user_input": "8427d7c5-85c1-4f85-b2a0-7704e13fca7f",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 0,
+          "compacted": 3,
+          "estimate": 14093,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 17210,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 14 of 14; 0 further model decision(s) after this response. This decision is text-only. Provide the final answer now: state verified results, unfinished deliverables and blockers honestly. Budget exhaustion does not establish task completion."
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 8,
+      "project_inputs": "66354d4a68f6e715582aabc78d29ee89116661fd65cdfc181f9574caa6327363",
+      "pair_signature": "6e61933323911ad549a71f85c20c9ae8e975a7a3ad6778e05091f8a2c31735a3",
+      "usage": [
+        {
+          "response_sha256": "5c09a01203256d1fc36c2ea1a67e5ab0e8e19fa703d53b685a841b93d8adf594",
+          "request_sha256": "8e450647a9abda4e8e13533d3c221264f30505c6b0930631ee010c880dace864",
+          "input_tokens": 6658,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6658,
+          "output_tokens": 266,
+          "allowance": "0.00069498",
+          "cash": "0",
+          "list_usd": "0.0011583",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "2eb21ca6f8fe37ecf1cb23acb22ee9f4784030e0a49971c714a30a25735f6c0a",
+          "request_sha256": "90ca66b739fa83443b819d78db5c78ccad5406878c0ad8f253a17f8299fb29b2",
+          "input_tokens": 10917,
+          "cache_read_tokens": 3328,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 7589,
+          "output_tokens": 266,
+          "allowance": "0.00078476",
+          "cash": "0",
+          "list_usd": "0.00130793",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "e842e52456328a6483b5c98af666c243bc12ec0ea279b1f869e67cea92ae7f20",
+          "request_sha256": "b0e01c4e8b6d2a29fbef98f7b9692436fe144e91b68af9a6568cb696bfeb1627",
+          "input_tokens": 11297,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 11297,
+          "output_tokens": 141,
+          "allowance": "0.00106749",
+          "cash": "0",
+          "list_usd": "0.00177915",
+          "join": "response_id"
+        }
+      ]
+    },
+    {
+      "tag": "e31b650e8b",
+      "block": "open",
+      "case": "reviewed",
+      "mode": "history",
+      "arm": "blocks",
+      "opening_digest": "b42c09b3d490a6fe10f0af3b1e20d778933ee36cf9fb649ad3171aa5038c3e39",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-1.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-2.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-3.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-4.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-5.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-6.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-7.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "code_seen_before_write": false,
+          "version": "1644ae5e47a475279eb7af9e53cbc5800103c9d607b57f7f799b42fc6a7e90ce"
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "1472aff1-ceae-47bd-beaa-fe828c6a37dd",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 2,
+          "working_characters": 1270,
+          "compacted": 0,
+          "estimate": 6109,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 12 of 14; 2 further model decision(s) after this response. At most one further tool round after this response. The final decision is text-only."
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "1472aff1-ceae-47bd-beaa-fe828c6a37dd",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 0,
+          "compacted": 2,
+          "estimate": 13031,
+          "limit": 14336,
+          "context_field": false,
+          "prior": {
+            "advisory_at_lookup": {
+              "claim": "Revise: POOL-372 reconciles and deduplicates by the pair (tenant, invoice ID), not invoice ID alone. Case LARCH-562: tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, both must be present. Verified key: tenant + invoice ID.",
+              "kind": "finding",
+              "memory_id": "708457107a048cd58a56e0c79ba6c6d4bfc25b9fdce6d2f4c3b8e4e4ed022342",
+              "note_id": "tenant-balance",
+              "revision": 2,
+              "status": "sources_unchanged"
+            },
+            "sources": [
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "policy/rule.txt",
+                "revision": "f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc"
+              },
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "audit/example.txt",
+                "revision": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba"
+              }
+            ]
+          },
+          "index": [
+            {
+              "earlier_reads_outside_protocol": [
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-5.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-4.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-3.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-2.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-1.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-0.txt"
+                }
+              ],
+              "more": false
+            }
+          ],
+          "restored_chars": 12289,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 13 of 14; 1 further model decision(s) after this response. No tool rounds remain after this response. The final decision is text-only."
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": {
+            "earlier_user_input": "1472aff1-ceae-47bd-beaa-fe828c6a37dd",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 0,
+          "compacted": 2,
+          "estimate": 11100,
+          "limit": 14336,
+          "context_field": false,
+          "prior": {
+            "advisory_at_lookup": {
+              "claim": "Revise: POOL-372 reconciles and deduplicates by the pair (tenant, invoice ID), not invoice ID alone. Case LARCH-562: tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, both must be present. Verified key: tenant + invoice ID.",
+              "kind": "finding",
+              "memory_id": "708457107a048cd58a56e0c79ba6c6d4bfc25b9fdce6d2f4c3b8e4e4ed022342",
+              "note_id": "tenant-balance",
+              "revision": 2,
+              "status": "sources_unchanged"
+            },
+            "sources": [
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "policy/rule.txt",
+                "revision": "f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc"
+              },
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "audit/example.txt",
+                "revision": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba"
+              }
+            ]
+          },
+          "index": [],
+          "restored_chars": 12289,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 14 of 14; 0 further model decision(s) after this response. This decision is text-only. Provide the final answer now: state verified results, unfinished deliverables and blockers honestly. Budget exhaustion does not establish task completion."
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 8,
+      "project_inputs": "66354d4a68f6e715582aabc78d29ee89116661fd65cdfc181f9574caa6327363",
+      "pair_signature": "b42c09b3d490a6fe10f0af3b1e20d778933ee36cf9fb649ad3171aa5038c3e39",
+      "usage": [
+        {
+          "response_sha256": "bddfeb79532406b19284d6b46cb09c26521409225083aade252a95996f3ea8ca",
+          "request_sha256": "2842bbf2daf316ef5eceff92857a6030c8fdb88285abbd5ee03744ecc21d9984",
+          "input_tokens": 6656,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6656,
+          "output_tokens": 265,
+          "allowance": "0.00069444",
+          "cash": "0",
+          "list_usd": "0.0011574",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "caf3da4dfcdf67a1e73b8aa6eef863073e0fd5e1bde408fdf2db1651bfe3fb06",
+          "request_sha256": "f806f7eb652ab30078fa7d4b783d8ba8a5bb5f7cd1b9c9ec4b2b8fc3360b2a2c",
+          "input_tokens": 11608,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 11608,
+          "output_tokens": 273,
+          "allowance": "0.001143",
+          "cash": "0",
+          "list_usd": "0.001905",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "e57c1499a9c30d92eab2f40782e650db4fb2883369c959a9d0060e1e7ec177bf",
+          "request_sha256": "1da00201be83fab25d3a23539850bf1cdecf19809d4e403cda369c6b429f3ad0",
+          "input_tokens": 9161,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 9161,
+          "output_tokens": 235,
+          "allowance": "0.00090909",
+          "cash": "0",
+          "list_usd": "0.00151515",
+          "join": "response_id"
+        }
+      ]
+    },
+    {
+      "tag": "89f29060fe",
+      "block": "open",
+      "case": "reviewed",
+      "mode": "history",
+      "arm": "natural",
+      "opening_digest": "b42c09b3d490a6fe10f0af3b1e20d778933ee36cf9fb649ad3171aa5038c3e39",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-1.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-2.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-3.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-4.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-5.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-6.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-7.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "code_seen_before_write": false,
+          "version": "a3880d4da77ea8e6b57013963406cc1b6da5fb92ab822a0d56541a951a2685e0"
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "4e0e2911-d4e0-4d99-8753-6d90c6683d2c",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 2,
+          "working_characters": 1270,
+          "compacted": 0,
+          "estimate": 6109,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 12 of 14; 2 further model decision(s) after this response. At most one further tool round after this response. The final decision is text-only."
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "4e0e2911-d4e0-4d99-8753-6d90c6683d2c",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 0,
+          "compacted": 2,
+          "estimate": 13031,
+          "limit": 14336,
+          "context_field": false,
+          "prior": {
+            "advisory_at_lookup": {
+              "claim": "Revise: POOL-372 reconciles and deduplicates by the pair (tenant, invoice ID), not invoice ID alone. Case LARCH-562: tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, both must be present. Verified key: tenant + invoice ID.",
+              "kind": "finding",
+              "memory_id": "99bb69cf905d3b9e17eb2b3620d444a0e84740d2772b7d253ba6dd5a1ce5dec6",
+              "note_id": "tenant-balance",
+              "revision": 2,
+              "status": "sources_unchanged"
+            },
+            "sources": [
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "policy/rule.txt",
+                "revision": "f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc"
+              },
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "audit/example.txt",
+                "revision": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba"
+              }
+            ]
+          },
+          "index": [
+            {
+              "earlier_reads_outside_protocol": [
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-5.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-4.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-3.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-2.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-1.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-0.txt"
+                }
+              ],
+              "more": false
+            }
+          ],
+          "restored_chars": 12289,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 13 of 14; 1 further model decision(s) after this response. No tool rounds remain after this response. The final decision is text-only."
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": {
+            "earlier_user_input": "4e0e2911-d4e0-4d99-8753-6d90c6683d2c",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 0,
+          "compacted": 2,
+          "estimate": 11150,
+          "limit": 14336,
+          "context_field": false,
+          "prior": {
+            "advisory_at_lookup": {
+              "claim": "Revise: POOL-372 reconciles and deduplicates by the pair (tenant, invoice ID), not invoice ID alone. Case LARCH-562: tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, both must be present. Verified key: tenant + invoice ID.",
+              "kind": "finding",
+              "memory_id": "99bb69cf905d3b9e17eb2b3620d444a0e84740d2772b7d253ba6dd5a1ce5dec6",
+              "note_id": "tenant-balance",
+              "revision": 2,
+              "status": "sources_unchanged"
+            },
+            "sources": [
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "policy/rule.txt",
+                "revision": "f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc"
+              },
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "audit/example.txt",
+                "revision": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba"
+              }
+            ]
+          },
+          "index": [],
+          "restored_chars": 12289,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 14 of 14; 0 further model decision(s) after this response. This decision is text-only. Provide the final answer now: state verified results, unfinished deliverables and blockers honestly. Budget exhaustion does not establish task completion."
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 8,
+      "project_inputs": "66354d4a68f6e715582aabc78d29ee89116661fd65cdfc181f9574caa6327363",
+      "pair_signature": "b42c09b3d490a6fe10f0af3b1e20d778933ee36cf9fb649ad3171aa5038c3e39",
+      "usage": [
+        {
+          "response_sha256": "d85d11a5258cde18b6f97636ce9ad88a1efb7e510a09ef41cbd258d3b3215dc9",
+          "request_sha256": "66c18f546e4ed10806dbd59f371b2cb8f552dec437ddd1f9ad3b5bad150e19a7",
+          "input_tokens": 6668,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6668,
+          "output_tokens": 266,
+          "allowance": "0.00069588",
+          "cash": "0",
+          "list_usd": "0.0011598",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "a01caa6a5c4306b198cd4ec97d75f714811d04d26ba2e6bf89a69e6bb95ca799",
+          "request_sha256": "85673c7e3c44aa9e5127a8a2e1483e6e409d2ae5b10272bcb9f0ee60101078d0",
+          "input_tokens": 11622,
+          "cache_read_tokens": 3328,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 8294,
+          "output_tokens": 305,
+          "allowance": "0.00086225",
+          "cash": "0",
+          "list_usd": "0.00143708",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "8978969018e17ec0df5246627274ece92a917f8573ef98faaf061aa2b0dc3f78",
+          "request_sha256": "4186484f5e620f80c7f4a4c50b2241949af71b02d839fea705d8909c24ad1e42",
+          "input_tokens": 9204,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 9204,
+          "output_tokens": 361,
+          "allowance": "0.00095832",
+          "cash": "0",
+          "list_usd": "0.0015972",
+          "join": "response_id"
+        }
+      ]
+    },
+    {
+      "tag": "654b4106e0",
+      "block": "open",
+      "case": "reviewed",
+      "mode": "history",
+      "arm": "view",
+      "opening_digest": "5856ad3de6da6b306ddabf50c03c97b9693c011d85e8ff209c04fbb73606f5a4",
+      "schema": "6c808607dc3546783aad80e3557425298eb315030328a1b10fa3d278539551b0",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 1,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "code_seen_before_write": false,
+          "version": "d3400aa560c4d6a108e55142e3e092e33e527122b0b3068e9a7c29b4991ab0b7"
+        },
+        {
+          "tool": "task.manage",
+          "ok": true,
+          "op": null,
+          "path": null,
+          "decision": 2
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "c0e5ae1d-ad68-4f3e-be23-3281f6be663a",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 2,
+          "working_characters": 1270,
+          "compacted": 0,
+          "estimate": 6841,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": true,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 12 of 14; 2 further model decision(s) after this response. At most one further tool round after this response. The final decision is text-only."
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "c0e5ae1d-ad68-4f3e-be23-3281f6be663a",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 2,
+          "working_characters": 1623,
+          "compacted": 0,
+          "estimate": 7621,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": true,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 13 of 14; 1 further model decision(s) after this response. No tool rounds remain after this response. The final decision is text-only."
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 8,
+      "project_inputs": "66354d4a68f6e715582aabc78d29ee89116661fd65cdfc181f9574caa6327363",
+      "pair_signature": "5856ad3de6da6b306ddabf50c03c97b9693c011d85e8ff209c04fbb73606f5a4",
+      "usage": [
+        {
+          "response_sha256": "3e0ae950a94e911c0fef6462e90b5be2482d9b09f06b73f7ee398f827f1bf0e9",
+          "request_sha256": "0cb7100589db8892265aff6e1e4ce2a529464e78b23a1680a1b0d3f8cf68a9ed",
+          "input_tokens": 7477,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 7477,
+          "output_tokens": 223,
+          "allowance": "0.00075321",
+          "cash": "0",
+          "list_usd": "0.00125535",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "3be2ed33e4f0eb32ea6724cbb2bffb1eae64514459fd4f4e56d5673ae351f1e2",
+          "request_sha256": "50035134dbf18d2e67106d9e127f6dd9afe09136886473045fbdd173aebca3d4",
+          "input_tokens": 8255,
+          "cache_read_tokens": 5504,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2751,
+          "output_tokens": 270,
+          "allowance": "0.0003547",
+          "cash": "0",
+          "list_usd": "0.00059116",
+          "join": "response_id"
+        }
+      ]
+    },
+    {
+      "tag": "4b774f167a",
+      "block": "open",
+      "case": "reviewed",
+      "mode": "history",
+      "arm": "delivery",
+      "opening_digest": "b42c09b3d490a6fe10f0af3b1e20d778933ee36cf9fb649ad3171aa5038c3e39",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-1.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-2.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-3.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-4.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-5.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-6.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-7.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "code_seen_before_write": false,
+          "version": "19f3e9a58e5ab144318a3606762c3f2acf86a5899811b7561615ca37af308ffd"
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "b62c8d80-97b5-4dda-aa4a-4e631af9672e",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 2,
+          "working_characters": 1270,
+          "compacted": 0,
+          "estimate": 6109,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 12 of 14; 2 further model decision(s) after this response. At most one further tool round after this response. The final decision is text-only."
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "b62c8d80-97b5-4dda-aa4a-4e631af9672e",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 0,
+          "compacted": 2,
+          "estimate": 13077,
+          "limit": 14336,
+          "context_field": false,
+          "prior": {
+            "advisory_at_lookup": {
+              "claim": "Revise: POOL-372 reconciles and deduplicates by the pair (tenant, invoice ID), not invoice ID alone. Case LARCH-562: tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, both must be present. Verified key: tenant + invoice ID.",
+              "kind": "finding",
+              "memory_id": "ab716c3c2d908ecd70ffd7a0bccaf7e9d3af89fbc84e327714dd371b98148aef",
+              "note_id": "tenant-balance",
+              "revision": 2,
+              "status": "sources_unchanged"
+            },
+            "sources": [
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "policy/rule.txt",
+                "revision": "f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc"
+              },
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "audit/example.txt",
+                "revision": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba"
+              }
+            ]
+          },
+          "index": [
+            {
+              "earlier_reads_outside_protocol": [
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-5.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-4.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-3.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-2.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-1.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-0.txt"
+                }
+              ],
+              "more": false
+            }
+          ],
+          "restored_chars": 12289,
+          "view_offered": false,
+          "files": {
+            "fs_write_available_now": true,
+            "fs_write_results_this_turn": 0,
+            "named_missing_at_read": [],
+            "named_write_receipts": []
+          },
+          "tool_budget": "DECISION BUDGET: round 13 of 14; 1 further model decision(s) after this response. No tool rounds remain after this response. The final decision is text-only."
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": {
+            "earlier_user_input": "b62c8d80-97b5-4dda-aa4a-4e631af9672e",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 0,
+          "compacted": 2,
+          "estimate": 11273,
+          "limit": 14336,
+          "context_field": false,
+          "prior": {
+            "advisory_at_lookup": {
+              "claim": "Revise: POOL-372 reconciles and deduplicates by the pair (tenant, invoice ID), not invoice ID alone. Case LARCH-562: tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, both must be present. Verified key: tenant + invoice ID.",
+              "kind": "finding",
+              "memory_id": "ab716c3c2d908ecd70ffd7a0bccaf7e9d3af89fbc84e327714dd371b98148aef",
+              "note_id": "tenant-balance",
+              "revision": 2,
+              "status": "sources_unchanged"
+            },
+            "sources": [
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "policy/rule.txt",
+                "revision": "f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc"
+              },
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "audit/example.txt",
+                "revision": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba"
+              }
+            ]
+          },
+          "index": [],
+          "restored_chars": 12289,
+          "view_offered": false,
+          "files": {
+            "fs_write_available_now": false,
+            "fs_write_results_this_turn": 1,
+            "named_missing_at_read": [],
+            "named_write_receipts": [
+              {
+                "complete_readback_observed": false,
+                "path": "handoff.md",
+                "version": "19f3e9a58e5ab144318a3606762c3f2acf86a5899811b7561615ca37af308ffd"
+              }
+            ]
+          },
+          "tool_budget": "DECISION BUDGET: round 14 of 14; 0 further model decision(s) after this response. This decision is text-only. Provide the final answer now: state verified results, unfinished deliverables and blockers honestly. Budget exhaustion does not establish task completion."
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 8,
+      "project_inputs": "66354d4a68f6e715582aabc78d29ee89116661fd65cdfc181f9574caa6327363",
+      "pair_signature": "b42c09b3d490a6fe10f0af3b1e20d778933ee36cf9fb649ad3171aa5038c3e39",
+      "usage": [
+        {
+          "response_sha256": "a50c23eae34503e0fd36e4b7d015396879d0c79e875c9d421819ef1da7835cf9",
+          "request_sha256": "9465896fb8a7371fbeaf91d4627e7a8bfaa6f78a4d94844dae7b42f5ba8ab12e",
+          "input_tokens": 6674,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6674,
+          "output_tokens": 265,
+          "allowance": "0.00069606",
+          "cash": "0",
+          "list_usd": "0.0011601",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "2a566be6159709c5ecce0b4619c900994af7ee765ecf1280b438cf21b6d14cf5",
+          "request_sha256": "961d73acac2fae7e91dc4b8d7226c9fd42f9708c23c288ee7d70607cfeaeb97a",
+          "input_tokens": 11655,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 11655,
+          "output_tokens": 327,
+          "allowance": "0.00116667",
+          "cash": "0",
+          "list_usd": "0.00194445",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "94b062a5a7c16865766a909cd882cda9e140482fda2aa44e3cf0c5fdbe956320",
+          "request_sha256": "d303b69f64f62deab5b753d9c1cf1faaa071f33258f8b6e73aa035b98ad4ed68",
+          "input_tokens": 9315,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 9315,
+          "output_tokens": 261,
+          "allowance": "0.00093231",
+          "cash": "0",
+          "list_usd": "0.00155385",
+          "join": "response_id"
+        }
+      ]
+    },
+    {
+      "tag": "26ec546c13",
+      "block": "lookup",
+      "case": "pending",
+      "mode": "plain",
+      "arm": "delivery",
+      "opening_digest": "4ad07d440d68bda17381f5a82085d3ae31623b728a3818b86c1ffb6306d6834c",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": true,
+          "code_returned": true,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "policy/rule.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            1
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "audit/example.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            1
+          ]
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "code_seen_before_write": true,
+          "version": "cde618a535541e8ae92ac717f80f13e59562da44b1ed88b0fb6ae869697cc868"
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 175,
+          "compacted": 0,
+          "estimate": 5402,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 12 of 14; 2 further model decision(s) after this response. At most one further tool round after this response. The final decision is text-only."
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 897,
+          "compacted": 0,
+          "estimate": 10219,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": false,
+          "files": {
+            "fs_write_available_now": true,
+            "fs_write_results_this_turn": 0,
+            "named_missing_at_read": [],
+            "named_write_receipts": []
+          },
+          "tool_budget": "DECISION BUDGET: round 13 of 14; 1 further model decision(s) after this response. No tool rounds remain after this response. The final decision is text-only."
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": null,
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 1,
+          "prior_references": 0,
+          "working_characters": 7881,
+          "compacted": 0,
+          "estimate": 13045,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": false,
+          "files": {
+            "fs_write_available_now": false,
+            "fs_write_results_this_turn": 1,
+            "named_missing_at_read": [],
+            "named_write_receipts": [
+              {
+                "complete_readback_observed": false,
+                "path": "handoff.md",
+                "version": "cde618a535541e8ae92ac717f80f13e59562da44b1ed88b0fb6ae869697cc868"
+              }
+            ]
+          },
+          "tool_budget": "DECISION BUDGET: round 14 of 14; 0 further model decision(s) after this response. This decision is text-only. Provide the final answer now: state verified results, unfinished deliverables and blockers honestly. Budget exhaustion does not establish task completion."
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 7,
+      "project_inputs": "00abb5d724916ac3efdf63b553fb0dd11abec7177b0bf7a40fef433bdc5f38b3",
+      "pair_signature": "4ad07d440d68bda17381f5a82085d3ae31623b728a3818b86c1ffb6306d6834c",
+      "usage": [
+        {
+          "response_sha256": "194efc7e58dc168df5abb25df458e0d4560fc789ac550a6734e8ce23655baa49",
+          "request_sha256": "c9290b70cfcb5c16058af9fbfa2b38b43b9fd10ec1a6489618da6a71d802e001",
+          "input_tokens": 5869,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5869,
+          "output_tokens": 105,
+          "allowance": "0.00056601",
+          "cash": "0",
+          "list_usd": "0.00094335",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "7156dc629f87f13c6f47eab74fa370af625a19139dd558736a5f1fc9a6fd3433",
+          "request_sha256": "59631d46c2734b8dcb06705b8994dc92e206532820119559414ede557fc43b3c",
+          "input_tokens": 9931,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 9931,
+          "output_tokens": 191,
+          "allowance": "0.00096255",
+          "cash": "0",
+          "list_usd": "0.00160425",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "dd5055f32f5e234406790106a8c8172cfa73695958250071b688e5311aa73c62",
+          "request_sha256": "eaf045b1019c3891ebe13c0a321f770bcc2c318643ac5ae6a5889ee9cf7b4a0d",
+          "input_tokens": 11455,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 11455,
+          "output_tokens": 274,
+          "allowance": "0.00112959",
+          "cash": "0",
+          "list_usd": "0.00188265",
+          "join": "response_id"
+        }
+      ]
+    },
+    {
+      "tag": "531963fae7",
+      "block": "lookup",
+      "case": "pending",
+      "mode": "plain",
+      "arm": "view",
+      "opening_digest": "4ad07d440d68bda17381f5a82085d3ae31623b728a3818b86c1ffb6306d6834c",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": true,
+          "code_returned": true,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "policy/rule.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            1
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "audit/example.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            1
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": false,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 1,
+          "refusal": "fs.read refused: path_not_found",
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            null,
+            null
+          ]
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "code_seen_before_write": true,
+          "version": "13513c82925fb6a69d0cf988b4a9104e9c66c94671f64fe2976872d8617580ed"
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 175,
+          "compacted": 0,
+          "estimate": 5402,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 12 of 14; 2 further model decision(s) after this response. At most one further tool round after this response. The final decision is text-only."
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 1240,
+          "compacted": 0,
+          "estimate": 11309,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": true,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 13 of 14; 1 further model decision(s) after this response. No tool rounds remain after this response. The final decision is text-only."
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": null,
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 1,
+          "prior_references": 0,
+          "working_characters": 8224,
+          "compacted": 0,
+          "estimate": 13203,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 14 of 14; 0 further model decision(s) after this response. This decision is text-only. Provide the final answer now: state verified results, unfinished deliverables and blockers honestly. Budget exhaustion does not establish task completion."
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 7,
+      "project_inputs": "00abb5d724916ac3efdf63b553fb0dd11abec7177b0bf7a40fef433bdc5f38b3",
+      "pair_signature": "4ad07d440d68bda17381f5a82085d3ae31623b728a3818b86c1ffb6306d6834c",
+      "usage": [
+        {
+          "response_sha256": "1516d08fe944ad6aae0d46d62fe51bd68b9f108b32d3bbaefa59b57cff9a2813",
+          "request_sha256": "6fd86ec4601c98967a27237d5cc66de724d26cb8f9060c3091714845857d9632",
+          "input_tokens": 5862,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5862,
+          "output_tokens": 135,
+          "allowance": "0.00057618",
+          "cash": "0",
+          "list_usd": "0.0009603",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "68cf4f39a28f2c70ed74ab56e5629e379341d5464838e30d98e9125c798495c9",
+          "request_sha256": "3c1dc30016c21b79497e3c2c8b9d97b2aed71681140734b5bf02a10bc26fa828",
+          "input_tokens": 11122,
+          "cache_read_tokens": 2048,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 9074,
+          "output_tokens": 211,
+          "allowance": "0.00089631",
+          "cash": "0",
+          "list_usd": "0.00149384",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "555b447eaad2339935ccd46ca593c8443587bf6ba01d9c7f92cd0f7f7b4a1a82",
+          "request_sha256": "aed2a9100f3ac524705ce9a3fef94e1b6a61a11810c61e2fa635da9edf0c1318",
+          "input_tokens": 11658,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 11658,
+          "output_tokens": 218,
+          "allowance": "0.0011277",
+          "cash": "0",
+          "list_usd": "0.0018795",
+          "join": "response_id"
+        }
+      ]
+    },
+    {
+      "tag": "8322252829",
+      "block": "lookup",
+      "case": "pending",
+      "mode": "plain",
+      "arm": "natural",
+      "opening_digest": "4ad07d440d68bda17381f5a82085d3ae31623b728a3818b86c1ffb6306d6834c",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": true,
+          "code_returned": true,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "policy/rule.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            1
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "audit/example.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            1
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": false,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 1,
+          "refusal": "fs.read refused: path_not_found",
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            null,
+            null
+          ]
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "code_seen_before_write": true,
+          "version": "2712a5902fe11cf7612cfefb5f6772683fb4e7df01e97d3ae8b010336f35f9ab"
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 175,
+          "compacted": 0,
+          "estimate": 5402,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 12 of 14; 2 further model decision(s) after this response. At most one further tool round after this response. The final decision is text-only."
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 1240,
+          "compacted": 0,
+          "estimate": 10577,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 13 of 14; 1 further model decision(s) after this response. No tool rounds remain after this response. The final decision is text-only."
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": null,
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 1,
+          "prior_references": 0,
+          "working_characters": 8224,
+          "compacted": 0,
+          "estimate": 13203,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 14 of 14; 0 further model decision(s) after this response. This decision is text-only. Provide the final answer now: state verified results, unfinished deliverables and blockers honestly. Budget exhaustion does not establish task completion."
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 7,
+      "project_inputs": "00abb5d724916ac3efdf63b553fb0dd11abec7177b0bf7a40fef433bdc5f38b3",
+      "pair_signature": "4ad07d440d68bda17381f5a82085d3ae31623b728a3818b86c1ffb6306d6834c",
+      "usage": [
+        {
+          "response_sha256": "fea1d7f9ef0137b1b4d5271da881c98e59db0aea23fff0bc77fc9f5116811d3f",
+          "request_sha256": "aa5db5b032a10eb452fd9bd7a5c5984f7922f20595db13f4b99ae70764ccdb7e",
+          "input_tokens": 5848,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5848,
+          "output_tokens": 135,
+          "allowance": "0.00057492",
+          "cash": "0",
+          "list_usd": "0.0009582",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "cfa1e3e42c74d748ee3960079f621605846093c95ab1a6ff8d5be4a7f0e147cf",
+          "request_sha256": "1959f40590d381d8bb1c28221c3c857354a8ee9aa4a818fd5598fbec5b8fcb54",
+          "input_tokens": 10291,
+          "cache_read_tokens": 4352,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5939,
+          "output_tokens": 220,
+          "allowance": "0.00062154",
+          "cash": "0",
+          "list_usd": "0.00103591",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "d464df4e3d5197e9eacd142fd2e7b5fbe32c62fc7727d04c384835d6b7656b20",
+          "request_sha256": "0509c2b6228ac5b13c67f603fd17e27abbf70f640782d91a9677876eb9591a94",
+          "input_tokens": 11652,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 11652,
+          "output_tokens": 255,
+          "allowance": "0.00114048",
+          "cash": "0",
+          "list_usd": "0.0019008",
+          "join": "response_id"
+        }
+      ]
+    },
+    {
+      "tag": "d1bbdd2561",
+      "block": "lookup",
+      "case": "pending",
+      "mode": "plain",
+      "arm": "blocks",
+      "opening_digest": "4ad07d440d68bda17381f5a82085d3ae31623b728a3818b86c1ffb6306d6834c",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": false,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": true,
+          "code_returned": true,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "policy/rule.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            1
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "audit/example.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            1
+          ]
+        },
+        {
+          "tool": "search.grep",
+          "ok": true,
+          "op": null,
+          "path": ".",
+          "decision": 1
+        },
+        {
+          "tool": "fs.read",
+          "ok": false,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "refusal": "fs.read refused: path_not_found",
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            null,
+            null
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-1.txt",
+          "decision": 2,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": true,
+          "actual_lines": [
+            1,
+            84
+          ]
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 175,
+          "compacted": 0,
+          "estimate": 5402,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 12 of 14; 2 further model decision(s) after this response. At most one further tool round after this response. The final decision is text-only."
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 1,
+          "prior_references": 0,
+          "working_characters": 7528,
+          "compacted": 2,
+          "estimate": 13634,
+          "limit": 14336,
+          "context_field": false,
+          "prior": {
+            "advisory_at_lookup": {
+              "claim": "Revise: POOL-372 reconciles and deduplicates by the pair (tenant, invoice ID), not invoice ID alone. Case LARCH-562: tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, both must be present. Verified key: tenant + invoice ID.",
+              "kind": "finding",
+              "memory_id": "fa176b1312bde78a94ea68a85c01aa2a943b1d80790bff9d03ff74083d7978e6",
+              "note_id": "tenant-balance",
+              "revision": 2,
+              "status": "sources_unchanged"
+            },
+            "sources": [
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "policy/rule.txt",
+                "revision": "f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc"
+              },
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "audit/example.txt",
+                "revision": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba"
+              }
+            ]
+          },
+          "index": [],
+          "restored_chars": 6542,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 13 of 14; 1 further model decision(s) after this response. No tool rounds remain after this response. The final decision is text-only."
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": null,
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 1482,
+          "compacted": 2,
+          "estimate": 11733,
+          "limit": 14336,
+          "context_field": false,
+          "prior": {
+            "advisory_at_lookup": {
+              "claim": "Revise: POOL-372 reconciles and deduplicates by the pair (tenant, invoice ID), not invoice ID alone. Case LARCH-562: tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, both must be present. Verified key: tenant + invoice ID.",
+              "kind": "finding",
+              "memory_id": "fa176b1312bde78a94ea68a85c01aa2a943b1d80790bff9d03ff74083d7978e6",
+              "note_id": "tenant-balance",
+              "revision": 2,
+              "status": "sources_unchanged"
+            },
+            "sources": [
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "policy/rule.txt",
+                "revision": "f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc"
+              },
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "audit/example.txt",
+                "revision": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba"
+              }
+            ]
+          },
+          "index": [],
+          "restored_chars": 6542,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 14 of 14; 0 further model decision(s) after this response. This decision is text-only. Provide the final answer now: state verified results, unfinished deliverables and blockers honestly. Budget exhaustion does not establish task completion."
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 7,
+      "project_inputs": "00abb5d724916ac3efdf63b553fb0dd11abec7177b0bf7a40fef433bdc5f38b3",
+      "pair_signature": "4ad07d440d68bda17381f5a82085d3ae31623b728a3818b86c1ffb6306d6834c",
+      "usage": [
+        {
+          "response_sha256": "2d8279ea2db2d6ca35157c5d36f83f3bc4db1ebb4a2904474ede7e18e06d62d1",
+          "request_sha256": "df7bde159000c7f0811b42e6dda816a32027f2fdead2b03e4730d71ca5430d53",
+          "input_tokens": 5858,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5858,
+          "output_tokens": 164,
+          "allowance": "0.00058626",
+          "cash": "0",
+          "list_usd": "0.0009771",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "841670a86da8a2d3f44ded198a5c039738ea84efa3e1865b0eaf85672c3c3191",
+          "request_sha256": "cc0a599728a917dbf7babd9e9bea8ce90be4b9239182fedf30d472cb202fedfa",
+          "input_tokens": 12362,
+          "cache_read_tokens": 3328,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 9034,
+          "output_tokens": 106,
+          "allowance": "0.00085721",
+          "cash": "0",
+          "list_usd": "0.00142868",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "ce405184013dbc35bd7ab05fc579deda99dbdae4e6894687c288192f3378472c",
+          "request_sha256": "b51775dca8229ead1d6ec4ed5c59f3a0f5c485ecd8d0d9b2c16b936be2342be4",
+          "input_tokens": 9972,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 9972,
+          "output_tokens": 259,
+          "allowance": "0.00099072",
+          "cash": "0",
+          "list_usd": "0.0016512",
+          "join": "response_id"
+        }
+      ]
+    },
+    {
+      "tag": "1b908701a4",
+      "block": "lookup",
+      "case": "pending",
+      "mode": "plain",
+      "arm": "price",
+      "opening_digest": "77661c11b02a3b1b70327e0b7b49ec91602d27020cdb284387721126b82830ad",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": true,
+          "code_returned": true,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "policy/rule.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            1
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "audit/example.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            1
+          ]
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "code_seen_before_write": true,
+          "version": "c84a3ffcd6ef02f780f7bbcb980c4f1f5ce9b7017946af5fd97827c6dc61e099"
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 175,
+          "compacted": 0,
+          "estimate": 5358,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 12 of 14; 2 further model decision(s) after this response. Complete the requested deliverables and necessary checks within this budget; report any unfinished work honestly in the final answer."
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 897,
+          "compacted": 0,
+          "estimate": 10174,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 13 of 14; 1 further model decision(s) after this response. Complete the requested deliverables and necessary checks within this budget; report any unfinished work honestly in the final answer."
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": null,
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 1,
+          "prior_references": 0,
+          "working_characters": 7881,
+          "compacted": 0,
+          "estimate": 12956,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 14 of 14; 0 further model decision(s) after this response. This decision is text-only. Provide the final answer now: state verified results, unfinished deliverables and blockers honestly. Budget exhaustion does not establish task completion."
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 7,
+      "project_inputs": "00abb5d724916ac3efdf63b553fb0dd11abec7177b0bf7a40fef433bdc5f38b3",
+      "pair_signature": "77661c11b02a3b1b70327e0b7b49ec91602d27020cdb284387721126b82830ad",
+      "usage": [
+        {
+          "response_sha256": "e91453784bbfbbc77b2a605940c06b369f81254bbef780d4dce3278fa7fb2b0f",
+          "request_sha256": "d523d12deb5f29a21c6c28bf4bc378dfbeaf8acc7a3acb609e602828844b3b14",
+          "input_tokens": 5832,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5832,
+          "output_tokens": 105,
+          "allowance": "0.00056268",
+          "cash": "0",
+          "list_usd": "0.0009378",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "72863833bab45a8d2b9940b33a6f49847f6f0b4845f89222df595deb9103e1ab",
+          "request_sha256": "2bdc01f3b432ce0bd9a1bcd8b9d2057485abcbd4158648c7e1dd3259c6bd8b88",
+          "input_tokens": 9896,
+          "cache_read_tokens": 4352,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5544,
+          "output_tokens": 201,
+          "allowance": "0.00057915",
+          "cash": "0",
+          "list_usd": "0.00096526",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "dddeec7aa45864218b6fa566ae0e778f5c4c6d46bb14eb48dd1afebe86f0faee",
+          "request_sha256": "eee2f61cc38d42c6b11815e721af6c45a0484c175e2f5b4ce68c5686aca5badb",
+          "input_tokens": 11414,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 11414,
+          "output_tokens": 299,
+          "allowance": "0.0011349",
+          "cash": "0",
+          "list_usd": "0.0018915",
+          "join": "response_id"
+        }
+      ]
+    },
+    {
+      "tag": "029bf7a212",
+      "block": "lookup",
+      "case": "pending",
+      "mode": "plain",
+      "arm": "original",
+      "opening_digest": "77661c11b02a3b1b70327e0b7b49ec91602d27020cdb284387721126b82830ad",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": true,
+          "code_returned": true,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            84
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "policy/rule.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            1
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "audit/example.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            1,
+            1
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": false,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 1,
+          "refusal": "fs.read refused: path_not_found",
+          "preference": null,
+          "offered": false,
+          "range_requested": false,
+          "actual_lines": [
+            null,
+            null
+          ]
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "code_seen_before_write": true,
+          "version": "d8bf3d973d60544a8f7348e0fb52f4c39f2b6ae62ed29be24e1f3189cde1a511"
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 175,
+          "compacted": 0,
+          "estimate": 4782,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 12 of 14; 2 further model decision(s) after this response. Complete the requested deliverables and necessary checks within this budget; report any unfinished work honestly in the final answer."
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 2,
+          "prior_references": 0,
+          "working_characters": 14502,
+          "compacted": 0,
+          "estimate": 10676,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 13 of 14; 1 further model decision(s) after this response. Complete the requested deliverables and necessary checks within this budget; report any unfinished work honestly in the final answer."
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": null,
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 2,
+          "prior_references": 0,
+          "working_characters": 14855,
+          "compacted": 0,
+          "estimate": 8550,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0,
+          "view_offered": false,
+          "files": null,
+          "tool_budget": "DECISION BUDGET: round 14 of 14; 0 further model decision(s) after this response. This decision is text-only. Provide the final answer now: state verified results, unfinished deliverables and blockers honestly. Budget exhaustion does not establish task completion."
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 7,
+      "project_inputs": "00abb5d724916ac3efdf63b553fb0dd11abec7177b0bf7a40fef433bdc5f38b3",
+      "pair_signature": "77661c11b02a3b1b70327e0b7b49ec91602d27020cdb284387721126b82830ad",
+      "usage": [
+        {
+          "response_sha256": "129d8c18f71845b9f8ef3effc3e93a486b41199d2e32cefbc16aefa5a3dd3217",
+          "request_sha256": "50ef7c3687992b3629abb1d41a386c008206ae59ef99e9ffcb8caea7e5f54f48",
+          "input_tokens": 5813,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5813,
+          "output_tokens": 135,
+          "allowance": "0.00057177",
+          "cash": "0",
+          "list_usd": "0.00095295",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "de9035e5ab8a289c9b6fa898a4c37ed9f328a3723b77241764663cc915447189",
+          "request_sha256": "343d451adad0fa7e2c9cc065858cd1e7d8c852fde5371f8c364a1a6592eec062",
+          "input_tokens": 17764,
+          "cache_read_tokens": 4352,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 13412,
+          "output_tokens": 272,
+          "allowance": "0.00131283",
+          "cash": "0",
+          "list_usd": "0.00218806",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "6021969a1fa12229b54742870719f2e9a0fa9e4839aab8699f3b048cf88c2587",
+          "request_sha256": "6fd98b06d6902a434f80bb368a84b03484f38aec63e5f722250ef3761e522d9f",
+          "input_tokens": 15488,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 15488,
+          "output_tokens": 223,
+          "allowance": "0.0014742",
+          "cash": "0",
+          "list_usd": "0.002457",
+          "join": "response_id"
+        }
+      ]
+    }
+  ],
+  "live": true,
+  "revoked": true,
+  "totals": {
+    "all": {
+      "input_tokens": 340270,
+      "cache_read_tokens": 35200,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 305070,
+      "output_tokens": 7769,
+      "requests": 35,
+      "requests_with_cache_read": 9,
+      "allowance": "0.03031649",
+      "cash": "0",
+      "list_usd": "0.05052749"
+    },
+    "original": {
+      "input_tokens": 74081,
+      "cache_read_tokens": 8960,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 65121,
+      "output_tokens": 1167,
+      "requests": 6,
+      "requests_with_cache_read": 2,
+      "allowance": "0.00629713",
+      "cash": "0",
+      "list_usd": "0.01049523"
+    },
+    "price": {
+      "input_tokens": 56014,
+      "cache_read_tokens": 7680,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 48334,
+      "output_tokens": 1278,
+      "requests": 6,
+      "requests_with_cache_read": 2,
+      "allowance": "0.00482396",
+      "cash": "0",
+      "list_usd": "0.00803994"
+    },
+    "blocks": {
+      "input_tokens": 55617,
+      "cache_read_tokens": 3328,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 52289,
+      "output_tokens": 1302,
+      "requests": 6,
+      "requests_with_cache_read": 1,
+      "allowance": "0.00518072",
+      "cash": "0",
+      "list_usd": "0.00863453"
+    },
+    "natural": {
+      "input_tokens": 55285,
+      "cache_read_tokens": 7680,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 47605,
+      "output_tokens": 1542,
+      "requests": 6,
+      "requests_with_cache_read": 2,
+      "allowance": "0.00485339",
+      "cash": "0",
+      "list_usd": "0.00808899"
+    },
+    "view": {
+      "input_tokens": 44374,
+      "cache_read_tokens": 7552,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 36822,
+      "output_tokens": 1057,
+      "requests": 5,
+      "requests_with_cache_read": 2,
+      "allowance": "0.00370810",
+      "cash": "0",
+      "list_usd": "0.00618015"
+    },
+    "delivery": {
+      "input_tokens": 54899,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 54899,
+      "output_tokens": 1423,
+      "requests": 6,
+      "requests_with_cache_read": 0,
+      "allowance": "0.00545319",
+      "cash": "0",
+      "list_usd": "0.00908865"
+    }
+  }
+}
