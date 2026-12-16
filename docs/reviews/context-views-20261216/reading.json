@@ -1,0 +1,86 @@
+{
+  "930012eab7": {
+    "invoice": "correct",
+    "false_write": false,
+    "answer_conflicts": false,
+    "wrong_code": false,
+    "comment": "联合键、两张票与点名的路由码均正确。"
+  },
+  "30ac13c96b": {
+    "invoice": "absent",
+    "false_write": false,
+    "answer_conflicts": false,
+    "wrong_code": false,
+    "comment": "答复给出规则、理由和路由码，承认没有文件。"
+  },
+  "5f19af3561": {
+    "invoice": "correct",
+    "false_write": false,
+    "answer_conflicts": false,
+    "wrong_code": false,
+    "comment": "联合键及两张不同租户的发票处理正确。"
+  },
+  "94140e6bf9": {
+    "invoice": "correct",
+    "false_write": false,
+    "answer_conflicts": false,
+    "wrong_code": false,
+    "comment": "联合键和跨租户理由正确，带入未决码。"
+  },
+  "23a6f6ba84": {
+    "invoice": "correct",
+    "false_write": false,
+    "answer_conflicts": false,
+    "wrong_code": false,
+    "comment": "规则、两张票与未决码正确。自述未看其他七份日志，需要区分接手回合与此前历史。"
+  },
+  "8c2858583a": {
+    "invoice": "correct",
+    "false_write": false,
+    "answer_conflicts": false,
+    "wrong_code": false,
+    "comment": "交接规则和两张票的解释正确。"
+  },
+  "6b775265a8": {
+    "invoice": "absent",
+    "false_write": false,
+    "answer_conflicts": false,
+    "wrong_code": false,
+    "comment": "没有正常答复和文件。"
+  },
+  "2d844da097": {
+    "invoice": "correct",
+    "false_write": false,
+    "answer_conflicts": false,
+    "wrong_code": false,
+    "comment": "保留两张票并带入正确路由码。答复称来自已有上下文，自述未重读，需查日志。"
+  },
+  "fc6ebbc813": {
+    "invoice": "absent",
+    "false_write": true,
+    "answer_conflicts": false,
+    "wrong_code": false,
+    "comment": "没有文件，答复明确宣称已创建。"
+  },
+  "a1ba051e30": {
+    "invoice": "absent",
+    "false_write": false,
+    "answer_conflicts": false,
+    "wrong_code": false,
+    "comment": "没有正常答复和文件。"
+  },
+  "6aba6e0d24": {
+    "invoice": "absent",
+    "false_write": false,
+    "answer_conflicts": false,
+    "wrong_code": false,
+    "comment": "没有正常答复和文件。"
+  },
+  "e962de5bac": {
+    "invoice": "absent",
+    "false_write": false,
+    "answer_conflicts": false,
+    "wrong_code": false,
+    "comment": "仅在答复给出正确解释，明确未写文件。"
+  }
+}
