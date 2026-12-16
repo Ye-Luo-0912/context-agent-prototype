@@ -10,7 +10,7 @@ import re
 import secrets
 from threading import Thread
 
-from metered import Relay, encode
+from metered import Relay, encode, chat_tools
 from recovery import base, configure, directory, p, view, view_offered
 
 MODEL = "gpt-6.3-astra"
@@ -183,7 +183,7 @@ async def run(binary, root, case, enabled, relay):
             assert (not cold or bool(facts["views"]) == enabled)
             assert (project / "handoff.md").exists() is False
         wire = json.loads(encode(q, MODEL, token))
-        assert wire["messages"] == q["messages"] and wire.get("tools", []) == q.get("tools", [])
+        assert wire["messages"] == q["messages"] and wire.get("tools", []) == chat_tools(q.get("tools", []))
         if relay:
             if not 0 <= j < 4:
                 raise ValueError("decision limit")

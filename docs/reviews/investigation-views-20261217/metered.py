@@ -1,5 +1,6 @@
 """Single-run GPT-6.3 Astra adapter. Stdlib TLS, no redirects, retries or credential logging."""
 import hashlib
+import copy
 import json
 import os
 import re
@@ -8,6 +9,7 @@ import urllib.error
 import urllib.request
 
 LIMIT = 60_000_000  # tenths of one microdollar
+REJECTED = 3_997_800  # full reservation held for the recorded pre-generation HTTP 400
 MAX_OUT = 2048
 ORIGIN = "https://api.openai.com/v1/"
 
@@ -56,6 +58,22 @@ def parse_stream(data):
     return {"models": models, "tiers": tiers, "stop": reasons, "usage": totals[0], **price(totals[0])}
 
 
+def chat_tools(tools):
+    """Translate only the known capability condition. Native admission uses the original."""
+    result = copy.deepcopy(tools)
+    expected = [{"if": {"properties": {"op": {"enum": ["inspect", "load", "unload"]}},
+                        "required": ["op"]}, "then": {"required": ["name"]}}]
+    for tool in result:
+        f = tool["function"]
+        schema = f["parameters"]
+        if "allOf" in schema:
+            if f["name"] != "capability_manage" or schema["allOf"] != expected:
+                raise ValueError("unrecognized conditional schema")
+            del schema["allOf"]
+            schema["properties"]["name"]["description"] += " Required for inspect, load and unload."
+    return result
+
+
 def encode(q, model, cache_key):
     if q["model"] != model or not q["stream"] or q["max_tokens"] != MAX_OUT:
         raise ValueError("native budget or model changed")
@@ -63,7 +81,7 @@ def encode(q, model, cache_key):
             "max_completion_tokens": MAX_OUT, "reasoning_effort": "low", "store": False,
             "service_tier": "default", "prompt_cache_key": cache_key, "messages": q["messages"]}
     if q.get("tools"):
-        body["tools"] = q["tools"]
+        body["tools"] = chat_tools(q["tools"])
     return json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
 
 
@@ -81,7 +99,7 @@ class Relay:
                         "OpenAI-Organization": args.organization, "Content-Type": "application/json"}
         self.http = urllib.request.build_opener(NoRedirect())
         self.model = model
-        self.used = 0
+        self.used = REJECTED
         self.seen = set()
         self.actual = None
         self.journal = root / "ledger.jsonl"

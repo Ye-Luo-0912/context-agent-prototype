@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from metered import MAX_OUT, LIMIT, Relay, price, parse_stream
+from metered import MAX_OUT, LIMIT, Relay, price, parse_stream, chat_tools
 
 USAGE = dict(prompt_tokens=1000, completion_tokens=20, total_tokens=1020,
              prompt_tokens_details={"cached_tokens": 512},
@@ -12,6 +12,20 @@ USAGE = dict(prompt_tokens=1000, completion_tokens=20, total_tokens=1020,
 
 
 class TestRelay(unittest.TestCase):
+    def test_conditional_is_scoped_and_native_schema_is_untouched(self):
+        condition = [{"if": {"properties": {"op": {"enum": ["inspect", "load", "unload"]}},
+                             "required": ["op"]}, "then": {"required": ["name"]}}]
+        params = {"allOf": condition, "properties": {"name": {"description": "Name."}}}
+        tools = [{"function": {"name": "capability_manage", "parameters": params}}]
+        adjusted = chat_tools(tools)[0]["function"]["parameters"]
+        self.assertNotIn("allOf", adjusted)
+        self.assertIn("inspect, load and unload", adjusted["properties"]["name"]["description"])
+        self.assertEqual(params["allOf"], condition)
+        self.assertEqual(params["properties"]["name"]["description"], "Name.")
+        tools[0]["function"]["name"] = "other"
+        with self.assertRaises(ValueError):
+            chat_tools(tools)
+
     def test_unreported_writes_are_bounded(self):
         p = price(USAGE)
         self.assertIsNone(p["written"])
