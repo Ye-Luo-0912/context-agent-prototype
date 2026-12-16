@@ -690,6 +690,26 @@ impl RuntimeActor {
             .map(|read| read.window.path.as_str());
         let directive = &turn.turn_frame.user_message;
         let entering = std::mem::take(&mut turn.revalidate_entry);
+        // Names are not read permissions. Reuse only an exact, already
+        // sealed window. The normal worker rechecks it within its existing
+        // deadline and hash budget. Never substitute a different interval.
+        let selected =
+            if self.services.named_views() && self.services.resource_version_oracle().is_some() {
+                super::read_view::active(turn)
+                    .map(|v| v.view.focus.clone())
+                    .unwrap_or_default()
+            } else {
+                Vec::new()
+            };
+        for w in &selected {
+            if let Some(fact) = turn.execution.checked_files.iter_mut().find(|f| {
+                f.path == w.path
+                    && Some(&f.digest) == w.revision.as_ref()
+                    && f.freshness == ResourceFreshness::Fresh
+            }) {
+                fact.freshness = ResourceFreshness::NeedsRevalidation;
+            }
+        }
         // A resident, sealed body can stay visible for several decisions.
         // Recheck the workspace identity of named files in the existing
         // bounded worker, without reopening their artifacts or granting a read.
@@ -739,6 +759,17 @@ impl RuntimeActor {
                 .map(str::to_owned),
         );
         let mut unique = std::collections::HashSet::new();
+        let original_demand = related_paths.len();
+        turn.investigation_only.retain(|w| {
+            !related_paths.contains(&w.path)
+                && turn.execution.carried_reads.iter().any(|r| r.window == *w)
+        });
+        related_paths.extend(selected.iter().map(|w| w.path.clone()));
+        let exclusive: HashSet<_> = selected
+            .iter()
+            .filter(|w| !related_paths[..original_demand].contains(&w.path))
+            .map(|w| w.path.as_str())
+            .collect();
         related_paths.retain(|path| unique.insert(path.clone()));
         let mut comparison_only = self.services.handoff_reserve
             && revisit_reads
@@ -772,6 +803,12 @@ impl RuntimeActor {
         } else {
             Vec::new()
         };
+        if !selected.is_empty() {
+            candidates.retain(|&i| {
+                let w = &turn.execution.carried_reads[i].window;
+                !exclusive.contains(w.path.as_str()) || selected.contains(w)
+            });
+        }
         if !entering {
             candidates.retain(|&index| {
                 let read = &turn.execution.carried_reads[index];
@@ -785,8 +822,16 @@ impl RuntimeActor {
                 }) && !turn.protocol_bodies.has_carried_window(window)
             });
         }
-        // Never displace explicit demand. A changed source naming an old
-        // document can bring back one small, already sealed window. Recheck
+        // Keep separate only the windows this selection introduced.
+        for &i in &candidates {
+            let window = &turn.execution.carried_reads[i].window;
+            if exclusive.contains(window.path.as_str()) && !turn.investigation_only.contains(window)
+            {
+                turn.investigation_only.push(window.clone());
+            }
+        }
+        // A changed source naming an old document can bring back one
+        // small, already sealed window. Recheck
         // that exact version even if it matched at turn entry.
         let follow_link = linked.filter(|_| has_oracle && candidates.is_empty());
         if let Some(index) = follow_link {

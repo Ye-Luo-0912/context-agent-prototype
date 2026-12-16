@@ -306,13 +306,9 @@ pub(crate) fn index(
 
 /// The receipt carries only already-admitted version/range identities. It
 /// is transient, replaces the previous view and cannot materialize data.
-#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
-pub(crate) struct ReadView {
-    pub(crate) focus: Vec<FileBodyWindow>,
-    pub(crate) background: Vec<FileBodyWindow>,
-}
+pub(crate) use crate::execution::read_views::ReadView;
 
-fn last_view(full: &TurnFrame) -> Option<ReadView> {
+pub(crate) fn last_view(full: &TurnFrame) -> Option<ReadView> {
     full.steps.iter().enumerate().rev().find_map(|(i, s)| {
         let TurnFrameStep::ToolResult {
             output,

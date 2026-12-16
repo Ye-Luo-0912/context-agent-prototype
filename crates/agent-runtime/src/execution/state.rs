@@ -333,6 +333,10 @@ pub struct ExecutionState {
     /// materializes a body after checking the current file revision.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub carried_reads: Vec<super::body_cache::CarriedReadBody>,
+    /// Preferences committed with a reply. A label cannot keep a body alive.
+    #[doc(hidden)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub investigations: Vec<super::Investigation>,
     #[doc(hidden)]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub answered_reads: Option<Box<AnsweredReads>>,
@@ -4267,6 +4271,7 @@ pub(super) fn valid_written_version(key: &ResourceKey) -> bool {
 }
 
 pub(crate) fn validate_execution_state(state: &ExecutionState) -> Result<(), String> {
+    super::read_views::validate(&state.investigations, None)?;
     if state.answered_reads.as_deref().is_some_and(|reads| {
         reads.source.input_id.0.is_nil()
             || reads.source.task_id.0.is_nil()

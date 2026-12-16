@@ -1048,6 +1048,25 @@ impl RuntimeCheckpoint {
             crate::execution::validate_resume(&task.resume)
                 .and_then(|()| task.resume.validate_validation_task_identity(task.id))
                 .and_then(|()| task.resume.task_notes.validate(Some(task.id)))
+                .and_then(|()| {
+                    crate::execution::read_views::validate(
+                        &task.resume.investigations,
+                        Some(task.id),
+                    )
+                })
+                .and_then(|()| {
+                    if task.resume.investigations.iter().all(|v| {
+                        task.directive_history
+                            .prior
+                            .iter()
+                            .chain(task.current_directive.iter())
+                            .any(|d| d.input.input_id == Some(v.input_id))
+                    }) {
+                        Ok(())
+                    } else {
+                        Err("investigation belongs to a retired input".into())
+                    }
+                })
                 .map_err(|error| {
                     AgentError::InvalidRequest(format!(
                         "checkpoint task {} has an invalid resume point: {error}",

@@ -1475,7 +1475,13 @@ impl RuntimeActor {
 
         let offer_view = self.services.context_blocks
             && self.services.read_view
-            && super::read_view::available(&turn_frame.steps);
+            && (super::read_view::available(&turn_frame.steps)
+                || (self.services.named_views()
+                    && self
+                        .state
+                        .turn
+                        .as_ref()
+                        .is_some_and(|t| !t.execution.investigations.is_empty())));
         if offer_view && !requirements.iter().any(|r| r.tool_name == CONTEXT_MANAGE) {
             requirements.push(ToolSurfaceRequirement {
                 tool_name: CONTEXT_MANAGE.into(),
@@ -1555,7 +1561,7 @@ impl RuntimeActor {
                 .iter_mut()
                 .find(|spec| spec.name == CONTEXT_MANAGE)
         {
-            super::read_view::offer(spec);
+            super::read_view::offer(spec, self.services.named_views());
         }
         if self.services.context_choices
             && let Some(spec) = candidates
@@ -3109,6 +3115,19 @@ impl RuntimeActor {
             && let Some(message) = crate::prompt::context_blocks::index(
                 &turn_frame,
                 &final_inputs.actual.input,
+                &final_inputs.actual.body_cache_stats.file_body_windows,
+            )
+        {
+            let priced =
+                final_inputs.price_state_note(message, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+        }
+        if self.services.named_views()
+            && let Some(turn) = self.state.turn.as_ref()
+            && let Some(message) = super::read_view::directory(
+                turn,
                 &final_inputs.actual.body_cache_stats.file_body_windows,
             )
         {
@@ -4681,7 +4700,24 @@ impl RuntimeActor {
                     .filter(|fact| fact.freshness == agent_contracts::ResourceFreshness::Fresh)
                     .map(|fact| (fact.path.clone(), fact.digest.clone()))
                     .collect();
-                turn.protocol_bodies.eligible_rows(&fresh_identities)
+                let mut rows = turn.protocol_bodies.eligible_rows(&fresh_identities);
+                if self.services.named_views() {
+                    let active = super::read_view::active(turn);
+                    let focused = |w: &agent_contracts::FileBodyWindow| {
+                        active.is_some_and(|v| v.view.focus.contains(w))
+                    };
+                    // A switch only folds optional carry, never a live read or
+                    // independently requested evidence. Keep the sealed source.
+                    rows.retain(|row| {
+                        !row.carried
+                            || row
+                                .window
+                                .as_ref()
+                                .is_none_or(|w| !turn.investigation_only.contains(w) || focused(w))
+                    });
+                    rows.sort_by_key(|row| !row.window.as_ref().is_some_and(focused));
+                }
+                rows
             })
             .unwrap_or_default()
     }

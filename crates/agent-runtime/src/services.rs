@@ -157,6 +157,7 @@ pub struct RuntimeServices {
     pub(crate) dense_input: bool,
     pub(crate) natural_focus: bool,
     pub(crate) read_view: bool,
+    pub(crate) investigation_views: bool,
     pub(crate) delivery_state: bool,
     pub(crate) rejected_note_history: RejectedNoteHistory,
     pub(crate) file_review: bool,
@@ -382,6 +383,7 @@ impl RuntimeServices {
             dense_input: false,
             natural_focus: false,
             read_view: false,
+            investigation_views: false,
             delivery_state: false,
             rejected_note_history: RejectedNoteHistory::Full,
             file_review: false,
@@ -882,6 +884,15 @@ impl RuntimeServices {
         self.natural_focus = natural;
         self.read_view = explicit;
         self
+    }
+
+    pub fn with_investigation_views(mut self, enabled: bool) -> Self {
+        self.investigation_views = enabled;
+        self
+    }
+
+    pub(crate) fn named_views(&self) -> bool {
+        self.context_blocks && self.read_view && self.investigation_views
     }
 
     pub fn with_delivery_state(mut self, enabled: bool) -> Self {

@@ -63,7 +63,10 @@ pub(crate) use origins::references as references_document;
 mod output_limit;
 pub use output_limit::ModelOutputRecovery;
 pub(crate) use output_limit::ModelOutputRejection;
+pub(crate) mod read_views;
 mod repair;
+#[doc(hidden)]
+pub use read_views::Investigation;
 pub use repair::RepairFocus;
 #[cfg(test)]
 mod repair_tests;

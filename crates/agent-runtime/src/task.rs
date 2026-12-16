@@ -1841,6 +1841,12 @@ impl TaskManager {
     ) {
         self.on_user_turn(text);
         if let Some(task) = self.active.and_then(|id| self.get_mut(id)) {
+            task.resume.investigations.retain(|v| {
+                history
+                    .prior
+                    .iter()
+                    .any(|p| p.input.input_id == Some(v.input_id))
+            });
             task.current_directive = Some(directive);
             task.directive_history = history;
         }

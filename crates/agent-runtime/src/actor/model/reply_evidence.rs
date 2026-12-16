@@ -1803,6 +1803,18 @@ impl RuntimeActor {
             || has_current_qualifier(&prose) && uses_prior_file(&prose);
         let related = continuation_file_paths(&turn.execution, directive);
         let mut sources = ReplySources::default();
+        if self.services.named_views()
+            && !retrospective
+            && let Some(active) = crate::actor::read_view::active(turn)
+        {
+            for w in &active.view.focus {
+                if stats.file_body_windows.iter().any(|shown| {
+                    shown.complete && crate::execution::body_cache::covers_read_window(shown, w)
+                }) {
+                    sources.add_file(w.clone());
+                }
+            }
+        }
         if !retrospective && !note_records.is_empty() {
             let addressed_note = |id: &str| {
                 crate::execution::task_notes::mentions_note_id(directive, id)

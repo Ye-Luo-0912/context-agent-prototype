@@ -1,6 +1,10 @@
-//! An optional, whole-set view over already observed windows in this turn.
-//! No fetch, GC lease, task update, resource permission or persistent state.
+//! Read preferences are not authorization. Named views can retain bounded
+//! references at turn commit, never file bodies or a new artifact lease.
 use super::{ActiveTurn, RuntimeActor, evidence_review::admitted_file_window, tools};
+use crate::execution::{
+    Investigation,
+    read_views::{MAX_PATHS as LIMIT, MAX_VIEWS},
+};
 use crate::prompt::context_blocks::ReadView;
 use agent_contracts::{
     ArgumentDigest, CONTEXT_MANAGE, FileBodyWindow, ResourceFreshness, ToolOperationIdentity,
@@ -9,17 +13,17 @@ use agent_contracts::{
 use serde::Deserialize;
 use serde_json::json;
 
-const LIMIT: usize = 8;
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Request {
     op: String,
     focus: Option<Vec<String>>,
     background: Option<Vec<String>>,
+    name: Option<String>,
+    question: Option<String>,
 }
 
-pub(super) fn offer(spec: &mut ToolSpec) {
+pub(super) fn offer(spec: &mut ToolSpec, named: bool) {
     let props = &mut spec.input_schema["properties"];
     let Some(ops) = props["op"]["enum"].as_array_mut() else {
         return;
@@ -36,6 +40,13 @@ pub(super) fn offer(spec: &mut ToolSpec) {
             "description":format!("For view. {meaning}. Exact paths, latest earlier read per path.")});
     }
     spec.description="View earlier reads without re-reading: op=view, focus and/or background paths. Also search, inspect, fetch, tag, lease, admit, derive.".into();
+    if named {
+        props["name"] = json!({"type":"string","maxLength":64,"minLength":1,"pattern":"^[a-zA-Z0-9_-]+$",
+            "description":"With op=view and focus, save or replace a task view. With op=view and name alone, switch to it."});
+        props["question"] = json!({"type":"string","maxLength":160,
+            "description":"Optional investigation question for a named focus."});
+        spec.description="View prior reads by path without rereading. op=view: focus paths, or switch by name. Search and fetch available.".into();
+    }
 }
 
 fn accepted_window(step: &TurnFrameStep) -> Option<FileBodyWindow> {
@@ -67,7 +78,23 @@ pub(super) fn available(steps: &[TurnFrameStep]) -> bool {
         .any(|step| accepted_window(step).is_some())
 }
 
-fn bind(turn: &ActiveTurn, identity: &ToolOperationIdentity) -> Result<ReadView, &'static str> {
+struct Selection {
+    view: ReadView,
+    named: Option<Investigation>,
+    save: bool,
+}
+
+fn selections(turn: &ActiveTurn) -> &[Investigation] {
+    turn.staged_investigations
+        .as_deref()
+        .unwrap_or(&turn.execution.investigations)
+}
+
+fn bind(
+    turn: &ActiveTurn,
+    identity: &ToolOperationIdentity,
+    source: Option<agent_contracts::RuntimeInputId>,
+) -> Result<Selection, &'static str> {
     let steps = &turn.turn_frame.steps;
     let batch = steps
         .iter()
@@ -87,7 +114,54 @@ fn bind(turn: &ActiveTurn, identity: &ToolOperationIdentity) -> Result<ReadView,
     }
     let args: Request =
         serde_json::from_value(call.arguments.clone()).map_err(|_| "Invalid view fields")?;
-    if args.op != "view" || args.focus.is_none() && args.background.is_none() {
+    if args.op != "view" || (args.question.is_some() && args.name.is_none()) {
+        return Err("Invalid view request");
+    }
+    if let Some(name) = &args.name {
+        if source.is_none() || agent_contracts::validate_note_id(name).is_err() {
+            return Err("Named views require a task and a valid short name");
+        }
+        if calls.iter().any(|c| {
+            c.id != call.id
+                && c.name == CONTEXT_MANAGE
+                && c.arguments["op"] == "view"
+                && c.arguments["name"].as_str() == Some(name.as_str())
+        }) {
+            return Err("One operation per view name in a batch");
+        }
+        if args.focus.is_none() && args.background.is_none() && args.question.is_none() {
+            let saved = selections(turn)
+                .iter()
+                .find(|v| v.name == *name && Some(v.task_id) == identity.task_id)
+                .ok_or("Unknown task view")?;
+            for w in saved.view.focus.iter().chain(&saved.view.background) {
+                let bound = turn.execution.fact_for(&w.path).is_some_and(|fact| {
+                    fact.freshness == ResourceFreshness::Fresh
+                        && Some(&fact.digest) == w.revision.as_ref()
+                });
+                if !bound {
+                    return Err("A saved source changed, is missing or is unconfirmed");
+                }
+                if !steps[..batch]
+                    .iter()
+                    .any(|s| accepted_window(s).as_ref() == Some(w))
+                    && !turn
+                        .execution
+                        .carried_reads
+                        .iter()
+                        .any(|r| r.validate() && r.window == *w)
+                {
+                    return Err("Exact window no longer retained");
+                }
+            }
+            return Ok(Selection {
+                view: saved.view.clone(),
+                named: Some(saved.clone()),
+                save: false,
+            });
+        }
+    }
+    if args.focus.is_none() && args.background.is_none() {
         return Err("View needs focus or background paths");
     }
     let focus = args.focus.unwrap_or_default();
@@ -122,12 +196,105 @@ fn bind(turn: &ActiveTurn, identity: &ToolOperationIdentity) -> Result<ReadView,
             dest.push(w);
         }
     }
-    Ok(view)
+    let named = if let Some(name) = args.name {
+        let entry = Investigation {
+            task_id: identity.task_id.ok_or("No active task")?,
+            input_id: source.ok_or("No active user input")?,
+            name,
+            question: args.question,
+            view: view.clone(),
+        };
+        if !entry.valid() {
+            return Err("Named views require a nonempty focus and a bounded question");
+        }
+        if selections(turn).len() >= MAX_VIEWS
+            && !selections(turn).iter().any(|v| v.name == entry.name)
+        {
+            return Err("Four task views already exist. Replace one by name");
+        }
+        Some(entry)
+    } else {
+        None
+    };
+    Ok(Selection {
+        view,
+        save: named.is_some(),
+        named,
+    })
+}
+
+/// Resolve only the last accepted view. An anonymous view (including
+/// reset) ends the active selection without deleting saved references.
+pub(super) fn active(turn: &ActiveTurn) -> Option<&Investigation> {
+    let output = turn
+        .turn_frame
+        .steps
+        .iter()
+        .rev()
+        .find_map(|step| match step {
+            TurnFrameStep::ToolResult {
+                output,
+                facts: Some(facts),
+                ..
+            } if output.tool_name == CONTEXT_MANAGE
+                && output.ok
+                && facts.may_mutate_workspace() == Some(false)
+                && output.native_execution_facts().is_some()
+                && output.metadata.get("read_view").is_some() =>
+            {
+                Some(output)
+            }
+            _ => None,
+        })?;
+    let name = output.metadata["selected_name"].as_str()?;
+    selections(turn)
+        .iter()
+        .find(|v| v.name == name && output.metadata["read_view"] == json!(v.view))
+}
+
+pub(super) fn directory(
+    turn: &ActiveTurn,
+    visible: &[FileBodyWindow],
+) -> Option<agent_contracts::ModelMessage> {
+    let entries = selections(turn);
+    if entries.is_empty() {
+        return None;
+    }
+    let names = entries.iter().map(|v| &v.name).collect::<Vec<_>>();
+    let mut data = json!({"available_views":names});
+    if let Some(entry) = active(turn) {
+        let windows = entry
+            .view
+            .focus
+            .iter()
+            .map(|w| {
+                let current = turn.execution.fact_for(&w.path).is_some_and(|f| {
+                    f.freshness == ResourceFreshness::Fresh
+                        && Some(&f.digest) == w.revision.as_ref()
+                });
+                let included = current
+                    && visible.iter().any(|obs| {
+                        obs.complete && crate::execution::body_cache::covers_read_window(obs, w)
+                    });
+                json!({"path":w.path,"version_confirmed":current,"window_in_packet":included})
+            })
+            .collect::<Vec<_>>();
+        data["selected"] = json!(entry.name);
+        data["advisory_question"] = json!(entry.question);
+        data["sources"] = json!(windows);
+    }
+    let content = data.to_string();
+    if content.len() > 1440 {
+        return None;
+    }
+    let mut msg = agent_contracts::ModelMessage::user(content);
+    msg.name = Some("investigation_views".into());
+    Some(msg)
 }
 
 impl RuntimeActor {
     pub(super) fn accept_read_view(
-        &self,
+        &mut self,
         output: &mut ToolOutput,
         identity: Option<&ToolOperationIdentity>,
     ) {
@@ -152,17 +319,42 @@ impl RuntimeActor {
             {
                 return Err("Read view unavailable for this operation");
             }
-            let view = bind(turn, id)?;
-            let text = serde_json::to_string(&view).map_err(|_| "Read view too large")?;
+            let source = self
+                .state
+                .task_id
+                .and_then(|id| self.state.tasks.get(id))
+                .filter(|_| self.services.named_views())
+                .and_then(|t| t.current_directive.as_ref()?.input.input_id);
+            let selected = bind(turn, id, source)?;
+            let text = match &selected.named {
+                Some(v)=>json!({"name":v.name,"question":v.question,
+                    "selection":selected.view, "state":if selected.save {"staged_until_turn_commit"} else {"selected"}}).to_string(),
+                None=>serde_json::to_string(&selected.view).map_err(|_|"Read view too large")?
+            };
             if text.len() > 4800 {
                 return Err("Read view too large");
             }
-            Ok((view, text))
+            Ok((selected, text))
         })();
         match accepted {
-            Ok((view, text)) => {
+            Ok((selected, text)) => {
                 output.summary = "Turn-local window preferences accepted".into();
-                output.metadata["read_view"] = json!(view);
+                output.metadata["read_view"] = json!(selected.view);
+                if let Some(v) = selected.named {
+                    output.metadata["selected_name"] = json!(v.name);
+                    if selected.save {
+                        let turn = self
+                            .state
+                            .turn
+                            .as_mut()
+                            .expect("validated active view turn");
+                        let set = turn
+                            .staged_investigations
+                            .get_or_insert_with(|| turn.execution.investigations.clone());
+                        set.retain(|old| old.name != v.name);
+                        set.push(v);
+                    }
+                }
                 output.model_content = text;
             }
             Err(message) => {

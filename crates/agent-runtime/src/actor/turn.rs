@@ -733,6 +733,8 @@ impl RuntimeActor {
             reply_evidence: Default::default(),
             earlier_named_task_notes: Vec::new(),
             staged_project_revision: None,
+            staged_investigations: None,
+            investigation_only: Vec::new(),
             turn_state: TurnState::Running,
             op: None,
             execution,
@@ -3656,6 +3658,9 @@ impl RuntimeActor {
         }
         if let Some(turn) = self.state.turn.as_mut() {
             turn.turn_state = TurnState::Committed;
+            if let Some(views) = turn.staged_investigations.take() {
+                turn.execution.investigations = views;
+            }
             // Publish observation attribution only after the durable turn barrier.
             turn.execution.answered_reads = self
                 .state

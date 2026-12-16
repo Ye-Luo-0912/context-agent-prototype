@@ -1433,6 +1433,7 @@ async fn compose_runtime(
             env.var("FOCUS_AGENT_NATURAL_FOCUS").as_deref() == Ok("1"),
             env.var("FOCUS_AGENT_READ_VIEW").as_deref() == Ok("1"),
         )
+        .with_investigation_views(env.var("FOCUS_AGENT_INVESTIGATION_VIEWS").as_deref() == Ok("1"))
         .with_delivery_state(env.var("FOCUS_AGENT_DELIVERY_STATE").as_deref() == Ok("1"))
         .with_rejected_note_history(
             match env.var("FOCUS_AGENT_REJECTED_NOTE_HISTORY").as_deref() {
