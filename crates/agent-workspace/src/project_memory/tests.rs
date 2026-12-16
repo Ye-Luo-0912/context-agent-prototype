@@ -279,6 +279,15 @@ async fn revision_history_is_bounded_to_one_published_predecessor_and_atomic() {
         cursor: None,
     };
     assert!(reader.search_project_notes_page(earlier()).await.is_err());
+    assert_eq!(
+        reader
+            .search_project_notes("shared".into(), 1)
+            .await
+            .unwrap()
+            .matches[0]
+            .note,
+        first
+    );
     let mut second = first.clone();
     second.revision = 3;
     second.text = "a new recommendation".into();
@@ -322,9 +331,20 @@ async fn revision_history_is_bounded_to_one_published_predecessor_and_atomic() {
         .unwrap();
     assert_eq!(active.matches[0].note, second);
     assert_eq!(active.matches[0].replaces_revision, Some(1));
-    assert!(
+    // "finding" is the live note ID in both versions. Only "shared"
+    // discriminates the predecessor text from the new head.
+    assert_eq!(
         reader
             .search_project_notes("shared finding".into(), 1)
+            .await
+            .unwrap()
+            .matches[0]
+            .note,
+        second
+    );
+    assert!(
+        reader
+            .search_project_notes("shared".into(), 1)
             .await
             .unwrap()
             .matches
