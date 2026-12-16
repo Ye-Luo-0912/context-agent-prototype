@@ -36,6 +36,10 @@ fn observation_activity_does_not_invent_a_failed_condition_or_require_a_mutation
         "{warning}"
     );
     assert!(warning.contains("ordinary final"), "{warning}");
+    assert!(
+        !warning.contains("take a necessary authorized action"),
+        "{warning}"
+    );
     assert_eq!(serde_json::to_value(&state).unwrap(), before);
     assert!(state.convergence.actions_since_delivery_advance >= DELIVERY_ADVISORY_THRESHOLD);
 }

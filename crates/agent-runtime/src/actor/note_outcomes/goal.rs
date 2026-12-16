@@ -45,9 +45,10 @@ pub(in crate::actor) fn project(
     turn: &ActiveTurn,
     progress: &TaskProgressView,
     stats: &ProtocolBodyAssemblyStats,
+    input: &agent_contracts::ModelInput,
 ) -> Option<ModelMessage> {
     let user = &turn.turn_frame.user_message;
-    if user.len() > 640 || progress.task_notes.is_empty() {
+    if input.turn_frame.user_message != *user || progress.task_notes.is_empty() {
         return None;
     }
     let mut rows = Vec::new();
@@ -110,7 +111,11 @@ pub(in crate::actor) fn project(
     if rows.is_empty() {
         return None;
     }
-    let text = json!({"user_request":user,"observations":rows}).to_string();
+    // The request already has an immutable user message. Repeating an
+    // imperative here can suggest a new operation on a text-only round.
+    let text = json!({"named_in":"current_user_message","observations":rows,
+        "text_only":input.tool_schemas.is_empty()})
+    .to_string();
     if text.len() > 1280 {
         return None;
     }

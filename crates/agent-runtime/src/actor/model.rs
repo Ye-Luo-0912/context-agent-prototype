@@ -2961,6 +2961,7 @@ impl RuntimeActor {
                 turn,
                 progress,
                 &final_inputs.actual.body_cache_stats,
+                &final_inputs.actual.input,
             )
         {
             let priced =

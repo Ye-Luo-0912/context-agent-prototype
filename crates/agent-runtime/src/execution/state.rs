@@ -2380,7 +2380,7 @@ impl ExecutionState {
             // artifact counter. That is not evidence of a failed condition,
             // or a reason to manufacture another mutation/verification.
             return Some(format!(
-                "EXECUTION ACTIVITY: {} action(s) without an artifact change or host verification receipt. Reads, including feedback snapshots, may advance knowledge. This counter cannot decide whether requested work is complete. Reconcile the request with available evidence; take a necessary authorized action or give an ordinary final with results and remaining gaps. This is not task acceptance.",
+                "EXECUTION ACTIVITY: {} action(s) without an artifact change or host verification receipt. Reads, including feedback snapshots, may advance knowledge. An ordinary final can report results and gaps. This count cannot establish task acceptance.",
                 self.convergence.actions_since_delivery_advance
             ));
         }
@@ -2616,7 +2616,7 @@ impl ExecutionState {
         // a failed precondition.
         if self.stall.consecutive_no_progress >= STALL_THRESHOLD {
             return self.repeated_read_warning().or_else(|| Some(format!(
-                "REPEATED OBSERVATION: {} actions without a recorded frontier advance. Reconcile available evidence with the request; take a necessary authorized action or give an ordinary final. This counter is not a failed check or task acceptance.",
+                "REPEATED OBSERVATION: {} actions without a recorded frontier advance. This count establishes neither a failed check nor task acceptance.",
                 self.stall.consecutive_no_progress
             )));
         }
