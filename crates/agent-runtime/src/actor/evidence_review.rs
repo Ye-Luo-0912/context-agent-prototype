@@ -1137,7 +1137,8 @@ impl RuntimeActor {
         parent
             .current_state_frame
             .push(ParentEvidenceReview::minimum_note(&basis));
-        if super::model::pack_estimate(&parent, self.services.context_blocks) > parent_context_limit
+        if super::model::pack_estimate(&parent, self.services.price_dense_input())
+            > parent_context_limit
         {
             return Err("parent_handoff_context_budget");
         }
@@ -1325,7 +1326,7 @@ impl RuntimeActor {
             })
             .transpose()?;
         let price_parent = |parent: &ModelInput| {
-            if super::model::pack_estimate(parent, self.services.context_blocks)
+            if super::model::pack_estimate(parent, self.services.price_dense_input())
                 > parent_context_limit
             {
                 return Err("parent_handoff_context_budget");

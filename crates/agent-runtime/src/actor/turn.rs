@@ -1135,10 +1135,12 @@ impl RuntimeActor {
                     .await;
                 drop(proposal);
             }
-            RuntimeDirective::TaskNotes(_) => {
+            RuntimeDirective::AdjustReadView | RuntimeDirective::TaskNotes(_) => {
                 let _ = self
                     .core
-                    .emit_warning("task note request requires its committed tool result".into())
+                    .emit_warning(
+                        "task note or read view requires its committed tool result".into(),
+                    )
                     .await;
             }
             RuntimeDirective::ReviewFile(_) | RuntimeDirective::CounterexampleReview(_) => {

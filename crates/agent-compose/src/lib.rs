@@ -1428,6 +1428,12 @@ async fn compose_runtime(
             env.var("FOCUS_AGENT_CONTEXT_BLOCKS").as_deref() == Ok("1"),
             env.var("FOCUS_AGENT_CONTEXT_CHOICES").as_deref() == Ok("1"),
         )
+        .with_dense_input(env.var("FOCUS_AGENT_DENSE_INPUT").as_deref() == Ok("1"))
+        .with_read_focus(
+            env.var("FOCUS_AGENT_NATURAL_FOCUS").as_deref() == Ok("1"),
+            env.var("FOCUS_AGENT_READ_VIEW").as_deref() == Ok("1"),
+        )
+        .with_delivery_state(env.var("FOCUS_AGENT_DELIVERY_STATE").as_deref() == Ok("1"))
         .with_rejected_note_history(
             match env.var("FOCUS_AGENT_REJECTED_NOTE_HISTORY").as_deref() {
                 Ok("deduplicate") => agent_runtime::RejectedNoteHistory::Deduplicate,

@@ -37,8 +37,11 @@ pub(super) enum Priority {
     Named,
     Source,
     Focus,
+    Related,
     #[default]
     Normal,
+    // Natural selection deliberately skips the frequency boost for scans.
+    Unweighted,
     Background,
 }
 
@@ -299,15 +302,124 @@ pub(crate) fn index(
     Some(m)
 }
 
+/// The receipt carries only already-admitted version/range identities. It
+/// is transient, replaces the previous view and cannot materialize data.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub(crate) struct ReadView {
+    pub(crate) focus: Vec<FileBodyWindow>,
+    pub(crate) background: Vec<FileBodyWindow>,
+}
+
+fn last_view(full: &TurnFrame) -> Option<ReadView> {
+    full.steps.iter().enumerate().rev().find_map(|(i, s)| {
+        let TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            ..
+        } = s
+        else {
+            return None;
+        };
+        if output.tool_name != agent_contracts::CONTEXT_MANAGE
+            || !output.ok
+            || output.native_execution_facts().is_none()
+            || facts.may_mutate_workspace() != Some(false)
+            || matching_call(&full.steps[..i], output)?.arguments["op"] != "view"
+        {
+            return None;
+        }
+        serde_json::from_value(output.metadata.get("read_view")?.clone()).ok()
+    })
+}
+
+/// A strictly smaller interval requested after a wider one is evidence of
+/// local interest. Repeating a whole read, changing versions and requesting
+/// two windows together give no such evidence.
+fn narrowed(full: &TurnFrame, index: usize, call: &ToolCall, w: &FileBodyWindow) -> bool {
+    if !w.complete
+        || w.covers_file
+        || w.revision.is_none()
+        || w.start_line.is_none()
+        || w.end_line.is_none()
+        || !(call.arguments["start_line"].is_u64() || call.arguments["end_line"].is_u64())
+    {
+        return false;
+    }
+    let Some(batch) = full.steps[..index]
+        .iter()
+        .rposition(|s| matches!(s, TurnFrameStep::AssistantToolCalls { .. }))
+    else {
+        return false;
+    };
+    full.steps[..batch].iter().rev().take(128).any(|s| {
+        let TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            ..
+        } = s
+        else {
+            return false;
+        };
+        if output.tool_name != "fs.read"
+            || !output.ok
+            || output.native_execution_facts().is_none()
+            || facts.may_mutate_workspace() != Some(false)
+        {
+            return false;
+        }
+        let [touch] = facts.resource_touches() else {
+            return false;
+        };
+        agent_contracts::file_read_window_from_output(output, touch).is_some_and(|older| {
+            older.complete
+                && older.path == w.path
+                && older.revision == w.revision
+                && older
+                    .start_line
+                    .zip(older.end_line)
+                    .is_some_and(|(a, b)| Some(a) < w.start_line || Some(b) > w.end_line)
+                && crate::execution::body_cache::covers_read_window(&older, w)
+        })
+    })
+}
+
+#[derive(Default, Clone, Copy)]
+pub(super) struct Signals {
+    pub(super) on_read: bool,
+    pub(super) after_read: bool,
+    pub(super) natural: bool,
+}
+
 /// Match only the native result of a call in its own batch. The latest
 /// successful choice for the same window wins. A later auto read can undo it.
 pub(super) fn prioritize(
     full: &TurnFrame,
     sources: &mut [ProtocolBodySource<'_>],
     observed: Option<&Observation<'_>>,
-    choices: bool,
+    signals: Signals,
+    execution: Option<&crate::execution::ExecutionState>,
 ) {
     let mut preferences = HashMap::new();
+    let view = signals
+        .after_read
+        .then(|| last_view(full))
+        .flatten()
+        .unwrap_or_default();
+    let cited: Vec<_> = execution
+        .into_iter()
+        .filter(|_| signals.natural)
+        .flat_map(|state| {
+            state
+                .task_notes
+                .entries
+                .iter()
+                .filter(move |n| n.directive_revision == state.directive_revision)
+        })
+        .flat_map(|n| &n.evidence)
+        .filter(|ev| ev.ok && ev.tool == "fs.read")
+        .filter_map(|ev| ev.observed_body.as_ref())
+        .filter(|w| w.complete)
+        .collect();
     for source in sources {
         let w = &source.needed;
         if agent_contracts::path_exactly_in_directive(&full.user_message, &w.path) {
@@ -315,7 +427,11 @@ pub(super) fn prioritize(
         } else if observed.is_some_and(|o| o.dependency.files.iter().any(|r| r.path == w.path)) {
             // A newer read of a cited file may be the counterexample.
             source.priority = Priority::Source;
-        } else if choices {
+        } else if view.focus.contains(w) {
+            source.priority = Priority::Focus;
+        } else if view.background.contains(w) {
+            source.priority = Priority::Background;
+        } else if signals.on_read || signals.natural {
             let i = full.steps.len() - 1 - source.age;
             if let TurnFrameStep::ToolResult {
                 output,
@@ -335,10 +451,87 @@ pub(super) fn prioritize(
                     w.end_line,
                     w.covers_file,
                 );
-                source.priority = *preferences.entry(key).or_insert_with(|| requested(call));
+                source.priority = *preferences.entry(key).or_insert_with(|| {
+                    let hint = if signals.on_read {
+                        requested(call)
+                    } else {
+                        Priority::Normal
+                    };
+                    if hint != Priority::Normal {
+                        return hint;
+                    }
+                    if signals.natural
+                        && (cited.contains(&w) || (source.age < 128 && narrowed(full, i, call, w)))
+                    {
+                        Priority::Related
+                    } else if signals.natural && w.covers_file {
+                        Priority::Unweighted
+                    } else {
+                        Priority::Normal
+                    }
+                });
             }
         }
     }
+}
+
+/// The history compressor must not discard the original target before
+/// the restoration selector gets to compare its version and interval.
+pub(crate) fn protected_windows(
+    full: &TurnFrame,
+    state: &crate::execution::ExecutionState,
+    natural: bool,
+    after_read: bool,
+) -> Vec<FileBodyWindow> {
+    if !natural && !after_read {
+        return Vec::new();
+    }
+    let mut sources = super::protocol_body_sources(full);
+    prioritize(
+        full,
+        &mut sources,
+        None,
+        Signals {
+            natural,
+            after_read,
+            on_read: false,
+        },
+        Some(state),
+    );
+    sources
+        .into_iter()
+        .filter(|s| matches!(s.priority, Priority::Related | Priority::Focus))
+        .map(|s| s.needed)
+        .collect()
+}
+
+/// When a narrower selected observation has survived packing, an older,
+/// optional superset must not silently expand it back into a full file.
+/// Subsequent requests for the full file, named inputs and validation lanes
+/// still use the normal coverage and dominance rules.
+pub(super) fn supersedes_older_scan(
+    older: &ProtocolBodySource<'_>,
+    preferred: &[ProtocolBodySource<'_>],
+    restored: &[super::ProtocolBodyRow],
+    retained: &[FileBodyWindow],
+) -> bool {
+    if !matches!(
+        older.priority,
+        Priority::Unweighted | Priority::Normal | Priority::Background
+    ) || !older.needed.covers_file
+    {
+        return false;
+    }
+    preferred.iter().any(|s| {
+        let w = &s.needed;
+        matches!(s.priority, Priority::Related | Priority::Focus)
+            && s.age < older.age
+            && !w.covers_file
+            && w.complete
+            && crate::execution::body_cache::covers_read_window(&older.needed, w)
+            && (super::window_already_satisfied(retained, w)
+                || restored.iter().any(|r| super::row_satisfies_demand(r, w)))
+    })
 }
 
 #[cfg(test)]
@@ -487,7 +680,16 @@ mod tests {
         let ranks = |f: &TurnFrame, choices| {
             let mut rows = super::super::protocol_body_sources(f);
             let block = observation(f, &TurnFrame::new("Check named.txt"));
-            prioritize(f, &mut rows, block.as_ref(), choices);
+            prioritize(
+                f,
+                &mut rows,
+                block.as_ref(),
+                Signals {
+                    on_read: choices,
+                    ..Default::default()
+                },
+                None,
+            );
             rows.into_iter().map(|s| s.priority).collect::<Vec<_>>()
         };
         use Priority::*;
@@ -532,6 +734,105 @@ mod tests {
         assert!(earlier_missing(&changed, &empty).is_none());
         add_read(&mut frame, "later", "draft.md", "auto", 1);
         assert!(earlier_missing(&frame, &empty).is_none());
+    }
+
+    #[test]
+    fn naturally_narrowed_reads_require_same_version_and_an_earlier_batch() {
+        let mut f = TurnFrame::new("compare inputs");
+        add_read(&mut f, "wide", "part.txt", "auto", 12);
+        add_read(&mut f, "small", "part.txt", "auto", 3);
+        let ranks = |frame: &TurnFrame| {
+            let mut src = super::super::protocol_body_sources(frame);
+            prioritize(
+                frame,
+                &mut src,
+                None,
+                Signals {
+                    natural: true,
+                    ..Default::default()
+                },
+                None,
+            );
+            src.into_iter().map(|r| r.priority).collect::<Vec<_>>()
+        };
+        assert_eq!(ranks(&f), [Priority::Related, Priority::Normal]);
+        let mut batch = f.clone();
+        let TurnFrameStep::AssistantToolCalls { calls: second, .. } = batch.steps.remove(2) else {
+            unreachable!()
+        };
+        if let TurnFrameStep::AssistantToolCalls { calls, .. } = &mut batch.steps[0] {
+            calls.extend(second);
+        }
+        assert_eq!(ranks(&batch), [Priority::Normal, Priority::Normal]);
+        let mut other = TurnFrame::new("compare inputs");
+        add_read(&mut other, "first", "other.txt", "auto", 12);
+        add_read(&mut other, "second", "part.txt", "auto", 3);
+        assert_eq!(ranks(&other), [Priority::Normal, Priority::Normal]);
+        if let TurnFrameStep::ToolResult { facts, .. } = &mut f.steps[1] {
+            *facts = None;
+        }
+        assert_eq!(ranks(&f), [Priority::Normal, Priority::Normal]);
+    }
+
+    #[test]
+    fn later_view_is_window_bound_and_clear_restores_default() {
+        let mut frame = TurnFrame::new("review inputs");
+        add_read(&mut frame, "a", "source.txt", "auto", 8);
+        add_read(&mut frame, "b", "source.txt", "auto", 4);
+        let original = super::super::protocol_body_sources(&frame)[0]
+            .needed
+            .clone();
+        let append = |f: &mut TurnFrame, id: &str, view: ReadView, ok| {
+            f.push_tool_calls(vec![ToolCall {
+                id: id.into(),
+                name: agent_contracts::CONTEXT_MANAGE.into(),
+                arguments: json!({"op":"view"}),
+            }]);
+            let mut out = output(agent_contracts::CONTEXT_MANAGE, id);
+            out.metadata["read_view"] = json!(view);
+            out.ok = ok;
+            let facts = ToolExecutionFacts::empty().with_mutation_bound(false);
+            f.push_tool_result(out.with_native_execution_facts(facts.clone()), None, facts);
+        };
+        let ranks = |f: &TurnFrame| {
+            let mut src = super::super::protocol_body_sources(f);
+            prioritize(
+                f,
+                &mut src,
+                None,
+                Signals {
+                    after_read: true,
+                    ..Default::default()
+                },
+                None,
+            );
+            src.into_iter().map(|r| r.priority).collect::<Vec<_>>()
+        };
+        append(
+            &mut frame,
+            "v1",
+            ReadView {
+                focus: vec![original.clone()],
+                background: vec![],
+            },
+            true,
+        );
+        append(&mut frame, "bad", ReadView::default(), false);
+        assert_eq!(ranks(&frame), [Priority::Focus, Priority::Normal]);
+        let mut changed = original;
+        changed.revision = Some(digest("changed"));
+        append(
+            &mut frame,
+            "v2",
+            ReadView {
+                focus: vec![changed],
+                background: vec![],
+            },
+            true,
+        );
+        assert_eq!(ranks(&frame), [Priority::Normal, Priority::Normal]);
+        append(&mut frame, "v3", ReadView::default(), true);
+        assert_eq!(ranks(&frame), [Priority::Normal, Priority::Normal]);
     }
 
     #[test]

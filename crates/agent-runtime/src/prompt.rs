@@ -122,7 +122,7 @@ pub struct PromptAssembler {
     verified_file_context: bool,
     goal_outcomes: bool,
     context_blocks: bool,
-    context_choices: bool,
+    read_signals: context_blocks::Signals,
 }
 
 /// Deterministic evidence produced before a settlement off/on live pair.
@@ -297,7 +297,7 @@ impl PromptAssembler {
             verified_file_context: false,
             goal_outcomes: false,
             context_blocks: false,
-            context_choices: false,
+            read_signals: context_blocks::Signals::default(),
         }
     }
 
@@ -330,7 +330,13 @@ impl PromptAssembler {
 
     pub(crate) fn with_context_blocks(mut self, enabled: bool, choices: bool) -> Self {
         self.context_blocks = enabled;
-        self.context_choices = enabled && choices;
+        self.read_signals.on_read = enabled && choices;
+        self
+    }
+
+    pub(crate) fn with_read_focus(mut self, natural: bool, explicit: bool) -> Self {
+        self.read_signals.natural = natural;
+        self.read_signals.after_read = explicit;
         self
     }
 
@@ -546,7 +552,8 @@ impl PromptAssembler {
                     turn,
                     &mut sources,
                     prior_observation.as_ref(),
-                    self.context_choices,
+                    self.read_signals,
+                    execution,
                 );
                 sources.sort_by_key(|source| source.priority);
             }
@@ -2806,6 +2813,12 @@ fn rehydrated_protocol_bodies_from_sources(
         if !fresh.contains(source_identity)
             || window_already_satisfied(retained_windows, needed)
             || restored.iter().any(|row| row_satisfies_demand(row, needed))
+        {
+            continue;
+        }
+        if related.is_none()
+            && let RestorationSource::Current(row) = &source
+            && context_blocks::supersedes_older_scan(row, preferred, &restored, retained_windows)
         {
             continue;
         }

@@ -1473,6 +1473,16 @@ impl RuntimeActor {
             }
         }));
 
+        let offer_view = self.services.context_blocks
+            && self.services.read_view
+            && super::read_view::available(&turn_frame.steps);
+        if offer_view && !requirements.iter().any(|r| r.tool_name == CONTEXT_MANAGE) {
+            requirements.push(ToolSurfaceRequirement {
+                tool_name: CONTEXT_MANAGE.into(),
+                demand: ToolSurfaceDemand::PreferSurface,
+                reason: "adjust earlier read windows".into(),
+            });
+        }
         if self.offer_counterexample_review() {
             requirements.push(ToolSurfaceRequirement {
                 tool_name: agent_contracts::COUNTEREXAMPLE_TOOL.into(),
@@ -1539,6 +1549,14 @@ impl RuntimeActor {
         // set. Runtime owns the sole bounded projection so Task MustSurface
         // can never disappear inside a provider adapter before policy sees it.
         let mut candidates = self.services.tool_snapshot();
+        if offer_view
+            && let Some(spec) = candidates
+                .specs
+                .iter_mut()
+                .find(|spec| spec.name == CONTEXT_MANAGE)
+        {
+            super::read_view::offer(spec);
+        }
         if self.services.context_choices
             && let Some(spec) = candidates
                 .specs
@@ -2077,7 +2095,7 @@ impl RuntimeActor {
                 0,
                 0,
             );
-            if pack_estimate(&minimal_input, self.services.context_blocks) <= input_budget {
+            if pack_estimate(&minimal_input, self.services.price_dense_input()) <= input_budget {
                 break;
             }
             if retained_turn_exchanges==1 && turn_frame.steps.iter().rev().any(|step| {
@@ -2112,7 +2130,7 @@ impl RuntimeActor {
                     0,
                     0,
                 );
-                if pack_estimate(&candidate, self.services.context_blocks) <= input_budget {
+                if pack_estimate(&candidate, self.services.price_dense_input()) <= input_budget {
                     retained_turn_exchanges = segmented;
                 }
             }
@@ -2474,7 +2492,7 @@ impl RuntimeActor {
                     .chain(&materialized.foreground)
                     .filter(|item| {
                         (is_pack_required(item)
-                            || (self.services.context_blocks
+                            || (self.services.price_dense_input()
                                 && is_required_context_body(&materialized, item)))
                             && crate::prompt::omit_selected_file_body(item, windows)
                     })
@@ -2522,7 +2540,7 @@ impl RuntimeActor {
                     .flatten(),
                 &final_inputs.actual.body_cache_stats.file_body_windows,
             );
-            let before_schema = self.services.context_blocks
+            let before_schema = self.services.price_dense_input()
                 && candidate
                     .as_ref()
                     .is_some_and(|c| c.partition == FinalPackPartition::OptionalSchema);
@@ -3011,6 +3029,15 @@ impl RuntimeActor {
                     decision_versions = Some(basis.versions);
                 }
             }
+        }
+        if self.services.delivery_state
+            && let Some(note) = self.delivery_state_note(&final_inputs.actual.input)
+        {
+            let priced =
+                final_inputs.price_state_note(note, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
         }
         if let Some(note) = self.delivery_receipt_note(
             &final_inputs.actual.body_cache_stats,
@@ -4540,7 +4567,8 @@ impl RuntimeActor {
             external_refs_kept,
             restored_body_limit,
         );
-        let actual = FinalPackView::priced(input, body_cache_stats, self.services.context_blocks);
+        let actual =
+            FinalPackView::priced(input, body_cache_stats, self.services.price_dense_input());
         let counterfactual = counterfactual_specs.map(|specs| {
             let (input, stats) = self.assemble_model_input(
                 runtime_focus,
@@ -4555,7 +4583,7 @@ impl RuntimeActor {
                 external_refs_kept,
                 restored_body_limit,
             );
-            FinalPackView::priced(input, stats, self.services.context_blocks)
+            FinalPackView::priced(input, stats, self.services.price_dense_input())
         });
         FinalPackInputs {
             actual,

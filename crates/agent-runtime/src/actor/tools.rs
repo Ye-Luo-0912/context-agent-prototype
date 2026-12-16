@@ -999,6 +999,7 @@ impl RuntimeActor {
                         RuntimeDirective::Context(agent_contracts::ContextAction::Derive {
                             ..
                         })
+                        | RuntimeDirective::AdjustReadView
                         | RuntimeDirective::TaskNotes(agent_contracts::TaskNoteRequest::List {
                             revision: Some(_),
                             ..
@@ -2196,6 +2197,12 @@ impl RuntimeActor {
                         );
                     } else {
                         match directive {
+                            RuntimeDirective::AdjustReadView => {
+                                self.accept_read_view(
+                                    &mut output,
+                                    completion.tool_identity.as_ref(),
+                                );
+                            }
                             RuntimeDirective::TaskNotes(_) => {
                                 task_notes::refuse_note_request(
                                     &mut output,

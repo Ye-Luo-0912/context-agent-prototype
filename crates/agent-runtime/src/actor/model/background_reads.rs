@@ -55,6 +55,12 @@ impl RuntimeActor {
         else {
             return;
         };
+        let focused = crate::prompt::context_blocks::protected_windows(
+            frame,
+            &turn.execution,
+            self.services.context_blocks && self.services.natural_focus,
+            self.services.context_blocks && self.services.read_view,
+        );
         for step in &mut frame.steps[..older] {
             let TurnFrameStep::ToolResult {
                 output,
@@ -82,6 +88,7 @@ impl RuntimeActor {
                 continue;
             };
             if !window.complete
+                || focused.contains(&window)
                 || protected.contains(&window.path)
                 || path_exactly_in_directive(directive, &window.path)
                 || path_exactly_in_directive(&task.anchor.next_action, &window.path)

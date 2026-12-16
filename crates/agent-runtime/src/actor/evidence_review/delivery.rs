@@ -6,6 +6,7 @@ use crate::execution::references_document;
 use crate::prompt::ProtocolBodyAssemblyStats;
 use agent_contracts::ResourceFreshness;
 use serde_json::json;
+mod window;
 
 impl EvidenceReview {
     pub(in crate::actor) fn for_turn(
@@ -642,6 +643,11 @@ impl RuntimeActor {
         content: &str,
     ) -> Option<String> {
         let receipt_turn = self.receipt_turn();
+        if self.services.delivery_state
+            && let Some(issue) = self.contradicted_creation(content).await
+        {
+            return Some(issue);
+        }
         // Text formatted like a tool invocation is not a dispatched call.
         // Never parse it into a ToolCall, enqueue it, or replay its effects.
         if (self.services.decision_checks || receipt_turn.is_some())

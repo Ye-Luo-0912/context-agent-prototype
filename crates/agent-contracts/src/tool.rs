@@ -2349,6 +2349,9 @@ impl FileReviewRequest {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RuntimeDirective {
     Context(ContextAction),
+    /// Bind the admitted context.manage view arguments to earlier native
+    /// reads in this turn. No context-store change or resource access.
+    AdjustReadView,
     /// The model proposes completing the active task with a typed outcome.
     /// Executed at the turn's safe point (after the turn commits), so the
     /// completion never races an in-flight operation.

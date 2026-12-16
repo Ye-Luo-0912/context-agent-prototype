@@ -154,6 +154,10 @@ pub struct RuntimeServices {
     pub(crate) direction_history: bool,
     pub(crate) context_blocks: bool,
     pub(crate) context_choices: bool,
+    pub(crate) dense_input: bool,
+    pub(crate) natural_focus: bool,
+    pub(crate) read_view: bool,
+    pub(crate) delivery_state: bool,
     pub(crate) rejected_note_history: RejectedNoteHistory,
     pub(crate) file_review: bool,
     pub(crate) counterexample_review: bool,
@@ -375,6 +379,10 @@ impl RuntimeServices {
             direction_history: false,
             context_blocks: false,
             context_choices: false,
+            dense_input: false,
+            natural_focus: false,
+            read_view: false,
+            delivery_state: false,
             rejected_note_history: RejectedNoteHistory::Full,
             file_review: false,
             counterexample_review: false,
@@ -855,6 +863,29 @@ impl RuntimeServices {
     pub fn with_context_blocks(mut self, enabled: bool, choices: bool) -> Self {
         self.context_blocks = enabled;
         self.context_choices = enabled && choices;
+        self
+    }
+
+    /// Permit pricing-only comparisons. Existing block users always retain
+    /// their conservative input reserve.
+    pub fn with_dense_input(mut self, enabled: bool) -> Self {
+        self.dense_input = enabled;
+        self
+    }
+
+    pub(crate) fn price_dense_input(&self) -> bool {
+        self.context_blocks || self.dense_input
+    }
+
+    /// Bounded current-turn restoration choices, independent of read-time hints.
+    pub fn with_read_focus(mut self, natural: bool, explicit: bool) -> Self {
+        self.natural_focus = natural;
+        self.read_view = explicit;
+        self
+    }
+
+    pub fn with_delivery_state(mut self, enabled: bool) -> Self {
+        self.delivery_state = enabled;
         self
     }
 
