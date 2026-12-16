@@ -62,6 +62,7 @@ use crate::task::{
 
 mod autonomy;
 mod commands;
+mod direction_history;
 mod evidence_review;
 mod lifecycle;
 mod maintenance;

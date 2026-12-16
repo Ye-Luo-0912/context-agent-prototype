@@ -289,6 +289,16 @@ pub struct InterpretationBasis {
     pub(crate) windows: Vec<FileBodyWindow>,
 }
 
+/// Compact attribution for historical reads, never task completion or
+/// freshness. Hashes point into carried_reads and cannot retain an artifact.
+#[doc(hidden)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct AnsweredReads {
+    pub(crate) source: agent_contracts::DirectiveSource,
+    pub(crate) versions: Vec<ContentDigest>,
+    pub(crate) incomplete_read: bool,
+}
+
 /// Bounded operational cache bound to `task_id + anchor_revision +
 /// workspace_revision`. Serialized as `resume` on `TaskRecord`.
 #[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
@@ -323,6 +333,9 @@ pub struct ExecutionState {
     /// materializes a body after checking the current file revision.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub carried_reads: Vec<super::body_cache::CarriedReadBody>,
+    #[doc(hidden)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answered_reads: Option<Box<AnsweredReads>>,
     /// Bounded scope stamps for tool observations that Context can recall.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[doc(hidden)]
@@ -4254,6 +4267,21 @@ pub(super) fn valid_written_version(key: &ResourceKey) -> bool {
 }
 
 pub(crate) fn validate_execution_state(state: &ExecutionState) -> Result<(), String> {
+    if state.answered_reads.as_deref().is_some_and(|reads| {
+        reads.source.input_id.0.is_nil()
+            || reads.source.task_id.0.is_nil()
+            || reads.source.revision == 0
+            || reads.source.revision > state.directive_revision
+            || reads.versions.is_empty()
+            || reads.versions.len() > super::body_cache::MAX_CARRIED_READS
+            || reads
+                .versions
+                .iter()
+                .enumerate()
+                .any(|(i, v)| reads.versions[..i].contains(v))
+    }) {
+        return Err("invalid historical read attribution".into());
+    }
     if state.task_written_versions.len() > MAX_RESUME_FILES
         || state
             .task_written_versions

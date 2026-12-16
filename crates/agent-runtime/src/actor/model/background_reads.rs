@@ -134,7 +134,13 @@ impl RuntimeActor {
                 .decision_round_limit()
                 .saturating_sub(self.handoff_decisions_used(turn))
                 > 3;
-        if !background && !during_investigation {
+        let prior = self.prior_read_activity().filter(|_| {
+            self.services
+                .tool_specs()
+                .iter()
+                .any(|t| t.name == "fs.read")
+        });
+        if !background && !during_investigation && prior.is_none() {
             return projected;
         }
         let protected = turn
@@ -157,9 +163,22 @@ impl RuntimeActor {
                 continue;
             };
             let named = path_exactly_in_directive(directive, path);
+            // A prior response permits a smaller representation only for
+            // optional matching history. Never shrink current-turn evidence.
+            let earlier = prior.as_ref().is_some_and(|p| p.optional(path, revision))
+                && !materialized.foreground.iter().any(|v|v.item_id==item.item_id)
+                && !turn.execution.task_notes.entries.iter().any(|n| {
+                    crate::execution::task_notes::source_paths(n).any(|source|source==path)
+                })
+                && !turn.turn_frame.steps.iter().any(|step| matches!(step,
+                    TurnFrameStep::ToolResult {facts:Some(facts),..}
+                    if facts.resource_touches().iter().any(|touch| touch.path == *path)
+                        || facts.note_dependencies().iter().any(|record|
+                            record.files.iter().any(|w|w.path==*path) || record.absent_paths.contains(path))
+                ));
             if protected.contains(path)
                 || (named && !during_investigation)
-                || (!named && (!background || item.content.len() < MIN_BODY_BYTES))
+                || (!named && ((!background && !earlier) || item.content.len() < MIN_BODY_BYTES))
                 || path_exactly_in_directive(&task.anchor.next_action, path)
                 || !turn.execution.fact_for(path).is_some_and(|fact| {
                     fact.freshness == ResourceFreshness::Fresh && fact.digest == *revision
@@ -175,32 +194,50 @@ impl RuntimeActor {
                 covers_file: false,
                 complete: true,
             };
-            let Some(read) = turn
-                .protocol_bodies
-                .background_reads()
-                .chain(&turn.execution.carried_reads)
-                .find(|read| read.validate() && covers_read_window(&read.window, &window))
-            else {
-                continue;
-            };
-            let descriptor = if named {
-                // Only compact optional history after the exact verified
-                // draft has actually been seen and left the body cache.
-                if !crate::execution::references_document(&frame.user_message, path)
-                    || !turn
-                        .reply_evidence
-                        .previously_shown(turn.execution.directive_revision, &read.window)
-                    || turn.protocol_bodies.has_carried_window(&read.window)
-                    || !turn.execution.carried_reads.contains(read)
-                    || crate::execution::body_cache::compact_whole_read(&read.window, &item.content)
-                        .is_none()
+            let descriptor = if earlier && !background {
+                // Body-cache rotation does not erase a successful historical
+                // read. Keep the original Context locator and file version
+                // in the header. Never invent an artifact or a current read.
+                let whole = agent_contracts::FileBodyWindow {
+                    covers_file: true,
+                    ..window
+                };
+                if crate::execution::body_cache::compact_whole_read(&whole, &item.content).is_none()
                 {
                     continue;
                 }
-                serde_json::json!({"earlier_full_read":true,"artifact_ref":read.artifact_ref})
-                    .to_string()
+                serde_json::json!({"earlier_full_read":true,"body_in_this_entry":false}).to_string()
             } else {
-                read_descriptor(read, &window)
+                let Some(read) = turn
+                    .protocol_bodies
+                    .background_reads()
+                    .chain(&turn.execution.carried_reads)
+                    .find(|read| read.validate() && covers_read_window(&read.window, &window))
+                else {
+                    continue;
+                };
+                if named {
+                    // Only compact optional history after the exact verified
+                    // draft has actually been seen and left the body cache.
+                    if !crate::execution::references_document(&frame.user_message, path)
+                        || !turn
+                            .reply_evidence
+                            .previously_shown(turn.execution.directive_revision, &read.window)
+                        || turn.protocol_bodies.has_carried_window(&read.window)
+                        || !turn.execution.carried_reads.contains(read)
+                        || crate::execution::body_cache::compact_whole_read(
+                            &read.window,
+                            &item.content,
+                        )
+                        .is_none()
+                    {
+                        continue;
+                    }
+                    serde_json::json!({"earlier_full_read":true,"artifact_ref":read.artifact_ref})
+                        .to_string()
+                } else {
+                    read_descriptor(read, &window)
+                }
             };
             let body_tokens = agent_contracts::tokens::approx_tokens(&descriptor);
             if descriptor.len() >= item.content.len() {

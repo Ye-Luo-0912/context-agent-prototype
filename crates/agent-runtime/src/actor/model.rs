@@ -2991,6 +2991,13 @@ impl RuntimeActor {
                 });
             final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
         }
+        if let Some(message) = self.prior_read_activity().and_then(|a| a.message()) {
+            let priced =
+                final_inputs.price_state_note(message, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+        }
         if let Some(room) = wire.as_ref() {
             let body_bytes = room.body_bytes;
             let reservation = body_bytes.saturating_add(room.overhead);

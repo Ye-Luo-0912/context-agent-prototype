@@ -77,7 +77,7 @@ pub(crate) const SHARED_DECISION: &str = "review.decision.shared";
 pub(crate) const MAX_DECISION_RECORDS: usize = 8;
 pub(crate) use state::MAX_INTERPRETATION_WINDOWS;
 #[doc(hidden)]
-pub use state::{HistoricalEvidenceReview, InterpretationBasis};
+pub use state::{AnsweredReads, HistoricalEvidenceReview, InterpretationBasis};
 pub(crate) use state::{
     MAX_HISTORICAL_FILE_REVIEW_CHARS, MAX_HISTORICAL_REVIEW_CHARS, MAX_HISTORICAL_REVIEWS,
     MAX_REVALIDATE_PER_ROUND,

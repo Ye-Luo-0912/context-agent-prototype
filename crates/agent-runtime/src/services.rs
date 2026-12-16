@@ -151,6 +151,7 @@ pub struct RuntimeServices {
     pub(crate) decision_checks: bool,
     pub(crate) goal_outcomes: bool,
     pub(crate) project_basis: bool,
+    pub(crate) direction_history: bool,
     pub(crate) rejected_note_history: RejectedNoteHistory,
     pub(crate) file_review: bool,
     pub(crate) counterexample_review: bool,
@@ -369,6 +370,7 @@ impl RuntimeServices {
             decision_checks: false,
             goal_outcomes: false,
             project_basis: false,
+            direction_history: false,
             rejected_note_history: RejectedNoteHistory::Full,
             file_review: false,
             counterexample_review: false,
@@ -841,6 +843,12 @@ impl RuntimeServices {
     /// Identify source version checks separately from a shared judgment.
     pub fn with_project_basis(mut self, enabled: bool) -> Self {
         self.project_basis = enabled;
+        self
+    }
+
+    /// Associate prior user inputs with committed responses and native reads.
+    pub fn with_direction_history(mut self, enabled: bool) -> Self {
+        self.direction_history = enabled;
         self
     }
 

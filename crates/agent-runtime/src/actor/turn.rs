@@ -3654,6 +3654,13 @@ impl RuntimeActor {
         }
         if let Some(turn) = self.state.turn.as_mut() {
             turn.turn_state = TurnState::Committed;
+            // Publish observation attribution only after the durable turn barrier.
+            turn.execution.answered_reads = self
+                .state
+                .task_id
+                .filter(|_| self.services.direction_history)
+                .and_then(|id| self.state.tasks.get(id))
+                .and_then(|task| super::direction_history::capture(turn, task));
         }
         if let Some(turn) = self.state.turn.as_ref()
             && let Some(task_id) = self.state.task_id
