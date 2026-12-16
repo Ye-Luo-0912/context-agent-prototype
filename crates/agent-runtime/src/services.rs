@@ -149,6 +149,7 @@ pub struct RuntimeServices {
     pub(crate) delivery_receipts: bool,
     pub(crate) verified_file_context: bool,
     pub(crate) decision_checks: bool,
+    pub(crate) goal_outcomes: bool,
     pub(crate) rejected_note_history: RejectedNoteHistory,
     pub(crate) file_review: bool,
     pub(crate) counterexample_review: bool,
@@ -365,6 +366,7 @@ impl RuntimeServices {
             delivery_receipts: false,
             verified_file_context: false,
             decision_checks: false,
+            goal_outcomes: false,
             rejected_note_history: RejectedNoteHistory::Full,
             file_review: false,
             counterexample_review: false,
@@ -831,6 +833,11 @@ impl RuntimeServices {
     /// Offer a check before a draft becomes the basis for another decision.
     pub fn with_decision_checks(mut self, enabled: bool) -> Self {
         self.decision_checks = enabled;
+        self
+    }
+
+    pub fn with_goal_outcomes(mut self, enabled: bool) -> Self {
+        self.goal_outcomes = enabled;
         self
     }
 

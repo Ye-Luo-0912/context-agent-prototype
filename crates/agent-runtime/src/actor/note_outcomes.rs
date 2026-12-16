@@ -1,5 +1,6 @@
 //! Request-local views of accepted notes, project effects and schema refusals.
 //! A proposed call is never a receipt. Only match a result to its own batch.
+pub(super) mod goal;
 pub(super) mod history;
 
 use super::ActiveTurn;

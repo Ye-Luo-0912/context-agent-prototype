@@ -311,13 +311,15 @@ impl RuntimeActor {
                 "Project memory requires observed sources. A provisional task hypothesis can be kept in task.notes.".into(),
             ));
         }
+        let decision_checks =
+            self.services.decision_checks || workspace.retains_project_predecessor();
         Ok(CapturedProjectMemoryWrite {
             workspace,
             target,
             active,
             note,
             directive_revision: execution.directive_revision,
-            decision_checks: self.services.decision_checks,
+            decision_checks,
         })
     }
 }
@@ -343,11 +345,13 @@ impl CapturedProjectMemoryWrite {
             ));
         }
         if let Some(note) = &self.note {
-            if self.decision_checks
+            if (self.decision_checks
                 && note
                     .basis
                     .as_ref()
-                    .is_some_and(|basis| basis.scope == TaskNoteScope::Sources)
+                    .is_some_and(|basis| basis.scope == TaskNoteScope::Sources))
+                || (self.workspace.retains_project_predecessor()
+                    && source_paths(note).next().is_some())
             {
                 // Do not offer an old observation as a current reusable
                 // lesson. Approval, publication and later search retain their
@@ -448,6 +452,7 @@ pub(super) struct SearchContext<'a> {
     pub(super) workspace: Option<&'a Workspace>,
     pub(super) directive_revision: Option<u64>,
     pub(super) decision_checks: bool,
+    pub(super) goal_outcomes: bool,
 }
 
 /// Search resolves on the admitted tool worker. Only a fenced current
@@ -467,7 +472,7 @@ pub(super) async fn resolve_search(
         Ok(()) => tokio::select! {
             biased;
             _ = cancel.cancelled() => Err(AgentError::Cancelled),
-            result = search(context.workspace, output, query, identity.task_id.zip(context.directive_revision), deadline,context.decision_checks) => result,
+            result = search(context.workspace, output, query, identity.task_id.zip(context.directive_revision), deadline,context.decision_checks,context.goal_outcomes) => result,
         },
     };
     if let Err(error) = result {
@@ -482,6 +487,7 @@ async fn search(
     active: Option<(TaskId, u64)>,
     deadline: Instant,
     decision_checks: bool,
+    goal_outcomes: bool,
 ) -> AgentResult<()> {
     // Keep provisional records searchable. Their evidence may still be
     // current, but an open hypothesis is not a recommendation.
@@ -626,6 +632,29 @@ async fn search(
                 "truncated": response.truncated,
                 "next_cursor": response.next_cursor,
             });
+            if goal_outcomes
+                && query.view != ProjectMemoryView::Previous
+                && let Some((task, _)) = active
+            {
+                // Only records on this returned page owned by the same
+                // session and task. A match by note name alone is unsafe.
+                let rows = response
+                    .matches
+                    .iter()
+                    .filter(|hit| {
+                        hit.task_id == task
+                            && workspace.owns_project_note(task, &hit.note_id, hit.memory_id)
+                    })
+                    .map(|hit| {
+                        serde_json::json!({"note_id":hit.note_id,
+                        "revision":hit.note_revision,"status_at_lookup":hit.status,
+                        "replaces":hit.replaces_revision})
+                    })
+                    .collect::<Vec<_>>();
+                if !rows.is_empty() {
+                    output.metadata["observed_project_notes"] = serde_json::json!(rows);
+                }
+            }
             output.model_content = content;
             let status = dependencies
                 .iter()
@@ -764,7 +793,10 @@ fn assess(
             .map(|value| value.as_deref())
     });
     let artifacts = candidate.artifacts.iter().flatten();
-    let status = if artifacts
+    let status = if candidate.superseded_by_revision.is_some() {
+        // Keep observed source coverage but never promote old guidance.
+        ProjectMemoryStatus::Historical
+    } else if artifacts
         .clone()
         .any(|state| *state == ProjectArtifactStatus::Missing)
     {
@@ -797,6 +829,7 @@ fn assess(
         note_id: note.id,
         note_revision: note.revision,
         replaces_revision: candidate.replaces_revision,
+        superseded_by_revision: candidate.superseded_by_revision,
         source_directive_revision: note.directive_revision,
         source_basis: note.basis,
         publisher_directive_revision: candidate.publisher_directive_revision,

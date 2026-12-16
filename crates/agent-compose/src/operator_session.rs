@@ -67,10 +67,12 @@ pub async fn compose_operator_session_with_environment(
         ModelSelection::Mock(model) => (model, None),
     };
     let policy = ContextPolicy::from_str_checked(&settings.context)?;
+    let evolve = env.var("FOCUS_AGENT_PROJECT_EVOLUTION").as_deref() == Ok("1");
     let workspace = match session_plan {
         Some(plan) => plan.open_workspace().await?,
         None => Workspace::open_with_state_dir(&settings.workspace, &settings.state_dir).await?,
     };
+    let workspace = workspace.with_project_revision_history(evolve);
     let python = env.var(tool_runtime::PYTHON_EXECUTABLE_ENV).ok();
     let RecipeCatalog {
         recipes,
@@ -111,7 +113,9 @@ pub async fn compose_operator_session_with_environment(
             .map_err(anyhow::Error::msg)?
             .bind_project_memory(&workspace),
     );
-    let mut gate = TaskApprovalGate::new(base_approval).with_host_policies(policies.clone());
+    let mut gate = TaskApprovalGate::new(base_approval)
+        .with_host_policies(policies.clone())
+        .with_separate_project_withdrawal(evolve);
     let resumed = session_plan.is_some_and(|plan| plan.checkpoint.is_some());
     if session_plan.is_some() {
         gate = gate.with_durable_grant_uses(

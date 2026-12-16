@@ -30,6 +30,8 @@ pub enum ProjectMemoryView {
     #[default]
     Full,
     Summary,
+    /// Exact record only. Never a candidate for current project guidance.
+    Previous,
 }
 
 impl ProjectMemoryView {
@@ -164,6 +166,11 @@ impl ProjectMemoryRequest {
 
 impl ProjectMemoryQuery {
     pub fn validate(&self) -> Result<(), String> {
+        if self.view == ProjectMemoryView::Previous
+            && (self.cursor.is_some() || self.query.trim().parse::<ContentDigest>().is_err())
+        {
+            return Err("previous requires the exact memory_id and no cursor".into());
+        }
         if self.query.trim().is_empty()
             || self.query.chars().count() > MAX_PROJECT_MEMORY_QUERY_CHARS
         {
@@ -230,6 +237,8 @@ pub struct ProjectMemoryHit {
     pub note_revision: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replaces_revision: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub superseded_by_revision: Option<u64>,
     #[serde(default)]
     pub source_directive_revision: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -303,6 +312,21 @@ pub struct ProjectMemorySearch {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn previous_is_a_point_lookup_not_a_search_or_a_write() {
+        let id = ContentDigest::sha256_bytes(b"record").to_string();
+        let parse = |value| ProjectMemoryRequest::from_tool_arguments(&value);
+        assert!(parse(json!({"op":"search","query":id,"view":"previous"})).is_ok());
+        for bad in [
+            json!({"op":"search","query":"words","view":"previous"}),
+            json!({"op":"search","query":id,"view":"previous","cursor":"x"}),
+            json!({"op":"publish","id":"x","expected_revision":1,"view":"previous"}),
+            json!({"op":"withdraw","id":"x","expected_revision":1,"view":"previous"}),
+        ] {
+            assert!(parse(bad).is_err());
+        }
+    }
 
     #[test]
     fn memory_search_keeps_the_existing_wire_shape_and_accepts_a_cursor() {

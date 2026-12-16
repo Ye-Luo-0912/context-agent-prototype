@@ -263,6 +263,143 @@ fn write_target(
 }
 
 #[tokio::test]
+async fn revision_history_is_bounded_to_one_published_predecessor_and_atomic() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("project");
+    let home = temp.path().join("sessions");
+    let owner = session(&project, &home, "owner").await;
+    let first = note();
+    let id = owner.publish_project_note(first.clone()).await.unwrap();
+    let owner = owner.with_project_revision_history(true);
+    let reader = session(&project, &home, "reader").await;
+    let earlier = || ProjectMemoryQuery {
+        query: id.to_string(),
+        view: agent_contracts::ProjectMemoryView::Previous,
+        limit: 1,
+        cursor: None,
+    };
+    assert!(reader.search_project_notes_page(earlier()).await.is_err());
+    let mut second = first.clone();
+    second.revision = 3;
+    second.text = "a new recommendation".into();
+    second.evidence[0].call_id = "fresh-read".into();
+    let staged = owner
+        .prepare_project_memory_write(
+            write_context(&second),
+            write_target(&owner, &second, ProjectMemoryWriteKind::Publish),
+            Some(second.clone()),
+            3,
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap()
+        .1;
+    assert_eq!(
+        reader
+            .search_project_notes(id.to_string(), 1)
+            .await
+            .unwrap()
+            .matches[0]
+            .note,
+        first
+    );
+    staged.rollback("abandoned before commit").await.unwrap();
+    assert!(reader.search_project_notes_page(earlier()).await.is_err());
+    assert_eq!(
+        owner.publish_project_note(second.clone()).await.unwrap(),
+        id
+    );
+    assert_eq!(
+        owner.publish_project_note(second.clone()).await.unwrap(),
+        id
+    );
+    let prior = reader.search_project_notes_page(earlier()).await.unwrap();
+    assert_eq!(prior.matches[0].note, first);
+    assert_eq!(prior.matches[0].superseded_by_revision, Some(3));
+    let active = reader
+        .search_project_notes(id.to_string(), 1)
+        .await
+        .unwrap();
+    assert_eq!(active.matches[0].note, second);
+    assert_eq!(active.matches[0].replaces_revision, Some(1));
+    assert!(
+        reader
+            .search_project_notes("shared finding".into(), 1)
+            .await
+            .unwrap()
+            .matches
+            .is_empty()
+    );
+    assert!(owner.publish_project_note(first.clone()).await.is_err());
+    let mut third = second.clone();
+    third.revision = 4;
+    third.text = "next version".into();
+    owner.publish_project_note(third.clone()).await.unwrap();
+    let reopened = session(&project, &home, "other").await;
+    let prior = reopened.search_project_notes_page(earlier()).await.unwrap();
+    assert_eq!(prior.matches[0].note, second);
+    assert_eq!(prior.matches[0].superseded_by_revision, Some(4));
+    let withdrawn = owner
+        .prepare_project_memory_write(
+            write_context(&third),
+            write_target(&owner, &third, ProjectMemoryWriteKind::Withdraw),
+            None,
+            4,
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap()
+        .1;
+    assert!(matches!(
+        withdrawn.commit().await,
+        EffectReceipt::Applied {
+            durability: EffectDurability::Durable,
+            ..
+        }
+    ));
+    assert!(
+        reader
+            .search_project_notes_page(earlier())
+            .await
+            .unwrap()
+            .matches
+            .is_empty()
+    );
+    assert!(
+        reader
+            .search_project_notes(id.to_string(), 1)
+            .await
+            .unwrap()
+            .matches
+            .is_empty()
+    );
+    assert!(owner.publish_project_note(third.clone()).await.is_err());
+    third.revision = 5;
+    owner.publish_project_note(third).await.unwrap();
+    assert!(reader.search_project_notes_page(earlier()).await.is_err());
+}
+
+#[tokio::test]
+async fn wrong_identity_inside_history_is_rejected_even_with_an_updated_checksum() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("project");
+    let home = temp.path().join("sessions");
+    let owner = session(&project, &home, "owner")
+        .await
+        .with_project_revision_history(true);
+    let mut item = note();
+    let id = owner.publish_project_note(item.clone()).await.unwrap();
+    item.revision = 2;
+    owner.publish_project_note(item).await.unwrap();
+    let file = owner.state_dir().parent().unwrap().join(DIR).join(CATALOG);
+    let mut catalog: Catalog = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    catalog.entries[0].previous.as_mut().unwrap().note.task_id = TaskId::new();
+    catalog.digest = catalog.payload_digest().unwrap();
+    std::fs::write(file, encode(&catalog).unwrap()).unwrap();
+    assert!(owner.search_project_notes(id.to_string(), 1).await.is_err());
+}
+
+#[tokio::test]
 async fn legacy_catalog_migrates_without_losing_the_revision_floor() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("project");
@@ -275,6 +412,7 @@ async fn legacy_catalog_migrates_without_losing_the_revision_floor() {
     let entry = Publication {
         session: "owner".into(),
         note: latest.clone(),
+        previous: None,
         publisher_directive_revision: None,
     };
     let id = scope.entry_id(&entry);

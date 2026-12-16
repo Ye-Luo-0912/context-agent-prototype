@@ -1752,6 +1752,7 @@ impl RuntimeActor {
             assembler: {
                 let assembler = PromptAssembler::new(services.system_prompt())
                     .with_layout(services.prompt_layout())
+                    .with_goal_outcomes(services.goal_outcomes)
                     .with_stable_optional_order(services.compact_background_reads)
                     .with_verified_file_context(
                         services.verified_file_context

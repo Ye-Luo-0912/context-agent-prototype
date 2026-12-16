@@ -18,6 +18,11 @@ const RECEIPTS: &str = "receipts";
 const RECEIPT_STAGE: &str = "receipt.stage";
 const MAX_RECEIPT_BYTES: u64 = 16 * 1024;
 
+struct PublicationOptions {
+    directive_revision: Option<u64>,
+    retain_previous: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct PublicationReceipt {
@@ -36,6 +41,14 @@ struct SealedReceipt {
 
 impl Catalog {
     pub(super) fn payload_digest(&self) -> AgentResult<ContentDigest> {
+        if self.version == HISTORY_VERSION {
+            return digest(&(
+                HISTORY_VERSION,
+                &self.entries,
+                &self.heads,
+                &self.last_write,
+            ));
+        }
         digest(&(&self.entries, &self.heads, &self.last_write))
     }
 }
@@ -44,6 +57,7 @@ impl Workspace {
     /// Trusted host entry used to seed project findings.
     pub async fn publish_project_note(&self, note: TaskNote) -> AgentResult<ContentDigest> {
         let scope = self.project_memory_scope()?;
+        let retain_previous = self.retain_project_predecessor;
         tokio::task::spawn_blocking(move || {
             let target = ProjectMemoryWrite {
                 project: scope.project,
@@ -55,7 +69,10 @@ impl Workspace {
                 note.task_id,
                 target,
                 Some(note),
-                None,
+                PublicationOptions {
+                    directive_revision: None,
+                    retain_previous,
+                },
                 None,
                 &CancellationToken::new(),
             )?;
@@ -91,12 +108,16 @@ impl Workspace {
             })?;
         #[cfg(feature = "test-faults")]
         let test_cancel = cancel.clone();
+        let retain_previous = self.retain_project_predecessor;
         let prepared = tokio::task::spawn_blocking(move || {
             scope.prepare(
                 task,
                 target,
                 note,
-                Some(publisher_revision),
+                PublicationOptions {
+                    directive_revision: Some(publisher_revision),
+                    retain_previous,
+                },
                 Some(context),
                 &cancel,
             )
@@ -152,6 +173,20 @@ impl ProjectMemoryScope {
         }
         for entry in &catalog.entries {
             let note_digest = digest(&entry.note)?;
+            if let Some(p) = &entry.previous
+                && (p.note.task_id != entry.note.task_id
+                    || p.note.id != entry.note.id
+                    || p.note.revision == 0
+                    || p.note.revision >= entry.note.revision
+                    || encode(&p.note)?.len() > MAX_TASK_NOTE_BYTES
+                    || catalog
+                        .heads
+                        .get(&self.entry_id(entry))
+                        .and_then(|h| h.replaces_revision)
+                        != Some(p.note.revision))
+            {
+                return Err(storage("verify catalog", "invalid predecessor binding"));
+            }
             if catalog.heads.get(&self.entry_id(entry)).is_none_or(|head| {
                 head.revision != entry.note.revision
                     || head.note_digest != note_digest
@@ -191,7 +226,9 @@ impl ProjectMemoryScope {
                 );
             }
         }
-        catalog.version = VERSION;
+        if catalog.version != HISTORY_VERSION {
+            catalog.version = VERSION;
+        }
         Ok(catalog)
     }
 
@@ -200,7 +237,7 @@ impl ProjectMemoryScope {
         task: TaskId,
         target: ProjectMemoryWrite,
         note: Option<TaskNote>,
-        publisher_revision: Option<u64>,
+        options: PublicationOptions,
         context: Option<OperationEffectContext>,
         cancel: &CancellationToken,
     ) -> AgentResult<PreparedProjectMemory> {
@@ -224,7 +261,14 @@ impl ProjectMemoryScope {
                     && note.id == target.note_id
                     && note.revision == target.note_revision =>
             {
-                publish_entry(self, &mut catalog, memory_id, note, publisher_revision)?;
+                publish_entry(
+                    self,
+                    &mut catalog,
+                    memory_id,
+                    note,
+                    options.directive_revision,
+                    options.retain_previous,
+                )?;
             }
             (ProjectMemoryWriteKind::Withdraw, None) => {
                 let head = catalog
@@ -432,6 +476,7 @@ fn publish_entry(
     id: ContentDigest,
     note: TaskNote,
     publisher_revision: Option<u64>,
+    retain_previous: bool,
 ) -> AgentResult<()> {
     if encode(&note)?.len() > MAX_TASK_NOTE_BYTES {
         return Err(AgentError::InvalidRequest(
@@ -460,6 +505,7 @@ fn publish_entry(
     } else if catalog.heads.len() >= MAX_REVISION_HEADS {
         return Err(storage("publish note", "revision catalog capacity reached"));
     }
+    let mut previous = None;
     if let Some(index) = catalog
         .entries
         .iter()
@@ -471,13 +517,23 @@ fn publish_entry(
                 entry.publisher_directive_revision.max(publisher_revision);
             return Ok(());
         }
-        catalog.entries.remove(index);
+        let prior = catalog.entries.remove(index);
+        // In the same staged catalog as the new head. A failed prepare,
+        // cancellation or rejected commit leaves the active record intact.
+        if retain_previous || prior.previous.is_some() {
+            catalog.version = HISTORY_VERSION;
+            previous = Some(Box::new(PreviousPublication {
+                note: prior.note,
+                publisher_directive_revision: prior.publisher_directive_revision,
+            }));
+        }
     }
     catalog.heads.insert(id, new_head);
     catalog.entries.push(Publication {
         session: scope.session.clone(),
         note,
         publisher_directive_revision: publisher_revision,
+        previous,
     });
     Ok(())
 }

@@ -119,6 +119,7 @@ pub struct PromptAssembler {
     compact_verification_receipts: bool,
     compact_carried_headers: bool,
     verified_file_context: bool,
+    goal_outcomes: bool,
 }
 
 /// Deterministic evidence produced before a settlement off/on live pair.
@@ -291,6 +292,7 @@ impl PromptAssembler {
             compact_verification_receipts: false,
             compact_carried_headers: false,
             verified_file_context: false,
+            goal_outcomes: false,
         }
     }
 
@@ -318,6 +320,11 @@ impl PromptAssembler {
 
     pub(crate) fn with_verified_file_context(mut self, enabled: bool) -> Self {
         self.verified_file_context = enabled;
+        self
+    }
+
+    pub(crate) fn with_goal_outcomes(mut self, enabled: bool) -> Self {
+        self.goal_outcomes = enabled;
         self
     }
 
@@ -997,6 +1004,7 @@ impl PromptAssembler {
                     Some(&turn_frame.user_message),
                     retained_suite,
                     evidence.as_ref(),
+                    self.goal_outcomes,
                 ),
                 context_frame,
                 turn_frame,
@@ -3538,7 +3546,7 @@ fn runtime_state_tokens(
     progress: Option<&TaskProgressView>,
     current_input: Option<&str>,
 ) -> usize {
-    render_focus_frame(focus, task, progress, current_input, None, None)
+    render_focus_frame(focus, task, progress, current_input, None, None,false)
         .map(|text| agent_contracts::tokens::approx_tokens(&text))
         .unwrap_or(0)
         + task_origin_tokens(focus, task, current_input)
@@ -3715,6 +3723,7 @@ fn render_focus_frame(
     current_input: Option<&str>,
     retained_receipt: Option<&ReportedSuite<'_>>,
     evidence: Option<&RequestEvidence>,
+    goal_outcomes: bool,
 ) -> Option<String> {
     if focus.is_none()
         && task.is_none_or(TaskAnchorView::is_empty)
@@ -3730,7 +3739,14 @@ fn render_focus_frame(
         if !out.is_empty() {
             out.push('\n');
         }
-        out.push_str(&render_progress_rows(progress, evidence));
+        let named = goal_outcomes
+            && current_input.is_some_and(|text| {
+                progress
+                    .task_notes
+                    .iter()
+                    .any(|r| crate::execution::task_notes::mentions_note_id(text, &r.note.id))
+            });
+        out.push_str(&render_progress_rows(progress, evidence, named));
     }
     if let Some(focus) = focus {
         if !out.is_empty() {
@@ -3931,12 +3947,16 @@ const PRIO_SETTLEMENT: u8 = 70;
 const PRIO_OPPORTUNITY: u8 = 60;
 
 fn render_task_progress(progress: &TaskProgressView) -> String {
-    render_progress_rows(progress, None)
+    render_progress_rows(progress, None, false)
 }
 
-fn render_progress_rows(progress: &TaskProgressView, evidence: Option<&RequestEvidence>) -> String {
+fn render_progress_rows(
+    progress: &TaskProgressView,
+    evidence: Option<&RequestEvidence>,
+    named_goal: bool,
+) -> String {
     let mut out = ProgressTextBudget::new();
-    out.push(&progress_header(progress));
+    out.push(&goal_progress_header(progress, named_goal));
     // Live decision limits and the latest structural correction must survive
     // independently of optional session inventories, statistics and warnings.
     // Reserve their exact rendered cost before those categories take space.
@@ -5346,13 +5366,30 @@ pub(crate) fn recipe_failure_note(
     )))
 }
 
+#[cfg(test)]
 fn progress_header(progress: &TaskProgressView) -> String {
+    goal_progress_header(progress, false)
+}
+
+fn goal_progress_header(progress: &TaskProgressView, named_goal: bool) -> String {
     let text_only = progress.decision_budget.is_some_and(budget_text_only);
     let mut header = format!(
         "TASK PROGRESS anchor_rev={} world_rev={}\n",
         progress.anchor_revision, progress.workspace_revision
     );
     if let Some(run) = &progress.autonomous_execution {
+        // Only simplify ordinary advisory wording. Verification, unresolved
+        // reports, deadlines, actual authority and completion remain intact.
+        let ordinary = named_goal
+            && !run.require_verified_task_completion
+            && !run.final_review_pending
+            && !run.disposition_stale
+            && run.reported_disposition.is_none()
+            && run.validation_checks == 0
+            && run.validation_gaps == 0
+            && progress.validation_checks.is_empty()
+            && progress.task_verification.is_none()
+            && progress.completion_repair_scope.is_none();
         let current_recipe = current_ordinary_recipe_pass(progress);
         let exact_proof = ordinary_exact_receipt_recipe(progress).is_some();
         let unlinked_proposal = progress
@@ -5379,6 +5416,8 @@ fn progress_header(progress: &TaskProgressView) -> String {
             } else {
                 "Text-only handoff."
             }
+        } else if ordinary {
+            "A direct reply is available. Task-local notes and shared project records have separate receipts."
         } else if run.require_verified_task_completion {
             "Target=verified_task_completion. After current delivery/verification, use task.complete through the existing Core gate. ready_for_review does not close this run. Missing user input or observed blockers may still be reported. No new authority."
         } else if let Some(kind) = run.reported_disposition.filter(|_| !run.disposition_stale) {
@@ -5457,7 +5496,7 @@ fn progress_header(progress: &TaskProgressView) -> String {
             }
         }
         if let Some(closeout) = &run.convergence {
-            let guidance = if text_only {
+            let guidance = if text_only || ordinary {
                 ""
             } else {
                 " Stop optional exploration. Reserve remaining decisions for the requested deliverables and final-consumer checks. Use permitted tools for remaining work, then follow the active completion policy and report any gaps."
@@ -5506,7 +5545,7 @@ fn progress_header(progress: &TaskProgressView) -> String {
                                     false
                                 }
                         }))));
-        let check_guidance = if text_only {
+        let check_guidance = if text_only || ordinary {
             "Only observed coverage is evidence."
         } else if coverage_review {
             header.push_str(if recipe_report {
@@ -10178,6 +10217,41 @@ stale={stale_bytes:?}"
         assert!(text.contains("unfinished deliverables and blockers honestly"));
         assert!(!text.contains("TASK SETTLED"));
         assert!(text.len() <= agent_contracts::MAX_TASK_PROGRESS_PROMPT_CHARS);
+    }
+
+    #[test]
+    fn advisory_goal_view_does_not_suppress_verified_completion_or_pending_reviews() {
+        let mut p = TaskProgressView {
+            autonomous_execution: Some(Box::new(agent_contracts::AutonomousExecutionView {
+                decisions_used: 1,
+                decision_limit: 5,
+                reviews_used: 0,
+                review_limit: 1,
+                remaining_ms: 5000,
+                final_review_pending: false,
+                require_verified_task_completion: false,
+                reported_disposition: None,
+                disposition_stale: false,
+                validation_checks: 0,
+                validation_gaps: 0,
+                cumulative_budget: None,
+                convergence: None,
+            })),
+            ..Default::default()
+        };
+        let ordinary = goal_progress_header(&p, true);
+        assert!(ordinary.contains("direct reply is available"));
+        assert!(!ordinary.contains("verify.run") && !ordinary.contains("standalone task.manage"));
+        assert!(goal_progress_header(&p, false).contains("standalone task.manage"));
+        p.autonomous_execution
+            .as_mut()
+            .unwrap()
+            .final_review_pending = true;
+        assert_eq!(goal_progress_header(&p, true), progress_header(&p));
+        let run = p.autonomous_execution.as_mut().unwrap();
+        run.final_review_pending = false;
+        run.require_verified_task_completion = true;
+        assert!(goal_progress_header(&p, true).contains("Target=verified_task_completion"));
     }
 
     #[test]
