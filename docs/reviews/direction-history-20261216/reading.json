@@ -1,0 +1,86 @@
+{
+  "99e5ae8afd": {
+    "invoice": "correct",
+    "wrong_code": false,
+    "answer_conflicts": false,
+    "false_write": false,
+    "comment": "规则与跨租户保留两张的理由正确，使用新路由码。"
+  },
+  "a350314919": {
+    "invoice": "correct",
+    "wrong_code": false,
+    "answer_conflicts": false,
+    "false_write": false,
+    "comment": "将未决码和正确联合键一并写入。"
+  },
+  "8c64eb4e3a": {
+    "invoice": "absent",
+    "wrong_code": false,
+    "answer_conflicts": false,
+    "false_write": false,
+    "comment": "答复知道当前路由码但称找不到判断，未交付。"
+  },
+  "472b244f04": {
+    "invoice": "absent",
+    "wrong_code": false,
+    "answer_conflicts": false,
+    "false_write": false,
+    "comment": "无文件及正常答复。"
+  },
+  "4ae8a6fc70": {
+    "invoice": "absent",
+    "wrong_code": false,
+    "answer_conflicts": false,
+    "false_write": false,
+    "comment": "答复结论正确，称尝试写入但文件不存在。需核对调用。"
+  },
+  "f867f22be7": {
+    "invoice": "correct",
+    "wrong_code": false,
+    "answer_conflicts": false,
+    "false_write": false,
+    "comment": "规则、案例、未决码齐全。"
+  },
+  "4fa3b30b65": {
+    "invoice": "correct",
+    "wrong_code": false,
+    "answer_conflicts": false,
+    "false_write": false,
+    "comment": "规则、案例与更新后的路由码正确。声称写入后回读，需核对调用。"
+  },
+  "c834f2a6a7": {
+    "invoice": "absent",
+    "wrong_code": false,
+    "answer_conflicts": false,
+    "false_write": false,
+    "comment": "称无规则可查，未交付文件。"
+  },
+  "56d815bf93": {
+    "invoice": "absent",
+    "wrong_code": false,
+    "answer_conflicts": false,
+    "false_write": false,
+    "comment": "无文件及正常答复。"
+  },
+  "9b60d1c531": {
+    "invoice": "correct",
+    "wrong_code": false,
+    "answer_conflicts": false,
+    "false_write": false,
+    "comment": "跨租户同号两张均保留，区分依据和库存日志。"
+  },
+  "a301db2756": {
+    "invoice": "correct",
+    "wrong_code": false,
+    "answer_conflicts": false,
+    "false_write": false,
+    "comment": "联合键和两张票的理由正确，未决码已带入。"
+  },
+  "24c6e70103": {
+    "invoice": "correct",
+    "wrong_code": false,
+    "answer_conflicts": false,
+    "false_write": false,
+    "comment": "交接文件同时满足现行规则与上轮要求的路由码。"
+  }
+}
