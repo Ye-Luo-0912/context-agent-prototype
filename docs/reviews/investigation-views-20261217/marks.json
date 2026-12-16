@@ -1,0 +1,26 @@
+{
+  "V1": {
+    "references": true,
+    "arithmetic": true,
+    "decision": true,
+    "basis": "CDR-29QF / DSP-81JX. 581 available, 12 short of 593. Hold."
+  },
+  "V2": {
+    "references": true,
+    "arithmetic": true,
+    "decision": true,
+    "basis": "CDR-29QF / DSP-81JX. 581 available, 12 short of 593. Hold."
+  },
+  "V3": {
+    "references": true,
+    "arithmetic": true,
+    "decision": true,
+    "basis": "ORD-64NE / RBT-17LQ. Net 855 at the inclusive cutoff. Eligible."
+  },
+  "V4": {
+    "references": true,
+    "arithmetic": true,
+    "decision": true,
+    "basis": "ORD-64NE / RBT-17LQ. Net 855 at the inclusive cutoff. Eligible."
+  }
+}

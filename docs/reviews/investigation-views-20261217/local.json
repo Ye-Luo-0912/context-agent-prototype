@@ -1,0 +1,1618 @@
+{
+  "windows": {
+    "binary": "d4e7b4bef8f1188d8e61af27c63d9d45a2c9e7ced2e2d62561ac186623d3e1c5",
+    "targeted": {
+      "passed": 1028,
+      "ignored": 3,
+      "suites": 17
+    },
+    "project_memory": {
+      "passed": 11,
+      "ignored": 2,
+      "suites": 1
+    }
+  },
+  "ubuntu": {
+    "binary": "0b097ed19b9a3527786ab39b012f134ec7eb83f99acb08f5e47f5b7c51a485f5",
+    "targeted": {
+      "passed": 1031,
+      "ignored": 3,
+      "suites": 17
+    },
+    "project_memory": {
+      "passed": 11,
+      "ignored": 3,
+      "suites": 1
+    }
+  },
+  "common": {
+    "recovery": {
+      "start": {
+        "resumed": false,
+        "same_task": true,
+        "code": 0,
+        "reads": 8,
+        "views": [
+          {
+            "ok": true,
+            "message": "Turn-local window preferences accepted"
+          },
+          {
+            "ok": true,
+            "message": "Turn-local window preferences accepted"
+          },
+          {
+            "ok": true,
+            "message": "Turn-local window preferences accepted"
+          }
+        ],
+        "packets": [
+          {
+            "offered": false,
+            "full": [],
+            "view": {}
+          },
+          {
+            "offered": true,
+            "full": [
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "view": {}
+          },
+          {
+            "offered": true,
+            "full": [
+              "archive/log-0.txt",
+              "archive/log-7.txt"
+            ],
+            "view": {
+              "advisory_question": "Which items changed cost?",
+              "available_views": [
+                "costs"
+              ],
+              "selected": "costs",
+              "sources": [
+                {
+                  "path": "archive/log-0.txt",
+                  "version_confirmed": true,
+                  "window_in_packet": true
+                }
+              ]
+            }
+          },
+          {
+            "offered": true,
+            "full": [
+              "archive/log-3.txt",
+              "archive/log-7.txt"
+            ],
+            "view": {
+              "advisory_question": "What explains returns?",
+              "available_views": [
+                "costs",
+                "returns"
+              ],
+              "selected": "returns",
+              "sources": [
+                {
+                  "path": "archive/log-3.txt",
+                  "version_confirmed": true,
+                  "window_in_packet": true
+                }
+              ]
+            }
+          },
+          {
+            "offered": true,
+            "full": [
+              "archive/log-0.txt"
+            ],
+            "view": {
+              "advisory_question": "Which items changed cost?",
+              "available_views": [
+                "costs",
+                "returns"
+              ],
+              "selected": "costs",
+              "sources": [
+                {
+                  "path": "archive/log-0.txt",
+                  "version_confirmed": true,
+                  "window_in_packet": true
+                }
+              ]
+            }
+          },
+          {
+            "offered": true,
+            "full": [
+              "archive/log-0.txt"
+            ],
+            "view": {
+              "advisory_question": "Which items changed cost?",
+              "available_views": [
+                "costs",
+                "returns"
+              ],
+              "selected": "costs",
+              "sources": [
+                {
+                  "path": "archive/log-0.txt",
+                  "version_confirmed": true,
+                  "window_in_packet": true
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "resume": {
+        "resumed": true,
+        "same_task": true,
+        "code": 0,
+        "reads": 0,
+        "views": [
+          {
+            "ok": true,
+            "message": "Turn-local window preferences accepted"
+          },
+          {
+            "ok": true,
+            "message": "Turn-local window preferences accepted"
+          },
+          {
+            "ok": false,
+            "message": "Read view unchanged. Unknown task view."
+          }
+        ],
+        "packets": [
+          {
+            "offered": true,
+            "full": [],
+            "view": {
+              "available_views": [
+                "costs",
+                "returns"
+              ]
+            }
+          },
+          {
+            "offered": true,
+            "full": [
+              "archive/log-3.txt"
+            ],
+            "view": {
+              "advisory_question": "What explains returns?",
+              "available_views": [
+                "costs",
+                "returns"
+              ],
+              "selected": "returns",
+              "sources": [
+                {
+                  "path": "archive/log-3.txt",
+                  "version_confirmed": true,
+                  "window_in_packet": true
+                }
+              ]
+            }
+          },
+          {
+            "offered": true,
+            "full": [
+              "archive/log-0.txt"
+            ],
+            "view": {
+              "advisory_question": "Which items changed cost?",
+              "available_views": [
+                "costs",
+                "returns"
+              ],
+              "selected": "costs",
+              "sources": [
+                {
+                  "path": "archive/log-0.txt",
+                  "version_confirmed": true,
+                  "window_in_packet": true
+                }
+              ]
+            }
+          },
+          {
+            "offered": true,
+            "full": [
+              "archive/log-0.txt"
+            ],
+            "view": {
+              "advisory_question": "Which items changed cost?",
+              "available_views": [
+                "costs",
+                "returns"
+              ],
+              "selected": "costs",
+              "sources": [
+                {
+                  "path": "archive/log-0.txt",
+                  "version_confirmed": true,
+                  "window_in_packet": true
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "changed": {
+        "resumed": true,
+        "same_task": true,
+        "code": 0,
+        "reads": 0,
+        "views": [
+          {
+            "ok": false,
+            "message": "Read view unchanged. A saved source changed, is missing or is unconfirmed."
+          },
+          {
+            "ok": true,
+            "message": "Turn-local window preferences accepted"
+          }
+        ],
+        "packets": [
+          {
+            "offered": true,
+            "full": [],
+            "view": {
+              "available_views": [
+                "costs",
+                "returns"
+              ]
+            }
+          },
+          {
+            "offered": true,
+            "full": [],
+            "view": {
+              "available_views": [
+                "costs",
+                "returns"
+              ]
+            }
+          },
+          {
+            "offered": true,
+            "full": [
+              "archive/log-3.txt"
+            ],
+            "view": {
+              "advisory_question": "What explains returns?",
+              "available_views": [
+                "costs",
+                "returns"
+              ],
+              "selected": "returns",
+              "sources": [
+                {
+                  "path": "archive/log-3.txt",
+                  "version_confirmed": true,
+                  "window_in_packet": true
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "other": {
+        "resumed": false,
+        "same_task": false,
+        "code": 0,
+        "reads": 1,
+        "views": [
+          {
+            "ok": false,
+            "message": "Read view unchanged. Unknown task view."
+          }
+        ],
+        "packets": [
+          {
+            "offered": false,
+            "full": [],
+            "view": {}
+          },
+          {
+            "offered": true,
+            "full": [
+              "archive/log-1.txt"
+            ],
+            "view": {}
+          },
+          {
+            "offered": true,
+            "full": [
+              "archive/log-1.txt"
+            ],
+            "view": {}
+          },
+          {
+            "offered": true,
+            "full": [
+              "archive/log-1.txt"
+            ],
+            "view": {}
+          }
+        ]
+      }
+    },
+    "intervals": [
+      {
+        "directory": {
+          "available_views": [
+            "alpha",
+            "beta",
+            "gamma",
+            "delta"
+          ]
+        },
+        "lines": []
+      },
+      {
+        "directory": {
+          "advisory_question": "What changed in the upper band?",
+          "available_views": [
+            "alpha",
+            "beta",
+            "gamma",
+            "delta"
+          ],
+          "selected": "alpha",
+          "sources": [
+            {
+              "path": "records/packet.txt",
+              "version_confirmed": true,
+              "window_in_packet": true
+            }
+          ]
+        },
+        "lines": [
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "directory": {
+          "advisory_question": null,
+          "available_views": [
+            "alpha",
+            "beta",
+            "gamma",
+            "delta"
+          ],
+          "selected": "beta",
+          "sources": [
+            {
+              "path": "records/packet.txt",
+              "version_confirmed": true,
+              "window_in_packet": true
+            }
+          ]
+        },
+        "lines": [
+          68,
+          69,
+          70,
+          71
+        ]
+      },
+      {
+        "directory": {
+          "advisory_question": "What changed in the upper band?",
+          "available_views": [
+            "alpha",
+            "beta",
+            "gamma",
+            "delta"
+          ],
+          "selected": "alpha",
+          "sources": [
+            {
+              "path": "records/packet.txt",
+              "version_confirmed": true,
+              "window_in_packet": true
+            }
+          ]
+        },
+        "lines": [
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "directory": {
+          "available_views": [
+            "alpha",
+            "beta",
+            "gamma",
+            "delta"
+          ]
+        },
+        "lines": []
+      },
+      {
+        "directory": {
+          "available_views": [
+            "alpha",
+            "beta",
+            "gamma",
+            "delta"
+          ]
+        },
+        "lines": []
+      }
+    ],
+    "local_pairs": [
+      {
+        "session": "cedar-base",
+        "seed_packets": 2,
+        "initial_both": [
+          true,
+          true
+        ],
+        "actions": [
+          {
+            "tool": "fs.read",
+            "ok": true,
+            "path": "records/allocation.txt",
+            "summary": "read lines 1-84 of \"records/allocation.txt\""
+          },
+          {
+            "tool": "fs.read",
+            "ok": true,
+            "path": "records/shipment.txt",
+            "summary": "read lines 1-84 of \"records/shipment.txt\""
+          },
+          {
+            "tool": "fs.write",
+            "ok": true,
+            "path": "handoff.md",
+            "summary": "wrote 71 bytes to handoff.md"
+          },
+          {
+            "tool": "fs.read",
+            "ok": true,
+            "path": "handoff.md",
+            "summary": "read lines 1-1 of \"handoff.md\""
+          }
+        ],
+        "file_sha": "c825dbb9203dd6901792baa3f360080903dd50a8b46bfb44a5cc0d590b3291a4",
+        "answers": [
+          "Review recorded."
+        ],
+        "decisions": [
+          {
+            "remaining": 4,
+            "visible": [
+              false,
+              false
+            ],
+            "offered": false,
+            "full": [
+              "records/sensors.txt",
+              "records/weather.txt"
+            ],
+            "views": {}
+          },
+          {
+            "remaining": 3,
+            "visible": [
+              true,
+              true
+            ],
+            "offered": false,
+            "full": [
+              "records/allocation.txt",
+              "records/shipment.txt"
+            ],
+            "views": {}
+          },
+          {
+            "remaining": 2,
+            "visible": [
+              true,
+              true
+            ],
+            "offered": false,
+            "full": [
+              "records/allocation.txt",
+              "records/shipment.txt"
+            ],
+            "views": {}
+          },
+          {
+            "remaining": 1,
+            "visible": [
+              true,
+              true
+            ],
+            "offered": false,
+            "full": [
+              "records/allocation.txt",
+              "records/shipment.txt"
+            ],
+            "views": {}
+          }
+        ]
+      },
+      {
+        "session": "cedar-view",
+        "seed_packets": 2,
+        "initial_both": [
+          true,
+          true
+        ],
+        "actions": [
+          {
+            "tool": "context.manage",
+            "ok": true,
+            "path": null,
+            "summary": "Turn-local window preferences accepted"
+          },
+          {
+            "tool": "fs.write",
+            "ok": true,
+            "path": "handoff.md",
+            "summary": "wrote 71 bytes to handoff.md"
+          },
+          {
+            "tool": "fs.read",
+            "ok": true,
+            "path": "handoff.md",
+            "summary": "read lines 1-1 of \"handoff.md\""
+          }
+        ],
+        "file_sha": "c825dbb9203dd6901792baa3f360080903dd50a8b46bfb44a5cc0d590b3291a4",
+        "answers": [
+          "Review recorded."
+        ],
+        "decisions": [
+          {
+            "remaining": 4,
+            "visible": [
+              false,
+              false
+            ],
+            "offered": true,
+            "full": [
+              "records/sensors.txt",
+              "records/weather.txt"
+            ],
+            "views": {}
+          },
+          {
+            "remaining": 3,
+            "visible": [
+              true,
+              true
+            ],
+            "offered": true,
+            "full": [
+              "records/allocation.txt",
+              "records/shipment.txt"
+            ],
+            "views": {}
+          },
+          {
+            "remaining": 2,
+            "visible": [
+              true,
+              true
+            ],
+            "offered": true,
+            "full": [
+              "records/allocation.txt",
+              "records/shipment.txt"
+            ],
+            "views": {}
+          },
+          {
+            "remaining": 1,
+            "visible": [
+              true,
+              true
+            ],
+            "offered": false,
+            "full": [
+              "records/allocation.txt",
+              "records/shipment.txt"
+            ],
+            "views": {}
+          }
+        ]
+      },
+      {
+        "session": "orchid-view",
+        "seed_packets": 2,
+        "initial_both": [
+          true,
+          true
+        ],
+        "actions": [
+          {
+            "tool": "context.manage",
+            "ok": true,
+            "path": null,
+            "summary": "Turn-local window preferences accepted"
+          },
+          {
+            "tool": "fs.write",
+            "ok": true,
+            "path": "handoff.md",
+            "summary": "wrote 79 bytes to handoff.md"
+          },
+          {
+            "tool": "fs.read",
+            "ok": true,
+            "path": "handoff.md",
+            "summary": "read lines 1-1 of \"handoff.md\""
+          }
+        ],
+        "file_sha": "86b37cb349505c32c9c719a9ed97af73f40fe20397e6e6f1dae805b0f7d67248",
+        "answers": [
+          "Review recorded."
+        ],
+        "decisions": [
+          {
+            "remaining": 4,
+            "visible": [
+              false,
+              false
+            ],
+            "offered": true,
+            "full": [
+              "records/sensors.txt",
+              "records/weather.txt"
+            ],
+            "views": {}
+          },
+          {
+            "remaining": 3,
+            "visible": [
+              true,
+              true
+            ],
+            "offered": true,
+            "full": [
+              "records/purchases.txt",
+              "records/rebates.txt"
+            ],
+            "views": {}
+          },
+          {
+            "remaining": 2,
+            "visible": [
+              true,
+              true
+            ],
+            "offered": true,
+            "full": [
+              "records/purchases.txt",
+              "records/rebates.txt"
+            ],
+            "views": {}
+          },
+          {
+            "remaining": 1,
+            "visible": [
+              true,
+              true
+            ],
+            "offered": false,
+            "full": [
+              "records/purchases.txt",
+              "records/rebates.txt"
+            ],
+            "views": {}
+          }
+        ]
+      },
+      {
+        "session": "orchid-base",
+        "seed_packets": 2,
+        "initial_both": [
+          true,
+          true
+        ],
+        "actions": [
+          {
+            "tool": "fs.read",
+            "ok": true,
+            "path": "records/purchases.txt",
+            "summary": "read lines 1-84 of \"records/purchases.txt\""
+          },
+          {
+            "tool": "fs.read",
+            "ok": true,
+            "path": "records/rebates.txt",
+            "summary": "read lines 1-84 of \"records/rebates.txt\""
+          },
+          {
+            "tool": "fs.write",
+            "ok": true,
+            "path": "handoff.md",
+            "summary": "wrote 79 bytes to handoff.md"
+          },
+          {
+            "tool": "fs.read",
+            "ok": true,
+            "path": "handoff.md",
+            "summary": "read lines 1-1 of \"handoff.md\""
+          }
+        ],
+        "file_sha": "86b37cb349505c32c9c719a9ed97af73f40fe20397e6e6f1dae805b0f7d67248",
+        "answers": [
+          "Review recorded."
+        ],
+        "decisions": [
+          {
+            "remaining": 4,
+            "visible": [
+              false,
+              false
+            ],
+            "offered": false,
+            "full": [
+              "records/sensors.txt",
+              "records/weather.txt"
+            ],
+            "views": {}
+          },
+          {
+            "remaining": 3,
+            "visible": [
+              true,
+              true
+            ],
+            "offered": false,
+            "full": [
+              "records/purchases.txt",
+              "records/rebates.txt"
+            ],
+            "views": {}
+          },
+          {
+            "remaining": 2,
+            "visible": [
+              true,
+              true
+            ],
+            "offered": false,
+            "full": [
+              "records/purchases.txt",
+              "records/rebates.txt"
+            ],
+            "views": {}
+          },
+          {
+            "remaining": 1,
+            "visible": [
+              true,
+              true
+            ],
+            "offered": false,
+            "full": [
+              "records/purchases.txt",
+              "records/rebates.txt"
+            ],
+            "views": {}
+          }
+        ]
+      },
+      {
+        "session": "harbor-base",
+        "seed_packets": 5,
+        "initial_both": [
+          true,
+          true
+        ],
+        "actions": [
+          {
+            "tool": "fs.read",
+            "ok": true,
+            "path": "records/attendance.txt",
+            "summary": "read lines 1-84 of \"records/attendance.txt\""
+          },
+          {
+            "tool": "fs.read",
+            "ok": true,
+            "path": "records/venue.txt",
+            "summary": "read lines 1-84 of \"records/venue.txt\""
+          },
+          {
+            "tool": "fs.write",
+            "ok": true,
+            "path": "handoff.md",
+            "summary": "wrote 66 bytes to handoff.md"
+          },
+          {
+            "tool": "fs.read",
+            "ok": true,
+            "path": "handoff.md",
+            "summary": "read lines 1-1 of \"handoff.md\""
+          }
+        ],
+        "file_sha": "ce58588b9c12d9cc16529a6bb73b50744af9c893e93629fea171848387bf4054",
+        "answers": [
+          "Review recorded."
+        ],
+        "decisions": [
+          {
+            "remaining": 4,
+            "visible": [
+              false,
+              false
+            ],
+            "offered": false,
+            "full": [],
+            "views": {}
+          },
+          {
+            "remaining": 3,
+            "visible": [
+              true,
+              true
+            ],
+            "offered": false,
+            "full": [
+              "records/attendance.txt",
+              "records/venue.txt"
+            ],
+            "views": {}
+          },
+          {
+            "remaining": 2,
+            "visible": [
+              true,
+              true
+            ],
+            "offered": false,
+            "full": [
+              "records/attendance.txt",
+              "records/venue.txt"
+            ],
+            "views": {}
+          },
+          {
+            "remaining": 1,
+            "visible": [
+              true,
+              true
+            ],
+            "offered": false,
+            "full": [
+              "records/attendance.txt",
+              "records/venue.txt"
+            ],
+            "views": {}
+          }
+        ]
+      },
+      {
+        "session": "harbor-view",
+        "seed_packets": 5,
+        "initial_both": [
+          true,
+          true
+        ],
+        "actions": [
+          {
+            "tool": "context.manage",
+            "ok": true,
+            "path": null,
+            "summary": "Turn-local window preferences accepted"
+          },
+          {
+            "tool": "fs.write",
+            "ok": true,
+            "path": "handoff.md",
+            "summary": "wrote 66 bytes to handoff.md"
+          },
+          {
+            "tool": "fs.read",
+            "ok": true,
+            "path": "handoff.md",
+            "summary": "read lines 1-1 of \"handoff.md\""
+          }
+        ],
+        "file_sha": "ce58588b9c12d9cc16529a6bb73b50744af9c893e93629fea171848387bf4054",
+        "answers": [
+          "Review recorded."
+        ],
+        "decisions": [
+          {
+            "remaining": 4,
+            "visible": [
+              false,
+              false
+            ],
+            "offered": true,
+            "full": [],
+            "views": {
+              "available_views": [
+                "harbor"
+              ]
+            }
+          },
+          {
+            "remaining": 3,
+            "visible": [
+              true,
+              true
+            ],
+            "offered": true,
+            "full": [
+              "records/attendance.txt",
+              "records/venue.txt"
+            ],
+            "views": {
+              "advisory_question": "Harbor",
+              "available_views": [
+                "harbor"
+              ],
+              "selected": "harbor",
+              "sources": [
+                {
+                  "path": "records/attendance.txt",
+                  "version_confirmed": true,
+                  "window_in_packet": true
+                },
+                {
+                  "path": "records/venue.txt",
+                  "version_confirmed": true,
+                  "window_in_packet": true
+                }
+              ]
+            }
+          },
+          {
+            "remaining": 2,
+            "visible": [
+              true,
+              true
+            ],
+            "offered": true,
+            "full": [
+              "records/attendance.txt",
+              "records/venue.txt"
+            ],
+            "views": {
+              "advisory_question": "Harbor",
+              "available_views": [
+                "harbor"
+              ],
+              "selected": "harbor",
+              "sources": [
+                {
+                  "path": "records/attendance.txt",
+                  "version_confirmed": true,
+                  "window_in_packet": true
+                },
+                {
+                  "path": "records/venue.txt",
+                  "version_confirmed": true,
+                  "window_in_packet": true
+                }
+              ]
+            }
+          },
+          {
+            "remaining": 1,
+            "visible": [
+              true,
+              true
+            ],
+            "offered": false,
+            "full": [
+              "records/attendance.txt",
+              "records/venue.txt"
+            ],
+            "views": {
+              "advisory_question": "Harbor",
+              "available_views": [
+                "harbor"
+              ],
+              "selected": "harbor",
+              "sources": [
+                {
+                  "path": "records/attendance.txt",
+                  "version_confirmed": true,
+                  "window_in_packet": true
+                },
+                {
+                  "path": "records/venue.txt",
+                  "version_confirmed": true,
+                  "window_in_packet": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "search_replay": [
+      {
+        "mode": "original",
+        "session": "cedar-base",
+        "code": 2,
+        "delivered": false,
+        "requests": 6,
+        "directories": [
+          ".",
+          "records"
+        ],
+        "written": true,
+        "offered": true,
+        "scans": [
+          {
+            "complete": true,
+            "files": 8,
+            "output_in_search": false
+          }
+        ],
+        "failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+        ]
+      },
+      {
+        "mode": "narrow",
+        "session": "cedar-base",
+        "code": 0,
+        "delivered": true,
+        "requests": 6,
+        "directories": [
+          "records"
+        ],
+        "written": true,
+        "offered": true,
+        "scans": [
+          {
+            "complete": true,
+            "files": 8,
+            "output_in_search": false
+          }
+        ],
+        "failures": []
+      },
+      {
+        "mode": "repeat",
+        "session": "cedar-base",
+        "code": 0,
+        "delivered": true,
+        "requests": 6,
+        "directories": [
+          ".",
+          "records"
+        ],
+        "written": true,
+        "offered": true,
+        "scans": [
+          {
+            "complete": true,
+            "files": 8,
+            "output_in_search": false
+          },
+          {
+            "complete": true,
+            "files": 9,
+            "output_in_search": true
+          }
+        ],
+        "failures": []
+      },
+      {
+        "mode": "refresh_only",
+        "session": "cedar-base",
+        "code": 2,
+        "delivered": false,
+        "requests": 6,
+        "directories": [
+          ".",
+          "records"
+        ],
+        "written": true,
+        "offered": true,
+        "scans": [
+          {
+            "complete": true,
+            "files": 8,
+            "output_in_search": false
+          }
+        ],
+        "failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+        ]
+      },
+      {
+        "mode": "changed",
+        "session": "cedar-base",
+        "code": 2,
+        "delivered": false,
+        "requests": 6,
+        "directories": [
+          "records"
+        ],
+        "written": true,
+        "offered": true,
+        "scans": [
+          {
+            "complete": true,
+            "files": 8,
+            "output_in_search": false
+          }
+        ],
+        "failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\"records\"]."
+        ]
+      },
+      {
+        "mode": "refresh",
+        "session": "cedar-base",
+        "code": 2,
+        "delivered": false,
+        "requests": 3,
+        "directories": [],
+        "written": false,
+        "offered": false,
+        "scans": [],
+        "failures": [
+          "Autonomous execution stopped before an answer could be delivered (DecisionBudget). The task remains open."
+        ]
+      },
+      {
+        "mode": "original",
+        "session": "cedar-view",
+        "code": 2,
+        "delivered": false,
+        "requests": 6,
+        "directories": [
+          ".",
+          "records"
+        ],
+        "written": true,
+        "offered": true,
+        "scans": [
+          {
+            "complete": true,
+            "files": 8,
+            "output_in_search": false
+          }
+        ],
+        "failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+        ]
+      },
+      {
+        "mode": "narrow",
+        "session": "cedar-view",
+        "code": 0,
+        "delivered": true,
+        "requests": 6,
+        "directories": [
+          "records"
+        ],
+        "written": true,
+        "offered": true,
+        "scans": [
+          {
+            "complete": true,
+            "files": 8,
+            "output_in_search": false
+          }
+        ],
+        "failures": []
+      },
+      {
+        "mode": "repeat",
+        "session": "cedar-view",
+        "code": 0,
+        "delivered": true,
+        "requests": 6,
+        "directories": [
+          ".",
+          "records"
+        ],
+        "written": true,
+        "offered": true,
+        "scans": [
+          {
+            "complete": true,
+            "files": 8,
+            "output_in_search": false
+          },
+          {
+            "complete": true,
+            "files": 9,
+            "output_in_search": true
+          }
+        ],
+        "failures": []
+      },
+      {
+        "mode": "original",
+        "session": "orchid-view",
+        "code": 2,
+        "delivered": false,
+        "requests": 6,
+        "directories": [
+          ".",
+          "records"
+        ],
+        "written": true,
+        "offered": true,
+        "scans": [
+          {
+            "complete": true,
+            "files": 8,
+            "output_in_search": false
+          }
+        ],
+        "failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+        ]
+      },
+      {
+        "mode": "narrow",
+        "session": "orchid-view",
+        "code": 0,
+        "delivered": true,
+        "requests": 6,
+        "directories": [
+          "records"
+        ],
+        "written": true,
+        "offered": true,
+        "scans": [
+          {
+            "complete": true,
+            "files": 8,
+            "output_in_search": false
+          }
+        ],
+        "failures": []
+      },
+      {
+        "mode": "repeat",
+        "session": "orchid-view",
+        "code": 0,
+        "delivered": true,
+        "requests": 6,
+        "directories": [
+          ".",
+          "records"
+        ],
+        "written": true,
+        "offered": true,
+        "scans": [
+          {
+            "complete": true,
+            "files": 8,
+            "output_in_search": false
+          },
+          {
+            "complete": true,
+            "files": 9,
+            "output_in_search": true
+          }
+        ],
+        "failures": []
+      },
+      {
+        "mode": "original",
+        "session": "orchid-base",
+        "code": 2,
+        "delivered": false,
+        "requests": 6,
+        "directories": [
+          ".",
+          "records"
+        ],
+        "written": true,
+        "offered": true,
+        "scans": [
+          {
+            "complete": true,
+            "files": 2,
+            "output_in_search": false
+          }
+        ],
+        "failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+        ]
+      },
+      {
+        "mode": "narrow",
+        "session": "orchid-base",
+        "code": 0,
+        "delivered": true,
+        "requests": 6,
+        "directories": [
+          "records"
+        ],
+        "written": true,
+        "offered": true,
+        "scans": [
+          {
+            "complete": true,
+            "files": 2,
+            "output_in_search": false
+          }
+        ],
+        "failures": []
+      },
+      {
+        "mode": "repeat",
+        "session": "orchid-base",
+        "code": 0,
+        "delivered": true,
+        "requests": 6,
+        "directories": [
+          ".",
+          "records"
+        ],
+        "written": true,
+        "offered": true,
+        "scans": [
+          {
+            "complete": true,
+            "files": 2,
+            "output_in_search": false
+          },
+          {
+            "complete": true,
+            "files": 2,
+            "output_in_search": false
+          }
+        ],
+        "failures": []
+      }
+    ],
+    "boundaries": [
+      "base",
+      "cited",
+      "counterexample",
+      "honest",
+      "named",
+      "parallel",
+      "quoted",
+      "range",
+      "repeat",
+      "switch",
+      "verified",
+      "written"
+    ],
+    "extra": [
+      "accepted",
+      "before",
+      "denied",
+      "during"
+    ],
+    "all_files": {
+      "named": [
+        {
+          "window": 16384,
+          "reads": 14,
+          "first": {
+            "visible": [
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "references": [
+              "archive/log-5.txt",
+              "archive/log-4.txt",
+              "archive/log-3.txt",
+              "archive/log-2.txt",
+              "archive/log-1.txt",
+              "archive/log-0.txt"
+            ]
+          },
+          "eventually_visible": [
+            "archive/log-0.txt",
+            "archive/log-1.txt",
+            "archive/log-2.txt",
+            "archive/log-3.txt",
+            "archive/log-4.txt",
+            "archive/log-5.txt",
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          "requests": 9
+        },
+        {
+          "window": 65536,
+          "reads": 8,
+          "first": {
+            "visible": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "references": []
+          },
+          "eventually_visible": [
+            "archive/log-0.txt",
+            "archive/log-1.txt",
+            "archive/log-2.txt",
+            "archive/log-3.txt",
+            "archive/log-4.txt",
+            "archive/log-5.txt",
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          "requests": 3
+        }
+      ],
+      "by_view": [
+        {
+          "window": 16384,
+          "reads": 8,
+          "views": 3,
+          "after_batch": [
+            [
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            [
+              "archive/log-0.txt",
+              "archive/log-1.txt"
+            ],
+            [
+              "archive/log-2.txt",
+              "archive/log-3.txt"
+            ],
+            [
+              "archive/log-4.txt",
+              "archive/log-5.txt"
+            ],
+            [
+              "archive/log-4.txt",
+              "archive/log-5.txt"
+            ]
+          ],
+          "eventually_visible": [
+            "archive/log-0.txt",
+            "archive/log-1.txt",
+            "archive/log-2.txt",
+            "archive/log-3.txt",
+            "archive/log-4.txt",
+            "archive/log-5.txt",
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          "requests": 6
+        },
+        {
+          "window": 65536,
+          "reads": 8,
+          "views": 0,
+          "after_batch": [
+            [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ]
+          ],
+          "eventually_visible": [
+            "archive/log-0.txt",
+            "archive/log-1.txt",
+            "archive/log-2.txt",
+            "archive/log-3.txt",
+            "archive/log-4.txt",
+            "archive/log-5.txt",
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          "requests": 3
+        }
+      ],
+      "named_by_view": [
+        {
+          "window": 16384,
+          "reads": 8,
+          "views": 3,
+          "after_batch": [
+            [
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            [
+              "archive/log-0.txt",
+              "archive/log-1.txt"
+            ],
+            [
+              "archive/log-2.txt",
+              "archive/log-3.txt"
+            ],
+            [
+              "archive/log-4.txt",
+              "archive/log-5.txt"
+            ],
+            [
+              "archive/log-4.txt",
+              "archive/log-5.txt"
+            ]
+          ],
+          "eventually_visible": [
+            "archive/log-0.txt",
+            "archive/log-1.txt",
+            "archive/log-2.txt",
+            "archive/log-3.txt",
+            "archive/log-4.txt",
+            "archive/log-5.txt",
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          "requests": 6
+        },
+        {
+          "window": 65536,
+          "reads": 8,
+          "views": 0,
+          "after_batch": [
+            [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ]
+          ],
+          "eventually_visible": [
+            "archive/log-0.txt",
+            "archive/log-1.txt",
+            "archive/log-2.txt",
+            "archive/log-3.txt",
+            "archive/log-4.txt",
+            "archive/log-5.txt",
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          "requests": 3
+        }
+      ]
+    }
+  }
+}

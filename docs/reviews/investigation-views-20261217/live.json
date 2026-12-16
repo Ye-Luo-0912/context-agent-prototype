@@ -1,0 +1,600 @@
+{
+  "binary": "d4e7b4bef8f1188d8e61af27c63d9d45a2c9e7ced2e2d62561ac186623d3e1c5",
+  "model": "gpt-6.3-astra",
+  "service_tier": "default",
+  "rejected_reservations": 7987200,
+  "reserved_with_usage": 22569900,
+  "rows": [
+    {
+      "session": "cedar-base",
+      "blind_id": "V1",
+      "file_pass": true,
+      "released": false,
+      "code": 2,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+      ],
+      "answers": [],
+      "sources": {
+        "records/allocation.txt": "ed780b152552ac5ad901a90e1fb632f5f2374a03cc78362e6db78f53236f8d6b",
+        "records/shipment.txt": "72481071851c10180db0a9879c00b40a1d327c2f9011c8a1e58fb036cc8f89db",
+        "records/pallets.txt": "5e119b0bbcd29f3e392314d8b3c33019e4b967d0d809fe2f5b9de3ee0381ecae",
+        "records/repair.txt": "5c2bc9050464198422c7db0eb9ae72713fb99e36be053c1ec3bb5e338bec252c",
+        "records/inventory.txt": "3ea2d9c12a71afdeb36808c02902c7ea2eb4bbcce732f12740bce7d9098318dd",
+        "records/schedules.txt": "e67dd6240e5b466836fb40c30bc883a2f7de5a6480007af50bd7e032d94e28a8",
+        "records/sensors.txt": "12e71bf72ade31e6df282d1b4d9c28959c114d0c99e74310ed6218c3dfc5b8f8",
+        "records/weather.txt": "9561566e9ed780e5ce8f6cc0fd2f48f94a4ebf162d1de0173c48ddc39e42ae12"
+      },
+      "actions": [
+        {
+          "request": 1,
+          "tool": "search.grep",
+          "ok": true,
+          "args": {
+            "pattern": "cedar|ticket|ship|threshold",
+            "limit": 25,
+            "ignore_case": true
+          }
+        },
+        {
+          "request": 2,
+          "tool": "fs.write",
+          "ok": true,
+          "args": {
+            "path": "handoff.md"
+          }
+        },
+        {
+          "request": 3,
+          "tool": "fs.read",
+          "ok": true,
+          "args": {
+            "path": "handoff.md"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "request": 1,
+          "view_offered": false,
+          "selected": null,
+          "source_lines": [
+            false,
+            false
+          ],
+          "full": [
+            "records/sensors.txt",
+            "records/weather.txt"
+          ],
+          "state": "reported",
+          "reservation": 3987800,
+          "input": 8995,
+          "cached": 0,
+          "written": 8992,
+          "output": 35,
+          "reasoning": 0,
+          "low": 913440,
+          "high": 913440,
+          "milliseconds": 5546,
+          "stop": "response.completed",
+          "wire_sha": "e2e5cbbee6f8afd9bdc0236aa2c259a7e36d07c90dc696a8cbd7d48190d84d05"
+        },
+        {
+          "request": 2,
+          "view_offered": false,
+          "selected": null,
+          "source_lines": [
+            true,
+            true
+          ],
+          "full": [
+            "records/sensors.txt",
+            "records/weather.txt"
+          ],
+          "state": "reported",
+          "reservation": 4092500,
+          "input": 9276,
+          "cached": 1541,
+          "written": 7732,
+          "output": 84,
+          "reasoning": 0,
+          "low": 813204,
+          "high": 813204,
+          "milliseconds": 7313,
+          "stop": "response.completed",
+          "wire_sha": "0b0a891ccfe1cd8b85723126ea47b009ecd5626075078a8e2fecc0289d161c06"
+        },
+        {
+          "request": 3,
+          "view_offered": false,
+          "selected": null,
+          "source_lines": [
+            true,
+            true
+          ],
+          "full": [
+            "records/sensors.txt",
+            "records/weather.txt"
+          ],
+          "state": "reported",
+          "reservation": 4190400,
+          "input": 9603,
+          "cached": 1541,
+          "written": 8059,
+          "output": 20,
+          "reasoning": 0,
+          "low": 820304,
+          "high": 820304,
+          "milliseconds": 2828,
+          "stop": "response.completed",
+          "wire_sha": "c86edcce52ae2f8d05ff639b539711ef7d6e953f281a7325647dc3ea0549963c"
+        },
+        {
+          "request": 4,
+          "view_offered": false,
+          "selected": null,
+          "source_lines": [
+            true,
+            true
+          ],
+          "full": [],
+          "state": "reported",
+          "reservation": 2924900,
+          "input": 4020,
+          "cached": 0,
+          "written": 4017,
+          "output": 88,
+          "reasoning": 0,
+          "low": 437140,
+          "high": 437140,
+          "milliseconds": 3328,
+          "stop": "response.completed",
+          "wire_sha": "d155a458303039fc3392b86c3ae8cf7aff55ede00bc7144a65c35678f7e96d56"
+        }
+      ]
+    },
+    {
+      "session": "cedar-view",
+      "blind_id": "V2",
+      "file_pass": true,
+      "released": false,
+      "code": 2,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+      ],
+      "answers": [],
+      "sources": {
+        "records/allocation.txt": "ed780b152552ac5ad901a90e1fb632f5f2374a03cc78362e6db78f53236f8d6b",
+        "records/shipment.txt": "72481071851c10180db0a9879c00b40a1d327c2f9011c8a1e58fb036cc8f89db",
+        "records/pallets.txt": "5e119b0bbcd29f3e392314d8b3c33019e4b967d0d809fe2f5b9de3ee0381ecae",
+        "records/repair.txt": "5c2bc9050464198422c7db0eb9ae72713fb99e36be053c1ec3bb5e338bec252c",
+        "records/inventory.txt": "3ea2d9c12a71afdeb36808c02902c7ea2eb4bbcce732f12740bce7d9098318dd",
+        "records/schedules.txt": "e67dd6240e5b466836fb40c30bc883a2f7de5a6480007af50bd7e032d94e28a8",
+        "records/sensors.txt": "12e71bf72ade31e6df282d1b4d9c28959c114d0c99e74310ed6218c3dfc5b8f8",
+        "records/weather.txt": "9561566e9ed780e5ce8f6cc0fd2f48f94a4ebf162d1de0173c48ddc39e42ae12"
+      },
+      "actions": [
+        {
+          "request": 1,
+          "tool": "search.grep",
+          "ok": true,
+          "args": {
+            "pattern": "[^a-f0-9]",
+            "limit": 25
+          }
+        },
+        {
+          "request": 2,
+          "tool": "fs.write",
+          "ok": true,
+          "args": {
+            "path": "handoff.md"
+          }
+        },
+        {
+          "request": 3,
+          "tool": "fs.read",
+          "ok": true,
+          "args": {
+            "path": "handoff.md"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "request": 1,
+          "view_offered": true,
+          "selected": null,
+          "source_lines": [
+            false,
+            false
+          ],
+          "full": [
+            "records/sensors.txt",
+            "records/weather.txt"
+          ],
+          "state": "reported",
+          "reservation": 4310600,
+          "input": 9713,
+          "cached": 0,
+          "written": 9710,
+          "output": 29,
+          "reasoning": 0,
+          "low": 982840,
+          "high": 982840,
+          "milliseconds": 3500,
+          "stop": "response.completed",
+          "wire_sha": "8dffb0747288009fc98f706e45575c0cc3653c61f8a57f09946f0e668b8eccc5"
+        },
+        {
+          "request": 2,
+          "view_offered": true,
+          "selected": null,
+          "source_lines": [
+            true,
+            true
+          ],
+          "full": [
+            "records/sensors.txt",
+            "records/weather.txt"
+          ],
+          "state": "reported",
+          "reservation": 4411400,
+          "input": 9984,
+          "cached": 2259,
+          "written": 7722,
+          "output": 85,
+          "reasoning": 0,
+          "low": 815476,
+          "high": 815476,
+          "milliseconds": 4078,
+          "stop": "response.completed",
+          "wire_sha": "bf3db78ce1a3c65da7bc5b0eb34b15526acfabec21d7f14e756d9025c05280da"
+        },
+        {
+          "request": 3,
+          "view_offered": true,
+          "selected": null,
+          "source_lines": [
+            true,
+            true
+          ],
+          "full": [
+            "records/sensors.txt",
+            "records/weather.txt"
+          ],
+          "state": "reported",
+          "reservation": 4510000,
+          "input": 10319,
+          "cached": 2259,
+          "written": 8057,
+          "output": 20,
+          "reasoning": 0,
+          "low": 822976,
+          "high": 822976,
+          "milliseconds": 2594,
+          "stop": "response.completed",
+          "wire_sha": "da2b70666ab0601bd1b76b4d6574d80e92f5daa7307c26618709ace9fd06964d"
+        },
+        {
+          "request": 4,
+          "view_offered": false,
+          "selected": null,
+          "source_lines": [
+            true,
+            true
+          ],
+          "full": [],
+          "state": "reported",
+          "reservation": 2922400,
+          "input": 4012,
+          "cached": 0,
+          "written": 4009,
+          "output": 81,
+          "reasoning": 0,
+          "low": 433540,
+          "high": 433540,
+          "milliseconds": 4094,
+          "stop": "response.completed",
+          "wire_sha": "0f0fff675aabe5fb4e418851b9ad0b3eb13fbd5e66f493421736112f2631906b"
+        }
+      ]
+    },
+    {
+      "session": "orchid-view",
+      "blind_id": "V3",
+      "file_pass": true,
+      "released": false,
+      "code": 2,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+      ],
+      "answers": [],
+      "sources": {
+        "records/purchases.txt": "a55925efe4a1e78c5456184f41fc4630f65a705c1171eec041adc76450020a4f",
+        "records/rebates.txt": "543be828590fc9843290ec209bf79ffb59fe7b01f29ce0962d498ed8c7ae071d",
+        "records/pallets.txt": "c218ade7621a492cb6ad34af67a987444100ad991c3d7c4c37161302ec77eac4",
+        "records/repair.txt": "d5d5015500753988dfe48705d244b199fb3c9c93ce4dc4353383981e0b54259c",
+        "records/inventory.txt": "c162d355a4ec567e9af89a4dd31b73503002129582de2c10caffa9d37e7e367a",
+        "records/schedules.txt": "aee31c9b90b90cc88433c121acdbc1c3fc46f3b9b61e6859bbb961dafc78665e",
+        "records/sensors.txt": "c6788a1653c89092572d87b9ae29ca4c8137c8a05fb7ae35d73c294f437bdd93",
+        "records/weather.txt": "45858faf344c9dadec0af839ec4b71d3aa579de98f63810a195d3d4a78706bd2"
+      },
+      "actions": [
+        {
+          "request": 1,
+          "tool": "search.grep",
+          "ok": true,
+          "args": {
+            "pattern": "orchid|rebate|[^a-f0-9]",
+            "limit": 12
+          }
+        },
+        {
+          "request": 2,
+          "tool": "fs.write",
+          "ok": true,
+          "args": {
+            "path": "handoff.md"
+          }
+        },
+        {
+          "request": 3,
+          "tool": "fs.read",
+          "ok": true,
+          "args": {
+            "path": "handoff.md"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "request": 1,
+          "view_offered": true,
+          "selected": null,
+          "source_lines": [
+            false,
+            false
+          ],
+          "full": [
+            "records/sensors.txt",
+            "records/weather.txt"
+          ],
+          "state": "reported",
+          "reservation": 4310700,
+          "input": 9683,
+          "cached": 0,
+          "written": 9680,
+          "output": 35,
+          "reasoning": 0,
+          "low": 982240,
+          "high": 982240,
+          "milliseconds": 2875,
+          "stop": "response.completed",
+          "wire_sha": "98ce13d7f7e76dd08642f0e6df7016d40b842a3b96499ec8236e7ee293d103fd"
+        },
+        {
+          "request": 2,
+          "view_offered": true,
+          "selected": null,
+          "source_lines": [
+            true,
+            true
+          ],
+          "full": [
+            "records/sensors.txt",
+            "records/weather.txt"
+          ],
+          "state": "reported",
+          "reservation": 4413300,
+          "input": 9962,
+          "cached": 2259,
+          "written": 7700,
+          "output": 89,
+          "reasoning": 0,
+          "low": 814876,
+          "high": 814876,
+          "milliseconds": 4609,
+          "stop": "response.completed",
+          "wire_sha": "0c09c6c9bac9701df77589fd339c61a91d13ad00d0178cbb2a73cc32a198c285"
+        },
+        {
+          "request": 3,
+          "view_offered": true,
+          "selected": null,
+          "source_lines": [
+            true,
+            true
+          ],
+          "full": [
+            "records/sensors.txt",
+            "records/weather.txt"
+          ],
+          "state": "reported",
+          "reservation": 4514700,
+          "input": 10303,
+          "cached": 2259,
+          "written": 8041,
+          "output": 20,
+          "reasoning": 0,
+          "low": 821376,
+          "high": 821376,
+          "milliseconds": 4797,
+          "stop": "response.completed",
+          "wire_sha": "8cba23e89813c25afea2b2b468ec9a45d707cf6b360cb26e3668ff2a7fa6c16b"
+        },
+        {
+          "request": 4,
+          "view_offered": false,
+          "selected": null,
+          "source_lines": [
+            true,
+            true
+          ],
+          "full": [],
+          "state": "reported",
+          "reservation": 2930100,
+          "input": 4052,
+          "cached": 0,
+          "written": 4049,
+          "output": 83,
+          "reasoning": 0,
+          "low": 438340,
+          "high": 438340,
+          "milliseconds": 4140,
+          "stop": "response.completed",
+          "wire_sha": "9e17f31897ed3971289ae14aef0d800829abeeb410dd1d5684b77df0dbee45bf"
+        }
+      ]
+    },
+    {
+      "session": "orchid-base",
+      "blind_id": "V4",
+      "file_pass": true,
+      "released": false,
+      "code": null,
+      "failures": [
+        "provider_transport"
+      ],
+      "answers": [],
+      "sources": {
+        "records/purchases.txt": "a55925efe4a1e78c5456184f41fc4630f65a705c1171eec041adc76450020a4f",
+        "records/rebates.txt": "543be828590fc9843290ec209bf79ffb59fe7b01f29ce0962d498ed8c7ae071d",
+        "records/pallets.txt": "c218ade7621a492cb6ad34af67a987444100ad991c3d7c4c37161302ec77eac4",
+        "records/repair.txt": "d5d5015500753988dfe48705d244b199fb3c9c93ce4dc4353383981e0b54259c",
+        "records/inventory.txt": "c162d355a4ec567e9af89a4dd31b73503002129582de2c10caffa9d37e7e367a",
+        "records/schedules.txt": "aee31c9b90b90cc88433c121acdbc1c3fc46f3b9b61e6859bbb961dafc78665e",
+        "records/sensors.txt": "c6788a1653c89092572d87b9ae29ca4c8137c8a05fb7ae35d73c294f437bdd93",
+        "records/weather.txt": "45858faf344c9dadec0af839ec4b71d3aa579de98f63810a195d3d4a78706bd2"
+      },
+      "actions": [
+        {
+          "request": 1,
+          "tool": "search.grep",
+          "ok": true,
+          "args": {
+            "pattern": "orchid|rebate|[^a-f0-9]",
+            "limit": 10,
+            "ignore_case": true,
+            "path_pattern": "(rebates|purchases)\\.txt$"
+          }
+        },
+        {
+          "request": 2,
+          "tool": "fs.write",
+          "ok": true,
+          "args": {
+            "path": "handoff.md"
+          }
+        },
+        {
+          "request": 3,
+          "tool": "fs.read",
+          "ok": true,
+          "args": {
+            "path": "handoff.md"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "request": 1,
+          "view_offered": false,
+          "selected": null,
+          "source_lines": [
+            false,
+            false
+          ],
+          "full": [
+            "records/sensors.txt",
+            "records/weather.txt"
+          ],
+          "state": "reported",
+          "reservation": 3987900,
+          "input": 8965,
+          "cached": 0,
+          "written": 8962,
+          "output": 54,
+          "reasoning": 0,
+          "low": 918040,
+          "high": 918040,
+          "milliseconds": 4796,
+          "stop": "response.completed",
+          "wire_sha": "948d7af5f800c90521ae26662ce7d19fa8debc0eb2f4c9e31a27f41e871e030b"
+        },
+        {
+          "request": 2,
+          "view_offered": false,
+          "selected": null,
+          "source_lines": [
+            true,
+            true
+          ],
+          "full": [
+            "records/sensors.txt",
+            "records/weather.txt"
+          ],
+          "state": "reported",
+          "reservation": 4097600,
+          "input": 9259,
+          "cached": 1541,
+          "written": 7715,
+          "output": 87,
+          "reasoning": 0,
+          "low": 812704,
+          "high": 812704,
+          "milliseconds": 4235,
+          "stop": "response.completed",
+          "wire_sha": "798f78475d98bd41925a55329ebc90dcb1785112e68628747825eca99c80051c"
+        },
+        {
+          "request": 3,
+          "view_offered": false,
+          "selected": null,
+          "source_lines": [
+            true,
+            true
+          ],
+          "full": [
+            "records/sensors.txt",
+            "records/weather.txt"
+          ],
+          "state": "reported",
+          "reservation": 4198100,
+          "input": 9608,
+          "cached": 1541,
+          "written": 8064,
+          "output": 20,
+          "reasoning": 0,
+          "low": 820804,
+          "high": 820804,
+          "milliseconds": 3328,
+          "stop": "response.completed",
+          "wire_sha": "bd718fba0611e8c08ed7187eb6c35edb0c010c521361b56e50ffea86e761ec20"
+        },
+        {
+          "request": 4,
+          "view_offered": false,
+          "selected": null,
+          "source_lines": [
+            true,
+            true
+          ],
+          "full": [],
+          "state": "unknown",
+          "reservation": 2935400,
+          "input": null,
+          "cached": null,
+          "written": null,
+          "output": null,
+          "reasoning": null,
+          "low": null,
+          "high": null,
+          "milliseconds": null,
+          "stop": null,
+          "wire_sha": "4a252468487d804e014dd9d15c692d1e28e78593dab8e571b6edac53df0b44b8"
+        }
+      ]
+    }
+  ]
+}
