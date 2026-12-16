@@ -34,7 +34,9 @@ pub(crate) fn density_reserve(messages: &[ModelMessage]) -> usize {
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Priority {
+    NamedFocus,
     Named,
+    SourceFocus,
     Source,
     Focus,
     Related,
@@ -422,12 +424,23 @@ pub(super) fn prioritize(
         .collect();
     for source in sources {
         let w = &source.needed;
+        // A view can break ties inside a protected group. It must neither
+        // promote an unrelated read over it nor lower a protected window.
+        let focused = view.focus.contains(w);
         if agent_contracts::path_exactly_in_directive(&full.user_message, &w.path) {
-            source.priority = Priority::Named;
+            source.priority = if focused {
+                Priority::NamedFocus
+            } else {
+                Priority::Named
+            };
         } else if observed.is_some_and(|o| o.dependency.files.iter().any(|r| r.path == w.path)) {
             // A newer read of a cited file may be the counterexample.
-            source.priority = Priority::Source;
-        } else if view.focus.contains(w) {
+            source.priority = if focused {
+                Priority::SourceFocus
+            } else {
+                Priority::Source
+            };
+        } else if focused {
             source.priority = Priority::Focus;
         } else if view.background.contains(w) {
             source.priority = Priority::Background;
@@ -500,7 +513,12 @@ pub(crate) fn protected_windows(
     );
     sources
         .into_iter()
-        .filter(|s| matches!(s.priority, Priority::Related | Priority::Focus))
+        .filter(|s| {
+            matches!(
+                s.priority,
+                Priority::Related | Priority::Focus | Priority::NamedFocus | Priority::SourceFocus
+            )
+        })
         .map(|s| s.needed)
         .collect()
 }
@@ -819,6 +837,16 @@ mod tests {
         );
         append(&mut frame, "bad", ReadView::default(), false);
         assert_eq!(ranks(&frame), [Priority::Focus, Priority::Normal]);
+        let mut named = frame.clone();
+        named.user_message = "Check source.txt and second.txt".into();
+        add_read(&mut named, "peer", "second.txt", "auto", 1);
+        assert_eq!(
+            ranks(&named),
+            [Priority::Named, Priority::NamedFocus, Priority::Named]
+        );
+        assert!(Priority::NamedFocus < Priority::Named);
+        assert!(Priority::Named < Priority::SourceFocus);
+        assert!(Priority::Source < Priority::Focus);
         let mut changed = original;
         changed.revision = Some(digest("changed"));
         append(
