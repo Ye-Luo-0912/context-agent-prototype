@@ -37,25 +37,8 @@ fn shared_observation(steps: &[TurnFrameStep], id: &str) -> Option<Value> {
                 return Some(json!({"lookup":hit}));
             }
         } else if note_id(call) == Some(id)
-            && let Some(rev) = out.metadata["note_revision"].as_u64()
-            && (call.arguments["expected_revision"] == rev
-                || (call.arguments["op"] == "revise"
-                    && out.metadata["replaces_revision"]
-                        .as_u64()
-                        .and_then(|r| r.checked_add(1))
-                        == Some(rev)))
-            && out.metadata["memory_id"]
-                .as_str()
-                .is_some_and(|x| !x.is_empty())
+            && let Some((action, rev)) = super::project_receipt(call, out)
         {
-            let action = match (
-                call.arguments["op"].as_str(),
-                out.metadata["state"].as_str(),
-            ) {
-                (Some("publish" | "revise"), Some("published")) => "published",
-                (Some("withdraw"), Some("withdrawn")) => "withdrawn",
-                _ => continue,
-            };
             return Some(json!({"receipt":action,"revision":rev}));
         }
     }

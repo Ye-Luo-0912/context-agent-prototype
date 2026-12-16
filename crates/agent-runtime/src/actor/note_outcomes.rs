@@ -20,6 +20,42 @@ fn put(call: &ToolCall) -> bool {
     call.name == "task.notes" && call.arguments["op"] == "put"
 }
 
+fn revise(call: &ToolCall) -> bool {
+    call.name == PROJECT_MEMORY_TOOL && call.arguments["op"] == "revise"
+}
+
+fn project_receipt(call: &ToolCall, out: &ToolOutput) -> Option<(&'static str, u64)> {
+    if call.name != PROJECT_MEMORY_TOOL
+        || !out.ok
+        || out.native_execution_facts().is_none()
+        || out.metadata["memory_id"].as_str()?.is_empty()
+    {
+        return None;
+    }
+    let rev = out.metadata["note_revision"].as_u64()?;
+    let expected = call.arguments.get("expected_revision");
+    let action = match (
+        call.arguments["op"].as_str()?,
+        out.metadata["state"].as_str()?,
+    ) {
+        ("publish", "published") if expected?.as_u64()? == rev => "published",
+        ("withdraw", "withdrawn") if expected?.as_u64()? == rev => "withdrawn",
+        ("revise", "published") => {
+            let base = out.metadata["replaces_revision"].as_u64()?;
+            if base == 0
+                || base.checked_add(1)? != rev
+                || expected.is_some_and(|n| n.as_u64() != Some(base))
+                || out.metadata["note_id"] != note_id(call)?
+            {
+                return None;
+            }
+            "published"
+        }
+        _ => return None,
+    };
+    Some((action, rev))
+}
+
 fn recent(frame: &TurnFrame) -> impl Iterator<Item = (&ToolCall, &ToolOutput)> {
     recent_steps(&frame.steps)
 }
@@ -149,7 +185,7 @@ impl NoteOutcome<'_> {
                 ) && n.directive_revision == turn.execution.directive_revision
             })
             && recent(&turn.turn_frame)
-                .filter(|(c, _)| put(c))
+                .filter(|(c, _)| put(c) || revise(c))
                 .all(|(c, _)| note_id(c) == Some(self.id))
     }
 
@@ -187,53 +223,41 @@ pub(super) fn outcome(turn: &ActiveTurn) -> Option<NoteOutcome<'_>> {
         project: "not_confirmed",
     };
     for (c, o) in recent(&turn.turn_frame).filter(|(c, _)| note_id(c) == Some(id)) {
-        if put(c) {
-            let stored = o.ok
-                && revision.is_some()
+        let shared = project_receipt(c, o).filter(|(_, rev)| Some(*rev) == revision);
+        if let Some((state, _)) = shared
+            && result.project == "not_confirmed"
+        {
+            result.project = state;
+        }
+        if !put(c) && !revise(c) {
+            continue;
+        }
+        let stored = if revise(c) {
+            shared.is_some()
+        } else {
+            o.ok && revision.is_some()
                 && o.metadata["storage_scope"] == "task_local"
                 && o.metadata["note_id"] == id
-                && o.metadata["revision"].as_u64() == revision;
-            if result.last_put == "not_observed" {
-                result.last_put = if stored {
-                    "task_local"
-                } else if !o.ok && o.metadata["executed"] == false {
-                    "not_executed"
-                } else {
-                    "unconfirmed"
-                };
-            }
-            if stored && result.persistence.is_none() {
-                result.persistence = o.metadata["persistence"]
+                && o.metadata["revision"].as_u64() == revision
+        };
+        // The current head may still be durable after a later edit failed.
+        // Its receipt must not make that later proposal look successful.
+        if result.last_put == "not_observed" {
+            result.last_put = if stored {
+                "task_local"
+            } else if !o.ok && o.metadata["executed"] == false {
+                "not_executed"
+            } else {
+                "unconfirmed"
+            };
+        }
+        if stored && result.persistence.is_none() {
+            result.persistence = if revise(c) {
+                Some("project_catalog")
+            } else {
+                o.metadata["persistence"]
                     .as_str()
-                    .filter(|p| matches!(*p, "checkpoint" | "memory_only"));
-            }
-        } else if c.name == PROJECT_MEMORY_TOOL
-            && result.project == "not_confirmed"
-            && revision.is_some()
-            && (c.arguments["expected_revision"].as_u64() == revision
-                || (c.arguments["op"] == "revise"
-                    && o.metadata["replaces_revision"]
-                        .as_u64()
-                        .and_then(|n| n.checked_add(1))
-                        == revision))
-            && o.ok
-            && o.native_execution_facts().is_some()
-            && o.metadata["note_revision"].as_u64() == revision
-            && o.metadata["memory_id"]
-                .as_str()
-                .is_some_and(|s| !s.is_empty())
-        {
-            result.project = match (c.arguments["op"].as_str(), o.metadata["state"].as_str()) {
-                (Some("revise"), Some("published")) => {
-                    if result.last_put == "not_observed" {
-                        result.last_put = "task_local";
-                        result.persistence = Some("project_catalog");
-                    }
-                    "published"
-                }
-                (Some("publish"), Some("published")) => "published",
-                (Some("withdraw"), Some("withdrawn")) => "withdrawn",
-                _ => continue,
+                    .filter(|p| matches!(*p, "checkpoint" | "memory_only"))
             };
         }
     }
