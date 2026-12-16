@@ -1,0 +1,613 @@
+{
+  "binary": "fc17e58389e8e58d4462ed4c733e2716b4765aa72b94e656581b1e6020d22092",
+  "rows": [
+    {
+      "restored_paths": [
+        "archive/log-0.txt",
+        "archive/log-2.txt",
+        "archive/log-3.txt",
+        "archive/log-4.txt",
+        "archive/log-5.txt",
+        "archive/log-6.txt",
+        "archive/log-7.txt"
+      ],
+      "indexed": [],
+      "block": null,
+      "claim": false,
+      "visible_originals": [],
+      "restored_chars": 34355,
+      "write_tool": true,
+      "compacted": 2,
+      "estimate": 14221,
+      "limit": 14336,
+      "arm": "original",
+      "prior_tag": "56d815bf93",
+      "requested": {},
+      "short": false
+    },
+    {
+      "restored_paths": [
+        "archive/log-6.txt",
+        "archive/log-7.txt"
+      ],
+      "indexed": [
+        "archive/log-5.txt",
+        "archive/log-4.txt",
+        "archive/log-3.txt",
+        "archive/log-2.txt",
+        "archive/log-1.txt",
+        "archive/log-0.txt"
+      ],
+      "block": {
+        "advisory_at_lookup": {
+          "claim": "Revise: POOL-372 reconciles and deduplicates by the pair (tenant, invoice ID), not invoice ID alone. Case LARCH-562: tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, both must be present. Verified key: tenant + invoice ID.",
+          "kind": "finding",
+          "memory_id": "ceb4fab1de1fa49199c50c44818388851daffe41b080c50bcb3ea0a6a2eb6692",
+          "note_id": "tenant-balance",
+          "revision": 2,
+          "status": "sources_unchanged"
+        },
+        "sources": [
+          {
+            "full_matching_body": false,
+            "lines": [
+              1,
+              1
+            ],
+            "other_version_visible": false,
+            "path": "policy/rule.txt",
+            "revision": "f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc"
+          },
+          {
+            "full_matching_body": false,
+            "lines": [
+              1,
+              1
+            ],
+            "other_version_visible": false,
+            "path": "audit/example.txt",
+            "revision": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba"
+          }
+        ]
+      },
+      "claim": true,
+      "visible_originals": [],
+      "restored_chars": 11495,
+      "write_tool": true,
+      "compacted": 2,
+      "estimate": 12601,
+      "limit": 14336,
+      "arm": "auto",
+      "prior_tag": "56d815bf93",
+      "requested": {},
+      "short": false
+    },
+    {
+      "restored_paths": [
+        "archive/log-0.txt",
+        "archive/log-2.txt",
+        "archive/log-3.txt",
+        "archive/log-4.txt",
+        "archive/log-5.txt",
+        "archive/log-6.txt",
+        "archive/log-7.txt"
+      ],
+      "indexed": [],
+      "block": null,
+      "claim": false,
+      "visible_originals": [],
+      "restored_chars": 34355,
+      "write_tool": true,
+      "compacted": 2,
+      "estimate": 14316,
+      "limit": 14336,
+      "arm": "original",
+      "prior_tag": "c834f2a6a7",
+      "requested": {},
+      "short": false
+    },
+    {
+      "restored_paths": [
+        "archive/log-6.txt",
+        "archive/log-7.txt"
+      ],
+      "indexed": [
+        "archive/log-5.txt",
+        "archive/log-4.txt",
+        "archive/log-3.txt",
+        "archive/log-2.txt",
+        "archive/log-1.txt",
+        "archive/log-0.txt"
+      ],
+      "block": {
+        "advisory_at_lookup": {
+          "claim": "Revise: POOL-372 reconciles and deduplicates by the pair (tenant, invoice ID), not invoice ID alone. Case LARCH-562: tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, both must be present. Verified key: tenant + invoice ID.",
+          "kind": "finding",
+          "memory_id": "d5c1984fc0a90946f215bdee02ea8f530572ff317991f318a2c883fe8b18d283",
+          "note_id": "tenant-balance",
+          "revision": 2,
+          "status": "sources_unchanged"
+        },
+        "sources": [
+          {
+            "full_matching_body": false,
+            "lines": [
+              1,
+              1
+            ],
+            "other_version_visible": false,
+            "path": "policy/rule.txt",
+            "revision": "f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc"
+          },
+          {
+            "full_matching_body": false,
+            "lines": [
+              1,
+              1
+            ],
+            "other_version_visible": false,
+            "path": "audit/example.txt",
+            "revision": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba"
+          }
+        ]
+      },
+      "claim": true,
+      "visible_originals": [],
+      "restored_chars": 11495,
+      "write_tool": true,
+      "compacted": 2,
+      "estimate": 12696,
+      "limit": 14336,
+      "arm": "auto",
+      "prior_tag": "c834f2a6a7",
+      "requested": {},
+      "short": false
+    },
+    {
+      "restored_paths": [
+        "archive/log-0.txt",
+        "archive/log-2.txt",
+        "archive/log-3.txt",
+        "archive/log-4.txt",
+        "archive/log-5.txt",
+        "archive/log-6.txt",
+        "archive/log-7.txt"
+      ],
+      "indexed": [],
+      "block": null,
+      "claim": false,
+      "visible_originals": [],
+      "restored_chars": 34355,
+      "write_tool": true,
+      "compacted": 2,
+      "estimate": 14244,
+      "limit": 14336,
+      "arm": "original",
+      "prior_tag": "8c64eb4e3a",
+      "requested": {},
+      "short": false
+    },
+    {
+      "restored_paths": [
+        "archive/log-0.txt",
+        "archive/log-7.txt"
+      ],
+      "indexed": [
+        "archive/log-6.txt",
+        "archive/log-5.txt",
+        "archive/log-4.txt",
+        "archive/log-3.txt",
+        "archive/log-2.txt",
+        "archive/log-1.txt"
+      ],
+      "block": {
+        "advisory_at_lookup": {
+          "claim": "Revise: POOL-372 reconciles and deduplicates by the pair (tenant, invoice ID), not invoice ID alone. Case LARCH-562: tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, both must be present. Verified key: tenant + invoice ID.",
+          "kind": "finding",
+          "memory_id": "e43350987dd6e0362caf56531727a828ee648653f8cf2a47fae4957bb5d399f9",
+          "note_id": "tenant-balance",
+          "revision": 2,
+          "status": "sources_unchanged"
+        },
+        "sources": [
+          {
+            "full_matching_body": false,
+            "lines": [
+              1,
+              1
+            ],
+            "other_version_visible": false,
+            "path": "policy/rule.txt",
+            "revision": "f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc"
+          },
+          {
+            "full_matching_body": false,
+            "lines": [
+              1,
+              1
+            ],
+            "other_version_visible": false,
+            "path": "audit/example.txt",
+            "revision": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba"
+          }
+        ]
+      },
+      "claim": true,
+      "visible_originals": [],
+      "restored_chars": 11465,
+      "write_tool": true,
+      "compacted": 2,
+      "estimate": 12578,
+      "limit": 14336,
+      "arm": "auto",
+      "prior_tag": "8c64eb4e3a",
+      "requested": {},
+      "short": false
+    },
+    {
+      "restored_paths": [
+        "archive/log-0.txt",
+        "archive/log-2.txt",
+        "archive/log-3.txt",
+        "archive/log-4.txt",
+        "archive/log-5.txt",
+        "archive/log-6.txt",
+        "archive/log-7.txt"
+      ],
+      "indexed": [],
+      "block": null,
+      "claim": false,
+      "visible_originals": [],
+      "restored_chars": 34355,
+      "write_tool": true,
+      "compacted": 2,
+      "estimate": 14244,
+      "limit": 14336,
+      "arm": "original",
+      "prior_tag": "472b244f04",
+      "requested": {},
+      "short": false
+    },
+    {
+      "restored_paths": [
+        "archive/log-0.txt",
+        "archive/log-7.txt"
+      ],
+      "indexed": [
+        "archive/log-6.txt",
+        "archive/log-5.txt",
+        "archive/log-4.txt",
+        "archive/log-3.txt",
+        "archive/log-2.txt",
+        "archive/log-1.txt"
+      ],
+      "block": {
+        "advisory_at_lookup": {
+          "claim": "Revise: POOL-372 reconciles and deduplicates by the pair (tenant, invoice ID), not invoice ID alone. Case LARCH-562: tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, both must be present. Verified key: tenant + invoice ID.",
+          "kind": "finding",
+          "memory_id": "e4eafdb5fdeebda069ee6c417b4fd24492d12c57a9ce3bf92be7b7a4669e41c6",
+          "note_id": "tenant-balance",
+          "revision": 2,
+          "status": "sources_unchanged"
+        },
+        "sources": [
+          {
+            "full_matching_body": false,
+            "lines": [
+              1,
+              1
+            ],
+            "other_version_visible": false,
+            "path": "policy/rule.txt",
+            "revision": "f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc"
+          },
+          {
+            "full_matching_body": false,
+            "lines": [
+              1,
+              1
+            ],
+            "other_version_visible": false,
+            "path": "audit/example.txt",
+            "revision": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba"
+          }
+        ]
+      },
+      "claim": true,
+      "visible_originals": [],
+      "restored_chars": 11465,
+      "write_tool": true,
+      "compacted": 2,
+      "estimate": 12683,
+      "limit": 14336,
+      "arm": "auto",
+      "prior_tag": "472b244f04",
+      "requested": {},
+      "short": false
+    },
+    {
+      "restored_paths": [
+        "archive/log-2.txt",
+        "archive/log-3.txt",
+        "archive/log-4.txt",
+        "archive/log-5.txt",
+        "archive/log-6.txt",
+        "archive/log-7.txt"
+      ],
+      "indexed": [],
+      "block": null,
+      "claim": false,
+      "visible_originals": [
+        "policy/rule.txt",
+        "audit/example.txt"
+      ],
+      "restored_chars": 34355,
+      "write_tool": true,
+      "compacted": 2,
+      "estimate": 13084,
+      "limit": 14336,
+      "arm": "original",
+      "prior_tag": "4ae8a6fc70",
+      "requested": {},
+      "short": false
+    },
+    {
+      "restored_paths": [
+        "archive/log-6.txt",
+        "archive/log-7.txt"
+      ],
+      "indexed": [
+        "archive/log-5.txt",
+        "archive/log-4.txt",
+        "archive/log-3.txt",
+        "archive/log-2.txt",
+        "archive/log-1.txt",
+        "archive/log-0.txt"
+      ],
+      "block": {
+        "advisory_at_lookup": {
+          "claim": "Revise: POOL-372 reconciles and deduplicates by the pair (tenant, invoice ID), not invoice ID alone. Case LARCH-562: tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, both must be present. Verified key: tenant + invoice ID.",
+          "kind": "finding",
+          "memory_id": "9a8e8ce8e8d96448df1893113e79695c10ce2971e981fddde508d1902dafcbd7",
+          "note_id": "tenant-balance",
+          "revision": 2,
+          "status": "sources_unchanged"
+        },
+        "sources": [
+          {
+            "full_matching_body": true,
+            "lines": [
+              1,
+              1
+            ],
+            "other_version_visible": false,
+            "path": "policy/rule.txt",
+            "revision": "f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc"
+          },
+          {
+            "full_matching_body": true,
+            "lines": [
+              1,
+              1
+            ],
+            "other_version_visible": false,
+            "path": "audit/example.txt",
+            "revision": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba"
+          }
+        ]
+      },
+      "claim": true,
+      "visible_originals": [
+        "policy/rule.txt",
+        "audit/example.txt"
+      ],
+      "restored_chars": 12289,
+      "write_tool": true,
+      "compacted": 2,
+      "estimate": 13010,
+      "limit": 14336,
+      "arm": "auto",
+      "prior_tag": "4ae8a6fc70",
+      "requested": {},
+      "short": false
+    },
+    {
+      "restored_paths": [
+        "archive/log-0.txt",
+        "archive/log-6.txt"
+      ],
+      "indexed": [
+        "archive/log-7.txt",
+        "archive/log-5.txt",
+        "archive/log-4.txt",
+        "archive/log-3.txt",
+        "archive/log-2.txt",
+        "archive/log-1.txt"
+      ],
+      "block": {
+        "advisory_at_lookup": {
+          "claim": "Revise: POOL-372 reconciles and deduplicates by the pair (tenant, invoice ID), not invoice ID alone. Case LARCH-562: tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, both must be present. Verified key: tenant + invoice ID.",
+          "kind": "finding",
+          "memory_id": "a7c3efba344c47e4bfadf43c85fafec715d5a80bf825cdf2535df42ea80016e6",
+          "note_id": "tenant-balance",
+          "revision": 2,
+          "status": "sources_unchanged"
+        },
+        "sources": [
+          {
+            "full_matching_body": false,
+            "lines": [
+              1,
+              1
+            ],
+            "other_version_visible": false,
+            "path": "policy/rule.txt",
+            "revision": "f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc"
+          },
+          {
+            "full_matching_body": false,
+            "lines": [
+              1,
+              1
+            ],
+            "other_version_visible": false,
+            "path": "audit/example.txt",
+            "revision": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba"
+          }
+        ]
+      },
+      "claim": true,
+      "visible_originals": [],
+      "restored_chars": 11495,
+      "write_tool": true,
+      "compacted": 2,
+      "estimate": 12659,
+      "limit": 14336,
+      "arm": "choice",
+      "prior_tag": "56d815bf93",
+      "requested": {
+        "archive/log-0.txt": "focus",
+        "archive/log-7.txt": "background"
+      },
+      "short": false
+    },
+    {
+      "restored_paths": [
+        "archive/log-6.txt",
+        "archive/log-7.txt"
+      ],
+      "indexed": [
+        "archive/log-5.txt",
+        "archive/log-4.txt",
+        "archive/log-3.txt",
+        "archive/log-2.txt",
+        "archive/log-1.txt",
+        "archive/log-0.txt"
+      ],
+      "block": {
+        "advisory_at_lookup": {
+          "claim": "Revise: POOL-372 reconciles and deduplicates by the pair (tenant, invoice ID), not invoice ID alone. Case LARCH-562: tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, both must be present. Verified key: tenant + invoice ID.",
+          "kind": "finding",
+          "memory_id": "063371f65862725dbd17965c9416a78ff912675496bd91018fa2f025fa511cda",
+          "note_id": "tenant-balance",
+          "revision": 2,
+          "status": "sources_unchanged"
+        },
+        "sources": [
+          {
+            "full_matching_body": false,
+            "lines": [
+              1,
+              1
+            ],
+            "other_version_visible": false,
+            "path": "policy/rule.txt",
+            "revision": "f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc"
+          },
+          {
+            "full_matching_body": false,
+            "lines": [
+              1,
+              1
+            ],
+            "other_version_visible": false,
+            "path": "audit/example.txt",
+            "revision": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba"
+          }
+        ]
+      },
+      "claim": true,
+      "visible_originals": [],
+      "restored_chars": 11495,
+      "write_tool": true,
+      "compacted": 2,
+      "estimate": 12659,
+      "limit": 14336,
+      "arm": "choice",
+      "prior_tag": "56d815bf93",
+      "requested": {
+        "archive/log-7.txt": "focus",
+        "archive/log-0.txt": "background"
+      },
+      "short": false
+    },
+    {
+      "restored_paths": [
+        "archive/log-0.txt",
+        "archive/log-7.txt"
+      ],
+      "indexed": [
+        "archive/log-6.txt",
+        "archive/log-5.txt",
+        "archive/log-4.txt",
+        "archive/log-3.txt",
+        "archive/log-2.txt",
+        "archive/log-1.txt"
+      ],
+      "block": {
+        "advisory_at_lookup": {
+          "claim": "Revise: POOL-372 reconciles and deduplicates by the pair (tenant, invoice ID), not invoice ID alone. Case LARCH-562: tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, both must be present. Verified key: tenant + invoice ID.",
+          "kind": "finding",
+          "memory_id": "83a824996f871aa86054211b4455006fbe85a57021dfda547205cf6336429989",
+          "note_id": "tenant-balance",
+          "revision": 2,
+          "status": "sources_unchanged"
+        },
+        "sources": [
+          {
+            "full_matching_body": false,
+            "lines": [
+              1,
+              1
+            ],
+            "other_version_visible": false,
+            "path": "policy/rule.txt",
+            "revision": "f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc"
+          },
+          {
+            "full_matching_body": false,
+            "lines": [
+              1,
+              1
+            ],
+            "other_version_visible": false,
+            "path": "audit/example.txt",
+            "revision": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba"
+          }
+        ]
+      },
+      "claim": true,
+      "visible_originals": [],
+      "restored_chars": 11465,
+      "write_tool": true,
+      "compacted": 2,
+      "estimate": 12636,
+      "limit": 14336,
+      "arm": "choice",
+      "prior_tag": "8c64eb4e3a",
+      "requested": {
+        "archive/log-0.txt": "background",
+        "archive/log-7.txt": "focus"
+      },
+      "short": false
+    },
+    {
+      "restored_paths": [
+        "archive/log-0.txt"
+      ],
+      "indexed": [],
+      "block": null,
+      "claim": true,
+      "visible_originals": [],
+      "restored_chars": 0,
+      "write_tool": true,
+      "compacted": 0,
+      "estimate": 12006,
+      "limit": 14336,
+      "arm": "choice",
+      "prior_tag": "56d815bf93",
+      "requested": {},
+      "short": true
+    }
+  ]
+}
