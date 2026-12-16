@@ -10,8 +10,8 @@ import re
 import secrets
 from threading import Thread
 
-from metered import Relay, encode, chat_tools
-from recovery import base, configure, directory, p, view, view_offered
+from metered import Relay, encode, wire_tools
+from recovery import base, configure, p, view
 
 MODEL = "gpt-6.3-astra"
 TOOLS = ("fs.read", "artifact.read", "search.grep", "fs.write")
@@ -54,11 +54,17 @@ def fixtures(project, case):
 
 
 def describe(q, case, files):
-    texts = [m["content"] for m in q["messages"] if m.get("content")]
+    texts = [m.get("content") or m.get("output") for m in q["input"]
+             if isinstance(m.get("content") or m.get("output"), str)]
     body = "\n".join(texts)
     decision = re.search(r"AUTONOMOUS RUN decisions=(\d+)/(\d+)", body)
-    return dict(offered=view_offered(q), views=directory(q),
-                tools=[x["function"]["name"] for x in q.get("tools", [])],
+    views = [json.loads(m["content"]) for m in q["input"] if m.get("role") == "user"
+             and isinstance(m.get("content"), str) and m["content"].startswith("{")
+             and '"available_views":' in m["content"]]
+    offered = any(t["name"] == "context_manage" and "view" in t["parameters"]["properties"]["op"]["enum"]
+                  for t in q.get("tools", []))
+    return dict(offered=offered, views=views[0] if views else {},
+                tools=[x["name"] for x in q.get("tools", [])],
                 visible=[v in body for v in CASES[case][3]],
                 paths=[path in body for path in list(files)[:2]],
                 full=[path for path, lines in files.items()
@@ -69,16 +75,15 @@ def describe(q, case, files):
 
 def script(i, calls):
     if calls:
-        delta = {"tool_calls": [
-            {"index": k, "type": "function", "id": f"call_local_{i}_{k}",
-             "function": {"name": n, "arguments": json.dumps(args)}}
-            for k, (n, args) in enumerate(calls)]}
+        events = [{"type": "response.output_item.done", "output_index": k,
+                   "item": {"type": "function_call", "call_id": f"call_local_{i}_{k}",
+                            "name": n, "arguments": json.dumps(args)}}
+                  for k, (n, args) in enumerate(calls)]
     else:
-        delta = {"content": "Review recorded."}
-    event = {"choices": [{"index": 0, "delta": delta,
-                          "finish_reason": "tool_calls" if calls else "stop"}],
-             "usage": {"prompt_tokens": 100, "completion_tokens": 20}}
-    return ("data: " + json.dumps(event) + "\n\ndata: [DONE]\n\n").encode()
+        events = [{"type": "response.output_text.delta", "output_index": 0, "delta": "Review recorded."}]
+    events.append({"type": "response.completed", "response": {"id": f"fixture-{i}",
+                   "usage": {"input_tokens": 100, "output_tokens": 20}}})
+    return "".join("data: " + json.dumps(e) + "\n\n" for e in events).encode()
 
 
 @contextmanager
@@ -91,7 +96,7 @@ def loopback(handle):
             pass
 
         def do_POST(self):
-            if (self.path != "/v1/chat/completions" or failures or
+            if (self.path != "/v1/responses" or failures or
                     not secrets.compare_digest(self.headers.get("Authorization", ""), "Bearer " + nonce)):
                 self.send_error(403)
                 return
@@ -130,7 +135,9 @@ def profile_at(folder, project, url, enable, budget):
         base.g.notes.configure(profile, budget)
     cfg = p.load_json(profile)
     cfg["environment"]["FOCUS_AGENT_INVESTIGATION_VIEWS"] = str(int(enable))
-    cfg["environment"]["OPENAI_CHAT_THINKING"] = "disabled"
+    cfg["environment"].pop("OPENAI_CHAT_THINKING")
+    cfg["environment"].pop("OPENAI_TEMPERATURE")
+    cfg["environment"].update(OPENAI_API_PROTOCOL="responses", OPENAI_RESPONSES_REASONING_EFFORT="low")
     cfg["project_memory_write"] = False
     p.write_json(profile, cfg)
     return profile
@@ -183,7 +190,7 @@ async def run(binary, root, case, enabled, relay):
             assert (not cold or bool(facts["views"]) == enabled)
             assert (project / "handoff.md").exists() is False
         wire = json.loads(encode(q, MODEL, token))
-        assert wire["messages"] == q["messages"] and wire.get("tools", []) == chat_tools(q.get("tools", []))
+        assert wire["input"] == q["input"] and wire["tools"] == wire_tools(q["tools"])
         if relay:
             if not 0 <= j < 4:
                 raise ValueError("decision limit")

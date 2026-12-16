@@ -4,11 +4,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from metered import MAX_OUT, LIMIT, Relay, price, parse_stream, chat_tools
+from metered import MAX_OUT, LIMIT, Relay, price, parse_stream, wire_tools
 
-USAGE = dict(prompt_tokens=1000, completion_tokens=20, total_tokens=1020,
-             prompt_tokens_details={"cached_tokens": 512},
-             completion_tokens_details={"reasoning_tokens": 12})
+USAGE = dict(input_tokens=1000, output_tokens=20, total_tokens=1020,
+             input_tokens_details={"cached_tokens": 512},
+             output_tokens_details={"reasoning_tokens": 12})
 
 
 class TestRelay(unittest.TestCase):
@@ -16,15 +16,15 @@ class TestRelay(unittest.TestCase):
         condition = [{"if": {"properties": {"op": {"enum": ["inspect", "load", "unload"]}},
                              "required": ["op"]}, "then": {"required": ["name"]}}]
         params = {"allOf": condition, "properties": {"name": {"description": "Name."}}}
-        tools = [{"function": {"name": "capability_manage", "parameters": params}}]
-        adjusted = chat_tools(tools)[0]["function"]["parameters"]
+        tools = [{"name": "capability_manage", "parameters": params}]
+        adjusted = wire_tools(tools)[0]["parameters"]
         self.assertNotIn("allOf", adjusted)
         self.assertIn("inspect, load and unload", adjusted["properties"]["name"]["description"])
         self.assertEqual(params["allOf"], condition)
         self.assertEqual(params["properties"]["name"]["description"], "Name.")
-        tools[0]["function"]["name"] = "other"
+        tools[0]["name"] = "other"
         with self.assertRaises(ValueError):
-            chat_tools(tools)
+            wire_tools(tools)
 
     def test_unreported_writes_are_bounded(self):
         p = price(USAGE)
@@ -34,16 +34,17 @@ class TestRelay(unittest.TestCase):
 
     def test_reported_writes_do_not_overlap(self):
         fields = {"cached_tokens": 512, "cache_write_tokens": 320}
-        p = price({**USAGE, "prompt_tokens_details": fields})
+        p = price({**USAGE, "input_tokens_details": fields})
         self.assertEqual(p["low"], 55488)
         self.assertEqual(p["low"], p["high"])
         with self.assertRaises(ValueError):
-            price({**USAGE, "prompt_tokens_details": {**fields, "cache_write_tokens": 500}})
+            price({**USAGE, "input_tokens_details": {**fields, "cache_write_tokens": 500}})
 
     def test_partial_or_duplicate_usage(self):
-        body = b"data: " + json.dumps({"usage": USAGE}).encode() + b"\n\n"
-        done = b"data: [DONE]\n\n"
-        for malformed in [body, done, body + body + done]:
+        body = b'data: {"type":"response.in_progress"}\n\n'
+        done = b"data: " + json.dumps({"type": "response.completed", "response": {
+            "usage": USAGE, "model": "test"}}).encode() + b"\n\n"
+        for malformed in [body, b"", body + done + done]:
             with self.assertRaises(ValueError):
                 parse_stream(malformed)
         self.assertEqual(parse_stream(body + done)["cached"], 512)
@@ -52,7 +53,8 @@ class TestRelay(unittest.TestCase):
         relay = Relay.__new__(Relay)
         relay.blocked, relay.seen, relay.used = False, set(), LIMIT
         relay.model, relay.headers = "test", {}
-        q = dict(model="test", messages=[], max_tokens=MAX_OUT, stream=True)
+        q = dict(model="test", input=[], tools=[], max_output_tokens=MAX_OUT, stream=True,
+                 store=False, reasoning={"effort": "low"})
         with self.assertRaisesRegex(RuntimeError, "budget"):
             relay.request("t", 0, q, "abc")
         self.assertEqual(len(relay.seen), 0)

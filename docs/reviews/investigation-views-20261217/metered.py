@@ -9,7 +9,7 @@ import urllib.error
 import urllib.request
 
 LIMIT = 60_000_000  # tenths of one microdollar
-REJECTED = 3_997_800  # full reservation held for the recorded pre-generation HTTP 400
+REJECTED = 3_997_800 + 3_989_400  # both pre-generation HTTP 400 reservations
 MAX_OUT = 2048
 ORIGIN = "https://api.openai.com/v1/"
 
@@ -24,8 +24,8 @@ def digest(body):
 
 
 def price(u):
-    n, out = u["prompt_tokens"], u["completion_tokens"]
-    fields = u["prompt_tokens_details"]
+    n, out = u["input_tokens"], u["output_tokens"]
+    fields = u["input_tokens_details"]
     read = fields["cached_tokens"]
     written = fields.get("cache_write_tokens")
     if (not all(type(i) is int for i in (n, out, read)) or not (0 <= read <= n <= 272000)
@@ -36,35 +36,32 @@ def price(u):
     by_ttl = fields.get("cache_write_tokens_details")
     if by_ttl is not None and (by_ttl["ttl_12h_tokens"] or by_ttl["ttl_30m_tokens"] != written):
         raise ValueError("unexpected lifetime")
-    # Chat does not request extended retention. Bound all unclassified misses at 30m rates.
+    # No extended retention. Bound all unclassified misses at 30m rates.
     floor = 4 * read + 80 * (n - read) + 400 * out
     return dict(input=n, cached=read, written=written, output=out,
-                reasoning=(u.get("completion_tokens_details") or {}).get("reasoning_tokens"),
+                reasoning=(u.get("output_tokens_details") or {}).get("reasoning_tokens"),
                 low=floor + 20 * (written or 0),
                 high=floor + 20 * (n - read if written is None else written))
 
 
 def parse_stream(data):
     chunks = [line[5:].strip() for line in data.splitlines() if line.startswith(b"data:")]
-    if not chunks or chunks[-1] != b"[DONE]":
-        raise ValueError("incomplete stream")
-    frames = [json.loads(c) for c in chunks[:-1]]
-    totals = [f["usage"] for f in frames if f.get("usage")]
-    if len(totals) != 1 or any("error" in f for f in frames):
+    frames = [json.loads(c) for c in chunks if c != b"[DONE]"]
+    finals = [f for f in frames if f.get("type") in ("response.completed", "response.incomplete")]
+    if len(finals) != 1 or any(f.get("type") in ("error", "response.failed") for f in frames):
         raise ValueError("unknown stream usage")
-    models = sorted(set(f["model"] for f in frames if f.get("model")))
-    tiers = sorted(set(f["service_tier"] for f in frames if f.get("service_tier")))
-    reasons = [c["finish_reason"] for f in frames for c in f.get("choices", []) if c.get("finish_reason")]
-    return {"models": models, "tiers": tiers, "stop": reasons, "usage": totals[0], **price(totals[0])}
+    final = finals[0]["response"]
+    tiers = [final["service_tier"]] if final.get("service_tier") else []
+    return {"models": [final["model"]], "tiers": tiers, "stop": finals[0]["type"],
+            "usage": final["usage"], **price(final["usage"])}
 
 
-def chat_tools(tools):
+def wire_tools(tools):
     """Translate only the known capability condition. Native admission uses the original."""
     result = copy.deepcopy(tools)
     expected = [{"if": {"properties": {"op": {"enum": ["inspect", "load", "unload"]}},
                         "required": ["op"]}, "then": {"required": ["name"]}}]
-    for tool in result:
-        f = tool["function"]
+    for f in result:
         schema = f["parameters"]
         if "allOf" in schema:
             if f["name"] != "capability_manage" or schema["allOf"] != expected:
@@ -75,13 +72,12 @@ def chat_tools(tools):
 
 
 def encode(q, model, cache_key):
-    if q["model"] != model or not q["stream"] or q["max_tokens"] != MAX_OUT:
+    if (q["model"] != model or not q["stream"] or q["max_output_tokens"] != MAX_OUT
+            or q.get("store") is not False or q["reasoning"] != {"effort": "low"}):
         raise ValueError("native budget or model changed")
-    body = {"model": model, "stream": True, "stream_options": {"include_usage": True},
-            "max_completion_tokens": MAX_OUT, "reasoning_effort": "low", "store": False,
-            "service_tier": "default", "prompt_cache_key": cache_key, "messages": q["messages"]}
-    if q.get("tools"):
-        body["tools"] = chat_tools(q["tools"])
+    body = {k: q[k] for k in ("model", "input", "max_output_tokens", "reasoning",
+                               "stream", "store", "include", "parallel_tool_calls") if k in q}
+    body.update(service_tier="default", prompt_cache_key=cache_key, tools=wire_tools(q["tools"]))
     return json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
 
 
@@ -131,7 +127,7 @@ class Relay:
         self.seen.add((session, index))
         mark = {"session": session, "index": index, "wire_sha": digest(wire)}
         self.append(dict(mark, stage="reserved", reserve=reservation, utc=int(time.time())))
-        request = urllib.request.Request(ORIGIN + "chat/completions", wire, self.headers)
+        request = urllib.request.Request(ORIGIN + "responses", wire, self.headers)
         start = time.monotonic()
         try:
             with self.http.open(request, timeout=75) as res:
