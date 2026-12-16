@@ -4008,7 +4008,11 @@ fn render_progress_rows(
     show_tool_budget: bool,
 ) -> String {
     let mut out = ProgressTextBudget::new();
-    out.push(&goal_progress_header(progress, named_goal));
+    out.push(&budgeted_progress_header(
+        progress,
+        named_goal,
+        show_tool_budget,
+    ));
     // Live decision limits and the latest structural correction must survive
     // independently of optional session inventories, statistics and warnings.
     // Reserve their exact rendered cost before those categories take space.
@@ -5430,7 +5434,16 @@ fn progress_header(progress: &TaskProgressView) -> String {
     goal_progress_header(progress, false)
 }
 
+#[cfg(test)]
 fn goal_progress_header(progress: &TaskProgressView, named_goal: bool) -> String {
+    budgeted_progress_header(progress, named_goal, false)
+}
+
+fn budgeted_progress_header(
+    progress: &TaskProgressView,
+    named_goal: bool,
+    show_tools: bool,
+) -> String {
     let text_only = progress.decision_budget.is_some_and(budget_text_only);
     let mut header = format!(
         "TASK PROGRESS anchor_rev={} world_rev={}\n",
@@ -5743,7 +5756,7 @@ fn goal_progress_header(progress: &TaskProgressView, named_goal: bool) -> String
     // records and disclose omissions instead of dropping the whole header.
     let decision_chars = progress
         .decision_budget
-        .map(render_decision_budget)
+        .map(|budget| render_decision_budget(budget, show_tools))
         .map_or(0, |text| text.chars().count());
     let limit = agent_contracts::MAX_TASK_PROGRESS_PROMPT_CHARS.saturating_sub(decision_chars);
     if header.chars().count() <= limit {
