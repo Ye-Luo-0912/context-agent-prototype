@@ -174,7 +174,7 @@ fn partial_tampered_other_version_or_unconfirmed_bytes_never_shorten_a_full_read
             &[rendered],
             &stats,
         );
-        let text = render_progress_rows(&progress, plan.as_ref(), false);
+        let text = render_progress_rows(&progress, plan.as_ref(), false, false);
         assert!(
             !text.contains("fs.read:a: current full text"),
             "{mode}: {text}"

@@ -3067,6 +3067,18 @@ impl RuntimeActor {
             final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
         }
         if self.services.context_blocks
+            && let Some(message) = crate::prompt::context_blocks::rolled_absence(
+                &turn_frame,
+                &final_inputs.actual.input,
+            )
+        {
+            let priced =
+                final_inputs.price_state_note(message, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+        }
+        if self.services.context_blocks
             && let Some(message) = crate::prompt::context_blocks::index(
                 &turn_frame,
                 &final_inputs.actual.input,

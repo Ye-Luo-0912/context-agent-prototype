@@ -1036,7 +1036,7 @@ impl PromptAssembler {
                     Some(&turn_frame.user_message),
                     retained_suite,
                     evidence.as_ref(),
-                    self.goal_outcomes,
+                    Some(self),
                 ),
                 context_frame,
                 turn_frame,
@@ -3592,7 +3592,7 @@ fn runtime_state_tokens(
     progress: Option<&TaskProgressView>,
     current_input: Option<&str>,
 ) -> usize {
-    render_focus_frame(focus, task, progress, current_input, None, None,false)
+    render_focus_frame(focus, task, progress, current_input, None, None,None)
         .map(|text| agent_contracts::tokens::approx_tokens(&text))
         .unwrap_or(0)
         + task_origin_tokens(focus, task, current_input)
@@ -3769,7 +3769,7 @@ fn render_focus_frame(
     current_input: Option<&str>,
     retained_receipt: Option<&ReportedSuite<'_>>,
     evidence: Option<&RequestEvidence>,
-    goal_outcomes: bool,
+    assembler: Option<&PromptAssembler>,
 ) -> Option<String> {
     if focus.is_none()
         && task.is_none_or(TaskAnchorView::is_empty)
@@ -3785,14 +3785,19 @@ fn render_focus_frame(
         if !out.is_empty() {
             out.push('\n');
         }
-        let named = goal_outcomes
+        let named = assembler.is_some_and(|a| a.goal_outcomes)
             && current_input.is_some_and(|text| {
                 progress
                     .task_notes
                     .iter()
                     .any(|r| crate::execution::task_notes::mentions_note_id(text, &r.note.id))
             });
-        out.push_str(&render_progress_rows(progress, evidence, named));
+        out.push_str(&render_progress_rows(
+            progress,
+            evidence,
+            named,
+            assembler.is_some_and(|a| a.context_blocks),
+        ));
     }
     if let Some(focus) = focus {
         if !out.is_empty() {
@@ -3993,13 +3998,14 @@ const PRIO_SETTLEMENT: u8 = 70;
 const PRIO_OPPORTUNITY: u8 = 60;
 
 fn render_task_progress(progress: &TaskProgressView) -> String {
-    render_progress_rows(progress, None, false)
+    render_progress_rows(progress, None, false, false)
 }
 
 fn render_progress_rows(
     progress: &TaskProgressView,
     evidence: Option<&RequestEvidence>,
     named_goal: bool,
+    show_tool_budget: bool,
 ) -> String {
     let mut out = ProgressTextBudget::new();
     out.push(&goal_progress_header(progress, named_goal));
@@ -4007,7 +4013,7 @@ fn render_progress_rows(
     // independently of optional session inventories, statistics and warnings.
     // Reserve their exact rendered cost before those categories take space.
     if let Some(budget) = progress.decision_budget {
-        let retained = out.push(&render_decision_budget(budget));
+        let retained = out.push(&render_decision_budget(budget, show_tool_budget));
         debug_assert!(
             retained,
             "bounded control header must leave room for decision budget"
@@ -4235,10 +4241,17 @@ pub(crate) fn budget_text_only(budget: agent_contracts::ModelDecisionBudget) -> 
     budget.max_rounds > 1 && budget.current_round >= budget.max_rounds
 }
 
-fn render_decision_budget(budget: agent_contracts::ModelDecisionBudget) -> String {
+fn render_decision_budget(
+    budget: agent_contracts::ModelDecisionBudget,
+    show_tools: bool,
+) -> String {
     let remaining = budget.max_rounds.saturating_sub(budget.current_round);
     let guidance = if budget_text_only(budget) {
         " This decision is text-only. Provide the final answer now: state verified results, unfinished deliverables and blockers honestly. Budget exhaustion does not establish task completion."
+    } else if show_tools && remaining == 1 {
+        " No tool rounds remain after this response. The final decision is text-only."
+    } else if show_tools && remaining == 2 {
+        " At most one further tool round after this response. The final decision is text-only."
     } else if remaining <= 3 {
         " Complete the requested deliverables and necessary checks within this budget; report any unfinished work honestly in the final answer."
     } else {

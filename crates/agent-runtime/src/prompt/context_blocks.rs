@@ -173,6 +173,53 @@ fn requested(call: &ToolCall) -> Priority {
     }
 }
 
+/// Carry only the earlier typed miss for an explicitly named file. Neither
+/// the observation nor the absence of a later tool call proves current state.
+/// Unknown effects and a later observation of that path both end the hint.
+pub(crate) fn rolled_absence(
+    full: &TurnFrame,
+    input: &agent_contracts::ModelInput,
+) -> Option<ModelMessage> {
+    input.turn_checkpoint.as_ref()?;
+    earlier_missing(full, &input.turn_frame)
+}
+
+fn earlier_missing(full: &TurnFrame, tail: &TurnFrame) -> Option<ModelMessage> {
+    let boundary = full.steps.len().checked_sub(tail.steps.len())?;
+    let mut touched = std::collections::HashSet::new();
+    for (i, step) in full.steps.iter().enumerate().rev() {
+        let TurnFrameStep::ToolResult { output, facts, .. } = step else {
+            continue;
+        };
+        let facts = facts.as_deref()?;
+        if facts.may_mutate_workspace() != Some(false) {
+            return None;
+        }
+        if let Some(path) = facts.observed_absence() {
+            if i < boundary
+                && output.tool_name == "fs.read"
+                && !output.ok
+                && output.native_execution_facts().is_some()
+                && !touched.contains(path)
+                && path.len() <= 256
+                && agent_contracts::path_exactly_in_directive(&full.user_message, path)
+            {
+                let mut msg = ModelMessage::user(
+                    json!({
+                        "absent_at_read":path,"later_workspace_mutation_observed_this_turn":false
+                    })
+                    .to_string(),
+                );
+                msg.name = Some("earlier_file_observation".into());
+                return Some(msg);
+            }
+            touched.insert(path);
+        }
+        touched.extend(facts.resource_touches().iter().map(|r| r.path.as_str()));
+    }
+    None
+}
+
 /// A bounded map of earlier windows that were not retained in the protocol
 /// or restored. History may contain other copies. This index contains no
 /// body, permission, or claim of present-day freshness.
@@ -456,6 +503,53 @@ mod tests {
         assert_eq!(before, serde_json::to_value(&frame).unwrap());
         add_read(&mut frame, "f", "one.txt", "auto", 2);
         assert_eq!(ranks(&frame, true).last(), Some(&Normal));
+    }
+
+    #[test]
+    fn rolled_miss_is_historical_and_expires_on_later_reads_or_possible_writes() {
+        let mut frame = TurnFrame::new("Use draft.md");
+        let empty = frame.clone();
+        let facts = ToolExecutionFacts::empty()
+            .with_observed_absence("draft.md")
+            .with_mutation_bound(false);
+        let mut missing = output("fs.read", "miss");
+        missing.ok = false;
+        frame.push_tool_result(
+            missing.with_native_execution_facts(facts.clone()),
+            None,
+            facts,
+        );
+        assert!(earlier_missing(&frame, &frame).is_none());
+        let msg = earlier_missing(&frame, &empty).unwrap();
+        assert_eq!(msg.role, ModelRole::User);
+        assert!(msg.content.contains("absent_at_read"));
+        let mut changed = frame.clone();
+        changed.push_tool_result(
+            output("fs.write", "write"),
+            None,
+            ToolExecutionFacts::empty().with_mutation_bound(true),
+        );
+        assert!(earlier_missing(&changed, &empty).is_none());
+        add_read(&mut frame, "later", "draft.md", "auto", 1);
+        assert!(earlier_missing(&frame, &empty).is_none());
+    }
+
+    #[test]
+    fn action_budget_counts_tool_rounds_without_promising_access() {
+        let describe = |n, max, flag| {
+            super::super::render_decision_budget(
+                agent_contracts::ModelDecisionBudget {
+                    current_round: n,
+                    max_rounds: max,
+                },
+                flag,
+            )
+        };
+        assert!(describe(12, 14, true).contains("At most one further tool round"));
+        assert!(describe(13, 14, true).contains("No tool rounds remain after this response"));
+        assert_eq!(describe(14, 14, true), describe(14, 14, false));
+        assert_eq!(describe(1, 1, true), describe(1, 1, false));
+        assert!(!describe(13, 14, false).contains("No tool rounds"));
     }
 
     #[test]
