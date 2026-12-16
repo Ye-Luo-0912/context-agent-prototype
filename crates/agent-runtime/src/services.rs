@@ -152,6 +152,8 @@ pub struct RuntimeServices {
     pub(crate) goal_outcomes: bool,
     pub(crate) project_basis: bool,
     pub(crate) direction_history: bool,
+    pub(crate) context_blocks: bool,
+    pub(crate) context_choices: bool,
     pub(crate) rejected_note_history: RejectedNoteHistory,
     pub(crate) file_review: bool,
     pub(crate) counterexample_review: bool,
@@ -371,6 +373,8 @@ impl RuntimeServices {
             goal_outcomes: false,
             project_basis: false,
             direction_history: false,
+            context_blocks: false,
+            context_choices: false,
             rejected_note_history: RejectedNoteHistory::Full,
             file_review: false,
             counterexample_review: false,
@@ -843,6 +847,14 @@ impl RuntimeServices {
     /// Identify source version checks separately from a shared judgment.
     pub fn with_project_basis(mut self, enabled: bool) -> Self {
         self.project_basis = enabled;
+        self
+    }
+
+    /// Reconstruct prior observations and budget their source windows.
+    /// Choices additionally allow a read to express a restoration preference.
+    pub fn with_context_blocks(mut self, enabled: bool, choices: bool) -> Self {
+        self.context_blocks = enabled;
+        self.context_choices = enabled && choices;
         self
     }
 

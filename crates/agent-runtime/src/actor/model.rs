@@ -551,26 +551,52 @@ fn next_budget_repack_keep(frame: &TurnFrame, keep: usize, passes: u8) -> Option
 /// form of the final message list plus the wire form of its tool schemas.
 /// Ciphertext continuation is planned using completed-response estimates;
 /// public bytes/schemas retain the shared estimator. This is not billing.
+#[cfg(test)]
 pub(super) fn assembled_input_total(input: &ModelInput) -> usize {
-    crate::budget::model_message_tokens(&input.into_messages())
-        .saturating_add(approx_layer_tokens(&input.tool_schemas))
+    pack_estimate(input, false)
+}
+
+pub(super) fn pack_estimate(input: &ModelInput, block_pricing: bool) -> usize {
+    let messages = input.into_messages();
+    let usual = crate::budget::model_message_tokens(&messages)
+        .saturating_add(approx_layer_tokens(&input.tool_schemas));
+    if block_pricing {
+        usual.saturating_add(crate::prompt::context_blocks::density_reserve(&messages))
+    } else {
+        usual
+    }
 }
 
 /// One assembled view and the counts for its current contents.
 struct FinalPackView {
     input: ModelInput,
+    block_pricing: bool,
     body_cache_stats: crate::prompt::ProtocolBodyAssemblyStats,
     total: usize,
 }
 
 impl FinalPackView {
+    #[cfg(test)]
     fn new(input: ModelInput, body_cache_stats: crate::prompt::ProtocolBodyAssemblyStats) -> Self {
-        let total = assembled_input_total(&input);
+        Self::priced(input, body_cache_stats, false)
+    }
+
+    fn priced(
+        input: ModelInput,
+        body_cache_stats: crate::prompt::ProtocolBodyAssemblyStats,
+        block_pricing: bool,
+    ) -> Self {
+        let total = pack_estimate(&input, block_pricing);
         Self {
             input,
+            block_pricing,
             body_cache_stats,
             total,
         }
+    }
+
+    fn cost(&self) -> usize {
+        pack_estimate(&self.input, self.block_pricing)
     }
 }
 
@@ -856,7 +882,7 @@ impl FinalPackInputs {
         ];
         for view in self.views_mut() {
             frame(&mut view.input).push(message.clone());
-            view.total = assembled_input_total(&view.input);
+            view.total = view.cost();
         }
         if self.actual.total <= limit && self.packed_total() <= limit {
             return true;
@@ -892,7 +918,7 @@ impl FinalPackInputs {
             }
             for view in self.views_mut() {
                 view.input.current_state_frame.push(message.clone());
-                let cost = assembled_input_total(&view.input);
+                let cost = view.cost();
                 view.input.current_state_frame.pop();
                 if cost > limit {
                     return None;
@@ -942,14 +968,14 @@ impl FinalPackInputs {
         for view in self.views_mut() {
             view.body_cache_stats
                 .limit_external_refs(&mut view.input, entries, keep);
-            view.total = assembled_input_total(&view.input);
+            view.total = view.cost();
         }
     }
 
     fn omit_read_feedback(&mut self) {
         for view in self.views_mut() {
             view.body_cache_stats.omit_read_feedback(&mut view.input);
-            view.total = assembled_input_total(&view.input);
+            view.total = view.cost();
         }
     }
 
@@ -961,7 +987,7 @@ impl FinalPackInputs {
             }
             let revisions = std::mem::take(&mut view.body_cache_stats.projected_note_revisions);
             if let Some(message) = view.body_cache_stats.take_task_notes(&mut view.input) {
-                view.total = assembled_input_total(&view.input);
+                view.total = view.cost();
                 if index == 0 {
                     actual = Some(DeferredTaskNotes { message, revisions });
                 }
@@ -1039,7 +1065,7 @@ impl FinalPackInputs {
                     state.estimated_input_tokens = None;
                     state.omitted_reason = Some("input_budget_partial_reasoning".into());
                 }
-                view.total = assembled_input_total(&view.input);
+                view.total = view.cost();
             }
             omitted += count;
         }
@@ -1049,7 +1075,7 @@ impl FinalPackInputs {
             ));
             for view in self.views_mut() {
                 view.input.current_state_frame.push(note.clone());
-                view.total = assembled_input_total(&view.input);
+                view.total = view.cost();
             }
         }
     }
@@ -1513,6 +1539,21 @@ impl RuntimeActor {
         // set. Runtime owns the sole bounded projection so Task MustSurface
         // can never disappear inside a provider adapter before policy sees it.
         let mut candidates = self.services.tool_snapshot();
+        if self.services.context_choices
+            && let Some(spec) = candidates
+                .specs
+                .iter_mut()
+                .find(|spec| spec.name == "fs.read")
+            && let Some(props) = spec
+                .input_schema
+                .get_mut("properties")
+                .and_then(|v| v.as_object_mut())
+        {
+            props.insert("context".into(), serde_json::json!({
+                "type":"string","enum":["auto","focus","background"],
+                "description":"Optional priority for restoring this exact read after context rolls. Focus prefers the body, background prefers a reference. Does not change file access."
+            }));
+        }
         // Keep the operation contract stable across decisions. The first
         // description line survives provider-side schema shortening.
         if self.services.decision_checks {
@@ -2036,7 +2077,7 @@ impl RuntimeActor {
                 0,
                 0,
             );
-            if assembled_input_total(&minimal_input) <= input_budget {
+            if pack_estimate(&minimal_input, self.services.context_blocks) <= input_budget {
                 break;
             }
             if retained_turn_exchanges==1 && turn_frame.steps.iter().rev().any(|step| {
@@ -2071,7 +2112,7 @@ impl RuntimeActor {
                     0,
                     0,
                 );
-                if assembled_input_total(&candidate) <= input_budget {
+                if pack_estimate(&candidate, self.services.context_blocks) <= input_budget {
                     retained_turn_exchanges = segmented;
                 }
             }
@@ -2392,6 +2433,21 @@ impl RuntimeActor {
             && progress_view
                 .as_ref()
                 .is_some_and(crate::prompt::ordinary_receipt_can_be_foregrounded);
+        // Prefer an observed project claim with its provenance to optional
+        // repetition. Never displace a required body or an execution receipt
+        // merely to fit this view. Reprice the final version below.
+        let block_reserve = final_inputs
+            .actual
+            .body_cache_stats
+            .project_preview
+            .as_deref()
+            .map_or(0, |(_, text)| {
+                let msg = crate::prompt::context_blocks::as_message(text.clone());
+                let layer = std::slice::from_ref(&msg);
+                crate::budget::model_message_tokens(layer)
+                    .saturating_add(crate::prompt::context_blocks::density_reserve(layer))
+                    .saturating_add(8)
+            });
         let packing_target = if reserve_current_receipt {
             // Trim optional context to make room for a compact receipt.
             // A required body still outranks this reservation.
@@ -2403,34 +2459,37 @@ impl RuntimeActor {
             max_input_budget
         }
         .saturating_sub(limits_tokens)
+        .saturating_sub(block_reserve)
         .min(run_input_pack_target.unwrap_or(usize::MAX));
         let repacking_for_wire = run_input_pack_target.is_some();
         // Keep the interval obligations even after their duplicate descriptors
         // leave the frame. Trimming restoration later must preserve the exact
         // coverage that justified those removals.
-        let covered_required_windows: std::collections::BTreeSet<_> = if packed_now > packing_target
-            && final_inputs.restored_body_count() > 0
-        {
-            let windows = &final_inputs.actual.body_cache_stats.file_body_windows;
-            materialized
-                .items
-                .iter()
-                .chain(&materialized.foreground)
-                .filter(|item| {
-                    is_pack_required(item) && crate::prompt::omit_selected_file_body(item, windows)
-                })
-                .filter_map(|item| {
-                    Some((
-                        item.file_path.clone()?,
-                        item.file_revision.clone()?,
-                        item.file_start_line,
-                        item.file_end_line,
-                    ))
-                })
-                .collect()
-        } else {
-            Default::default()
-        };
+        let covered_required_windows: std::collections::BTreeSet<_> =
+            if packed_now > packing_target && final_inputs.restored_body_count() > 0 {
+                let windows = &final_inputs.actual.body_cache_stats.file_body_windows;
+                materialized
+                    .items
+                    .iter()
+                    .chain(&materialized.foreground)
+                    .filter(|item| {
+                        (is_pack_required(item)
+                            || (self.services.context_blocks
+                                && is_required_context_body(&materialized, item)))
+                            && crate::prompt::omit_selected_file_body(item, windows)
+                    })
+                    .filter_map(|item| {
+                        Some((
+                            item.file_path.clone()?,
+                            item.file_revision.clone()?,
+                            item.file_start_line,
+                            item.file_end_line,
+                        ))
+                    })
+                    .collect()
+            } else {
+                Default::default()
+            };
         let deferred_notes = if packed_now > packing_target {
             final_inputs.take_task_notes()
         } else {
@@ -2463,9 +2522,13 @@ impl RuntimeActor {
                     .flatten(),
                 &final_inputs.actual.body_cache_stats.file_body_windows,
             );
-            if (hard_pressure || repacking_for_wire)
+            let before_schema = self.services.context_blocks
+                && candidate
+                    .as_ref()
+                    .is_some_and(|c| c.partition == FinalPackPartition::OptionalSchema);
+            if (hard_pressure || repacking_for_wire || block_reserve > 0)
                 && may_trim_restored_bodies
-                && candidate.as_ref().is_none_or(|row| row.required)
+                && (before_schema || candidate.as_ref().is_none_or(|row| row.required))
                 && let Some(smaller) = final_inputs.restored_body_count().checked_sub(1)
             {
                 let reduced = self.reassemble_final_pack_inputs(
@@ -2796,7 +2859,7 @@ impl RuntimeActor {
         if compact_review_parent {
             for view in final_inputs.views_mut() {
                 if super::evidence_review::compact_review_parent_schema(&mut view.input) {
-                    view.total = assembled_input_total(&view.input);
+                    view.total = view.cost();
                 }
             }
         }
@@ -2884,6 +2947,18 @@ impl RuntimeActor {
             .and_then(|(review, note)| review.file_review_handoff(turn_id, &note.message));
         let review_included =
             final_inputs.append_priced_state_note(report, extra_note_limit, wire.as_mut());
+        if let Some(preview) = final_inputs.actual.body_cache_stats.project_preview.take() {
+            let (call_id, text) = *preview;
+            let priced = final_inputs.price_state_note(
+                crate::prompt::context_blocks::as_message(text),
+                extra_note_limit,
+                wire.as_ref(),
+                |input| self.closeout_body_bytes(input),
+            );
+            if final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut()) {
+                final_inputs.actual.body_cache_stats.restored_project_call = Some(call_id);
+            }
+        }
         if let Some(notice) =
             self.project_memory_observation_notice(model_round, surface_plan.specs())
         {
@@ -2982,6 +3057,19 @@ impl RuntimeActor {
             && let Some(message) = project_basis::project(
                 active,
                 &final_inputs.actual.input.turn_frame.steps,
+                &final_inputs.actual.body_cache_stats.file_body_windows,
+            )
+        {
+            let priced =
+                final_inputs.price_state_note(message, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+        }
+        if self.services.context_blocks
+            && let Some(message) = crate::prompt::context_blocks::index(
+                &turn_frame,
+                &final_inputs.actual.input,
                 &final_inputs.actual.body_cache_stats.file_body_windows,
             )
         {
@@ -3094,6 +3182,7 @@ impl RuntimeActor {
             input,
             body_cache_stats,
             total: estimated_input_tokens,
+            ..
         } = final_inputs.actual;
         let (packing_input, packing_total) = final_inputs
             .counterfactual
@@ -4439,7 +4528,7 @@ impl RuntimeActor {
             external_refs_kept,
             restored_body_limit,
         );
-        let actual = FinalPackView::new(input, body_cache_stats);
+        let actual = FinalPackView::priced(input, body_cache_stats, self.services.context_blocks);
         let counterfactual = counterfactual_specs.map(|specs| {
             let (input, stats) = self.assemble_model_input(
                 runtime_focus,
@@ -4454,7 +4543,7 @@ impl RuntimeActor {
                 external_refs_kept,
                 restored_body_limit,
             );
-            FinalPackView::new(input, stats)
+            FinalPackView::priced(input, stats, self.services.context_blocks)
         });
         FinalPackInputs {
             actual,

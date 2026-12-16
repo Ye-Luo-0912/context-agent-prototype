@@ -15,6 +15,7 @@ use agent_contracts::{
 };
 use agent_workspace::capture_host_runtime_facts;
 
+pub(crate) mod context_blocks;
 mod request_evidence;
 #[cfg(test)]
 mod request_evidence_tests;
@@ -120,6 +121,8 @@ pub struct PromptAssembler {
     compact_carried_headers: bool,
     verified_file_context: bool,
     goal_outcomes: bool,
+    context_blocks: bool,
+    context_choices: bool,
 }
 
 /// Deterministic evidence produced before a settlement off/on live pair.
@@ -293,6 +296,8 @@ impl PromptAssembler {
             compact_carried_headers: false,
             verified_file_context: false,
             goal_outcomes: false,
+            context_blocks: false,
+            context_choices: false,
         }
     }
 
@@ -320,6 +325,12 @@ impl PromptAssembler {
 
     pub(crate) fn with_verified_file_context(mut self, enabled: bool) -> Self {
         self.verified_file_context = enabled;
+        self
+    }
+
+    pub(crate) fn with_context_blocks(mut self, enabled: bool, choices: bool) -> Self {
+        self.context_blocks = enabled;
+        self.context_choices = enabled && choices;
         self
     }
 
@@ -522,10 +533,23 @@ impl PromptAssembler {
             compact_repeated_verification(&mut turn_frame);
         }
         let compacted_exchanges = turn_checkpoint.compacted_exchanges;
+        let has_blocks = self.context_blocks && compacted_exchanges > 0;
+        let prior_observation = has_blocks
+            .then(|| context_blocks::observation(turn, &turn_frame))
+            .flatten();
         // One request-local validation of the full history supplies both
         // demand accounting and restoration. No facts are cached across rounds.
         let (checkpoint_body_demand, restored) = if let Some(progress) = task_progress {
-            let sources = protocol_body_sources(turn);
+            let mut sources = protocol_body_sources(turn);
+            if has_blocks {
+                context_blocks::prioritize(
+                    turn,
+                    &mut sources,
+                    prior_observation.as_ref(),
+                    self.context_choices,
+                );
+                sources.sort_by_key(|source| source.priority);
+            }
             let projected_windows = background_reference_windows(turn);
             let protocol_bodies = if projected_windows.is_empty() {
                 std::borrow::Cow::Borrowed(protocol_bodies)
@@ -851,6 +875,12 @@ impl PromptAssembler {
             projected_note_checks = revisions;
         }
 
+        let project_preview = prior_observation.and_then(|o| {
+            Some(Box::new((
+                o.call_id.to_owned(),
+                o.message(&visible_body_windows)?,
+            )))
+        });
         let mut body_stats = ProtocolBodyAssemblyStats {
             eligible: checkpoint_body_demand.len() as u64,
             restored: restored.len() as u64,
@@ -872,6 +902,8 @@ impl PromptAssembler {
             verified_carried_windows,
             current_files,
             continuation_receipt: None,
+            restored_project_call: None,
+            project_preview,
         };
         if !restored.is_empty() {
             // PROMPT-AUTH-01：正文是低权限内容，必须走 user-role 的
@@ -2483,6 +2515,10 @@ pub struct ProtocolBodyAssemblyStats {
     pub(crate) current_files: Vec<FileBodyWindow>,
     /// Exact current verification included by the actor's takeover note.
     pub(crate) continuation_receipt: Option<String>,
+    /// Only populated when the actual request includes this earlier record.
+    pub(crate) restored_project_call: Option<String>,
+    /// Pending, not evidence until actually priced and appended.
+    pub(crate) project_preview: Option<Box<(String, String)>>,
 }
 
 impl ProtocolBodyAssemblyStats {
@@ -2688,7 +2724,10 @@ fn rehydrated_protocol_bodies_from_sources(
     // observation horizon, and every candidate still passes the same
     // identity, range, freshness and byte gates below.
     let mut frequencies = HashMap::<String, (usize, usize, &ProtocolBodySource<'_>)>::new();
-    for source in sources.iter().filter(|source| source.age < 128) {
+    for source in sources
+        .iter()
+        .filter(|source| source.age < 128 && source.priority == context_blocks::Priority::Normal)
+    {
         if !fresh.contains(&source.identity) {
             continue;
         }
@@ -2707,8 +2746,12 @@ fn rehydrated_protocol_bodies_from_sources(
     let mut hot: Vec<_> = frequencies.into_values().filter(|row| row.0 > 1).collect();
     hot.sort_by_key(|row| (std::cmp::Reverse(row.0), row.1));
     let hot_steps = hot.iter().take(row_limit / 2).map(|row| row.2);
-    let current_steps = hot_steps
-        .chain(sources.iter())
+    let (preferred, rest) = sources
+        .split_at(sources.partition_point(|s| s.priority < context_blocks::Priority::Normal));
+    let current_steps = preferred
+        .iter()
+        .chain(hot_steps)
+        .chain(rest.iter())
         .map(|source| (None, RestorationSource::Current(source)));
     let spare_carried = carried_steps
         .iter()
@@ -3324,6 +3367,7 @@ fn complete_bodies(
 }
 
 struct ProtocolBodySource<'a> {
+    priority: context_blocks::Priority,
     age: usize,
     identity: String,
     body: std::borrow::Cow<'a, str>,
@@ -3381,6 +3425,7 @@ fn protocol_body_sources(frame: &TurnFrame) -> Vec<ProtocolBodySource<'_>> {
                 ..Default::default()
             });
             sources.push(ProtocolBodySource {
+                priority: context_blocks::Priority::Normal,
                 age,
                 identity,
                 body: std::borrow::Cow::Borrowed(&output.model_content),
@@ -3399,6 +3444,7 @@ fn protocol_body_sources(frame: &TurnFrame) -> Vec<ProtocolBodySource<'_>> {
                 };
                 let window = body.window();
                 sources.push(ProtocolBodySource {
+                    priority: context_blocks::Priority::Normal,
                     age,
                     identity,
                     body: std::borrow::Cow::Owned(text),

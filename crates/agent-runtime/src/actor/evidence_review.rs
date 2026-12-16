@@ -1137,7 +1137,8 @@ impl RuntimeActor {
         parent
             .current_state_frame
             .push(ParentEvidenceReview::minimum_note(&basis));
-        if super::model::assembled_input_total(&parent) > parent_context_limit {
+        if super::model::pack_estimate(&parent, self.services.context_blocks) > parent_context_limit
+        {
             return Err("parent_handoff_context_budget");
         }
         let transport = self.services.model_transport();
@@ -1324,7 +1325,9 @@ impl RuntimeActor {
             })
             .transpose()?;
         let price_parent = |parent: &ModelInput| {
-            if super::model::assembled_input_total(parent) > parent_context_limit {
+            if super::model::pack_estimate(parent, self.services.context_blocks)
+                > parent_context_limit
+            {
                 return Err("parent_handoff_context_budget");
             }
             if let Some(snapshot) = &snapshot {

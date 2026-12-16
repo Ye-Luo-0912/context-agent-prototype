@@ -1735,6 +1735,7 @@ impl RuntimeActor {
         }
         // Project note IDs are local to their publisher. Never resolve one
         // against a same-named repair in the task receiving the search.
+        let mut restored = None;
         for step in &turn.turn_frame.steps {
             if let TurnFrameStep::ToolResult {
                 output,
@@ -1751,6 +1752,12 @@ impl RuntimeActor {
                 } else {
                     facts.note_dependencies()
                 };
+                if stats.restored_project_call.as_deref() == Some(output.call_id.as_str()) {
+                    // Live dependencies of the exact projected result, not
+                    // every project note sharing a publisher-local ID.
+                    let first = note_records.len();
+                    restored = Some(first..first + records.len());
+                }
                 note_records.extend_from_slice(records);
             }
         }
@@ -1813,8 +1820,11 @@ impl RuntimeActor {
                 named.contains(path)
                     && (named.len() == 1 || !historical.contains(path) || current.contains(path))
             };
-            for record in &note_records {
-                if !addressed_note(&record.note_id)
+            for (index, record) in note_records.iter().enumerate() {
+                if !restored
+                    .as_ref()
+                    .is_some_and(|range| range.contains(&index))
+                    && !addressed_note(&record.note_id)
                     && explicit_target
                     && !record.files.iter().any(|window| targets(&window.path))
                     && !record.absent_paths.iter().any(|path| targets(path))
