@@ -2110,9 +2110,12 @@ impl RuntimeActor {
                 if let Some(turn) = &self.state.turn
                     && let Some(call) = latest_matching_tool_call(&turn.turn_frame, &output)
                 {
-                    if let Some(feedback) =
-                        super::note_outcomes::length_feedback(turn, call, &output)
-                    {
+                    if let Some(feedback) = super::note_outcomes::length_feedback(
+                        turn,
+                        call,
+                        &output,
+                        self.services.decision_checks,
+                    ) {
                         output.model_content = feedback;
                     } else if let Some(hint) = turn.execution.patch_argument_example(&output, call)
                     {

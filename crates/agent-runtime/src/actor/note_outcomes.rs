@@ -66,13 +66,24 @@ pub(super) fn length_feedback(
     turn: &ActiveTurn,
     call: &ToolCall,
     output: &ToolOutput,
+    decision_checks: bool,
 ) -> Option<String> {
     let (text, count) = excess(call, output)?;
     let id = note_id(call)?;
     let limit = agent_contracts::MAX_TASK_NOTE_TEXT;
+    let current = turn.execution.task_notes.get(id).map(|n| n.revision);
     let mut fact = json!({"tool":"task.notes","op":"put","id":id,"executed":false,"field":"/text",
         "characters":count,"limit":limit,"over_by":count-limit,
-        "current_task_revision":turn.execution.task_notes.get(id).map(|n|n.revision)});
+        "current_task_revision":current});
+    // Length was the actual no-dispatch failure. A mismatched base is an
+    // observation, not another Core decision or a replacement argument.
+    if decision_checks
+        && let Some(submitted) = call.arguments["expected_revision"].as_u64()
+        && submitted != current.unwrap_or(0)
+    {
+        fact["submitted_revision"] = json!(submitted);
+        fact["revision_mismatch"] = json!(true);
+    }
     // The schema can reject length before the operation-specific required
     // fields are checked. Report absence, never supply a write revision.
     let missing = ["expected_revision", "kind"]
@@ -94,9 +105,7 @@ pub(super) fn length_feedback(
     {
         let before = previous.arguments.get("expected_revision");
         let now = call.arguments.get("expected_revision");
-        let added = before.is_none()
-            && now.and_then(|v| v.as_u64())
-                == Some(turn.execution.task_notes.get(id).map_or(0, |n| n.revision));
+        let added = before.is_none() && now.and_then(|v| v.as_u64()) == Some(current.unwrap_or(0));
         if before == now || added {
             fact["previous_characters"] = json!(prior_count);
             fact["same_text"] = json!(prior == text);

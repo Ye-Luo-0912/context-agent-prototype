@@ -1518,9 +1518,11 @@ impl RuntimeActor {
             for spec in &mut candidates.specs {
                 match spec.name.as_str() {
                     agent_contracts::PROJECT_MEMORY_TOOL => {
-                        spec.description="Search by query. Publish or withdraw a saved task.notes id and expected_revision with permission.".into();
+                        spec.description =
+                            "Publish shares or replaces this task note's project version. Withdraw removes it from search."
+                                .into();
                         spec.input_schema["properties"]["op"]["description"] = serde_json::json!(
-                            "search: query. publish / withdraw: id + expected_revision. Publication shares an advisory claim."
+                            "search: query. publish / withdraw: task.notes id + expected_revision and permission. Claims are advisory."
                         );
                         spec.input_schema["properties"]["query"]["description"] =
                             serde_json::json!("For search only.");
