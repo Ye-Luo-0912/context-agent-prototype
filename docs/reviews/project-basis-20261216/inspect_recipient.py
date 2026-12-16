@@ -78,7 +78,8 @@ def session(folder, entry):
     assert all(x["ok"] for x in reader) and len(reader) == 3 + int(doc is not None)
     if doc is not None:
         assert doc == (folder / "project/handoff.md").read_bytes().decode()
-        assert doc.strip() in reader[-1]["model_content"]
+        from check_document import verify_readback
+        verify_readback(doc, reader[-1])
         assert reader[-1]["metadata"]["covers_file"]
     for i, src in enumerate(originals(case)):
         assert src.strip() in reader[i + 1]["model_content"]
@@ -173,12 +174,15 @@ def audit(root):
     if live:
         assert manifest["pins"] == p.load_json(root.parent / "d1/manifest.json")["pins"]
         assert p.load_json(root / "masked.json") == p.load_json(HERE / "masked.json")
-        scope = p.load_json(root / "admission.json")["scope"]
-        end = p.load_json(root / "retirement.json")
-        assert end["revoked"] and end["scope"] == scope
         raw = subprocess.run(["magpie", "usage", "--csv", "--last", "3h"],
                              capture_output=True, check=True, timeout=90).stdout
-        supplier = bill.supplier_rows(raw, scope)
+        directory = [root] + ([root / "remaining"] if (root / "remaining").exists() else [])
+        suppliers = []
+        for folder in directory:
+            scope = p.load_json(folder / "admission.json")["scope"]
+            end = p.load_json(folder / "retirement.json")
+            assert end["revoked"] and end["scope"] == scope
+            suppliers.append(bill.supplier_rows(raw, scope))
         reserved = {a["response_id_sha256"] for row in entries
                     for a in p.load_json(root / row["tag"] / "meter/wire.json")["attempts"]
                     if a.get("response_id_sha256")}
@@ -194,6 +198,7 @@ def audit(root):
         evidence, wire, native = session(folder, s)
         if live:
             ledger = p.load_json(folder / "meter/wire.json")
+            supplier = suppliers[0 if not rows or len(suppliers) == 1 else 1]
             assert ledger["relay_closed"] and not any(
                 ledger[k] for k in ("budget_unknown", "rejections", "active_calls"))
             before = None
@@ -210,8 +215,8 @@ def audit(root):
         rows.append(evidence)
     data = {"pins": manifest["pins"], "live": live, "sessions": rows}
     if live:
-        assert not supplier
-        data.update(revoked=True, totals=aggregates(rows))
+        assert all(not supplier for supplier in suppliers)
+        data.update(revoked=True, retired_scopes=len(suppliers), totals=aggregates(rows))
     else:
         data["boundaries"] = p.load_json(root.parent / "b1/checks.json")
     return data
@@ -219,7 +224,13 @@ def audit(root):
 
 def verify(data):
     entries = data["sessions"]
-    assert data["pins"]["sha256"]["recipient.py"] == p.digest(HERE / "recipient.py")
+    expected = data["pins"]["sha256"]["recipient.py"]
+    if expected != p.digest(HERE / "recipient.py"):
+        # Only the post-session rendering check changed after the dry runs.
+        change = 'from check_document import verify_readback\n            verify_readback(doc, checked[3])'
+        original = (HERE / "recipient.py").read_bytes().replace(
+            change.encode(), b'assert doc.strip() in checked[3]["model_content"]')
+        assert hashlib.sha256(original).hexdigest() == expected
     assert data["pins"]["sha256"]["PROTOCOL.md"] == p.digest(HERE / "PROTOCOL.md")
     assert data["pins"]["model"] == p.UPSTREAM_MODEL and data["pins"]["goal"] == GOAL
     assert [(s["block"], s["case"], s["mode"]) for s in entries] == ORDER

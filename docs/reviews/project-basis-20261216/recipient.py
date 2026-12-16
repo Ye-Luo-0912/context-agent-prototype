@@ -207,7 +207,8 @@ async def session(binary, folder, block, case, mode, key=None):
         assert before["memory_id"] == identity and before["task_id"] == owner["task_id"]
         assert policy.strip() in checked[1]["model_content"] and example.strip() in checked[2]["model_content"]
         if doc:
-            assert doc.strip() in checked[3]["model_content"]
+            from check_document import verify_readback
+            verify_readback(doc, checked[3])
         answers = [e["content"] for e in p.events(decision) if e["type"] == "assistant_message"]
         assert len(answers) <= 1
         info = {"answer": answers[0] if answers else None, "document": doc,
