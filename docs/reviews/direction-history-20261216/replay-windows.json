@@ -1,0 +1,59 @@
+{
+  "binary": "54eba60f7ed3c1e2c5b27a7bd60e80224c757f58ba10f1cf8675b4f90bf28c3c",
+  "rows": [
+    {
+      "mode": "plain",
+      "batch": "one_file",
+      "reads": 1,
+      "shared_claim": true,
+      "compacted_exchanges": 0,
+      "restored_chars": 0,
+      "message_chars": 14921
+    },
+    {
+      "mode": "plain",
+      "batch": "eight_headers",
+      "reads": 8,
+      "shared_claim": true,
+      "compacted_exchanges": 0,
+      "restored_chars": 0,
+      "message_chars": 40023
+    },
+    {
+      "mode": "plain",
+      "batch": "eight_files",
+      "reads": 8,
+      "shared_claim": false,
+      "compacted_exchanges": 2,
+      "restored_chars": 34355,
+      "message_chars": 45945
+    },
+    {
+      "mode": "history",
+      "batch": "one_file",
+      "reads": 1,
+      "shared_claim": true,
+      "compacted_exchanges": 0,
+      "restored_chars": 0,
+      "message_chars": 15200
+    },
+    {
+      "mode": "history",
+      "batch": "eight_headers",
+      "reads": 8,
+      "shared_claim": true,
+      "compacted_exchanges": 0,
+      "restored_chars": 0,
+      "message_chars": 40322
+    },
+    {
+      "mode": "history",
+      "batch": "eight_files",
+      "reads": 8,
+      "shared_claim": false,
+      "compacted_exchanges": 2,
+      "restored_chars": 34355,
+      "message_chars": 46244
+    }
+  ]
+}
