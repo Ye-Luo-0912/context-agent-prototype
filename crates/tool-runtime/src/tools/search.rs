@@ -34,6 +34,7 @@ use super::{
     is_not_found_error, missing_path_output, ordinary_view_blocked, with_coverage_footer,
 };
 
+use agent_contracts::grep::{SearchFilter, compile_search_pattern};
 use agent_contracts::{ContentDigest, SearchObservation};
 use std::collections::BTreeMap;
 
@@ -119,36 +120,6 @@ struct GrepArgs {
     /// matches in a partially scanned file.
     #[serde(default)]
     scan_continuation: Option<String>,
-}
-
-#[derive(Default, PartialEq, Eq, Serialize, Deserialize)]
-struct SearchFilter {
-    #[serde(default)]
-    literal: bool,
-    #[serde(default)]
-    ignore_case: bool,
-    #[serde(default)]
-    path_pattern: Option<String>,
-}
-
-fn compile_search_pattern(pattern: &str, literal: bool, ignore_case: bool) -> AgentResult<Regex> {
-    if pattern.is_empty() || pattern.len() > 4_096 {
-        return Err(AgentError::InvalidRequest(
-            "search pattern must be 1..=4096 bytes".into(),
-        ));
-    }
-    let escaped;
-    let expression = if literal {
-        escaped = regex::escape(pattern);
-        &escaped
-    } else {
-        pattern
-    };
-    regex::RegexBuilder::new(expression)
-        .case_insensitive(ignore_case)
-        .size_limit(2 * 1024 * 1024)
-        .build()
-        .map_err(|error| AgentError::InvalidRequest(format!("invalid search pattern: {error}")))
 }
 
 /// Where an unfinished scan stopped, plus the query it is bound to.
@@ -544,10 +515,7 @@ impl Tool for SearchGrepTool {
         let after_path = resumed.as_ref().and_then(|state| state.after_path.clone());
         let scope = display_relative(&self.workspace, &root);
         let scope = if scope.is_empty() { ".".into() } else { scope };
-        let query = ContentDigest::sha256_bytes(
-            &serde_json::to_vec(&(&scope, &args.pattern, &args.filter))
-                .expect("fixed search filter"),
-        );
+        let query = args.filter.query_digest(&scope, &args.pattern);
         // `path` is grep(file-or-directory): a file is searched directly,
         // a directory recursively. (A file handed to the directory walker
         // used to surface as a confusing `directory invalid` failure.)

@@ -9,6 +9,7 @@ pub(in crate::actor) struct ReplyEvidence {
     pub(in crate::actor) disputed_output: Option<String>,
     pub(in crate::actor) disputed_receipt: Option<String>,
     observed: ReplySources,
+    write_search: Option<Box<WriteSearch>>,
     // Acknowledged full exposures only. This does not provide body coverage
     // on a later request or satisfy a write/receipt dependency.
     prior_exposures: Vec<(u64, FileBodyWindow)>,
@@ -29,17 +30,33 @@ pub(in crate::actor) struct ReplyEvidence {
     pending_receipts: BTreeSet<String>,
 }
 
+// One complete search on the request that led to a named write. Keep only
+// verification identities during this turn, never the old result text.
+struct WriteSearch {
+    directive: u64,
+    prior: SearchObservation,
+    addition: Option<Box<super::search_scope::Addition>>,
+}
+
 #[derive(Default)]
 pub(super) struct ReplySources {
     files: BTreeMap<String, Vec<FileBodyWindow>>,
     restored_outputs: Vec<FileBodyWindow>,
     searches: BTreeMap<ContentDigest, SearchObservation>,
+    addition: Option<Box<super::search_scope::Addition>>,
     required_bodies: BTreeSet<String>,
     observed_absences: BTreeSet<String>,
     note_absences: BTreeSet<String>,
 }
 
 impl ReplySources {
+    pub(super) fn attach_search_addition(&mut self, addition: Box<super::search_scope::Addition>) {
+        if self.searches.get(&addition.search.query) == Some(&addition.search) {
+            self.add_file(addition.read.clone());
+            self.addition = Some(addition);
+        }
+    }
+
     pub(super) fn add_file(&mut self, window: FileBodyWindow) {
         let windows = self.files.entry(window.path.clone()).or_default();
         if !windows.contains(&window) {
@@ -122,6 +139,94 @@ struct SuiteRecovery {
 }
 
 impl ReplyEvidence {
+    pub(in crate::actor) fn bind_write_search(
+        &mut self,
+        output: &agent_contracts::ToolOutput,
+        directive: &str,
+        revision: u64,
+    ) {
+        if self.write_search.is_some()
+            || !output.ok
+            || output.tool_name != "fs.write"
+            || self.observed.searches.len() != 1
+        {
+            return;
+        }
+        let Some(facts) = output.native_execution_facts() else {
+            return;
+        };
+        let [touch] = facts.resource_touches() else {
+            return;
+        };
+        if facts.may_mutate_workspace() != Some(true)
+            || touch.revision.is_none()
+            || !agent_contracts::path_exactly_in_directive(directive, &touch.path)
+        {
+            return;
+        }
+        if let Some(search) = self.observed.searches.values().next()
+            && search.complete
+            && search.is_bounded()
+            && !search.directories.is_empty()
+        {
+            self.write_search = Some(Box::new(WriteSearch {
+                directive: revision,
+                prior: search.clone(),
+                addition: None,
+            }));
+        }
+    }
+
+    // An unacknowledged dispatch, omitted note or forged message cannot
+    // extend a previous search. A fresh, complete native scan supersedes it.
+    pub(in crate::actor) fn acknowledge_write_search(&mut self) {
+        let Some(bound) = &mut self.write_search else {
+            return;
+        };
+        let Some(search) = self.observed.searches.get(&bound.prior.query) else {
+            return;
+        };
+        if search.complete {
+            bound.prior.clone_from(search);
+            bound.addition = self
+                .observed
+                .addition
+                .as_ref()
+                .filter(|a| &a.search == search)
+                .cloned();
+        }
+    }
+
+    pub(super) fn carry_write_search(
+        &self,
+        sources: &mut ReplySources,
+        frame: &TurnFrame,
+        directive: u64,
+    ) {
+        let Some(bound) = &self.write_search else {
+            return;
+        };
+        let query = bound.prior.query;
+        if bound.directive != directive || self.pending_searches.contains_key(&query) {
+            return;
+        }
+        let fresh = sources.searches.get(&query).is_some_and(|s| {
+            s.complete && *s != bound.prior && frame.steps.iter().any(|step| {
+                matches!(step,TurnFrameStep::ToolResult {output, facts:Some(facts), ..}
+                    if output.ok && output.tool_name == "search.grep"
+                    && output.native_execution_facts().is_some() && facts.search_observation()==Some(s))
+            })
+        });
+        if !fresh {
+            sources.searches.insert(query, bound.prior.clone());
+            if sources.addition.is_none() {
+                // Revalidate the output version without adding a body to
+                // this request or granting it readback coverage.
+                sources.addition.clone_from(&bound.addition);
+            }
+        }
+    }
+
     pub(in crate::actor) fn included_file(&self, window: &FileBodyWindow) -> bool {
         self.observed
             .files
@@ -299,6 +404,7 @@ impl ReplyEvidence {
                 }
             }
             self.observed.searches.extend(sources.searches);
+            self.observed.addition = sources.addition;
             self.observed
                 .required_bodies
                 .extend(sources.required_bodies);
@@ -506,14 +612,28 @@ impl ReplyEvidence {
                 .cloned();
         }
         for (query, search) in &self.observed.searches {
+            // The only replacement for a directory stamp is a separately
+            // rendered, verified addition to that exact search. Never clear
+            // an earlier unresolved search with an incremental observation.
+            let addition = self
+                .observed
+                .addition
+                .as_ref()
+                .filter(|a| &a.search == search);
             let valid = search
                 .files
                 .iter()
                 .all(|(path, digest)| current(path) == Some(digest.to_string().as_str()))
-                && search
-                    .directories
-                    .iter()
-                    .all(|(path, digest)| memberships.get(path) == Some(digest));
+                && addition.is_none_or(|a| {
+                    !self.pending_searches.contains_key(query)
+                        && current(&a.read.path) == a.read.revision.as_deref()
+                })
+                && search.directories.iter().all(|(path, digest)| {
+                    let expected = addition
+                        .filter(|a| a.directory == *path)
+                        .map_or(digest, |a| &a.current_membership);
+                    memberships.get(path) == Some(expected)
+                });
             if valid {
                 if self
                     .pending_searches
@@ -740,7 +860,7 @@ impl ReplyEvidence {
     }
 }
 
-fn exact_prior_search_arguments<'a>(
+pub(super) fn exact_prior_search_arguments<'a>(
     frame: &'a TurnFrame,
     prior: &SearchObservation,
 ) -> Option<&'a serde_json::Value> {
@@ -2165,6 +2285,7 @@ impl RuntimeActor {
             .keys()
             .chain(turn.reply_evidence.decision_versions.keys())
             .chain(observed.searches.values().flat_map(|row| row.files.keys()))
+            .chain(observed.addition.iter().map(|a| &a.read.path))
             .chain(observed.required_bodies.iter())
             .chain(observed.note_absences.iter())
             .map(String::as_str)
@@ -2725,6 +2846,69 @@ mod tests {
         assert!(!super::asks_only_for_history(
             "the historical review recorded an exception. recommend a decision for this shipment."
         ));
+    }
+
+    #[test]
+    fn search_scope_roll_preserves_obligations_not_body_coverage() {
+        use super::*;
+        let stamp = |s: &str| ContentDigest::sha256_bytes(s.as_bytes());
+        let prior = SearchObservation {
+            scope: ".".into(),
+            query: stamp("question"),
+            files: BTreeMap::from([("input".into(), stamp("source"))]),
+            directories: BTreeMap::from([(".".into(), stamp("initial"))]),
+            complete: true,
+        };
+        let window = FileBodyWindow {
+            path: "out.md".into(),
+            revision: Some(stamp("delivery").to_string()),
+            complete: true,
+            covers_file: true,
+            ..Default::default()
+        };
+        let mut evidence = ReplyEvidence {
+            write_search: Some(Box::new(WriteSearch {
+                directive: 3,
+                prior: prior.clone(),
+                addition: None,
+            })),
+            ..Default::default()
+        };
+        let mut dispatched = ReplySources::default();
+        dispatched.searches.insert(prior.query, prior.clone());
+        dispatched.attach_search_addition(Box::new(crate::actor::model::search_scope::Addition {
+            search: prior.clone(),
+            directory: ".".into(),
+            current_membership: stamp("expanded"),
+            read: window.clone(),
+        }));
+        evidence.set_sources(dispatched, false);
+        let frame = TurnFrame::new("Continue.");
+        let mut rolled = ReplySources::default();
+        evidence.carry_write_search(&mut rolled, &frame, 3);
+        assert!(rolled.addition.is_none());
+        assert_eq!(rolled.searches.get(&prior.query), Some(&prior));
+        evidence.acknowledge_write_search();
+        let mut another = ReplySources::default();
+        evidence.carry_write_search(&mut another, &frame, 4);
+        assert!(another.addition.is_none() && another.searches.is_empty());
+        evidence.carry_write_search(&mut rolled, &frame, 3);
+        assert!(rolled.addition.is_some() && rolled.files.is_empty());
+        evidence.set_sources(rolled, false);
+        assert!(!evidence.included_file(&window));
+        let mut checks = crate::execution::ResourceRevisionChecks::new();
+        checks.insert("input".into(), Ok(Some(stamp("source").to_string())));
+        checks.insert("out.md".into(), Ok(window.revision.clone()));
+        let mut execution = crate::execution::ExecutionState::default();
+        let dirs = BTreeMap::from([(".".into(), stamp("expanded"))]);
+        assert!(!evidence.recheck_sources(&mut execution, &checks, &dirs));
+        assert!(evidence.recheck_sources(&mut execution, &checks, &BTreeMap::new()));
+        assert!(evidence.is_pending());
+        evidence.recheck_sources(&mut execution, &checks, &dirs);
+        assert!(
+            evidence.is_pending(),
+            "stale search requires explicit fresh evidence"
+        );
     }
 
     #[test]

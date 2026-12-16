@@ -97,6 +97,17 @@ pub trait ResourceVersionOracle: Send + Sync {
     ) -> crate::AgentResult<Option<crate::ContentDigest>> {
         Ok(None)
     }
+
+    /// Return the current full stamp only if the earlier directory differs
+    /// by exactly one new regular file. No listing, contents or permission.
+    async fn directory_membership_after_file_added(
+        &self,
+        _directory: &str,
+        _name: &str,
+        _prior: crate::ContentDigest,
+    ) -> crate::AgentResult<Option<crate::ContentDigest>> {
+        Ok(None)
+    }
 }
 
 /// Slash-normalize a workspace path for identity (`\` → `/`, trim, strip

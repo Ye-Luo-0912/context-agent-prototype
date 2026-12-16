@@ -1700,6 +1700,7 @@ impl RuntimeActor {
                 }
                 let acknowledge_restored =
                     self.services.verified_file_context && context_ack.is_some();
+                let acknowledge_search = self.services.search_scope && context_ack.is_some();
                 if let Some(ack) = context_ack
                     && let Err(error) = self.core.acknowledge_context_consumption(ack).await
                 {
@@ -1716,6 +1717,9 @@ impl RuntimeActor {
                     return;
                 }
                 if !structurally_empty {
+                    if acknowledge_search && let Some(turn) = self.state.turn.as_mut() {
+                        turn.reply_evidence.acknowledge_write_search();
+                    }
                     if acknowledge_restored && let Some(turn) = self.state.turn.as_mut() {
                         turn.reply_evidence
                             .acknowledge_restored(turn.execution.directive_revision);
@@ -2791,8 +2795,18 @@ impl RuntimeActor {
             turn.execution
                 .observe_document_sources(&turn.turn_frame, output, argument_digest);
         }
-        if self.services.handoff_reserve || self.services.delivery_state {
+        if self.services.handoff_reserve
+            || self.services.delivery_state
+            || self.services.search_scope
+        {
             turn.execution.remember_task_write(output);
+        }
+        if self.services.search_scope {
+            turn.reply_evidence.bind_write_search(
+                output,
+                &turn.turn_frame.user_message,
+                turn.execution.directive_revision,
+            );
         }
         let observation = match attribution {
             Some(attribution) => turn.execution.observe_tool_attributed(

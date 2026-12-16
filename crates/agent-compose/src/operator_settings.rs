@@ -189,6 +189,7 @@ fn provider_key(name: &str) -> bool {
                 | "FOCUS_AGENT_READ_VIEW"
                 | "FOCUS_AGENT_INVESTIGATION_VIEWS"
                 | "FOCUS_AGENT_DELIVERY_STATE"
+                | "FOCUS_AGENT_SEARCH_SCOPE"
                 | "FOCUS_AGENT_PROJECT_EVOLUTION"
                 | "FOCUS_AGENT_PROJECT_REVISION"
                 | "FOCUS_AGENT_REJECTED_NOTE_HISTORY"

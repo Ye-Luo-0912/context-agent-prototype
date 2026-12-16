@@ -8,6 +8,7 @@ mod continuation;
 mod decision_sources;
 mod project_basis;
 mod reply_evidence;
+mod search_scope;
 mod suite_sequence;
 pub(super) use decision_sources::decision_records;
 
@@ -3036,6 +3037,24 @@ impl RuntimeActor {
                 }
             }
         }
+        let mut search_addition = None;
+        if self.services.search_scope
+            && let Some(scope) = Box::pin(self.search_scope_note(
+                &final_inputs.actual.input,
+                &final_inputs.actual.body_cache_stats.file_body_windows,
+            ))
+            .await
+        {
+            let priced = final_inputs.price_state_note(
+                scope.message,
+                extra_note_limit,
+                wire.as_ref(),
+                |input| self.closeout_body_bytes(input),
+            );
+            if final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut()) {
+                search_addition = scope.addition;
+            }
+        }
         if self.services.delivery_state
             && let Some(note) = self.delivery_state_note(&final_inputs.actual.input)
         {
@@ -3506,6 +3525,9 @@ impl RuntimeActor {
             .flatten();
         let mut reply_sources =
             self.current_reply_sources(&input, &materialized, &body_cache_stats);
+        if let Some(addition) = search_addition {
+            reply_sources.attach_search_addition(addition);
+        }
         if review_included && let Some(review) = &evidence_review {
             for window in review.current_files() {
                 reply_sources.add_file(window);
@@ -3605,6 +3627,11 @@ impl RuntimeActor {
             &body_cache_stats,
             &turn.execution,
             &mut reply_sources,
+        );
+        turn.reply_evidence.carry_write_search(
+            &mut reply_sources,
+            &input.turn_frame,
+            turn.execution.directive_revision,
         );
         turn.reply_evidence
             .set_sources(reply_sources, turn.autonomous_review_pending);

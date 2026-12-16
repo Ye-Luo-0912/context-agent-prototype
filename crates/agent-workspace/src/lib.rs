@@ -3034,6 +3034,39 @@ impl ResourceVersionOracle for Workspace {
     }
 
     async fn directory_membership(&self, path: &str) -> AgentResult<Option<ContentDigest>> {
+        Ok(self
+            .search_directory_members(path)
+            .await?
+            .and_then(agent_contracts::SearchObservation::membership_digest))
+    }
+
+    async fn directory_membership_after_file_added(
+        &self,
+        directory: &str,
+        name: &str,
+        prior: ContentDigest,
+    ) -> AgentResult<Option<ContentDigest>> {
+        use agent_contracts::SearchObservation;
+        if name.is_empty() || name.contains(['/', '\\']) || matches!(name, "." | "..") {
+            return Ok(None);
+        }
+        let Some(mut members) = self.search_directory_members(directory).await? else {
+            return Ok(None);
+        };
+        let Some(index) = members.iter().position(|(n, k)| n == name && *k == 2) else {
+            return Ok(None);
+        };
+        let stamp = SearchObservation::membership_digest(members.clone());
+        members.swap_remove(index);
+        if SearchObservation::membership_digest(members) != Some(prior) {
+            return Ok(None);
+        }
+        Ok(stamp)
+    }
+}
+
+impl Workspace {
+    async fn search_directory_members(&self, path: &str) -> AgentResult<Option<Vec<(String, u8)>>> {
         let path = Path::new(path);
         let open = || -> AgentResult<ConfinedDir> {
             let mut dir = ConfinedDir::open_root(&self.root)
@@ -3092,9 +3125,7 @@ impl ResourceVersionOracle for Workspace {
         if before != identity(&open()?)? {
             return Ok(None);
         }
-        Ok(agent_contracts::SearchObservation::membership_digest(
-            members,
-        ))
+        Ok(Some(members))
     }
 }
 
@@ -3146,6 +3177,43 @@ mod tests {
     use super::*;
     use agent_contracts::{ArgumentDigest, EffectId, OperationId, ToolOperationIdentity, TurnId};
     use std::path::Path;
+
+    #[tokio::test]
+    async fn search_scope_membership_needs_exactly_one_regular_file_addition() {
+        let tmp = tempfile::tempdir().unwrap();
+        let ws = Workspace::open(tmp.path()).await.unwrap();
+        let folder = tmp.path().join("notes");
+        fs::create_dir(&folder).await.unwrap();
+        fs::write(folder.join("source"), "original").await.unwrap();
+        let prior = ws.directory_membership("notes").await.unwrap().unwrap();
+        let check = || ws.directory_membership_after_file_added("notes", "report", prior);
+        assert_eq!(check().await.unwrap(), None);
+        fs::create_dir(folder.join("report")).await.unwrap();
+        assert_eq!(check().await.unwrap(), None);
+        fs::remove_dir(folder.join("report")).await.unwrap();
+        fs::write(folder.join("report"), "delivery").await.unwrap();
+        let current = ws.directory_membership("notes").await.unwrap().unwrap();
+        assert_ne!(prior, current);
+        assert_eq!(check().await.unwrap(), Some(current));
+        assert_eq!(
+            ws.directory_membership_after_file_added("notes", "../report", prior)
+                .await
+                .unwrap(),
+            None
+        );
+        assert_eq!(
+            ws.directory_membership_after_file_added("notes", "report", current)
+                .await
+                .unwrap(),
+            None
+        );
+        fs::write(folder.join("unrelated"), "counterexample")
+            .await
+            .unwrap();
+        assert_eq!(check().await.unwrap(), None);
+        fs::remove_file(folder.join("source")).await.unwrap();
+        assert_eq!(check().await.unwrap(), None);
+    }
 
     #[cfg(windows)]
     #[test]

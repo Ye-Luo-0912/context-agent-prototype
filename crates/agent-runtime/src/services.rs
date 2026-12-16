@@ -159,6 +159,7 @@ pub struct RuntimeServices {
     pub(crate) read_view: bool,
     pub(crate) investigation_views: bool,
     pub(crate) delivery_state: bool,
+    pub(crate) search_scope: bool,
     pub(crate) rejected_note_history: RejectedNoteHistory,
     pub(crate) file_review: bool,
     pub(crate) counterexample_review: bool,
@@ -385,6 +386,7 @@ impl RuntimeServices {
             read_view: false,
             investigation_views: false,
             delivery_state: false,
+            search_scope: false,
             rejected_note_history: RejectedNoteHistory::Full,
             file_review: false,
             counterexample_review: false,
@@ -893,6 +895,13 @@ impl RuntimeServices {
 
     pub(crate) fn named_views(&self) -> bool {
         self.context_blocks && self.read_view && self.investigation_views
+    }
+
+    /// Explain native search scope and account for a single newly written
+    /// and fully read back deliverable in a current answer.
+    pub fn with_search_scope(mut self, enabled: bool) -> Self {
+        self.search_scope = enabled;
+        self
     }
 
     pub fn with_delivery_state(mut self, enabled: bool) -> Self {

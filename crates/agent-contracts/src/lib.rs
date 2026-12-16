@@ -17,6 +17,7 @@ pub use comparison::*;
 mod suite_evidence;
 pub use suite_evidence::{SuiteCounts, SuiteEvidence};
 pub mod file_body;
+pub mod grep;
 pub mod host_policy;
 pub mod ids;
 pub mod input;
