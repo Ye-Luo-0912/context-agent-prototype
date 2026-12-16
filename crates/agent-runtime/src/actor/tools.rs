@@ -2790,6 +2790,8 @@ impl RuntimeActor {
         if self.services.handoff_reserve {
             turn.execution
                 .observe_document_sources(&turn.turn_frame, output, argument_digest);
+        }
+        if self.services.handoff_reserve || self.services.delivery_state {
             turn.execution.remember_task_write(output);
         }
         let observation = match attribution {
