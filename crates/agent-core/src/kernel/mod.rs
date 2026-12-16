@@ -1307,6 +1307,9 @@ impl CoreAuthority {
             };
             if !valid {
                 let message = match request {
+                    Err(error) if call.arguments["op"] == "revise" => {
+                        format!("Invalid project.memory revision: {error}")
+                    }
                     Err(error) => format!(
                         "Invalid project.memory arguments. For publish or withdraw, pass op, id (the note_id), and expected_revision (the note_revision). Use memory_id for search. {error}"
                     ),

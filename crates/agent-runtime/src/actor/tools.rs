@@ -513,6 +513,7 @@ impl RuntimeActor {
         }
         let mut call = call;
         let (attribution, verification_check) = 'preflight: loop {
+            self.bind_project_revision(&mut call);
             let verification_check = match self.conditional_verification_preflight(&call).await {
                 Ok(check) => check,
                 Err(output) => {
@@ -900,7 +901,7 @@ impl RuntimeActor {
             .map(|turn| turn.execution.directive_revision);
         let decision_checks = self.services.decision_checks;
         let goal_outcomes = self.services.goal_outcomes;
-        let memory_preparer = self.project_memory_preparer(&call);
+        let memory_preparer = self.project_memory_preparer(&call, operation_id);
         let project_workspace = (call.name == agent_contracts::PROJECT_MEMORY_TOOL)
             .then(|| self.services.project_memory_workspace().cloned())
             .flatten();
@@ -1907,6 +1908,12 @@ impl RuntimeActor {
                 // validates the run identity and Core-issued lease itself
                 // before committing; Runtime cannot bypass that check by
                 // obtaining an EffectAuthority object.
+                let staged_note = self
+                    .state
+                    .turn
+                    .as_mut()
+                    .and_then(|turn| turn.staged_project_revision.take())
+                    .filter(|(id, _)| *id == completion.operation.operation_id);
                 let output = match settled_effect {
                     Some(result) => match result {
                         EffectCommitDisposition::Receipt {
@@ -1969,6 +1976,12 @@ impl RuntimeActor {
                             self.accrue_checkpoint_debt(
                                 crate::checkpoint::CheckpointDebtReason::DurableWorkspaceMutation,
                             );
+                            if let Some((_, note)) = staged_note {
+                                self.install_task_note(&note);
+                                self.accrue_checkpoint_debt(
+                                    crate::checkpoint::CheckpointDebtReason::TaskNotesChanged,
+                                );
+                            }
                             let mut output = output;
                             if let Some(mut facts) = output.native_execution_facts() {
                                 facts.confirm_file_bodies_committed();

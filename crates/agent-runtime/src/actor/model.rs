@@ -1518,6 +1518,12 @@ impl RuntimeActor {
             for spec in &mut candidates.specs {
                 match spec.name.as_str() {
                     agent_contracts::PROJECT_MEMORY_TOOL => {
+                        if spec.input_schema["properties"]
+                            .get("evidence_paths")
+                            .is_some()
+                        {
+                            continue;
+                        }
                         spec.description =
                             "Publish shares or replaces this task note's project version. Withdraw removes it from search."
                                 .into();

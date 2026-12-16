@@ -21,6 +21,7 @@ const MAX_RECEIPT_BYTES: u64 = 16 * 1024;
 struct PublicationOptions {
     directive_revision: Option<u64>,
     retain_previous: bool,
+    base: Option<TaskNote>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -41,13 +42,8 @@ struct SealedReceipt {
 
 impl Catalog {
     pub(super) fn payload_digest(&self) -> AgentResult<ContentDigest> {
-        if self.version == HISTORY_VERSION {
-            return digest(&(
-                HISTORY_VERSION,
-                &self.entries,
-                &self.heads,
-                &self.last_write,
-            ));
+        if matches!(self.version, HISTORY_VERSION | REVISION_VERSION) {
+            return digest(&(self.version, &self.entries, &self.heads, &self.last_write));
         }
         digest(&(&self.entries, &self.heads, &self.last_write))
     }
@@ -72,6 +68,7 @@ impl Workspace {
                 PublicationOptions {
                     directive_revision: None,
                     retain_previous,
+                    base: None,
                 },
                 None,
                 &CancellationToken::new(),
@@ -97,6 +94,37 @@ impl Workspace {
         publisher_revision: u64,
         cancel: CancellationToken,
     ) -> AgentResult<(ContentDigest, Box<dyn Effect>)> {
+        self.prepare_bound_change(context, target, note, None, publisher_revision, cancel)
+            .await
+    }
+
+    pub async fn prepare_project_revision(
+        &self,
+        context: OperationEffectContext,
+        target: ProjectMemoryWrite,
+        base: TaskNote,
+        note: TaskNote,
+        cancel: CancellationToken,
+    ) -> AgentResult<(ContentDigest, Box<dyn Effect>)> {
+        if !self.supports_project_revision() || target.kind != ProjectMemoryWriteKind::Revise {
+            return Err(AgentError::InvalidRequest(
+                "One-call project revision is unavailable".into(),
+            ));
+        }
+        let revision = note.directive_revision;
+        self.prepare_bound_change(context, target, Some(note), Some(base), revision, cancel)
+            .await
+    }
+
+    async fn prepare_bound_change(
+        &self,
+        context: OperationEffectContext,
+        target: ProjectMemoryWrite,
+        note: Option<TaskNote>,
+        base: Option<TaskNote>,
+        publisher_revision: u64,
+        cancel: CancellationToken,
+    ) -> AgentResult<(ContentDigest, Box<dyn Effect>)> {
         let scope = self.project_memory_scope()?;
         context.validate().map_err(AgentError::InvalidRequest)?;
         let task = context
@@ -117,6 +145,7 @@ impl Workspace {
                 PublicationOptions {
                     directive_revision: Some(publisher_revision),
                     retain_previous,
+                    base,
                 },
                 Some(context),
                 &cancel,
@@ -140,6 +169,35 @@ impl Workspace {
             }
         }
         Ok((prepared.memory_id, Box::new(prepared)))
+    }
+
+    /// Recovery-only read of this session's current, paired publications.
+    /// The caller must match the predecessor AND Core's durable terminal.
+    pub async fn committed_project_revisions(
+        &self,
+        task: TaskId,
+    ) -> AgentResult<Vec<(OperationEffectContext, TaskNote, TaskNote)>> {
+        let scope = self.project_memory_scope()?;
+        tokio::task::spawn_blocking(move || {
+            let Some(snapshot) = scope.search_catalog()? else {
+                return Ok(vec![]);
+            };
+            Ok(snapshot
+                .catalog
+                .entries
+                .iter()
+                .filter(|entry| entry.session == scope.session && entry.note.task_id == task)
+                .filter_map(|entry| {
+                    Some((
+                        entry.revision_receipt.as_ref()?.context.clone(),
+                        entry.previous.as_ref()?.note.clone(),
+                        entry.note.clone(),
+                    ))
+                })
+                .collect())
+        })
+        .await
+        .map_err(|e| storage("read committed revisions", e))?
     }
 
     pub(crate) fn reconcile_project_memory_write(
@@ -173,6 +231,26 @@ impl ProjectMemoryScope {
         }
         for entry in &catalog.entries {
             let note_digest = digest(&entry.note)?;
+            if let Some(receipt) = &entry.revision_receipt {
+                self.verify_receipt(receipt)?;
+                if catalog.version != REVISION_VERSION
+                    || receipt.target.kind != ProjectMemoryWriteKind::Revise
+                    || receipt.session != entry.session
+                    || receipt.memory_id != self.entry_id(entry)
+                    || receipt.target.note_revision != entry.note.revision
+                    || entry
+                        .previous
+                        .as_ref()
+                        .and_then(|old| old.note.revision.checked_add(1))
+                        != Some(entry.note.revision)
+                    || !matches_revision(&receipt.context, &entry.note)
+                {
+                    return Err(storage(
+                        "verify revision",
+                        "record differs from committed revision identity",
+                    ));
+                }
+            }
             if let Some(p) = &entry.previous
                 && (p.note.task_id != entry.note.task_id
                     || p.note.id != entry.note.id
@@ -226,7 +304,7 @@ impl ProjectMemoryScope {
                 );
             }
         }
-        if catalog.version != HISTORY_VERSION {
+        if catalog.version < HISTORY_VERSION {
             catalog.version = VERSION;
         }
         Ok(catalog)
@@ -256,6 +334,56 @@ impl ProjectMemoryScope {
         let lock = writer_lock(&dir)?;
         let mut catalog = self.mutable_catalog(&dir)?;
         match (target.kind, note) {
+            (ProjectMemoryWriteKind::Revise, Some(note)) => {
+                let original = options.base.as_ref().ok_or_else(|| {
+                    AgentError::InvalidRequest("Missing project revision base".into())
+                })?;
+                let operation = context.as_ref().ok_or_else(|| {
+                    AgentError::InvalidRequest("Missing project revision operation".into())
+                })?;
+                // Compare the full checkpointed base under the same writer lock
+                // held until commit. A tombstone is never a replaceable entry.
+                if !catalog
+                    .entries
+                    .iter()
+                    .any(|row| self.entry_id(row) == memory_id && row.note == *original)
+                {
+                    return Err(AgentError::InvalidRequest("The shared record is absent, withdrawn, or differs from the task revision. Nothing was replaced.".into()));
+                }
+                if !options.retain_previous
+                    || note.task_id != task
+                    || note.id != target.note_id
+                    || note.revision != target.note_revision
+                    || original.revision.checked_add(1) != Some(note.revision)
+                    || !matches_revision(operation, &note)
+                    || encode(&note)?.len() > MAX_TASK_NOTE_BYTES
+                {
+                    return Err(AgentError::InvalidRequest(
+                        "Project revision does not match its admitted finding and sources".into(),
+                    ));
+                }
+                let receipt = PublicationReceipt {
+                    context: operation.clone(),
+                    target: target.clone(),
+                    session: self.session.clone(),
+                    memory_id,
+                };
+                publish_entry(
+                    self,
+                    &mut catalog,
+                    memory_id,
+                    note,
+                    options.directive_revision,
+                    true,
+                )?;
+                let entry = catalog
+                    .entries
+                    .last_mut()
+                    .filter(|entry| self.entry_id(entry) == memory_id)
+                    .ok_or_else(|| storage("prepare revision", "missing staged successor"))?;
+                entry.revision_receipt = Some(Box::new(receipt));
+                catalog.version = REVISION_VERSION;
+            }
             (ProjectMemoryWriteKind::Publish, Some(note))
                 if note.task_id == task
                     && note.id == target.note_id
@@ -470,6 +598,47 @@ impl ProjectMemoryScope {
     }
 }
 
+// The effect binds the exact approved value and ordered evidence paths,
+// not merely the public record name. The source versions are verified by
+// Runtime again after approval and remain bound to the original reads.
+fn matches_revision(context: &OperationEffectContext, note: &TaskNote) -> bool {
+    let Some(base) = note.revision.checked_sub(1).filter(|n| *n > 0) else {
+        return false;
+    };
+    if context.identity.task_id != Some(note.task_id)
+        || note.kind != agent_contracts::TaskNoteKind::Finding
+        || note
+            .basis
+            .as_ref()
+            .is_none_or(|basis| basis.scope != agent_contracts::TaskNoteScope::Sources)
+        || note.evidence.is_empty()
+        || note.evidence.len() > agent_contracts::MAX_TASK_NOTE_SOURCES
+    {
+        return false;
+    }
+    let mut paths = Vec::new();
+    for source in &note.evidence {
+        let Some(window) = source.observed_body.as_ref() else {
+            return false;
+        };
+        if !source.ok
+            || source.tool != "fs.read"
+            || source.run_id != context.identity.run_id
+            || source.turn_id != context.identity.turn_id
+            || !window.complete
+            || !window.covers_file
+            || !source.resources.iter().any(|r| {
+                r.path == window.path && r.revision.is_some() && r.revision == window.revision
+            })
+        {
+            return false;
+        }
+        paths.push(&window.path);
+    }
+    let args = serde_json::json!({"op":"revise","id":note.id,"expected_revision":base,"text":note.text,"evidence_paths":paths});
+    context.identity.argument_digest == agent_contracts::ArgumentDigest::from_json(&args)
+}
+
 fn publish_entry(
     scope: &ProjectMemoryScope,
     catalog: &mut Catalog,
@@ -521,7 +690,7 @@ fn publish_entry(
         // In the same staged catalog as the new head. A failed prepare,
         // cancellation or rejected commit leaves the active record intact.
         if retain_previous || prior.previous.is_some() {
-            catalog.version = HISTORY_VERSION;
+            catalog.version = catalog.version.max(HISTORY_VERSION);
             previous = Some(Box::new(PreviousPublication {
                 note: prior.note,
                 publisher_directive_revision: prior.publisher_directive_revision,
@@ -534,6 +703,7 @@ fn publish_entry(
         note,
         publisher_directive_revision: publisher_revision,
         previous,
+        revision_receipt: None,
     });
     Ok(())
 }

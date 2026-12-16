@@ -21,8 +21,12 @@ fn put(call: &ToolCall) -> bool {
 }
 
 fn recent(frame: &TurnFrame) -> impl Iterator<Item = (&ToolCall, &ToolOutput)> {
+    recent_steps(&frame.steps)
+}
+
+fn recent_steps(steps: &[TurnFrameStep]) -> impl Iterator<Item = (&ToolCall, &ToolOutput)> {
     // Never infer absence outside the observed part of this turn.
-    let steps = &frame.steps[frame.steps.len().saturating_sub(128)..];
+    let steps = &steps[steps.len().saturating_sub(128)..];
     steps.iter().enumerate().rev().filter_map(|(index, step)| {
         let TurnFrameStep::ToolResult { output, .. } = step else {
             return None;
@@ -168,7 +172,10 @@ pub(super) fn outcome(turn: &ActiveTurn) -> Option<NoteOutcome<'_>> {
     let (call, _) = recent(&turn.turn_frame).find(|(c, _)| {
         put(c)
             || c.name == PROJECT_MEMORY_TOOL
-                && matches!(c.arguments["op"].as_str(), Some("publish" | "withdraw"))
+                && matches!(
+                    c.arguments["op"].as_str(),
+                    Some("publish" | "withdraw" | "revise")
+                )
     })?;
     let id = note_id(call)?;
     let revision = turn.execution.task_notes.get(id).map(|note| note.revision);
@@ -203,7 +210,12 @@ pub(super) fn outcome(turn: &ActiveTurn) -> Option<NoteOutcome<'_>> {
         } else if c.name == PROJECT_MEMORY_TOOL
             && result.project == "not_confirmed"
             && revision.is_some()
-            && c.arguments["expected_revision"].as_u64() == revision
+            && (c.arguments["expected_revision"].as_u64() == revision
+                || (c.arguments["op"] == "revise"
+                    && o.metadata["replaces_revision"]
+                        .as_u64()
+                        .and_then(|n| n.checked_add(1))
+                        == revision))
             && o.ok
             && o.native_execution_facts().is_some()
             && o.metadata["note_revision"].as_u64() == revision
@@ -212,6 +224,13 @@ pub(super) fn outcome(turn: &ActiveTurn) -> Option<NoteOutcome<'_>> {
                 .is_some_and(|s| !s.is_empty())
         {
             result.project = match (c.arguments["op"].as_str(), o.metadata["state"].as_str()) {
+                (Some("revise"), Some("published")) => {
+                    if result.last_put == "not_observed" {
+                        result.last_put = "task_local";
+                        result.persistence = Some("project_catalog");
+                    }
+                    "published"
+                }
                 (Some("publish"), Some("published")) => "published",
                 (Some("withdraw"), Some("withdrawn")) => "withdrawn",
                 _ => continue,

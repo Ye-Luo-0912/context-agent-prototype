@@ -72,7 +72,15 @@ pub async fn compose_operator_session_with_environment(
         Some(plan) => plan.open_workspace().await?,
         None => Workspace::open_with_state_dir(&settings.workspace, &settings.state_dir).await?,
     };
-    let workspace = workspace.with_project_revision_history(evolve);
+    let revise = env.var("FOCUS_AGENT_PROJECT_REVISION").as_deref() == Ok("1");
+    if revise && (!evolve || !workspace.has_project_memory()) {
+        anyhow::bail!(
+            "FOCUS_AGENT_PROJECT_REVISION requires a named project with FOCUS_AGENT_PROJECT_EVOLUTION enabled"
+        );
+    }
+    let workspace = workspace
+        .with_project_revision_history(evolve)
+        .with_project_revision(revise);
     let python = env.var(tool_runtime::PYTHON_EXECUTABLE_ENV).ok();
     let RecipeCatalog {
         recipes,

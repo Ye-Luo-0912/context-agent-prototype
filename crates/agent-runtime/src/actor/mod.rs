@@ -466,6 +466,9 @@ struct ActiveTurn {
     reply_evidence: model::ReplyEvidence,
     /// The version named by the current input before a model-authored update.
     earlier_named_task_notes: Vec<crate::execution::task_notes::EarlierTaskNote>,
+    /// Transient mirror of a proposed catalog revision. Install only on
+    /// this operation's durable, acknowledged effect receipt.
+    staged_project_revision: Option<(OperationId, Box<agent_contracts::TaskNote>)>,
     /// Where the turn is in its commit lifecycle (see `TurnState`).
     turn_state: TurnState,
     op: Option<InFlightOp>,
@@ -979,6 +982,7 @@ mod edit_attempt_tests {
             suite_reply_basis: None,
             reply_evidence: Default::default(),
             earlier_named_task_notes: Vec::new(),
+            staged_project_revision: None,
             turn_state: TurnState::Running,
             op: None,
             execution: ExecutionState::default(),

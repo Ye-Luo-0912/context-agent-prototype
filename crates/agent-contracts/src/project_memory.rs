@@ -44,8 +44,22 @@ impl ProjectMemoryView {
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ProjectMemoryRequest {
     Search(ProjectMemoryQuery),
-    Publish { id: String, expected_revision: u64 },
-    Withdraw { id: String, expected_revision: u64 },
+    Publish {
+        id: String,
+        expected_revision: u64,
+    },
+    Withdraw {
+        id: String,
+        expected_revision: u64,
+    },
+    /// Atomically replace the existing shared head with a new source-bound
+    /// finding. The admitted call always includes the exact prior revision.
+    Revise {
+        id: String,
+        expected_revision: u64,
+        text: String,
+        evidence_paths: Vec<String>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -53,10 +67,11 @@ pub enum ProjectMemoryRequest {
 pub enum ProjectMemoryWriteKind {
     Publish,
     Withdraw,
+    Revise,
 }
 
-/// Host-bound authority for one catalog change. The model supplies only the
-/// note identity and revision, never the project scope.
+/// Host-bound authority for one catalog change. The model never supplies
+/// project scope. The operation digest binds the full admitted arguments.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProjectMemoryWrite {
@@ -76,6 +91,8 @@ struct ProjectMemoryArguments {
     view: Option<ProjectMemoryView>,
     id: Option<String>,
     expected_revision: Option<u64>,
+    text: Option<String>,
+    evidence_paths: Option<Vec<String>>,
 }
 
 impl ProjectMemoryRequest {
@@ -90,12 +107,21 @@ impl ProjectMemoryRequest {
                 id,
                 expected_revision,
             } => (ProjectMemoryWriteKind::Withdraw, id, expected_revision),
+            Self::Revise {
+                id,
+                expected_revision,
+                ..
+            } => (ProjectMemoryWriteKind::Revise, id, expected_revision),
         };
         Some(ProjectMemoryWrite {
             project,
             kind,
             note_id: note_id.clone(),
-            note_revision: *note_revision,
+            note_revision: if kind == ProjectMemoryWriteKind::Revise {
+                note_revision.checked_add(1)?
+            } else {
+                *note_revision
+            },
         })
     }
 
@@ -105,11 +131,16 @@ impl ProjectMemoryRequest {
             .map_err(|error| AgentError::InvalidRequest(format!("project.memory: {error}")))?;
         let invalid = || {
             AgentError::InvalidRequest(
-            "project.memory requires search with query, or publish/withdraw with a note ID and revision".into()
-        )
+                "project.memory requires a search query or an exact note write. Revision also needs text and evidence_paths.".into()
+            )
         };
+        let no_query = args.query.is_none()
+            && args.limit.is_none()
+            && args.cursor.is_none()
+            && args.view.is_none();
+        let no_finding = args.text.is_none() && args.evidence_paths.is_none();
         let request = match args.op.as_str() {
-            "search" if args.id.is_none() && args.expected_revision.is_none() => {
+            "search" if args.id.is_none() && args.expected_revision.is_none() && no_finding => {
                 Self::Search(ProjectMemoryQuery {
                     query: args.query.ok_or_else(invalid)?,
                     limit: args.limit.unwrap_or(3),
@@ -117,12 +148,7 @@ impl ProjectMemoryRequest {
                     view: args.view.unwrap_or_default(),
                 })
             }
-            "publish" | "withdraw"
-                if args.query.is_none()
-                    && args.limit.is_none()
-                    && args.cursor.is_none()
-                    && args.view.is_none() =>
-            {
+            "publish" | "withdraw" if no_query && no_finding => {
                 let id = args.id.ok_or_else(invalid)?;
                 let expected_revision = args.expected_revision.ok_or_else(invalid)?;
                 if args.op == "publish" {
@@ -137,6 +163,16 @@ impl ProjectMemoryRequest {
                     }
                 }
             }
+            "revise" if no_query => Self::Revise {
+                id: args.id.ok_or_else(invalid)?,
+                expected_revision: args.expected_revision.ok_or_else(|| {
+                    AgentError::InvalidRequest(
+                        "Revision needs an observed shared head in this turn or its exact expected_revision.".into()
+                    )
+                })?,
+                text: args.text.ok_or_else(invalid)?,
+                evidence_paths: args.evidence_paths.ok_or_else(invalid)?,
+            },
             _ => return Err(invalid()),
         };
         request.validate().map_err(AgentError::InvalidRequest)?;
@@ -146,6 +182,26 @@ impl ProjectMemoryRequest {
     pub fn validate(&self) -> Result<(), String> {
         match self {
             Self::Search(query) => query.validate(),
+            Self::Revise {
+                id,
+                expected_revision,
+                text,
+                evidence_paths,
+            } => {
+                if *expected_revision == 0 || *expected_revision == u64::MAX {
+                    return Err("revise requires an existing revision with a successor".into());
+                }
+                crate::TaskNoteRequest::Put {
+                    id: id.clone(),
+                    expected_revision: *expected_revision,
+                    text: text.clone(),
+                    scope: crate::TaskNoteScope::Sources,
+                    kind: crate::TaskNoteKind::Finding,
+                    evidence_call_ids: Vec::new(),
+                    evidence_paths: evidence_paths.clone(),
+                }
+                .validate()
+            }
             Self::Publish {
                 id,
                 expected_revision,
@@ -312,6 +368,38 @@ pub struct ProjectMemorySearch {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn revision_requires_one_bound_head_and_an_exact_finding() {
+        let args = json!({"op":"revise","id":"source","expected_revision":1,
+            "text":"Updated finding","evidence_paths":["a.txt"]});
+        let parse = ProjectMemoryRequest::from_tool_arguments;
+        let write = parse(&args)
+            .unwrap()
+            .write_target(ContentDigest::sha256_bytes(b"p"))
+            .unwrap();
+        assert_eq!(write.kind, ProjectMemoryWriteKind::Revise);
+        assert_eq!(write.note_revision, 2);
+        for bad in [
+            json!({"expected_revision":null}),
+            json!({"expected_revision":0}),
+            json!({"expected_revision":u64::MAX}),
+            json!({"text":"x".repeat(401)}),
+            json!({"op":"publish"}),
+            json!({"op":"withdraw"}),
+            json!({"query":"x"}),
+            json!({"kind":"decision"}),
+            json!({"evidence_paths":[]}),
+            json!({"evidence_paths":["a","b","c","d","e"]}),
+        ] {
+            let mut changed = args.clone();
+            changed
+                .as_object_mut()
+                .unwrap()
+                .extend(bad.as_object().unwrap().clone());
+            assert!(parse(&changed).is_err(), "{bad}");
+        }
+    }
 
     #[test]
     fn previous_is_a_point_lookup_not_a_search_or_a_write() {

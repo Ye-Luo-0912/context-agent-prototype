@@ -1293,6 +1293,192 @@ async fn project_memory_cancellation_keeps_status_live_while_a_catalog_is_staged
 
 const RUNTIME_CRASH_ROOT: &str = "TB268_PROJECT_MEMORY_RUNTIME_CRASH_FIXTURE";
 
+async fn revision_owner(
+    root: &Path,
+    home: &Path,
+    steps: Vec<Step>,
+) -> (ComposedRuntime, agent_workspace::ExclusiveFileLock) {
+    let session = NamedSession::open(&root.join("workspace"), home, "revision-owner")
+        .await
+        .unwrap();
+    let lock = session.acquire().unwrap();
+    let plan = session.plan(false).await.unwrap();
+    let workspace = plan
+        .open_workspace()
+        .await
+        .unwrap()
+        .with_project_revision_history(true)
+        .with_project_revision(true);
+    let setup = setup_in_workspace(
+        root,
+        workspace,
+        true,
+        tool_runtime::VerificationSandbox::Host,
+    )
+    .await;
+    let runtime = open_with_model(&setup, Script::new(steps), 32).await;
+    session
+        .boot(&runtime.instance, &setup.workspace, plan.checkpoint)
+        .await
+        .unwrap();
+    (runtime, lock)
+}
+
+async fn seed_revision(root: &Path, home: &Path) -> String {
+    seed_project(root);
+    let mut steps = discover();
+    steps.extend([
+        step(
+            "capability.manage",
+            "load-notes",
+            json!({"op":"find_load","query":"task.notes"}),
+        ),
+        step("fs.read", "parser", json!({"path":"rollup/parse.py"})),
+        step(
+            "task.notes",
+            "save",
+            json!({
+                "op":"put","id":"parser","expected_revision":0,"kind":"finding","scope":"sources",
+                "text":"original finding","evidence_paths":["rollup/parse.py"]
+            }),
+        ),
+        step(
+            PROJECT_MEMORY_TOOL,
+            "seed",
+            json!({"op":"publish","id":"parser","expected_revision":1}),
+        ),
+    ]);
+    let (runtime, _lock) = revision_owner(root, home, steps).await;
+    let rows = turn(&runtime, "Publish a finding.").await;
+    let seed = output(&rows, "seed");
+    assert!(seed.ok, "{seed:?}");
+    let id = seed.metadata["memory_id"].as_str().unwrap().to_owned();
+    runtime.shutdown().await.unwrap();
+    id
+}
+
+fn revision_args() -> Value {
+    json!({"op":"revise","id":"parser","text":"revised finding","evidence_paths":["rollup/parse.py"]})
+}
+
+const REVISION_CRASH_ROOT: &str = "FOCUS_PROJECT_REVISION_CRASH_FIXTURE";
+
+#[tokio::test]
+#[ignore = "child fixture for an interrupted revision"]
+async fn project_memory_revision_crash_child() {
+    let dir = PathBuf::from(std::env::var_os(REVISION_CRASH_ROOT).unwrap());
+    let mut steps = discover();
+    steps.extend([
+        recall("prior", "original finding"),
+        step("fs.read", "new-read", json!({"path":"rollup/parse.py"})),
+        step(PROJECT_MEMORY_TOOL, "revise", revision_args()),
+    ]);
+    let (runtime, _lock) = revision_owner(&dir.join("project"), &dir.join("sessions"), steps).await;
+    let rows = turn(&runtime, "Revise the parser finding.").await;
+    panic!(
+        "revision did not reach commit: {:?}",
+        output(&rows, "revise")
+    );
+}
+
+#[tokio::test]
+async fn project_memory_revision_recovers_both_views_without_replaying_the_write() {
+    for (point, expected) in [
+        ("effect-after-prepare", 1),
+        ("effect-applied-before-ack", 2),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("project");
+        let home = dir.path().join("sessions");
+        let id = seed_revision(&root, &home).await;
+        let child = tokio::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--ignored",
+                "--exact",
+                "project_memory::project_memory_revision_crash_child",
+                "--nocapture",
+            ])
+            .env(REVISION_CRASH_ROOT, dir.path())
+            .env("FOCUS_AGENT_FAILPOINTS", point)
+            .kill_on_drop(true)
+            .output();
+        let crash = tokio::time::timeout(Duration::from_secs(80), child)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            crash.status.code(),
+            Some(9),
+            "{}",
+            String::from_utf8_lossy(&crash.stderr)
+        );
+        assert!(String::from_utf8_lossy(&crash.stderr).contains(point));
+        if expected == 2 {
+            // A sibling makes the last catalog receipt belong to another operation.
+            publish(&root, &home, true).await.unwrap();
+        }
+        for _ in 0..2 {
+            let steps = vec![
+                step(
+                    "capability.manage",
+                    "load-list",
+                    json!({"op":"load","name":"task.notes"}),
+                ),
+                step("task.notes", "list", json!({"op":"list","id":"parser"})),
+            ];
+            let (runtime, _lock) = revision_owner(&root, &home, steps).await;
+            let rows = turn(&runtime, "Inspect the parser finding.").await;
+            let result = output(&rows, "list");
+            let local: Value = serde_json::from_str(&result.model_content).unwrap();
+            let note = &local["notes"][0]["note"];
+            let shared = runtime
+                .workspace
+                .search_project_notes(id.clone(), 1)
+                .await
+                .unwrap();
+            assert_eq!(shared.matching, 1);
+            assert_eq!(shared.matches[0].note.revision, expected);
+            assert_eq!(note["revision"], expected, "{point}: {local}");
+            assert_eq!(note["text"], shared.matches[0].note.text);
+            runtime.shutdown().await.unwrap();
+        }
+    }
+}
+
+#[tokio::test]
+async fn project_memory_revision_rejects_unseen_bases_and_stale_requests() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("project");
+    let home = dir.path().join("sessions");
+    let id = seed_revision(&root, &home).await;
+    let mut steps = discover();
+    let mut batch = call(
+        PROJECT_MEMORY_TOOL,
+        "lookup",
+        json!({"op":"search","query":id}),
+    );
+    batch.extend(call(PROJECT_MEMORY_TOOL, "unseen", revision_args()));
+    let mut stale = revision_args();
+    stale["expected_revision"] = json!(2);
+    steps.extend([
+        step("fs.read", "parser-now", json!({"path":"rollup/parse.py"})),
+        Step::Calls(batch),
+        step(PROJECT_MEMORY_TOOL, "stale", stale),
+        step(PROJECT_MEMORY_TOOL, "accepted", revision_args()),
+    ]);
+    let (runtime, _lock) = revision_owner(&root, &home, steps).await;
+    let rows = turn(&runtime, "Revise the finding.").await;
+    assert!(output(&rows, "lookup").ok);
+    assert!(!output(&rows, "unseen").ok);
+    assert!(!output(&rows, "stale").ok);
+    let accepted = output(&rows, "accepted");
+    assert!(accepted.ok, "{accepted:?}");
+    assert_eq!(accepted.metadata["memory_id"], id);
+    assert_eq!(accepted.metadata["note_revision"], 2);
+    assert_eq!(accepted.metadata["replaces_revision"], 1);
+    runtime.shutdown().await.unwrap();
+}
+
 #[tokio::test]
 #[ignore = "child fixture for the normal Core commit and recovery path"]
 async fn project_memory_runtime_crash_child() {

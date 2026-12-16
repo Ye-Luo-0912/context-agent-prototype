@@ -358,7 +358,9 @@ impl BuiltinToolDispatcher {
             Arc::new(TaskNotesTool),
         ];
         if workspace.has_project_memory() {
-            tools.push(Arc::new(ProjectMemoryTool));
+            tools.push(Arc::new(ProjectMemoryTool {
+                revise: workspace.supports_project_revision(),
+            }));
         }
         if let Some(tool) = VerificationRunTool::new(
             workspace.clone(),

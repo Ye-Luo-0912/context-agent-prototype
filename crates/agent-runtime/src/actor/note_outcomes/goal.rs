@@ -1,6 +1,6 @@
 //! Link the current user's words to named observations. No inference of
 //! authorization, mandatory work, semantic correctness, or task completion.
-use super::{ActiveTurn, note_id, recent};
+use super::{ActiveTurn, TurnFrameStep, note_id, recent_steps};
 use crate::{
     execution::task_notes::{TaskNotePriority, mentions_note_id, task_note_priority},
     prompt::ProtocolBodyAssemblyStats,
@@ -8,8 +8,24 @@ use crate::{
 use agent_contracts::{ModelMessage, PROJECT_MEMORY_TOOL, ResourceFreshness, TaskProgressView};
 use serde_json::{Value, json};
 
-fn shared_observation(turn: &ActiveTurn, id: &str) -> Option<Value> {
-    for (call, out) in recent(&turn.turn_frame) {
+pub(in crate::actor) fn observed_revision(turn: &ActiveTurn, id: &str) -> Option<u64> {
+    // An earlier tool in this batch may have run, but its result could not
+    // have informed the model's decision to revise.
+    let steps = &turn.turn_frame.steps;
+    let batch = steps
+        .iter()
+        .rposition(|s| matches!(s, TurnFrameStep::AssistantToolCalls { .. }))?;
+    let observed = shared_observation(&steps[..batch], id)?;
+    if observed["receipt"] == "withdrawn" {
+        return None;
+    }
+    observed["lookup"]["revision"]
+        .as_u64()
+        .or_else(|| observed["revision"].as_u64())
+}
+
+fn shared_observation(steps: &[TurnFrameStep], id: &str) -> Option<Value> {
+    for (call, out) in recent_steps(steps) {
         if call.name != PROJECT_MEMORY_TOOL || !out.ok || out.native_execution_facts().is_none() {
             continue;
         }
@@ -21,8 +37,13 @@ fn shared_observation(turn: &ActiveTurn, id: &str) -> Option<Value> {
                 return Some(json!({"lookup":hit}));
             }
         } else if note_id(call) == Some(id)
-            && let Some(rev) = call.arguments["expected_revision"].as_u64()
-            && out.metadata["note_revision"] == rev
+            && let Some(rev) = out.metadata["note_revision"].as_u64()
+            && (call.arguments["expected_revision"] == rev
+                || (call.arguments["op"] == "revise"
+                    && out.metadata["replaces_revision"]
+                        .as_u64()
+                        .and_then(|r| r.checked_add(1))
+                        == Some(rev)))
             && out.metadata["memory_id"]
                 .as_str()
                 .is_some_and(|x| !x.is_empty())
@@ -31,7 +52,7 @@ fn shared_observation(turn: &ActiveTurn, id: &str) -> Option<Value> {
                 call.arguments["op"].as_str(),
                 out.metadata["state"].as_str(),
             ) {
-                (Some("publish"), Some("published")) => "published",
+                (Some("publish" | "revise"), Some("published")) => "published",
                 (Some("withdraw"), Some("withdrawn")) => "withdrawn",
                 _ => continue,
             };
@@ -62,7 +83,7 @@ pub(in crate::actor) fn project(
         {
             continue;
         }
-        let shared = shared_observation(turn, &note.id);
+        let shared = shared_observation(&turn.turn_frame.steps, &note.id);
         let observed_revision = shared.as_ref().and_then(|v| {
             v["lookup"]["revision"]
                 .as_u64()

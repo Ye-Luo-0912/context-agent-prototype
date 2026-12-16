@@ -181,6 +181,7 @@ fn provider_key(name: &str) -> bool {
                 | "FOCUS_AGENT_DECISION_CHECKS"
                 | "FOCUS_AGENT_GOAL_OUTCOMES"
                 | "FOCUS_AGENT_PROJECT_EVOLUTION"
+                | "FOCUS_AGENT_PROJECT_REVISION"
                 | "FOCUS_AGENT_REJECTED_NOTE_HISTORY"
                 | "AGENT_DEMO"
         )

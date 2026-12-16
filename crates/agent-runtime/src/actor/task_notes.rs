@@ -88,7 +88,10 @@ impl RuntimeActor {
         })
     }
 
-    fn prepare_task_note(&self, request: TaskNoteRequest) -> AgentResult<(TaskNote, bool)> {
+    pub(super) fn prepare_task_note(
+        &self,
+        request: TaskNoteRequest,
+    ) -> AgentResult<(TaskNote, bool)> {
         request.validate().map_err(AgentError::InvalidRequest)?;
         let task_id = self
             .state
@@ -315,7 +318,7 @@ impl RuntimeActor {
         Some((completion, pending.interrupt))
     }
 
-    fn install_task_note(&mut self, note: &TaskNote) {
+    pub(super) fn install_task_note(&mut self, note: &TaskNote) {
         use crate::execution::task_notes::{EarlierTaskNote, TaskNoteQuery};
 
         let turn = self.state.turn.as_mut().expect("current note turn");

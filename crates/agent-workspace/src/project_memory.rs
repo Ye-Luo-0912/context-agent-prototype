@@ -25,6 +25,7 @@ const LEGACY_VERSION: u8 = 1;
 const EVICTING_VERSION: u8 = 2;
 const VERSION: u8 = 3;
 const HISTORY_VERSION: u8 = 4;
+const REVISION_VERSION: u8 = 5;
 const DIR: &str = ".project-memory-v1";
 const CATALOG: &str = "catalog.json";
 const LOCK: &str = "writer.lock";
@@ -51,6 +52,8 @@ struct Publication {
     publisher_directive_revision: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     previous: Option<Box<PreviousPublication>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    revision_receipt: Option<Box<mutation::PublicationReceipt>>,
 }
 
 // Deliberately non-recursive. The previous published note can differ from
@@ -159,6 +162,15 @@ impl Workspace {
 
     pub fn retains_project_predecessor(&self) -> bool {
         self.retain_project_predecessor
+    }
+
+    pub fn with_project_revision(mut self, enabled: bool) -> Self {
+        self.revise_project_note = enabled;
+        self
+    }
+
+    pub fn supports_project_revision(&self) -> bool {
+        self.revise_project_note && self.retain_project_predecessor && self.has_project_memory()
     }
 
     /// Host-only association after opening a named shared workspace.
@@ -454,10 +466,15 @@ impl ProjectMemoryScope {
             LEGACY_VERSION if catalog.heads.is_empty() && catalog.last_write.is_none() => {
                 entries_digest
             }
-            EVICTING_VERSION | VERSION | HISTORY_VERSION => catalog.payload_digest()?,
+            EVICTING_VERSION | VERSION | HISTORY_VERSION | REVISION_VERSION => {
+                catalog.payload_digest()?
+            }
             _ => return Err(storage("verify catalog", "unsupported version")),
         };
-        let entry_limit = if matches!(catalog.version, VERSION | HISTORY_VERSION) {
+        let entry_limit = if matches!(
+            catalog.version,
+            VERSION | HISTORY_VERSION | REVISION_VERSION
+        ) {
             MAX_REVISION_HEADS
         } else {
             LEGACY_MAX_ENTRIES
@@ -474,7 +491,8 @@ impl ProjectMemoryScope {
         let mut positions = HashMap::with_capacity(catalog.entries.len());
         for (index, entry) in catalog.entries.iter().enumerate() {
             if !valid_project_session_name(&entry.session)
-                || (entry.previous.is_some() && catalog.version != HISTORY_VERSION)
+                || (entry.previous.is_some() && catalog.version < HISTORY_VERSION)
+                || (entry.revision_receipt.is_some() && catalog.version != REVISION_VERSION)
                 || positions.insert(self.entry_id(entry), index).is_some()
             {
                 return Err(storage(

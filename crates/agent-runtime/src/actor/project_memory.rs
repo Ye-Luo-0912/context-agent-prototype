@@ -246,9 +246,88 @@ impl RuntimeActor {
         Some(message)
     }
 
-    pub(super) fn project_memory_preparer(
+    /// A catalog commit can precede the next checkpoint. Rebuild only the
+    /// local view, never a publication or an effect acknowledgement.
+    pub(super) async fn restore_project_revision_mirrors(
         &self,
+        checkpoint: &mut RuntimeCheckpoint,
+    ) -> AgentResult<()> {
+        use agent_contracts::{
+            EffectDurability, OperationQueryResult, OperationState, OperationTerminal,
+        };
+        let Some(workspace) = self
+            .services
+            .project_memory_workspace()
+            .filter(|w| w.supports_project_revision())
+        else {
+            return Ok(());
+        };
+        let Some(task) = checkpoint.tasks.tasks.iter_mut().find(|t| {
+            Some(t.id) == checkpoint.current_task_id
+                && t.status != crate::task::TaskStatus::Completed
+                && !t.resume.task_notes.entries.is_empty()
+        }) else {
+            return Ok(());
+        };
+        let mut changed = false;
+        for (op, prior, note) in workspace.committed_project_revisions(task.id).await? {
+            if task.resume.task_notes.get(&prior.id) != Some(&prior) {
+                continue;
+            }
+            let confirmed = matches!(
+                self.core.query_operation(op.identity.operation_id),
+                OperationQueryResult::Found { snapshot } if snapshot.identity == op.identity
+                    && matches!(snapshot.state, OperationState::Terminal {
+                        effect_id: Some(effect),
+                        terminal: OperationTerminal::Applied { durability: EffectDurability::Durable, .. }
+                    } if effect == op.effect_id)
+            );
+            if !confirmed {
+                return Err(AgentError::RecoveryRequired("Project revision has no matching durable Core terminal. No operation was replayed.".into()));
+            }
+            task.resume.task_notes.install(note);
+            changed = true;
+        }
+        if changed {
+            checkpoint.validate()?;
+        }
+        Ok(())
+    }
+
+    // Resolve an omitted base only from this turn's own Core-delivered
+    // observation. Never rebase an explicit stale write or read the catalog
+    // behind the model's back. Core sees the bound arguments before admission.
+    pub(super) fn bind_project_revision(&self, call: &mut ToolCall) {
+        if call.name != PROJECT_MEMORY_TOOL
+            || call.arguments["op"] != "revise"
+            || call.arguments.get("expected_revision").is_some()
+            || !self
+                .services
+                .project_memory_workspace()
+                .is_some_and(Workspace::supports_project_revision)
+        {
+            return;
+        }
+        let Some(id) = call.arguments["id"].as_str() else {
+            return;
+        };
+        let Some(turn) = self.state.turn.as_ref() else {
+            return;
+        };
+        let Some(head) = turn.execution.task_notes.get(id) else {
+            return;
+        };
+        if let Some(observed) = super::note_outcomes::goal::observed_revision(turn, id)
+            && observed == head.revision
+        {
+            call.arguments["expected_revision"] = serde_json::json!(observed);
+        }
+    }
+
+    pub(super) fn project_memory_preparer(
+        &mut self,
         call: &ToolCall,
+        operation_id: OperationId,
     ) -> Option<agent_core::ProjectMemoryPreparer> {
         if call.name != PROJECT_MEMORY_TOOL {
             return None;
@@ -258,6 +337,12 @@ impl RuntimeActor {
             return None;
         }
         let captured = self.capture_project_memory_write(request);
+        if let Ok(change) = &captured
+            && change.target.kind == ProjectMemoryWriteKind::Revise
+            && let (Some(turn), Some(note)) = (self.state.turn.as_mut(), change.note.as_ref())
+        {
+            turn.staged_project_revision = Some((operation_id, Box::new(note.clone())));
+        }
         Some(Box::new(move |context, cancel| {
             Box::pin(async move { captured?.prepare(context, cancel).await })
         }))
@@ -290,7 +375,44 @@ impl RuntimeActor {
                 AgentError::InvalidRequest("project memory requires a live turn".into())
             })?
             .execution;
-        let note = if target.kind == ProjectMemoryWriteKind::Publish {
+        let mut base = None;
+        let note = if let ProjectMemoryRequest::Revise {
+            id,
+            expected_revision,
+            text,
+            evidence_paths,
+        } = request
+        {
+            if !workspace.supports_project_revision() {
+                return Err(disabled());
+            }
+            let previous = execution
+                .task_notes
+                .get(&id)
+                .filter(|n| n.task_id == active && n.revision == expected_revision)
+                .ok_or_else(|| {
+                    AgentError::InvalidRequest(
+                        "Revision requires a matching current task and project version".into(),
+                    )
+                })?;
+            let (next, changed) =
+                self.prepare_task_note(agent_contracts::TaskNoteRequest::Put {
+                    id,
+                    expected_revision,
+                    text,
+                    evidence_paths,
+                    kind: agent_contracts::TaskNoteKind::Finding,
+                    scope: TaskNoteScope::Sources,
+                    evidence_call_ids: Vec::new(),
+                })?;
+            if !changed || next.revision != target.note_revision {
+                return Err(AgentError::InvalidRequest(
+                    "No new finding was supplied for this revision".into(),
+                ));
+            }
+            base = Some(previous.clone());
+            Some(next)
+        } else if target.kind == ProjectMemoryWriteKind::Publish {
             Some(
                 execution
                     .task_notes
@@ -318,6 +440,7 @@ impl RuntimeActor {
             target,
             active,
             note,
+            base,
             directive_revision: execution.directive_revision,
             decision_checks,
         })
@@ -329,6 +452,7 @@ struct CapturedProjectMemoryWrite {
     target: ProjectMemoryWrite,
     active: TaskId,
     note: Option<TaskNote>,
+    base: Option<TaskNote>,
     directive_revision: u64,
     decision_checks: bool,
 }
@@ -379,7 +503,12 @@ impl CapturedProjectMemoryWrite {
                 if current.validity(TaskNoteApplicability::SourceBound)
                     != TaskNoteValidity::SourcesUnchanged
                 {
-                    return Err(AgentError::InvalidRequest("Source-bound note remains local. Its evidence has changed, is missing or cannot be revalidated.".into()));
+                    let summary = if self.base.is_some() {
+                        "Neither revision changed. The proposed evidence changed, is missing or cannot be revalidated."
+                    } else {
+                        "Source-bound note remains local. Its evidence has changed, is missing or cannot be revalidated."
+                    };
+                    return Err(AgentError::InvalidRequest(summary.into()));
                 }
             }
             let references = note
@@ -396,23 +525,38 @@ impl CapturedProjectMemoryWrite {
             }
         }
         let call_id = context.identity.call_id.clone();
-        let (memory_id, effect) = self
-            .workspace
-            .prepare_project_memory_write(
-                context,
-                self.target.clone(),
-                self.note,
-                self.directive_revision,
-                cancel,
-            )
-            .await?;
+        let (memory_id, effect) = if let Some(base) = self.base {
+            self.workspace
+                .prepare_project_revision(
+                    context,
+                    self.target.clone(),
+                    base,
+                    self.note.ok_or_else(disabled)?,
+                    cancel,
+                )
+                .await?
+        } else {
+            self.workspace
+                .prepare_project_memory_write(
+                    context,
+                    self.target.clone(),
+                    self.note,
+                    self.directive_revision,
+                    cancel,
+                )
+                .await?
+        };
         let action = match self.target.kind {
-            ProjectMemoryWriteKind::Publish => "published",
+            ProjectMemoryWriteKind::Publish | ProjectMemoryWriteKind::Revise => "published",
             ProjectMemoryWriteKind::Withdraw => "withdrawn",
         };
-        let metadata = serde_json::json!({
+        let mut metadata = serde_json::json!({
             "memory_id": memory_id, "note_revision": self.target.note_revision, "state": action,
         });
+        if self.target.kind == ProjectMemoryWriteKind::Revise {
+            metadata["replaces_revision"] = serde_json::json!(self.target.note_revision - 1);
+            metadata["note_id"] = serde_json::json!(self.target.note_id);
+        }
         Ok(ToolOutcome::PreparedEffect {
             output: ToolOutput {
                 call_id,
@@ -632,7 +776,7 @@ async fn search(
                 "truncated": response.truncated,
                 "next_cursor": response.next_cursor,
             });
-            if goal_outcomes
+            if (goal_outcomes || workspace.supports_project_revision())
                 && query.view != ProjectMemoryView::Previous
                 && let Some((task, _)) = active
             {

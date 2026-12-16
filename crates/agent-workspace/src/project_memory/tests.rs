@@ -48,6 +48,111 @@ fn note() -> TaskNote {
 }
 
 #[tokio::test]
+async fn revision_binds_approved_content_and_compares_the_full_base_under_lock() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("project");
+    let home = temp.path().join("sessions");
+    let owner = session(&project, &home, "owner")
+        .await
+        .with_project_revision_history(true)
+        .with_project_revision(true);
+    let reader = session(&project, &home, "reader").await;
+    let first = note();
+    let id = owner.publish_project_note(first.clone()).await.unwrap();
+    let mut next = first.clone();
+    next.revision = 2;
+    next.text = "A revision".into();
+    next.basis = Some(agent_contracts::TaskNoteBasis {
+        scope: agent_contracts::TaskNoteScope::Sources,
+        directive_id: None,
+        directive_digest: None,
+    });
+    let mut context = write_context(&next);
+    context.identity.argument_digest = ArgumentDigest::from_json(&serde_json::json!({
+        "op":"revise","id":first.id,"expected_revision":1,"text":next.text,"evidence_paths":["rule.txt"]
+    }));
+    let ev = &mut next.evidence[0];
+    ev.run_id = context.identity.run_id;
+    ev.turn_id = context.identity.turn_id;
+    let revision = Some(ContentDigest::sha256_bytes(b"rule").to_string());
+    ev.resources.push(agent_contracts::ResourceKey {
+        path: "rule.txt".into(),
+        revision: revision.clone(),
+    });
+    ev.observed_body = Some(agent_contracts::FileBodyWindow {
+        path: "rule.txt".into(),
+        revision,
+        start_line: None,
+        end_line: None,
+        covers_file: true,
+        complete: true,
+    });
+    let prepare = |base, successor| {
+        owner.prepare_project_revision(
+            context.clone(),
+            write_target(&owner, &next, ProjectMemoryWriteKind::Revise),
+            base,
+            successor,
+            CancellationToken::new(),
+        )
+    };
+    let mut altered = first.clone();
+    altered.evidence[0].summary = "different input".into();
+    assert!(prepare(altered, next.clone()).await.is_err());
+    let mut unapproved = next.clone();
+    unapproved.text = "different claim".into();
+    assert!(prepare(first.clone(), unapproved).await.is_err());
+    let mut partial = next.clone();
+    partial.evidence[0].observed_body.as_mut().unwrap().complete = false;
+    assert!(prepare(first.clone(), partial).await.is_err());
+    let (_, pending) = prepare(first.clone(), next.clone()).await.unwrap();
+    assert!(prepare(first.clone(), next.clone()).await.is_err());
+    pending.rollback("cancel revision").await.unwrap();
+    assert_eq!(
+        reader
+            .search_project_notes(id.to_string(), 1)
+            .await
+            .unwrap()
+            .matches[0]
+            .note,
+        first
+    );
+    assert!(
+        owner
+            .committed_project_revisions(first.task_id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    let (same_id, approved) = prepare(first.clone(), next.clone()).await.unwrap();
+    assert_eq!(id, same_id);
+    assert!(matches!(
+        approved.commit().await,
+        EffectReceipt::Applied {
+            durability: EffectDurability::Durable,
+            ..
+        }
+    ));
+    assert!(prepare(first.clone(), next.clone()).await.is_err());
+    assert_eq!(
+        reader
+            .search_project_notes(id.to_string(), 1)
+            .await
+            .unwrap()
+            .matches[0]
+            .note,
+        next
+    );
+    assert_eq!(
+        owner
+            .committed_project_revisions(first.task_id)
+            .await
+            .unwrap(),
+        vec![(context, first, next)]
+    );
+}
+
+#[tokio::test]
 async fn busy_or_interrupted_publication_preserves_the_last_readable_catalog() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("project");
@@ -433,6 +538,7 @@ async fn legacy_catalog_migrates_without_losing_the_revision_floor() {
         session: "owner".into(),
         note: latest.clone(),
         previous: None,
+        revision_receipt: None,
         publisher_directive_revision: None,
     };
     let id = scope.entry_id(&entry);

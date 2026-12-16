@@ -449,6 +449,7 @@ pub struct Workspace {
     task_binding: Option<Arc<TaskWorkspaceBinding>>,
     project_memory: Option<Arc<project_memory::ProjectMemoryScope>>,
     retain_project_predecessor: bool,
+    revise_project_note: bool,
     /// Pinned handle for the trusted runtime state tree.  The default state
     /// directory is a child of `root`; benchmark integrations may place it
     /// outside the task tree so artifact collection cannot capture journals,
@@ -669,6 +670,7 @@ impl Workspace {
             task_binding: None,
             project_memory: None,
             retain_project_predecessor: false,
+            revise_project_note: false,
             state_handle: Arc::new(state_handle),
             effect_journal,
             process_journal,
