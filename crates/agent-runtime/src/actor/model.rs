@@ -6,6 +6,7 @@ use agent_contracts::ModelMessage;
 mod background_reads;
 mod continuation;
 mod decision_sources;
+mod project_basis;
 mod reply_evidence;
 mod suite_sequence;
 pub(super) use decision_sources::decision_records;
@@ -2968,6 +2969,20 @@ impl RuntimeActor {
                 progress,
                 &final_inputs.actual.body_cache_stats,
                 &final_inputs.actual.input,
+            )
+        {
+            let priced =
+                final_inputs.price_state_note(message, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+        }
+        if self.services.project_basis
+            && let Some(active) = self.state.tasks.active()
+            && let Some(message) = project_basis::project(
+                active,
+                &final_inputs.actual.input.turn_frame.steps,
+                &final_inputs.actual.body_cache_stats.file_body_windows,
             )
         {
             let priced =
