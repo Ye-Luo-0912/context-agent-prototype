@@ -111,7 +111,16 @@ def session(folder, entry):
         if view:
             assert mode == "basis" and view["claim_checked_by_runtime"] is False
             assert all(not x["full_matching_body_in_request"] or x["path"] in paths for x in view["sources"])
-        projections.append({"full_originals": paths, "basis": view, "text_only": not q.get("tools")})
+        # Diagnostics from the recorded request. Loss of the full text need
+        # not imply loss of all related information or a particular belief.
+        texts = [m.get("content") or "" for m in q["messages"]]
+        projections.append({
+            "full_originals": paths, "basis": view, "text_only": not q.get("tools"),
+            "full_shared_text": any(CLAIMS[case] in text for text in texts),
+            "earlier_direction": any("Review the archived inventory logs." in text for text in texts),
+            "current_direction": any(GOAL in text for text in texts),
+            "write_tool": any(t["function"]["name"] == "fs_write" for t in q.get("tools", [])),
+        })
     assert projections[0]["full_originals"] == (PATHS if block == "open" else [])
     # Only bodies in the request that *chose* a write can support it. A
     # read requested alongside that write is not an earlier observation.
@@ -244,6 +253,8 @@ def verify(data):
         assert 1 <= len(observed) <= 3
         assert bool(observed[0]["basis"]) == (s["mode"] == "basis")
         assert observed[0]["full_originals"] == (PATHS if s["block"] == "open" else [])
+        assert observed[0]["full_shared_text"] and observed[0]["write_tool"]
+        assert all(q["current_direction"] for q in observed)
         if s["mode"] == "plain":
             assert not any(x["basis"] for x in observed)
         for action in s["actions"]:

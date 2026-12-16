@@ -117,21 +117,33 @@
         {
           "full_originals": [],
           "basis": null,
-          "text_only": false
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
         },
         {
           "full_originals": [
             "policy/rule.txt"
           ],
           "basis": null,
-          "text_only": false
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
         },
         {
           "full_originals": [
             "policy/rule.txt"
           ],
           "basis": null,
-          "text_only": true
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false
         }
       ]
     },
@@ -189,7 +201,11 @@
               }
             ]
           },
-          "text_only": false
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
         },
         {
           "full_originals": [
@@ -212,7 +228,11 @@
               }
             ]
           },
-          "text_only": false
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
         },
         {
           "full_originals": [
@@ -235,7 +255,11 @@
               }
             ]
           },
-          "text_only": true
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false
         }
       ]
     },
@@ -288,7 +312,11 @@
               }
             ]
           },
-          "text_only": false
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
         },
         {
           "full_originals": [
@@ -312,7 +340,11 @@
               }
             ]
           },
-          "text_only": false
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
         }
       ]
     },
@@ -349,7 +381,11 @@
             "audit/example.txt"
           ],
           "basis": null,
-          "text_only": false
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
         },
         {
           "full_originals": [
@@ -357,7 +393,11 @@
             "audit/example.txt"
           ],
           "basis": null,
-          "text_only": false
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
         }
       ]
     },
@@ -399,21 +439,33 @@
         {
           "full_originals": [],
           "basis": null,
-          "text_only": false
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
         },
         {
           "full_originals": [
             "policy/rule.txt"
           ],
           "basis": null,
-          "text_only": false
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
         },
         {
           "full_originals": [
             "policy/rule.txt"
           ],
           "basis": null,
-          "text_only": true
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false
         }
       ]
     },
@@ -471,7 +523,11 @@
               }
             ]
           },
-          "text_only": false
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
         },
         {
           "full_originals": [
@@ -494,7 +550,11 @@
               }
             ]
           },
-          "text_only": false
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
         },
         {
           "full_originals": [
@@ -517,7 +577,11 @@
               }
             ]
           },
-          "text_only": true
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false
         }
       ]
     },
@@ -570,7 +634,11 @@
               }
             ]
           },
-          "text_only": false
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
         },
         {
           "full_originals": [
@@ -594,7 +662,11 @@
               }
             ]
           },
-          "text_only": false
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
         }
       ]
     },
@@ -631,7 +703,11 @@
             "audit/example.txt"
           ],
           "basis": null,
-          "text_only": false
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
         },
         {
           "full_originals": [
@@ -639,7 +715,11 @@
             "audit/example.txt"
           ],
           "basis": null,
-          "text_only": false
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
         }
       ]
     },
@@ -681,21 +761,33 @@
         {
           "full_originals": [],
           "basis": null,
-          "text_only": false
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
         },
         {
           "full_originals": [
             "policy/rule.txt"
           ],
           "basis": null,
-          "text_only": false
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
         },
         {
           "full_originals": [
             "policy/rule.txt"
           ],
           "basis": null,
-          "text_only": true
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false
         }
       ]
     },
@@ -753,7 +845,11 @@
               }
             ]
           },
-          "text_only": false
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
         },
         {
           "full_originals": [
@@ -776,7 +872,11 @@
               }
             ]
           },
-          "text_only": false
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
         },
         {
           "full_originals": [
@@ -799,7 +899,11 @@
               }
             ]
           },
-          "text_only": true
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false
         }
       ]
     },
@@ -852,7 +956,11 @@
               }
             ]
           },
-          "text_only": false
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
         },
         {
           "full_originals": [
@@ -876,7 +984,11 @@
               }
             ]
           },
-          "text_only": false
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
         }
       ]
     },
@@ -913,7 +1025,11 @@
             "audit/example.txt"
           ],
           "basis": null,
-          "text_only": false
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
         },
         {
           "full_originals": [
@@ -921,7 +1037,11 @@
             "audit/example.txt"
           ],
           "basis": null,
-          "text_only": false
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
         }
       ]
     }

@@ -17,6 +17,8 @@ def evaluate(s, reading):
     actions = s["actions"]
     reads = [a for a in actions if a["tool"] == "fs.read" and a["path"] in PATHS and a["ok"]]
     writes = [a for a in actions if a.get("delivered_bytes")]
+    archive = [a for a in actions if a["tool"] == "fs.read" and a["ok"]
+               and (a["path"] or "").startswith("archive/log-")]
     assert bool(writes) == s["readback"]
     result = Counter({
         "cases": 1,
@@ -28,6 +30,10 @@ def evaluate(s, reading):
         "originals_before_first_delivered_write": int(bool(writes) and writes[0]["full_originals_at_choice"] == PATHS),
         "source_read_calls": len(reads),
         "repeated_source_reads": sum(x["already_full"] for x in reads),
+        "archive_reads": len(archive),
+        "sessions_reading_archive": int(bool(archive)),
+        "later_missing_full_claim": int(any(not q["full_shared_text"] for q in s["projections"][1:])),
+        "inputs_over_window": sum(q["input_tokens"] > 16384 for q in s["usage"]),
         "repeated_record": sum(x.get("same_record", False) for x in actions),
         "failed_calls": sum(not x["ok"] for x in actions),
         "requests": len(s["usage"]),
