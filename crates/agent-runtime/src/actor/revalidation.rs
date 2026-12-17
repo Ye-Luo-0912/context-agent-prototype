@@ -521,8 +521,23 @@ impl RuntimeActor {
         } else {
             Vec::new()
         };
-        let existing = &mut turn.execution.carried_reads;
         let deadline = Instant::now() + Duration::from_millis(250);
+        if self.services.view_evidence()
+            && let Some(old) = super::view_evidence::prior_for_update(turn, &window).cloned()
+            && let Some(read) = turn
+                .execution
+                .carried_reads
+                .iter()
+                .find(|r| r.window == old && r.validate())
+            && let Ok(CarriedBodyRead::Ready(body)) = tokio::time::timeout_at(
+                deadline,
+                retained_read_body(workspace, read, MAX_PROTOCOL_BODY_BYTES),
+            )
+            .await
+        {
+            super::view_evidence::compare_read(turn, &old, &body, &window, output);
+        }
+        let existing = &mut turn.execution.carried_reads;
         if let Some(index) = existing
             .iter()
             .position(|read| covers_read_window(&read.window, &window))

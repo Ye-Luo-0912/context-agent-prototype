@@ -19,6 +19,142 @@ pub(super) struct ViewUsage {
     shown: Vec<FileBodyWindow>,
     pub(super) acknowledged: bool,
     used: bool,
+    changes: Vec<Change>,
+}
+
+// Transient proof for a particular native read. No new whole-file exposure,
+// no workspace write and no modification of the saved view's original stamp.
+struct Change {
+    previous: String,
+    window: FileBodyWindow,
+    call: String,
+    text: ContentDigest,
+}
+
+pub(super) fn prior_for_update<'a>(
+    turn: &'a ActiveTurn,
+    now: &FileBodyWindow,
+) -> Option<&'a FileBodyWindow> {
+    if now.covers_file || !now.complete || !current(turn, now) {
+        return None;
+    }
+    let view = selection(turn, true)?;
+    view.citations.iter().find_map(|c| {
+        let old = view.view.focus.get(c.slot)?;
+        (old.path == now.path
+            && old.revision != now.revision
+            && old.covers_file
+            && now.start_line? <= c.first
+            && now.end_line? >= c.last)
+            .then_some(old)
+    })
+}
+
+// Reuse exact byte boundaries including CRLF and the last newline. A
+// different line count, an omitted line or any edit outside the new read
+// must fail the digest check, even if the requested line numbers match.
+fn reconstructs(body: &str, now: &FileBodyWindow, rendered: &str) -> Option<()> {
+    let (first, last) = (now.start_line?, now.end_line?);
+    if first == 0 || last < first || last as usize > body.lines().count() {
+        return None;
+    }
+    let (header, numbered) = rendered.split_once('\n')?;
+    if !header.starts_with("file=") {
+        return None;
+    }
+    let mut updates = numbered.split_terminator('\n');
+    let mut bytes = String::with_capacity(body.len());
+    for (i, old) in body.split_inclusive('\n').enumerate() {
+        let n = i as u32 + 1;
+        if !(first..=last).contains(&n) {
+            bytes.push_str(old);
+            continue;
+        }
+        let (label, line) = updates.next()?.split_once(" | ")?;
+        if label.trim().parse::<u32>().ok()? != n {
+            return None;
+        }
+        bytes.push_str(line);
+        if old.ends_with("\r\n") {
+            bytes.push_str("\r\n")
+        } else if old.ends_with('\n') {
+            bytes.push('\n')
+        }
+    }
+    // The native renderer may append one continuation footer after
+    // the last numbered line. It never contributes bytes to the file.
+    if let Some(tail) = updates.next() {
+        let metadata: Value =
+            serde_json::from_str(tail.strip_prefix("[coverage] continuation=")?).ok()?;
+        if metadata["suggestion_only"] != true {
+            return None;
+        }
+    }
+    (updates.next().is_none()
+        && ContentDigest::sha256_bytes(bytes.as_bytes()).to_string() == *now.revision.as_ref()?)
+    .then_some(())
+}
+
+pub(super) fn compare_read(
+    turn: &mut ActiveTurn,
+    old: &FileBodyWindow,
+    body: &str,
+    now: &FileBodyWindow,
+    output: &ToolOutput,
+) {
+    if output.call_id.is_empty()
+        || output.native_execution_facts().is_none()
+        || prior_for_update(turn, now) != Some(old)
+    {
+        return;
+    }
+    let Some(raw) = original(old, body) else {
+        return;
+    };
+    if reconstructs(&raw, now, &output.model_content).is_none() {
+        return;
+    }
+    let Some(previous) = old.revision.clone() else {
+        return;
+    };
+    let changes = &mut turn.view_usage.changes;
+    changes.retain(|c| c.window.path != now.path);
+    if changes.len() < crate::execution::read_views::MAX_PATHS {
+        changes.push(Change {
+            previous,
+            window: now.clone(),
+            call: output.call_id.clone(),
+            text: ContentDigest::sha256_bytes(output.model_content.as_bytes()),
+        });
+    }
+}
+
+pub(super) fn visible_update<'a>(
+    turn: &'a ActiveTurn,
+    previous: &FileBodyWindow,
+    frame: &agent_contracts::TurnFrame,
+    visible: &[FileBodyWindow],
+) -> Option<&'a FileBodyWindow> {
+    let proof = turn.view_usage.changes.iter().find(|p| {
+        p.window.path == previous.path
+            && previous.revision.as_ref() == Some(&p.previous)
+            && current(turn, &p.window)
+            && visible.contains(&p.window)
+    })?;
+    let mut outputs = frame.steps.iter().filter_map(|step| match step {
+        TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            ..
+        } if output.call_id == proof.call => Some((output, facts)),
+        _ => None,
+    });
+    let (output, facts) = outputs.next()?;
+    (outputs.next().is_none()
+        && super::evidence_review::admitted_file_window(output, facts).as_ref()
+            == Some(&proof.window)
+        && ContentDigest::sha256_bytes(output.model_content.as_bytes()) == proof.text)
+        .then_some(&proof.window)
 }
 
 pub(super) fn selection(turn: &ActiveTurn, enabled: bool) -> Option<&Investigation> {
@@ -319,6 +455,39 @@ mod tests {
             )
             .is_none()
         );
+    }
+
+    #[test]
+    fn view_evidence_update_reconstructs_only_an_exact_whole_revision() {
+        let old = "first\r\nold\r\nlast";
+        let w = FileBodyWindow {
+            path: "doc".into(),
+            start_line: Some(2),
+            end_line: Some(2),
+            complete: true,
+            revision: Some(
+                ContentDigest::sha256_bytes("first\r\n修订\r\nlast".as_bytes()).to_string(),
+            ),
+            ..Default::default()
+        };
+        let rendered = "file=doc\n     2 | 修订";
+        let footer = "\n[coverage] continuation={\"suggestion_only\":true}";
+        assert!(reconstructs(old, &w, rendered).is_some());
+        assert!(reconstructs(old, &w, &format!("{rendered}{footer}")).is_some());
+        for bad in [
+            "file=doc\n 3 | 修订",
+            "file=doc\n 2 | old",
+            "file=doc\n 2 | 修订\n 3 | extra",
+        ] {
+            assert!(reconstructs(old, &w, bad).is_none());
+        }
+        for bad in [
+            "other\r\nold\r\nlast",
+            "first\nold\nlast",
+            "first\r\nold\r\nlast\r\n",
+        ] {
+            assert!(reconstructs(bad, &w, rendered).is_none());
+        }
     }
 
     #[test]

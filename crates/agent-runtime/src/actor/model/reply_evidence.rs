@@ -16,6 +16,9 @@ pub(in crate::actor) struct ReplyEvidence {
     // Version dependencies of an actually presented question. No permission
     // or coverage is inferred when a later request omits the original body.
     decision_versions: BTreeMap<String, String>,
+    // A verified local change is sufficient for a view citation only.
+    // Other decision dependencies still require their own coverage.
+    view_versions: BTreeMap<String, String>,
     // A subsequent assembly may omit a stale body, or include a different
     // window of the same file. Neither repairs an invalidated dependency.
     pending_files: BTreeMap<String, Vec<FileBodyWindow>>,
@@ -41,6 +44,7 @@ struct WriteSearch {
 #[derive(Default)]
 pub(super) struct ReplySources {
     view_versions: Vec<(String, String)>,
+    view_updates: Vec<FileBodyWindow>,
     files: BTreeMap<String, Vec<FileBodyWindow>>,
     restored_outputs: Vec<FileBodyWindow>,
     searches: BTreeMap<ContentDigest, SearchObservation>,
@@ -353,25 +357,38 @@ impl ReplyEvidence {
             self.decision_versions.extend(versions);
         }
         // A citation guards the earlier decision after its full body leaves
-        // the request. It grants no coverage. Only the current complete
-        // version below may advance it, never a stale saved reference.
+        // the request. It grants no coverage. A current whole file or
+        // byte-verified change can advance only the relevant guard.
         for (path, version) in std::mem::take(&mut sources.view_versions) {
-            self.decision_versions.entry(path).or_insert(version);
+            self.view_versions.entry(path).or_insert(version);
         }
-        if self.decision_versions.is_empty() {
+        for read in std::mem::take(&mut sources.view_updates) {
+            if let Some(expected) = self.view_versions.get_mut(&read.path)
+                && let Some(version) = &read.revision
+            {
+                expected.clone_from(version);
+                sources.add_file(read);
+            }
+        }
+        if self.decision_versions.is_empty() && self.view_versions.is_empty() {
             return;
         }
         for window in &stats.file_body_windows {
             if window.complete
                 && window.covers_file
-                && let Some(expected) = self.decision_versions.get_mut(&window.path)
+                && (self.decision_versions.contains_key(&window.path)
+                    || self.view_versions.contains_key(&window.path))
                 && let Some(rev) = window.revision.as_ref()
                 && execution.fact_for(&window.path).is_some_and(|fact| {
                     fact.freshness == agent_contracts::ResourceFreshness::Fresh
                         && fact.digest == *rev
                 })
             {
-                expected.clone_from(rev);
+                for versions in [&mut self.decision_versions, &mut self.view_versions] {
+                    if let Some(expected) = versions.get_mut(&window.path) {
+                        expected.clone_from(rev);
+                    }
+                }
                 sources.add_file(window.clone());
             }
         }
@@ -531,7 +548,7 @@ impl ReplyEvidence {
         self.pending_files.retain(|path, _| !absent(path));
         self.pending_file_bodies
             .retain(|path| !confirmed_body(path));
-        for (path, expected) in &self.decision_versions {
+        for (path, expected) in self.decision_versions.iter().chain(&self.view_versions) {
             if current(path) != Some(expected) {
                 changed |= self.pending_file_bodies.insert(path.clone());
             }
@@ -1941,6 +1958,14 @@ impl RuntimeActor {
                         && let Some(rev) = &w.revision
                     {
                         sources.view_versions.push((w.path.clone(), rev.clone()));
+                        if let Some(read) = crate::actor::view_evidence::visible_update(
+                            turn,
+                            w,
+                            &input.turn_frame,
+                            &stats.file_body_windows,
+                        ) {
+                            sources.view_updates.push(read.clone());
+                        }
                     }
                 }
             }
@@ -2284,6 +2309,7 @@ impl RuntimeActor {
         };
         let observed = &turn.reply_evidence.observed;
         if turn.reply_evidence.decision_versions.is_empty()
+            && turn.reply_evidence.view_versions.is_empty()
             && observed.files.is_empty()
             && observed.searches.is_empty()
             && observed.required_bodies.is_empty()
@@ -2301,6 +2327,7 @@ impl RuntimeActor {
             .files
             .keys()
             .chain(turn.reply_evidence.decision_versions.keys())
+            .chain(turn.reply_evidence.view_versions.keys())
             .chain(observed.searches.values().flat_map(|row| row.files.keys()))
             .chain(observed.addition.iter().map(|a| &a.read.path))
             .chain(observed.required_bodies.iter())
