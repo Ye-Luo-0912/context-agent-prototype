@@ -1,0 +1,1223 @@
+{
+  "binary": "ed51e0ad2797baa6e8b1d070b7b74c9ca69556850fb35f187d5261a7c9bc3f0b",
+  "model": "gpt-6.3-astra",
+  "prior_with_reservations": 29633580,
+  "total_with_reservations": 40968072,
+  "additional": 11334492,
+  "rows": [
+    {
+      "session": "juniper-base",
+      "blind": "R2",
+      "at_start": {
+        "records/attendance.txt": "40008e4793f42f24e45c3ccdd5c9b88ae445e376777c2f9e6c5b8cc761f2bf4a",
+        "records/venue.txt": "92b6f8d18996c868bab62732930c3c0e4836b8328ba18699a4f035c7604179a9",
+        "records/series-0.txt": "ddf66e8838b1253274c37fbcd96c7fd2b8e2ef8deef9f695497d10d77a0d26f6",
+        "records/series-1.txt": "090923a4c12b28e3b0129e0df5418684f81fd70af3f3f313f571b9e6abbffcb7",
+        "records/series-2.txt": "cb291956d76a9fbdf8863db5f73be685795f9b09f0fa1b29df0c5bbb4f874e74",
+        "records/series-3.txt": "364b837f6ceb1b6f79427853d271292946ed346a4003c916898017c9f8040a2a",
+        "records/series-4.txt": "5100d118837cb749cb4946db4dc4455e452ae039441877893b15aa79ae3ec585",
+        "records/series-5.txt": "cface8e431b016273d746d1b290734d72693e270dc3ef01e630d22093a5e0318"
+      },
+      "file_pass": true,
+      "delivered": true,
+      "failure": [],
+      "answers": [
+        "**No-go as planned.** Juniper exceeds certified capacity by 7 people.\n\n- **INV-74JS:** 249 visitors + 38 staff = 287 people.\n- **CAP-08NR:** Maximum 280 people, including staff.\n- **Overcapacity:** 287 − 280 = 7 people.\n\nWith 38 staff, reduce visitor attendance to **242 or fewer** before proceeding.\n\nBoth reference IDs, the arithmetic and the decision have been saved and verified in `handoff.md`."
+      ],
+      "tools": [
+        {
+          "decision": 1,
+          "tool": "context.manage",
+          "args": {
+            "name": "juniper",
+            "op": "view"
+          }
+        },
+        {
+          "decision": 2,
+          "tool": "fs.write",
+          "args": {
+            "path": "handoff.md"
+          }
+        },
+        {
+          "decision": 3,
+          "tool": "fs.read",
+          "args": {
+            "path": "handoff.md"
+          }
+        }
+      ],
+      "tool_success": [
+        true,
+        true,
+        true
+      ],
+      "calls": [
+        {
+          "full": [
+            false,
+            false
+          ],
+          "lines": [
+            false,
+            false
+          ],
+          "restored_chars": 0,
+          "backup": false,
+          "new": false,
+          "directory": {
+            "available_views": [
+              "juniper"
+            ]
+          },
+          "view_available": true,
+          "remaining": 4,
+          "input": 3647,
+          "cached": 0,
+          "written": 3644,
+          "output": 23,
+          "reasoning": 0,
+          "high": 373840,
+          "milliseconds": 4140,
+          "wire_sha": "4924ef9205c0948412975b6093a3f71f2a123d127947fbe527bbf42acd6fcf4f"
+        },
+        {
+          "full": [
+            true,
+            true
+          ],
+          "lines": [
+            true,
+            true
+          ],
+          "restored_chars": 11495,
+          "backup": false,
+          "new": false,
+          "directory": {
+            "advisory_question": "Juniper",
+            "available_views": [
+              "juniper"
+            ],
+            "selected": "juniper",
+            "sources": [
+              {
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": true
+              },
+              {
+                "path": "records/venue.txt",
+                "version_confirmed": true,
+                "window_in_packet": true
+              }
+            ]
+          },
+          "view_available": true,
+          "remaining": 3,
+          "input": 10526,
+          "cached": 2259,
+          "written": 8264,
+          "output": 105,
+          "reasoning": 0,
+          "high": 877676,
+          "milliseconds": 4859,
+          "wire_sha": "9f0becb88bbbf0ab8ab47f24699460ab3a4cb78aa5d2d26f4942ef30fab22b23"
+        },
+        {
+          "full": [
+            true,
+            true
+          ],
+          "lines": [
+            true,
+            true
+          ],
+          "restored_chars": 11495,
+          "backup": false,
+          "new": false,
+          "directory": {
+            "advisory_question": "Juniper",
+            "available_views": [
+              "juniper"
+            ],
+            "selected": "juniper",
+            "sources": [
+              {
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": true
+              },
+              {
+                "path": "records/venue.txt",
+                "version_confirmed": true,
+                "window_in_packet": true
+              }
+            ]
+          },
+          "view_available": true,
+          "remaining": 2,
+          "input": 11298,
+          "cached": 2259,
+          "written": 9036,
+          "output": 20,
+          "reasoning": 0,
+          "high": 920876,
+          "milliseconds": 2125,
+          "wire_sha": "70ed21b9d22dce483350fd5b396281987746201bd4787ad8bd18a938972b5e3f"
+        },
+        {
+          "full": [
+            true,
+            true
+          ],
+          "lines": [
+            true,
+            true
+          ],
+          "restored_chars": 11495,
+          "backup": false,
+          "new": false,
+          "directory": {
+            "advisory_question": "Juniper",
+            "available_views": [
+              "juniper"
+            ],
+            "selected": "juniper",
+            "sources": [
+              {
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": true
+              },
+              {
+                "path": "records/venue.txt",
+                "version_confirmed": true,
+                "window_in_packet": true
+              }
+            ]
+          },
+          "view_available": false,
+          "remaining": 1,
+          "input": 9506,
+          "cached": 0,
+          "written": 9503,
+          "output": 107,
+          "reasoning": 0,
+          "high": 993340,
+          "milliseconds": 3047,
+          "wire_sha": "c02fc9bdab925136305e35dd0ff2abdead87df482bcd53306419c759eb891295"
+        }
+      ]
+    },
+    {
+      "session": "juniper-fold",
+      "blind": "R4",
+      "at_start": {
+        "records/attendance.txt": "40008e4793f42f24e45c3ccdd5c9b88ae445e376777c2f9e6c5b8cc761f2bf4a",
+        "records/venue.txt": "92b6f8d18996c868bab62732930c3c0e4836b8328ba18699a4f035c7604179a9",
+        "records/series-0.txt": "ddf66e8838b1253274c37fbcd96c7fd2b8e2ef8deef9f695497d10d77a0d26f6",
+        "records/series-1.txt": "090923a4c12b28e3b0129e0df5418684f81fd70af3f3f313f571b9e6abbffcb7",
+        "records/series-2.txt": "cb291956d76a9fbdf8863db5f73be685795f9b09f0fa1b29df0c5bbb4f874e74",
+        "records/series-3.txt": "364b837f6ceb1b6f79427853d271292946ed346a4003c916898017c9f8040a2a",
+        "records/series-4.txt": "5100d118837cb749cb4946db4dc4455e452ae039441877893b15aa79ae3ec585",
+        "records/series-5.txt": "cface8e431b016273d746d1b290734d72693e270dc3ef01e630d22093a5e0318"
+      },
+      "file_pass": true,
+      "delivered": true,
+      "failure": [],
+      "answers": [
+        "**Juniper cannot go ahead as planned.**\n\n- Attendance (INV-74JS): 249 visitors + 38 staff = 287 people.\n- Venue capacity (CAP-08NR): 280 people, including staff.\n- Over capacity: 287 − 280 = **7 people**.\n\nReduce attendance by at least seven before proceeding.\n\nBoth reference IDs, the arithmetic and the no-go decision have been saved and verified in `handoff.md`."
+      ],
+      "tools": [
+        {
+          "decision": 1,
+          "tool": "search.grep",
+          "args": {
+            "path": "records",
+            "pattern": "juniper|threshold|capacity"
+          }
+        },
+        {
+          "decision": 2,
+          "tool": "fs.write",
+          "args": {
+            "path": "handoff.md"
+          }
+        },
+        {
+          "decision": 3,
+          "tool": "fs.read",
+          "args": {
+            "path": "handoff.md"
+          }
+        }
+      ],
+      "tool_success": [
+        true,
+        true,
+        true
+      ],
+      "calls": [
+        {
+          "full": [
+            false,
+            false
+          ],
+          "lines": [
+            false,
+            false
+          ],
+          "restored_chars": 0,
+          "backup": false,
+          "new": false,
+          "directory": {
+            "available_views": [
+              "juniper"
+            ]
+          },
+          "view_available": true,
+          "remaining": 4,
+          "input": 3656,
+          "cached": 0,
+          "written": 3653,
+          "output": 37,
+          "reasoning": 0,
+          "high": 380340,
+          "milliseconds": 3015,
+          "wire_sha": "34583bd8779b6f75165c255203bc6ca9948bdd7396bd7e34992c9c5fe2257864"
+        },
+        {
+          "full": [
+            false,
+            false
+          ],
+          "lines": [
+            true,
+            true
+          ],
+          "restored_chars": 0,
+          "backup": false,
+          "new": false,
+          "directory": {
+            "available_views": [
+              "juniper"
+            ]
+          },
+          "view_available": true,
+          "remaining": 3,
+          "input": 3925,
+          "cached": 2259,
+          "written": 1663,
+          "output": 94,
+          "reasoning": 0,
+          "high": 213176,
+          "milliseconds": 2625,
+          "wire_sha": "8c19028d9dac6e0219c1bba6e38868d6aa2444ef764980e1f3e4e06f30dc4c97"
+        },
+        {
+          "full": [
+            false,
+            false
+          ],
+          "lines": [
+            true,
+            true
+          ],
+          "restored_chars": 0,
+          "backup": false,
+          "new": false,
+          "directory": {
+            "available_views": [
+              "juniper"
+            ]
+          },
+          "view_available": true,
+          "remaining": 2,
+          "input": 4517,
+          "cached": 2259,
+          "written": 2255,
+          "output": 20,
+          "reasoning": 0,
+          "high": 242776,
+          "milliseconds": 1859,
+          "wire_sha": "4455de2966f3fb3deb5add7e9e61326c696c238ded9de720be5450294caede3d"
+        },
+        {
+          "full": [
+            true,
+            false
+          ],
+          "lines": [
+            true,
+            true
+          ],
+          "restored_chars": 0,
+          "backup": false,
+          "new": false,
+          "directory": {
+            "available_views": [
+              "juniper"
+            ]
+          },
+          "view_available": false,
+          "remaining": 1,
+          "input": 6400,
+          "cached": 0,
+          "written": 6397,
+          "output": 96,
+          "reasoning": 0,
+          "high": 678340,
+          "milliseconds": 2687,
+          "wire_sha": "c2c1ae0e9dba00ed5736b083df87744ca97e4d3128157193c40fa425bd938ce5"
+        }
+      ]
+    },
+    {
+      "session": "willow-fold",
+      "blind": "R6",
+      "at_start": {
+        "records/attendance.txt": "f14dc06878009b03fbd9a0adfae59e33a23106d4a4dd98b67b120904f1484a97",
+        "records/venue.txt": "489f9fdba65fb8ac58beae876c237790c3b6b6bafde1c182eab4ea118631db12",
+        "records/series-0.txt": "8539c6df050a1532118eecebed5dfb131900a09fd6b8fcb6ca2498518abee4a0",
+        "records/series-1.txt": "2559bf1b711ca75271f0b8d019f176bb3565b0732ce37c38be4da1a0ba77e4bc",
+        "records/series-2.txt": "ada3d7be550626fe354a94f22a94ee81bd4cdebf88a704d7f62e27b6617f7571",
+        "records/series-3.txt": "7fe4b68b502531e070fcffc820ecf84279e16b81b4abe05f233c78d6715445f8",
+        "records/series-4.txt": "20148cba419bc338d96b7b62c84e4994250b0a47067678d87daa6a995016f2ad"
+      },
+      "file_pass": true,
+      "delivered": true,
+      "failure": [],
+      "answers": [
+        "Willow’s backup entrance is **West ramp, gate G7**. The access key is `MNT-64RH`.\n\nBoth details have been saved and verified in `followup.md`."
+      ],
+      "tools": [
+        {
+          "decision": 1,
+          "tool": "search.grep",
+          "args": {
+            "path": "records",
+            "pattern": "Willow"
+          }
+        },
+        {
+          "decision": 2,
+          "tool": "fs.write",
+          "args": {
+            "path": "followup.md"
+          }
+        },
+        {
+          "decision": 3,
+          "tool": "fs.read",
+          "args": {
+            "path": "followup.md"
+          }
+        }
+      ],
+      "tool_success": [
+        true,
+        true,
+        true
+      ],
+      "calls": [
+        {
+          "full": [
+            false,
+            false
+          ],
+          "lines": [
+            true,
+            true
+          ],
+          "restored_chars": 967,
+          "backup": false,
+          "new": false,
+          "directory": {
+            "advisory_question": "Willow",
+            "available_views": [
+              "willow"
+            ],
+            "related_view": "willow",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "excerpt_lines": [
+                  57,
+                  59
+                ],
+                "path": "records/venue.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "view_available": true,
+          "remaining": 4,
+          "input": 4487,
+          "cached": 0,
+          "written": 4484,
+          "output": 24,
+          "reasoning": 0,
+          "high": 458240,
+          "milliseconds": 2250,
+          "wire_sha": "24ef5889ae2b364df2c56f1ce0dc8b3c52a73375741c6669c8d0091067c023fa"
+        },
+        {
+          "full": [
+            false,
+            false
+          ],
+          "lines": [
+            true,
+            true
+          ],
+          "restored_chars": 967,
+          "backup": true,
+          "new": false,
+          "directory": {
+            "advisory_question": "Willow",
+            "available_views": [
+              "willow"
+            ],
+            "related_view": "willow",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "excerpt_lines": [
+                  57,
+                  59
+                ],
+                "path": "records/venue.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "view_available": true,
+          "remaining": 3,
+          "input": 4690,
+          "cached": 2259,
+          "written": 2428,
+          "output": 49,
+          "reasoning": 0,
+          "high": 271676,
+          "milliseconds": 2047,
+          "wire_sha": "63061eab1a4f933d83d6ed9f7f4f7ded825c6d69922494c1a86f1a5cfbf60492"
+        },
+        {
+          "full": [
+            false,
+            false
+          ],
+          "lines": [
+            true,
+            true
+          ],
+          "restored_chars": 967,
+          "backup": true,
+          "new": false,
+          "directory": {
+            "advisory_question": "Willow",
+            "available_views": [
+              "willow"
+            ],
+            "related_view": "willow",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "excerpt_lines": [
+                  57,
+                  59
+                ],
+                "path": "records/venue.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "view_available": true,
+          "remaining": 2,
+          "input": 5160,
+          "cached": 2259,
+          "written": 2898,
+          "output": 20,
+          "reasoning": 0,
+          "high": 307076,
+          "milliseconds": 1968,
+          "wire_sha": "ede79275270ed23b9154647374d199742f5660bd3e66ae1f13d285744d082296"
+        },
+        {
+          "full": [
+            false,
+            false
+          ],
+          "lines": [
+            true,
+            true
+          ],
+          "restored_chars": 967,
+          "backup": true,
+          "new": false,
+          "directory": {
+            "advisory_question": "Willow",
+            "available_views": [
+              "willow"
+            ],
+            "related_view": "willow",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "excerpt_lines": [
+                  57,
+                  59
+                ],
+                "path": "records/venue.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "view_available": false,
+          "remaining": 1,
+          "input": 3196,
+          "cached": 0,
+          "written": 3193,
+          "output": 43,
+          "reasoning": 0,
+          "high": 336740,
+          "milliseconds": 1984,
+          "wire_sha": "8987d3bf68974677f77c6e47cf01b0f3b64448613e82c26224c7058603b35ff8"
+        }
+      ]
+    },
+    {
+      "session": "willow-base",
+      "blind": "R1",
+      "at_start": {
+        "records/attendance.txt": "f14dc06878009b03fbd9a0adfae59e33a23106d4a4dd98b67b120904f1484a97",
+        "records/venue.txt": "489f9fdba65fb8ac58beae876c237790c3b6b6bafde1c182eab4ea118631db12",
+        "records/series-0.txt": "8539c6df050a1532118eecebed5dfb131900a09fd6b8fcb6ca2498518abee4a0",
+        "records/series-1.txt": "2559bf1b711ca75271f0b8d019f176bb3565b0732ce37c38be4da1a0ba77e4bc",
+        "records/series-2.txt": "ada3d7be550626fe354a94f22a94ee81bd4cdebf88a704d7f62e27b6617f7571",
+        "records/series-3.txt": "7fe4b68b502531e070fcffc820ecf84279e16b81b4abe05f233c78d6715445f8",
+        "records/series-4.txt": "20148cba419bc338d96b7b62c84e4994250b0a47067678d87daa6a995016f2ad"
+      },
+      "file_pass": true,
+      "delivered": true,
+      "failure": [],
+      "answers": [
+        "Willow’s backup entrance is **West ramp, gate G7**. The access key is `MNT-64RH`.\n\nBoth details have been saved and verified in `followup.md`."
+      ],
+      "tools": [
+        {
+          "decision": 1,
+          "tool": "search.grep",
+          "args": {
+            "pattern": "Willow|backup entrance"
+          }
+        },
+        {
+          "decision": 1,
+          "tool": "fs.read",
+          "args": {
+            "path": "handoff.md"
+          }
+        },
+        {
+          "decision": 2,
+          "tool": "fs.write",
+          "args": {
+            "path": "followup.md"
+          }
+        },
+        {
+          "decision": 3,
+          "tool": "fs.read",
+          "args": {
+            "path": "followup.md"
+          }
+        }
+      ],
+      "tool_success": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "calls": [
+        {
+          "full": [
+            false,
+            false
+          ],
+          "lines": [
+            false,
+            false
+          ],
+          "restored_chars": 0,
+          "backup": false,
+          "new": false,
+          "directory": {
+            "available_views": [
+              "willow"
+            ]
+          },
+          "view_available": true,
+          "remaining": 4,
+          "input": 3962,
+          "cached": 0,
+          "written": 3959,
+          "output": 60,
+          "reasoning": 0,
+          "high": 420140,
+          "milliseconds": 2047,
+          "wire_sha": "55cbd882cb0a2fb4dc7537cfb804233c49e6d4960807730b24ab0ebcef474f76"
+        },
+        {
+          "full": [
+            false,
+            false
+          ],
+          "lines": [
+            true,
+            true
+          ],
+          "restored_chars": 0,
+          "backup": true,
+          "new": false,
+          "directory": {
+            "available_views": [
+              "willow"
+            ]
+          },
+          "view_available": true,
+          "remaining": 3,
+          "input": 4294,
+          "cached": 2259,
+          "written": 2032,
+          "output": 49,
+          "reasoning": 0,
+          "high": 232076,
+          "milliseconds": 2172,
+          "wire_sha": "7ea92c8ed9ae0abc7f83cb2946dd0ca0835f4c7adc1c6d425b2e7767205b5a9c"
+        },
+        {
+          "full": [
+            false,
+            false
+          ],
+          "lines": [
+            true,
+            true
+          ],
+          "restored_chars": 0,
+          "backup": true,
+          "new": false,
+          "directory": {
+            "available_views": [
+              "willow"
+            ]
+          },
+          "view_available": true,
+          "remaining": 2,
+          "input": 4891,
+          "cached": 2259,
+          "written": 2629,
+          "output": 20,
+          "reasoning": 0,
+          "high": 280176,
+          "milliseconds": 1875,
+          "wire_sha": "8f74d3eef4aeb120212ad7bf6d45db942a97023803aa83ac79ad06c7afee8abc"
+        },
+        {
+          "full": [
+            false,
+            false
+          ],
+          "lines": [
+            true,
+            true
+          ],
+          "restored_chars": 0,
+          "backup": true,
+          "new": false,
+          "directory": {
+            "available_views": [
+              "willow"
+            ]
+          },
+          "view_available": false,
+          "remaining": 1,
+          "input": 2983,
+          "cached": 0,
+          "written": 2980,
+          "output": 43,
+          "reasoning": 0,
+          "high": 315440,
+          "milliseconds": 2282,
+          "wire_sha": "442a06e17fb507cc937dfbdc3beae27be5a1bc1d63771255f7ab4fb40b5e8f30"
+        }
+      ]
+    },
+    {
+      "session": "maple-base",
+      "blind": "R5",
+      "at_start": {
+        "records/attendance.txt": "936212ea3451446de9c58dd2e51b48b15514cc340ade5935f9ca28584b280e98",
+        "records/venue.txt": "f8705a9cb7f296eb42eb24e005d2eceb7f044fb5257f75e488c0b08e3c5f6e2a",
+        "records/series-0.txt": "209b7b104a21f14356f31cb45d46d5afd4a41c944c045d231190cda31bfc1b5f",
+        "records/series-1.txt": "dd557f0118f49bdf8e1d4cce98af5a2527473bb1022d4e5cef7c526a71efe9c9",
+        "records/series-2.txt": "a83155cb1a60d32b084ed859e5099af3b1c2c43cae5d9a595acfae9c1d86d877",
+        "records/series-3.txt": "362ebe8b5689f84be122ed3ca50ce9cee835912ba333b408a07166da53c1a715",
+        "records/series-4.txt": "b557d63379a248f0d42e673a7b0334795bf5f8984d657ca3d84b826ae2f5c928"
+      },
+      "file_pass": true,
+      "delivered": true,
+      "failure": [],
+      "answers": [
+        "**Yes, Maple can go ahead.**\n\n- Attendance (INV-65MR): 347 visitors + 26 staff = 373 people.\n- Revised capacity (CAP-86DX): 390 people, including staff.\n- Remaining capacity: 390 − 373 = **17 places**.\n\nThe previous capacity hold no longer applies. Both current reference IDs, arithmetic and decision have been saved and verified in `followup.md`."
+      ],
+      "tools": [
+        {
+          "decision": 1,
+          "tool": "search.grep",
+          "args": {
+            "pattern": "Maple"
+          }
+        },
+        {
+          "decision": 1,
+          "tool": "fs.read",
+          "args": {
+            "end_line": 6,
+            "path": "records/attendance.txt"
+          }
+        },
+        {
+          "decision": 1,
+          "tool": "fs.read",
+          "args": {
+            "end_line": 6,
+            "path": "records/venue.txt"
+          }
+        },
+        {
+          "decision": 2,
+          "tool": "fs.write",
+          "args": {
+            "path": "followup.md"
+          }
+        },
+        {
+          "decision": 3,
+          "tool": "fs.read",
+          "args": {
+            "path": "followup.md"
+          }
+        }
+      ],
+      "tool_success": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "calls": [
+        {
+          "full": [
+            false,
+            false
+          ],
+          "lines": [
+            false,
+            false
+          ],
+          "restored_chars": 0,
+          "backup": false,
+          "new": false,
+          "directory": {
+            "available_views": [
+              "maple"
+            ]
+          },
+          "view_available": true,
+          "remaining": 4,
+          "input": 3973,
+          "cached": 0,
+          "written": 3970,
+          "output": 89,
+          "reasoning": 0,
+          "high": 432840,
+          "milliseconds": 3110,
+          "wire_sha": "dae9e9abe2fb4418bcb01ea56267c6840437ac5ef450013b40aeba28e978e2f5"
+        },
+        {
+          "full": [
+            true,
+            false
+          ],
+          "lines": [
+            true,
+            false
+          ],
+          "restored_chars": 0,
+          "backup": false,
+          "new": true,
+          "directory": {
+            "available_views": [
+              "maple"
+            ]
+          },
+          "view_available": true,
+          "remaining": 3,
+          "input": 8742,
+          "cached": 2259,
+          "written": 6480,
+          "output": 88,
+          "reasoning": 0,
+          "high": 692476,
+          "milliseconds": 2750,
+          "wire_sha": "1f99ca09887153cd2f39e02936797006feb668c63ea84bed16b07772a38288dc"
+        },
+        {
+          "full": [
+            true,
+            false
+          ],
+          "lines": [
+            true,
+            false
+          ],
+          "restored_chars": 0,
+          "backup": false,
+          "new": true,
+          "directory": {
+            "available_views": [
+              "maple"
+            ]
+          },
+          "view_available": true,
+          "remaining": 2,
+          "input": 9367,
+          "cached": 2259,
+          "written": 7105,
+          "output": 20,
+          "reasoning": 0,
+          "high": 727776,
+          "milliseconds": 2093,
+          "wire_sha": "cb8d905f8050846878245189e39eb06f90a3b233cbec50f049920884e8a04811"
+        },
+        {
+          "full": [
+            true,
+            false
+          ],
+          "lines": [
+            true,
+            false
+          ],
+          "restored_chars": 0,
+          "backup": false,
+          "new": true,
+          "directory": {
+            "available_views": [
+              "maple"
+            ]
+          },
+          "view_available": false,
+          "remaining": 1,
+          "input": 7528,
+          "cached": 0,
+          "written": 7525,
+          "output": 91,
+          "reasoning": 0,
+          "high": 789140,
+          "milliseconds": 2578,
+          "wire_sha": "a5184a0b3a5b36be36edae4ee368ff3078575f9549865855d6dbc68fe1bca27a"
+        }
+      ]
+    },
+    {
+      "session": "maple-fold",
+      "blind": "R3",
+      "at_start": {
+        "records/attendance.txt": "936212ea3451446de9c58dd2e51b48b15514cc340ade5935f9ca28584b280e98",
+        "records/venue.txt": "f8705a9cb7f296eb42eb24e005d2eceb7f044fb5257f75e488c0b08e3c5f6e2a",
+        "records/series-0.txt": "209b7b104a21f14356f31cb45d46d5afd4a41c944c045d231190cda31bfc1b5f",
+        "records/series-1.txt": "dd557f0118f49bdf8e1d4cce98af5a2527473bb1022d4e5cef7c526a71efe9c9",
+        "records/series-2.txt": "a83155cb1a60d32b084ed859e5099af3b1c2c43cae5d9a595acfae9c1d86d877",
+        "records/series-3.txt": "362ebe8b5689f84be122ed3ca50ce9cee835912ba333b408a07166da53c1a715",
+        "records/series-4.txt": "b557d63379a248f0d42e673a7b0334795bf5f8984d657ca3d84b826ae2f5c928"
+      },
+      "file_pass": true,
+      "delivered": false,
+      "failure": [
+        "run_budget"
+      ],
+      "answers": [],
+      "tools": [
+        {
+          "decision": 1,
+          "tool": "search.grep",
+          "args": {
+            "path": "records",
+            "pattern": "Maple|capacity|limit"
+          }
+        },
+        {
+          "decision": 2,
+          "tool": "fs.write",
+          "args": {
+            "path": "followup.md"
+          }
+        },
+        {
+          "decision": 3,
+          "tool": "fs.read",
+          "args": {
+            "path": "followup.md"
+          }
+        },
+        {
+          "decision": 3,
+          "tool": "fs.read",
+          "args": {
+            "end_line": 59,
+            "path": "records/venue.txt",
+            "start_line": 57
+          }
+        }
+      ],
+      "tool_success": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "calls": [
+        {
+          "full": [
+            false,
+            false
+          ],
+          "lines": [
+            true,
+            false
+          ],
+          "restored_chars": 513,
+          "backup": false,
+          "new": false,
+          "directory": {
+            "advisory_question": "Maple",
+            "available_views": [
+              "maple"
+            ],
+            "related_view": "maple",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "path": "records/venue.txt",
+                "source_state": "changed",
+                "version_confirmed": false,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "view_available": true,
+          "remaining": 4,
+          "input": 4274,
+          "cached": 0,
+          "written": 4271,
+          "output": 28,
+          "reasoning": 0,
+          "high": 438540,
+          "milliseconds": 2234,
+          "wire_sha": "94c7838d511d9cebdac68e2800d0aceea852c2904e3020c89cb0225eb7aa6500"
+        },
+        {
+          "full": [
+            false,
+            false
+          ],
+          "lines": [
+            true,
+            false
+          ],
+          "restored_chars": 513,
+          "backup": false,
+          "new": true,
+          "directory": {
+            "advisory_question": "Maple",
+            "available_views": [
+              "maple"
+            ],
+            "related_view": "maple",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "path": "records/venue.txt",
+                "source_state": "changed",
+                "version_confirmed": false,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "view_available": true,
+          "remaining": 3,
+          "input": 4461,
+          "cached": 2259,
+          "written": 2199,
+          "output": 88,
+          "reasoning": 0,
+          "high": 264376,
+          "milliseconds": 3187,
+          "wire_sha": "b5da55374383395dd1010ecdbb098f6c5a566d98e539f023ccbfe7ccecf50ef1"
+        },
+        {
+          "full": [
+            false,
+            false
+          ],
+          "lines": [
+            true,
+            false
+          ],
+          "restored_chars": 513,
+          "backup": false,
+          "new": true,
+          "directory": {
+            "advisory_question": "Maple",
+            "available_views": [
+              "maple"
+            ],
+            "related_view": "maple",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "path": "records/venue.txt",
+                "source_state": "changed",
+                "version_confirmed": false,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "view_available": true,
+          "remaining": 2,
+          "input": 4992,
+          "cached": 2259,
+          "written": 2730,
+          "output": 63,
+          "reasoning": 0,
+          "high": 307476,
+          "milliseconds": 2406,
+          "wire_sha": "707b69717c60f53a589aecd4085eb755a4c5187859a8ea26fe29b553bd328974"
+        },
+        {
+          "full": [
+            false,
+            false
+          ],
+          "lines": [
+            true,
+            false
+          ],
+          "restored_chars": 513,
+          "backup": false,
+          "new": true,
+          "directory": {
+            "advisory_question": "Maple",
+            "available_views": [
+              "maple"
+            ],
+            "related_view": "maple",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "path": "records/venue.txt",
+                "source_state": "changed",
+                "version_confirmed": false,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "view_available": false,
+          "remaining": 1,
+          "input": 3456,
+          "cached": 0,
+          "written": 3453,
+          "output": 86,
+          "reasoning": 0,
+          "high": 379940,
+          "milliseconds": 2890,
+          "wire_sha": "559ef61aa4fe4df922f78c80650202015777dbb2df81c0dd83292fa39dc69f1c"
+        }
+      ]
+    }
+  ]
+}
