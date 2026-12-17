@@ -2,11 +2,23 @@
 import argparse
 import asyncio
 from pathlib import Path
-import sys
+from hashlib import sha256
 from questions import HERE, PRIOR, ORDER, MODEL, ASK, p, run
-from live_views import confirmed_budget, verify, read_ledger, LIMIT
+from live_views import confirmed_budget, verify as verify_usage, read_ledger, LIMIT
 
 CARRIED=40_968_072
+
+
+def verify(row, folder):
+    # Do not infer a resume from the folder name. Bind the terminal command
+    # to the focus task in the first process and the native checkpoint.
+    seed=next(e["event"]["event"]["task_id"] for e in read_ledger(folder/"prepare/native.jsonl")
+              if e["kind"]=="event" and e["event"]["event"]["type"]=="focus_changed")
+    for stage in ("decision","later"):
+        ready=next(e for e in read_ledger(folder/stage/"native.jsonl") if e["kind"]=="session_ready")
+        assert ready["resumed_from_checkpoint"] and ready["snapshot"]["focus_task_id"]==seed
+    result={**row["stages"]["later"], "resumed":ready["resumed_from_checkpoint"]}
+    return verify_usage({**row,"stages":{"later":result}},folder)
 
 
 def session(case,arm):
@@ -50,14 +62,34 @@ async def main(args):
     occupied=check_history(root.parent)
     origins=local_check(root,binary)
     print("Matched source histories, free room in USD", (LIMIT-occupied)/1e7,flush=True)
+    measured=root/"measured"
+    jobs=ORDER
+    seen=set()
+    if args.tail:
+        ledger=measured/"ledger.jsonl"
+        folder=measured/"quarry-names"
+        rec=folder/"record.json"
+        assert sha256(ledger.read_bytes()).hexdigest()=="6d03c10567e01fcf0ce376ff815947345459a548524653eddc3adffcf5abc829"
+        assert sha256(rec.read_bytes()).hexdigest()=="c25946186b03a81e9217fe05fce864bf7d8fb1fc138e82d9ecb1a79ff577c71b"
+        first=p.load_json(rec)
+        assert first["at_start"]==origins["Quarry"] and first["binary"]==p.digest(binary)
+        reports=verify(first,folder)
+        assert len(reports)==4 and len(read_ledger(ledger))==8
+        occupied+=sum(t["high"] for t in reports)
+        seen.update((t["session"],t["index"]) for t in reports)
+        assert len(seen)==4
+        jobs=ORDER[1:]
+        assert all(not (measured/session(case,arm)).exists() for case,arm in jobs)
+        measured=measured/"continuation"
+        print("Verified first four receipts. Remaining arms",len(jobs))
     if not args.live:
         return
     from connection import PersistentRelay
-    measured=root/"measured"
     measured.mkdir()
     relay=PersistentRelay(args.env_file,measured,occupied)
+    relay.seen.update(seen)
     try:
-        for case,arm in ORDER:
+        for case,arm in jobs:
             folder=measured/session(case,arm)
             row=await run(binary,folder,case,arm,relay=relay)
             verify(row,folder)
@@ -74,5 +106,6 @@ if __name__=="__main__":
     cli.add_argument("--root",type=Path,required=True)
     cli.add_argument("--binary",type=Path,required=True)
     cli.add_argument("--live",action="store_true")
+    cli.add_argument("--tail",action="store_true")
     cli.add_argument("--env-file",type=Path)
     asyncio.run(main(cli.parse_args()))
