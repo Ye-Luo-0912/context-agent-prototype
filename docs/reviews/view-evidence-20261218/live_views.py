@@ -3,13 +3,10 @@ import argparse
 import asyncio
 import json
 from pathlib import Path
-import sys
-import time
 
 from view_pairs import HERE, ORDER, MODEL, p, run
-sys.path.insert(0, str(HERE.parent/"harbor-20261217"))
-from harbor import ProjectRelay, digest, read_ledger, price
-from metered import LIMIT, REJECTED
+from metered import LIMIT, REJECTED, digest, price
+from finish_pairs import read_ledger
 
 PREVIOUS = 29_633_580
 
@@ -74,29 +71,23 @@ async def main(args):
     if not args.live:
         print("Six local starts verified. Previous usage and reservations",used/1e7)
         return
-    root=args.rehearsal.parent/"live"
+    from connection import PersistentRelay
+    previous=args.rehearsal.parent/"live"
+    if previous.exists():
+        assert not (previous/"ledger.jsonl").exists()
+        assert all(f.stat().st_size==0 for f in previous.rglob("ledger.jsonl"))
+    root=args.rehearsal.parent/"measured"
     root.mkdir()
-    # Transient connectivity on this machine. Only the no-generation GET
-    # handshake can use another attempt, always before the first POST.
-    for attempt in range(3):
-        place=root/f"preflight-{attempt}"
-        place.mkdir()
-        try:
-            relay=ProjectRelay(args.env_file,place,used,set())
-            break
-        except RuntimeError:
-            if attempt==2:
-                raise
-            time.sleep(2)
-    assert relay.journal.stat().st_size==0
-    relay.journal=root/"ledger.jsonl"
-    relay.journal.touch(exist_ok=False)
-    for case,enabled in ORDER:
-        folder=root/session(case,enabled)
-        record=await run(binary,folder,case,enabled,relay=relay)
-        verify(record,folder)
-        assert record["at_start"]==p.load_json(args.rehearsal/folder.name/"record.json")["at_start"]
-        print("closed",folder.name,flush=True)
+    relay=PersistentRelay(args.env_file,root,used)
+    try:
+        for case,enabled in ORDER:
+            folder=root/session(case,enabled)
+            record=await run(binary,folder,case,enabled,relay=relay)
+            verify(record,folder)
+            assert record["at_start"]==p.load_json(args.rehearsal/folder.name/"record.json")["at_start"]
+            print("closed",folder.name,flush=True)
+    finally:
+        relay.close()
 
 
 if __name__=="__main__":
