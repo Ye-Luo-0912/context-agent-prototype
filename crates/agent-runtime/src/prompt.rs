@@ -78,6 +78,8 @@ pub struct ProtocolBodyRow {
     pub body: String,
     pub window: Option<FileBodyWindow>,
     pub(crate) carried: bool,
+    // Request-local scheduling only, never evidence of visibility.
+    pub(crate) view_focus: bool,
 }
 
 impl ProtocolBodyRow {
@@ -2755,9 +2757,15 @@ fn rehydrated_protocol_bodies_from_sources(
     let hot_steps = hot.iter().take(row_limit / 2).map(|row| row.2);
     let (preferred, rest) = sources
         .split_at(sources.partition_point(|s| s.priority < context_blocks::Priority::Normal));
-    let current_steps = preferred
+    let preferred_steps = preferred
         .iter()
-        .chain(hot_steps)
+        .map(|source| (None, RestorationSource::Current(source)));
+    let focused_carried = carried_steps
+        .iter()
+        .copied()
+        .filter(|(row, _)| row.view_focus)
+        .map(|(row, window)| (None, RestorationSource::Carried(row, window)));
+    let current_steps = hot_steps
         .chain(rest.iter())
         .map(|source| (None, RestorationSource::Current(source)));
     let spare_carried = carried_steps
@@ -2800,6 +2808,8 @@ fn rehydrated_protocol_bodies_from_sources(
     for (related, source) in related_steps
         .chain(named_carried)
         .chain(changed_steps)
+        .chain(preferred_steps)
+        .chain(focused_carried)
         .chain(current_steps)
         .chain(spare_carried)
     {
@@ -2878,6 +2888,7 @@ fn rehydrated_protocol_bodies_from_sources(
             body: compacted.unwrap_or_else(|| raw.to_owned()),
             window: window.cloned(),
             carried,
+            view_focus: false,
         };
         let insert_at = dominated.first().copied().unwrap_or(restored.len());
         for index in dominated.into_iter().rev() {
@@ -6766,6 +6777,7 @@ mod tests {
     fn protocol_body_row(identity: &str, body: &str) -> ProtocolBodyRow {
         ProtocolBodyRow {
             carried: false,
+            view_focus: false,
             identity: identity.to_string(),
             body: body.to_string(),
             window: None,
@@ -7023,6 +7035,7 @@ mod tests {
             body: body.into(),
             window: Some(w.clone()),
             carried: true,
+            view_focus: false,
         };
         assert_eq!(row.verified_carried_window(), Some(w.clone()));
         for invalid in [
@@ -9463,6 +9476,7 @@ stale={stale_bytes:?}"
         };
         let later_row = ProtocolBodyRow {
             carried: false,
+            view_focus: false,
             identity: "src/auth.rs@abc".into(),
             body: "lines 501..600".into(),
             window: Some(later),
@@ -9522,6 +9536,7 @@ stale={stale_bytes:?}"
         };
         let row = ProtocolBodyRow {
             carried: false,
+            view_focus: false,
             identity: "src/auth.rs@abc".into(),
             body: "head of a clipped body".into(),
             window: Some(clipped),
@@ -9553,6 +9568,7 @@ stale={stale_bytes:?}"
         // which no open-turn read demands, so rehydration drops it.
         let covering = ProtocolBodyRow {
             carried: false,
+            view_focus: false,
             identity: "src/auth.rs@rev-1".into(),
             body: "L1..L100 whole body".into(),
             window: Some(FileBodyWindow {
@@ -9668,6 +9684,7 @@ stale={stale_bytes:?}"
         );
         let carried = ProtocolBodyRow {
             carried: true,
+            view_focus: false,
             identity: "src/required.rs@rev-1".into(),
             body: "required source held across turns".into(),
             window: Some(FileBodyWindow {
@@ -9977,6 +9994,7 @@ stale={stale_bytes:?}"
         // overwritten by the later read.
         let wrong_window_row = ProtocolBodyRow {
             carried: false,
+            view_focus: false,
             identity: "src/auth.rs@rev-1".into(),
             body: "L201..L300 fn later_body() {}".into(),
             window: Some(FileBodyWindow {
@@ -10082,6 +10100,7 @@ stale={stale_bytes:?}"
         // A cache row for the other revision must not satisfy it.
         let other_revision_row = ProtocolBodyRow {
             carried: false,
+            view_focus: false,
             identity: "src/auth.rs@rev-2".into(),
             body: "L1..L300 fn rev_two_body() {}".into(),
             window: Some(FileBodyWindow {

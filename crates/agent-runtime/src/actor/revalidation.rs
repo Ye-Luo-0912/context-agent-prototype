@@ -510,6 +510,17 @@ impl RuntimeActor {
         let Some(workspace) = self.services.artifact_workspace() else {
             return;
         };
+        // Keep the sealed references, not their text, when a readback of
+        // the new deliverable competes with the older source at the cap.
+        let citations: Vec<_> = if self.services.view_evidence() {
+            super::view_evidence::selection(turn, true)
+                .into_iter()
+                .flat_map(|v| v.citations.iter().filter_map(|c| v.view.focus.get(c.slot)))
+                .cloned()
+                .collect()
+        } else {
+            Vec::new()
+        };
         let existing = &mut turn.execution.carried_reads;
         let deadline = Instant::now() + Duration::from_millis(250);
         if let Some(index) = existing
@@ -566,13 +577,13 @@ impl RuntimeActor {
             existing.insert(0, read);
             // Keep at most two named task-output *references* when unrelated
             // observations roll through. Never pin the body or grow the cap.
+            let mut keep = Vec::new();
             if existing.len() > MAX_CARRIED_READS
                 && self.services.verified_file_context
                 && self.services.handoff_reserve
                 && self.services.independent_handoff
                 && turn.execution.directive_revision > 1
             {
-                let mut keep = Vec::new();
                 for (index, row) in existing.iter().enumerate().skip(1) {
                     let w = &row.window;
                     if w.covers_file
@@ -598,7 +609,13 @@ impl RuntimeActor {
                         }
                     }
                 }
-                if let Some(index) = (1..existing.len()).rev().find(|i| !keep.contains(i)) {
+            }
+            if existing.len() > MAX_CARRIED_READS {
+                let candidates = || (1..existing.len()).rev().filter(|i| !keep.contains(i));
+                if let Some(index) = candidates()
+                    .find(|&i| !citations.contains(&existing[i].window))
+                    .or_else(|| candidates().next())
+                {
                     existing.remove(index);
                 }
             }
@@ -695,7 +712,7 @@ impl RuntimeActor {
         // deadline and hash budget. Never substitute a different interval.
         let selected =
             if self.services.named_views() && self.services.resource_version_oracle().is_some() {
-                super::read_view::active(turn)
+                super::view_evidence::selection(turn, self.services.view_evidence())
                     .map(|v| v.view.focus.clone())
                     .unwrap_or_default()
             } else {

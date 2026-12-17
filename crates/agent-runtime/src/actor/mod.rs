@@ -74,6 +74,7 @@ mod restore;
 #[cfg(test)]
 mod restore_tests;
 mod revalidation;
+mod view_evidence;
 pub(crate) use revalidation::{REVALIDATION_TIMEOUT, RecipeScanWait, scan_recipe_sources};
 mod note_outcomes;
 mod safepoint;
@@ -475,6 +476,7 @@ struct ActiveTurn {
     staged_investigations: Option<Vec<crate::execution::Investigation>>,
     // Cold windows requested exclusively by a view, not implicit user demand.
     investigation_only: Vec<agent_contracts::FileBodyWindow>,
+    view_usage: view_evidence::ViewUsage,
     /// Where the turn is in its commit lifecycle (see `TurnState`).
     turn_state: TurnState,
     op: Option<InFlightOp>,
@@ -991,6 +993,7 @@ mod edit_attempt_tests {
             staged_project_revision: None,
             staged_investigations: None,
             investigation_only: Vec::new(),
+            view_usage: Default::default(),
             turn_state: TurnState::Running,
             op: None,
             execution: ExecutionState::default(),

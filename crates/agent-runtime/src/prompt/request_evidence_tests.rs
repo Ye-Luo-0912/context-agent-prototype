@@ -11,6 +11,7 @@ fn read(path: &str, body: &str) -> ProtocolBodyRow {
         identity: format!("{path}@{digest}"),
         body: body.into(),
         carried: true,
+        view_focus: false,
         window: Some(FileBodyWindow {
             path: path.into(),
             revision: Some(digest),

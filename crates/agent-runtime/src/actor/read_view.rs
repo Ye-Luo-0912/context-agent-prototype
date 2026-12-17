@@ -84,7 +84,7 @@ struct Selection {
     save: bool,
 }
 
-fn selections(turn: &ActiveTurn) -> &[Investigation] {
+pub(super) fn selections(turn: &ActiveTurn) -> &[Investigation] {
     turn.staged_investigations
         .as_deref()
         .unwrap_or(&turn.execution.investigations)
@@ -202,6 +202,7 @@ fn bind(
             input_id: source.ok_or("No active user input")?,
             name,
             question: args.question,
+            citations: Vec::new(),
             view: view.clone(),
         };
         if !entry.valid() {
@@ -225,9 +226,8 @@ fn bind(
 
 /// Resolve only the last accepted view. An anonymous view (including
 /// reset) ends the active selection without deleting saved references.
-pub(super) fn active(turn: &ActiveTurn) -> Option<&Investigation> {
-    let output = turn
-        .turn_frame
+pub(super) fn last_selection(turn: &ActiveTurn) -> Option<&ToolOutput> {
+    turn.turn_frame
         .steps
         .iter()
         .rev()
@@ -245,7 +245,11 @@ pub(super) fn active(turn: &ActiveTurn) -> Option<&Investigation> {
                 Some(output)
             }
             _ => None,
-        })?;
+        })
+}
+
+pub(super) fn active(turn: &ActiveTurn) -> Option<&Investigation> {
+    let output = last_selection(turn)?;
     let name = output.metadata["selected_name"].as_str()?;
     selections(turn)
         .iter()
@@ -255,6 +259,7 @@ pub(super) fn active(turn: &ActiveTurn) -> Option<&Investigation> {
 pub(super) fn directory(
     turn: &ActiveTurn,
     visible: &[FileBodyWindow],
+    evidence: bool,
 ) -> Option<agent_contracts::ModelMessage> {
     let entries = selections(turn);
     if entries.is_empty() {
@@ -262,7 +267,7 @@ pub(super) fn directory(
     }
     let names = entries.iter().map(|v| &v.name).collect::<Vec<_>>();
     let mut data = json!({"available_views":names});
-    if let Some(entry) = active(turn) {
+    if let Some(entry) = super::view_evidence::selection(turn, evidence) {
         let windows = entry
             .view
             .focus
@@ -276,10 +281,19 @@ pub(super) fn directory(
                     && visible.iter().any(|obs| {
                         obs.complete && crate::execution::body_cache::covers_read_window(obs, w)
                     });
-                json!({"path":w.path,"version_confirmed":current,"window_in_packet":included})
+                let mut row =
+                    json!({"path":w.path,"version_confirmed":current,"window_in_packet":included});
+                if evidence {
+                    super::view_evidence::describe(turn, entry, w, visible, &mut row);
+                }
+                row
             })
             .collect::<Vec<_>>();
-        data["selected"] = json!(entry.name);
+        data[if active(turn).is_some() {
+            "selected"
+        } else {
+            "related_view"
+        }] = json!(entry.name);
         data["advisory_question"] = json!(entry.question);
         data["sources"] = json!(windows);
     }
@@ -338,6 +352,9 @@ impl RuntimeActor {
         })();
         match accepted {
             Ok((selected, text)) => {
+                if let Some(turn) = self.state.turn.as_mut() {
+                    turn.view_usage = Default::default();
+                }
                 output.summary = "Turn-local window preferences accepted".into();
                 output.metadata["read_view"] = json!(selected.view);
                 if let Some(v) = selected.named {

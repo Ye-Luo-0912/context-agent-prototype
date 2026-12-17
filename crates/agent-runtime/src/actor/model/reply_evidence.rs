@@ -40,6 +40,7 @@ struct WriteSearch {
 
 #[derive(Default)]
 pub(super) struct ReplySources {
+    view_versions: Vec<(String, String)>,
     files: BTreeMap<String, Vec<FileBodyWindow>>,
     restored_outputs: Vec<FileBodyWindow>,
     searches: BTreeMap<ContentDigest, SearchObservation>,
@@ -350,6 +351,12 @@ impl ReplyEvidence {
     ) {
         if let Some(versions) = versions {
             self.decision_versions.extend(versions);
+        }
+        // A citation guards the earlier decision after its full body leaves
+        // the request. It grants no coverage. Only the current complete
+        // version below may advance it, never a stale saved reference.
+        for (path, version) in std::mem::take(&mut sources.view_versions) {
+            self.decision_versions.entry(path).or_insert(version);
         }
         if self.decision_versions.is_empty() {
             return;
@@ -1925,8 +1932,18 @@ impl RuntimeActor {
         let mut sources = ReplySources::default();
         if self.services.named_views()
             && !retrospective
-            && let Some(active) = crate::actor::read_view::active(turn)
+            && let Some(active) =
+                crate::actor::view_evidence::selection(turn, self.services.view_evidence())
         {
+            if self.services.view_evidence() {
+                for c in &active.citations {
+                    if let Some(w) = active.view.focus.get(c.slot)
+                        && let Some(rev) = &w.revision
+                    {
+                        sources.view_versions.push((w.path.clone(), rev.clone()));
+                    }
+                }
+            }
             for w in &active.view.focus {
                 if stats.file_body_windows.iter().any(|shown| {
                     shown.complete && crate::execution::body_cache::covers_read_window(shown, w)

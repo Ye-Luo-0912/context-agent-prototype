@@ -147,7 +147,8 @@ impl RuntimeActor {
                 .iter()
                 .any(|t| t.name == "fs.read")
         });
-        if !background && !during_investigation && prior.is_none() {
+        let views = self.services.view_evidence() && !turn.investigation_only.is_empty();
+        if !background && !during_investigation && prior.is_none() && !views {
             return projected;
         }
         let protected = turn
@@ -172,7 +173,7 @@ impl RuntimeActor {
             let named = path_exactly_in_directive(directive, path);
             // A prior response permits a smaller representation only for
             // optional matching history. Never shrink current-turn evidence.
-            let earlier = prior.as_ref().is_some_and(|p| p.optional(path, revision))
+            let optional = (views || prior.is_some())
                 && !materialized.foreground.iter().any(|v|v.item_id==item.item_id)
                 && !turn.execution.task_notes.entries.iter().any(|n| {
                     crate::execution::task_notes::source_paths(n).any(|source|source==path)
@@ -183,13 +184,8 @@ impl RuntimeActor {
                         || facts.note_dependencies().iter().any(|record|
                             record.files.iter().any(|w|w.path==*path) || record.absent_paths.contains(path))
                 ));
-            if protected.contains(path)
-                || (named && !during_investigation)
-                || (!named && ((!background && !earlier) || item.content.len() < MIN_BODY_BYTES))
-                || path_exactly_in_directive(&task.anchor.next_action, path)
-                || !turn.execution.fact_for(path).is_some_and(|fact| {
-                    fact.freshness == ResourceFreshness::Fresh && fact.digest == *revision
-                })
+            let earlier = optional && prior.as_ref().is_some_and(|p| p.optional(path, revision));
+            if protected.contains(path) || path_exactly_in_directive(&task.anchor.next_action, path)
             {
                 continue;
             }
@@ -201,7 +197,28 @@ impl RuntimeActor {
                 covers_file: false,
                 complete: true,
             };
-            let descriptor = if earlier && !background {
+            // Shrinking a restored window can free room for the context
+            // engine's duplicate of the *same* old whole read. Never claim
+            // consumption of the body when only its locator is rendered.
+            let view_reference = if views && optional && !named {
+                crate::actor::read_view::selections(turn)
+                    .iter()
+                    .find_map(|v| {
+                        crate::actor::view_evidence::reference(turn, v, &window, &item.content)
+                    })
+            } else {
+                None
+            };
+            let descriptor = if let Some(reference) = view_reference {
+                reference
+            } else if (named && !during_investigation)
+                || (!named && ((!background && !earlier) || item.content.len() < MIN_BODY_BYTES))
+                || !turn.execution.fact_for(path).is_some_and(|fact| {
+                    fact.freshness == ResourceFreshness::Fresh && fact.digest == *revision
+                })
+            {
+                continue;
+            } else if earlier && !background {
                 // Body-cache rotation does not erase a successful historical
                 // read. Keep the original Context locator and file version
                 // in the header. Never invent an artifact or a current read.

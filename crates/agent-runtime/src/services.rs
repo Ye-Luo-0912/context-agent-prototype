@@ -158,6 +158,7 @@ pub struct RuntimeServices {
     pub(crate) natural_focus: bool,
     pub(crate) read_view: bool,
     pub(crate) investigation_views: bool,
+    view_evidence: bool,
     pub(crate) delivery_state: bool,
     pub(crate) search_scope: bool,
     pub(crate) rejected_note_history: RejectedNoteHistory,
@@ -385,6 +386,7 @@ impl RuntimeServices {
             natural_focus: false,
             read_view: false,
             investigation_views: false,
+            view_evidence: false,
             delivery_state: false,
             search_scope: false,
             rejected_note_history: RejectedNoteHistory::Full,
@@ -895,6 +897,15 @@ impl RuntimeServices {
 
     pub(crate) fn named_views(&self) -> bool {
         self.context_blocks && self.read_view && self.investigation_views
+    }
+
+    pub fn with_view_evidence(mut self, enabled: bool) -> Self {
+        self.view_evidence = enabled;
+        self
+    }
+
+    pub(crate) fn view_evidence(&self) -> bool {
+        self.named_views() && self.view_evidence && self.resource_version_oracle().is_some()
     }
 
     /// Explain native search scope and account for a single newly written

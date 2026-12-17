@@ -4,6 +4,17 @@ use agent_contracts::{FileBodyWindow, RuntimeInputId, TaskId};
 use serde::{Deserialize, Serialize};
 
 pub(crate) const MAX_VIEWS: usize = 4;
+pub(crate) const MAX_EXCERPT_LINES: u32 = 9;
+
+/// An advisory interval inside the owning view's exact focus window.
+/// This is not a new file observation or an artifact root.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Citation {
+    pub(crate) slot: usize,
+    pub(crate) first: u32,
+    pub(crate) last: u32,
+}
 pub(crate) const MAX_PATHS: usize = 8;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -22,11 +33,14 @@ pub struct Investigation {
     pub(crate) name: String,
     pub(crate) question: Option<String>,
     pub(crate) view: ReadView,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) citations: Vec<Citation>,
 }
 
 impl Investigation {
     pub(crate) fn valid(&self) -> bool {
         let mut paths = std::collections::HashSet::new();
+        let mut slots = std::collections::HashSet::new();
         !self.task_id.0.is_nil()
             && !self.input_id.0.is_nil()
             && agent_contracts::validate_note_id(&self.name).is_ok()
@@ -34,6 +48,19 @@ impl Investigation {
                 !q.trim().is_empty() && q.chars().count() <= 160 && !q.chars().any(char::is_control)
             })
             && !self.view.focus.is_empty()
+            && self.citations.len() <= self.view.focus.len()
+            && self.citations.iter().all(|c| {
+                slots.insert(c.slot)
+                    && c.first > 0
+                    && c.first <= c.last
+                    && c.last - c.first < MAX_EXCERPT_LINES
+                    && self.view.focus.get(c.slot).is_some_and(|w| {
+                        w.covers_file
+                            && w.start_line == Some(1)
+                            && w.end_line
+                                .is_some_and(|n| c.last <= n && c.last - c.first + 1 < n)
+                    })
+            })
             && self.view.focus.len() + self.view.background.len() <= MAX_PATHS
             && self
                 .view
@@ -82,6 +109,7 @@ mod tests {
             task_id: TaskId::new(),
             input_id: RuntimeInputId::new(),
             question: Some("Which records changed?".into()),
+            citations: Vec::new(),
             view: ReadView {
                 focus: vec![FileBodyWindow {
                     path: "data.txt".into(),
@@ -118,6 +146,35 @@ mod tests {
         let mut oversized = original;
         oversized.question = Some("查".repeat(161));
         assert!(!oversized.valid());
+    }
+
+    #[test]
+    fn view_evidence_checkpoint_is_additive_and_bounded_by_the_original() {
+        let mut v = sample();
+        let legacy = serde_json::to_value(&v).unwrap();
+        assert!(legacy.get("citations").is_none());
+        assert_eq!(serde_json::from_value::<Investigation>(legacy).unwrap(), v);
+        let good = Citation {
+            slot: 0,
+            first: 2,
+            last: 4,
+        };
+        v.citations.push(good);
+        assert!(!v.valid());
+        v.view.focus[0].start_line = Some(1);
+        v.view.focus[0].covers_file = true;
+        v.view.focus[0].end_line = Some(30);
+        assert!(v.valid());
+        assert_eq!(
+            serde_json::from_value::<Investigation>(serde_json::to_value(&v).unwrap()).unwrap(),
+            v
+        );
+        for (slot, first, last) in [(1, 2, 4), (0, 0, 3), (0, 4, 2), (0, 1, 10), (0, 25, 31)] {
+            v.citations[0] = Citation { slot, first, last };
+            assert!(!v.valid());
+        }
+        v.citations = vec![good, good];
+        assert!(!v.valid());
     }
 
     #[test]

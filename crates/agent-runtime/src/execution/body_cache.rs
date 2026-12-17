@@ -309,6 +309,7 @@ impl ProtocolBodyCache {
                 body: entry.body.clone(),
                 window: entry.window.clone(),
                 carried: entry.carried,
+                view_focus: false,
             })
             .collect()
     }

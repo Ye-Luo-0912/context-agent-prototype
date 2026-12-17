@@ -3148,6 +3148,7 @@ impl RuntimeActor {
             && let Some(message) = super::read_view::directory(
                 turn,
                 &final_inputs.actual.body_cache_stats.file_body_windows,
+                self.services.view_evidence(),
             )
         {
             let priced =
@@ -3622,6 +3623,9 @@ impl RuntimeActor {
         turn.tool_surface = Some(tool_surface);
         turn.model_finalization = model_finalization;
         turn.suite_reply_basis = suite_reply_basis;
+        if self.services.view_evidence() {
+            super::view_evidence::dispatched(turn, &body_cache_stats.file_body_windows);
+        }
         turn.reply_evidence.bind_decision_inputs(
             decision_versions,
             &body_cache_stats,
@@ -4729,7 +4733,8 @@ impl RuntimeActor {
                     .collect();
                 let mut rows = turn.protocol_bodies.eligible_rows(&fresh_identities);
                 if self.services.named_views() {
-                    let active = super::read_view::active(turn);
+                    let evidence = self.services.view_evidence();
+                    let active = super::view_evidence::selection(turn, evidence);
                     let focused = |w: &agent_contracts::FileBodyWindow| {
                         active.is_some_and(|v| v.view.focus.contains(w))
                     };
@@ -4743,6 +4748,9 @@ impl RuntimeActor {
                                 .is_none_or(|w| !turn.investigation_only.contains(w) || focused(w))
                     });
                     rows.sort_by_key(|row| !row.window.as_ref().is_some_and(focused));
+                    if evidence && let Some(view) = active {
+                        rows.retain_mut(|row| super::view_evidence::project(turn, view, row));
+                    }
                 }
                 rows
             })

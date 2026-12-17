@@ -735,6 +735,7 @@ impl RuntimeActor {
             staged_project_revision: None,
             staged_investigations: None,
             investigation_only: Vec::new(),
+            view_usage: Default::default(),
             turn_state: TurnState::Running,
             op: None,
             execution,
