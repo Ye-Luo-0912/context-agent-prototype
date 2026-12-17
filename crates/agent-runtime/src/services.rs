@@ -159,6 +159,7 @@ pub struct RuntimeServices {
     pub(crate) read_view: bool,
     pub(crate) investigation_views: bool,
     view_evidence: bool,
+    question_context: bool,
     pub(crate) delivery_state: bool,
     pub(crate) search_scope: bool,
     pub(crate) rejected_note_history: RejectedNoteHistory,
@@ -387,6 +388,7 @@ impl RuntimeServices {
             read_view: false,
             investigation_views: false,
             view_evidence: false,
+            question_context: false,
             delivery_state: false,
             search_scope: false,
             rejected_note_history: RejectedNoteHistory::Full,
@@ -906,6 +908,16 @@ impl RuntimeServices {
 
     pub(crate) fn view_evidence(&self) -> bool {
         self.named_views() && self.view_evidence && self.resource_version_oracle().is_some()
+    }
+
+    /// Let a new question reprioritize verified intervals of an implicit view.
+    pub fn with_question_context(mut self, enabled: bool) -> Self {
+        self.question_context = enabled;
+        self
+    }
+
+    pub(crate) fn question_context(&self) -> bool {
+        self.question_context && self.view_evidence()
     }
 
     /// Explain native search scope and account for a single newly written

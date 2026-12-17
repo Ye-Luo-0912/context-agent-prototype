@@ -1203,6 +1203,11 @@ impl RuntimeActor {
         op_tx: &mpsc::Sender<OperationCompletion>,
         has_external_context: bool,
     ) {
+        if self.services.question_context()
+            && let Some(turn) = self.state.turn.as_mut()
+        {
+            super::view_evidence::prepare_question(turn);
+        }
         let (turn_id, model_round, current_input, mut turn_frame) = {
             let Some(turn) = self.state.turn.as_ref() else {
                 return;
@@ -4749,7 +4754,7 @@ impl RuntimeActor {
                     });
                     rows.sort_by_key(|row| !row.window.as_ref().is_some_and(focused));
                     if evidence && let Some(view) = active {
-                        rows.retain_mut(|row| super::view_evidence::project(turn, view, row));
+                        super::view_evidence::project_rows(turn, view, &mut rows);
                     }
                 }
                 rows

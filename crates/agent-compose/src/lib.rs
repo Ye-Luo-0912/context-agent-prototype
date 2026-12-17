@@ -1435,6 +1435,7 @@ async fn compose_runtime(
         )
         .with_investigation_views(env.var("FOCUS_AGENT_INVESTIGATION_VIEWS").as_deref() == Ok("1"))
         .with_view_evidence(env.var("FOCUS_AGENT_VIEW_EVIDENCE").as_deref() == Ok("1"))
+        .with_question_context(env.var("FOCUS_AGENT_QUESTION_CONTEXT").as_deref() == Ok("1"))
         .with_delivery_state(env.var("FOCUS_AGENT_DELIVERY_STATE").as_deref() == Ok("1"))
         .with_search_scope(env.var("FOCUS_AGENT_SEARCH_SCOPE").as_deref() == Ok("1"))
         .with_rejected_note_history(

@@ -255,6 +255,20 @@ impl ProtocolBodyCache {
         })
     }
 
+    /// Exact resident bytes for an already revalidated window. No artifact
+    /// lookup and no read permission are implied by this cache lookup.
+    pub(crate) fn carried_text(&self, window: &FileBodyWindow) -> Option<&str> {
+        self.entries
+            .iter()
+            .find(|entry| {
+                entry.carried
+                    && entry.window.as_ref() == Some(window)
+                    && entry.path == window.path
+                    && Some(&entry.digest) == window.revision.as_ref()
+            })
+            .map(|e| e.body.as_str())
+    }
+
     /// Known mutation：这个 path 的旧正文不再是当前身份。返回失效条数。
     pub(crate) fn invalidate_path(&mut self, path: &str) -> usize {
         let before = self.entries.len();

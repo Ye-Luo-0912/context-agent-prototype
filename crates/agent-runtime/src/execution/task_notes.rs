@@ -207,7 +207,7 @@ fn history_word(word: &str) -> Option<&str> {
     )
 }
 
-fn history_terms(text: &str) -> BTreeSet<String> {
+pub(crate) fn history_terms(text: &str) -> BTreeSet<String> {
     let cjk = |ch: char| {
         !ch.is_ascii()
             && agent_contracts::query_fragment_uses_substring(ch.encode_utf8(&mut [0; 4]))

@@ -12,6 +12,7 @@ use agent_contracts::{
 };
 use serde_json::{Value, json};
 use std::collections::HashSet;
+mod question;
 
 #[derive(Default)]
 pub(super) struct ViewUsage {
@@ -20,6 +21,8 @@ pub(super) struct ViewUsage {
     pub(super) acknowledged: bool,
     used: bool,
     changes: Vec<Change>,
+    // Computed once after the version check, not per packing attempt.
+    question: Option<question::Match>,
 }
 
 // Transient proof for a particular native read. No new whole-file exposure,
@@ -345,7 +348,7 @@ fn citation(turn: &ActiveTurn, v: &Investigation, w: &FileBodyWindow) -> Option<
 
 /// Only change a temporary restoration candidate. Never trim the protocol
 /// cache, a current tool result or independently requested evidence.
-pub(super) fn project(turn: &ActiveTurn, v: &Investigation, row: &mut ProtocolBodyRow) -> bool {
+fn project(turn: &ActiveTurn, v: &Investigation, row: &mut ProtocolBodyRow) -> bool {
     let Some(w) = row.window.as_ref() else {
         return true;
     };
@@ -376,6 +379,32 @@ pub(super) fn project(turn: &ActiveTurn, v: &Investigation, row: &mut ProtocolBo
         ..w.clone()
     });
     true
+}
+
+pub(super) fn prepare_question(turn: &mut ActiveTurn) {
+    turn.view_usage.question = question::choose(turn);
+}
+
+pub(super) fn project_rows(turn: &ActiveTurn, v: &Investigation, rows: &mut Vec<ProtocolBodyRow>) {
+    let extra = turn
+        .view_usage
+        .question
+        .as_ref()
+        .and_then(|m| m.row(turn, v, rows));
+    rows.retain_mut(|row| {
+        if let Some((_, true)) = extra.as_ref()
+            && row.carried
+            && row.window.as_ref().is_some_and(|w| {
+                turn.investigation_only.contains(w) && citation(turn, v, w).is_some()
+            })
+        {
+            return false;
+        }
+        project(turn, v, row)
+    });
+    if let Some((new, _)) = extra {
+        rows.push(new);
+    }
 }
 
 pub(super) fn reference(
@@ -428,6 +457,9 @@ pub(super) fn describe(
         })
     {
         row["excerpt_lines"] = json!([c.first, c.last]);
+    }
+    if let Some(selected) = &turn.view_usage.question {
+        selected.describe(v, w, visible, row);
     }
 }
 
