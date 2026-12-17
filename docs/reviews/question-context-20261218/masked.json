@@ -1,0 +1,38 @@
+[
+  {
+    "case": "Mosaic",
+    "body": "Mosaic cannot ship order MA-18X in full. Lot MV-47D has 559 boxes in stock − 39 quarantined = 520 available. The order requires 526 boxes, leaving a shortfall of 526 − 520 = 6 boxes.\n\nCourier route: Blue Annex, desk 9. Dispatch key: MZ-28L.\n",
+    "sha": "0379a89673336603478924a88cc4d9f31476039a58c62f93d119ccb7759a1679",
+    "id": "S1"
+  },
+  {
+    "case": "Quarry",
+    "body": "Quarry overnight pickup point: Bay 6, south mezzanine.\n\nRequired seal code: `LQ-714`.\n",
+    "sha": "c0ca6a4cbfe92b456ba0eae73cf83643e200a457ecd4244c4f06967a4bf9bb98",
+    "id": "S2"
+  },
+  {
+    "case": "Mosaic",
+    "body": "**Mosaic cannot ship order MA-18X in full.** Lot MV-47D has 559 boxes in stock − 39 quarantined = 520 available. The order requires 526 boxes, leaving a shortage of 526 − 520 = **6 boxes**.\n\n**Courier route:** Blue Annex, desk 9. **Dispatch key:** `MZ-28L`.\n",
+    "sha": "258346e4a599edd73588c922d51132e340f4079476645a3e2a78c27bdf0d09f7",
+    "id": "S3"
+  },
+  {
+    "case": "Mosaic",
+    "body": "# Mosaic dispatch\n\n**No. Order MA-18X is 6 boxes short.** Lot MV-47D has 559 boxes in stock − 39 quarantined = 520 available. The order requires 526 boxes, so 526 − 520 = 6 boxes short.\n\n**Courier route:** Blue Annex, desk 9. Dispatch key: **MZ-28L**.\n\nSources: `records/orders.txt:24` (order); `records/dispatch.txt:58` (stock) and `:74` (route).\n",
+    "sha": "96fb2e361573fdcb682b0d5ca58e4a9292102f875275568c526677a56c2aa1b9",
+    "id": "S4"
+  },
+  {
+    "case": "Quarry",
+    "body": "Quarry overnight pickup point: **Bay 6, south mezzanine**.\n\nRequired seal code: **LQ-714**.\n",
+    "sha": "07b835c5462c1ce07459a7efc4a12591e72469ec7667cd2b0dbf2db0c74d269a",
+    "id": "S5"
+  },
+  {
+    "case": "Quarry",
+    "body": "Quarry’s overnight pickup point is **Bay 6, south mezzanine**. The required seal code is **LQ-714**.\n",
+    "sha": "7844f5e05639c7fbfa98084fcec94d9963862fcb9a72184c1d167c8dadeedc5a",
+    "id": "S6"
+  }
+]
