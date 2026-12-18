@@ -1082,6 +1082,11 @@ impl ContextQuery {
 /// add per-request guidance without breaking the contract.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ContextHints {
+    /// Optional historical dialogue, keyed by the digest of an earlier
+    /// user message in this task. Neither a root nor evidence of validity.
+    /// Engines without a reversible dialogue buffer may ignore the hint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prior_reply_to: Option<crate::ContentDigest>,
     /// Hard cap on how many items the engine may select. Dependency
     /// expansion still respects it; `None` means the budget alone decides.
     pub max_selected_items: Option<usize>,

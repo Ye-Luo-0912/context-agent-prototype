@@ -2064,6 +2064,128 @@ pub(crate) fn apply_required(
     materialized.required_misses = misses;
 }
 
+/// A rotated conversation may still be in the reversible buffer. Project
+/// one complete public answer using leftover space only. Do not stamp a
+/// fetch, admit the body, read a cold blob or alter the reference catalog.
+pub(crate) fn add_prior_reply(state: &State, query: &ContextQuery, out: &mut MaterializedContext) {
+    use agent_contracts::{ContentDigest, ContextKind};
+    let Some(digest) = query.hints.prior_reply_to else {
+        return;
+    };
+    let Some(task_id) = state.focus.as_ref().map(|focus| focus.task_id) else {
+        return;
+    };
+    if let Some(history) = query
+        .hints
+        .task
+        .as_ref()
+        .and_then(|t| t.user_directives.as_deref())
+        && (history.task_id != task_id || !history.complete || history.explicitly_edited)
+    {
+        return;
+    }
+    let max_items = query
+        .hints
+        .max_selected_items
+        .unwrap_or(usize::MAX)
+        .min(CONTEXT_CONSUMPTION_ACK_ITEM_CAP);
+    if out.items.len().max(out.selected.len()) >= max_items
+        || out.approx_tokens >= query.budget_tokens
+    {
+        return;
+    }
+    let eligible = |item: &ContextItem| {
+        item.task_id == Some(task_id)
+            && item.scope == ContextScope::Task
+            && item_in_working_scope(state, item)
+            && item.created_turn > 0
+            && item.created_turn < state.turn
+            && item.semantic.is_live()
+            && !is_excluded(item)
+            && item.file_path.is_none()
+            && !crate::item::content_was_clipped(&item.content)
+    };
+    // Same text may occur in multiple turns. A duplicate or an unpaired
+    // row is not a license to pick a more convenient older answer.
+    let mut questions = state
+        .eviction_buffer
+        .iter()
+        .chain(state.items.iter())
+        .filter(|item| {
+            item.kind == ContextKind::UserMessage
+                && item.source.as_deref() == Some("user")
+                && item.task_id == Some(task_id)
+                && item.created_turn < state.turn
+                && item.content.len() <= 4096
+                && ContentDigest::sha256_bytes(item.content.as_bytes()) == digest
+        });
+    let Some(question) = questions.next() else {
+        return;
+    };
+    if questions.next().is_some() || !eligible(question) {
+        return;
+    }
+    let mut answers = state
+        .eviction_buffer
+        .iter()
+        .chain(state.items.iter())
+        .filter(|item| {
+            item.kind == ContextKind::AssistantMessage
+                && item.task_id == Some(task_id)
+                && item.created_turn == question.created_turn
+        });
+    let Some(answer) = answers.next() else { return };
+    if answers.next().is_some()
+        || answer.residency != agent_contracts::ContextResidency::Warm
+        || answer.source.as_deref() != Some("assistant")
+        || !eligible(answer)
+        || answer.created_tick <= question.created_tick
+        || answer.scope_id != question.scope_id
+        || answer.content.is_empty()
+        || answer.content.len() > 2048
+        || out
+            .items
+            .iter()
+            .chain(&out.foreground)
+            .any(|row| row.item_id == answer.id)
+    {
+        return;
+    }
+    let tokens = approx_tokens(&answer.content);
+    if tokens > 512 || tokens > query.budget_tokens.saturating_sub(out.approx_tokens) {
+        return;
+    }
+    let item_id = answer.id;
+    out.items.push(MaterializedItem {
+        item_id,
+        kind: answer.kind,
+        scope: answer.scope,
+        attention: answer.attention,
+        semantic: answer.semantic,
+        retention: answer.retention,
+        content: answer.content.clone(),
+        source: answer.source.clone(),
+        file_path: None,
+        file_revision: None,
+        file_start_line: None,
+        file_end_line: None,
+        partial_body: false,
+    });
+    out.selected.push(ContextSelection {
+        item_id,
+        score: 0.0,
+        approx_tokens: tokens,
+        reason: "prior assistant reply to related user question".into(),
+        breakdown: ScoreBreakdown::default(),
+        kind: Some(answer.kind),
+        source: answer.source.clone(),
+        reactivated: false,
+    });
+    remove_external_descriptor(out, item_id);
+    out.approx_tokens =
+        packed_selected_tokens(out) + out.external.iter().map(external_ref_tokens).sum::<usize>();
+}
+
 fn packed_selected_tokens(materialized: &MaterializedContext) -> usize {
     materialized
         .items

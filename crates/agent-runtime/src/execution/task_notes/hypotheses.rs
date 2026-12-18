@@ -2,6 +2,90 @@
 //! observation version say which explanation is true.
 use super::*;
 
+/// Only link the current question to a single earlier user turn. Quoted
+/// assistant text, tool output and identifiers in unrelated turns cannot
+/// propose themselves. No transcript or answer is copied to the hint.
+pub(crate) fn prior_reply_to(
+    enabled: bool,
+    task: Option<&agent_contracts::TaskAnchorView>,
+    current: &str,
+) -> Option<ContentDigest> {
+    if !enabled || current.len() > 4096 {
+        return None;
+    }
+    let history = task?.user_directives.as_deref()?;
+    if !history.complete || history.explicitly_edited {
+        return None;
+    }
+    prior_question(&history.prior, current)
+}
+
+fn prior_question(
+    prior: &[agent_contracts::UserDirectiveView],
+    current: &str,
+) -> Option<ContentDigest> {
+    // Work in the same bounded tail as the existing user text projections.
+    let keys = |text: &str| {
+        business_ids(text)
+            // A numeric modifier such as "22-minute" is not a second
+            // ticket. Keep mixed codes and letter-prefixed identifiers.
+            .filter(|word| {
+                !word.split_once('-').is_some_and(|(n, unit)| {
+                    n.bytes().all(|c| c.is_ascii_digit())
+                        && unit.bytes().all(|c| c.is_ascii_lowercase())
+                })
+            })
+            .map(str::to_ascii_lowercase)
+            .collect::<BTreeSet<_>>()
+    };
+    let target = keys(current);
+    if target.len() > 1 {
+        return None;
+    }
+    // A shared ticket number by itself does not mean the same question.
+    let terms = |text: &str| {
+        let mut terms = history_terms(&text.to_lowercase());
+        for id in &target {
+            for part in history_terms(id) {
+                terms.remove(&part);
+            }
+        }
+        terms
+    };
+    let topic = terms(current);
+    let mut found = None;
+    for row in prior
+        .iter()
+        .rev()
+        .take(agent_contracts::MAX_USER_TEXT_PROJECTION_COSTS)
+    {
+        let text = &row.content;
+        if text.len() > 4096 {
+            continue;
+        }
+        let ids = keys(text);
+        if ids != target {
+            if !ids.is_disjoint(&target) {
+                return None;
+            }
+            continue;
+        }
+        let earlier = terms(text);
+        let common = earlier.intersection(&topic).count();
+        if !target.is_empty() {
+            // Do not reach past a more recent question on the same case.
+            return (common > 0).then(|| ContentDigest::sha256_bytes(text.as_bytes()));
+        }
+        if common >= 3 {
+            if found.is_some() {
+                return None;
+            }
+            found = Some(ContentDigest::sha256_bytes(text.as_bytes()));
+        }
+    }
+    found
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Group {
     task: TaskId,
@@ -220,6 +304,66 @@ pub(crate) fn priority(
 mod tests {
     use super::*;
     use agent_contracts::TaskNoteBasis;
+
+    fn prior(text: &str) -> agent_contracts::UserDirectiveView {
+        agent_contracts::UserDirectiveView {
+            content: text.into(),
+            input_id: agent_contracts::RuntimeInputId::new(),
+        }
+    }
+
+    #[test]
+    fn prior_reply_requires_a_shared_topic_and_exact_case() {
+        let text = "PK-73 新增的复核材料能说明上游延迟吗？";
+        let old = prior(text);
+        let later = prior("PK-736 复核上游延迟");
+        let ask = "pk-73 复核后上游延迟的解释还成立吗？";
+        let rows = [old.clone(), later];
+        assert_eq!(
+            prior_question(&rows, ask),
+            Some(ContentDigest::sha256_bytes(text.as_bytes()))
+        );
+        for other in [
+            "PK-73 改一下导出的字体",
+            "PK-73 和 PK-736 的上游延迟",
+            "PK-732 复核上游延迟",
+            "继续",
+        ] {
+            assert!(prior_question(&rows, other).is_none(), "{other}");
+        }
+        let rows = [old, prior("PK-73 改字体")];
+        assert!(prior_question(&rows, ask).is_none());
+    }
+
+    #[test]
+    fn prior_reply_keeps_numeric_modifiers_separate_from_case_ids() {
+        let text = "What is our timing estimate for CR-92?";
+        let earlier = [prior(text)];
+        for ask in [
+            "CR-92 timing after a 22-minute timeout",
+            "CR-92 timing after 22 minutes",
+        ] {
+            assert_eq!(
+                prior_question(&earlier, ask),
+                Some(ContentDigest::sha256_bytes(text.as_bytes()))
+            );
+        }
+        assert!(prior_question(&earlier, "CR-92 timing vs 22-XF").is_none());
+    }
+
+    #[test]
+    fn prior_reply_abstains_on_ambiguous_unlabelled_questions() {
+        let text = "Which crane delayed the southern berth handover?";
+        let mut rows = vec![prior(text)];
+        let ask = "Recheck the crane handover at the southern berth";
+        assert_eq!(
+            prior_question(&rows, ask),
+            Some(ContentDigest::sha256_bytes(text.as_bytes()))
+        );
+        assert!(prior_question(&rows, "Check the crane.").is_none());
+        rows.push(prior("Inspect the southern crane berth handover"));
+        assert!(prior_question(&rows, ask).is_none());
+    }
 
     fn make(task: TaskId, id: &str, claim: &str) -> TaskNote {
         TaskNote {

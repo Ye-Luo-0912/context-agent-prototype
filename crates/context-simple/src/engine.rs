@@ -3899,6 +3899,7 @@ impl ContextEngine for SimpleContextEngine {
             required_misses,
         );
         materializer::remove_duplicate_foreground(&mut materialized);
+        materializer::add_prior_reply(&state, &packed_query, &mut materialized);
         materialized.validate_materialization_for_budget(foreground_budget)?;
         state.pending_materialization = Some(PendingMaterialization {
             id: materialization_id,

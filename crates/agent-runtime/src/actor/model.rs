@@ -2199,6 +2199,11 @@ impl RuntimeActor {
             current_input: current_input.clone(),
             budget_tokens: context_budget,
             hints: ContextHints {
+                prior_reply_to: crate::execution::task_notes::hypotheses::prior_reply_to(
+                    self.services.hypothesis_context,
+                    task_view.as_ref(),
+                    &current_input,
+                ),
                 max_selected_items: Some(CONTEXT_CONSUMPTION_ACK_ITEM_CAP),
                 anchor_roots,
                 task: task_view.as_ref().map(TaskAnchorView::context_hint),
@@ -4691,6 +4696,11 @@ impl RuntimeActor {
             current_input: current_input.clone(),
             budget_tokens: budget.context_frame_budget,
             hints: ContextHints {
+                prior_reply_to: crate::execution::task_notes::hypotheses::prior_reply_to(
+                    self.services.hypothesis_context,
+                    plan.task_view.as_ref(),
+                    &current_input,
+                ),
                 max_selected_items: Some(CONTEXT_CONSUMPTION_ACK_ITEM_CAP),
                 anchor_roots: self
                     .state
