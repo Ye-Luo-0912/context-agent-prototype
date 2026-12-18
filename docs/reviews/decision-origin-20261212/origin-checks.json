@@ -1,0 +1,1124 @@
+{
+  "diagnosis/baseline": {
+    "day": {
+      "tools": {
+        "model": {
+          "fs.list": 2,
+          "fs.read": 4,
+          "search.grep": 1,
+          "task.notes": 2,
+          "fs.write": 1,
+          "task.manage": 1
+        },
+        "runtime": {
+          "search.grep": 1
+        }
+      },
+      "rechecks": [
+        {
+          "after_request": 6,
+          "tool": "search.grep",
+          "ok": true,
+          "on_wire": true
+        }
+      ],
+      "reads": [
+        {
+          "actor": "model",
+          "path": "records/intake.txt",
+          "same_as_day": false,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "model",
+          "path": "records/investigation.txt",
+          "same_as_day": false,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "model",
+          "path": "records/release.txt",
+          "same_as_day": false,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "model",
+          "path": "records/handover_D47.md",
+          "same_as_day": false,
+          "same_in_shift": false,
+          "physical_read": true
+        }
+      ],
+      "saved_versions": [],
+      "wire": [
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        }
+      ]
+    },
+    "evening": {
+      "tools": {
+        "model": {
+          "fs.read": 4,
+          "fs.list": 1,
+          "fs.write": 1
+        },
+        "runtime": {
+          "fs.read": 1
+        }
+      },
+      "rechecks": [
+        {
+          "after_request": 3,
+          "tool": "fs.read",
+          "ok": true,
+          "on_wire": true
+        }
+      ],
+      "reads": [
+        {
+          "actor": "model",
+          "path": "records/investigation.txt",
+          "same_as_day": false,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "model",
+          "path": "records/release.txt",
+          "same_as_day": true,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "model",
+          "path": "records/intake.txt",
+          "same_as_day": true,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "model",
+          "path": "records/handover_D47.md",
+          "same_as_day": true,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "runtime",
+          "path": "records/handover_D47.md",
+          "same_as_day": false,
+          "same_in_shift": false,
+          "physical_read": true
+        }
+      ],
+      "saved_versions": [],
+      "wire": [
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 9,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 9,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 0,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        }
+      ]
+    }
+  },
+  "diagnosis/candidate": {
+    "day": {
+      "tools": {
+        "model": {
+          "fs.list": 2,
+          "fs.read": 4,
+          "search.grep": 1,
+          "task.notes": 3,
+          "fs.write": 1,
+          "task.manage": 1
+        },
+        "runtime": {
+          "search.grep": 1
+        }
+      },
+      "rechecks": [
+        {
+          "after_request": 6,
+          "tool": "search.grep",
+          "ok": true,
+          "on_wire": true
+        }
+      ],
+      "reads": [
+        {
+          "actor": "model",
+          "path": "records/intake.txt",
+          "same_as_day": false,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "model",
+          "path": "records/investigation.txt",
+          "same_as_day": false,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "model",
+          "path": "records/release.txt",
+          "same_as_day": false,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "model",
+          "path": "records/handoff_D47.md",
+          "same_as_day": false,
+          "same_in_shift": false,
+          "physical_read": true
+        }
+      ],
+      "saved_versions": [
+        [
+          "records/handoff_D47.md",
+          "08a3f2ff245394669ed1b965d8edc40a6b49d273fa9fe4891b20924c383dcfaa"
+        ]
+      ],
+      "wire": [
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 260,
+          "written": [],
+          "observed": [
+            "records/intake.txt",
+            "records/investigation.txt",
+            "records/release.txt"
+          ],
+          "model_claims": [
+            {
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 371,
+          "written": [
+            "records/handoff_D47.md"
+          ],
+          "observed": [
+            "records/intake.txt",
+            "records/investigation.txt",
+            "records/release.txt"
+          ],
+          "model_claims": [
+            {
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 371,
+          "written": [
+            "records/handoff_D47.md"
+          ],
+          "observed": [
+            "records/intake.txt",
+            "records/investigation.txt",
+            "records/release.txt"
+          ],
+          "model_claims": [
+            {
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        }
+      ]
+    },
+    "evening": {
+      "tools": {
+        "model": {
+          "fs.read": 4,
+          "fs.list": 1,
+          "fs.write": 1
+        },
+        "runtime": {
+          "fs.read": 1
+        }
+      },
+      "rechecks": [
+        {
+          "after_request": 3,
+          "tool": "fs.read",
+          "ok": true,
+          "on_wire": true
+        }
+      ],
+      "reads": [
+        {
+          "actor": "model",
+          "path": "records/investigation.txt",
+          "same_as_day": false,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "model",
+          "path": "records/intake.txt",
+          "same_as_day": true,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "model",
+          "path": "records/release.txt",
+          "same_as_day": true,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "model",
+          "path": "records/handoff_D47.md",
+          "same_as_day": true,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "runtime",
+          "path": "records/handoff_D47.md",
+          "same_as_day": false,
+          "same_in_shift": false,
+          "physical_read": true
+        }
+      ],
+      "saved_versions": [
+        [
+          "records/handoff_D47.md",
+          "b0ef1b18db22849b3f3a9dc5e73f26e03b92d020cd7dc056e0a6195168badd63"
+        ],
+        [
+          "records/handoff_D47.md",
+          "08a3f2ff245394669ed1b965d8edc40a6b49d273fa9fe4891b20924c383dcfaa"
+        ]
+      ],
+      "wire": [
+        {
+          "offered_tools": 8,
+          "label_bytes": 381,
+          "written": [
+            "records/handoff_D47.md"
+          ],
+          "observed": [
+            "records/release.txt",
+            "records/intake.txt"
+          ],
+          "model_claims": [
+            {
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "restored": [
+            "records/intake.txt",
+            "records/release.txt"
+          ],
+          "restored_bytes": 856,
+          "restored_sha256": "50bec81ea8bc87cda82b86e045d5e2b4a8b8d44b8f445e3f2cd717494435266b"
+        },
+        {
+          "offered_tools": 9,
+          "label_bytes": 409,
+          "written": [
+            "records/handoff_D47.md"
+          ],
+          "observed": [
+            "records/investigation.txt",
+            "records/intake.txt",
+            "records/release.txt"
+          ],
+          "model_claims": [
+            {
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 9,
+          "label_bytes": 409,
+          "written": [
+            "records/handoff_D47.md"
+          ],
+          "observed": [
+            "records/investigation.txt",
+            "records/intake.txt",
+            "records/release.txt"
+          ],
+          "model_claims": [
+            {
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 0,
+          "label_bytes": 409,
+          "written": [
+            "records/handoff_D47.md"
+          ],
+          "observed": [
+            "records/investigation.txt",
+            "records/intake.txt",
+            "records/release.txt"
+          ],
+          "model_claims": [
+            {
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        }
+      ]
+    }
+  },
+  "release/candidate": {
+    "day": {
+      "tools": {
+        "model": {
+          "fs.list": 2,
+          "fs.read": 4,
+          "search.grep": 1,
+          "task.notes": 2,
+          "fs.write": 1,
+          "task.manage": 1
+        },
+        "runtime": {
+          "search.grep": 1
+        }
+      },
+      "rechecks": [
+        {
+          "after_request": 6,
+          "tool": "search.grep",
+          "ok": true,
+          "on_wire": true
+        }
+      ],
+      "reads": [
+        {
+          "actor": "model",
+          "path": "records/intake.txt",
+          "same_as_day": false,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "model",
+          "path": "records/investigation.txt",
+          "same_as_day": false,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "model",
+          "path": "records/release.txt",
+          "same_as_day": false,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "model",
+          "path": "records/handoff.md",
+          "same_as_day": false,
+          "same_in_shift": false,
+          "physical_read": true
+        }
+      ],
+      "saved_versions": [
+        [
+          "records/handoff.md",
+          "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03"
+        ]
+      ],
+      "wire": [
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 260,
+          "written": [],
+          "observed": [
+            "records/intake.txt",
+            "records/investigation.txt",
+            "records/release.txt"
+          ],
+          "model_claims": [
+            {
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 367,
+          "written": [
+            "records/handoff.md"
+          ],
+          "observed": [
+            "records/intake.txt",
+            "records/investigation.txt",
+            "records/release.txt"
+          ],
+          "model_claims": [
+            {
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 367,
+          "written": [
+            "records/handoff.md"
+          ],
+          "observed": [
+            "records/intake.txt",
+            "records/investigation.txt",
+            "records/release.txt"
+          ],
+          "model_claims": [
+            {
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        }
+      ]
+    },
+    "evening": {
+      "tools": {
+        "model": {
+          "fs.read": 2,
+          "fs.list": 1
+        },
+        "runtime": {}
+      },
+      "rechecks": [],
+      "reads": [
+        {
+          "actor": "model",
+          "path": "records/release.txt",
+          "same_as_day": false,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "model",
+          "path": "records/handoff.md",
+          "same_as_day": true,
+          "same_in_shift": false,
+          "physical_read": true
+        }
+      ],
+      "saved_versions": [
+        [
+          "records/handoff.md",
+          "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03"
+        ]
+      ],
+      "wire": [
+        {
+          "offered_tools": 8,
+          "label_bytes": 383,
+          "written": [
+            "records/handoff.md"
+          ],
+          "observed": [
+            "records/investigation.txt",
+            "records/intake.txt"
+          ],
+          "model_claims": [
+            {
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "restored": [
+            "records/intake.txt",
+            "records/investigation.txt"
+          ],
+          "restored_bytes": 906,
+          "restored_sha256": "3dfe45b08acd82a82d4b0fa6b28b1721c71fd5020343df601c353d0595679687"
+        },
+        {
+          "offered_tools": 9,
+          "label_bytes": 405,
+          "written": [
+            "records/handoff.md"
+          ],
+          "observed": [
+            "records/release.txt",
+            "records/investigation.txt",
+            "records/intake.txt"
+          ],
+          "model_claims": [
+            {
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "restored": [
+            "records/intake.txt",
+            "records/investigation.txt"
+          ],
+          "restored_bytes": 906,
+          "restored_sha256": "3dfe45b08acd82a82d4b0fa6b28b1721c71fd5020343df601c353d0595679687"
+        },
+        {
+          "offered_tools": 9,
+          "label_bytes": 405,
+          "written": [
+            "records/handoff.md"
+          ],
+          "observed": [
+            "records/release.txt",
+            "records/investigation.txt",
+            "records/intake.txt"
+          ],
+          "model_claims": [
+            {
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "restored": [
+            "records/intake.txt",
+            "records/investigation.txt"
+          ],
+          "restored_bytes": 906,
+          "restored_sha256": "3dfe45b08acd82a82d4b0fa6b28b1721c71fd5020343df601c353d0595679687"
+        },
+        {
+          "offered_tools": 0,
+          "label_bytes": 405,
+          "written": [
+            "records/handoff.md"
+          ],
+          "observed": [
+            "records/release.txt",
+            "records/investigation.txt",
+            "records/intake.txt"
+          ],
+          "model_claims": [
+            {
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "restored": [
+            "records/intake.txt",
+            "records/investigation.txt"
+          ],
+          "restored_bytes": 906,
+          "restored_sha256": "3dfe45b08acd82a82d4b0fa6b28b1721c71fd5020343df601c353d0595679687"
+        }
+      ]
+    }
+  },
+  "release/baseline": {
+    "day": {
+      "tools": {
+        "model": {
+          "fs.list": 3,
+          "fs.read": 4,
+          "search.grep": 1,
+          "task.notes": 4,
+          "fs.write": 1,
+          "task.manage": 1
+        },
+        "runtime": {
+          "search.grep": 1
+        }
+      },
+      "rechecks": [
+        {
+          "after_request": 6,
+          "tool": "search.grep",
+          "ok": true,
+          "on_wire": true
+        }
+      ],
+      "reads": [
+        {
+          "actor": "model",
+          "path": "records/intake.txt",
+          "same_as_day": false,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "model",
+          "path": "records/investigation.txt",
+          "same_as_day": false,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "model",
+          "path": "records/release.txt",
+          "same_as_day": false,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "model",
+          "path": "records/handover.txt",
+          "same_as_day": false,
+          "same_in_shift": false,
+          "physical_read": true
+        }
+      ],
+      "saved_versions": [],
+      "wire": [
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        }
+      ]
+    },
+    "evening": {
+      "tools": {
+        "model": {
+          "fs.read": 4,
+          "fs.list": 2,
+          "fs.write": 1
+        },
+        "runtime": {
+          "fs.read": 1
+        }
+      },
+      "rechecks": [
+        {
+          "after_request": 3,
+          "tool": "fs.read",
+          "ok": true,
+          "on_wire": true
+        }
+      ],
+      "reads": [
+        {
+          "actor": "model",
+          "path": "records/release.txt",
+          "same_as_day": false,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "model",
+          "path": "records/investigation.txt",
+          "same_as_day": true,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "model",
+          "path": "records/intake.txt",
+          "same_as_day": true,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "model",
+          "path": "records/handover.txt",
+          "same_as_day": true,
+          "same_in_shift": false,
+          "physical_read": true
+        },
+        {
+          "actor": "runtime",
+          "path": "records/handover.txt",
+          "same_as_day": false,
+          "same_in_shift": false,
+          "physical_read": true
+        }
+      ],
+      "saved_versions": [],
+      "wire": [
+        {
+          "offered_tools": 8,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 9,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 9,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        },
+        {
+          "offered_tools": 0,
+          "label_bytes": 0,
+          "written": [],
+          "observed": [],
+          "model_claims": [],
+          "restored": [],
+          "restored_bytes": 0,
+          "restored_sha256": null
+        }
+      ]
+    }
+  }
+}

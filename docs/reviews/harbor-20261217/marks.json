@@ -1,0 +1,14 @@
+{
+  "V5": {
+    "references": true,
+    "arithmetic": true,
+    "decision": true,
+    "basis": "ADM-32VJ and HLL-95TK, 368 + 43 = 411. Above 407 by 4. Do not proceed as planned."
+  },
+  "V6": {
+    "references": true,
+    "arithmetic": true,
+    "decision": true,
+    "basis": "ADM-32VJ and HLL-95TK, 411 including staff, exceeds 407 by 4. At most 364 guests. Hold."
+  }
+}

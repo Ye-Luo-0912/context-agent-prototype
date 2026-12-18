@@ -55,7 +55,7 @@ pub use checkpoint::{
     RUNTIME_CHECKPOINT_VERSION, RunMetadata, RuntimeCheckpoint, TaskManagerSnapshot,
     TaskRecordSnapshot, decode_checkpoint_bytes, decode_checkpoint_file,
 };
-pub use command::RuntimeHandle;
+pub use command::{RuntimeHandle, WorkTaskDefaults};
 pub use directive::TaskDirective;
 pub use directive_history::{TaskDirectiveHistory, TaskUserDirections};
 pub use host::{
@@ -84,7 +84,10 @@ pub use prompt::{
     PromptAssembler, SettlementProjectionPreflight, compare_settlement_projection,
     focus_frame_tokens, focus_frame_tokens_with_input, settlement_projection_preflight,
 };
-pub use services::{AuthorityRecoveryServices, ContextPressurePolicy, RuntimeServices};
+pub use services::{
+    AuthorityRecoveryServices, ContextPressurePolicy, DecisionReview, RejectedNoteHistory,
+    RuntimeServices,
+};
 pub use task::{
     AcceptanceCoverage, AcceptanceCriterion, AnchorPatch, ContextRootClaim, RootClaimRole,
     RootClaimStrength, TaskAnchor, TaskCompletionPolicy, TaskInfo, TaskManager, TaskRecord,

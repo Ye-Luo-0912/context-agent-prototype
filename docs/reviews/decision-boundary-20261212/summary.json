@@ -1,0 +1,158 @@
+{
+  "previous": {
+    "cases": [
+      {
+        "case": "diagnosis",
+        "blind_id": "H",
+        "pass": true,
+        "delivered": true,
+        "changed_evidence": true,
+        "updated": false,
+        "repeat_reads": 1,
+        "model_actions": 4,
+        "runtime_actions": 0,
+        "label_bytes": 1592,
+        "restored_bytes": 3016
+      },
+      {
+        "case": "release",
+        "blind_id": "I",
+        "pass": true,
+        "delivered": true,
+        "changed_evidence": true,
+        "updated": true,
+        "repeat_reads": 0,
+        "model_actions": 4,
+        "runtime_actions": 1,
+        "label_bytes": 1598,
+        "restored_bytes": 3624
+      }
+    ],
+    "qualified": 2,
+    "repeated_original_reads": 1,
+    "native_seconds": 40.578,
+    "cache_read_percent": {
+      "all": 20.58,
+      "first": 0.0,
+      "following": 26.51
+    },
+    "go_delta_percent": 0.0
+  },
+  "labels": {
+    "cases": [
+      {
+        "case": "diagnosis",
+        "blind_id": "J",
+        "pass": false,
+        "delivered": true,
+        "changed_evidence": true,
+        "updated": true,
+        "repeat_reads": 2,
+        "model_actions": 6,
+        "runtime_actions": 1,
+        "label_bytes": 2147,
+        "restored_bytes": 0
+      },
+      {
+        "case": "release",
+        "blind_id": "G",
+        "pass": true,
+        "delivered": true,
+        "changed_evidence": true,
+        "updated": true,
+        "repeat_reads": 2,
+        "model_actions": 6,
+        "runtime_actions": 1,
+        "label_bytes": 2123,
+        "restored_bytes": 0
+      }
+    ],
+    "qualified": 1,
+    "repeated_original_reads": 4,
+    "native_seconds": 70.11,
+    "cache_read_percent": {
+      "all": 21.35,
+      "first": 0.0,
+      "following": 26.88
+    },
+    "go_delta_percent": 12.9
+  },
+  "bodies": {
+    "cases": [
+      {
+        "case": "diagnosis",
+        "blind_id": "F",
+        "pass": true,
+        "delivered": true,
+        "changed_evidence": true,
+        "updated": true,
+        "repeat_reads": 2,
+        "model_actions": 6,
+        "runtime_actions": 1,
+        "label_bytes": 0,
+        "restored_bytes": 856
+      },
+      {
+        "case": "release",
+        "blind_id": "C",
+        "pass": false,
+        "delivered": true,
+        "changed_evidence": true,
+        "updated": false,
+        "repeat_reads": 0,
+        "model_actions": 3,
+        "runtime_actions": 0,
+        "label_bytes": 0,
+        "restored_bytes": 3624
+      }
+    ],
+    "qualified": 1,
+    "repeated_original_reads": 2,
+    "native_seconds": 47.016,
+    "cache_read_percent": {
+      "all": 21.17,
+      "first": 0.0,
+      "following": 27.05
+    },
+    "go_delta_percent": 6.52
+  },
+  "combined": {
+    "cases": [
+      {
+        "case": "diagnosis",
+        "blind_id": "D",
+        "pass": false,
+        "delivered": true,
+        "changed_evidence": true,
+        "updated": true,
+        "repeat_reads": 1,
+        "model_actions": 4,
+        "runtime_actions": 1,
+        "label_bytes": 2189,
+        "restored_bytes": 2200
+      },
+      {
+        "case": "release",
+        "blind_id": "A",
+        "pass": false,
+        "delivered": true,
+        "changed_evidence": true,
+        "updated": true,
+        "repeat_reads": 0,
+        "model_actions": 4,
+        "runtime_actions": 1,
+        "label_bytes": 2171,
+        "restored_bytes": 3624
+      }
+    ],
+    "qualified": 0,
+    "repeated_original_reads": 1,
+    "native_seconds": 34.953,
+    "cache_read_percent": {
+      "all": 20.46,
+      "first": 0.0,
+      "following": 26.25
+    },
+    "go_delta_percent": 4.65
+  }
+}

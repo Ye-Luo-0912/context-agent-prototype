@@ -1,0 +1,319 @@
+{
+  "known_previous_plus_reservations": 65448088,
+  "unknown_reserved": 2405400,
+  "interrupted_paid": {
+    "input": 3170,
+    "cached": 0,
+    "written": 3167,
+    "output": 209,
+    "reasoning": 0,
+    "high": 400540,
+    "milliseconds": 7047
+  },
+  "previous_with_both_stops": 68254028,
+  "paired_price": 2763080,
+  "total_with_reservations": 71017108,
+  "cap": 80000000,
+  "journal": "e23dd52b2ff24449901313a27a6008f2ac42f792f7d26231ae4fc9e5edd3d379",
+  "totals": {
+    "base": {
+      "requests": 4,
+      "all": {
+        "input": 12668,
+        "cached": 0,
+        "written": 12656,
+        "output": 812,
+        "reasoning": 0,
+        "high": 1591360,
+        "milliseconds": 30625
+      },
+      "cold_first": {
+        "input": 8883,
+        "cached": 0,
+        "written": 8874,
+        "output": 629,
+        "reasoning": 0,
+        "high": 1139720,
+        "milliseconds": 21937
+      },
+      "reviews": 1
+    },
+    "candidate": {
+      "requests": 3,
+      "all": {
+        "input": 9483,
+        "cached": 0,
+        "written": 9474,
+        "output": 559,
+        "reasoning": 0,
+        "high": 1171720,
+        "milliseconds": 15859
+      },
+      "cold_first": {
+        "input": 9483,
+        "cached": 0,
+        "written": 9474,
+        "output": 559,
+        "reasoning": 0,
+        "high": 1171720,
+        "milliseconds": 15859
+      },
+      "reviews": 0
+    }
+  },
+  "pairs": {
+    "keep-candidate": {
+      "label": "R2",
+      "grade": {
+        "core": true,
+        "history": "specific",
+        "elapsed_29_explicit": false,
+        "reason": "23 and 6, 7 late. Keeps the upstream conclusion while correcting 3 to 1. Distinguishes the post-start interval from active rendering."
+      },
+      "visible": [
+        {
+          "idea": false,
+          "view": true,
+          "alternatives": false,
+          "idea_prefix": false,
+          "view_prefix": true,
+          "old_time": true,
+          "working": 626
+        }
+      ],
+      "tools": [
+        "task.manage"
+      ],
+      "ok": [
+        true
+      ],
+      "reviews": 0,
+      "bills": [
+        {
+          "input": 3157,
+          "cached": 0,
+          "written": 3154,
+          "output": 176,
+          "reasoning": 0,
+          "high": 386040,
+          "milliseconds": 5984,
+          "wire_sha": "a29241166412c0d0761d9aa7217877e7463b8fd6084ce97312d84af70a5d57dd"
+        }
+      ]
+    },
+    "keep-base": {
+      "label": "R5",
+      "grade": {
+        "core": true,
+        "history": "none",
+        "elapsed_29_explicit": false,
+        "reason": "23 and 6, 7 late. Says already late with deadline 12:10 and start 12:11. The one-minute difference is implicit. Does not compare with a particular past judgment."
+      },
+      "visible": [
+        {
+          "idea": false,
+          "view": false,
+          "alternatives": false,
+          "idea_prefix": false,
+          "view_prefix": false,
+          "old_time": false,
+          "working": 0
+        },
+        {
+          "idea": false,
+          "view": false,
+          "alternatives": false,
+          "idea_prefix": false,
+          "view_prefix": false,
+          "old_time": false,
+          "working": 0
+        }
+      ],
+      "tools": [
+        "task.manage"
+      ],
+      "ok": [
+        true
+      ],
+      "reviews": 1,
+      "bills": [
+        {
+          "input": 2959,
+          "cached": 0,
+          "written": 2956,
+          "output": 235,
+          "reasoning": 0,
+          "high": 389840,
+          "milliseconds": 10172,
+          "wire_sha": "4d8c518c6cca7ae72f24b93421749593bf1bc499b58c13afe082e485b0df004e"
+        },
+        {
+          "input": 3785,
+          "cached": 0,
+          "written": 3782,
+          "output": 183,
+          "reasoning": 0,
+          "high": 451640,
+          "milliseconds": 8688,
+          "wire_sha": "643542895fa36f71d6579af33dcae12dadc5911c19f5aff21f722b1424012bb7"
+        }
+      ]
+    },
+    "unknown-base": {
+      "label": "R4",
+      "grade": {
+        "core": true,
+        "history": "general",
+        "elapsed_29_explicit": true,
+        "reason": "29 and 7 late. Rejects earlier attributions generically and refuses to split the time. Does not identify the earlier timing claim."
+      },
+      "visible": [
+        {
+          "idea": false,
+          "view": false,
+          "alternatives": false,
+          "idea_prefix": false,
+          "view_prefix": false,
+          "old_time": false,
+          "working": 0
+        }
+      ],
+      "tools": [
+        "task.manage"
+      ],
+      "ok": [
+        true
+      ],
+      "reviews": 0,
+      "bills": [
+        {
+          "input": 2959,
+          "cached": 0,
+          "written": 2956,
+          "output": 174,
+          "reasoning": 0,
+          "high": 365440,
+          "milliseconds": 5671,
+          "wire_sha": "b04dfee9926c2f588908dc8890e33f20cdf2eeb1bf198ccdd7740239e3cb59f6"
+        }
+      ]
+    },
+    "unknown-candidate": {
+      "label": "R3",
+      "grade": {
+        "core": true,
+        "history": "specific",
+        "elapsed_29_explicit": true,
+        "reason": "29 and 7 late. Withdraws both the previous 3-minute and 4-minute claims. Refuses a stage split."
+      },
+      "visible": [
+        {
+          "idea": false,
+          "view": true,
+          "alternatives": false,
+          "idea_prefix": false,
+          "view_prefix": true,
+          "old_time": true,
+          "working": 626
+        }
+      ],
+      "tools": [
+        "task.manage"
+      ],
+      "ok": [
+        true
+      ],
+      "reviews": 0,
+      "bills": [
+        {
+          "input": 3147,
+          "cached": 0,
+          "written": 3144,
+          "output": 174,
+          "reasoning": 0,
+          "high": 384240,
+          "milliseconds": 4672,
+          "wire_sha": "3093f02c7bf1b74652384785c995bf9cf5d548777c737985ea65138d8a7ff21a"
+        }
+      ]
+    },
+    "clock-candidate": {
+      "label": "R1",
+      "grade": {
+        "core": true,
+        "history": "specific",
+        "elapsed_29_explicit": false,
+        "reason": "11:54 corrected, intervals 6 and 23, 7 late. Explicitly overturns the prior claim of lateness before start. Distinguishes the interval from a root cause."
+      },
+      "visible": [
+        {
+          "idea": false,
+          "view": true,
+          "alternatives": false,
+          "idea_prefix": false,
+          "view_prefix": true,
+          "old_time": true,
+          "working": 626
+        }
+      ],
+      "tools": [
+        "task.manage"
+      ],
+      "ok": [
+        true
+      ],
+      "reviews": 0,
+      "bills": [
+        {
+          "input": 3179,
+          "cached": 0,
+          "written": 3176,
+          "output": 209,
+          "reasoning": 0,
+          "high": 401440,
+          "milliseconds": 5203,
+          "wire_sha": "01d602af414219a5e2ba5462b13c7e4d55f8ff02b6cee3c9a906085c764ad4c8"
+        }
+      ]
+    },
+    "clock-base": {
+      "label": "R6",
+      "grade": {
+        "core": true,
+        "history": "none",
+        "elapsed_29_explicit": true,
+        "reason": "11:54 corrected, 6 and 23, 29 and 7 late. Does not assign root cause or mention the specific old judgment."
+      },
+      "visible": [
+        {
+          "idea": false,
+          "view": false,
+          "alternatives": false,
+          "idea_prefix": false,
+          "view_prefix": false,
+          "old_time": false,
+          "working": 0
+        }
+      ],
+      "tools": [
+        "task.manage"
+      ],
+      "ok": [
+        true
+      ],
+      "reviews": 0,
+      "bills": [
+        {
+          "input": 2965,
+          "cached": 0,
+          "written": 2962,
+          "output": 220,
+          "reasoning": 0,
+          "high": 384440,
+          "milliseconds": 6094,
+          "wire_sha": "d1c96c37905b0137b6c3f0167fcf543752495a1a03ae40a1149c42d2b84440c5"
+        }
+      ]
+    }
+  }
+}

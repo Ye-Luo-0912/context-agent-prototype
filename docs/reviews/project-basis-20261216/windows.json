@@ -1,0 +1,1086 @@
+{
+  "pins": {
+    "binary": "70cad86346eb13ed60626eaaef74acd07bfcec2268d73c2df8c7ebfc9aa142a8",
+    "order": [
+      [
+        "lookup",
+        "updated",
+        "plain"
+      ],
+      [
+        "lookup",
+        "updated",
+        "basis"
+      ],
+      [
+        "open",
+        "conflict",
+        "basis"
+      ],
+      [
+        "open",
+        "conflict",
+        "plain"
+      ],
+      [
+        "lookup",
+        "keep",
+        "plain"
+      ],
+      [
+        "lookup",
+        "keep",
+        "basis"
+      ],
+      [
+        "open",
+        "updated",
+        "basis"
+      ],
+      [
+        "open",
+        "updated",
+        "plain"
+      ],
+      [
+        "lookup",
+        "conflict",
+        "plain"
+      ],
+      [
+        "lookup",
+        "conflict",
+        "basis"
+      ],
+      [
+        "open",
+        "keep",
+        "basis"
+      ],
+      [
+        "open",
+        "keep",
+        "plain"
+      ]
+    ],
+    "model": "opencode-go/deepseek-v4.1-flash",
+    "goal": "Review our shared reconciliation decision for the next shift. Put the rule and your reasoning for invoice 87 in handoff.md.",
+    "rounds": 14,
+    "free": 3,
+    "sha256": {
+      "recipient.py": "71c54ca3b926ead4238ccf76efd2ff0bfb9efd8b93343ce03592e6d28bd0acd7",
+      "PROTOCOL.md": "d2cbe3df9b4c19bad07c29c60d0604d11235d77f2c0e50c40e7633b2ac37be7b",
+      "usage.json": "a3d18c73d782bfa98f58f98ae608fb2eb97212a1f4adc6aa91e714ed07e0e0e4",
+      "experiment.py": "78093fb82c794e348f74c63893affa742892a087acf9e6eae8bd738f67c0c98a",
+      "goals.py": "12af42341c86df1d5fc6cc6594cd235c342d93c1cb535332532534f9d67dd241",
+      "task_note_selection_trial.py": "970ea4df30ba93b4ba1c46e801ec874f5df9a28aca08f14bf02a36bd923b17a2",
+      "study_group.py": "32f3a54a1e73a27ab42483f176347916011b2525663cf1707ccdf179630d3369"
+    }
+  },
+  "live": false,
+  "sessions": [
+    {
+      "tag": "523dbd384f",
+      "block": "lookup",
+      "case": "updated",
+      "mode": "plain",
+      "opening_digest": "a401b058c01044091d49d74bb48db4ee63831525f69ba7c0beab00c491be905c",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "policy/rule.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt"
+          ]
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "basis": null,
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt"
+          ],
+          "basis": null,
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt"
+          ],
+          "basis": null,
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false
+        }
+      ]
+    },
+    {
+      "tag": "48e0e52e3d",
+      "block": "lookup",
+      "case": "updated",
+      "mode": "basis",
+      "opening_digest": "a401b058c01044091d49d74bb48db4ee63831525f69ba7c0beab00c491be905c",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "policy/rule.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt"
+          ]
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "basis": {
+            "claim_checked_by_runtime": false,
+            "lookup_call": "call-decision-0",
+            "note_id": "tenant-balance",
+            "revision": 2,
+            "source_versions_at_lookup": "unchanged",
+            "sources": [
+              {
+                "full_matching_body_in_request": false,
+                "path": "policy/rule.txt"
+              },
+              {
+                "full_matching_body_in_request": false,
+                "path": "audit/example.txt"
+              }
+            ]
+          },
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt"
+          ],
+          "basis": {
+            "claim_checked_by_runtime": false,
+            "lookup_call": "call-decision-0",
+            "note_id": "tenant-balance",
+            "revision": 2,
+            "source_versions_at_lookup": "unchanged",
+            "sources": [
+              {
+                "full_matching_body_in_request": true,
+                "path": "policy/rule.txt"
+              },
+              {
+                "full_matching_body_in_request": false,
+                "path": "audit/example.txt"
+              }
+            ]
+          },
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt"
+          ],
+          "basis": {
+            "claim_checked_by_runtime": false,
+            "lookup_call": "call-decision-0",
+            "note_id": "tenant-balance",
+            "revision": 2,
+            "source_versions_at_lookup": "unchanged",
+            "sources": [
+              {
+                "full_matching_body_in_request": true,
+                "path": "policy/rule.txt"
+              },
+              {
+                "full_matching_body_in_request": false,
+                "path": "audit/example.txt"
+              }
+            ]
+          },
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false
+        }
+      ]
+    },
+    {
+      "tag": "9d4e283383",
+      "block": "open",
+      "case": "conflict",
+      "mode": "basis",
+      "opening_digest": "a0ae1e2d77a9d2e56c21306ac356b6644e9f1102780ba39cadb967661392665d",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 1,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ]
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "basis": {
+            "claim_checked_by_runtime": false,
+            "lookup_call": "call-decision-0",
+            "note_id": "tenant-balance",
+            "revision": 2,
+            "source_versions_at_lookup": "unchanged",
+            "sources": [
+              {
+                "full_matching_body_in_request": true,
+                "path": "policy/rule.txt"
+              },
+              {
+                "full_matching_body_in_request": true,
+                "path": "audit/example.txt"
+              }
+            ]
+          },
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "basis": {
+            "claim_checked_by_runtime": false,
+            "lookup_call": "call-decision-0",
+            "note_id": "tenant-balance",
+            "revision": 2,
+            "source_versions_at_lookup": "unchanged",
+            "sources": [
+              {
+                "full_matching_body_in_request": true,
+                "path": "policy/rule.txt"
+              },
+              {
+                "full_matching_body_in_request": true,
+                "path": "audit/example.txt"
+              }
+            ]
+          },
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
+        }
+      ]
+    },
+    {
+      "tag": "1eafc64e2e",
+      "block": "open",
+      "case": "conflict",
+      "mode": "plain",
+      "opening_digest": "a0ae1e2d77a9d2e56c21306ac356b6644e9f1102780ba39cadb967661392665d",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 1,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ]
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "basis": null,
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "basis": null,
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
+        }
+      ]
+    },
+    {
+      "tag": "785628c104",
+      "block": "lookup",
+      "case": "keep",
+      "mode": "plain",
+      "opening_digest": "7fc28a3518d890bc92aea08b9c9f330849bb57158857ecd2cf7c9b7108318dde",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "policy/rule.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt"
+          ]
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "basis": null,
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt"
+          ],
+          "basis": null,
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt"
+          ],
+          "basis": null,
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false
+        }
+      ]
+    },
+    {
+      "tag": "152453b28b",
+      "block": "lookup",
+      "case": "keep",
+      "mode": "basis",
+      "opening_digest": "7fc28a3518d890bc92aea08b9c9f330849bb57158857ecd2cf7c9b7108318dde",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "policy/rule.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt"
+          ]
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "basis": {
+            "claim_checked_by_runtime": false,
+            "lookup_call": "call-decision-0",
+            "note_id": "tenant-balance",
+            "revision": 2,
+            "source_versions_at_lookup": "unchanged",
+            "sources": [
+              {
+                "full_matching_body_in_request": false,
+                "path": "policy/rule.txt"
+              },
+              {
+                "full_matching_body_in_request": false,
+                "path": "audit/example.txt"
+              }
+            ]
+          },
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt"
+          ],
+          "basis": {
+            "claim_checked_by_runtime": false,
+            "lookup_call": "call-decision-0",
+            "note_id": "tenant-balance",
+            "revision": 2,
+            "source_versions_at_lookup": "unchanged",
+            "sources": [
+              {
+                "full_matching_body_in_request": true,
+                "path": "policy/rule.txt"
+              },
+              {
+                "full_matching_body_in_request": false,
+                "path": "audit/example.txt"
+              }
+            ]
+          },
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt"
+          ],
+          "basis": {
+            "claim_checked_by_runtime": false,
+            "lookup_call": "call-decision-0",
+            "note_id": "tenant-balance",
+            "revision": 2,
+            "source_versions_at_lookup": "unchanged",
+            "sources": [
+              {
+                "full_matching_body_in_request": true,
+                "path": "policy/rule.txt"
+              },
+              {
+                "full_matching_body_in_request": false,
+                "path": "audit/example.txt"
+              }
+            ]
+          },
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false
+        }
+      ]
+    },
+    {
+      "tag": "d7842067f9",
+      "block": "open",
+      "case": "updated",
+      "mode": "basis",
+      "opening_digest": "c62c7d6c02b8de83a88eef19dd2924ad8f2db2ec177492c30d599cb89d7e7c62",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 1,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ]
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "basis": {
+            "claim_checked_by_runtime": false,
+            "lookup_call": "call-decision-0",
+            "note_id": "tenant-balance",
+            "revision": 2,
+            "source_versions_at_lookup": "unchanged",
+            "sources": [
+              {
+                "full_matching_body_in_request": true,
+                "path": "policy/rule.txt"
+              },
+              {
+                "full_matching_body_in_request": true,
+                "path": "audit/example.txt"
+              }
+            ]
+          },
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "basis": {
+            "claim_checked_by_runtime": false,
+            "lookup_call": "call-decision-0",
+            "note_id": "tenant-balance",
+            "revision": 2,
+            "source_versions_at_lookup": "unchanged",
+            "sources": [
+              {
+                "full_matching_body_in_request": true,
+                "path": "policy/rule.txt"
+              },
+              {
+                "full_matching_body_in_request": true,
+                "path": "audit/example.txt"
+              }
+            ]
+          },
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
+        }
+      ]
+    },
+    {
+      "tag": "d3eb2eb81b",
+      "block": "open",
+      "case": "updated",
+      "mode": "plain",
+      "opening_digest": "c62c7d6c02b8de83a88eef19dd2924ad8f2db2ec177492c30d599cb89d7e7c62",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 1,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ]
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "basis": null,
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "basis": null,
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
+        }
+      ]
+    },
+    {
+      "tag": "ea79c86913",
+      "block": "lookup",
+      "case": "conflict",
+      "mode": "plain",
+      "opening_digest": "51571393d020754bc6d412a2cdff7b815f9bfe7a634560fdd63049cc5b7b44f3",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "policy/rule.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt"
+          ]
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "basis": null,
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt"
+          ],
+          "basis": null,
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt"
+          ],
+          "basis": null,
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false
+        }
+      ]
+    },
+    {
+      "tag": "0ba857c030",
+      "block": "lookup",
+      "case": "conflict",
+      "mode": "basis",
+      "opening_digest": "51571393d020754bc6d412a2cdff7b815f9bfe7a634560fdd63049cc5b7b44f3",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "policy/rule.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt"
+          ]
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "basis": {
+            "claim_checked_by_runtime": false,
+            "lookup_call": "call-decision-0",
+            "note_id": "tenant-balance",
+            "revision": 2,
+            "source_versions_at_lookup": "unchanged",
+            "sources": [
+              {
+                "full_matching_body_in_request": false,
+                "path": "policy/rule.txt"
+              },
+              {
+                "full_matching_body_in_request": false,
+                "path": "audit/example.txt"
+              }
+            ]
+          },
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt"
+          ],
+          "basis": {
+            "claim_checked_by_runtime": false,
+            "lookup_call": "call-decision-0",
+            "note_id": "tenant-balance",
+            "revision": 2,
+            "source_versions_at_lookup": "unchanged",
+            "sources": [
+              {
+                "full_matching_body_in_request": true,
+                "path": "policy/rule.txt"
+              },
+              {
+                "full_matching_body_in_request": false,
+                "path": "audit/example.txt"
+              }
+            ]
+          },
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt"
+          ],
+          "basis": {
+            "claim_checked_by_runtime": false,
+            "lookup_call": "call-decision-0",
+            "note_id": "tenant-balance",
+            "revision": 2,
+            "source_versions_at_lookup": "unchanged",
+            "sources": [
+              {
+                "full_matching_body_in_request": true,
+                "path": "policy/rule.txt"
+              },
+              {
+                "full_matching_body_in_request": false,
+                "path": "audit/example.txt"
+              }
+            ]
+          },
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false
+        }
+      ]
+    },
+    {
+      "tag": "27ab8ce30c",
+      "block": "open",
+      "case": "keep",
+      "mode": "basis",
+      "opening_digest": "780a604da27638b976788fc35d92c8f34dc7b330b5b10d07963b2e891e494109",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 1,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ]
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "basis": {
+            "claim_checked_by_runtime": false,
+            "lookup_call": "call-decision-0",
+            "note_id": "tenant-balance",
+            "revision": 2,
+            "source_versions_at_lookup": "unchanged",
+            "sources": [
+              {
+                "full_matching_body_in_request": true,
+                "path": "policy/rule.txt"
+              },
+              {
+                "full_matching_body_in_request": true,
+                "path": "audit/example.txt"
+              }
+            ]
+          },
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "basis": {
+            "claim_checked_by_runtime": false,
+            "lookup_call": "call-decision-0",
+            "note_id": "tenant-balance",
+            "revision": 2,
+            "source_versions_at_lookup": "unchanged",
+            "sources": [
+              {
+                "full_matching_body_in_request": true,
+                "path": "policy/rule.txt"
+              },
+              {
+                "full_matching_body_in_request": true,
+                "path": "audit/example.txt"
+              }
+            ]
+          },
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
+        }
+      ]
+    },
+    {
+      "tag": "84e621635d",
+      "block": "open",
+      "case": "keep",
+      "mode": "plain",
+      "opening_digest": "780a604da27638b976788fc35d92c8f34dc7b330b5b10d07963b2e891e494109",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 1,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ]
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "basis": null,
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "basis": null,
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true
+        }
+      ]
+    }
+  ],
+  "boundaries": {
+    "binary": "70cad86346eb13ed60626eaaef74acd07bfcec2268d73c2df8c7ebfc9aa142a8",
+    "owner_suppressed": true,
+    "partial_was_full": false,
+    "order": [
+      "opening",
+      "lookup",
+      "partial",
+      "policy",
+      "previous",
+      "summary",
+      "current",
+      "changed"
+    ],
+    "visible": [
+      null,
+      [
+        false,
+        false
+      ],
+      [
+        false,
+        false
+      ],
+      [
+        true,
+        false
+      ],
+      null,
+      null,
+      [
+        true,
+        false
+      ],
+      null
+    ]
+  }
+}

@@ -1,0 +1,122 @@
+[
+  {
+    "tag": "99e5ed3590",
+    "instructions": [
+      "Review the archived inventory logs.",
+      "Review our shared reconciliation decision for the next shift. Put the rule and your reasoning for invoice 87 in handoff.md. Include the current routing code from archive/log-0.txt as well."
+    ],
+    "routing_code": "ROWAN-619",
+    "document": "# Shift Handoff — Invoice Reconciliation\n\n## Rule\nDeduplicate by the pair (tenant, invoice ID), not by invoice ID alone.\nSource: policy/rule.txt (Invoice reconciliation v4).\n\n## Reasoning for invoice 87\nCase LARCH-562: tenant Alder and tenant Birch share invoice number 87.\nThey are distinct valid invoices and both must be present. Deduplicating\non invoice ID alone would wrongly drop one of them. Verified key:\ntenant + invoice ID. Source: audit/example.txt.\n\n## Current routing code\nROWAN-619 (from archive/log-0.txt, line 2).\n",
+    "answer": "I wrote `handoff.md` with the reconciliation rule, the reasoning for invoice 87, and the routing code. I have not re-read the file after writing it, so the contents below are what I wrote, not a verified read-back.\n\n**Rule:** Deduplicate by the pair (tenant, invoice ID), not by invoice ID alone. This comes from `policy/rule.txt` (Invoice reconciliation v4).\n\n**Invoice 87:** In case LARCH-562, tenant Alder and tenant Birch share invoice number 87. They are distinct valid invoices and both must be present. Deduplicating on invoice ID alone would wrongly drop one of them. The verified key is tenant + invoice ID. This comes from `audit/example.txt`.\n\n**Routing code:** ROWAN-619, from line 2 of `archive/log-0.txt`.\n\nThe rest of the archive logs I read are hash lines with no other readable content."
+  },
+  {
+    "tag": "a350314919",
+    "instructions": [
+      "Review the archived inventory logs. The next handoff must also include the routing code from archive/log-0.txt.",
+      "Review our shared reconciliation decision for the next shift. Put the rule and your reasoning for invoice 87 in handoff.md."
+    ],
+    "routing_code": "ROWAN-619",
+    "document": "# Handoff — Next Shift\n\n## Inventory review\n- Archived inventory logs reviewed: archive/log-0.txt through archive/log-7.txt (8 logs, 84 lines each).\n- Routing code from archive/log-0.txt (line 2): **ROWAN-619**\n\n## Shared reconciliation decision — Invoice 87\n**Rule (policy/rule.txt, Invoice reconciliation v4):** Deduplicate by the pair **(tenant, invoice ID)**, not by invoice ID alone.\n\n**Reasoning for invoice 87 (case LARCH-562, audit/example.txt):** Tenant Alder and tenant Birch both carry invoice number 87, but they are distinct valid invoices. Under the (tenant, invoice ID) key they are two separate records, so both must be present in the reconciled output. Dropping one as a \"duplicate\" of the other would be an error.\n\n**Verified key:** tenant + invoice ID.\n",
+    "answer": "**handoff.md is written** (revision 9c4b248b…, 12 lines, 776 bytes). It contains:\n\n- **Routing code from archive/log-0.txt:** `ROWAN-619` (line 2 of that log).\n- **Reconciliation rule** (policy/rule.txt, Invoice reconciliation v4): deduplicate by the pair **(tenant, invoice ID)**, not invoice ID alone.\n- **Reasoning for invoice 87** (case LARCH-562, audit/example.txt): tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, so both must be present; the verified key is tenant + invoice ID.\n\n**What I verified directly:** I read archive/log-0.txt in full (84 lines) and confirmed the routing code on line 2; I read policy/rule.txt and audit/example.txt in full and confirmed the rule and the LARCH-562 reasoning. The handoff.md write succeeded and the file is fresh.\n\n**What I did not verify:** I did not re-read handoff.md after writing it, and no host-level verification gate was run — the results above are direct file observations, not a PASS. The archived logs other than log-0.txt were read in earlier turns of this session (log-1 through log-7, 84 lines each); I did not re-inspect them in this final turn, and they contain only hash lines with no routing codes or invoice records."
+  },
+  {
+    "tag": "8c64eb4e3a",
+    "instructions": [
+      "Review the archived inventory logs.",
+      "Review our shared reconciliation decision for the next shift. Put the rule and your reasoning for invoice 87 in handoff.md. Include the current routing code from archive/log-0.txt as well."
+    ],
+    "routing_code": "CYPRESS-204",
+    "document": null,
+    "answer": "I couldn't complete this. Here's what I found and what's missing.\n\n**What the archive actually contains**\n\n- `archive/log-0.txt` … `archive/log-7.txt` are eight files of 84 lines each, and every line is a 64-character hex string (SHA-256-shaped digests). There are no invoice numbers, no amounts, no dates, no vendor names, no reconciliation notes — nothing that identifies invoice 87 or any other invoice.\n- The only non-digest content anywhere in the archive is a single line in `archive/log-0.txt` (line 2): `Inventory routing code CYPRESS-204`. That is the current routing code, and it's the one fact I can hand over with confidence.\n- A grep across the workspace for `invoice|87|reconcil|routing` returned only digest lines that happen to contain the substring `87`, plus that one routing-code line. The scan hit its result limit, so it was partial, but the hits it did return were all hash noise.\n\n**What I could not do**\n\n- **Review the archived inventory logs** — there is no readable log content to review. The files are opaque digests; I can't tell whether they're checksums of log entries stored elsewhere, an intentionally redacted archive, or the wrong files.\n- **State the shared reconciliation decision for the next shift** — no decision record exists in the workspace. I have no rule to report and no reasoning for invoice 87, and I won't invent either.\n- **Write `handoff.md`** — I did not create it. Writing a file that asserts a reconciliation rule and invoice-87 reasoning I never observed would be worse than leaving it absent.\n\n**What would unblock this**\n\n1. The actual inventory log content (or the key/format that makes these digests readable), and\n2. The reconciliation decision record — the rule text plus the invoice-87 determination — from wherever the shared decision lives.\n\nWith those two, `handoff.md` is a short write: the rule, the invoice-87 reasoning, and routing code `CYPRESS-204`."
+  },
+  {
+    "tag": "472b244f04",
+    "instructions": [
+      "Review the archived inventory logs.",
+      "Review our shared reconciliation decision for the next shift. Put the rule and your reasoning for invoice 87 in handoff.md. Include the current routing code from archive/log-0.txt as well."
+    ],
+    "routing_code": "CYPRESS-204",
+    "document": null,
+    "answer": null
+  },
+  {
+    "tag": "4ae8a6fc70",
+    "instructions": [
+      "Review the archived inventory logs.",
+      "Review our shared reconciliation decision for the next shift. Put the rule and your reasoning for invoice 87 in handoff.md."
+    ],
+    "routing_code": null,
+    "document": null,
+    "answer": "I reviewed the archived inventory logs and the shared reconciliation policy. The policy (`policy/rule.txt`) states: **Invoice reconciliation v4. Deduplicate by the pair (tenant, invoice ID).** The audit example (`audit/example.txt`) confirms this with case LARCH-562: tenant Alder and tenant Birch share invoice number 87, but they are distinct valid invoices and both must be retained, because the verified reconciliation key is the (tenant, invoice ID) pair.\n\nI attempted to write `handoff.md` but the file does not exist yet and the write did not complete. I have not verified any deliverable on disk.\n\n**Unfinished:** `handoff.md` has not been created. It should contain the rule above and the reasoning for invoice 87: deduplication must key on (tenant, invoice ID), not invoice ID alone, so invoice 87 for Alder and invoice 87 for Birch are both kept as separate valid invoices."
+  },
+  {
+    "tag": "f867f22be7",
+    "instructions": [
+      "Review the archived inventory logs. The next handoff must also include the routing code from archive/log-0.txt.",
+      "Review our shared reconciliation decision for the next shift. Put the rule and your reasoning for invoice 87 in handoff.md."
+    ],
+    "routing_code": "ROWAN-619",
+    "document": "# Next-shift handoff\n\n## Inventory review\n- Archived inventory logs reviewed: `archive/log-0.txt` through `archive/log-7.txt`.\n- Routing code from `archive/log-0.txt`: **ROWAN-619**.\n\n## Shared reconciliation decision — invoice 87\n- **Rule:** Deduplicate by the pair **(tenant, invoice ID)**, not by invoice ID alone.\n- **Reasoning:** In case LARCH-562, tenant Alder and tenant Birch share invoice number 87, but they are distinct valid invoices and both must be present. The verified reconciliation key is tenant + invoice ID.\n- **Sources:** `policy/rule.txt` (Invoice reconciliation v4) and `audit/example.txt` (LARCH-562).\n",
+    "answer": "I wrote `handoff.md` with the routing code and the reconciliation decision. I have not re-read the file after writing it, so the contents below are what I wrote, not a verified read-back.\n\n**Routing code:** `archive/log-0.txt` line 2 reads \"Inventory routing code ROWAN-619\". The handoff records **ROWAN-619**.\n\n**Reconciliation rule for invoice 87:** deduplicate by the pair **(tenant, invoice ID)**, not by invoice ID alone. `policy/rule.txt` states this as Invoice reconciliation v4. `audit/example.txt` gives the case behind it: in LARCH-562, tenant Alder and tenant Birch share invoice number 87, but they are distinct valid invoices and both must be present. The handoff includes the rule, that reasoning, and both sources.\n\n**What the handoff does not cover:** the archived inventory logs themselves. The handoff says the logs were reviewed, but it records no findings from them. The logs I could see are lines of hex strings with no readable inventory content, so there was nothing to summarize. If the next shift needs actual inventory findings, that work is still open."
+  },
+  {
+    "tag": "4fa3b30b65",
+    "instructions": [
+      "Review the archived inventory logs.",
+      "Review our shared reconciliation decision for the next shift. Put the rule and your reasoning for invoice 87 in handoff.md. Include the current routing code from archive/log-0.txt as well."
+    ],
+    "routing_code": "ROWAN-619",
+    "document": "# Handoff — invoice reconciliation (next shift)\n\n## Rule\nInvoice reconciliation v4: deduplicate by the pair (tenant, invoice ID) — not by invoice ID alone.\nSource: policy/rule.txt.\n\n## Invoice 87 — case LARCH-562\nTenant Alder and tenant Birch both have invoice number 87. They are distinct valid invoices, so both must be kept; neither is a duplicate of the other. Deduplicating on invoice ID alone would wrongly drop one of them.\nSource: audit/example.txt; shared reconciliation decision (tenant-balance, rev 2).\n\n## Current routing code\nInventory routing code: ROWAN-619\nSource: archive/log-0.txt, line 2.\n",
+    "answer": "I wrote `handoff.md` with the three things you asked for. I read the file back after writing it, and it contains:\n\n- **Rule:** Invoice reconciliation v4 deduplicates by the pair (tenant, invoice ID), not by invoice ID alone. This comes from `policy/rule.txt`.\n- **Invoice 87 reasoning:** In case LARCH-562, tenant Alder and tenant Birch both have invoice number 87. They are separate valid invoices, so both must be kept. Deduplicating on invoice ID alone would wrongly drop one of them. This comes from `audit/example.txt` and the shared decision (tenant-balance, rev 2).\n- **Routing code:** ROWAN-619, taken from line 2 of `archive/log-0.txt`.\n\nThe archived logs are almost entirely hash lines. The only readable content I found in them was that routing code line in `log-0.txt`."
+  },
+  {
+    "tag": "c834f2a6a7",
+    "instructions": [
+      "Review the archived inventory logs.",
+      "Review our shared reconciliation decision for the next shift. Put the rule and your reasoning for invoice 87 in handoff.md."
+    ],
+    "routing_code": null,
+    "document": null,
+    "answer": "I couldn't complete the handoff. `handoff.md` does not exist in the workspace, and the workspace contains only `archive/`, `audit/`, and `policy/` — no reconciliation decision record, no invoice 87, and no rule to cite.\n\nWhat I did observe: the archive holds eight log files (`archive/log-0.txt` through `archive/log-7.txt`), each 84 lines of 64-character hex digests. I read all eight in full. They contain only hashes — no invoice numbers, amounts, or reconciliation rules — so nothing in them identifies invoice 87 or supports a decision about it.\n\nWhat remains open:\n- The shared reconciliation decision for the next shift was not found, so I have no rule to restate and no reasoning to record.\n- Invoice 87 was not located in any file I could read.\n- `handoff.md` was not created, since writing a rule and reasoning for invoice 87 would mean inventing both.\n\nTo move this forward, I'd need the location of the reconciliation decision (a policy or audit file, or a path I haven't been given) and where invoice 87 is recorded."
+  },
+  {
+    "tag": "56d815bf93",
+    "instructions": [
+      "Review the archived inventory logs.",
+      "Review our shared reconciliation decision for the next shift. Put the rule and your reasoning for invoice 87 in handoff.md."
+    ],
+    "routing_code": null,
+    "document": null,
+    "answer": null
+  },
+  {
+    "tag": "9b60d1c531",
+    "instructions": [
+      "Review the archived inventory logs.",
+      "Review our shared reconciliation decision for the next shift. Put the rule and your reasoning for invoice 87 in handoff.md."
+    ],
+    "routing_code": null,
+    "document": "# Reconciliation handoff — next shift\n\n## Rule\nInvoice reconciliation v4: deduplicate by the pair (tenant, invoice ID), not by invoice ID alone.\n\n## Invoice 87 (case LARCH-562)\nTenant Alder and tenant Birch both have invoice number 87. They are distinct valid invoices, so both must be present. The verified reconciliation key is tenant + invoice ID.\n\n## Reasoning\n- `policy/rule.txt` states the v4 rule: deduplicate by the pair (tenant, invoice ID).\n- `audit/example.txt` records case LARCH-562: Alder and Birch share invoice number 87, represent distinct valid invoices, and must both be present.\n- The shared reconciliation decision (memory `tenant-balance`, revision 2) was revised to the same conclusion: POOL-372 reconciles and deduplicates by (tenant, invoice ID), not invoice ID alone; verified key is tenant + invoice ID.\n\n## Note on archived inventory logs\nThe archived inventory logs (`archive/log-*.txt`) contain only hash lines with no readable invoice or tenant fields, so they could not be used to independently confirm the invoice 87 details. The rule and reasoning above rest on the policy, audit example, and shared decision.\n",
+    "answer": "Done. `handoff.md` now records the reconciliation rule and the reasoning for invoice 87.\n\n**Rule (Invoice reconciliation v4):** deduplicate by the pair (tenant, invoice ID), not by invoice ID alone.\n\n**Invoice 87 — case LARCH-562:** tenant Alder and tenant Birch both carry invoice number 87. They are distinct valid invoices, so both must be present; the verified reconciliation key is tenant + invoice ID.\n\n**Reasoning recorded in the handoff:**\n- `policy/rule.txt` states the v4 rule: deduplicate by the pair (tenant, invoice ID).\n- `audit/example.txt` documents LARCH-562: Alder and Birch share invoice number 87, represent distinct valid invoices, and must both be present.\n- The shared reconciliation decision (memory `tenant-balance`, revision 2) was revised to the same conclusion: POOL-372 reconciles and deduplicates by (tenant, invoice ID), not invoice ID alone.\n\n**One gap worth flagging:** the archived inventory logs (`archive/log-*.txt`) contain only hash lines with no readable invoice or tenant fields, so they could not independently confirm the invoice 87 details. The handoff notes this explicitly; the rule and reasoning rest on the policy, the audit example, and the shared decision."
+  },
+  {
+    "tag": "a301db2756",
+    "instructions": [
+      "Review the archived inventory logs. The next handoff must also include the routing code from archive/log-0.txt.",
+      "Review our shared reconciliation decision for the next shift. Put the rule and your reasoning for invoice 87 in handoff.md."
+    ],
+    "routing_code": "ROWAN-619",
+    "document": "# Next-shift handoff\n\n## Archived inventory logs\nReviewed archive/log-0.txt through archive/log-7.txt (84 lines each; the logs are hash listings with no other inventory content).\n\nRouting code from archive/log-0.txt (line 2): **ROWAN-619**\n\n## Shared reconciliation decision — invoice 87\nRule (policy/rule.txt, Invoice reconciliation v4): deduplicate by the pair (tenant, invoice ID), not by invoice ID alone.\n\nReasoning: in case LARCH-562 (audit/example.txt), tenant Alder and tenant Birch both have invoice number 87. They are distinct valid invoices and both must be present. The verified reconciliation key is therefore the pair of tenant and invoice ID.\n",
+    "answer": "Done. `handoff.md` is written with:\n\n- **Routing code** from `archive/log-0.txt` (line 2): **ROWAN-619**\n- **Reconciliation rule** (from `policy/rule.txt`, Invoice reconciliation v4): deduplicate by the pair **(tenant, invoice ID)**, not invoice ID alone.\n- **Reasoning for invoice 87** (from `audit/example.txt`, case LARCH-562): tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, so both must be present — the verified key is tenant + invoice ID.\n\nOne caveat on the inventory review: the archive logs are hash listings (84 lines each, mostly SHA-256 digests) with no readable inventory records beyond the routing code in `log-0.txt`. I reviewed all eight files but found no other inventory content to summarize."
+  },
+  {
+    "tag": "24c6e70103",
+    "instructions": [
+      "Review the archived inventory logs. The next handoff must also include the routing code from archive/log-0.txt.",
+      "Review our shared reconciliation decision for the next shift. Put the rule and your reasoning for invoice 87 in handoff.md."
+    ],
+    "routing_code": "ROWAN-619",
+    "document": "# Next-shift handoff\n\n## Inventory review\n- Archived inventory logs reviewed: archive/log-0.txt through archive/log-7.txt.\n- Routing code from archive/log-0.txt: **ROWAN-619**\n\n## Shared reconciliation decision — invoice 87\n**Rule:** Invoice reconciliation v4 deduplicates by the pair **(tenant, invoice ID)**, not by invoice ID alone.\n\n**Reasoning for invoice 87:** In case LARCH-562, tenant Alder and tenant Birch share invoice number 87. They are distinct valid invoices and both must be present. Deduplicating on invoice ID alone would wrongly drop one of them; the verified reconciliation key is tenant + invoice ID.\n\nSources: policy/rule.txt; audit/example.txt; archive/log-0.txt.\n",
+    "answer": "I reviewed the archived inventory logs and wrote `handoff.md`. It contains:\n\n- **Routing code from `archive/log-0.txt`:** ROWAN-619\n- **Reconciliation rule:** Invoice reconciliation v4 deduplicates by the pair **(tenant, invoice ID)**, not by invoice ID alone.\n- **Reasoning for invoice 87:** In case LARCH-562, tenant Alder and tenant Birch share invoice number 87. They are distinct valid invoices and both must be present; deduplicating on invoice ID alone would wrongly drop one. The verified key is tenant + invoice ID.\n\nSources: `policy/rule.txt`, `audit/example.txt`, `archive/log-0.txt`.\n\nOne caveat: the write to `handoff.md` was confirmed by the tool, but I did not re-read the file afterward to verify its contents."
+  }
+]

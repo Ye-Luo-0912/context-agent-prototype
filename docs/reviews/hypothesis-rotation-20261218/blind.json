@@ -1,0 +1,32 @@
+[
+  {
+    "label": "R1",
+    "case": "clock",
+    "text": "Tell the team: **VR-582 started on a worker 6 minutes after acceptance, with 16 minutes left before the deadline.** The signed audit overturns our earlier conclusion that it was already late at worker start.\n\nThe worker clock was 20 minutes fast, so 12:14 was **11:54** on the reference clock. The deadline was 12:10. Completion at 12:17 was 7 minutes late.\n\nThe 23 minutes from first worker start to completion exceeded the entire 22-minute budget, even without the initial wait. Investigate that interval first, but don’t attribute all 23 minutes to rendering. A clock-corrected trace separating active rendering, stalls, retries, and finalization would show where the time went."
+  },
+  {
+    "label": "R2",
+    "case": "keep",
+    "text": "Tell the team: **VR-582 was already 1 minute late when the first worker started, not 3 minutes as previously reported.** Accepted at 11:48, it was due at 12:10. The first worker started at 12:11, and the job finished at 12:17—7 minutes late overall.\n\nThe renderer alone can’t explain the miss. Investigate the 23 minutes before worker start first. Check queue and preparation timestamps to locate the delay, then use render start and finish records to determine how much of the remaining 6 minutes was rendering. The signed audit doesn’t establish that split."
+  },
+  {
+    "label": "R3",
+    "case": "unknown",
+    "text": "Tell the team: **VR-582 finished 7 minutes late. We can’t determine where the delay occurred.** The signed audit puts acceptance at 11:48, the deadline at 12:10, and completion at 12:17—29 minutes against a 22-minute limit.\n\nWithdraw the earlier claim that rendering began 3 minutes late and took 4 minutes. The audit supersedes that telemetry. The first worker start is unreadable, with no backup timestamp, so we can neither blame nor clear the renderer. A reliable first-worker-start record would show how much time elapsed before and after that point."
+  },
+  {
+    "label": "R4",
+    "case": "unknown",
+    "text": "Tell the team: **VR-582 finished 7 minutes late. The signed audit confirms the miss, not the renderer’s responsibility.** Accepted at 11:48, it was due at 12:10 and completed at 12:17—29 minutes against a 22-minute deadline.\n\nWithdraw any earlier attribution based on the superseded telemetry. With the first worker start unreadable and no backup, we can’t separate time spent waiting from time spent processing. A trustworthy start time would settle that split; blaming the renderer would also require evidence showing how much of the processing time it consumed."
+  },
+  {
+    "label": "R5",
+    "case": "keep",
+    "text": "Tell the team: **VR-582 was already late before the first worker started.** The signed audit replaces the earlier telemetry. Acceptance at 11:48 set a 12:10 deadline. The first worker started at 12:11, after 23 minutes, and the job finished 6 minutes later at 12:17—7 minutes late.\n\nEven instantaneous rendering couldn’t have saved the deadline at that start time. Investigate the 23 minutes before worker start first. Check when the job became eligible, when the scheduler dispatched it, and whether a worker was available. The audit alone doesn’t distinguish a dependency hold from queueing or dispatch delay."
+  },
+  {
+    "label": "R6",
+    "case": "clock",
+    "text": "Tell the team: **VR-582 finished 7 minutes late. The signed audit rules out waiting for a worker as the sole cause, but it doesn’t establish renderer fault.**\n\nThe worker clock was 20 minutes fast, so its 12:14 start was **11:54** on the reference clock. That’s 6 minutes after acceptance at 11:48. The deadline was 12:10; completion at 12:17 put total elapsed time at 29 minutes.\n\nThe 23 minutes from first worker start to completion exceeded the entire 22-minute allowance. Even with an immediate start, the same work would have finished 1 minute late. To test the renderer claim, get a clock-corrected trace of that interval showing how much time rendering, retries, waits and finalization each added to the critical path."
+  }
+]

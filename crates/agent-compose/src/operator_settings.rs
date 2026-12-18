@@ -52,6 +52,8 @@ struct PolicyVersion {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Settings {
+    #[serde(skip)]
+    source_digest: Option<agent_contracts::ContentDigest>,
     pub schema: String,
     pub workspace: PathBuf,
     pub state_dir: PathBuf,
@@ -158,6 +160,42 @@ fn provider_key(name: &str) -> bool {
                 | "AGENT_DEBUG_MODEL_REQUEST_DIR"
                 | "MAINTENANCE_MAX_CALLS_PER_MAINTAIN"
                 | "MAINTENANCE_MAX_TOKENS_PER_MAINTAIN"
+                | "MAINTENANCE_COMPACT_FAILURE_BACKOFF"
+                | "MAINTENANCE_TIMEOUT_SECS"
+                | "OPENAI_TRUST_RELAY_STOP_REASONS"
+                | "OPENAI_TEMPERATURE"
+                | "FOCUS_AGENT_EVIDENCE_REVIEW"
+                | "FOCUS_AGENT_FILE_REVIEW"
+                | "FOCUS_AGENT_COUNTEREXAMPLE"
+                | "FOCUS_AGENT_PROJECT_RECALL"
+                | "FOCUS_AGENT_REPLY_SOURCE_REFRESH"
+                | "FOCUS_AGENT_REPLY_SEARCH_REFRESH"
+                | "FOCUS_AGENT_COMPACT_BACKGROUND_READS"
+                | "FOCUS_AGENT_HANDOFF_RESERVE"
+                | "FOCUS_AGENT_INDEPENDENT_HANDOFF"
+                | "FOCUS_AGENT_HANDOFF_CHOICE"
+                | "FOCUS_AGENT_DECISION_BASIS"
+                | "FOCUS_AGENT_DECISION_REVIEW"
+                | "FOCUS_AGENT_DELIVERY_RECEIPTS"
+                | "FOCUS_AGENT_VERIFIED_FILES"
+                | "FOCUS_AGENT_DECISION_CHECKS"
+                | "FOCUS_AGENT_GOAL_OUTCOMES"
+                | "FOCUS_AGENT_PROJECT_BASIS"
+                | "FOCUS_AGENT_DIRECTION_HISTORY"
+                | "FOCUS_AGENT_CONTEXT_BLOCKS"
+                | "FOCUS_AGENT_CONTEXT_CHOICES"
+                | "FOCUS_AGENT_DENSE_INPUT"
+                | "FOCUS_AGENT_NATURAL_FOCUS"
+                | "FOCUS_AGENT_READ_VIEW"
+                | "FOCUS_AGENT_INVESTIGATION_VIEWS"
+                | "FOCUS_AGENT_VIEW_EVIDENCE"
+                | "FOCUS_AGENT_QUESTION_CONTEXT"
+                | "FOCUS_AGENT_HYPOTHESIS_CONTEXT"
+                | "FOCUS_AGENT_DELIVERY_STATE"
+                | "FOCUS_AGENT_SEARCH_SCOPE"
+                | "FOCUS_AGENT_PROJECT_EVOLUTION"
+                | "FOCUS_AGENT_PROJECT_REVISION"
+                | "FOCUS_AGENT_REJECTED_NOTE_HISTORY"
                 | "AGENT_DEMO"
         )
 }
@@ -215,8 +253,10 @@ impl Settings {
 
     /// Parse an operator file already opened through a confined native handle.
     pub fn from_file(path: &Path, file: std::fs::File) -> anyhow::Result<Self> {
-        let mut value: Self = serde_json::from_slice(&bounded_bytes(file)?)
-            .context("invalid operator session settings")?;
+        let bytes = bounded_bytes(file)?;
+        let mut value: Self =
+            serde_json::from_slice(&bytes).context("invalid operator session settings")?;
+        value.source_digest = Some(agent_contracts::ContentDigest::sha256_bytes(&bytes));
         value.validate()?;
         value.workspace = effective_path(&value.workspace)?;
         value.state_dir = effective_path(&value.state_dir)?;
@@ -226,6 +266,11 @@ impl Settings {
             bail!("operator settings must be outside the agent workspace and runtime state");
         }
         Ok(value)
+    }
+
+    /// Identity of the exact operator profile read by the confined loader.
+    pub fn source_digest(&self) -> Option<agent_contracts::ContentDigest> {
+        self.source_digest
     }
     pub fn validate(&self) -> anyhow::Result<()> {
         if self.schema != "agent.session.v1" {
@@ -397,14 +442,19 @@ impl Settings {
         &self,
         workspace: &Path,
     ) -> anyhow::Result<VerificationRecipes> {
-        Ok(self
-            .resolve_recipe_catalog(|| {
-                Ok((
-                    VerificationRecipes::discover_without_processes(workspace)?,
-                    Vec::new(),
-                ))
-            })?
-            .recipes)
+        let catalog = self.resolve_recipe_catalog(|| {
+            Ok((
+                VerificationRecipes::discover_without_processes(workspace)?,
+                Vec::new(),
+            ))
+        })?;
+        let python_override = self
+            .environment
+            .get(tool_runtime::PYTHON_EXECUTABLE_ENV)
+            .cloned();
+        Ok(catalog
+            .recipes
+            .with_offline_python_review(catalog.discovery.enabled, python_override))
     }
 
     fn resolve_recipe_catalog(
@@ -634,6 +684,28 @@ mod tests {
         assert_eq!(plan["OPENAI_API_KEY"], "synthetic-secret");
         assert!(!plan.contains_key("PATH"));
         assert!(!plan.contains_key("MYSQL_PASSWORD"));
+    }
+
+    #[test]
+    fn session_can_opt_into_the_handoff_window_without_changing_its_task_cap() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut config = value(dir.path());
+        config["environment"] = serde_json::json!({"FOCUS_AGENT_HANDOFF_RESERVE":"1", "FOCUS_AGENT_INDEPENDENT_HANDOFF":"1","FOCUS_AGENT_HANDOFF_CHOICE":"1", "FOCUS_AGENT_DECISION_BASIS":"1"});
+        let settings: Settings = serde_json::from_value(config).unwrap();
+        settings.validate().unwrap();
+        assert_eq!(
+            settings.environment_plan().unwrap()["FOCUS_AGENT_HANDOFF_RESERVE"],
+            "1"
+        );
+        assert_eq!(
+            settings.environment_plan().unwrap()["FOCUS_AGENT_HANDOFF_CHOICE"],
+            "1"
+        );
+        assert_eq!(
+            settings.environment_plan().unwrap()["FOCUS_AGENT_DECISION_BASIS"],
+            "1"
+        );
+        assert_eq!(settings.max_decisions, 10);
     }
 
     #[test]

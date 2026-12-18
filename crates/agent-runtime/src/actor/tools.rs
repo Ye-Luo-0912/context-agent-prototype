@@ -215,6 +215,7 @@ impl RuntimeActor {
                 self.services.verification_source_root(),
                 std::collections::HashSet::from([scope]),
                 deadline,
+                super::RecipeScanWait::ReturnPending,
             )
             .await;
             let current = scans.first().and_then(|(_, digest)| *digest);
@@ -238,6 +239,7 @@ impl RuntimeActor {
                             root.as_deref(),
                             std::collections::HashSet::from([scope]),
                             deadline,
+                            super::RecipeScanWait::ReturnPending,
                         )
                         .await;
                         scanned.first().and_then(|(_, digest)| *digest) == Some(expected)
@@ -445,7 +447,15 @@ impl RuntimeActor {
     /// permit. This makes the event stream a safe discovery surface without
     /// turning it into operation authority. A locally settled batch can
     /// return control to the model without keeping dispatch on its stack.
-    pub(super) async fn spawn_tool_operation(
+    pub(super) fn spawn_tool_operation<'a>(
+        &'a mut self,
+        call: ToolCall,
+        op_tx: &'a mpsc::Sender<OperationCompletion>,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ToolDispatchNext> + Send + 'a>> {
+        Box::pin(self.spawn_tool_operation_inner(call, op_tx))
+    }
+
+    async fn spawn_tool_operation_inner(
         &mut self,
         call: ToolCall,
         op_tx: &mpsc::Sender<OperationCompletion>,
@@ -511,6 +521,7 @@ impl RuntimeActor {
         }
         let mut call = call;
         let (attribution, verification_check) = 'preflight: loop {
+            self.bind_project_revision(&mut call);
             let verification_check = match self.conditional_verification_preflight(&call).await {
                 Ok(check) => check,
                 Err(output) => {
@@ -765,6 +776,37 @@ impl RuntimeActor {
                 .map(|task| task.anchor.validation_checks.as_slice())
                 .unwrap_or_default(),
         );
+        let is_project_memory_write = call.name == agent_contracts::PROJECT_MEMORY_TOOL
+            && matches!(
+                agent_contracts::ProjectMemoryRequest::from_tool_arguments(&call.arguments),
+                Ok(request) if !matches!(request, agent_contracts::ProjectMemoryRequest::Search(_))
+            );
+        // Project-memory writes hold a shared OS `writer.lock` from prepare
+        // until effect commit. Take the autonomous pre-effect checkpoint
+        // BEFORE acquiring that lock so sibling sessions are never blocked
+        // across checkpoint I/O.
+        let pre_effect_checkpoint_seq =
+            if is_project_memory_write && self.state.autonomous_budget_journal.is_some() {
+                match Box::pin(self.checkpoint_before_autonomous_effect()).await {
+                    Ok(()) => self.state.durable_sequence,
+                    Err(error) => {
+                        let message = crate::output::bound_error_message(format!(
+                            "checkpoint before effect commit failed: {error}"
+                        ));
+                        let _ = self
+                            .core
+                            .emit_event(RuntimeEvent::Error {
+                                message: message.clone(),
+                            })
+                            .await;
+                        self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
+                            .await;
+                        return ToolDispatchNext::NoContinuation;
+                    }
+                }
+            } else {
+                None
+            };
 
         // The tool scope opens when the tool starts — it is an execution
         // frame, not a batch artifact of turn-end persistence.
@@ -855,6 +897,9 @@ impl RuntimeActor {
             }
         };
         let admitted_permit = admission;
+        let Some(turn) = self.state.turn.as_mut() else {
+            return ToolDispatchNext::NoContinuation;
+        };
         turn.op = Some(InFlightOp {
             operation_id,
             turn_id,
@@ -865,6 +910,7 @@ impl RuntimeActor {
             cancel: cancel.clone(),
             abort: None,
         });
+        self.state.pre_effect_checkpoint = pre_effect_checkpoint_seq.map(|seq| (operation_id, seq));
         let permit = match self
             .core
             .publish_tool_operation(admitted_permit, &call)
@@ -896,7 +942,9 @@ impl RuntimeActor {
             .turn
             .as_ref()
             .map(|turn| turn.execution.directive_revision);
-        let memory_preparer = self.project_memory_preparer(&call);
+        let decision_checks = self.services.decision_checks;
+        let goal_outcomes = self.services.goal_outcomes;
+        let memory_preparer = self.project_memory_preparer(&call, operation_id);
         let project_workspace = (call.name == agent_contracts::PROJECT_MEMORY_TOOL)
             .then(|| self.services.project_memory_workspace().cloned())
             .flatten();
@@ -993,18 +1041,25 @@ impl RuntimeActor {
                         }) => ToolResultDisposition::AccessEventOnly,
                         RuntimeDirective::Context(agent_contracts::ContextAction::Derive {
                             ..
+                        })
+                        | RuntimeDirective::AdjustReadView
+                        | RuntimeDirective::TaskNotes(agent_contracts::TaskNoteRequest::List {
+                            revision: Some(_),
+                            ..
                         }) => ToolResultDisposition::TransientNoPersist,
                         _ => ToolResultDisposition::PersistObservation,
                     };
                     let directive = match directive {
                         RuntimeDirective::TaskNotes(agent_contracts::TaskNoteRequest::List {
                             id,
+                            revision,
                         }) if recovery_required.is_none() => {
                             task_notes::resolve_task_note_listing(
                                 note_listing,
                                 &mut output,
                                 &completion_identity,
                                 id.as_deref(),
+                                revision,
                                 &cancel,
                                 deadline,
                             )
@@ -1015,11 +1070,15 @@ impl RuntimeActor {
                             agent_contracts::ProjectMemoryRequest::Search(query),
                         ) if recovery_required.is_none() => {
                             project_memory::resolve_search(
-                                project_workspace.as_ref(),
+                                project_memory::SearchContext {
+                                    workspace: project_workspace.as_ref(),
+                                    directive_revision: memory_directive_revision,
+                                    decision_checks,
+                                    goal_outcomes,
+                                },
                                 &mut output,
                                 &completion_identity,
                                 query,
-                                memory_directive_revision,
                                 &cancel,
                                 deadline,
                             )
@@ -1504,6 +1563,10 @@ impl RuntimeActor {
             return;
         }
 
+        let pre_effect_checkpoint = self
+            .state
+            .pre_effect_checkpoint
+            .take_if(|(op_id, _)| *op_id == completion.operation.operation_id);
         if let Some(effect) = completion.effect.take() {
             let request = EffectCommitRequest {
                 run_id: completion.operation.run_id,
@@ -1521,9 +1584,16 @@ impl RuntimeActor {
                     .tasks
                     .active()
                     .is_some_and(|t| self.state.inbox.paused(t));
+            let checkpoint_already_covered = pre_effect_checkpoint.is_some_and(|(_, seq)| {
+                self.state.durable_sequence == Some(seq)
+                    && self.state.checkpoint_debt.is_empty()
+                    && self.state.checkpoint_prepare.is_none()
+                    && self.state.checkpoint_write.is_none()
+            });
             let rollback_reason = if superseded {
                 Some("superseded by a task input before effect commit".to_owned())
             } else if self.state.autonomous_budget_journal.is_some()
+                && !checkpoint_already_covered
                 && let Err(error) = Box::pin(self.checkpoint_before_autonomous_effect()).await
             {
                 Some(format!("checkpoint before effect commit failed: {error}"))
@@ -1682,9 +1752,10 @@ impl RuntimeActor {
                     }
                     return;
                 }
-                if !structurally_empty {
-                    self.settle_packed_evidence_review(completion.operation.operation_id);
-                }
+                let acknowledge_restored =
+                    self.services.verified_file_context && context_ack.is_some();
+                let acknowledge_search = self.services.search_scope && context_ack.is_some();
+                let acknowledge_view = self.services.view_evidence() && context_ack.is_some();
                 if let Some(ack) = context_ack
                     && let Err(error) = self.core.acknowledge_context_consumption(ack).await
                 {
@@ -1699,6 +1770,19 @@ impl RuntimeActor {
                     self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
                         .await;
                     return;
+                }
+                if !structurally_empty {
+                    if acknowledge_view && let Some(turn) = self.state.turn.as_mut() {
+                        turn.view_usage.acknowledged = true;
+                    }
+                    if acknowledge_search && let Some(turn) = self.state.turn.as_mut() {
+                        turn.reply_evidence.acknowledge_write_search();
+                    }
+                    if acknowledge_restored && let Some(turn) = self.state.turn.as_mut() {
+                        turn.reply_evidence
+                            .acknowledge_restored(turn.execution.directive_revision);
+                    }
+                    self.settle_packed_evidence_review(completion.operation.operation_id);
                 }
                 if self.yield_to_steering(tool_calls.len(), op_tx).await {
                     return;
@@ -1848,11 +1932,15 @@ impl RuntimeActor {
                     self.advance_turn(op_tx).await;
                     self.drain_queued_user_input(op_tx).await;
                 } else if tool_calls.is_empty() {
-                    if self.autonomous_enabled()
-                        && self
+                    if self.autonomous_enabled() {
+                        if self
                             .review_autonomous_final(&content, response_state.as_ref(), op_tx)
                             .await
-                    {
+                        {
+                            self.drain_queued_user_input(op_tx).await;
+                            return;
+                        }
+                    } else if self.review_non_autonomous_reply_evidence(op_tx).await {
                         self.drain_queued_user_input(op_tx).await;
                         return;
                     }
@@ -1887,6 +1975,12 @@ impl RuntimeActor {
                 // validates the run identity and Core-issued lease itself
                 // before committing; Runtime cannot bypass that check by
                 // obtaining an EffectAuthority object.
+                let staged_note = self
+                    .state
+                    .turn
+                    .as_mut()
+                    .and_then(|turn| turn.staged_project_revision.take())
+                    .filter(|(id, _)| *id == completion.operation.operation_id);
                 let output = match settled_effect {
                     Some(result) => match result {
                         EffectCommitDisposition::Receipt {
@@ -1949,6 +2043,12 @@ impl RuntimeActor {
                             self.accrue_checkpoint_debt(
                                 crate::checkpoint::CheckpointDebtReason::DurableWorkspaceMutation,
                             );
+                            if let Some((_, note)) = staged_note {
+                                self.install_task_note(&note);
+                                self.accrue_checkpoint_debt(
+                                    crate::checkpoint::CheckpointDebtReason::TaskNotesChanged,
+                                );
+                            }
                             let mut output = output;
                             if let Some(mut facts) = output.native_execution_facts() {
                                 facts.confirm_file_bodies_committed();
@@ -2091,11 +2191,38 @@ impl RuntimeActor {
                 let mut output = output;
                 if let Some(turn) = &self.state.turn
                     && let Some(call) = latest_matching_tool_call(&turn.turn_frame, &output)
-                    && let Some(hint) = turn.execution.patch_argument_example(&output, call)
                 {
-                    output.model_content.push_str(&hint);
+                    if let Some(feedback) = super::note_outcomes::length_feedback(
+                        turn,
+                        call,
+                        &output,
+                        self.services.decision_checks,
+                    ) {
+                        output.model_content = feedback;
+                    } else if let Some(hint) = turn.execution.patch_argument_example(&output, call)
+                    {
+                        output.model_content.push_str(&hint);
+                    }
                 }
                 let mut output = bound_tool_output(output);
+                if self
+                    .state
+                    .turn
+                    .as_ref()
+                    .is_some_and(|turn| turn.reply_evidence.is_source_refresh_call(&output.call_id))
+                    && output.tool_name == "fs.read"
+                    && let Some(metadata) = output.metadata.as_object_mut()
+                {
+                    metadata.insert("runtime_source_refresh".into(), serde_json::json!(true));
+                }
+                if output.tool_name == "search.grep"
+                    && self.state.turn.as_ref().is_some_and(|turn| {
+                        turn.reply_evidence.is_search_refresh_call(&output.call_id)
+                    })
+                    && let Some(metadata) = output.metadata.as_object_mut()
+                {
+                    metadata.insert("runtime_search_refresh".into(), serde_json::json!(true));
+                }
                 let settled_attribution = self.settled_execution_attribution(
                     completion.attribution.as_ref(),
                     completion.verification_call.as_ref(),
@@ -2136,6 +2263,12 @@ impl RuntimeActor {
                         );
                     } else {
                         match directive {
+                            RuntimeDirective::AdjustReadView => {
+                                self.accept_read_view(
+                                    &mut output,
+                                    completion.tool_identity.as_ref(),
+                                );
+                            }
                             RuntimeDirective::TaskNotes(_) => {
                                 task_notes::refuse_note_request(
                                     &mut output,
@@ -2151,6 +2284,20 @@ impl RuntimeActor {
                                         .into(),
                                 ),
                             ),
+                            RuntimeDirective::CounterexampleReview(observation) => {
+                                self.accept_counterexample_review(
+                                    &mut output,
+                                    completion.tool_identity.as_ref(),
+                                    observation,
+                                );
+                            }
+                            RuntimeDirective::ReviewFile(request) => {
+                                self.accept_file_review_request(
+                                    &mut output,
+                                    completion.tool_identity.as_ref(),
+                                    request,
+                                );
+                            }
                             RuntimeDirective::UpdateTaskProgress(proposal) => {
                                 self.apply_task_progress_proposal(&mut output, proposal, false)
                                     .await;
@@ -2371,26 +2518,15 @@ impl RuntimeActor {
                 usage,
                 ..
             } => {
-                if self.is_evidence_review_operation(completion.operation.operation_id)
-                    && let Some(usage) = usage.as_ref().filter(|usage| usage.covers_dispatch())
-                {
-                    if !self
-                        .settle_model_round_usage(
-                            completion.operation.operation_id,
-                            model_role,
-                            usage,
-                        )
-                        .await
-                    {
-                        return;
-                    }
-                    let _ = self.core.emit_warning(
-                        "Independent evidence review could not produce a report. The parent still has the original verification receipt.".into()
-                    ).await;
-                    if !self.yield_to_steering(0, op_tx).await {
-                        self.advance_turn(op_tx).await;
-                        self.drain_queued_user_input(op_tx).await;
-                    }
+                if self.is_evidence_review_operation(completion.operation.operation_id) {
+                    self.settle_failed_evidence_review(
+                        completion.operation.operation_id,
+                        model_role,
+                        message,
+                        usage,
+                        op_tx,
+                    )
+                    .await;
                     return;
                 }
                 use crate::execution::ModelOutputRejection;
@@ -2650,6 +2786,50 @@ impl RuntimeActor {
         task.resume.fact_for(path).cloned()
     }
 
+    fn settle_failed_evidence_review<'a>(
+        &'a mut self,
+        operation_id: OperationId,
+        model_role: agent_contracts::ModelCallRole,
+        message: String,
+        usage: Option<agent_contracts::ModelUsage>,
+        op_tx: &'a mpsc::Sender<OperationCompletion>,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>> {
+        Box::pin(async move {
+            if let Some(usage) = usage.as_ref().filter(|usage| usage.covers_dispatch()) {
+                if !self
+                    .settle_model_round_usage(operation_id, model_role, usage)
+                    .await
+                {
+                    return;
+                }
+            } else {
+                let filtered_usage = usage
+                    .filter(|usage| usage.has_any_reported() || usage.attempt_accounting.is_some())
+                    .unwrap_or_default();
+                let settled = filtered_usage.has_any_reported()
+                    || filtered_usage.attempt_accounting.is_some();
+                if let Err(error) = self
+                    .record_model_usage(operation_id, model_role, &filtered_usage, settled)
+                    .await
+                {
+                    self.fail_round_preparation("model_usage_settled_event", error)
+                        .await;
+                    return;
+                }
+            }
+            let _ = self
+                .core
+                .emit_warning(format!(
+                    "Independent evidence review could not produce a report ({message}). The parent still has the original verification receipt."
+                ))
+                .await;
+            if !self.yield_to_steering(0, op_tx).await {
+                self.advance_turn(op_tx).await;
+                self.drain_queued_user_input(op_tx).await;
+            }
+        })
+    }
+
     pub(super) fn observe_persistable_tool(
         &mut self,
         output: &ToolOutput,
@@ -2704,6 +2884,28 @@ impl RuntimeActor {
             .map(|context| context.sources.clone())
             .unwrap_or_default();
         let turn_number = turn.model_round as u64;
+        // Record only a settled model tool call. Restoring a read, a
+        // dispatcher error, or deserializing a note is never a write receipt.
+        if self.services.handoff_reserve {
+            turn.execution
+                .observe_document_sources(&turn.turn_frame, output, argument_digest);
+        }
+        if self.services.handoff_reserve
+            || self.services.delivery_state
+            || self.services.search_scope
+        {
+            turn.execution.remember_task_write(output);
+        }
+        if self.services.view_evidence() {
+            super::view_evidence::observe_write(turn, output, argument_digest);
+        }
+        if self.services.search_scope {
+            turn.reply_evidence.bind_write_search(
+                output,
+                &turn.turn_frame.user_message,
+                turn.execution.directive_revision,
+            );
+        }
         let observation = match attribution {
             Some(attribution) => turn.execution.observe_tool_attributed(
                 output,

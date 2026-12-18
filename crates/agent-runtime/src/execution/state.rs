@@ -22,7 +22,7 @@ pub(super) const MAX_RESUME_FAILURES: usize = 32;
 pub(super) const MAX_VERIFICATION_FACTS: usize =
     agent_contracts::MAX_VERIFICATION_COVERAGE_DECLARATIONS;
 const MAX_FAILED_RECIPE_EXCERPT_CHARS: usize = 640;
-pub(super) const MAX_REVALIDATE_PER_ROUND: usize = 8;
+pub(crate) const MAX_REVALIDATE_PER_ROUND: usize = 8;
 pub(super) const MAX_COVERAGE_PATHS: usize = 8;
 /// Consecutive identical no-progress rounds before the runtime tells the
 /// model its repeated behavior is not moving the world.
@@ -201,6 +201,104 @@ pub struct CompletionCommitFailure {
     pub attempts: u32,
 }
 
+pub(crate) const MAX_HISTORICAL_REVIEWS: usize = 4;
+pub(crate) const MAX_HISTORICAL_REVIEW_CHARS: usize = 1536;
+pub(crate) const MAX_HISTORICAL_FILE_REVIEW_CHARS: usize = 4096;
+
+/// Earlier reviewer advice. File windows record the dependency shown to the
+/// parent, without supplying native file bodies or verification authority.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct HistoricalEvidenceReview {
+    pub(crate) turn_id: agent_contracts::TurnId,
+    pub(crate) directive_revision: u64,
+    pub(crate) recipe_id: String,
+    pub(crate) call_id: String,
+    pub(crate) receipt: String,
+    pub(crate) scope: agent_contracts::VerificationSourceScope,
+    pub(crate) source_digest: ContentDigest,
+    pub(crate) observation_window_ms: Option<(u64, u64)>,
+    pub(crate) excerpt: String,
+    pub(crate) partial: bool,
+    /// Set for a file review received by the parent, including limits-only
+    /// handoffs. A missing field denotes a legacy process receipt review.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) source_windows: Option<Vec<FileBodyWindow>>,
+}
+
+impl HistoricalEvidenceReview {
+    fn has_valid_source(&self) -> bool {
+        let Some(windows) = &self.source_windows else {
+            return ArtifactLocator::parse_sealed(&self.receipt)
+                .is_ok_and(|locator| locator.owner() == "process");
+        };
+        let valid_kind = match self.recipe_id.as_str() {
+            agent_contracts::COUNTEREXAMPLE_TOOL
+            | super::INDEPENDENT_HANDOFF
+            | super::DOCUMENT_PAIR => {
+                self.receipt.is_empty()
+                    && windows.len() <= agent_contracts::MAX_COUNTEREXAMPLE_PATHS
+            }
+            super::BLIND_DECISION | super::SHARED_DECISION => {
+                self.receipt.is_empty()
+                    && (3..=super::MAX_DECISION_RECORDS).contains(&windows.len())
+            }
+            "fs.read" => {
+                windows.len() <= 1
+                    && ArtifactLocator::parse_sealed(&self.receipt).is_ok_and(|locator| {
+                        locator.owner() == super::body_cache::CARRIED_READ_OWNER
+                    })
+            }
+            _ => false,
+        };
+        valid_kind
+            && self.observation_window_ms.is_none()
+            && windows.iter().all(|window| {
+                !window.complete
+                    && agent_contracts::resource_path_has_exact_identity(&window.path)
+                    && agent_contracts::canonical_workspace_relative_path(&window.path).as_deref()
+                        == Some(window.path.as_str())
+                    && window
+                        .revision
+                        .as_deref()
+                        .and_then(|revision| revision.parse::<ContentDigest>().ok())
+                        .is_some_and(|digest| {
+                            self.recipe_id != "fs.read" || digest == self.source_digest
+                        })
+                    && (window.covers_file && self.recipe_id == "fs.read"
+                        || matches!((window.start_line, window.end_line),
+                            (Some(start), Some(end)) if start > 0 && end >= start))
+            })
+    }
+}
+
+/// Native search version stamp indexed by the observed model-facing body.
+#[doc(hidden)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct RetainedSearch {
+    pub(crate) body_digest: ContentDigest,
+    pub(crate) observation: agent_contracts::SearchObservation,
+}
+
+pub(crate) const MAX_RETAINED_SEARCHES: usize = 4;
+pub(crate) const MAX_INTERPRETATION_WINDOWS: usize = 4;
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[doc(hidden)]
+pub struct InterpretationBasis {
+    pub(crate) proposal_digest: ContentDigest,
+    pub(crate) windows: Vec<FileBodyWindow>,
+}
+
+/// Compact attribution for historical reads, never task completion or
+/// freshness. Hashes point into carried_reads and cannot retain an artifact.
+#[doc(hidden)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct AnsweredReads {
+    pub(crate) source: agent_contracts::DirectiveSource,
+    pub(crate) versions: Vec<ContentDigest>,
+    pub(crate) incomplete_read: bool,
+}
+
 /// Bounded operational cache bound to `task_id + anchor_revision +
 /// workspace_revision`. Serialized as `resume` on `TaskRecord`.
 #[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
@@ -216,10 +314,36 @@ pub struct ExecutionState {
         skip_serializing_if = "super::task_notes::TaskNotes::is_empty"
     )]
     pub task_notes: super::task_notes::TaskNotes,
+    /// Native source identity for the current model interpretation. The
+    /// optional snapshot stores versions and ranges without retaining text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[doc(hidden)]
+    pub interpretation_basis: Option<InterpretationBasis>,
+    /// Native write receipts, independent of the most recent observation
+    /// in checked_files. A subsequent read cannot establish authorship.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[doc(hidden)]
+    pub task_written_versions: Vec<ResourceKey>,
+    /// Version links for explicit references in a confirmed document. These
+    /// are provenance hints only, never a read or permission to use a path.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[doc(hidden)]
+    pub document_origins: Vec<super::DocumentOrigin>,
     /// Sealed, bounded read windows from this task. A new turn only
     /// materializes a body after checking the current file revision.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub carried_reads: Vec<super::body_cache::CarriedReadBody>,
+    /// Preferences committed with a reply. A label cannot keep a body alive.
+    #[doc(hidden)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub investigations: Vec<super::Investigation>,
+    #[doc(hidden)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answered_reads: Option<Box<AnsweredReads>>,
+    /// Bounded scope stamps for tool observations that Context can recall.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[doc(hidden)]
+    pub retained_searches: Vec<RetainedSearch>,
     /// Observation only: live autonomous admission requires the owning
     /// Actor's monotonic budget record and explicit host opt-in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -244,7 +368,17 @@ pub struct ExecutionState {
     #[serde(default)]
     pub workspace_revision: u64,
     pub checked_files: Vec<ResourceFact>,
+    /// Scheduling hint for pending hashes. It carries no freshness evidence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_revalidation_cursor: Option<String>,
     pub verifications: Vec<VerificationFact>,
+    /// Task-local reviewer advice and source identities for later replies.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[doc(hidden)]
+    pub historical_evidence_reviews: Vec<HistoricalEvidenceReview>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[doc(hidden)]
+    pub historical_reviews_truncated: Option<bool>,
     /// Bounded diagnostic history for ordinary verification and cold review.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comparisons: Option<Box<agent_contracts::ComparisonHistory>>,
@@ -729,7 +863,7 @@ pub(crate) struct ProceduralVerificationReceipt {
 }
 
 impl VerificationRecipeObservation {
-    fn source_inputs_unconfirmed(&self) -> bool {
+    pub(crate) fn source_inputs_unconfirmed(&self) -> bool {
         self.source_unconfirmed || self.source_digest.is_none()
     }
 
@@ -1178,6 +1312,7 @@ impl ExecutionState {
 
     pub(crate) fn on_user_directions_changed(&mut self) {
         self.repair_focus = None;
+        self.file_revalidation_cursor = None;
         self.directive_revision = self.directive_revision.saturating_add(1);
         // A fresh user directive is a new liveness episode. TaskContinuation
         // deliberately bypasses this method and therefore preserves an
@@ -2167,23 +2302,31 @@ impl ExecutionState {
     /// 类型化证据行，最新在前、有界。只含 key + 结果 + world 版本；
     /// Resource 有效性附带 path@digest 身份。无任何正文。投影前先按
     /// currentness 谓词过滤——过期证据不渲染。
-    fn evidence_rows(&self) -> Vec<String> {
+    pub(crate) fn current_evidence_rows(&self) -> impl Iterator<Item = &ExecutionEvidence> {
         self.evidence
             .iter()
             .filter(|row| self.evidence_is_current(row))
+    }
+
+    pub(crate) fn evidence_summary(row: &ExecutionEvidence) -> String {
+        match &row.validity {
+            EvidenceValidity::Resource { digest, .. } if !digest.is_empty() => {
+                format!(
+                    "{}@{}: {} @ world={}",
+                    row.key, digest, row.outcome, row.observed_world_revision
+                )
+            }
+            _ => format!(
+                "{}: {} @ world={}",
+                row.key, row.outcome, row.observed_world_revision
+            ),
+        }
+    }
+
+    fn evidence_rows(&self) -> Vec<String> {
+        self.current_evidence_rows()
             .take(6)
-            .map(|row| match &row.validity {
-                EvidenceValidity::Resource { digest, .. } if !digest.is_empty() => {
-                    format!(
-                        "{}@{}: {} @ world={}",
-                        row.key, digest, row.outcome, row.observed_world_revision
-                    )
-                }
-                _ => format!(
-                    "{}: {} @ world={}",
-                    row.key, row.outcome, row.observed_world_revision
-                ),
-            })
+            .map(Self::evidence_summary)
             .collect()
     }
 
@@ -2192,7 +2335,9 @@ impl ExecutionState {
     /// 期未结束时，提示必须如实表达"覆盖未知"，不得把首次阅读新区域
     /// 描述成重复已知内容。
     pub(super) fn frontier_warning(&self) -> Option<String> {
-        if self.convergence.actions_since_frontier_advance < FRONTIER_ADVISORY_THRESHOLD {
+        if self.convergence.actions_since_frontier_advance < FRONTIER_ADVISORY_THRESHOLD
+            || self.convergence.recent_deltas.last() == Some(&FrontierDelta::ExploratoryEvidence)
+        {
             return None;
         }
         let recent = self
@@ -2252,7 +2397,7 @@ impl ExecutionState {
             // artifact counter. That is not evidence of a failed condition,
             // or a reason to manufacture another mutation/verification.
             return Some(format!(
-                "EXECUTION ACTIVITY: {} action(s) without an artifact change or host verification receipt. Reads, including feedback snapshots, may advance knowledge. This counter cannot decide whether requested work is complete. Reconcile the request with available evidence; take a necessary authorized action or give an ordinary final with results and remaining gaps. This is not task acceptance.",
+                "EXECUTION ACTIVITY: {} action(s) without an artifact change or host verification receipt. Reads, including feedback snapshots, may advance knowledge. An ordinary final can report results and gaps. This count cannot establish task acceptance.",
                 self.convergence.actions_since_delivery_advance
             ));
         }
@@ -2488,7 +2633,7 @@ impl ExecutionState {
         // a failed precondition.
         if self.stall.consecutive_no_progress >= STALL_THRESHOLD {
             return self.repeated_read_warning().or_else(|| Some(format!(
-                "REPEATED OBSERVATION: {} actions without a recorded frontier advance. Reconcile available evidence with the request; take a necessary authorized action or give an ordinary final. This counter is not a failed check or task acceptance.",
+                "REPEATED OBSERVATION: {} actions without a recorded frontier advance. This count establishes neither a failed check nor task acceptance.",
                 self.stall.consecutive_no_progress
             )));
         }
@@ -3344,6 +3489,42 @@ impl ExecutionState {
         }
     }
 
+    pub(crate) fn task_wrote(&self, path: &str, revision: &str) -> bool {
+        self.task_written_versions
+            .iter()
+            .any(|key| key.path == path && key.revision.as_deref() == Some(revision))
+    }
+
+    pub(crate) fn remember_task_write(&mut self, output: &ToolOutput) {
+        if !output.ok
+            || !matches!(
+                output.tool_name.as_str(),
+                "fs.write" | "edit.replace" | "edit.append" | "edit.json" | "edit.patch"
+            )
+        {
+            return;
+        }
+        let Some(facts) = output.native_execution_facts() else {
+            return;
+        };
+        if facts.may_mutate_workspace() != Some(true) {
+            return;
+        }
+        for touch in facts.resource_touches() {
+            let key = ResourceKey {
+                path: touch.path.clone(),
+                revision: touch.revision.clone(),
+            };
+            if valid_written_version(&key) {
+                self.task_written_versions.retain(|old| old != &key);
+                self.task_written_versions.insert(0, key);
+                self.task_written_versions.truncate(MAX_RESUME_FILES);
+                self.document_origins
+                    .retain(|row| self.task_written_versions.contains(&row.document));
+            }
+        }
+    }
+
     /// Upsert one resource fact while keeping semantic change orthogonal to
     /// currentness repair.
     pub(super) fn upsert_file(
@@ -4079,7 +4260,45 @@ pub(super) fn same_operation(row: &FailedCommandFact, identity: &OperationIdenti
         && row.argument_digest == identity.argument_digest
 }
 
+pub(super) fn valid_written_version(key: &ResourceKey) -> bool {
+    agent_contracts::resource_path_has_exact_identity(&key.path)
+        && agent_contracts::canonical_workspace_relative_path(&key.path).as_deref()
+            == Some(key.path.as_str())
+        && key
+            .revision
+            .as_deref()
+            .is_some_and(|s| s.parse::<ContentDigest>().is_ok())
+}
+
 pub(crate) fn validate_execution_state(state: &ExecutionState) -> Result<(), String> {
+    super::read_views::validate(&state.investigations, None)?;
+    if state.answered_reads.as_deref().is_some_and(|reads| {
+        reads.source.input_id.0.is_nil()
+            || reads.source.task_id.0.is_nil()
+            || reads.source.revision == 0
+            || reads.source.revision > state.directive_revision
+            || reads.versions.is_empty()
+            || reads.versions.len() > super::body_cache::MAX_CARRIED_READS
+            || reads
+                .versions
+                .iter()
+                .enumerate()
+                .any(|(i, v)| reads.versions[..i].contains(v))
+    }) {
+        return Err("invalid historical read attribution".into());
+    }
+    if state.task_written_versions.len() > MAX_RESUME_FILES
+        || state
+            .task_written_versions
+            .iter()
+            .enumerate()
+            .any(|(i, key)| {
+                !valid_written_version(key) || state.task_written_versions[..i].contains(key)
+            })
+    {
+        return Err("invalid task write origin".into());
+    }
+    state.validate_document_origins()?;
     if state
         .comparisons
         .as_deref()
@@ -4088,12 +4307,56 @@ pub(crate) fn validate_execution_state(state: &ExecutionState) -> Result<(), Str
         return Err("comparison history exceeds its bounds".into());
     }
     state.task_notes.validate(None)?;
+    if state.interpretation_basis.as_ref().is_some_and(|basis| {
+        basis.windows.is_empty()
+            || basis.windows.len() > MAX_INTERPRETATION_WINDOWS
+            || basis.windows.iter().any(|window| {
+                !window.complete
+                    || !agent_contracts::resource_path_has_exact_identity(&window.path)
+                    || window
+                        .revision
+                        .as_deref()
+                        .is_none_or(|revision| revision.parse::<ContentDigest>().is_err())
+                    || !window.covers_file
+                        && !matches!((window.start_line, window.end_line),
+                        (Some(start), Some(end)) if start > 0 && end >= start)
+            })
+    }) {
+        return Err("invalid interpretation source windows".into());
+    }
+    if state.historical_evidence_reviews.len() > MAX_HISTORICAL_REVIEWS
+        || state.historical_evidence_reviews.iter().any(|review| {
+            review.directive_revision > state.directive_revision
+                || review.excerpt.is_empty()
+                || review.excerpt.chars().count()
+                    > if review.source_windows.is_some() {
+                        MAX_HISTORICAL_FILE_REVIEW_CHARS
+                    } else {
+                        MAX_HISTORICAL_REVIEW_CHARS
+                    }
+                || [&review.call_id, &review.recipe_id].iter().any(|id| {
+                    id.is_empty()
+                        || id.chars().count() > agent_contracts::MAX_TASK_ANCHOR_ITEM_CHARS
+                })
+                || !review.has_valid_source()
+        })
+    {
+        return Err("historical evidence reviews are invalid or exceed their bounds".into());
+    }
     if state.next_action_basis.as_ref().is_some_and(|basis| {
         basis.verifier.as_ref().is_some_and(|(id, _)| {
             id.is_empty() || id.chars().count() > agent_contracts::MAX_TASK_ANCHOR_ITEM_CHARS
         })
     }) {
         return Err("invalid next action verification identity".into());
+    }
+    if state.retained_searches.len() > MAX_RETAINED_SEARCHES
+        || state
+            .retained_searches
+            .iter()
+            .any(|row| !row.observation.is_bounded())
+    {
+        return Err("invalid retained search evidence".into());
     }
     if state.carried_reads.len() > super::body_cache::MAX_CARRIED_READS
         || state.carried_reads.iter().any(|read| !read.validate())
@@ -4152,6 +4415,10 @@ pub(crate) fn validate_execution_state(state: &ExecutionState) -> Result<(), Str
         }
     }
     if state.checked_files.len() > MAX_RESUME_FILES
+        || state
+            .file_revalidation_cursor
+            .as_ref()
+            .is_some_and(|path| path.chars().count() > MAX_TASK_ANCHOR_ITEM_CHARS)
         || state.verifications.len() > MAX_VERIFICATION_FACTS
         || state.failed_commands.len() > MAX_RESUME_FAILURES
         || state.negative_facts.len() > MAX_NEGATIVE_FACTS

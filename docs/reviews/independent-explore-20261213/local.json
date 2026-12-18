@@ -1,0 +1,615 @@
+{
+  "source_3c164119_tar_sha256": "b61660a30e15aa72e724948e6ddb5f0ce0fc2d889be18133873a1e70f1b95841",
+  "source_0a8a1b81_tar_sha256": "8ef56fcd9d031372b20d75b4c66709a2574f14f024e81c6525ce65fe015eb30f",
+  "platforms": {
+    "Windows": {
+      "measured_binary": "70f4ae5d6d76fb05cce614aca30855fcfd4efb4021d888c1e3ef1542c092f894",
+      "post_trial_binary": "d2307c4297ffe709e85fdb6954ed0e23701f04f4ee1ad781790d5390b1c5d3c0",
+      "measured_tests": [
+        "test result: ok. 86 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 3.13s",
+        "test result: ok. 852 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 12.11s",
+        "test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 101.50s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.37s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.70s"
+      ],
+      "post_trial_tests": [
+        "test result: ok. 852 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 13.38s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.18s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.67s"
+      ],
+      "delivery_before": {
+        "A-solo": [],
+        "A-team": [],
+        "B-team": [],
+        "B-solo": [],
+        "C-solo": [],
+        "C-team": []
+      },
+      "delivery_after": {
+        "A-solo": [
+          {
+            "decision": 6,
+            "editable": false,
+            "label_bytes": 1521,
+            "whole_lines": {
+              "desk.md": [
+                1
+              ],
+              "dispatch.md": [
+                1,
+                4,
+                5
+              ]
+            }
+          }
+        ],
+        "A-team": [
+          {
+            "decision": 5,
+            "editable": true,
+            "label_bytes": 1452,
+            "whole_lines": {
+              "desk.md": [
+                1
+              ],
+              "dispatch.md": [
+                1,
+                4,
+                5
+              ]
+            }
+          }
+        ],
+        "B-team": [
+          {
+            "decision": 5,
+            "editable": true,
+            "label_bytes": 1483,
+            "whole_lines": {
+              "dispatch.md": [
+                1,
+                2,
+                3
+              ]
+            }
+          }
+        ],
+        "B-solo": [
+          {
+            "decision": 5,
+            "editable": true,
+            "label_bytes": 1412,
+            "whole_lines": {
+              "dispatch.md": [
+                1,
+                2,
+                7
+              ]
+            }
+          }
+        ],
+        "C-solo": [
+          {
+            "decision": 5,
+            "editable": true,
+            "label_bytes": 1521,
+            "whole_lines": {
+              "desk.md": [
+                1
+              ],
+              "dispatch.md": [
+                1,
+                3,
+                4
+              ]
+            }
+          }
+        ],
+        "C-team": [
+          {
+            "decision": 5,
+            "editable": true,
+            "label_bytes": 1478,
+            "whole_lines": {
+              "desk.md": [
+                1
+              ],
+              "dispatch.md": [
+                1,
+                5
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Ubuntu": {
+      "measured_binary": "88a4eb69f1b77cbf70a3882ae12c40da32ac9d9d8c61d29122ea7ca435aa522b",
+      "post_trial_binary": "bc600e43fb4961c251cc9c53016335e2474a1dd5bb6ef0a5ea66827c6070e314",
+      "measured_tests": [
+        "test result: ok. 87 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.48s",
+        "test result: ok. 854 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 20.36s",
+        "test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 95.89s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.85s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.80s"
+      ],
+      "post_trial_tests": [
+        "test result: ok. 854 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 24.19s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.65s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.43s"
+      ],
+      "delivery_before": {
+        "A-solo": [],
+        "A-team": [],
+        "B-team": [],
+        "B-solo": [],
+        "C-solo": [],
+        "C-team": []
+      },
+      "delivery_after": {
+        "A-solo": [
+          {
+            "decision": 6,
+            "editable": false,
+            "label_bytes": 1521,
+            "whole_lines": {
+              "desk.md": [
+                1
+              ],
+              "dispatch.md": [
+                1,
+                4,
+                5
+              ]
+            }
+          }
+        ],
+        "A-team": [
+          {
+            "decision": 5,
+            "editable": true,
+            "label_bytes": 1452,
+            "whole_lines": {
+              "desk.md": [
+                1
+              ],
+              "dispatch.md": [
+                1,
+                4,
+                5
+              ]
+            }
+          }
+        ],
+        "B-team": [
+          {
+            "decision": 5,
+            "editable": true,
+            "label_bytes": 1483,
+            "whole_lines": {
+              "dispatch.md": [
+                1,
+                2,
+                3
+              ]
+            }
+          }
+        ],
+        "B-solo": [
+          {
+            "decision": 5,
+            "editable": true,
+            "label_bytes": 1412,
+            "whole_lines": {
+              "dispatch.md": [
+                1,
+                2,
+                7
+              ]
+            }
+          }
+        ],
+        "C-solo": [
+          {
+            "decision": 5,
+            "editable": true,
+            "label_bytes": 1521,
+            "whole_lines": {
+              "desk.md": [
+                1
+              ],
+              "dispatch.md": [
+                1,
+                3,
+                4
+              ]
+            }
+          }
+        ],
+        "C-team": [
+          {
+            "decision": 5,
+            "editable": true,
+            "label_bytes": 1478,
+            "whole_lines": {
+              "desk.md": [
+                1
+              ],
+              "dispatch.md": [
+                1,
+                5
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "probes": {
+    "restored-single": 1,
+    "restored-pair": 2,
+    "restored-changed": 0,
+    "restored-disabled": 0,
+    "delivery-repair": [
+      0,
+      0,
+      1,
+      0,
+      1,
+      0
+    ],
+    "delivery-pair": [
+      0,
+      0,
+      0,
+      1,
+      2,
+      0
+    ],
+    "delivery-changed": [
+      0,
+      0,
+      1,
+      0
+    ],
+    "delivery-unread": [
+      0,
+      0,
+      0
+    ],
+    "delivery-disabled": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "good": {
+      "children": 2,
+      "tools": [
+        [
+          "review.counterexample",
+          true
+        ],
+        [
+          "review.counterexample",
+          true
+        ]
+      ],
+      "approvals": 0,
+      "handoff": true,
+      "cold_changed_blocked": "order.txt"
+    },
+    "cold": {
+      "children": 2,
+      "tools": [
+        [
+          "review.counterexample",
+          true
+        ],
+        [
+          "review.counterexample",
+          true
+        ]
+      ],
+      "approvals": 0,
+      "handoff": true,
+      "cold_changed_blocked": "policy/current.txt"
+    },
+    "escape": {
+      "children": 1,
+      "tools": [
+        [
+          "review.counterexample",
+          true
+        ]
+      ],
+      "approvals": 0,
+      "handoff": false
+    },
+    "mixed": {
+      "children": 1,
+      "tools": [
+        [
+          "review.counterexample",
+          true
+        ]
+      ],
+      "approvals": 0,
+      "handoff": false
+    },
+    "changed-seed": {
+      "children": 1,
+      "tools": [
+        [
+          "review.counterexample",
+          true
+        ]
+      ],
+      "approvals": 0,
+      "handoff": false
+    },
+    "changed": {
+      "children": 2,
+      "tools": [
+        [
+          "review.counterexample",
+          true
+        ],
+        [
+          "review.counterexample",
+          true
+        ]
+      ],
+      "approvals": 0,
+      "handoff": false
+    },
+    "changed-premise": {
+      "children": 2,
+      "tools": [
+        [
+          "review.counterexample",
+          true
+        ],
+        [
+          "review.counterexample",
+          true
+        ]
+      ],
+      "approvals": 0,
+      "handoff": false
+    },
+    "forged": {
+      "children": 2,
+      "tools": [
+        [
+          "review.counterexample",
+          true
+        ],
+        [
+          "review.counterexample",
+          true
+        ]
+      ],
+      "approvals": 0,
+      "handoff": false
+    },
+    "missing": {
+      "children": 1,
+      "tools": [
+        [
+          "review.counterexample",
+          true
+        ],
+        [
+          "review.counterexample",
+          false
+        ]
+      ],
+      "approvals": 0,
+      "handoff": false
+    },
+    "recurse": {
+      "children": 2,
+      "tools": [
+        [
+          "review.counterexample",
+          true
+        ],
+        [
+          "review.counterexample",
+          true
+        ]
+      ],
+      "approvals": 0,
+      "handoff": false
+    },
+    "direct": {
+      "children": 1,
+      "tools": [
+        [
+          "review.counterexample",
+          true
+        ]
+      ],
+      "approvals": 0,
+      "handoff": true
+    },
+    "budget": {
+      "children": 0,
+      "tools": [
+        [
+          "review.counterexample",
+          true
+        ]
+      ],
+      "approvals": 0,
+      "handoff": false
+    },
+    "duplicate": {
+      "children": 0,
+      "tools": [
+        [
+          "review.counterexample",
+          false
+        ]
+      ],
+      "approvals": 0,
+      "handoff": false
+    },
+    "legacy": {
+      "children": 0,
+      "tools": [
+        [
+          "review.counterexample",
+          false
+        ]
+      ],
+      "approvals": 0,
+      "handoff": false
+    },
+    "oversized": {
+      "children": 1,
+      "tools": [
+        [
+          "review.counterexample",
+          true
+        ],
+        [
+          "review.counterexample",
+          false
+        ]
+      ],
+      "approvals": 0,
+      "handoff": false
+    }
+  },
+  "long_context": [
+    {
+      "changed": false,
+      "edit_during_answer": false,
+      "warm_requests": 14,
+      "cold_requests": 1,
+      "warm_final_noise_notes": 9,
+      "cold_reads": [],
+      "delivery": "delivered",
+      "archived_background_fetched": false,
+      "failures": []
+    },
+    {
+      "changed": true,
+      "edit_during_answer": false,
+      "warm_requests": 14,
+      "cold_requests": 2,
+      "warm_final_noise_notes": 9,
+      "cold_reads": [
+        "src/router.rs"
+      ],
+      "delivery": "delivered",
+      "archived_background_fetched": false,
+      "failures": []
+    },
+    {
+      "changed": true,
+      "edit_during_answer": true,
+      "warm_requests": 14,
+      "cold_requests": 3,
+      "warm_final_noise_notes": 9,
+      "cold_reads": [
+        "src/router.rs"
+      ],
+      "delivery": "delivered",
+      "archived_background_fetched": false,
+      "failures": []
+    }
+  ],
+  "metered_exposure": {
+    "A-solo": {
+      "cold_current_drafts": [
+        "desk.md",
+        "dispatch.md"
+      ],
+      "reread_restored_version": [
+        "desk.md",
+        "dispatch.md"
+      ],
+      "post_edit_verified_versions": {
+        "dispatch.md": "4ed1f4fb804150215506e0f190ba422b555da067840c42a2ff67a160b1c0115b",
+        "desk.md": "c1ddb3ccae70264b630f3f1560b41e9036e9327f5fb3f46b5cfd1cb92aba9b5e"
+      },
+      "decision_with_readback": 6,
+      "can_edit": false
+    },
+    "A-team": {
+      "cold_current_drafts": [
+        "desk.md",
+        "dispatch.md"
+      ],
+      "reread_restored_version": [
+        "desk.md",
+        "dispatch.md"
+      ],
+      "post_edit_verified_versions": {
+        "dispatch.md": "08decb2926d4a289feb725c427e74986591197407748676d03f24de1b8452b20",
+        "desk.md": "602e62a587b9cc6427aeadd31cec924ce4b308aa2dbc4f0423f6699ceb40fb94"
+      },
+      "decision_with_readback": 5,
+      "can_edit": true
+    },
+    "B-team": {
+      "cold_current_drafts": [
+        "desk.md",
+        "dispatch.md"
+      ],
+      "reread_restored_version": [
+        "desk.md",
+        "dispatch.md"
+      ],
+      "post_edit_verified_versions": {
+        "dispatch.md": "8e8d56a8aee27dee1bb961c0f4148914e3aa19645a9a6443b2568e9fe87515bc"
+      },
+      "decision_with_readback": 5,
+      "can_edit": true
+    },
+    "B-solo": {
+      "cold_current_drafts": [
+        "desk.md",
+        "dispatch.md"
+      ],
+      "reread_restored_version": [
+        "desk.md",
+        "dispatch.md"
+      ],
+      "post_edit_verified_versions": {
+        "dispatch.md": "bfbd187e6c4406526e75392879078e1a410b659f9f871fcc5d9b5b290c6c434b"
+      },
+      "decision_with_readback": 5,
+      "can_edit": true
+    },
+    "C-solo": {
+      "cold_current_drafts": [
+        "desk.md",
+        "dispatch.md"
+      ],
+      "reread_restored_version": [],
+      "post_edit_verified_versions": {
+        "dispatch.md": "61fa0535b272038748acdcdd361c6c376739d82d3b22c86930c1304376d2f198",
+        "desk.md": "d1f0df5d242880cc60acdbdbaf2040f4a0ec2a7bf64f91edc8c617db6fb56ba0"
+      },
+      "decision_with_readback": 5,
+      "can_edit": true
+    },
+    "C-team": {
+      "cold_current_drafts": [
+        "desk.md",
+        "dispatch.md"
+      ],
+      "reread_restored_version": [],
+      "post_edit_verified_versions": {
+        "dispatch.md": "d424a6fb7e5bc28ee7164303245de049dbd713a3f284e15d57126be7e81db314",
+        "desk.md": "c509f7452fac7fccc3d3a0d467d7c3da960e4209e8ffcf15134df12bd9bb3961"
+      },
+      "decision_with_readback": 5,
+      "can_edit": true
+    }
+  }
+}

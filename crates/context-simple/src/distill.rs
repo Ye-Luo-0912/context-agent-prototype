@@ -229,12 +229,17 @@ pub(crate) fn insert_derived_summary(
     source_label: &str,
     can_replace_sources: bool,
 ) -> ContextItemId {
+    let scope = if source_label == EPISODE_DERIVED_SOURCE && task_id.is_some() {
+        ContextScope::Task
+    } else {
+        ContextScope::Session
+    };
     let mut item = item::make_item(
         state,
         config,
         content,
         ContextKind::Summary,
-        ContextScope::Session,
+        scope,
         ContextRetention::Durable,
         0.84,
         Some(source_label.to_string()),

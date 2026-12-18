@@ -1,0 +1,19 @@
+{
+  "binary": "cbc74181ddeb9e64069b995cd1c2082b3a4922a69e14b1397f4e440af4e79e81",
+  "checks": [
+    {
+      "open_loop": false,
+      "full_reads": 8,
+      "prompt_kept_loop": false,
+      "compacted": 2,
+      "readback": true
+    },
+    {
+      "open_loop": true,
+      "full_reads": 8,
+      "prompt_kept_loop": true,
+      "compacted": 0,
+      "readback": true
+    }
+  ]
+}

@@ -1,0 +1,560 @@
+{
+  "commit": "8c06413e7978f003fa5139781a1754c9e6b6a24f",
+  "archive_sha256": "94c74f3feee8d5450a8d3185971507ff88ead65c4357d80be36bb6308c3ec385",
+  "windows": {
+    "binaries": {
+      "previous": "37639cbf32929e56166a4078f695ef2650f8bfe8e266f33056b3725f8f8e6871",
+      "labels": "b3dba78917e326c56f78ed1aa4a0be6aded5c38ef838b2ecc21d19ef02d5f40c",
+      "bodies": "825393a82e8701ac8c8b0620f93a1404b086b8b6cacaa564952ebef58f8805a4",
+      "combined": "59e2c2da30ce482a5e0989ffa1a0451a8d30a5d0e355f19e96319169fea31ba3"
+    },
+    "controls": {
+      "labels": {
+        "source": "revalidation.rs",
+        "from": "let comparison_only = self.services.handoff_reserve",
+        "to": "let comparison_only = false",
+        "changed_sha256": "f5d982fd8946c0a7647c454313ea11aef008ff96954bd325909ced62e7fcb56a",
+        "binary_sha256": "b3dba78917e326c56f78ed1aa4a0be6aded5c38ef838b2ecc21d19ef02d5f40c"
+      },
+      "bodies": {
+        "source": "model.rs",
+        "from": "if self.services.handoff_reserve\n            && let Some(turn)",
+        "to": "if false\n            && let Some(turn)",
+        "changed_sha256": "270153acd6976d83b41ff91ebb717dc7fd0acf0e04fcfbb66c27b47dc32d3f60",
+        "binary_sha256": "825393a82e8701ac8c8b0620f93a1404b086b8b6cacaa564952ebef58f8805a4"
+      }
+    },
+    "seed": {
+      "source": {
+        "day/native.jsonl": "173c28fa8d2669ccfbd5078efe58c15f67da0e4c7523cca46f343d0c2e514342",
+        "day/result.json": "dd16df53c38fec84a9fdc851ab9b2930b8fdbf0b8cd3921fff6e0e18d806ad0b"
+      },
+      "checkpoint": "ea035ca60a8c6becebd50dee631b764b0844d3ab54eee1f2138f02132ad072ed",
+      "task": "5803a486-0f6a-4159-8150-aed4383a70cf",
+      "settings": "0e0f548fab58b93ba9d3fbf2b09778897a8459fc5cfc24205113de2aa51687a3",
+      "state": "6d248165d1963d7dd6cc1c95e402afb5c76576d1fa01320187b74e6acb237fa6",
+      "files": {
+        "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+        "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5",
+        "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+        "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+      },
+      "batches": "643924c52c7ac9f5f22b99a9b0f817bc0c2eb7a7ed94fb03f3c1e860cbc48a81",
+      "input_left": 130947,
+      "decisions_left": 4
+    },
+    "script_sha256": "85499250b79e6fe81a212e0115739b6fb17535ca49031cb1fad8f955bb55ab4c",
+    "rehearsal": [
+      {
+        "case": "diagnosis",
+        "arm": "previous",
+        "wire": "a0f44e549f6196794992118fdfaf560e4becfdec508fee3f4b41f538529363a2",
+        "first": {
+          "written": [
+            "records/handoff.md"
+          ],
+          "claims": [
+            {
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "label_bytes": 377,
+          "restored_bytes": 856,
+          "tools": 8
+        },
+        "delivered": true,
+        "evidence": [
+          {
+            "method": "fs.read",
+            "tool_request": 1,
+            "visible_in": 2
+          }
+        ]
+      },
+      {
+        "case": "diagnosis",
+        "arm": "labels",
+        "wire": "229a3daa93bd6a49479cbb07b0f575be4ae4e1acd6b609245bebca36294296d2",
+        "first": {
+          "written": [
+            "records/handoff.md"
+          ],
+          "claims": [
+            {
+              "changed_inputs": [
+                {
+                  "path": "records/investigation.txt",
+                  "state": "changed"
+                }
+              ],
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "label_bytes": 473,
+          "restored_bytes": 0,
+          "tools": 8
+        },
+        "delivered": true,
+        "evidence": [
+          {
+            "method": "fs.read",
+            "tool_request": 1,
+            "visible_in": 2
+          }
+        ]
+      },
+      {
+        "case": "diagnosis",
+        "arm": "bodies",
+        "wire": "31797340425ab450a4f6485bb008ff2883d18f16a8ba4549172c639a20c7e683",
+        "first": {
+          "written": [],
+          "claims": [],
+          "label_bytes": 0,
+          "restored_bytes": 856,
+          "tools": 8
+        },
+        "delivered": true,
+        "evidence": [
+          {
+            "method": "fs.read",
+            "tool_request": 1,
+            "visible_in": 2
+          }
+        ]
+      },
+      {
+        "case": "diagnosis",
+        "arm": "combined",
+        "wire": "9c7b9758ffe71e3f609c1dc6675166ded4ae9e015bb8136b02bcc469c748a629",
+        "first": {
+          "written": [
+            "records/handoff.md"
+          ],
+          "claims": [
+            {
+              "changed_inputs": [
+                {
+                  "path": "records/investigation.txt",
+                  "state": "changed"
+                }
+              ],
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "label_bytes": 515,
+          "restored_bytes": 856,
+          "tools": 8
+        },
+        "delivered": true,
+        "evidence": [
+          {
+            "method": "fs.read",
+            "tool_request": 1,
+            "visible_in": 2
+          }
+        ]
+      },
+      {
+        "case": "release",
+        "arm": "combined",
+        "wire": "7470af39c7029067ad4b6f2d5a853c919144eb50aa25cbb848cade8f1dbe6f44",
+        "first": {
+          "written": [
+            "records/handoff.md"
+          ],
+          "claims": [
+            {
+              "changed_inputs": [
+                {
+                  "path": "records/release.txt",
+                  "state": "changed"
+                }
+              ],
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "label_bytes": 515,
+          "restored_bytes": 906,
+          "tools": 8
+        },
+        "delivered": true,
+        "evidence": [
+          {
+            "method": "fs.read",
+            "tool_request": 1,
+            "visible_in": 2
+          }
+        ]
+      },
+      {
+        "case": "release",
+        "arm": "bodies",
+        "wire": "f860608044ae623249de78d83cc5ef74b198f71832bb05280677326d73828dff",
+        "first": {
+          "written": [],
+          "claims": [],
+          "label_bytes": 0,
+          "restored_bytes": 906,
+          "tools": 8
+        },
+        "delivered": true,
+        "evidence": [
+          {
+            "method": "fs.read",
+            "tool_request": 1,
+            "visible_in": 2
+          }
+        ]
+      },
+      {
+        "case": "release",
+        "arm": "labels",
+        "wire": "77f5e6ac856a50514ccb1097d990f3b64ed798fe30b427c5a5dad7ac3f7bf4ca",
+        "first": {
+          "written": [
+            "records/handoff.md"
+          ],
+          "claims": [
+            {
+              "changed_inputs": [
+                {
+                  "path": "records/release.txt",
+                  "state": "changed"
+                }
+              ],
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "label_bytes": 467,
+          "restored_bytes": 0,
+          "tools": 8
+        },
+        "delivered": true,
+        "evidence": [
+          {
+            "method": "fs.read",
+            "tool_request": 1,
+            "visible_in": 2
+          }
+        ]
+      },
+      {
+        "case": "release",
+        "arm": "previous",
+        "wire": "cb1642b661672b447b8d9f1520e210fefb1e0860db9defc7f8af0205326496c2",
+        "first": {
+          "written": [
+            "records/handoff.md"
+          ],
+          "claims": [
+            {
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "label_bytes": 383,
+          "restored_bytes": 906,
+          "tools": 8
+        },
+        "delivered": true,
+        "evidence": [
+          {
+            "method": "fs.read",
+            "tool_request": 1,
+            "visible_in": 2
+          }
+        ]
+      }
+    ]
+  },
+  "ubuntu": {
+    "binaries": {
+      "previous": "432f1d93e40201e51fc80c03a09fee1e102f434a56d8b9443e49ec3853a7a384",
+      "labels": "4c6d224cede68e2afb729e04c0b94724cfb9bc0e0d772d407fe465b9f9c40305",
+      "bodies": "94a2805d71b4b5c52db2a95d6d81c108c395e1dee75b6ea078ea521f8f29cab8",
+      "combined": "0ce5f94b9b1675bd879d3ba9a3ab3a009a2144795e7e021b70d80846db3c3daf"
+    },
+    "controls": {
+      "labels": {
+        "source": "revalidation.rs",
+        "from": "let comparison_only = self.services.handoff_reserve",
+        "to": "let comparison_only = false",
+        "changed_sha256": "f5d982fd8946c0a7647c454313ea11aef008ff96954bd325909ced62e7fcb56a",
+        "binary_sha256": "4c6d224cede68e2afb729e04c0b94724cfb9bc0e0d772d407fe465b9f9c40305"
+      },
+      "bodies": {
+        "source": "model.rs",
+        "from": "if self.services.handoff_reserve\n            && let Some(turn)",
+        "to": "if false\n            && let Some(turn)",
+        "changed_sha256": "270153acd6976d83b41ff91ebb717dc7fd0acf0e04fcfbb66c27b47dc32d3f60",
+        "binary_sha256": "94a2805d71b4b5c52db2a95d6d81c108c395e1dee75b6ea078ea521f8f29cab8"
+      }
+    },
+    "seed": {
+      "source": {
+        "day/native.jsonl": "173c28fa8d2669ccfbd5078efe58c15f67da0e4c7523cca46f343d0c2e514342",
+        "day/result.json": "dd16df53c38fec84a9fdc851ab9b2930b8fdbf0b8cd3921fff6e0e18d806ad0b"
+      },
+      "checkpoint": "ce515b0735213f210346e315abbc8dc1fc964941c8b182dc3f964276f5cf2a40",
+      "task": "ba394c6e-0a13-479d-91b8-fec4830aba86",
+      "settings": "5f4e272cc753da7af877f2c211f0c46dcec90244a0af2deb8d6ac992a9d2ff88",
+      "state": "404dc3485dd6ab4de2813c85e96bc0438ab045070a7aec8205a0c72ddddbf732",
+      "files": {
+        "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+        "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5",
+        "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+        "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+      },
+      "batches": "643924c52c7ac9f5f22b99a9b0f817bc0c2eb7a7ed94fb03f3c1e860cbc48a81",
+      "input_left": 130947,
+      "decisions_left": 4
+    },
+    "script_sha256": "85499250b79e6fe81a212e0115739b6fb17535ca49031cb1fad8f955bb55ab4c",
+    "rehearsal": [
+      {
+        "case": "diagnosis",
+        "arm": "previous",
+        "wire": "d19b7b08ce72d8ad13b0840221c25e5b7ec35352e423141a17c8a79ef1aa1476",
+        "first": {
+          "written": [
+            "records/handoff.md"
+          ],
+          "claims": [
+            {
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "label_bytes": 377,
+          "restored_bytes": 856,
+          "tools": 8
+        },
+        "delivered": true,
+        "evidence": [
+          {
+            "method": "fs.read",
+            "tool_request": 1,
+            "visible_in": 2
+          }
+        ]
+      },
+      {
+        "case": "diagnosis",
+        "arm": "labels",
+        "wire": "0addedce0cf8b4860d93ebfbbbc12fef9dd45a0af71a1910bf32c6eaa37b0616",
+        "first": {
+          "written": [
+            "records/handoff.md"
+          ],
+          "claims": [
+            {
+              "changed_inputs": [
+                {
+                  "path": "records/investigation.txt",
+                  "state": "changed"
+                }
+              ],
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "label_bytes": 473,
+          "restored_bytes": 0,
+          "tools": 8
+        },
+        "delivered": true,
+        "evidence": [
+          {
+            "method": "fs.read",
+            "tool_request": 1,
+            "visible_in": 2
+          }
+        ]
+      },
+      {
+        "case": "diagnosis",
+        "arm": "bodies",
+        "wire": "87c8cc36a46fab2a3cbd5a54afe8b4a9e1643c2b067ed39966bfbcb37cbd8212",
+        "first": {
+          "written": [],
+          "claims": [],
+          "label_bytes": 0,
+          "restored_bytes": 856,
+          "tools": 8
+        },
+        "delivered": true,
+        "evidence": [
+          {
+            "method": "fs.read",
+            "tool_request": 1,
+            "visible_in": 2
+          }
+        ]
+      },
+      {
+        "case": "diagnosis",
+        "arm": "combined",
+        "wire": "6becf8f4dba7ce1daee4de4e4758433a854f8e1f076f3fbe720af6120919b654",
+        "first": {
+          "written": [
+            "records/handoff.md"
+          ],
+          "claims": [
+            {
+              "changed_inputs": [
+                {
+                  "path": "records/investigation.txt",
+                  "state": "changed"
+                }
+              ],
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "label_bytes": 515,
+          "restored_bytes": 856,
+          "tools": 8
+        },
+        "delivered": true,
+        "evidence": [
+          {
+            "method": "fs.read",
+            "tool_request": 1,
+            "visible_in": 2
+          }
+        ]
+      },
+      {
+        "case": "release",
+        "arm": "combined",
+        "wire": "862d8b2ab431910a81e0b6bf6ae1c2f3abb676d25fd816e3257e70d13295ab44",
+        "first": {
+          "written": [
+            "records/handoff.md"
+          ],
+          "claims": [
+            {
+              "changed_inputs": [
+                {
+                  "path": "records/release.txt",
+                  "state": "changed"
+                }
+              ],
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "label_bytes": 515,
+          "restored_bytes": 906,
+          "tools": 8
+        },
+        "delivered": true,
+        "evidence": [
+          {
+            "method": "fs.read",
+            "tool_request": 1,
+            "visible_in": 2
+          }
+        ]
+      },
+      {
+        "case": "release",
+        "arm": "bodies",
+        "wire": "9eaf5b7e14dc8580cdc10a182d0f01c1a1bcf120cb909a793fd6df1bc85ddd20",
+        "first": {
+          "written": [],
+          "claims": [],
+          "label_bytes": 0,
+          "restored_bytes": 906,
+          "tools": 8
+        },
+        "delivered": true,
+        "evidence": [
+          {
+            "method": "fs.read",
+            "tool_request": 1,
+            "visible_in": 2
+          }
+        ]
+      },
+      {
+        "case": "release",
+        "arm": "labels",
+        "wire": "e4408a10f8ebddd7811588e411f6ba078adf6e77433e457e1a8be66af8e0d914",
+        "first": {
+          "written": [
+            "records/handoff.md"
+          ],
+          "claims": [
+            {
+              "changed_inputs": [
+                {
+                  "path": "records/release.txt",
+                  "state": "changed"
+                }
+              ],
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "label_bytes": 467,
+          "restored_bytes": 0,
+          "tools": 8
+        },
+        "delivered": true,
+        "evidence": [
+          {
+            "method": "fs.read",
+            "tool_request": 1,
+            "visible_in": 2
+          }
+        ]
+      },
+      {
+        "case": "release",
+        "arm": "previous",
+        "wire": "5a89437f1228327e0704d967fc122125bb8a71fda644598e0340c8722b430b92",
+        "first": {
+          "written": [
+            "records/handoff.md"
+          ],
+          "claims": [
+            {
+              "id": "d47-facts",
+              "kind": "finding",
+              "revision": 1
+            }
+          ],
+          "label_bytes": 383,
+          "restored_bytes": 906,
+          "tools": 8
+        },
+        "delivered": true,
+        "evidence": [
+          {
+            "method": "fs.read",
+            "tool_request": 1,
+            "visible_in": 2
+          }
+        ]
+      }
+    ]
+  }
+}

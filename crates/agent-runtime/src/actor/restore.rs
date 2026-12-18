@@ -10,7 +10,7 @@ impl RuntimeActor {
     /// and calls `finalize_restore`.
     pub(super) async fn prepare_restore(
         &mut self,
-        checkpoint: RuntimeCheckpoint,
+        mut checkpoint: RuntimeCheckpoint,
     ) -> AgentResult<u64> {
         self.ensure_no_active_turn()?;
         if !self.state.usage_audit_failures.is_empty() || self.state.usage_audit_overflow {
@@ -86,6 +86,9 @@ impl RuntimeActor {
                 if expected.fingerprint() == recorded.fingerprint() => {}
             _ => return Err(AgentError::InvalidRequest("checkpoint workspace isolation binding differs from this host; restore refused before mutation".into())),
         }
+        self.validate_restore_authority(&checkpoint)?;
+        self.restore_project_revision_mirrors(&mut checkpoint)
+            .await?;
         // EXEC-6 (R2-02): the decoded, validated checkpoint is at hand — take
         // its typed sealed references now. Finalization never re-reads or
         // scans any payload. A new restore also resets the previous run's
@@ -97,7 +100,6 @@ impl RuntimeActor {
         // below. A late tool may append operation truth in between, which is
         // safe: ancestor validation permits the append, and the epoch bump
         // fences that result before restored state becomes visible.
-        self.validate_restore_authority(&checkpoint)?;
         let budget_recovery = Box::pin(self.recover_autonomous_budgets(&checkpoint)).await?;
 
         // Restore may load an older checkpoint into a still-running actor.

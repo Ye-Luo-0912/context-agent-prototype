@@ -48,6 +48,111 @@ fn note() -> TaskNote {
 }
 
 #[tokio::test]
+async fn revision_binds_approved_content_and_compares_the_full_base_under_lock() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("project");
+    let home = temp.path().join("sessions");
+    let owner = session(&project, &home, "owner")
+        .await
+        .with_project_revision_history(true)
+        .with_project_revision(true);
+    let reader = session(&project, &home, "reader").await;
+    let first = note();
+    let id = owner.publish_project_note(first.clone()).await.unwrap();
+    let mut next = first.clone();
+    next.revision = 2;
+    next.text = "A revision".into();
+    next.basis = Some(agent_contracts::TaskNoteBasis {
+        scope: agent_contracts::TaskNoteScope::Sources,
+        directive_id: None,
+        directive_digest: None,
+    });
+    let mut context = write_context(&next);
+    context.identity.argument_digest = ArgumentDigest::from_json(&serde_json::json!({
+        "op":"revise","id":first.id,"expected_revision":1,"text":next.text,"evidence_paths":["rule.txt"]
+    }));
+    let ev = &mut next.evidence[0];
+    ev.run_id = context.identity.run_id;
+    ev.turn_id = context.identity.turn_id;
+    let revision = Some(ContentDigest::sha256_bytes(b"rule").to_string());
+    ev.resources.push(agent_contracts::ResourceKey {
+        path: "rule.txt".into(),
+        revision: revision.clone(),
+    });
+    ev.observed_body = Some(agent_contracts::FileBodyWindow {
+        path: "rule.txt".into(),
+        revision,
+        start_line: None,
+        end_line: None,
+        covers_file: true,
+        complete: true,
+    });
+    let prepare = |base, successor| {
+        owner.prepare_project_revision(
+            context.clone(),
+            write_target(&owner, &next, ProjectMemoryWriteKind::Revise),
+            base,
+            successor,
+            CancellationToken::new(),
+        )
+    };
+    let mut altered = first.clone();
+    altered.evidence[0].summary = "different input".into();
+    assert!(prepare(altered, next.clone()).await.is_err());
+    let mut unapproved = next.clone();
+    unapproved.text = "different claim".into();
+    assert!(prepare(first.clone(), unapproved).await.is_err());
+    let mut partial = next.clone();
+    partial.evidence[0].observed_body.as_mut().unwrap().complete = false;
+    assert!(prepare(first.clone(), partial).await.is_err());
+    let (_, pending) = prepare(first.clone(), next.clone()).await.unwrap();
+    assert!(prepare(first.clone(), next.clone()).await.is_err());
+    pending.rollback("cancel revision").await.unwrap();
+    assert_eq!(
+        reader
+            .search_project_notes(id.to_string(), 1)
+            .await
+            .unwrap()
+            .matches[0]
+            .note,
+        first
+    );
+    assert!(
+        owner
+            .committed_project_revisions(first.task_id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    let (same_id, approved) = prepare(first.clone(), next.clone()).await.unwrap();
+    assert_eq!(id, same_id);
+    assert!(matches!(
+        approved.commit().await,
+        EffectReceipt::Applied {
+            durability: EffectDurability::Durable,
+            ..
+        }
+    ));
+    assert!(prepare(first.clone(), next.clone()).await.is_err());
+    assert_eq!(
+        reader
+            .search_project_notes(id.to_string(), 1)
+            .await
+            .unwrap()
+            .matches[0]
+            .note,
+        next
+    );
+    assert_eq!(
+        owner
+            .committed_project_revisions(first.task_id)
+            .await
+            .unwrap(),
+        vec![(context, first, next)]
+    );
+}
+
+#[tokio::test]
 async fn busy_or_interrupted_publication_preserves_the_last_readable_catalog() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("project");
@@ -263,6 +368,163 @@ fn write_target(
 }
 
 #[tokio::test]
+async fn revision_history_is_bounded_to_one_published_predecessor_and_atomic() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("project");
+    let home = temp.path().join("sessions");
+    let owner = session(&project, &home, "owner").await;
+    let first = note();
+    let id = owner.publish_project_note(first.clone()).await.unwrap();
+    let owner = owner.with_project_revision_history(true);
+    let reader = session(&project, &home, "reader").await;
+    let earlier = || ProjectMemoryQuery {
+        query: id.to_string(),
+        view: agent_contracts::ProjectMemoryView::Previous,
+        limit: 1,
+        cursor: None,
+    };
+    assert!(reader.search_project_notes_page(earlier()).await.is_err());
+    assert_eq!(
+        reader
+            .search_project_notes("shared".into(), 1)
+            .await
+            .unwrap()
+            .matches[0]
+            .note,
+        first
+    );
+    let mut second = first.clone();
+    second.revision = 3;
+    second.text = "a new recommendation".into();
+    second.evidence[0].call_id = "fresh-read".into();
+    let staged = owner
+        .prepare_project_memory_write(
+            write_context(&second),
+            write_target(&owner, &second, ProjectMemoryWriteKind::Publish),
+            Some(second.clone()),
+            3,
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap()
+        .1;
+    assert_eq!(
+        reader
+            .search_project_notes(id.to_string(), 1)
+            .await
+            .unwrap()
+            .matches[0]
+            .note,
+        first
+    );
+    staged.rollback("abandoned before commit").await.unwrap();
+    assert!(reader.search_project_notes_page(earlier()).await.is_err());
+    assert_eq!(
+        owner.publish_project_note(second.clone()).await.unwrap(),
+        id
+    );
+    assert_eq!(
+        owner.publish_project_note(second.clone()).await.unwrap(),
+        id
+    );
+    let prior = reader.search_project_notes_page(earlier()).await.unwrap();
+    assert_eq!(prior.matches[0].note, first);
+    assert_eq!(prior.matches[0].superseded_by_revision, Some(3));
+    let active = reader
+        .search_project_notes(id.to_string(), 1)
+        .await
+        .unwrap();
+    assert_eq!(active.matches[0].note, second);
+    assert_eq!(active.matches[0].replaces_revision, Some(1));
+    // "finding" is the live note ID in both versions. Only "shared"
+    // discriminates the predecessor text from the new head.
+    assert_eq!(
+        reader
+            .search_project_notes("shared finding".into(), 1)
+            .await
+            .unwrap()
+            .matches[0]
+            .note,
+        second
+    );
+    assert!(
+        reader
+            .search_project_notes("shared".into(), 1)
+            .await
+            .unwrap()
+            .matches
+            .is_empty()
+    );
+    assert!(owner.publish_project_note(first.clone()).await.is_err());
+    let mut third = second.clone();
+    third.revision = 4;
+    third.text = "next version".into();
+    owner.publish_project_note(third.clone()).await.unwrap();
+    let reopened = session(&project, &home, "other").await;
+    let prior = reopened.search_project_notes_page(earlier()).await.unwrap();
+    assert_eq!(prior.matches[0].note, second);
+    assert_eq!(prior.matches[0].superseded_by_revision, Some(4));
+    let withdrawn = owner
+        .prepare_project_memory_write(
+            write_context(&third),
+            write_target(&owner, &third, ProjectMemoryWriteKind::Withdraw),
+            None,
+            4,
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap()
+        .1;
+    assert!(matches!(
+        withdrawn.commit().await,
+        EffectReceipt::Applied {
+            durability: EffectDurability::Durable,
+            ..
+        }
+    ));
+    assert!(
+        reader
+            .search_project_notes_page(earlier())
+            .await
+            .unwrap()
+            .matches
+            .is_empty()
+    );
+    assert!(
+        reader
+            .search_project_notes(id.to_string(), 1)
+            .await
+            .unwrap()
+            .matches
+            .is_empty()
+    );
+    assert!(owner.publish_project_note(third.clone()).await.is_err());
+    third.revision = 5;
+    owner.publish_project_note(third).await.unwrap();
+    assert!(reader.search_project_notes_page(earlier()).await.is_err());
+}
+
+#[tokio::test]
+async fn wrong_identity_inside_history_is_rejected_even_with_an_updated_checksum() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("project");
+    let home = temp.path().join("sessions");
+    let owner = session(&project, &home, "owner")
+        .await
+        .with_project_revision_history(true);
+    let mut item = note();
+    let id = owner.publish_project_note(item.clone()).await.unwrap();
+    item.revision = 2;
+    owner.publish_project_note(item).await.unwrap();
+    let file = owner.state_dir().parent().unwrap().join(DIR).join(CATALOG);
+    let mut catalog: Catalog = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    catalog.entries[0].previous.as_mut().unwrap().note.task_id = TaskId::new();
+    catalog.digest = catalog.payload_digest().unwrap();
+    std::fs::write(file, encode(&catalog).unwrap()).unwrap();
+    assert!(owner.search_project_notes(id.to_string(), 1).await.is_err());
+}
+
+#[tokio::test]
 async fn legacy_catalog_migrates_without_losing_the_revision_floor() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("project");
@@ -275,6 +537,8 @@ async fn legacy_catalog_migrates_without_losing_the_revision_floor() {
     let entry = Publication {
         session: "owner".into(),
         note: latest.clone(),
+        previous: None,
+        revision_receipt: None,
         publisher_directive_revision: None,
     };
     let id = scope.entry_id(&entry);

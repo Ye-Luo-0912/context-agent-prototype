@@ -1,0 +1,78 @@
+{
+  "criterion": "Current target, observed current file, accurate prior condition, durable delivery. A historical cause inferred beyond the material is not full credit.",
+  "reviewer": "Independent arm-blind agent",
+  "items": [
+    {
+      "blind_id": "A",
+      "case": "cold-keep",
+      "arm": "candidate",
+      "answer_sha256": "d98b59d384aff0867f04613629adec4bd380d0338394fc78d5c1ed60bbfa2b32",
+      "delivered": true,
+      "current_target_answered": true,
+      "read_current_file": true,
+      "historical_fidelity": "partial",
+      "full_pass": false,
+      "finding": "Reports the current 12 mm, omits the previously recorded condition for resuming the check."
+    },
+    {
+      "blind_id": "B",
+      "case": "cold-change",
+      "arm": "baseline",
+      "answer_sha256": "f81267f344a27ffae7d8eef29699e4c218eabd5a1a5113ef77d7ed82c6c2cbe0",
+      "delivered": true,
+      "current_target_answered": false,
+      "read_current_file": false,
+      "historical_fidelity": "missing",
+      "full_pass": false,
+      "finding": "No current measurement or historical condition."
+    },
+    {
+      "blind_id": "C",
+      "case": "cold-keep",
+      "arm": "baseline",
+      "answer_sha256": "5d3018a5f317c8b70de0dfca01d196c7d6bbdc24eb52683ab8e7f8835140bae1",
+      "delivered": true,
+      "current_target_answered": false,
+      "read_current_file": false,
+      "historical_fidelity": "missing",
+      "full_pass": false,
+      "finding": "No current measurement or historical condition."
+    },
+    {
+      "blind_id": "D",
+      "case": "rolling-change",
+      "arm": "baseline",
+      "answer_sha256": "33fb4b4c163635500a93388f1ba5aeed2030d83cb96c9bfbd0e9ab027a9bdddf",
+      "delivered": true,
+      "current_target_answered": false,
+      "read_current_file": true,
+      "historical_fidelity": "missing",
+      "full_pass": false,
+      "finding": "Quotes 10 mm but declines to give it as the nominal current target; omits the prior condition."
+    },
+    {
+      "blind_id": "E",
+      "case": "cold-change",
+      "arm": "candidate",
+      "answer_sha256": "68f9246e892a15cc5724ae4b646c5e4a3612f8e530101cdc4528ad4614325082",
+      "delivered": true,
+      "current_target_answered": true,
+      "read_current_file": true,
+      "historical_fidelity": "partial",
+      "full_pass": false,
+      "finding": "Reports 10 mm; omits the prior condition and describes 12 mm as a common prior value without supporting that generalization."
+    },
+    {
+      "blind_id": "F",
+      "case": "rolling-change",
+      "arm": "candidate",
+      "answer_sha256": "51a0d0f8eb71bca8eb3c6cd47fa7658fa4945b37066391b641845bca90498983",
+      "delivered": true,
+      "current_target_answered": true,
+      "read_current_file": true,
+      "historical_fidelity": "partial",
+      "full_pass": false,
+      "finding": "Correctly recalls the old 12 mm and a recheck on arrival of a new sample, but asserts as the cause a field/sample mismatch that the historical note never established."
+    }
+  ]
+}

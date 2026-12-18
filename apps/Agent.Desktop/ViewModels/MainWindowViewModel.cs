@@ -768,6 +768,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
 
     public ICommand SubmitCommand { get; }
 
+    public ICommand ActivateTaskCommand { get; }
+
+    public ICommand SuspendTaskCommand { get; }
+
+    public ICommand RestoreCommand { get; }
+
+    public ICommand CheckpointCommand { get; }
+
     public ICommand ContinueCommand { get; }
 
     public ICommand CancelCommand { get; }
@@ -1942,6 +1950,189 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         Raise(nameof(HasCompactions));
         Raise(nameof(CompactionTotalText));
         Raise(nameof(CompactionVisibilityText));
+    }
+
+    private string _executionSurfaceText = "执行面：宿主未报告（unavailable）。";
+
+    /// <summary>
+    /// 执行面：批次结算、前沿、义务、负事实、作用域关闭。
+    /// 只转述计数与类型化枚举，不从这些数字推断"任务做完了"。
+    /// </summary>
+    public string ExecutionSurfaceText
+    {
+        get => _executionSurfaceText;
+        private set => Set(ref _executionSurfaceText, value);
+    }
+
+    internal static string DescribeBatchSettled(
+        int requested, int terminal, int succeeded, int failed, int refused, int reused) =>
+        $"工具批次：请求 {requested} · 终结 {terminal} · 成功 {succeeded} · 失败 {failed}"
+        + $" · 拒绝 {refused} · 复用 {reused}";
+
+    internal static string DescribeFrontier(int actionsSinceAdvance, int actionsSinceDelivery, ulong evidenceRevision) =>
+        $"执行前沿：未推进动作 {actionsSinceAdvance} · 未交付推进 {actionsSinceDelivery} · 证据修订 {evidenceRevision}";
+
+    internal static string DescribeNegativeFact(string toolName, string target, string failure) =>
+        $"负事实：{toolName} 对 {target} 失败（{failure}）——这是已记录的失败事实，不是空结果";
+
+    internal static string DescribeScopeClosed(string scopeId, int transitions) =>
+        $"作用域已关闭：{scopeId}（{transitions} 条生命周期迁移）";
+
+    internal void ApplyBatchSettledForTests(int requested, int terminal, int succeeded, int failed, int refused, int reused)
+        => ExecutionSurfaceText = DescribeBatchSettled(requested, terminal, succeeded, failed, refused, reused);
+
+    internal void ApplyFrontierForTests(int actionsSinceAdvance, int actionsSinceDelivery, ulong evidenceRevision)
+        => ExecutionSurfaceText = DescribeFrontier(actionsSinceAdvance, actionsSinceDelivery, evidenceRevision);
+
+    internal void ApplyNegativeFactForTests(string toolName, string target, string failure)
+        => ExecutionSurfaceText = DescribeNegativeFact(toolName, target, failure);
+
+    internal void ApplyScopeClosedForTests(string scopeId, int transitions)
+        => ExecutionSurfaceText = DescribeScopeClosed(scopeId, transitions);
+
+    private string _taskProgressText = "任务进度：宿主未报告（unavailable）。";
+
+    /// <summary>
+    /// 任务进度更新：只转述宿主回执（是否被接受、改了哪些字段、新修订号）。
+    /// 被拒绝也不能说成功。
+    /// </summary>
+    public string TaskProgressText
+    {
+        get => _taskProgressText;
+        private set => Set(ref _taskProgressText, value);
+    }
+
+    internal static string DescribeTaskProgress(
+        string taskId, bool accepted, IReadOnlyList<string> changedFields, string reason)
+    {
+        var fields = changedFields.Count > 0 ? string.Join("、", changedFields) : "无";
+        var head = accepted
+            ? $"任务进度已更新：{taskId}（变更字段 {fields}）"
+            : $"任务进度被拒绝：{taskId}（{reason}）";
+        return head;
+    }
+
+    internal void ApplyTaskProgressForTests(string taskId, bool accepted, IReadOnlyList<string> fields, string reason)
+        => TaskProgressText = DescribeTaskProgress(taskId, accepted, fields, reason);
+
+    private string _completionText = "完成判定：宿主未报告（unavailable）。";
+
+    /// <summary>完成机会的处置：宿主给什么说什么，本机不判定任务是否完成。</summary>
+    public string CompletionText
+    {
+        get => _completionText;
+        private set => Set(ref _completionText, value);
+    }
+
+    internal static string DescribeCompletionOpportunity(string disposition, string reason) =>
+        reason.Length > 0
+            ? $"完成机会：{disposition}（{reason}）"
+            : $"完成机会：{disposition}";
+
+    internal void ApplyCompletionForTests(string disposition, string reason)
+        => CompletionText = DescribeCompletionOpportunity(disposition, reason);
+
+    private string _gcText = "存储回收：宿主未报告（unavailable）。";
+
+    /// <summary>
+    /// 上下文/存储回收：分别报告「驱逐/复活/外置」与「扫描/删除/锚点保护/IO 错误」。
+    /// IO 错误必须单独说——那是"没删成"，不是"已经没了"。
+    /// </summary>
+    public string GcText
+    {
+        get => _gcText;
+        private set => Set(ref _gcText, value);
+    }
+
+    internal static string DescribeContextGc(int markedRoots, int resident, int evicted, int reactivated, int externalized) =>
+        $"上下文回收：标记根 {markedRoots} · 常驻 {resident} · 驱逐 {evicted} · 复活 {reactivated} · 外置 {externalized}";
+
+    internal static string DescribeStorageGc(int scanned, int deleted, int anchorProtected, int ioErrors)
+    {
+        var head = $"存储回收：扫描 {scanned} · 删除 {deleted} · 锚点保护 {anchorProtected}";
+        return ioErrors > 0
+            ? head + $" · IO 错误 {ioErrors}（这些条目被保留，不是已删除）"
+            : head;
+    }
+
+    internal void ApplyContextGcForTests(int markedRoots, int resident, int evicted, int reactivated, int externalized)
+        => GcText = DescribeContextGc(markedRoots, resident, evicted, reactivated, externalized);
+
+    internal void ApplyStorageGcForTests(int scanned, int deleted, int anchorProtected, int ioErrors)
+        => GcText = DescribeStorageGc(scanned, deleted, anchorProtected, ioErrors);
+
+    private string _modelRetryText = string.Empty;
+
+    /// <summary>
+    /// 模型重试：第几次、等多久。没有重试时为空（不显示比显示 0 更诚实）。
+    /// </summary>
+    public string ModelRetryText
+    {
+        get => _modelRetryText;
+        private set
+        {
+            if (Set(ref _modelRetryText, value))
+            {
+                Raise(nameof(HasModelRetry));
+            }
+        }
+    }
+
+    public bool HasModelRetry => _modelRetryText.Length > 0;
+
+    private string _protocolCacheText = "协议体缓存：宿主未报告（unavailable）。";
+
+    /// <summary>
+    /// 协议体缓存命中：命中率只在 eligible>0 时给，
+    /// 否则「没有可缓存帧」和「0% 命中」会混为一谈。
+    /// </summary>
+    public string ProtocolCacheText
+    {
+        get => _protocolCacheText;
+        private set => Set(ref _protocolCacheText, value);
+    }
+
+    internal void ApplyModelRetryForTests(uint attempt, ulong delayMs)
+        => ModelRetryText = $"模型重试：第 {attempt} 次，等待 {delayMs}ms 后再试。";
+
+    internal void ApplyProtocolCacheForTests(ulong eligible, ulong hit, ulong miss, ulong invalidated)
+    {
+        if (eligible == 0)
+        {
+            ProtocolCacheText = $"协议体缓存：本次没有可缓存帧（miss {miss} · 失效 {invalidated}），命中率不适用。";
+            return;
+        }
+        var rate = hit * 100.0 / eligible;
+        ProtocolCacheText =
+            $"协议体缓存：命中 {hit}/{eligible}（{rate:0.#}%）· miss {miss} · 失效 {invalidated}";
+    }
+
+    /// <summary>验收回执行（对应后端 acceptance_receipts_recorded）。</summary>
+    public ObservableCollection<string> AcceptanceRows { get; } = new();
+
+    public bool HasAcceptanceRows => AcceptanceRows.Count > 0;
+
+    /// <summary>执行验证通行（对应后端 execution_verification_pass）。</summary>
+    public ObservableCollection<string> VerificationRows { get; } = new();
+
+    public bool HasVerificationRows => VerificationRows.Count > 0;
+
+    /// <summary>验收区空态：契约有字段，只是本次还没收到。</summary>
+    public string AcceptanceEmptyText =>
+        "宿主未报告验收回执（unavailable）：本次会话还没有收到 acceptance_receipts_recorded 事件。"
+        + "契约字段齐全（验收项编号 / 覆盖域 / 验证修订），收到后本页直接展示。";
+
+    internal void ApplyAcceptanceForTests(IReadOnlyList<uint> criteria, string domain, ulong verificationRevision)
+    {
+        var items = criteria.Count > 0 ? string.Join("、", criteria) : "无";
+        AcceptanceRows.Add($"验收项 {items} · 覆盖域 {domain} · 验证修订 {verificationRevision}");
+        Raise(nameof(HasAcceptanceRows));
+    }
+
+    internal void ApplyVerificationForTests(string tool, string kind, string equivalence)
+    {
+        VerificationRows.Add($"{tool} · {kind} · {equivalence}");
+        Raise(nameof(HasVerificationRows));
     }
 
     /// <summary>压缩条目列表（对应后端 compactions[]），按到达顺序追加。</summary>

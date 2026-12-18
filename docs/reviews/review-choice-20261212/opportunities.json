@@ -1,0 +1,596 @@
+{
+  "cases": {
+    "regular/baseline": {
+      "wire": "bf114f3951ca166183bb87bbca449f4410227034ff7fa0de1651b0f413d8a0d1",
+      "requests": [
+        {
+          "at": 1,
+          "schema": "8aa2a5bf4f8cbf977537425f7485cae4c7bc1ecc109caaf640e78db74f56b7c0",
+          "without_review_fields": "8aa2a5bf4f8cbf977537425f7485cae4c7bc1ecc109caaf640e78db74f56b7c0",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": true,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        },
+        {
+          "at": 2,
+          "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "without_review_fields": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        },
+        {
+          "at": 3,
+          "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "without_review_fields": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        },
+        {
+          "at": 4,
+          "schema": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "without_review_fields": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        }
+      ]
+    },
+    "regular/candidate": {
+      "wire": "ca913816704875dd7ad319933bc24ec8a031fcec7a31d24ee42a16e27836eb30",
+      "requests": [
+        {
+          "at": 1,
+          "schema": "2a609f7cbf7a078301b90bd30764550fb18e07a1e4cbdb08bbbbc96f76f8a45d",
+          "without_review_fields": "8aa2a5bf4f8cbf977537425f7485cae4c7bc1ecc109caaf640e78db74f56b7c0",
+          "offered": [
+            true,
+            true
+          ],
+          "read_changed": true,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        },
+        {
+          "at": 2,
+          "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "without_review_fields": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        },
+        {
+          "at": 3,
+          "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "without_review_fields": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [
+            "records/handoff.md"
+          ],
+          "request_flags": [],
+          "after_write_check": false,
+          "tool_failures": []
+        },
+        {
+          "at": 4,
+          "schema": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "without_review_fields": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        }
+      ]
+    },
+    "counter/candidate": {
+      "wire": "4ac397c1b31daf755782b3a0b1775223f575c91ba2562ea82c2a25c98aa7e0a8",
+      "requests": [
+        {
+          "at": 1,
+          "schema": "2a609f7cbf7a078301b90bd30764550fb18e07a1e4cbdb08bbbbc96f76f8a45d",
+          "without_review_fields": "8aa2a5bf4f8cbf977537425f7485cae4c7bc1ecc109caaf640e78db74f56b7c0",
+          "offered": [
+            true,
+            true
+          ],
+          "read_changed": true,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        },
+        {
+          "at": 2,
+          "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "without_review_fields": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        },
+        {
+          "at": 3,
+          "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "without_review_fields": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        },
+        {
+          "at": 4,
+          "schema": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "without_review_fields": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        }
+      ]
+    },
+    "counter/baseline": {
+      "wire": "ad727233818a74872054ae2f9a53fd4335b589f786a67c03c8eea051517efae2",
+      "requests": [
+        {
+          "at": 1,
+          "schema": "8aa2a5bf4f8cbf977537425f7485cae4c7bc1ecc109caaf640e78db74f56b7c0",
+          "without_review_fields": "8aa2a5bf4f8cbf977537425f7485cae4c7bc1ecc109caaf640e78db74f56b7c0",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": true,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        },
+        {
+          "at": 2,
+          "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "without_review_fields": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        },
+        {
+          "at": 3,
+          "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "without_review_fields": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [
+            "records/handoff.md",
+            "brief.md"
+          ],
+          "request_flags": [],
+          "after_write_check": false,
+          "tool_failures": []
+        },
+        {
+          "at": 4,
+          "schema": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "without_review_fields": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        }
+      ]
+    },
+    "threshold/candidate": {
+      "wire": "378541054f0bd913cefb08e7f2de808e9d61bf039550b7c6126b10d8ba767db7",
+      "requests": [
+        {
+          "at": 1,
+          "schema": "2a609f7cbf7a078301b90bd30764550fb18e07a1e4cbdb08bbbbc96f76f8a45d",
+          "without_review_fields": "8aa2a5bf4f8cbf977537425f7485cae4c7bc1ecc109caaf640e78db74f56b7c0",
+          "offered": [
+            true,
+            true
+          ],
+          "read_changed": true,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        },
+        {
+          "at": 2,
+          "schema": "100bee1297dcb5776abbd322587fe61fe02f3a05bbe33e9a028ceaeced4eb1ab",
+          "without_review_fields": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "offered": [
+            true,
+            true
+          ],
+          "read_changed": false,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        },
+        {
+          "at": 3,
+          "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "without_review_fields": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [
+            "records/handoff.md"
+          ],
+          "request_flags": [],
+          "after_write_check": false,
+          "tool_failures": []
+        },
+        {
+          "at": 4,
+          "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "without_review_fields": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        },
+        {
+          "at": 5,
+          "schema": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "without_review_fields": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        }
+      ]
+    },
+    "threshold/baseline": {
+      "wire": "1b1f2d70f7987562d52a0154b19676cf852d8a335c35ec5e907b2f015c36a3bd",
+      "requests": [
+        {
+          "at": 1,
+          "schema": "8aa2a5bf4f8cbf977537425f7485cae4c7bc1ecc109caaf640e78db74f56b7c0",
+          "without_review_fields": "8aa2a5bf4f8cbf977537425f7485cae4c7bc1ecc109caaf640e78db74f56b7c0",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": true,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        },
+        {
+          "at": 2,
+          "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "without_review_fields": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [
+            "records/handoff.md"
+          ],
+          "request_flags": [],
+          "after_write_check": false,
+          "tool_failures": []
+        },
+        {
+          "at": 3,
+          "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "without_review_fields": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        },
+        {
+          "at": 4,
+          "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "without_review_fields": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": [
+            "task.notes refused: invalid request: note source path \"records/intake.txt\" needs a complete current-turn file read. Read it in full or select an exact evidence_call_ids value for a narrower observation."
+          ]
+        },
+        {
+          "at": 5,
+          "schema": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "without_review_fields": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        }
+      ]
+    },
+    "synchronize/baseline": {
+      "wire": "22e2a925d8ec7211f3899788ef248635e8376bd32cdcaba72fde5c52f2ba86e6",
+      "requests": [
+        {
+          "at": 1,
+          "schema": "8aa2a5bf4f8cbf977537425f7485cae4c7bc1ecc109caaf640e78db74f56b7c0",
+          "without_review_fields": "8aa2a5bf4f8cbf977537425f7485cae4c7bc1ecc109caaf640e78db74f56b7c0",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": true,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        },
+        {
+          "at": 2,
+          "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "without_review_fields": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        },
+        {
+          "at": 3,
+          "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "without_review_fields": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        },
+        {
+          "at": 4,
+          "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "without_review_fields": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [
+            "records/handoff.md",
+            "brief.md"
+          ],
+          "request_flags": [],
+          "after_write_check": false,
+          "tool_failures": []
+        },
+        {
+          "at": 5,
+          "schema": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "without_review_fields": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        }
+      ]
+    },
+    "synchronize/candidate": {
+      "wire": "1d2c9ad2b56c18ffb59fa9be63691382080cc7b87fc513cb12b869b1ffacfd62",
+      "requests": [
+        {
+          "at": 1,
+          "schema": "2a609f7cbf7a078301b90bd30764550fb18e07a1e4cbdb08bbbbc96f76f8a45d",
+          "without_review_fields": "8aa2a5bf4f8cbf977537425f7485cae4c7bc1ecc109caaf640e78db74f56b7c0",
+          "offered": [
+            true,
+            true
+          ],
+          "read_changed": true,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        },
+        {
+          "at": 2,
+          "schema": "100bee1297dcb5776abbd322587fe61fe02f3a05bbe33e9a028ceaeced4eb1ab",
+          "without_review_fields": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "offered": [
+            true,
+            true
+          ],
+          "read_changed": false,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        },
+        {
+          "at": 3,
+          "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "without_review_fields": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        },
+        {
+          "at": 4,
+          "schema": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "without_review_fields": "e6e01916bac9b2822c7cd0112b2f613c1b77900c84d745fc0602b0839154857c",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [
+            "records/handoff.md",
+            "brief.md"
+          ],
+          "request_flags": [],
+          "after_write_check": false,
+          "tool_failures": []
+        },
+        {
+          "at": 5,
+          "schema": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "without_review_fields": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "offered": [
+            false,
+            false
+          ],
+          "read_changed": false,
+          "writes": [],
+          "request_flags": [],
+          "after_write_check": null,
+          "tool_failures": []
+        }
+      ]
+    }
+  },
+  "totals": {
+    "source_requests_with_option": 4,
+    "double_writes": 1,
+    "double_writes_with_option": 0,
+    "schema_transitions": [
+      {
+        "case": "regular",
+        "request": 2,
+        "only_review_fields_changed": false,
+        "cache_read_tokens": 1024
+      },
+      {
+        "case": "counter",
+        "request": 2,
+        "only_review_fields_changed": false,
+        "cache_read_tokens": 1024
+      },
+      {
+        "case": "threshold",
+        "request": 3,
+        "only_review_fields_changed": true,
+        "cache_read_tokens": 1024
+      },
+      {
+        "case": "synchronize",
+        "request": 3,
+        "only_review_fields_changed": true,
+        "cache_read_tokens": 1024
+      }
+    ]
+  }
+}

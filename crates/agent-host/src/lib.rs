@@ -205,6 +205,7 @@ impl Drop for SingleInstance {
         // Keep the same file object on disk. Unlinking while it is locked
         // would let another process create and lock a different object.
         let _ = self.file.set_len(0);
+        let _ = self.file.unlock();
     }
 }
 
@@ -402,6 +403,7 @@ pub enum LocalEndpoint {
 }
 
 /// Everything a connection's work-control router needs. Shared, read-only.
+#[derive(Clone)]
 pub struct HostPlane {
     pub profile: NegotiatedContractProfile,
     pub handle: RuntimeHandle,
@@ -587,7 +589,9 @@ fn reconcile_socket_path(path: &std::path::Path) -> anyhow::Result<()> {
 /// including hosts for different workspaces that chose the same path.
 /// The lock file is retained: unlinking a lock inode would split ownership.
 #[cfg(unix)]
-fn acquire_endpoint_lease(path: &std::path::Path) -> anyhow::Result<std::fs::File> {
+fn acquire_endpoint_lease(
+    path: &std::path::Path,
+) -> anyhow::Result<agent_workspace::ExclusiveFileLock> {
     use std::io::Read;
     use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
     const MARKER: &[u8] = b"focus-agent.endpoint-lock/v1\n";
@@ -635,7 +639,7 @@ fn acquire_endpoint_lease(path: &std::path::Path) -> anyhow::Result<std::fs::Fil
         marker.is_empty() || marker == MARKER,
         "endpoint lock contains unrelated data; left untouched"
     );
-    Ok(file)
+    Ok(agent_workspace::ExclusiveFileLock::from_locked(file))
 }
 
 #[cfg(unix)]
@@ -829,7 +833,7 @@ fn verify_unix_peer(_stream: &std::os::unix::net::UnixStream) -> bool {
 /// and the slot count returns to its baseline. The connection worker drops
 /// it after the router is done; a refused/never-served connection never
 /// gets one.
-struct SessionGrantGuard {
+pub(crate) struct SessionGrantGuard {
     registry: Arc<WorkControlSessionRegistry>,
     session_id: String,
 }
@@ -849,7 +853,7 @@ impl Drop for SessionGrantGuard {
 /// session id. An exhausted registry is a controlled refusal, not a panic:
 /// the caller answers the structured error frame, closes the connection,
 /// and the accept loop keeps serving.
-fn open_connection_plane(
+pub(crate) fn open_connection_plane(
     base: &HostPlane,
     read_only: bool,
 ) -> anyhow::Result<(WorkControlRouter, SessionGrantGuard)> {
@@ -1126,7 +1130,7 @@ fn event_notification_envelope(
 ///   the cursor event. Supersession is the consumer's job, by the
 ///   turn/operation/generation identity the contract names as the fence —
 ///   the durable truth still arrives later in the journal.
-fn forward_against_watermark(envelope: &RuntimeEventEnvelope, watermark: u64) -> bool {
+pub(crate) fn forward_against_watermark(envelope: &RuntimeEventEnvelope, watermark: u64) -> bool {
     envelope.seq > watermark || envelope.event.is_live_only()
 }
 fn spawn_event_forwarder<W: Write + Send + 'static>(
@@ -1509,6 +1513,13 @@ mod decode_tests;
 /// the MCP server declarations and plugin package roots the host may be
 /// started with.
 pub mod config;
+
+/// Unified multi-session backend service managing per-session RuntimeActors,
+/// offline/live session reviews, failure exports, and delivery verification.
+pub mod daemon;
+
+/// Loopback-only authenticated HTTP/1.1 + SSE gateway over [`daemon::BackendDaemon`].
+pub mod http;
 
 /// Non-Windows stand-in for the named-pipe backend: the transport only
 /// exists on Windows, so a misconfigured [`LocalEndpoint::NamedPipe`] fails

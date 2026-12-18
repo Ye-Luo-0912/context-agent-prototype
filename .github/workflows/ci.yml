@@ -119,8 +119,59 @@ jobs:
       - name: Conditional verification dispatch and reviewer budget
         run: python -B scripts/conditional_verification_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/conditional-verification"
 
+      - name: Native answer evidence and reviewer recovery
+        run: python -B scripts/context_evidence_native.py --pressure --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/context-evidence"
+
+      - name: Scoped review evidence after a cold restart
+        run: python -B scripts/review_recovery_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/review-recovery"
+
+      - name: Named task notes after rolling history and a cold restart
+        run: python -B scripts/task_note_selection_trial.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/task-note-selection"
+
+      - name: Project recall from newly observed investigation clues
+        run: python -B scripts/project_recall_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/project-recall"
+
+      - name: Earlier task judgments after rolling history and restart
+        run: python -B scripts/task_note_history_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/task-note-history"
+
+      - name: Recheck note and project sources before delivery
+        run: python -B scripts/decision_sources_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/decision-sources"
+
+      - name: Recall historical judgments by topic or business identifier
+        run: python -B scripts/natural_note_recall_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/natural-note-recall"
+
+      - name: Revalidate handoff evidence and preserve follow-up decisions
+        run: python -B scripts/handoff_revalidation_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/handoff-revalidation"
+
+      - name: Recheck handoff writes before a restricted final
+        run: python -B scripts/handoff_write_revalidation_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/handoff-write-revalidation"
+
+      - name: Preserve task-written file origins across rolling context and restart
+        run: python -B scripts/decision_origin_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/decision-origin"
+
+      - name: Current file and search evidence after late edits
+        run: python -B scripts/reply_evidence_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/reply-evidence"
+
+      - name: Native search refresh after a workspace edit
+        run: python -B scripts/search_refresh_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/search-refresh"
+
+      - name: Cold takeover after an interrupted read and model change
+        run: python -B scripts/task_takeover_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/task-takeover"
+
       - name: Cold resume after long file histories
         run: python -B scripts/long_context_resume_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/long-context-resume" --seed paired-routing-42
+
+      - name: Model initiative and current evidence after cold restore
+        run: python -B scripts/model_initiative_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/model-initiative"
+
+      - name: Scoped reply evidence repair and after-read review
+        run: python -B scripts/evidence_choice_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/evidence-choice"
+
+      - name: Scoped counterexamples and cross-task discovery
+        run: python -B scripts/open_task_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/open-task-native"
+
+      - name: Recoverable background reads through rolling history
+        run: python -B scripts/review_cache_trial.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --capture --holdout --work "${{ runner.temp }}/rolling-history"
 
   test:
     name: test (${{ matrix.os }}, part ${{ matrix.part }})

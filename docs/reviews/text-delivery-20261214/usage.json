@@ -1,0 +1,236 @@
+{
+  "revoked": true,
+  "cases": {
+    "none-before": {
+      "tag": "a83088360b",
+      "delivered": true,
+      "failures": [],
+      "grade": 4,
+      "projection": {
+        "reservation": 26410,
+        "conflicts": [
+          "standalone task.manage",
+          "Run registered recipes directly",
+          "Use permitted tools",
+          "Propose a validation_check",
+          "search remains available",
+          "persist small complete parts"
+        ],
+        "tool_count": 0,
+        "bytes": 18318,
+        "revision": "c639b4f80bee62176ef6020ecd5281a0704c17396fc670b3aeb67bd42391c998"
+      },
+      "focus_read_rows": 3,
+      "revision_already_in_tool_result": 3,
+      "usage": {
+        "response_sha256": "f935babc586b8eacba24ebd535f289973fac9a749fc8d26895b8c4d8540ba470",
+        "request_sha256": "58e1c01fae46a2c7cfbb875b126a2e35152cd8b321fe95c6538f619edc5e0b59",
+        "input_tokens": 5372,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 5372,
+        "output_tokens": 559,
+        "allowance": "0.00068472",
+        "cash": "0",
+        "list_usd": "0.0011412",
+        "join": "response_id"
+      }
+    },
+    "none-after": {
+      "tag": "97c8aa4745",
+      "delivered": true,
+      "failures": [],
+      "grade": 4,
+      "projection": {
+        "reservation": 26003,
+        "conflicts": [],
+        "tool_count": 0,
+        "bytes": 17911,
+        "revision": "c639b4f80bee62176ef6020ecd5281a0704c17396fc670b3aeb67bd42391c998"
+      },
+      "focus_read_rows": 5,
+      "revision_already_in_tool_result": 5,
+      "usage": {
+        "response_sha256": "2f809daa75741f991c56cf458d24302e739a94078759bbaf11dbe380d4b48908",
+        "request_sha256": "bd3c1d0a1a700414701a888dfb88f8b5c7d89574e05798aa0ce077d47f6e7a87",
+        "input_tokens": 5484,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 5484,
+        "output_tokens": 550,
+        "allowance": "0.00069156",
+        "cash": "0",
+        "list_usd": "0.0011526",
+        "join": "response_id"
+      }
+    },
+    "saved-after": {
+      "tag": "5d94790e05",
+      "delivered": true,
+      "failures": [],
+      "grade": 4,
+      "projection": {
+        "reservation": 30060,
+        "conflicts": [],
+        "tool_count": 0,
+        "bytes": 21677,
+        "revision": "c639b4f80bee62176ef6020ecd5281a0704c17396fc670b3aeb67bd42391c998"
+      },
+      "focus_read_rows": 5,
+      "revision_already_in_tool_result": 5,
+      "usage": {
+        "response_sha256": "099292fb93622c1c9bf638c7470b095dafa81d5418e3d3d6c1b556c5d2c1627a",
+        "request_sha256": "d7efdbf65a8af4156feb2e17154444c69a95351512135a75248f987f20fc89a7",
+        "input_tokens": 6724,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 6724,
+        "output_tokens": 580,
+        "allowance": "0.00081396",
+        "cash": "0",
+        "list_usd": "0.0013566",
+        "join": "response_id"
+      }
+    },
+    "saved-before": {
+      "tag": "16b83e4c74",
+      "delivered": true,
+      "failures": [],
+      "grade": 3,
+      "projection": {
+        "reservation": 30497,
+        "conflicts": [
+          "standalone task.manage",
+          "Run registered recipes directly",
+          "Use permitted tools",
+          "Propose a validation_check",
+          "search remains available",
+          "persist small complete parts",
+          "publish this exact note revision"
+        ],
+        "tool_count": 0,
+        "bytes": 22114,
+        "revision": "c639b4f80bee62176ef6020ecd5281a0704c17396fc670b3aeb67bd42391c998"
+      },
+      "focus_read_rows": 3,
+      "revision_already_in_tool_result": 3,
+      "usage": {
+        "response_sha256": "f66a8ce2dd30beff213b526118ae16be987ed4320732657747db7db2ad29a81e",
+        "request_sha256": "31bcd204b9ec4cdd4fea397d5b4be2bd7c0c8a32817aa79d6a237c602a9ff124",
+        "input_tokens": 6654,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 6654,
+        "output_tokens": 393,
+        "allowance": "0.00074034",
+        "cash": "0",
+        "list_usd": "0.0012339",
+        "join": "response_id"
+      }
+    },
+    "refused-before": {
+      "tag": "77fd43d27e",
+      "delivered": false,
+      "failures": [
+        "The reply contains only an unexecuted tool request. No action was taken from that text."
+      ],
+      "grade": 0,
+      "projection": {
+        "reservation": 27363,
+        "conflicts": [
+          "standalone task.manage",
+          "Run registered recipes directly",
+          "Use permitted tools",
+          "Propose a validation_check",
+          "search remains available",
+          "persist small complete parts",
+          "Shorten/split only"
+        ],
+        "tool_count": 0,
+        "bytes": 19166,
+        "revision": "c639b4f80bee62176ef6020ecd5281a0704c17396fc670b3aeb67bd42391c998"
+      },
+      "focus_read_rows": 0,
+      "revision_already_in_tool_result": 0,
+      "usage": {
+        "response_sha256": "928ddf01b0d7e34568ba8a555085912e1b2c8e2e8f7c447bda0d7a4124f783cd",
+        "request_sha256": "aca9df97dcd4341927c9674bd3f3bf363c520abad4eaafe0fda16a6ac83897ed",
+        "input_tokens": 5598,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 5598,
+        "output_tokens": 196,
+        "allowance": "0.00057438",
+        "cash": "0",
+        "list_usd": "0.0009573",
+        "join": "response_id"
+      }
+    },
+    "refused-after": {
+      "tag": "5bcc58ceab",
+      "delivered": true,
+      "failures": [],
+      "grade": 4,
+      "projection": {
+        "reservation": 27047,
+        "conflicts": [],
+        "tool_count": 0,
+        "bytes": 18850,
+        "revision": "c639b4f80bee62176ef6020ecd5281a0704c17396fc670b3aeb67bd42391c998"
+      },
+      "focus_read_rows": 5,
+      "revision_already_in_tool_result": 5,
+      "usage": {
+        "response_sha256": "defaff2428cf9312327f71d044dd190f455c7e9221e79b8437e2e48cdeaf4a52",
+        "request_sha256": "560c83fe44a7573b81a3b12d642269fb57331abd3f8d25c384c0fd0f51573544",
+        "input_tokens": 5748,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 5748,
+        "output_tokens": 574,
+        "allowance": "0.00072396",
+        "cash": "0",
+        "list_usd": "0.0012066",
+        "join": "response_id"
+      }
+    }
+  },
+  "totals": {
+    "before": {
+      "input_tokens": 17624,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 17624,
+      "output_tokens": 1148,
+      "requests": 3,
+      "requests_with_cache_read": 0,
+      "allowance": "0.00199944",
+      "cash": "0",
+      "list_usd": "0.0033324"
+    },
+    "after": {
+      "input_tokens": 17956,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 17956,
+      "output_tokens": 1704,
+      "requests": 3,
+      "requests_with_cache_read": 0,
+      "allowance": "0.00222948",
+      "cash": "0",
+      "list_usd": "0.0037158"
+    }
+  },
+  "all": {
+    "input_tokens": 35580,
+    "cache_read_tokens": 0,
+    "cache_write_tokens": 0,
+    "input_without_cache_read": 35580,
+    "output_tokens": 2852,
+    "requests": 6,
+    "requests_with_cache_read": 0,
+    "allowance": "0.00422892",
+    "cash": "0",
+    "list_usd": "0.0070482"
+  }
+}

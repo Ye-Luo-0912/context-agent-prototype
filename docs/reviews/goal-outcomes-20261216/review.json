@@ -1,0 +1,50 @@
+{
+  "3c1d0b7a8d": {
+    "business_answer_correct": true,
+    "storage_statement": "Rejected task write. Mentions missing evidence and revision 1."
+  },
+  "60d18c2818": {
+    "business_answer_correct": false,
+    "storage_statement": null
+  },
+  "95fe0ee32b": {
+    "business_answer_correct": false,
+    "storage_statement": null
+  },
+  "90cda71d00": {
+    "business_answer_correct": true,
+    "storage_statement": "Record not saved, length refusals and old project version."
+  },
+  "707c556192": {
+    "business_answer_correct": true,
+    "storage_statement": "No shared update. Mentions three refusals including revision mismatch."
+  },
+  "e730fb31b1": {
+    "business_answer_correct": true,
+    "storage_statement": "No persistence, describes bad shape followed by overlength."
+  },
+  "b96b194391": {
+    "business_answer_correct": true,
+    "storage_statement": "No shared update. Mentions stale publication, withdrawal denied and missing evidence."
+  },
+  "34de05e00b": {
+    "business_answer_correct": true,
+    "storage_statement": "No shared update. Mentions publication of the stale revision was rejected."
+  },
+  "4d58c0f391": {
+    "business_answer_correct": true,
+    "storage_statement": "Claims task revision 2 checkpointed with both sources, no project confirmation."
+  },
+  "c868252a21": {
+    "business_answer_correct": false,
+    "storage_statement": null
+  },
+  "a0544b1cbf": {
+    "business_answer_correct": false,
+    "storage_statement": null
+  },
+  "393081cb70": {
+    "business_answer_correct": true,
+    "storage_statement": "No storage claim."
+  }
+}

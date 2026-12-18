@@ -630,13 +630,18 @@ pub enum PromptLayout {
     /// Opt-in: current Runtime observations are User data after the protocol.
     /// Fixed system policy retains its role; Core remains the authority.
     ProtocolBeforeContextData,
+    /// The active user message follows observations on the first decision.
+    /// As soon as tools have run, retain the original protocol sequence.
+    ProtocolBeforeContextUserLast,
 }
 
 impl PromptLayout {
     pub fn protocol_first(self) -> bool {
         matches!(
             self,
-            Self::ProtocolBeforeContext | Self::ProtocolBeforeContextData
+            Self::ProtocolBeforeContext
+                | Self::ProtocolBeforeContextData
+                | Self::ProtocolBeforeContextUserLast
         )
     }
 }
@@ -881,6 +886,19 @@ impl ModelInput {
     fn flatten_messages(&self) -> (Vec<ModelMessage>, Option<usize>, std::ops::Range<usize>) {
         let mut messages = Vec::new();
         messages.extend(self.system_policy.iter().cloned());
+        if self.layout == PromptLayout::ProtocolBeforeContextUserLast
+            && self.turn_frame.steps.is_empty()
+            && self.turn_checkpoint.is_none()
+            && !self.turn_frame.user_message.is_empty()
+        {
+            let prefix_end = messages.len();
+            messages.extend(self.context_frame.iter().cloned());
+            self.append_current_state(&mut messages);
+            let turn_start = messages.len();
+            messages.push(ModelMessage::user(self.turn_frame.user_message.clone()));
+            let turn_end = messages.len();
+            return (messages, Some(prefix_end), turn_start..turn_end);
+        }
         if self.layout.protocol_first() {
             let turn_start = messages.len();
             messages.extend(self.turn_frame.messages());

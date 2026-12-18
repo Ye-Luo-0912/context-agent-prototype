@@ -229,6 +229,7 @@ pub struct GrantAuditEntry {
 /// bounded by the confined workspace and the runtime's generation
 /// fence — the grant is an approval decision, not a sandbox bypass.
 pub struct TaskApprovalGate {
+    separate_project_withdrawal: bool,
     inner: Arc<dyn ApprovalGate>,
     grants: Arc<Mutex<HashMap<String, GrantEntry>>>,
     durable_uses: Option<Arc<GrantUseStore>>,
@@ -258,6 +259,7 @@ impl TaskApprovalGate {
     ) -> Self {
         Self {
             inner,
+            separate_project_withdrawal: false,
             grants: Arc::new(Mutex::new(HashMap::new())),
             durable_uses: None,
             audit: Mutex::new(VecDeque::new()),
@@ -271,6 +273,22 @@ impl TaskApprovalGate {
     pub fn with_host_policies(mut self, policies: Arc<dyn HostToolPolicies>) -> Self {
         self.host_policies = Some(policies);
         self
+    }
+
+    /// A standing grant may authorize publication without covering
+    /// withdrawal. The normal per-call host gate still decides the latter.
+    pub fn with_separate_project_withdrawal(mut self, enabled: bool) -> Self {
+        self.separate_project_withdrawal = enabled;
+        self
+    }
+
+    fn standing_match(&self, grant: &StandingGrant, intent: &EffectIntent) -> bool {
+        if self.separate_project_withdrawal
+            && matches!(intent,EffectIntent::ProjectMemory(write) if write.kind==agent_contracts::ProjectMemoryWriteKind::Withdraw)
+        {
+            return false;
+        }
+        Self::grant_matches(grant, intent)
     }
 
     /// Use the exclusively owned session state directory. Existing sessions
@@ -638,7 +656,7 @@ impl IntentShadowGate for TaskApprovalGate {
         let mut book = self.grants.lock().await;
         book.retain(|_, entry| entry.grant.expires_at_ms > now);
         for (id, entry) in book.iter() {
-            if !Self::grant_matches(&entry.grant, &intent) {
+            if !self.standing_match(&entry.grant, &intent) {
                 continue;
             }
             // An exhausted grant must not grant in shadow either: the
@@ -704,7 +722,7 @@ impl TaskApprovalGate {
         let mut persist_debit = false;
         let mut exhausted: Option<ApprovalDenialReason> = None;
         for (id, entry) in book.iter_mut() {
-            if !Self::grant_matches(&entry.grant, &intent) {
+            if !self.standing_match(&entry.grant, &intent) {
                 continue;
             }
             if let Some(max) = entry.grant.constraint.max_runs
@@ -1911,6 +1929,38 @@ mod tests {
             ApprovalDecision::Deny,
             "poll must not have refunded the start's run cap"
         );
+    }
+
+    #[test]
+    fn project_publication_grant_can_exclude_withdrawals_without_widening_scope() {
+        use agent_contracts::{ContentDigest, ProjectMemoryWrite, ProjectMemoryWriteKind};
+        let matched = ContentDigest::sha256_bytes(b"project");
+        let foreign = ContentDigest::sha256_bytes(b"other");
+        let grant = StandingGrant {
+            id: "project".into(),
+            risk: ToolRisk::WorkspaceWrite,
+            target: GrantTarget {
+                project_memory: Some(matched),
+                ..Default::default()
+            },
+            constraint: Default::default(),
+            expires_at_ms: u64::MAX,
+        };
+        let intent = |project, kind| {
+            EffectIntent::ProjectMemory(ProjectMemoryWrite {
+                project,
+                kind,
+                note_id: "rule".into(),
+                note_revision: 2,
+            })
+        };
+        let gate = builtin_gate(RecordingGate::denying());
+        let withdraw = intent(matched, ProjectMemoryWriteKind::Withdraw);
+        assert!(gate.standing_match(&grant, &withdraw));
+        let gate = gate.with_separate_project_withdrawal(true);
+        assert!(gate.standing_match(&grant, &intent(matched, ProjectMemoryWriteKind::Publish)));
+        assert!(!gate.standing_match(&grant, &withdraw));
+        assert!(!gate.standing_match(&grant, &intent(foreign, ProjectMemoryWriteKind::Publish)));
     }
 
     #[test]

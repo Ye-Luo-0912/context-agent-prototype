@@ -32,6 +32,8 @@ use super::Tool;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum ManageOp {
+    /// Ephemeral preferences. Runtime validates the original admitted call.
+    View,
     /// Attach an extension tag to an item so later inspection can find it.
     Tag,
     /// Protect an item from GC for the next N turns.
@@ -54,6 +56,7 @@ impl ManageOp {
     fn name(self) -> &'static str {
         match self {
             Self::Tag => "tag",
+            Self::View => "view",
             Self::Lease => "lease",
             Self::Search => "search",
             Self::Inspect => "inspect",
@@ -336,13 +339,26 @@ impl Tool for ContextManageTool {
     ) -> AgentResult<ToolOutcome> {
         let args: ManageArgs = serde_json::from_value(arguments)
             .map_err(|e| AgentError::InvalidRequest(format!("context.manage args: {e}")))?;
-        if args.op != ManageOp::Search
+        if !matches!(args.op, ManageOp::Search | ManageOp::View)
             && let Err(AgentError::InvalidRequest(message)) =
                 parse_item_id(&args.item_id, args.op.name())
         {
             return Ok(item_id_refusal(call_id, &args, message));
         }
         match args.op {
+            ManageOp::View => Ok(ToolOutcome::RuntimeDirective {
+                output: ToolOutput {
+                    call_id: call_id.into(),
+                    tool_name: CONTEXT_MANAGE.into(),
+                    ok: true,
+                    summary: "Read preferences await runtime validation".into(),
+                    model_content: String::new(),
+                    artifact_ref: None,
+                    metadata: json!({}),
+                }
+                .with_native_execution_facts(super::builtin_bound(false)),
+                directive: agent_contracts::RuntimeDirective::AdjustReadView,
+            }),
             ManageOp::Tag => {
                 let item_id = parse_item_id(&args.item_id, "tag")?;
                 let tag = require_text(&args.tag, "tag", "tag")?;

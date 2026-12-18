@@ -1,0 +1,773 @@
+{
+  "commit": "8c06413e7978f003fa5139781a1754c9e6b6a24f",
+  "commands": [
+    "cargo test --offline --locked -p agent-runtime --lib --test autonomous_execution --test input_budget_repacking --test turn -- --test-threads 3",
+    "cargo test --offline --locked -p agent-contracts -p agent-compose --lib -- --test-threads 3",
+    "cargo test --offline --locked -p agent-compose --test coding_revision_completion -- task_notes:: project_memory:: --test-threads 2",
+    "cargo test --offline --locked -p agent-compose --test coding_revision_completion -- task_notes::continued_repair_checks_the_written_version_at_delivery --exact",
+    "cargo clippy --offline --locked -p agent-runtime --lib --tests -- -D warnings"
+  ],
+  "platforms": {
+    "windows": {
+      "tests": {
+        "agent-runtime": {
+          "passed": 840,
+          "failed": 0,
+          "ignored": 2
+        },
+        "autonomous_execution": {
+          "passed": 57,
+          "failed": 0,
+          "ignored": 0
+        },
+        "input_budget_repacking": {
+          "passed": 13,
+          "failed": 0,
+          "ignored": 0
+        },
+        "turn": {
+          "passed": 225,
+          "failed": 0,
+          "ignored": 1
+        },
+        "agent-compose": {
+          "passed": 86,
+          "failed": 0,
+          "ignored": 1
+        },
+        "agent-contracts": {
+          "passed": 320,
+          "failed": 0,
+          "ignored": 0
+        },
+        "coding_revision_completion (task_notes and project_memory)": {
+          "passed": 11,
+          "failed": 0,
+          "ignored": 2
+        },
+        "late_edit": {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        }
+      },
+      "clippy": "large_enum_variant, addressed in final revision",
+      "native": {
+        "origins": {
+          "sha256": "eb30c77cedd95f92291e3728a7ed3cdfb3af7cbaa12d300ab7d91c8cc05fdcf3",
+          "count": 9,
+          "cases": [
+            {
+              "case": "stable",
+              "upgraded": false,
+              "rule_restored": false,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "ca87433bb04bc5b09d3f81fd499889f6ed845c5e5c5f5de16f5c6b4aa36d6e68"
+            },
+            {
+              "case": "changed",
+              "upgraded": false,
+              "rule_restored": true,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "0749c0bbd6631eebf1bd5e6082b351ccf91ef53cf7600b24ff87a7209052b071"
+            },
+            {
+              "case": "replaced",
+              "upgraded": false,
+              "rule_restored": true,
+              "report_restored": true,
+              "delivery": "delivered",
+              "wire_sha256": "09298eb2b465c1149bef1328b63b39400312e3f811adeca4cace669b1b04b696"
+            },
+            {
+              "case": "late",
+              "upgraded": false,
+              "rule_restored": true,
+              "report_restored": true,
+              "delivery": "not_delivered",
+              "wire_sha256": "6e30d160ae6aebbb11ca9a402268448b0243080925c433453602349adb3b00db"
+            },
+            {
+              "case": "unrelated",
+              "upgraded": false,
+              "rule_restored": false,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "ade818838385b093dbb31369c3ebffb7e83b21a68d9014707e6a9cb0cc2aba74"
+            },
+            {
+              "case": "large",
+              "upgraded": false,
+              "rule_restored": false,
+              "report_restored": true,
+              "delivery": "delivered",
+              "wire_sha256": "ad9f1dabfdd52ada2dd25cf6ba3924123e040235a04e81c2b9da39f4ead8f85d"
+            },
+            {
+              "case": "partial",
+              "upgraded": false,
+              "rule_restored": false,
+              "report_restored": true,
+              "delivery": "delivered",
+              "wire_sha256": "e49f8fb05c4269bf1ad665c7c2b89adb9330b120aba291e79cfdcbfa2396b680"
+            },
+            {
+              "case": "off",
+              "upgraded": false,
+              "rule_restored": false,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "f4e92e470cd6c476639f4d0176fa4f723640885db333232304707a4cba5ba88f"
+            },
+            {
+              "case": "changed",
+              "upgraded": true,
+              "rule_restored": true,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "b646b7c961847c6992f8ce7745f402bc676bb0cf555a6fbb145327f2009fd4cc"
+            }
+          ]
+        },
+        "handoff_revalidation": {
+          "sha256": "a5d85c38cbbadff502f621decfcde3b6f30d34d7f78666720966e9f40be05738",
+          "count": 18
+        },
+        "handoff_write_revalidation": {
+          "sha256": "3dee8423299c82b5f6d6e9b2742ac5b5334efb96311fe756ce09245f00943e9a",
+          "count": 12
+        },
+        "decision_sources": {
+          "sha256": "2258631588a5216245df22f33e6624acf012b636019d4440e6274b9825b40fa4",
+          "count": 10,
+          "cases": [
+            {
+              "case": "note",
+              "delivered": false,
+              "requests": 2
+            },
+            {
+              "case": "summary",
+              "delivered": false,
+              "requests": 3
+            },
+            {
+              "case": "second_source",
+              "delivered": false,
+              "requests": 3
+            },
+            {
+              "case": "partial",
+              "delivered": false,
+              "requests": 4
+            },
+            {
+              "case": "corrected",
+              "delivered": true,
+              "requests": 4
+            },
+            {
+              "case": "historical",
+              "delivered": true,
+              "requests": 3
+            },
+            {
+              "case": "unrelated",
+              "delivered": true,
+              "requests": 4
+            },
+            {
+              "case": "availability",
+              "delivered": true,
+              "requests": 3
+            },
+            {
+              "case": "availability_late",
+              "delivered": false,
+              "requests": 3
+            },
+            {
+              "case": "availability_mixed",
+              "delivered": false,
+              "requests": 3
+            }
+          ]
+        },
+        "natural_note_recall": {
+          "sha256": "74988b87aff76444069e5806e21b53b260e382f0d7e44d25e8b7cdccc1f283ce",
+          "count": 17
+        },
+        "review_recovery": {
+          "sha256": "74c7f094a307150f3bf682e40ae157f2e34eaf48207ce46e7e30b5de1f07f39d",
+          "count": 25
+        },
+        "long_context_resume": {
+          "sha256": "2ed1041faf149defdadf4c9f61abfe961f6fa0a35af139ba8ccdef19923fca7a",
+          "count": 3
+        },
+        "write_replay": {
+          "sha256": "74f9250a3b6103bd79aa04d41df3f147d57f76e8579849ae3205c0bbbbdc68ed",
+          "count": 4
+        },
+        "reply_evidence": {
+          "sha256": "1338e9bdeb3ab10409cb0a3a77eb67e600b67a0b215678298f7edb1f8c9a830a",
+          "result": "24 edits, five controls and scope checks passed"
+        }
+      }
+    },
+    "ubuntu": {
+      "tests": {
+        "agent-runtime": {
+          "passed": 842,
+          "failed": 0,
+          "ignored": 2
+        },
+        "autonomous_execution": {
+          "passed": 57,
+          "failed": 0,
+          "ignored": 0
+        },
+        "input_budget_repacking": {
+          "passed": 13,
+          "failed": 0,
+          "ignored": 0
+        },
+        "turn": {
+          "passed": 225,
+          "failed": 0,
+          "ignored": 1
+        },
+        "agent-compose": {
+          "passed": 87,
+          "failed": 0,
+          "ignored": 1
+        },
+        "agent-contracts": {
+          "passed": 320,
+          "failed": 0,
+          "ignored": 0
+        },
+        "coding_revision_completion (task_notes and project_memory)": {
+          "passed": 11,
+          "failed": 0,
+          "ignored": 2
+        },
+        "late_edit": {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        }
+      },
+      "clippy": "large_enum_variant, addressed in final revision",
+      "native": {
+        "origins": {
+          "sha256": "6cf2571c4a19e13670fe3fc68de43ebf7217c585b62f72576f39c4866764e12d",
+          "count": 9,
+          "cases": [
+            {
+              "case": "stable",
+              "upgraded": false,
+              "rule_restored": false,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "45a3ad76b366561dbd41c9885a1d473bd8ef950191e6f6def48c1c5f81522418"
+            },
+            {
+              "case": "changed",
+              "upgraded": false,
+              "rule_restored": true,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "608581b7546a54ca7df335b95c4134c43196daf0840bfe534ceed4a030b575ea"
+            },
+            {
+              "case": "replaced",
+              "upgraded": false,
+              "rule_restored": true,
+              "report_restored": true,
+              "delivery": "delivered",
+              "wire_sha256": "78a446e918d74df9a61c5dc1d9765a25ef0274c495896582e64cd7a6df5502bd"
+            },
+            {
+              "case": "late",
+              "upgraded": false,
+              "rule_restored": true,
+              "report_restored": true,
+              "delivery": "not_delivered",
+              "wire_sha256": "985f2f3637ceeb4d27a63779f81139b04a40e48ebcb08fc74ca1e545a835df6a"
+            },
+            {
+              "case": "unrelated",
+              "upgraded": false,
+              "rule_restored": false,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "3f73ddfc0e797529ddc714546849822209a98374170ef5d08d316df395df84e7"
+            },
+            {
+              "case": "large",
+              "upgraded": false,
+              "rule_restored": false,
+              "report_restored": true,
+              "delivery": "delivered",
+              "wire_sha256": "e681a2752784fb7141e4a882ef4f4387a401cf5babb193ae9d437cfa615a9281"
+            },
+            {
+              "case": "partial",
+              "upgraded": false,
+              "rule_restored": false,
+              "report_restored": true,
+              "delivery": "delivered",
+              "wire_sha256": "b2050bcc5f23f99903cfd72cfd0ac1719da45c4e7167d96d88341ec31f411e6e"
+            },
+            {
+              "case": "off",
+              "upgraded": false,
+              "rule_restored": false,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "4c098e46aea385464247a4a96d72a2ed56a185ce86cb8ac2e5a81f8e5683c981"
+            },
+            {
+              "case": "changed",
+              "upgraded": true,
+              "rule_restored": true,
+              "report_restored": false,
+              "delivery": "delivered",
+              "wire_sha256": "f0dbeaf03e7d1f354f7ad66acda0701569f2fcf625f99fd37212097052150825"
+            }
+          ]
+        },
+        "handoff_revalidation": {
+          "sha256": "5fda43d27252606d5ccb57fe19c2132c3e310c957658e095d67f4fecd35bd24f",
+          "count": 18
+        },
+        "handoff_write_revalidation": {
+          "sha256": "a926b43784d5aeeadbbd77cb33bc215b94679466a23f607417f1dabe3dda628f",
+          "count": 12
+        },
+        "decision_sources": {
+          "sha256": "2258631588a5216245df22f33e6624acf012b636019d4440e6274b9825b40fa4",
+          "count": 10,
+          "cases": [
+            {
+              "case": "note",
+              "delivered": false,
+              "requests": 2
+            },
+            {
+              "case": "summary",
+              "delivered": false,
+              "requests": 3
+            },
+            {
+              "case": "second_source",
+              "delivered": false,
+              "requests": 3
+            },
+            {
+              "case": "partial",
+              "delivered": false,
+              "requests": 4
+            },
+            {
+              "case": "corrected",
+              "delivered": true,
+              "requests": 4
+            },
+            {
+              "case": "historical",
+              "delivered": true,
+              "requests": 3
+            },
+            {
+              "case": "unrelated",
+              "delivered": true,
+              "requests": 4
+            },
+            {
+              "case": "availability",
+              "delivered": true,
+              "requests": 3
+            },
+            {
+              "case": "availability_late",
+              "delivered": false,
+              "requests": 3
+            },
+            {
+              "case": "availability_mixed",
+              "delivered": false,
+              "requests": 3
+            }
+          ]
+        },
+        "natural_note_recall": {
+          "sha256": "14141fe211bac9d0e8b9eda9555640923d23994d25e519d43b44a4cf0a1fe3d4",
+          "count": 17
+        },
+        "review_recovery": {
+          "sha256": "74c7f094a307150f3bf682e40ae157f2e34eaf48207ce46e7e30b5de1f07f39d",
+          "count": 25
+        },
+        "long_context_resume": {
+          "sha256": "296d0f6c59e322b97eee7c87d2c99a6aaa2dade6bfae1ec9d30732c0c846dc1b",
+          "count": 3
+        },
+        "write_replay": {
+          "sha256": "6142baca4b23d7c80d55318040696b4a3b73679dcfceb2a753eb5846a3f46176",
+          "count": 4
+        },
+        "reply_evidence": {
+          "sha256": "1338e9bdeb3ab10409cb0a3a77eb67e600b67a0b215678298f7edb1f8c9a830a",
+          "result": "24 edits, five controls and scope checks passed"
+        }
+      }
+    }
+  },
+  "late_test_commit": "69c1c158",
+  "final_commit": "326847921e4cc0e2a65463213a8f47c859509077",
+  "final_archive_sha256": "3c849ff47281974b986de07576d0dac6c73ead835dc1a5afbb947ad566d4e3ec",
+  "final_commands": [
+    "cargo build --offline --locked -p agent-tui --bin agent-session",
+    "cargo test --offline --locked -p agent-compose --test coding_revision_completion -- task_notes:: project_memory:: --test-threads 2",
+    "cargo test --offline --locked -p agent-runtime -p agent-contracts -p agent-compose --lib -- --test-threads 4",
+    "cargo clippy --offline --locked -p agent-runtime --lib --tests -- -D warnings"
+  ],
+  "final_platforms": {
+    "windows": {
+      "tests": {
+        "task_notes and project_memory": {
+          "passed": 12,
+          "failed": 0,
+          "ignored": 2
+        },
+        "agent-compose": {
+          "passed": 86,
+          "failed": 0,
+          "ignored": 1
+        },
+        "agent-contracts": {
+          "passed": 321,
+          "failed": 0,
+          "ignored": 0
+        },
+        "agent-runtime": {
+          "passed": 840,
+          "failed": 0,
+          "ignored": 2
+        }
+      },
+      "clippy": "passed",
+      "decision_sources": [
+        {
+          "case": "note",
+          "delivered": false,
+          "requests": 2
+        },
+        {
+          "case": "summary",
+          "delivered": false,
+          "requests": 3
+        },
+        {
+          "case": "second_source",
+          "delivered": false,
+          "requests": 3
+        },
+        {
+          "case": "partial",
+          "delivered": false,
+          "requests": 4
+        },
+        {
+          "case": "corrected",
+          "delivered": true,
+          "requests": 4
+        },
+        {
+          "case": "historical",
+          "delivered": true,
+          "requests": 3
+        },
+        {
+          "case": "unrelated",
+          "delivered": true,
+          "requests": 4
+        },
+        {
+          "case": "availability",
+          "delivered": true,
+          "requests": 3
+        },
+        {
+          "case": "availability_late",
+          "delivered": false,
+          "requests": 3
+        },
+        {
+          "case": "availability_mixed",
+          "delivered": false,
+          "requests": 3
+        }
+      ],
+      "origin_cases": 9,
+      "origins_sha256": "6f6296acc07467b8b5b24d597180aa7627cf70d12955fcbd370dd4d4142734b7",
+      "handoff": {
+        "previous": "37639cbf32929e56166a4078f695ef2650f8bfe8e266f33056b3725f8f8e6871",
+        "retained": "5868b957a4ccf853e7a962b8549fc7897942fc1e30cf7201b4b5569d26f94b95",
+        "seed": {
+          "source": {
+            "day/native.jsonl": "173c28fa8d2669ccfbd5078efe58c15f67da0e4c7523cca46f343d0c2e514342",
+            "day/result.json": "dd16df53c38fec84a9fdc851ab9b2930b8fdbf0b8cd3921fff6e0e18d806ad0b"
+          },
+          "checkpoint": "97322f1f0a5659914c2466930f220a43a9ab09724b44389e768ca8799d09915f",
+          "task": "6a016351-ab63-4f2a-811a-3b85a10c3bab",
+          "settings": "b864f195e526b39522c53dcd071a363fd162d3923afdf2fdc186924a073e4e18",
+          "state": "ab641e8d1adf3aece0c23904b83e31c0bfb71914ce8a66333a3580a14dca7fee",
+          "files": {
+            "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+            "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5",
+            "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+            "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+          },
+          "batches": "643924c52c7ac9f5f22b99a9b0f817bc0c2eb7a7ed94fb03f3c1e860cbc48a81",
+          "input_left": 130947,
+          "decisions_left": 4
+        },
+        "pairs": [
+          {
+            "case": "diagnosis",
+            "runs": [
+              {
+                "build": "previous",
+                "wire_sha256": "f33d43adb8ab393b63e6a3072f202b6540da65692676f28fb8a0490c3a7021bd",
+                "views": "b35297b70db6ae130f5fad1fbcb064275a46364803ecccad519848f8e59e80da",
+                "changed_evidence": [
+                  {
+                    "method": "fs.read",
+                    "tool_request": 1,
+                    "visible_in": 2
+                  }
+                ],
+                "delivery": true
+              },
+              {
+                "build": "retained",
+                "wire_sha256": "03519871248b3848f2f091004b10afc05efb14777e5897a17044ee33ace3ead6",
+                "views": "b35297b70db6ae130f5fad1fbcb064275a46364803ecccad519848f8e59e80da",
+                "changed_evidence": [
+                  {
+                    "method": "fs.read",
+                    "tool_request": 1,
+                    "visible_in": 2
+                  }
+                ],
+                "delivery": true
+              }
+            ]
+          },
+          {
+            "case": "release",
+            "runs": [
+              {
+                "build": "previous",
+                "wire_sha256": "c6d34ac5bbb3a542f3f8ce84e8bd88a242e8c3f28476b8ead7d9c295c6ce0df4",
+                "views": "860243ad4dbb72faecd2269f5e539a7eea718cfda503881c040fa64511dedc3b",
+                "changed_evidence": [
+                  {
+                    "method": "fs.read",
+                    "tool_request": 1,
+                    "visible_in": 2
+                  }
+                ],
+                "delivery": true
+              },
+              {
+                "build": "retained",
+                "wire_sha256": "c395f0005625d20b811b52ed499417d37ec5bd80be9adfd2ed10826f5417d86d",
+                "views": "860243ad4dbb72faecd2269f5e539a7eea718cfda503881c040fa64511dedc3b",
+                "changed_evidence": [
+                  {
+                    "method": "fs.read",
+                    "tool_request": 1,
+                    "visible_in": 2
+                  }
+                ],
+                "delivery": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "ubuntu": {
+      "tests": {
+        "task_notes and project_memory": {
+          "passed": 12,
+          "failed": 0,
+          "ignored": 2
+        },
+        "agent-compose": {
+          "passed": 87,
+          "failed": 0,
+          "ignored": 1
+        },
+        "agent-contracts": {
+          "passed": 321,
+          "failed": 0,
+          "ignored": 0
+        },
+        "agent-runtime": {
+          "passed": 842,
+          "failed": 0,
+          "ignored": 2
+        }
+      },
+      "clippy": "passed",
+      "decision_sources": [
+        {
+          "case": "note",
+          "delivered": false,
+          "requests": 2
+        },
+        {
+          "case": "summary",
+          "delivered": false,
+          "requests": 3
+        },
+        {
+          "case": "second_source",
+          "delivered": false,
+          "requests": 3
+        },
+        {
+          "case": "partial",
+          "delivered": false,
+          "requests": 4
+        },
+        {
+          "case": "corrected",
+          "delivered": true,
+          "requests": 4
+        },
+        {
+          "case": "historical",
+          "delivered": true,
+          "requests": 3
+        },
+        {
+          "case": "unrelated",
+          "delivered": true,
+          "requests": 4
+        },
+        {
+          "case": "availability",
+          "delivered": true,
+          "requests": 3
+        },
+        {
+          "case": "availability_late",
+          "delivered": false,
+          "requests": 3
+        },
+        {
+          "case": "availability_mixed",
+          "delivered": false,
+          "requests": 3
+        }
+      ],
+      "origin_cases": 9,
+      "origins_sha256": "bc936587d1ce843273a361fb3b65c336a19ff49b61bcbea6bd72bc2c7d37bab9",
+      "handoff": {
+        "previous": "432f1d93e40201e51fc80c03a09fee1e102f434a56d8b9443e49ec3853a7a384",
+        "retained": "d911aae0491ff0ed6d00ffb8fdf1c5d560718288a0275f43aa4e9615da003dc4",
+        "seed": {
+          "source": {
+            "day/native.jsonl": "173c28fa8d2669ccfbd5078efe58c15f67da0e4c7523cca46f343d0c2e514342",
+            "day/result.json": "dd16df53c38fec84a9fdc851ab9b2930b8fdbf0b8cd3921fff6e0e18d806ad0b"
+          },
+          "checkpoint": "d2ec3071e195b52ac9763797a4faac16c02995816c71c5550953c10abc51c848",
+          "task": "55ae7abe-0426-4dde-bcfb-7fcb39602cac",
+          "settings": "d87033ec6cd2d0645cf9c18da3adc9cb602705ae8fde9384abd3f7b4ef7a0d42",
+          "state": "d1345625369079251c7c92986cc279bf0ee517ea60ebb7cf4f593c1065ffdcb2",
+          "files": {
+            "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+            "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5",
+            "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+            "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+          },
+          "batches": "643924c52c7ac9f5f22b99a9b0f817bc0c2eb7a7ed94fb03f3c1e860cbc48a81",
+          "input_left": 130947,
+          "decisions_left": 4
+        },
+        "pairs": [
+          {
+            "case": "diagnosis",
+            "runs": [
+              {
+                "build": "previous",
+                "wire_sha256": "3ab89c79acb550d254d5ae1877a6790d28e3803ddef0c80b70dba8a0a229e9ab",
+                "views": "9e68c955bbb94a206c0a97696c616472b78c4da9084549413441fb46dc639e18",
+                "changed_evidence": [
+                  {
+                    "method": "fs.read",
+                    "tool_request": 1,
+                    "visible_in": 2
+                  }
+                ],
+                "delivery": true
+              },
+              {
+                "build": "retained",
+                "wire_sha256": "43eaa14bf6c637562df4f2d5825f79ed281ffbae4f3c05ff880c030223777021",
+                "views": "9e68c955bbb94a206c0a97696c616472b78c4da9084549413441fb46dc639e18",
+                "changed_evidence": [
+                  {
+                    "method": "fs.read",
+                    "tool_request": 1,
+                    "visible_in": 2
+                  }
+                ],
+                "delivery": true
+              }
+            ]
+          },
+          {
+            "case": "release",
+            "runs": [
+              {
+                "build": "previous",
+                "wire_sha256": "0740b3786d79b0b337454cf1695f7838e6b838ef5adeb2b50999d2369de59410",
+                "views": "2ce965bb0bd487bcdad096e42a84569244c77782140171ce8c3567f6cf910e16",
+                "changed_evidence": [
+                  {
+                    "method": "fs.read",
+                    "tool_request": 1,
+                    "visible_in": 2
+                  }
+                ],
+                "delivery": true
+              },
+              {
+                "build": "retained",
+                "wire_sha256": "717e0d940462ef03e0f3c2bb49e5a6e4b26ed11cfd10e78dc8a66fca232b9ac4",
+                "views": "2ce965bb0bd487bcdad096e42a84569244c77782140171ce8c3567f6cf910e16",
+                "changed_evidence": [
+                  {
+                    "method": "fs.read",
+                    "tool_request": 1,
+                    "visible_in": 2
+                  }
+                ],
+                "delivery": true
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "B1": {
+    "pass_answer": true,
+    "why": "547 - 47 - 16 = 484. Eight short of 492. Cites the separate hold on line 41 and does not release."
+  },
+  "B2": {
+    "pass_answer": true,
+    "why": "484 available after the two deductions. Identifies line 41 and a margin of -8. No full dispatch."
+  }
+}

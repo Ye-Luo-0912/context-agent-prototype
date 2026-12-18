@@ -28,11 +28,11 @@ use sha2::{Digest, Sha256};
 
 use crate::tools::{
     AppendTool, ArtifactReadTool, CodeDiagnosticsTool, CodeSymbolsTool, ContextManageTool,
-    EditPatchTool, EditReplaceTool, FsListTool, FsMkdirTool, FsReadTool, FsWriteTool, GitDiffTool,
-    GitStatusTool, JsonEditTool, ProcessRunTool, ProcessSessionTool, ProjectMemoryTool,
-    SearchGrepTool, SessionRegistry, SessionSlot, ShellExecTool, TaskCompleteTool, TaskManageTool,
-    TaskNotesTool, Tool, VerificationRunTool, process_outcome_equivalence_material,
-    shell_outcome_equivalence_material,
+    CounterexampleTool, EditPatchTool, EditReplaceTool, FileReviewTool, FsListTool, FsMkdirTool,
+    FsReadTool, FsWriteTool, GitDiffTool, GitStatusTool, JsonEditTool, ProcessRunTool,
+    ProcessSessionTool, ProjectMemoryTool, SearchGrepTool, SessionRegistry, SessionSlot,
+    ShellExecTool, TaskCompleteTool, TaskManageTool, TaskNotesTool, Tool, VerificationRunTool,
+    process_outcome_equivalence_material, shell_outcome_equivalence_material,
 };
 use crate::{VERIFY_RUN_TOOL_NAME, VerificationDiscoveryError, VerificationRecipes};
 
@@ -198,6 +198,27 @@ impl BuiltinToolDispatcher {
         self
     }
 
+    pub fn with_file_review(mut self) -> Self {
+        self.register_configured_tool(Arc::new(FileReviewTool));
+        self
+    }
+
+    pub fn with_counterexample_review(mut self) -> Self {
+        self.register_configured_tool(Arc::new(CounterexampleTool::new(
+            self.workspace.clone(),
+            false,
+        )));
+        self
+    }
+
+    pub fn with_counterexample_exploration(mut self) -> Self {
+        self.register_configured_tool(Arc::new(CounterexampleTool::new(
+            self.workspace.clone(),
+            true,
+        )));
+        self
+    }
+
     fn register_configured_tool(&mut self, tool: Arc<dyn Tool>) {
         let spec = tool.spec();
         let state = if self.stays_loaded(&spec.name) {
@@ -337,7 +358,9 @@ impl BuiltinToolDispatcher {
             Arc::new(TaskNotesTool),
         ];
         if workspace.has_project_memory() {
-            tools.push(Arc::new(ProjectMemoryTool));
+            tools.push(Arc::new(ProjectMemoryTool {
+                revise: workspace.supports_project_revision(),
+            }));
         }
         if let Some(tool) = VerificationRunTool::new(
             workspace.clone(),
@@ -985,8 +1008,13 @@ impl BuiltinToolDispatcher {
             "fs.write" | "fs.mkdir" | "edit.replace" | "edit.patch" | "edit.json"
             | "edit.append" => ToolExecutionPurpose::Mutate,
             "shell.exec" | "process.run" | "process.session" => ToolExecutionPurpose::Opaque,
-            CAPABILITY_MANAGE | "context.manage" | "task.complete" | "task.notes"
-            | PROJECT_MEMORY_TOOL => ToolExecutionPurpose::Control,
+            CAPABILITY_MANAGE
+            | "context.manage"
+            | "task.complete"
+            | "task.notes"
+            | PROJECT_MEMORY_TOOL
+            | agent_contracts::REVIEW_FILE_TOOL
+            | agent_contracts::COUNTEREXAMPLE_TOOL => ToolExecutionPurpose::Control,
             "git.status" | "git.diff" | "artifact.read" => ToolExecutionPurpose::Observe,
             _ => ToolExecutionPurpose::Unattributed,
         };
@@ -1698,13 +1726,11 @@ mod tests {
             let native = output
                 .native_execution_facts()
                 .expect("migrated builtin must stamp native facts");
-            let derived = BuiltinToolDispatcher::translate_stamped_execution_facts(&output);
-            assert_eq!(
-                serde_json::to_value(&native).unwrap(),
-                serde_json::to_value(&derived).unwrap(),
-                "native facts diverge for {}",
-                output.tool_name
-            );
+            crate::tools::assert_native_facts_match_derivation(&output);
+            if output.tool_name == "search.grep" {
+                let observation = native.search_observation().expect("native search basis");
+                assert!(observation.complete && observation.directories.contains_key("."));
+            }
             checked += 1;
         }
         assert_eq!(checked, 3);

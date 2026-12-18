@@ -160,10 +160,13 @@ impl RuntimeActor {
             }
             RuntimeCommand::EnableDurableAutonomousBudget {
                 resume_with_unknown_usage,
+                resume_with_model_change,
                 reply,
             } => {
-                let _ =
-                    reply.send(self.configure_durable_autonomous_budget(resume_with_unknown_usage));
+                let _ = reply.send(self.configure_durable_autonomous_budget(
+                    resume_with_unknown_usage,
+                    resume_with_model_change,
+                ));
             }
             RuntimeCommand::EnableAutonomousExecution { policy, reply } => {
                 let result = self.configure_autonomous_execution(policy, false);
@@ -189,6 +192,35 @@ impl RuntimeActor {
                         ));
                     }
                     self.state.retain_settled_probe_failures = enabled;
+                    Ok(())
+                });
+                let _ = reply.send(result);
+            }
+            RuntimeCommand::ConfigureWorkTaskDefaults {
+                mut defaults,
+                reply,
+            } => {
+                let result = self.ensure_idle().and_then(|()| {
+                    defaults.required_tools =
+                        crate::task::normalize_tool_requirements(defaults.required_tools)?;
+                    if defaults.completion_policy
+                        == Some(crate::task::TaskCompletionPolicy::EvidenceRequired)
+                        && defaults.acceptance_criteria.is_empty()
+                    {
+                        return Err(AgentError::InvalidRequest(
+                            "EvidenceRequired work task defaults require at least one acceptance criterion"
+                                .into(),
+                        ));
+                    }
+                    if self.state.work_task_defaults.as_ref() == Some(&defaults) {
+                        return Ok(());
+                    }
+                    if !self.state.tasks.list().is_empty() {
+                        return Err(AgentError::InvalidRequest(
+                            "work task defaults must be set before creating/restoring tasks".into(),
+                        ));
+                    }
+                    self.state.work_task_defaults = Some(defaults);
                     Ok(())
                 });
                 let _ = reply.send(result);
@@ -225,6 +257,7 @@ impl RuntimeActor {
                             goal,
                             client_request_id,
                             task_id: submission.task_id,
+                            turn_id: submission.turn_id,
                         };
                         self.set_turn_start_reply(maintenance::TurnStartReply::Work(
                             reply, submission, record,
@@ -598,9 +631,17 @@ impl RuntimeActor {
                     Err(error) => Err(error),
                 };
                 match result {
-                    Ok(task_id) => self.set_turn_start_reply(
-                        maintenance::TurnStartReply::Continue(reply, task_id),
-                    ),
+                    Ok(task_id) => {
+                        let turn_id = self
+                            .state
+                            .turn
+                            .as_ref()
+                            .expect("prepared continuation")
+                            .turn_id;
+                        self.set_turn_start_reply(maintenance::TurnStartReply::Continue(
+                            reply, task_id, turn_id,
+                        ));
+                    }
                     Err(error) => {
                         let _ = reply.send(Err(error));
                     }

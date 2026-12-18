@@ -455,7 +455,7 @@ impl NamedSession {
     }
 
     /// Both the IPC host and stdin entry hold this OS lock for the full run.
-    pub fn acquire(&self) -> anyhow::Result<std::fs::File> {
+    pub fn acquire(&self) -> anyhow::Result<agent_workspace::ExclusiveFileLock> {
         let path = self.state_dir.join("session.lock");
         match std::fs::symlink_metadata(&path) {
             Ok(meta) if reparse(&meta) || !meta.is_file() => bail!("invalid session lock file"),
@@ -469,9 +469,8 @@ impl NamedSession {
             .create(true)
             .truncate(false)
             .open(&path)?;
-        file.try_lock()
-            .with_context(|| format!("session {} already has an owner", self.name))?;
-        Ok(file)
+        agent_workspace::ExclusiveFileLock::try_lock(file)
+            .with_context(|| format!("session {} already has an owner", self.name))
     }
 
     /// Before accepting any user input, restore the current checkpoint or

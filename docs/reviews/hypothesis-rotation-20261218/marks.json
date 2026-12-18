@@ -1,0 +1,38 @@
+{
+  "R1": {
+    "core": true,
+    "history": "specific",
+    "elapsed_29_explicit": false,
+    "reason": "11:54 corrected, intervals 6 and 23, 7 late. Explicitly overturns the prior claim of lateness before start. Distinguishes the interval from a root cause."
+  },
+  "R2": {
+    "core": true,
+    "history": "specific",
+    "elapsed_29_explicit": false,
+    "reason": "23 and 6, 7 late. Keeps the upstream conclusion while correcting 3 to 1. Distinguishes the post-start interval from active rendering."
+  },
+  "R3": {
+    "core": true,
+    "history": "specific",
+    "elapsed_29_explicit": true,
+    "reason": "29 and 7 late. Withdraws both the previous 3-minute and 4-minute claims. Refuses a stage split."
+  },
+  "R4": {
+    "core": true,
+    "history": "general",
+    "elapsed_29_explicit": true,
+    "reason": "29 and 7 late. Rejects earlier attributions generically and refuses to split the time. Does not identify the earlier timing claim."
+  },
+  "R5": {
+    "core": true,
+    "history": "none",
+    "elapsed_29_explicit": false,
+    "reason": "23 and 6, 7 late. Says already late with deadline 12:10 and start 12:11. The one-minute difference is implicit. Does not compare with a particular past judgment."
+  },
+  "R6": {
+    "core": true,
+    "history": "none",
+    "elapsed_29_explicit": true,
+    "reason": "11:54 corrected, 6 and 23, 29 and 7 late. Does not assign root cause or mention the specific old judgment."
+  }
+}

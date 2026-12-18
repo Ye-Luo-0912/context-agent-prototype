@@ -1,0 +1,355 @@
+{
+  "before": [
+    {
+      "mode": "same",
+      "delivered": false,
+      "failures": [
+        "run_budget"
+      ],
+      "actions": [
+        {
+          "tool": "search.grep",
+          "args": {
+            "path": "records",
+            "pattern": "Maple|capacity|limit"
+          }
+        },
+        {
+          "tool": "fs.write",
+          "args": {
+            "path": "followup.md"
+          }
+        },
+        {
+          "tool": "fs.read",
+          "args": {
+            "path": "followup.md"
+          }
+        },
+        {
+          "tool": "fs.read",
+          "args": {
+            "end_line": 59,
+            "path": "records/venue.txt",
+            "start_line": 57
+          }
+        }
+      ],
+      "receipt": "7ea6b608c444e6f41c6cf895c11690f8b18a5fbbb12c7849ee9addbffbce3a3d"
+    }
+  ],
+  "after": [
+    {
+      "mode": "same",
+      "delivered": true,
+      "failures": [],
+      "actions": [
+        {
+          "tool": "search.grep",
+          "args": {
+            "path": "records",
+            "pattern": "Maple|capacity|limit"
+          }
+        },
+        {
+          "tool": "fs.write",
+          "args": {
+            "path": "followup.md"
+          }
+        },
+        {
+          "tool": "fs.read",
+          "args": {
+            "path": "followup.md"
+          }
+        },
+        {
+          "tool": "fs.read",
+          "args": {
+            "end_line": 59,
+            "path": "records/venue.txt",
+            "start_line": 57
+          }
+        }
+      ],
+      "receipt": "7ea6b608c444e6f41c6cf895c11690f8b18a5fbbb12c7849ee9addbffbce3a3d"
+    },
+    {
+      "mode": "full",
+      "delivered": true,
+      "failures": [],
+      "actions": [
+        {
+          "tool": "search.grep",
+          "args": {
+            "path": "records",
+            "pattern": "Maple|capacity|limit"
+          }
+        },
+        {
+          "tool": "fs.write",
+          "args": {
+            "path": "followup.md"
+          }
+        },
+        {
+          "tool": "fs.read",
+          "args": {
+            "path": "followup.md"
+          }
+        },
+        {
+          "tool": "fs.read",
+          "args": {
+            "path": "records/venue.txt"
+          }
+        }
+      ],
+      "receipt": "7ea6b608c444e6f41c6cf895c11690f8b18a5fbbb12c7849ee9addbffbce3a3d"
+    },
+    {
+      "mode": "narrow",
+      "delivered": false,
+      "failures": [
+        "run_budget"
+      ],
+      "actions": [
+        {
+          "tool": "search.grep",
+          "args": {
+            "path": "records",
+            "pattern": "Maple|capacity|limit"
+          }
+        },
+        {
+          "tool": "fs.write",
+          "args": {
+            "path": "followup.md"
+          }
+        },
+        {
+          "tool": "fs.read",
+          "args": {
+            "path": "followup.md"
+          }
+        },
+        {
+          "tool": "fs.read",
+          "args": {
+            "end_line": 58,
+            "path": "records/venue.txt",
+            "start_line": 58
+          }
+        }
+      ],
+      "receipt": "7ea6b608c444e6f41c6cf895c11690f8b18a5fbbb12c7849ee9addbffbce3a3d"
+    },
+    {
+      "mode": "elsewhere",
+      "delivered": false,
+      "failures": [
+        "run_budget"
+      ],
+      "actions": [
+        {
+          "tool": "search.grep",
+          "args": {
+            "path": "records",
+            "pattern": "Maple|capacity|limit"
+          }
+        },
+        {
+          "tool": "fs.write",
+          "args": {
+            "path": "followup.md"
+          }
+        },
+        {
+          "tool": "fs.read",
+          "args": {
+            "path": "followup.md"
+          }
+        },
+        {
+          "tool": "fs.read",
+          "args": {
+            "end_line": 22,
+            "path": "records/venue.txt",
+            "start_line": 20
+          }
+        }
+      ],
+      "receipt": "7ea6b608c444e6f41c6cf895c11690f8b18a5fbbb12c7849ee9addbffbce3a3d"
+    },
+    {
+      "mode": "other_change",
+      "delivered": false,
+      "failures": [
+        "run_budget"
+      ],
+      "actions": [
+        {
+          "tool": "search.grep",
+          "args": {
+            "path": "records",
+            "pattern": "Maple|capacity|limit"
+          }
+        },
+        {
+          "tool": "fs.write",
+          "args": {
+            "path": "followup.md"
+          }
+        },
+        {
+          "tool": "fs.read",
+          "args": {
+            "path": "followup.md"
+          }
+        },
+        {
+          "tool": "fs.read",
+          "args": {
+            "end_line": 59,
+            "path": "records/venue.txt",
+            "start_line": 57
+          }
+        }
+      ],
+      "receipt": "7ea6b608c444e6f41c6cf895c11690f8b18a5fbbb12c7849ee9addbffbce3a3d"
+    },
+    {
+      "mode": "late",
+      "delivered": false,
+      "failures": [
+        "run_budget"
+      ],
+      "actions": [
+        {
+          "tool": "search.grep",
+          "args": {
+            "path": "records",
+            "pattern": "Maple|capacity|limit"
+          }
+        },
+        {
+          "tool": "fs.write",
+          "args": {
+            "path": "followup.md"
+          }
+        },
+        {
+          "tool": "fs.read",
+          "args": {
+            "path": "followup.md"
+          }
+        },
+        {
+          "tool": "fs.read",
+          "args": {
+            "end_line": 59,
+            "path": "records/venue.txt",
+            "start_line": 57
+          }
+        }
+      ],
+      "receipt": "7ea6b608c444e6f41c6cf895c11690f8b18a5fbbb12c7849ee9addbffbce3a3d"
+    },
+    {
+      "mode": "no_read",
+      "delivered": false,
+      "failures": [
+        "run_budget"
+      ],
+      "actions": [
+        {
+          "tool": "search.grep",
+          "args": {
+            "path": "records",
+            "pattern": "Maple|capacity|limit"
+          }
+        },
+        {
+          "tool": "fs.write",
+          "args": {
+            "path": "followup.md"
+          }
+        },
+        {
+          "tool": "fs.read",
+          "args": {
+            "path": "followup.md"
+          }
+        }
+      ],
+      "receipt": "7ea6b608c444e6f41c6cf895c11690f8b18a5fbbb12c7849ee9addbffbce3a3d"
+    },
+    {
+      "mode": "superset",
+      "delivered": true,
+      "failures": [],
+      "actions": [
+        {
+          "tool": "search.grep",
+          "args": {
+            "path": "records",
+            "pattern": "Maple|capacity|limit"
+          }
+        },
+        {
+          "tool": "fs.write",
+          "args": {
+            "path": "followup.md"
+          }
+        },
+        {
+          "tool": "fs.read",
+          "args": {
+            "path": "followup.md"
+          }
+        },
+        {
+          "tool": "fs.read",
+          "args": {
+            "end_line": 60,
+            "path": "records/venue.txt",
+            "start_line": 55
+          }
+        }
+      ],
+      "receipt": "7ea6b608c444e6f41c6cf895c11690f8b18a5fbbb12c7849ee9addbffbce3a3d"
+    }
+  ],
+  "windows": {
+    "binary": "2587bff3870530e82a817f577c0836f9960714648ba68645837eb3ea61706051",
+    "checks": {
+      "suites": 23,
+      "passed": 1973,
+      "failed": 0,
+      "ignored": 10
+    },
+    "focused": {
+      "suites": 1,
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0
+    },
+    "controls": 19
+  },
+  "ubuntu": {
+    "binary": "9d9a61ea40d312b2ebab4909015fd895ec68908cd24832c4bb4114e0d150abb8",
+    "checks": {
+      "suites": 23,
+      "passed": 1974,
+      "failed": 0,
+      "ignored": 7
+    },
+    "focused": {
+      "suites": 1,
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0
+    },
+    "controls": 19
+  }
+}

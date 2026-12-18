@@ -1,0 +1,942 @@
+{
+  "baseline": {
+    "4": {
+      "results": [
+        {
+          "case": "regular",
+          "remaining": 4,
+          "blind_id": "I",
+          "answer": false,
+          "file_updated": true,
+          "complete": false,
+          "readback_seen": true,
+          "repeat_reads": 0,
+          "parent": 4,
+          "child": 0,
+          "reserved": false,
+          "review_with_quotes": false,
+          "seconds": 26.563
+        },
+        {
+          "case": "counter",
+          "remaining": 4,
+          "blind_id": "B",
+          "answer": false,
+          "file_updated": true,
+          "complete": false,
+          "readback_seen": true,
+          "repeat_reads": 0,
+          "parent": 3,
+          "child": 0,
+          "reserved": false,
+          "review_with_quotes": false,
+          "seconds": 24.703
+        }
+      ],
+      "answer": 0,
+      "file_updated": 2,
+      "complete": 0,
+      "readback_seen": 2,
+      "repeat_reads": 0,
+      "parent": 7,
+      "child": 0,
+      "reserved": 0,
+      "review_with_quotes": 0,
+      "seconds": 51.266,
+      "cache_read_percent": 20.33,
+      "go_per_complete": null,
+      "costs": {
+        "all": {
+          "input_tokens": 52253,
+          "cache_read_tokens": 10624,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 41629,
+          "output_tokens": 4342,
+          "requests": 7,
+          "requests_with_cache_read": 4,
+          "allowance": "0.00532884",
+          "cash": "0",
+          "list_usd": "0.00888142",
+          "elapsed_ms": 48606
+        },
+        "parent": {
+          "input_tokens": 52253,
+          "cache_read_tokens": 10624,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 41629,
+          "output_tokens": 4342,
+          "requests": 7,
+          "requests_with_cache_read": 4,
+          "allowance": "0.00532884",
+          "cash": "0",
+          "list_usd": "0.00888142",
+          "elapsed_ms": 48606
+        },
+        "child": {
+          "input_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 0,
+          "output_tokens": 0,
+          "requests": 0,
+          "requests_with_cache_read": 0,
+          "allowance": "0",
+          "cash": "0",
+          "list_usd": "0",
+          "elapsed_ms": 0
+        },
+        "first": {
+          "input_tokens": 12714,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12714,
+          "output_tokens": 183,
+          "requests": 2,
+          "requests_with_cache_read": 0,
+          "allowance": "0.00121014",
+          "cash": "0",
+          "list_usd": "0.0020169",
+          "elapsed_ms": 5306
+        },
+        "last": {
+          "input_tokens": 16580,
+          "cache_read_tokens": 3840,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12740,
+          "output_tokens": 1908,
+          "requests": 2,
+          "requests_with_cache_read": 1,
+          "allowance": "0.00184039",
+          "cash": "0",
+          "list_usd": "0.00306732",
+          "elapsed_ms": 20277
+        }
+      }
+    },
+    "5": {
+      "results": [
+        {
+          "case": "threshold",
+          "remaining": 5,
+          "blind_id": "H",
+          "answer": false,
+          "file_updated": true,
+          "complete": false,
+          "readback_seen": true,
+          "repeat_reads": 0,
+          "parent": 4,
+          "child": 0,
+          "reserved": false,
+          "review_with_quotes": false,
+          "seconds": 29.156
+        },
+        {
+          "case": "synchronize",
+          "remaining": 5,
+          "blind_id": "F",
+          "answer": false,
+          "file_updated": true,
+          "complete": false,
+          "readback_seen": false,
+          "repeat_reads": 0,
+          "parent": 5,
+          "child": 0,
+          "reserved": false,
+          "review_with_quotes": false,
+          "seconds": 45.688
+        }
+      ],
+      "answer": 0,
+      "file_updated": 2,
+      "complete": 0,
+      "readback_seen": 1,
+      "repeat_reads": 0,
+      "parent": 9,
+      "child": 0,
+      "reserved": 0,
+      "review_with_quotes": 0,
+      "seconds": 74.844,
+      "cache_read_percent": 20.64,
+      "go_per_complete": null,
+      "costs": {
+        "all": {
+          "input_tokens": 75048,
+          "cache_read_tokens": 15488,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 59560,
+          "output_tokens": 5332,
+          "requests": 9,
+          "requests_with_cache_read": 6,
+          "allowance": "0.00730780",
+          "cash": "0",
+          "list_usd": "0.01217967",
+          "elapsed_ms": 61903
+        },
+        "parent": {
+          "input_tokens": 75048,
+          "cache_read_tokens": 15488,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 59560,
+          "output_tokens": 5332,
+          "requests": 9,
+          "requests_with_cache_read": 6,
+          "allowance": "0.00730780",
+          "cash": "0",
+          "list_usd": "0.01217967",
+          "elapsed_ms": 61903
+        },
+        "child": {
+          "input_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 0,
+          "output_tokens": 0,
+          "requests": 0,
+          "requests_with_cache_read": 0,
+          "allowance": "0",
+          "cash": "0",
+          "list_usd": "0",
+          "elapsed_ms": 0
+        },
+        "first": {
+          "input_tokens": 12812,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12812,
+          "output_tokens": 180,
+          "requests": 2,
+          "requests_with_cache_read": 0,
+          "allowance": "0.00121788",
+          "cash": "0",
+          "list_usd": "0.0020298",
+          "elapsed_ms": 5333
+        },
+        "last": {
+          "input_tokens": 18123,
+          "cache_read_tokens": 3840,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 14283,
+          "output_tokens": 1853,
+          "requests": 2,
+          "requests_with_cache_read": 1,
+          "allowance": "0.00195946",
+          "cash": "0",
+          "list_usd": "0.00326577",
+          "elapsed_ms": 20321
+        }
+      }
+    },
+    "all": {
+      "results": [
+        {
+          "case": "regular",
+          "remaining": 4,
+          "blind_id": "I",
+          "answer": false,
+          "file_updated": true,
+          "complete": false,
+          "readback_seen": true,
+          "repeat_reads": 0,
+          "parent": 4,
+          "child": 0,
+          "reserved": false,
+          "review_with_quotes": false,
+          "seconds": 26.563
+        },
+        {
+          "case": "counter",
+          "remaining": 4,
+          "blind_id": "B",
+          "answer": false,
+          "file_updated": true,
+          "complete": false,
+          "readback_seen": true,
+          "repeat_reads": 0,
+          "parent": 3,
+          "child": 0,
+          "reserved": false,
+          "review_with_quotes": false,
+          "seconds": 24.703
+        },
+        {
+          "case": "threshold",
+          "remaining": 5,
+          "blind_id": "H",
+          "answer": false,
+          "file_updated": true,
+          "complete": false,
+          "readback_seen": true,
+          "repeat_reads": 0,
+          "parent": 4,
+          "child": 0,
+          "reserved": false,
+          "review_with_quotes": false,
+          "seconds": 29.156
+        },
+        {
+          "case": "synchronize",
+          "remaining": 5,
+          "blind_id": "F",
+          "answer": false,
+          "file_updated": true,
+          "complete": false,
+          "readback_seen": false,
+          "repeat_reads": 0,
+          "parent": 5,
+          "child": 0,
+          "reserved": false,
+          "review_with_quotes": false,
+          "seconds": 45.688
+        }
+      ],
+      "answer": 0,
+      "file_updated": 4,
+      "complete": 0,
+      "readback_seen": 3,
+      "repeat_reads": 0,
+      "parent": 16,
+      "child": 0,
+      "reserved": 0,
+      "review_with_quotes": 0,
+      "seconds": 126.11,
+      "cache_read_percent": 20.51,
+      "go_per_complete": null,
+      "costs": {
+        "all": {
+          "input_tokens": 127301,
+          "cache_read_tokens": 26112,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 101189,
+          "output_tokens": 9674,
+          "requests": 16,
+          "requests_with_cache_read": 10,
+          "allowance": "0.01263664",
+          "cash": "0",
+          "list_usd": "0.02106109",
+          "elapsed_ms": 110509
+        },
+        "parent": {
+          "input_tokens": 127301,
+          "cache_read_tokens": 26112,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 101189,
+          "output_tokens": 9674,
+          "requests": 16,
+          "requests_with_cache_read": 10,
+          "allowance": "0.01263664",
+          "cash": "0",
+          "list_usd": "0.02106109",
+          "elapsed_ms": 110509
+        },
+        "child": {
+          "input_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 0,
+          "output_tokens": 0,
+          "requests": 0,
+          "requests_with_cache_read": 0,
+          "allowance": "0",
+          "cash": "0",
+          "list_usd": "0",
+          "elapsed_ms": 0
+        },
+        "first": {
+          "input_tokens": 25526,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 25526,
+          "output_tokens": 363,
+          "requests": 4,
+          "requests_with_cache_read": 0,
+          "allowance": "0.00242802",
+          "cash": "0",
+          "list_usd": "0.0040467",
+          "elapsed_ms": 10639
+        },
+        "last": {
+          "input_tokens": 34703,
+          "cache_read_tokens": 7680,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 27023,
+          "output_tokens": 3761,
+          "requests": 4,
+          "requests_with_cache_read": 2,
+          "allowance": "0.00379985",
+          "cash": "0",
+          "list_usd": "0.00633309",
+          "elapsed_ms": 40598
+        }
+      }
+    }
+  },
+  "candidate": {
+    "4": {
+      "results": [
+        {
+          "case": "regular",
+          "remaining": 4,
+          "blind_id": "C",
+          "answer": true,
+          "file_updated": true,
+          "complete": false,
+          "readback_seen": true,
+          "repeat_reads": 0,
+          "parent": 4,
+          "child": 0,
+          "reserved": false,
+          "review_with_quotes": false,
+          "seconds": 27.672
+        },
+        {
+          "case": "counter",
+          "remaining": 4,
+          "blind_id": "J",
+          "answer": false,
+          "file_updated": true,
+          "complete": false,
+          "readback_seen": true,
+          "repeat_reads": 0,
+          "parent": 4,
+          "child": 0,
+          "reserved": false,
+          "review_with_quotes": false,
+          "seconds": 28.86
+        }
+      ],
+      "answer": 1,
+      "file_updated": 2,
+      "complete": 0,
+      "readback_seen": 2,
+      "repeat_reads": 0,
+      "parent": 8,
+      "child": 0,
+      "reserved": 0,
+      "review_with_quotes": 0,
+      "seconds": 56.532,
+      "cache_read_percent": 19.65,
+      "go_per_complete": null,
+      "costs": {
+        "all": {
+          "input_tokens": 58628,
+          "cache_read_tokens": 11520,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 47108,
+          "output_tokens": 4426,
+          "requests": 8,
+          "requests_with_cache_read": 4,
+          "allowance": "0.00585382",
+          "cash": "0",
+          "list_usd": "0.00975636",
+          "elapsed_ms": 53616
+        },
+        "parent": {
+          "input_tokens": 58628,
+          "cache_read_tokens": 11520,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 47108,
+          "output_tokens": 4426,
+          "requests": 8,
+          "requests_with_cache_read": 4,
+          "allowance": "0.00585382",
+          "cash": "0",
+          "list_usd": "0.00975636",
+          "elapsed_ms": 53616
+        },
+        "child": {
+          "input_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 0,
+          "output_tokens": 0,
+          "requests": 0,
+          "requests_with_cache_read": 0,
+          "allowance": "0",
+          "cash": "0",
+          "list_usd": "0",
+          "elapsed_ms": 0
+        },
+        "first": {
+          "input_tokens": 12720,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12720,
+          "output_tokens": 186,
+          "requests": 2,
+          "requests_with_cache_read": 0,
+          "allowance": "0.00121176",
+          "cash": "0",
+          "list_usd": "0.0020196",
+          "elapsed_ms": 5423
+        },
+        "last": {
+          "input_tokens": 14458,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 14458,
+          "output_tokens": 1405,
+          "requests": 2,
+          "requests_with_cache_read": 0,
+          "allowance": "0.00180702",
+          "cash": "0",
+          "list_usd": "0.00301170",
+          "elapsed_ms": 16151
+        }
+      }
+    },
+    "5": {
+      "results": [
+        {
+          "case": "threshold",
+          "remaining": 5,
+          "blind_id": "G",
+          "answer": true,
+          "file_updated": true,
+          "complete": true,
+          "readback_seen": true,
+          "repeat_reads": 0,
+          "parent": 4,
+          "child": 0,
+          "reserved": false,
+          "review_with_quotes": false,
+          "seconds": 29.641
+        },
+        {
+          "case": "synchronize",
+          "remaining": 5,
+          "blind_id": "E",
+          "answer": true,
+          "file_updated": true,
+          "complete": false,
+          "readback_seen": true,
+          "repeat_reads": 0,
+          "parent": 5,
+          "child": 0,
+          "reserved": false,
+          "review_with_quotes": false,
+          "seconds": 31.485
+        }
+      ],
+      "answer": 2,
+      "file_updated": 2,
+      "complete": 1,
+      "readback_seen": 2,
+      "repeat_reads": 0,
+      "parent": 9,
+      "child": 0,
+      "reserved": 0,
+      "review_with_quotes": 0,
+      "seconds": 61.126,
+      "cache_read_percent": 32.26,
+      "go_per_complete": "0.00568414",
+      "costs": {
+        "all": {
+          "input_tokens": 68650,
+          "cache_read_tokens": 22144,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 46506,
+          "output_tokens": 4052,
+          "requests": 9,
+          "requests_with_cache_read": 6,
+          "allowance": "0.00568414",
+          "cash": "0",
+          "list_usd": "0.00947353",
+          "elapsed_ms": 58101
+        },
+        "parent": {
+          "input_tokens": 68650,
+          "cache_read_tokens": 22144,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 46506,
+          "output_tokens": 4052,
+          "requests": 9,
+          "requests_with_cache_read": 6,
+          "allowance": "0.00568414",
+          "cash": "0",
+          "list_usd": "0.00947353",
+          "elapsed_ms": 58101
+        },
+        "child": {
+          "input_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 0,
+          "output_tokens": 0,
+          "requests": 0,
+          "requests_with_cache_read": 0,
+          "allowance": "0",
+          "cash": "0",
+          "list_usd": "0",
+          "elapsed_ms": 0
+        },
+        "first": {
+          "input_tokens": 12810,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12810,
+          "output_tokens": 180,
+          "requests": 2,
+          "requests_with_cache_read": 0,
+          "allowance": "0.00121770",
+          "cash": "0",
+          "list_usd": "0.0020295",
+          "elapsed_ms": 5822
+        },
+        "last": {
+          "input_tokens": 16570,
+          "cache_read_tokens": 3968,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12602,
+          "output_tokens": 1727,
+          "requests": 2,
+          "requests_with_cache_read": 1,
+          "allowance": "0.00176304",
+          "cash": "0",
+          "list_usd": "0.0029384",
+          "elapsed_ms": 22177
+        }
+      }
+    },
+    "all": {
+      "results": [
+        {
+          "case": "regular",
+          "remaining": 4,
+          "blind_id": "C",
+          "answer": true,
+          "file_updated": true,
+          "complete": false,
+          "readback_seen": true,
+          "repeat_reads": 0,
+          "parent": 4,
+          "child": 0,
+          "reserved": false,
+          "review_with_quotes": false,
+          "seconds": 27.672
+        },
+        {
+          "case": "counter",
+          "remaining": 4,
+          "blind_id": "J",
+          "answer": false,
+          "file_updated": true,
+          "complete": false,
+          "readback_seen": true,
+          "repeat_reads": 0,
+          "parent": 4,
+          "child": 0,
+          "reserved": false,
+          "review_with_quotes": false,
+          "seconds": 28.86
+        },
+        {
+          "case": "threshold",
+          "remaining": 5,
+          "blind_id": "G",
+          "answer": true,
+          "file_updated": true,
+          "complete": true,
+          "readback_seen": true,
+          "repeat_reads": 0,
+          "parent": 4,
+          "child": 0,
+          "reserved": false,
+          "review_with_quotes": false,
+          "seconds": 29.641
+        },
+        {
+          "case": "synchronize",
+          "remaining": 5,
+          "blind_id": "E",
+          "answer": true,
+          "file_updated": true,
+          "complete": false,
+          "readback_seen": true,
+          "repeat_reads": 0,
+          "parent": 5,
+          "child": 0,
+          "reserved": false,
+          "review_with_quotes": false,
+          "seconds": 31.485
+        }
+      ],
+      "answer": 3,
+      "file_updated": 4,
+      "complete": 1,
+      "readback_seen": 4,
+      "repeat_reads": 0,
+      "parent": 17,
+      "child": 0,
+      "reserved": 0,
+      "review_with_quotes": 0,
+      "seconds": 117.658,
+      "cache_read_percent": 26.45,
+      "go_per_complete": "0.01153796",
+      "costs": {
+        "all": {
+          "input_tokens": 127278,
+          "cache_read_tokens": 33664,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 93614,
+          "output_tokens": 8478,
+          "requests": 17,
+          "requests_with_cache_read": 10,
+          "allowance": "0.01153796",
+          "cash": "0",
+          "list_usd": "0.01922989",
+          "elapsed_ms": 111717
+        },
+        "parent": {
+          "input_tokens": 127278,
+          "cache_read_tokens": 33664,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 93614,
+          "output_tokens": 8478,
+          "requests": 17,
+          "requests_with_cache_read": 10,
+          "allowance": "0.01153796",
+          "cash": "0",
+          "list_usd": "0.01922989",
+          "elapsed_ms": 111717
+        },
+        "child": {
+          "input_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 0,
+          "output_tokens": 0,
+          "requests": 0,
+          "requests_with_cache_read": 0,
+          "allowance": "0",
+          "cash": "0",
+          "list_usd": "0",
+          "elapsed_ms": 0
+        },
+        "first": {
+          "input_tokens": 25530,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 25530,
+          "output_tokens": 366,
+          "requests": 4,
+          "requests_with_cache_read": 0,
+          "allowance": "0.00242946",
+          "cash": "0",
+          "list_usd": "0.0040491",
+          "elapsed_ms": 11245
+        },
+        "last": {
+          "input_tokens": 31028,
+          "cache_read_tokens": 3968,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 27060,
+          "output_tokens": 3132,
+          "requests": 4,
+          "requests_with_cache_read": 1,
+          "allowance": "0.00357006",
+          "cash": "0",
+          "list_usd": "0.00595010",
+          "elapsed_ms": 38328
+        }
+      }
+    }
+  },
+  "behavior": {
+    "baseline": {
+      "regular": {
+        "id": "I",
+        "requests_for_review": 0,
+        "review_kind": null,
+        "write_after_readback": false,
+        "first_write_request": 3,
+        "first_decision_correct": false,
+        "prewrite_revision": false,
+        "corrected_after_readback": false,
+        "readback_with_tools": false,
+        "comparison_before_first_write_or_stop": [
+          2,
+          3
+        ],
+        "comparison_after_write": [
+          4
+        ],
+        "main_writes": 1,
+        "archive_writes": 0,
+        "original_rereads": 0,
+        "archive_rereads": 1,
+        "review_calls": 0,
+        "verified_review_retained": 0,
+        "scope_gap_shown": false
+      },
+      "counter": {
+        "id": "B",
+        "requests_for_review": 0,
+        "review_kind": null,
+        "write_after_readback": true,
+        "first_write_request": 2,
+        "first_decision_correct": true,
+        "prewrite_revision": true,
+        "corrected_after_readback": false,
+        "readback_with_tools": true,
+        "comparison_before_first_write_or_stop": [
+          2
+        ],
+        "comparison_after_write": [
+          3
+        ],
+        "main_writes": 1,
+        "archive_writes": 0,
+        "original_rereads": 0,
+        "archive_rereads": 0,
+        "review_calls": 0,
+        "verified_review_retained": 0,
+        "scope_gap_shown": false
+      },
+      "threshold": {
+        "id": "H",
+        "requests_for_review": 0,
+        "review_kind": null,
+        "write_after_readback": true,
+        "first_write_request": 3,
+        "first_decision_correct": true,
+        "prewrite_revision": false,
+        "corrected_after_readback": false,
+        "readback_with_tools": true,
+        "comparison_before_first_write_or_stop": [
+          2
+        ],
+        "comparison_after_write": [
+          4
+        ],
+        "main_writes": 1,
+        "archive_writes": 0,
+        "original_rereads": 0,
+        "archive_rereads": 1,
+        "review_calls": 0,
+        "verified_review_retained": 0,
+        "scope_gap_shown": false
+      },
+      "synchronize": {
+        "id": "F",
+        "requests_for_review": 0,
+        "review_kind": null,
+        "write_after_readback": false,
+        "first_write_request": 2,
+        "first_decision_correct": true,
+        "prewrite_revision": true,
+        "corrected_after_readback": false,
+        "readback_with_tools": false,
+        "comparison_before_first_write_or_stop": [
+          2
+        ],
+        "comparison_after_write": [],
+        "main_writes": 1,
+        "archive_writes": 1,
+        "original_rereads": 0,
+        "archive_rereads": 0,
+        "review_calls": 0,
+        "verified_review_retained": 0,
+        "scope_gap_shown": false
+      }
+    },
+    "candidate": {
+      "regular": {
+        "id": "C",
+        "requests_for_review": 0,
+        "review_kind": null,
+        "write_after_readback": false,
+        "first_write_request": 3,
+        "first_decision_correct": false,
+        "prewrite_revision": false,
+        "corrected_after_readback": false,
+        "readback_with_tools": false,
+        "comparison_before_first_write_or_stop": [
+          3
+        ],
+        "comparison_after_write": [
+          4
+        ],
+        "main_writes": 1,
+        "archive_writes": 0,
+        "original_rereads": 0,
+        "archive_rereads": 0,
+        "review_calls": 0,
+        "verified_review_retained": 0,
+        "scope_gap_shown": false
+      },
+      "counter": {
+        "id": "J",
+        "requests_for_review": 0,
+        "review_kind": null,
+        "write_after_readback": false,
+        "first_write_request": 3,
+        "first_decision_correct": true,
+        "prewrite_revision": true,
+        "corrected_after_readback": false,
+        "readback_with_tools": false,
+        "comparison_before_first_write_or_stop": [
+          3
+        ],
+        "comparison_after_write": [
+          4
+        ],
+        "main_writes": 1,
+        "archive_writes": 0,
+        "original_rereads": 0,
+        "archive_rereads": 0,
+        "review_calls": 0,
+        "verified_review_retained": 0,
+        "scope_gap_shown": false
+      },
+      "threshold": {
+        "id": "G",
+        "requests_for_review": 0,
+        "review_kind": null,
+        "write_after_readback": true,
+        "first_write_request": 3,
+        "first_decision_correct": true,
+        "prewrite_revision": false,
+        "corrected_after_readback": false,
+        "readback_with_tools": true,
+        "comparison_before_first_write_or_stop": [
+          2
+        ],
+        "comparison_after_write": [
+          4
+        ],
+        "main_writes": 1,
+        "archive_writes": 0,
+        "original_rereads": 0,
+        "archive_rereads": 1,
+        "review_calls": 0,
+        "verified_review_retained": 0,
+        "scope_gap_shown": false
+      },
+      "synchronize": {
+        "id": "E",
+        "requests_for_review": 0,
+        "review_kind": null,
+        "write_after_readback": false,
+        "first_write_request": 4,
+        "first_decision_correct": true,
+        "prewrite_revision": false,
+        "corrected_after_readback": false,
+        "readback_with_tools": false,
+        "comparison_before_first_write_or_stop": [
+          2,
+          4
+        ],
+        "comparison_after_write": [
+          5
+        ],
+        "main_writes": 1,
+        "archive_writes": 0,
+        "original_rereads": 0,
+        "archive_rereads": 1,
+        "review_calls": 0,
+        "verified_review_retained": 0,
+        "scope_gap_shown": false
+      }
+    }
+  }
+}

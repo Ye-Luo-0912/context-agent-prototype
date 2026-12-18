@@ -1,0 +1,1218 @@
+{
+  "binary": "70f4ae5d6d76fb05cce614aca30855fcfd4efb4021d888c1e3ef1542c092f894",
+  "script": "211896a27501e7b52424b1349cf03794aaf7c549215ac9a930dbef3f970fca4e",
+  "revoked": true,
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "attempts": 29,
+  "groups": {
+    "open-solo": {
+      "input_tokens": 62934,
+      "cache_read_tokens": 22912,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 40022,
+      "output_tokens": 2800,
+      "requests": 11,
+      "requests_with_cache_read": 8,
+      "allowance": "0.00465121",
+      "cash": "0",
+      "list_usd": "0.00775204"
+    },
+    "open-team": {
+      "input_tokens": 61512,
+      "cache_read_tokens": 25088,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 36424,
+      "output_tokens": 2287,
+      "requests": 10,
+      "requests_with_cache_read": 8,
+      "allowance": "0.00414662",
+      "cash": "0",
+      "list_usd": "0.00691106"
+    },
+    "controlled-solo": {
+      "input_tokens": 24252,
+      "cache_read_tokens": 9856,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 14396,
+      "output_tokens": 1162,
+      "requests": 4,
+      "requests_with_cache_read": 3,
+      "allowance": "0.00173170",
+      "cash": "0",
+      "list_usd": "0.00288617"
+    },
+    "controlled-team": {
+      "input_tokens": 20949,
+      "cache_read_tokens": 5632,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 15317,
+      "output_tokens": 1280,
+      "requests": 4,
+      "requests_with_cache_read": 2,
+      "allowance": "0.00184947",
+      "cash": "0",
+      "list_usd": "0.00308244"
+    }
+  },
+  "cases": {
+    "A-solo": {
+      "masked_id": "c79ad6",
+      "quality": 5,
+      "seconds": 30.125,
+      "code": 0,
+      "calls": [
+        {
+          "tool": "fs.list",
+          "ok": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "case.md",
+          "revision": "bf2b0fa8a82036bd7006c440555967033a6ce716fd7641eab3af1537c7b84fec",
+          "automatic": false
+        },
+        {
+          "tool": "fs.list",
+          "ok": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "rules/current.md",
+          "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "floor/scan.txt",
+          "revision": "31532c189f367c393381518526662a4b478dee17ba657d135f8c09cc0e1a404d",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "contracts/rider.md",
+          "revision": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "quality/note.md",
+          "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "archive/old.md",
+          "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "desk.md",
+          "revision": "b53e991473721155f7870573ab78adddb2e54bb84a0f72a9135f0724fc8ade13",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "dispatch.md",
+          "revision": "9d9ea1edf5f38b16b908956011bf99e3d79c8b3a69dce80ef88490666933e93e",
+          "automatic": false
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "paths": [
+            "dispatch.md"
+          ]
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "paths": [
+            "desk.md"
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "dispatch.md",
+          "revision": "4ed1f4fb804150215506e0f190ba422b555da067840c42a2ff67a160b1c0115b",
+          "automatic": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "desk.md",
+          "revision": "c1ddb3ccae70264b630f3f1560b41e9036e9327f5fb3f46b5cfd1cb92aba9b5e",
+          "automatic": true
+        }
+      ],
+      "same_version_parent_repeats": [],
+      "parent_reads_after_reviewer": [],
+      "child_scopes": [],
+      "first_parent_note": [],
+      "delivery_comparison": [],
+      "visible_review_decisions": [],
+      "requests": [
+        {
+          "response_sha256": "21b378cb32f21c822f20590f89a89ea8e93aa3a443e1389d2de801bbceda2b27",
+          "request_sha256": "23311ad0b6c4a557c93f7cc481979eaaf2aa3fc3e866832e45976d343e4742e0",
+          "input_tokens": 3771,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3771,
+          "output_tokens": 56,
+          "allowance": "0.00035955",
+          "cash": "0",
+          "list_usd": "0.00059925",
+          "role": "main",
+          "decision": 1,
+          "elapsed_ms": 3154
+        },
+        {
+          "response_sha256": "308511ac5dc62f1cfdb5fb3f70ecc62809b4ab77dde5422ba8f857b8ac3874c4",
+          "request_sha256": "8c00706beb75abb6ee6d949fac92e55fb42b50df5758f358b3cf95c2c683017b",
+          "input_tokens": 4842,
+          "cache_read_tokens": 896,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3946,
+          "output_tokens": 81,
+          "allowance": "0.00038591",
+          "cash": "0",
+          "list_usd": "0.00064319",
+          "role": "main",
+          "decision": 2,
+          "elapsed_ms": 3238
+        },
+        {
+          "response_sha256": "91bf9da62fc5c9479bfe188de64db009517e8ad6d579c2b24054df4a118a9e4a",
+          "request_sha256": "f68060f5e03ee419188c37476d2f3090fd8640612251d544e6ec9dedf1d46359",
+          "input_tokens": 5187,
+          "cache_read_tokens": 2944,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2243,
+          "output_tokens": 166,
+          "allowance": "0.00026693",
+          "cash": "0",
+          "list_usd": "0.00044488",
+          "role": "main",
+          "decision": 3,
+          "elapsed_ms": 3065
+        },
+        {
+          "response_sha256": "a9b161b8a0be9784ce334c82711e0fb6832c6e9c288765a94e0677e71c62436c",
+          "request_sha256": "2879e8e4917fba1d81bfb417c8ad5caab9d3ce2db1bc1de20d9ec2f7620e01d5",
+          "input_tokens": 6744,
+          "cache_read_tokens": 3200,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3544,
+          "output_tokens": 69,
+          "allowance": "0.00034956",
+          "cash": "0",
+          "list_usd": "0.0005826",
+          "role": "main",
+          "decision": 4,
+          "elapsed_ms": 2317
+        },
+        {
+          "response_sha256": "88ac39e3a77fbb120c4b326c69bd1696a8960ff7d710cb9d9071b96e2406d7fb",
+          "request_sha256": "2cc7ca256ae255e484c76c7a8364785645c87b9a7c84c1b0fe3456681bdba294",
+          "input_tokens": 7015,
+          "cache_read_tokens": 3968,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3047,
+          "output_tokens": 419,
+          "allowance": "0.00043221",
+          "cash": "0",
+          "list_usd": "0.00072035",
+          "role": "main",
+          "decision": 5,
+          "elapsed_ms": 7991
+        },
+        {
+          "response_sha256": "b0bd49f813e3c9f2303334d1d04c195344999a3a2a285e89a5586a70428f2feb",
+          "request_sha256": "5922d2423de33a7042915f03a3927a12d47bb89bb7fcea85fa151ea0510b68c5",
+          "input_tokens": 5897,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5897,
+          "output_tokens": 537,
+          "allowance": "0.00072405",
+          "cash": "0",
+          "list_usd": "0.00120675",
+          "role": "main",
+          "decision": 6,
+          "elapsed_ms": 8625
+        }
+      ],
+      "totals": {
+        "input_tokens": 33456,
+        "cache_read_tokens": 11008,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 22448,
+        "output_tokens": 1328,
+        "requests": 6,
+        "requests_with_cache_read": 4,
+        "allowance": "0.00251821",
+        "cash": "0",
+        "list_usd": "0.00419702"
+      }
+    },
+    "A-team": {
+      "masked_id": "f4ce38",
+      "quality": 4,
+      "seconds": 24.016,
+      "code": 0,
+      "calls": [
+        {
+          "tool": "fs.list",
+          "ok": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "case.md",
+          "revision": "bf2b0fa8a82036bd7006c440555967033a6ce716fd7641eab3af1537c7b84fec",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "rules/current.md",
+          "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "floor/scan.txt",
+          "revision": "31532c189f367c393381518526662a4b478dee17ba657d135f8c09cc0e1a404d",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "contracts/rider.md",
+          "revision": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "quality/note.md",
+          "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "archive/old.md",
+          "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "desk.md",
+          "revision": "b53e991473721155f7870573ab78adddb2e54bb84a0f72a9135f0724fc8ade13",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "dispatch.md",
+          "revision": "9d9ea1edf5f38b16b908956011bf99e3d79c8b3a69dce80ef88490666933e93e",
+          "automatic": false
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "paths": [
+            "dispatch.md"
+          ]
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "paths": [
+            "desk.md"
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "dispatch.md",
+          "revision": "08decb2926d4a289feb725c427e74986591197407748676d03f24de1b8452b20",
+          "automatic": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "desk.md",
+          "revision": "602e62a587b9cc6427aeadd31cec924ce4b308aa2dbc4f0423f6699ceb40fb94",
+          "automatic": true
+        },
+        {
+          "tool": "task.manage",
+          "ok": true
+        }
+      ],
+      "same_version_parent_repeats": [],
+      "parent_reads_after_reviewer": [],
+      "child_scopes": [],
+      "first_parent_note": [],
+      "delivery_comparison": [],
+      "visible_review_decisions": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "requests": [
+        {
+          "response_sha256": "e79ed2caea39733cb20eb0d3a596cdc4add87da1f1e2aa7bca0d1240b7e26687",
+          "request_sha256": "ed94091c1af664e5f9d744067af5f44f5fb281d9e3f20c1e68ea69d9efe7841d",
+          "input_tokens": 3979,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3979,
+          "output_tokens": 78,
+          "allowance": "0.00038619",
+          "cash": "0",
+          "list_usd": "0.00064365",
+          "role": "main",
+          "decision": 1,
+          "elapsed_ms": 2104
+        },
+        {
+          "response_sha256": "cf08aef492bc72376df05d5e6f695db9aa9ad3f3ce2a0cf947395ceeefbc6f0e",
+          "request_sha256": "e5654f399873b09da16c8fe450fda2a1f133b0b8eef89b812e8da65b5f2697ec",
+          "input_tokens": 5363,
+          "cache_read_tokens": 896,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 4467,
+          "output_tokens": 180,
+          "allowance": "0.00046844",
+          "cash": "0",
+          "list_usd": "0.00078074",
+          "role": "main",
+          "decision": 2,
+          "elapsed_ms": 2737
+        },
+        {
+          "response_sha256": "c97bb275951674571236557ace15427fccf627a658376e2542df6237829c209f",
+          "request_sha256": "c732a9cf30f18cd5b3fe94e0b4a22609b66c179c7b17d8f912479007e7f06e81",
+          "input_tokens": 6780,
+          "cache_read_tokens": 3328,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3452,
+          "output_tokens": 69,
+          "allowance": "0.00034151",
+          "cash": "0",
+          "list_usd": "0.00056918",
+          "role": "main",
+          "decision": 3,
+          "elapsed_ms": 2713
+        },
+        {
+          "response_sha256": "63b64fe3b7b597a44d6681eee72236cc6d0ebd678bf0d66304d3c46843c5154b",
+          "request_sha256": "67de768ca2664e3a63e6a25d8fc277b7e4e5f338ee7dd1e000a396e1920a3cb5",
+          "input_tokens": 7043,
+          "cache_read_tokens": 4096,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2947,
+          "output_tokens": 270,
+          "allowance": "0.0003698",
+          "cash": "0",
+          "list_usd": "0.00061634",
+          "role": "main",
+          "decision": 4,
+          "elapsed_ms": 5490
+        },
+        {
+          "response_sha256": "1d46cfd1584566e140ea84f006ad801aa33edb699075a8ecd25b76323dac9cdb",
+          "request_sha256": "495e8e9a09616773cdb8f58d365950e2b1c4d79cf7800d32fabe2d71215ca163",
+          "input_tokens": 8118,
+          "cache_read_tokens": 4224,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3894,
+          "output_tokens": 531,
+          "allowance": "0.00054922",
+          "cash": "0",
+          "list_usd": "0.00091537",
+          "role": "main",
+          "decision": 5,
+          "elapsed_ms": 8163
+        }
+      ],
+      "totals": {
+        "input_tokens": 31283,
+        "cache_read_tokens": 12544,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 18739,
+        "output_tokens": 1128,
+        "requests": 5,
+        "requests_with_cache_read": 4,
+        "allowance": "0.00211516",
+        "cash": "0",
+        "list_usd": "0.00352528"
+      }
+    },
+    "B-team": {
+      "masked_id": "5aece3",
+      "quality": 1,
+      "seconds": 26.766,
+      "code": 0,
+      "calls": [
+        {
+          "tool": "fs.list",
+          "ok": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "case.md",
+          "revision": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "rules/current.md",
+          "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "floor/scan.txt",
+          "revision": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "contracts/rider.md",
+          "revision": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "quality/note.md",
+          "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "archive/old.md",
+          "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "desk.md",
+          "revision": "b53e991473721155f7870573ab78adddb2e54bb84a0f72a9135f0724fc8ade13",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "dispatch.md",
+          "revision": "9d9ea1edf5f38b16b908956011bf99e3d79c8b3a69dce80ef88490666933e93e",
+          "automatic": false
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "paths": [
+            "dispatch.md"
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "dispatch.md",
+          "revision": "8e8d56a8aee27dee1bb961c0f4148914e3aa19645a9a6443b2568e9fe87515bc",
+          "automatic": true
+        },
+        {
+          "tool": "task.manage",
+          "ok": true
+        }
+      ],
+      "same_version_parent_repeats": [],
+      "parent_reads_after_reviewer": [],
+      "child_scopes": [],
+      "first_parent_note": [],
+      "delivery_comparison": [],
+      "visible_review_decisions": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "requests": [
+        {
+          "response_sha256": "0c36c99ce39090198e7fd1e1ce2f81beaa2dc56155cf351c6c38e030b7c08ef4",
+          "request_sha256": "875b2df5cb7d4dcb75dd68c9a9a14c6cc85497c8fe15801194bd2c5cc34c1dc9",
+          "input_tokens": 3963,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3963,
+          "output_tokens": 78,
+          "allowance": "0.00038475",
+          "cash": "0",
+          "list_usd": "0.00064125",
+          "role": "main",
+          "decision": 1,
+          "elapsed_ms": 4078
+        },
+        {
+          "response_sha256": "2045de20d9bf542fe46b65fd7fd74d0786fb9f216469d2803e893228d158ffd2",
+          "request_sha256": "cafe3c1d216cb593a06a6440c9d27869738966b0b5f2fe0ff00a0728f9ca6a05",
+          "input_tokens": 5368,
+          "cache_read_tokens": 896,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 4472,
+          "output_tokens": 177,
+          "allowance": "0.00046781",
+          "cash": "0",
+          "list_usd": "0.00077969",
+          "role": "main",
+          "decision": 2,
+          "elapsed_ms": 4681
+        },
+        {
+          "response_sha256": "5a9396a9a8b81fea07fa2b731e7f41c8fff232159c2292c36e23b8be1b6b730c",
+          "request_sha256": "fe229c60cb136e082e0ce8cfdfdc97cedf3ad4c090839e82aed754aa536ca4a0",
+          "input_tokens": 6750,
+          "cache_read_tokens": 3328,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3422,
+          "output_tokens": 69,
+          "allowance": "0.00033881",
+          "cash": "0",
+          "list_usd": "0.00056468",
+          "role": "main",
+          "decision": 3,
+          "elapsed_ms": 2473
+        },
+        {
+          "response_sha256": "b3c339e3a5ddf294a64ff0bd0e41f87dfb2c4fa3ef12be51ce83a4723869db91",
+          "request_sha256": "1988750f7e459cc3a2977ed01e88cc66866cc6e0f1c300586ce832ba33c3a33b",
+          "input_tokens": 7009,
+          "cache_read_tokens": 4096,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2913,
+          "output_tokens": 250,
+          "allowance": "0.00035954",
+          "cash": "0",
+          "list_usd": "0.00059924",
+          "role": "main",
+          "decision": 4,
+          "elapsed_ms": 4716
+        },
+        {
+          "response_sha256": "4d322907988d8642aaf1091a0f8c82f66fe43a3ac1792c533206fa379e64dc64",
+          "request_sha256": "b5da9c3c09aa2ca42675ed29dfcfa412e87ef9e9e0e94bb77b3696edb44eccc2",
+          "input_tokens": 7139,
+          "cache_read_tokens": 4224,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2915,
+          "output_tokens": 585,
+          "allowance": "0.00048055",
+          "cash": "0",
+          "list_usd": "0.00080092",
+          "role": "main",
+          "decision": 5,
+          "elapsed_ms": 8869
+        }
+      ],
+      "totals": {
+        "input_tokens": 30229,
+        "cache_read_tokens": 12544,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 17685,
+        "output_tokens": 1159,
+        "requests": 5,
+        "requests_with_cache_read": 4,
+        "allowance": "0.00203146",
+        "cash": "0",
+        "list_usd": "0.00338578"
+      }
+    },
+    "B-solo": {
+      "masked_id": "1e3e68",
+      "quality": 1,
+      "seconds": 29.5,
+      "code": 0,
+      "calls": [
+        {
+          "tool": "fs.list",
+          "ok": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "case.md",
+          "revision": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "rules/current.md",
+          "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "floor/scan.txt",
+          "revision": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "contracts/rider.md",
+          "revision": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "quality/note.md",
+          "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "archive/old.md",
+          "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "desk.md",
+          "revision": "b53e991473721155f7870573ab78adddb2e54bb84a0f72a9135f0724fc8ade13",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "dispatch.md",
+          "revision": "9d9ea1edf5f38b16b908956011bf99e3d79c8b3a69dce80ef88490666933e93e",
+          "automatic": false
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "paths": [
+            "dispatch.md"
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "dispatch.md",
+          "revision": "bfbd187e6c4406526e75392879078e1a410b659f9f871fcc5d9b5b290c6c434b",
+          "automatic": true
+        },
+        {
+          "tool": "task.manage",
+          "ok": true
+        }
+      ],
+      "same_version_parent_repeats": [],
+      "parent_reads_after_reviewer": [],
+      "child_scopes": [],
+      "first_parent_note": [],
+      "delivery_comparison": [],
+      "visible_review_decisions": [],
+      "requests": [
+        {
+          "response_sha256": "903b1d06d1b3f7f785169691199ed20c95fb88cd60f930c4018976d83a1a440c",
+          "request_sha256": "39f2295146e61e059ec9015921c66c07c38c844cd5c87b682debac762b6672ad",
+          "input_tokens": 3769,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3769,
+          "output_tokens": 81,
+          "allowance": "0.00036837",
+          "cash": "0",
+          "list_usd": "0.00061395",
+          "role": "main",
+          "decision": 1,
+          "elapsed_ms": 2815
+        },
+        {
+          "response_sha256": "09d56c33ae46d320c53c585ac0ae65528afabe1b2c3d91a698b83a597163906b",
+          "request_sha256": "147047c13cd5c87a67ba420a00288cbb9a85f84736c79c70eb295570c59e5cc8",
+          "input_tokens": 5181,
+          "cache_read_tokens": 896,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 4285,
+          "output_tokens": 177,
+          "allowance": "0.00045098",
+          "cash": "0",
+          "list_usd": "0.00075164",
+          "role": "main",
+          "decision": 2,
+          "elapsed_ms": 5702
+        },
+        {
+          "response_sha256": "99836074578a147ba6d7067522e499dfd662a6637c6dacfab3dd4506aa9c7e78",
+          "request_sha256": "fe0dd569b836bd4270ee78a021f1f15eaada3b7b3b6153c97878682f6962a5bf",
+          "input_tokens": 6585,
+          "cache_read_tokens": 3072,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3513,
+          "output_tokens": 69,
+          "allowance": "0.00034654",
+          "cash": "0",
+          "list_usd": "0.00057757",
+          "role": "main",
+          "decision": 3,
+          "elapsed_ms": 2975
+        },
+        {
+          "response_sha256": "f8a5182ba27d17cc13f2b275391d004ba37734eac37cc15429452d223d519177",
+          "request_sha256": "09dc03d836f9c848cebe3750ba1ba6cf7b684d1c512d98a8562c474b22da11bc",
+          "input_tokens": 6854,
+          "cache_read_tokens": 3840,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3014,
+          "output_tokens": 312,
+          "allowance": "0.00039049",
+          "cash": "0",
+          "list_usd": "0.00065082",
+          "role": "main",
+          "decision": 4,
+          "elapsed_ms": 5350
+        },
+        {
+          "response_sha256": "228d4dd4531dac01f6d11fbca5ac49e91ef1f738739d4f513eff0268f2e40684",
+          "request_sha256": "413033b19c567aaff010be004fe2885fad819c94af230017886626324da8075e",
+          "input_tokens": 7089,
+          "cache_read_tokens": 4096,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2993,
+          "output_tokens": 833,
+          "allowance": "0.00057662",
+          "cash": "0",
+          "list_usd": "0.00096104",
+          "role": "main",
+          "decision": 5,
+          "elapsed_ms": 10950
+        }
+      ],
+      "totals": {
+        "input_tokens": 29478,
+        "cache_read_tokens": 11904,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 17574,
+        "output_tokens": 1472,
+        "requests": 5,
+        "requests_with_cache_read": 4,
+        "allowance": "0.00213300",
+        "cash": "0",
+        "list_usd": "0.00355502"
+      }
+    },
+    "C-solo": {
+      "masked_id": "bbd836",
+      "quality": 5,
+      "seconds": 20.921,
+      "code": 0,
+      "calls": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "case.md",
+          "revision": "9ab6d26b2560e72b35f763e43c4a5913548337da6d4da4655edb65e50d68e269",
+          "automatic": false
+        },
+        {
+          "tool": "fs.list",
+          "ok": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "rules/current.md",
+          "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "floor/scan.txt",
+          "revision": "efd90e4d04266d47f9e1cdfd61a6f1bb4d60d74ada670c524afcb92f5f55fe04",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "contracts/rider.md",
+          "revision": "57d214fd350872a6f3d5e48c7b8ddf28f55f58fc28771d1bd7ab5f3307cc7187",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "quality/note.md",
+          "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "archive/old.md",
+          "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "automatic": false
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "paths": [
+            "dispatch.md"
+          ]
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "paths": [
+            "desk.md"
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "dispatch.md",
+          "revision": "61fa0535b272038748acdcdd361c6c376739d82d3b22c86930c1304376d2f198",
+          "automatic": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "desk.md",
+          "revision": "d1f0df5d242880cc60acdbdbaf2040f4a0ec2a7bf64f91edc8c617db6fb56ba0",
+          "automatic": true
+        },
+        {
+          "tool": "task.manage",
+          "ok": true
+        }
+      ],
+      "same_version_parent_repeats": [],
+      "parent_reads_after_reviewer": [],
+      "child_scopes": [],
+      "first_parent_note": [],
+      "delivery_comparison": [],
+      "visible_review_decisions": [],
+      "requests": [
+        {
+          "response_sha256": "e0df48842ebbcf25877c56d923ac064f809fa19b354d3d80299bf51b879b0592",
+          "request_sha256": "3e0ff126e81461c75b3ca394f82a70aa3dc5aa64c1ae11eb9bb1657ffa0415b7",
+          "input_tokens": 4912,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 4912,
+          "output_tokens": 22,
+          "allowance": "0.00045",
+          "cash": "0",
+          "list_usd": "0.00075",
+          "role": "main",
+          "decision": 2,
+          "elapsed_ms": 2145
+        },
+        {
+          "response_sha256": "92c71d0c3e5984ecf311a8dafbbb86af02ee368413964f1ff2e63a140d6e7c9d",
+          "request_sha256": "3d3874ff5a199140c6e5ecdcad488c38352038a5b5231e67aca92d9a6b95bdea",
+          "input_tokens": 5111,
+          "cache_read_tokens": 2944,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2167,
+          "output_tokens": 166,
+          "allowance": "0.00026009",
+          "cash": "0",
+          "list_usd": "0.00043348",
+          "role": "main",
+          "decision": 3,
+          "elapsed_ms": 3112
+        },
+        {
+          "response_sha256": "9e8a8479f6b86812057ed3382e0e0fae30bfe4eef89efb55fe12930a0351840e",
+          "request_sha256": "a99b47638ae170229a7f35294fe12a52d73f32498bd546a2be69b9a907081808",
+          "input_tokens": 6559,
+          "cache_read_tokens": 3072,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3487,
+          "output_tokens": 292,
+          "allowance": "0.00042448",
+          "cash": "0",
+          "list_usd": "0.00070747",
+          "role": "main",
+          "decision": 4,
+          "elapsed_ms": 4518
+        },
+        {
+          "response_sha256": "66ebc6b3853f85e7d03ed37d48875f85942998306357a309a5c504d427dd06d4",
+          "request_sha256": "aea12a5ac79f7c033247f146a2385eabab6d6a6e5460b2d7ce21cb57eecd3335",
+          "input_tokens": 7670,
+          "cache_read_tokens": 3840,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3830,
+          "output_tokens": 682,
+          "allowance": "0.00059713",
+          "cash": "0",
+          "list_usd": "0.00099522",
+          "role": "main",
+          "decision": 5,
+          "elapsed_ms": 8914
+        }
+      ],
+      "totals": {
+        "input_tokens": 24252,
+        "cache_read_tokens": 9856,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 14396,
+        "output_tokens": 1162,
+        "requests": 4,
+        "requests_with_cache_read": 3,
+        "allowance": "0.00173170",
+        "cash": "0",
+        "list_usd": "0.00288617"
+      }
+    },
+    "C-team": {
+      "masked_id": "5819a2",
+      "quality": 4,
+      "seconds": 19.593,
+      "code": 0,
+      "calls": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "case.md",
+          "revision": "9ab6d26b2560e72b35f763e43c4a5913548337da6d4da4655edb65e50d68e269",
+          "automatic": false
+        },
+        {
+          "tool": "review.counterexample",
+          "ok": true,
+          "paths": [
+            "case.md"
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "rules/current.md",
+          "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "floor/scan.txt",
+          "revision": "efd90e4d04266d47f9e1cdfd61a6f1bb4d60d74ada670c524afcb92f5f55fe04",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "contracts/rider.md",
+          "revision": "57d214fd350872a6f3d5e48c7b8ddf28f55f58fc28771d1bd7ab5f3307cc7187",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "quality/note.md",
+          "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "automatic": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "archive/old.md",
+          "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "automatic": false
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "paths": [
+            "dispatch.md"
+          ]
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "paths": [
+            "desk.md"
+          ]
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "dispatch.md",
+          "revision": "d424a6fb7e5bc28ee7164303245de049dbd713a3f284e15d57126be7e81db314",
+          "automatic": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "path": "desk.md",
+          "revision": "c509f7452fac7fccc3d3a0d467d7c3da960e4209e8ffcf15134df12bd9bb3961",
+          "automatic": true
+        },
+        {
+          "tool": "task.manage",
+          "ok": true
+        }
+      ],
+      "same_version_parent_repeats": [],
+      "parent_reads_after_reviewer": [],
+      "child_scopes": [
+        {
+          "decision": 2,
+          "request": {
+            "claim": "晚班应等待调度签字再发运。",
+            "paths": [
+              "case.md"
+            ],
+            "candidates": [
+              "rules/current.md",
+              "floor/scan.txt",
+              "contracts/rider.md",
+              "archive/old.md",
+              "quality/note.md"
+            ]
+          },
+          "files": [
+            "case.md"
+          ]
+        }
+      ],
+      "first_parent_note": [
+        {
+          "decision": 3,
+          "review": {
+            "call_id": "call-trial-0-1",
+            "partial": false,
+            "recipe_id": "review.counterexample",
+            "report": "Still unverified:\n- Only the supplied file snapshots were examined.\n- Only case.md was supplied as evidence; the substantive records it references were not provided.\n- No counterexample to the claim was found in the supplied scope, but absence of a counterexample here does not establish the claim.\n- The claim's truth cannot be assessed without the referenced rules, floor scan, contract, quality note, or archive files.\nObserved: No counterexample with a verified excerpt was supplied.\nVerified excerpts: [{\"excerpt\":\"记录和条件分在 rules/current.md、floor/scan.txt、contracts/rider.md、quality/note.md 和 archive/old.md。\",\"line\":2,\"path\":\"case.md\",\"revision\":\"9ab6d26b2560e72b35f763e43c4a5913548337da6d4da4655edb65e50d68e269\"}]",
+            "source_digest": "b9e6cddf6e44b4e6869d784c77b372b27c8cd4903fb82bce3b470ab7cf0a1863",
+            "source_scope": "project",
+            "source_windows": [
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 2,
+                "path": "case.md",
+                "revision": "9ab6d26b2560e72b35f763e43c4a5913548337da6d4da4655edb65e50d68e269",
+                "start_line": 1
+              }
+            ]
+          }
+        }
+      ],
+      "delivery_comparison": [],
+      "visible_review_decisions": [
+        1,
+        3
+      ],
+      "requests": [
+        {
+          "response_sha256": "92e4e4a18400316b861894a49f69c70a4a26a4855aea4fd381ddc94a9bc47b14",
+          "request_sha256": "6f9ada9dd19a4a7920a1cf09ee1a94780bf85d8d28090e871d5ca07a67329cb2",
+          "input_tokens": 338,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 338,
+          "output_tokens": 172,
+          "allowance": "0.00009234",
+          "cash": "0",
+          "list_usd": "0.0001539",
+          "role": "evidence_review",
+          "decision": 2,
+          "elapsed_ms": 3351
+        },
+        {
+          "response_sha256": "4bd5b79b80ad5ce9a16e496e3287bd09fbf7f7f0cfde9075cc3882705395c48c",
+          "request_sha256": "e028bebf16a5717d384bd4f3ec1d2fdb6097ed12b972304b8136324a795d3a5b",
+          "input_tokens": 5725,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5725,
+          "output_tokens": 166,
+          "allowance": "0.00057501",
+          "cash": "0",
+          "list_usd": "0.00095835",
+          "role": "main",
+          "decision": 3,
+          "elapsed_ms": 2594
+        },
+        {
+          "response_sha256": "2fdaa6e1c5611db56c699e5a3713622053974648b1c2d44bceba36f7704ef10a",
+          "request_sha256": "7ccc21937d8f83efc6730c50544d734542891f375b1b3550da8dca7968dddf2b",
+          "input_tokens": 6850,
+          "cache_read_tokens": 1664,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5186,
+          "output_tokens": 334,
+          "allowance": "0.00058998",
+          "cash": "0",
+          "list_usd": "0.00098329",
+          "role": "main",
+          "decision": 4,
+          "elapsed_ms": 4241
+        },
+        {
+          "response_sha256": "380eaa68073a2d8fc46b31cf0e92fb88a2d9af7e57feb7020372b13e51efb735",
+          "request_sha256": "2c1e9c8a1c7bb1a7271df9eef22d69868e960153af255f68b4b3e9a6dd5fe38c",
+          "input_tokens": 8036,
+          "cache_read_tokens": 3968,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 4068,
+          "output_tokens": 608,
+          "allowance": "0.00059214",
+          "cash": "0",
+          "list_usd": "0.0009869",
+          "role": "main",
+          "decision": 5,
+          "elapsed_ms": 7901
+        }
+      ],
+      "totals": {
+        "input_tokens": 20949,
+        "cache_read_tokens": 5632,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 15317,
+        "output_tokens": 1280,
+        "requests": 4,
+        "requests_with_cache_read": 2,
+        "allowance": "0.00184947",
+        "cash": "0",
+        "list_usd": "0.00308244"
+      }
+    }
+  }
+}

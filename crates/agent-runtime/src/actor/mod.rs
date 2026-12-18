@@ -62,17 +62,21 @@ use crate::task::{
 
 mod autonomy;
 mod commands;
+mod direction_history;
 mod evidence_review;
 mod lifecycle;
 mod maintenance;
 mod model;
 mod model_attempt;
 mod project_memory;
+mod read_view;
 mod restore;
 #[cfg(test)]
 mod restore_tests;
 mod revalidation;
-pub(crate) use revalidation::{REVALIDATION_TIMEOUT, scan_recipe_sources};
+mod view_evidence;
+pub(crate) use revalidation::{REVALIDATION_TIMEOUT, RecipeScanWait, scan_recipe_sources};
+mod note_outcomes;
 mod safepoint;
 mod steering;
 mod task_notes;
@@ -400,6 +404,11 @@ mod recovery_surface_tests {
 const MAX_REPEATED_EXHAUSTED_GRANT_DENIALS: u8 = 16;
 
 struct ActiveTurn {
+    /// A first-turn allocation only. Cumulative debits belong to the
+    /// task's durable autonomous budget, including on resume or retry.
+    initial_handoff: bool,
+    /// A real packed request already removed at least one tool exchange.
+    background_roll_seen: bool,
     autonomous_deadline: Option<tokio::time::Instant>,
     autonomous_report: Option<Box<autonomy::BoundExecutionReport>>,
     autonomous_review_pending: bool,
@@ -458,6 +467,16 @@ struct ActiveTurn {
     /// of why the round exposes no tools.
     suite_reply_basis: Option<model::SuiteReplyBasis>,
     reply_evidence: model::ReplyEvidence,
+    /// The version named by the current input before a model-authored update.
+    earlier_named_task_notes: Vec<crate::execution::task_notes::EarlierTaskNote>,
+    /// Transient mirror of a proposed catalog revision. Install only on
+    /// this operation's durable, acknowledged effect receipt.
+    staged_project_revision: Option<(OperationId, Box<agent_contracts::TaskNote>)>,
+    // Named file selections become resumable only after the turn barrier.
+    staged_investigations: Option<Vec<crate::execution::Investigation>>,
+    // Cold windows requested exclusively by a view, not implicit user demand.
+    investigation_only: Vec<agent_contracts::FileBodyWindow>,
+    view_usage: view_evidence::ViewUsage,
     /// Where the turn is in its commit lifecycle (see `TurnState`).
     turn_state: TurnState,
     op: Option<InFlightOp>,
@@ -478,6 +497,7 @@ struct ActiveTurn {
     /// 条件回注；不进 Context、不被 admit、不落盘。
     protocol_bodies: crate::execution::body_cache::ProtocolBodyCache,
     revalidate_entry: bool,
+    project_recall: project_memory::ProjectRecall,
     /// Captured once per BeforeModel after revalidate. Prompt, ContextHints,
     /// and tool-surface policy all read this — not per-consumer clones.
     round_snapshot: Option<RoundExecutionSnapshot>,
@@ -943,6 +963,8 @@ mod edit_attempt_tests {
 
     fn turn_with_fact(path: &str, digest: &str, freshness: ResourceFreshness) -> ActiveTurn {
         let mut turn = ActiveTurn {
+            initial_handoff: false,
+            background_roll_seen: false,
             autonomous_deadline: None,
             autonomous_report: None,
             autonomous_review_pending: false,
@@ -967,12 +989,18 @@ mod edit_attempt_tests {
             model_finalization: None,
             suite_reply_basis: None,
             reply_evidence: Default::default(),
+            earlier_named_task_notes: Vec::new(),
+            staged_project_revision: None,
+            staged_investigations: None,
+            investigation_only: Vec::new(),
+            view_usage: Default::default(),
             turn_state: TurnState::Running,
             op: None,
             execution: ExecutionState::default(),
             edit_attempts: Vec::new(),
             launch_failures: Vec::new(),
             protocol_bodies: crate::execution::body_cache::ProtocolBodyCache::default(),
+            project_recall: Default::default(),
             revalidate_entry: false,
             round_snapshot: None,
             pending_completion: None,
@@ -1481,6 +1509,7 @@ struct ActorState {
     autonomous_require_verified_completion: bool,
     autonomous_transport_recovery_limit: u8,
     retain_settled_probe_failures: bool,
+    work_task_defaults: Option<crate::WorkTaskDefaults>,
     autonomous_budgets: HashMap<TaskId, crate::autonomy::AutonomousRunBudget>,
     autonomous_recovery_blocks: HashMap<TaskId, crate::autonomy::AutonomousRecoveryView>,
     /// Immutable journal identity cached once, avoiding a state digest on
@@ -1488,6 +1517,7 @@ struct ActorState {
     autonomous_budget_journal: Option<agent_contracts::AuthorityJournalId>,
     /// Explicit local operator permission, scoped to the checkpoint's active Task.
     autonomous_resume_with_unknown_usage: Option<TaskId>,
+    autonomous_resume_with_model_change: Option<TaskId>,
     /// Local host policy, not checkpoint/task truth or a model directive.
     durable_turn_admission: bool,
     /// Admission tail parked behind an existing idle boundary owner.
@@ -1651,6 +1681,11 @@ struct ActorState {
     /// Last background write ended in `CheckpointWriteFailed` and has not
     /// been followed by a durable one yet.
     checkpoint_write_failed: bool,
+    /// When `checkpoint_before_autonomous_effect` already completed before a
+    /// `project.memory` write prepared (and acquired the shared OS writer
+    /// lock), record `(operation_id, durable_sequence)` so effect commit does
+    /// not re-run checkpoint I/O while holding `writer.lock`.
+    pre_effect_checkpoint: Option<(OperationId, u64)>,
     /// Actor-owned monotonic allocator for safe-point snapshots. Independent
     /// of task-anchor revisions so same-anchor distinct snapshots and
     /// cross-task switches stay ordered; persisted through the checkpoint
@@ -1738,6 +1773,19 @@ impl RuntimeActor {
             assembler: {
                 let assembler = PromptAssembler::new(services.system_prompt())
                     .with_layout(services.prompt_layout())
+                    .with_goal_outcomes(services.goal_outcomes)
+                    .with_context_blocks(services.context_blocks, services.context_choices)
+                    .with_read_focus(services.natural_focus, services.read_view)
+                    .with_stable_optional_order(services.compact_background_reads)
+                    .with_verified_file_context(
+                        services.verified_file_context
+                            && services.resource_version_oracle().is_some(),
+                    )
+                    .with_compact_carried_headers(
+                        services.handoff_reserve
+                            && services.independent_handoff
+                            && services.handoff_choice,
+                    )
                     .with_compact_verification_receipts(services.compact_receipts);
                 match services.artifact_workspace() {
                     Some(workspace) => assembler.with_runtime_facts(workspace.runtime_facts()),

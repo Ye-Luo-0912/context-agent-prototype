@@ -5,12 +5,14 @@ use agent_contracts::{
 };
 use serde_json::{Value, json};
 
-pub(crate) struct ProjectMemoryTool;
+pub(crate) struct ProjectMemoryTool {
+    pub(crate) revise: bool,
+}
 
 #[async_trait::async_trait]
 impl super::Tool for ProjectMemoryTool {
     fn spec(&self) -> ToolSpec {
-        ToolSpec {
+        let mut spec = ToolSpec {
             name: PROJECT_MEMORY_TOOL.into(),
             description: "Recall shared project findings, earlier fixes and failures (项目发现、过往修复). With permission, publish or withdraw a saved note."
                 .into(),
@@ -21,7 +23,7 @@ impl super::Tool for ProjectMemoryTool {
                     "query": {"type": "string", "minLength": 1, "maxLength": MAX_PROJECT_MEMORY_QUERY_CHARS},
                     "limit": {"type": "integer", "minimum": 1, "maximum": MAX_PROJECT_MEMORY_HITS},
                     "cursor": {"type": "string", "minLength": 1, "maxLength": MAX_PROJECT_MEMORY_CURSOR_CHARS, "description": "next_cursor from the preceding page. Keep query unchanged."},
-                    "view": {"type": "string", "enum": ["full", "summary"], "description": "Summary omits evidence detail. A lookahead recommendation is a summary beyond the ranked page. Search its memory_id in full view for details at the same revision."},
+                    "view": {"type": "string", "enum": ["full", "summary", "previous"], "description": "Summary omits evidence. Full by memory_id includes it. Previous by memory_id reads only the retained superseded version."},
                     "id": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_-]+$", "description": "For publish and withdraw, the original note_id in this task. Use memory_id as a search query."},
                     "expected_revision": {"type": "integer", "minimum": 1, "description": "Required for publish and withdraw. Copy the exact note_revision."}
                 }
@@ -29,7 +31,26 @@ impl super::Tool for ProjectMemoryTool {
             risk: ToolRisk::WorkspaceWrite,
             output_budget: None,
             roles: Vec::new(),
+        };
+        if self.revise {
+            spec.description = "Search shared findings or revise one with id, text and evidence_paths. Withdraw unlists it.".into();
+            let props = &mut spec.input_schema["properties"];
+            props["op"]["enum"] = json!(["search", "publish", "withdraw", "revise"]);
+            props["op"]["description"] = json!(
+                "revise: replace a shared finding and its task note together. search: query. publish / withdraw: id and expected_revision. Claims are advisory."
+            );
+            props["id"]["description"] =
+                json!("Original note_id of this task. Search by memory_id.");
+            props["expected_revision"]["description"] = json!(
+                "Required for publish and withdraw. For revise, defaults to the current turn's observed shared version."
+            );
+            props["text"] = json!({"type":"string","minLength":1,"maxLength":agent_contracts::MAX_TASK_NOTE_TEXT,
+                "description":format!("New finding for revise (max {} characters).",agent_contracts::MAX_TASK_NOTE_TEXT)});
+            props["evidence_paths"] = json!({"type":"array","minItems":1,"maxItems":agent_contracts::MAX_TASK_NOTE_SOURCES,
+                "items":{"type":"string","maxLength":agent_contracts::MAX_RESOURCE_PATH_CHARS},
+                "description":"For revise: exact source paths read in full this turn."});
         }
+        spec
     }
 
     async fn execute(

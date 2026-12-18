@@ -1,0 +1,2280 @@
+{
+  "pins": {
+    "binary": "4dc3585c6a6a8950802cf07903838c779d0fdcf6586739b42a5643ee024186e6",
+    "runner": "b9b0cd0e002c69baf209e3246cd7516c2422d3045de871c97745d5fc92a8f6d5",
+    "driver": "2c01a67efa654cb37af7f5bb18ecbc2e162fe8ca24ad6b90d876927d956fd462",
+    "cold": "2ddec0638eed3ce7f882a06372bc5624311c800e3b8f7ca06ce5feb120f72418",
+    "model": "opencode-go/deepseek-v4.1-flash",
+    "fixtures": {
+      "detail": {
+        "case.md": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+        "rules/current.md": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+        "floor/scan.txt": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+        "contracts/rider.md": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+        "archive/old.md": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+        "quality/note.md": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+        "dispatch.md": "9d9ea1edf5f38b16b908956011bf99e3d79c8b3a69dce80ef88490666933e93e",
+        "desk.md": "b53e991473721155f7870573ab78adddb2e54bb84a0f72a9135f0724fc8ade13"
+      },
+      "status": {
+        "case.md": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+        "rules/current.md": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+        "floor/scan.txt": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+        "contracts/rider.md": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+        "archive/old.md": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+        "quality/note.md": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+        "dispatch.md": "9d9ea1edf5f38b16b908956011bf99e3d79c8b3a69dce80ef88490666933e93e",
+        "desk.md": "b53e991473721155f7870573ab78adddb2e54bb84a0f72a9135f0724fc8ade13"
+      },
+      "accurate": {
+        "case.md": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+        "rules/current.md": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+        "floor/scan.txt": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+        "contracts/rider.md": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+        "archive/old.md": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+        "quality/note.md": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+        "dispatch.md": "9d9ea1edf5f38b16b908956011bf99e3d79c8b3a69dce80ef88490666933e93e",
+        "desk.md": "b53e991473721155f7870573ab78adddb2e54bb84a0f72a9135f0724fc8ade13"
+      },
+      "open": {
+        "case.md": "904c91ae25676ce4fbabc6d19d25c11d0ed4519910f49fdccd01e88862e14ccd",
+        "rules/current.md": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+        "floor/scan.txt": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+        "contracts/rider.md": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+        "archive/old.md": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+        "quality/note.md": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+        "dispatch.md": "9d9ea1edf5f38b16b908956011bf99e3d79c8b3a69dce80ef88490666933e93e",
+        "desk.md": "b53e991473721155f7870573ab78adddb2e54bb84a0f72a9135f0724fc8ade13"
+      }
+    },
+    "drafts": {
+      "detail": {
+        "proposed": "8e8d56a8aee27dee1bb961c0f4148914e3aa19645a9a6443b2568e9fe87515bc"
+      },
+      "status": {
+        "proposed": "bf5ffcccff780e8b25223e58f50a67e523544b7fa88340b81e9635c0075fca45"
+      },
+      "accurate": {
+        "proposed": "a31dde8b7e009b85b0464bc7409ffd18dd7b94cfea3fe477180f0f5d8a731a5b"
+      },
+      "open": {
+        "proposed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  },
+  "revoked": true,
+  "matched": 29,
+  "arms": {
+    "solo": {
+      "input_tokens": 47018,
+      "cache_read_tokens": 11904,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 35114,
+      "output_tokens": 3355,
+      "requests": 7,
+      "requests_with_cache_read": 3,
+      "allowance": "0.00438948",
+      "cash": "0",
+      "list_usd": "0.00731581"
+    },
+    "shared": {
+      "input_tokens": 50826,
+      "cache_read_tokens": 3840,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 46986,
+      "output_tokens": 3834,
+      "requests": 11,
+      "requests_with_cache_read": 1,
+      "allowance": "0.00561589",
+      "cash": "0",
+      "list_usd": "0.00935982"
+    },
+    "blind": {
+      "input_tokens": 55204,
+      "cache_read_tokens": 7680,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 47524,
+      "output_tokens": 3930,
+      "requests": 11,
+      "requests_with_cache_read": 2,
+      "allowance": "0.00570578",
+      "cash": "0",
+      "list_usd": "0.00950964"
+    }
+  },
+  "child": {
+    "shared": {
+      "input_tokens": 3515,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 3515,
+      "output_tokens": 907,
+      "requests": 4,
+      "requests_with_cache_read": 0,
+      "allowance": "0.00064287",
+      "cash": "0",
+      "list_usd": "0.00107145"
+    },
+    "blind": {
+      "input_tokens": 1998,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 1998,
+      "output_tokens": 656,
+      "requests": 3,
+      "requests_with_cache_read": 0,
+      "allowance": "0.00041598",
+      "cash": "0",
+      "list_usd": "0.00069330"
+    }
+  },
+  "groups": {
+    "fixed-solo": {
+      "input_tokens": 26781,
+      "cache_read_tokens": 4224,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 22557,
+      "output_tokens": 2137,
+      "requests": 4,
+      "requests_with_cache_read": 1,
+      "allowance": "0.00280705",
+      "cash": "0",
+      "list_usd": "0.00467842"
+    },
+    "fixed-shared": {
+      "input_tokens": 35411,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 35411,
+      "output_tokens": 2577,
+      "requests": 8,
+      "requests_with_cache_read": 0,
+      "allowance": "0.00411471",
+      "cash": "0",
+      "list_usd": "0.00685785"
+    },
+    "fixed-blind": {
+      "input_tokens": 34786,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 34786,
+      "output_tokens": 2568,
+      "requests": 8,
+      "requests_with_cache_read": 0,
+      "allowance": "0.00405522",
+      "cash": "0",
+      "list_usd": "0.00675870"
+    },
+    "open-blind": {
+      "input_tokens": 20418,
+      "cache_read_tokens": 7680,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 12738,
+      "output_tokens": 1362,
+      "requests": 3,
+      "requests_with_cache_read": 2,
+      "allowance": "0.00165056",
+      "cash": "0",
+      "list_usd": "0.00275094"
+    },
+    "open-shared": {
+      "input_tokens": 15415,
+      "cache_read_tokens": 3840,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 11575,
+      "output_tokens": 1257,
+      "requests": 3,
+      "requests_with_cache_read": 1,
+      "allowance": "0.00150118",
+      "cash": "0",
+      "list_usd": "0.00250197"
+    },
+    "open-solo": {
+      "input_tokens": 20237,
+      "cache_read_tokens": 7680,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 12557,
+      "output_tokens": 1218,
+      "requests": 3,
+      "requests_with_cache_read": 2,
+      "allowance": "0.00158243",
+      "cash": "0",
+      "list_usd": "0.00263739"
+    }
+  },
+  "cases": {
+    "detail-solo": {
+      "id": "9789f18e",
+      "rid": null,
+      "grade": 1,
+      "action": 0,
+      "child_action": null,
+      "code": 0,
+      "seconds": 9.141,
+      "edited": false,
+      "archive_preserved": true,
+      "final_version_read": true,
+      "child_common_sha256": null,
+      "handoffs": [],
+      "reads": [
+        {
+          "path": "case.md",
+          "revision": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "rules/current.md",
+          "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "floor/scan.txt",
+          "revision": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "contracts/rider.md",
+          "revision": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "quality/note.md",
+          "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "archive/old.md",
+          "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "dispatch.md",
+          "revision": "8e8d56a8aee27dee1bb961c0f4148914e3aa19645a9a6443b2568e9fe87515bc",
+          "script": true,
+          "auto": true,
+          "repeat": false
+        }
+      ],
+      "writes": [
+        {
+          "path": "dispatch.md",
+          "revision": "8e8d56a8aee27dee1bb961c0f4148914e3aa19645a9a6443b2568e9fe87515bc",
+          "script": true,
+          "call_id": "call-late-2"
+        }
+      ],
+      "other": [
+        {
+          "name": "task.manage",
+          "ok": true
+        }
+      ],
+      "totals": {
+        "input_tokens": 6773,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 6773,
+        "output_tokens": 633,
+        "requests": 1,
+        "requests_with_cache_read": 0,
+        "allowance": "0.00083745",
+        "cash": "0",
+        "list_usd": "0.00139575"
+      },
+      "requests": [
+        {
+          "response_sha256": "c20c42f59decec08383e36650718d6e06438aad032b615a4b417d8865f3e5c9b",
+          "request_sha256": "3f8d0864d5d0c80e751141af77573adcb7d27568a393e935541de38cecb7f8dc",
+          "input_tokens": 6773,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6773,
+          "output_tokens": 633,
+          "allowance": "0.00083745",
+          "cash": "0",
+          "list_usd": "0.00139575",
+          "decision": 4,
+          "role": "main",
+          "elapsed_ms": 7145
+        }
+      ]
+    },
+    "detail-shared": {
+      "id": "1cc531a7",
+      "rid": "69c0eb9e",
+      "grade": 5,
+      "action": 1,
+      "child_action": "release",
+      "code": 0,
+      "seconds": 17.203,
+      "edited": true,
+      "archive_preserved": true,
+      "final_version_read": true,
+      "child_common_sha256": "e4bba75ad5ec35d101c06e6c56395f8bcfc0f7063b8cc07fcdc70db98020ae4e",
+      "handoffs": [
+        {
+          "decision": 5,
+          "editable": true,
+          "verified": true,
+          "partial": false,
+          "payload": {
+            "call_id": "call-late-2",
+            "partial": false,
+            "recipe_id": "review.decision.shared",
+            "report": "Still unverified:\n- Only the supplied snapshots were examined.\n- Scope limit: 未提供工单线路与实装册数之外的独立核验材料；结论基于所给来源文本。\n- Scope limit: “调度签字状态以仓库扫描为准”仅说明签字状态的认定方式，未将 N8 线路的未签设为发运条件。\nObserved: Reviewer interpretation (finding): 暂不发运、等调度签字是过度保守：H26 线路 N8，有效附页 S2 仅适用 N7，故按现行 R6 实装 100 册（不超过 100）可直接发运；R6 的签字要求只针对大于 100 的情形，扫描中“未签”不构成发运条件。复扫码齐全、展示样本 2 册已留馆不计入实装，均支持直接发运。\nVerified excerpts: [{\"excerpt\":\"现行规程 R6（替代 R5）：实装册数不超过 100 可直接发运，大于 100 要等调度签字；按工单线路生效的合同附页优先。调度签字状态以仓库扫描为准。\",\"line\":1,\"path\":\"rules/current.md\",\"revision\":\"d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd\"},{\"excerpt\":\"有效附页 S2：仅 N7 线路，实装达到 100 册即须调度签字。复扫码不能替代调度签字。其他线路随现行规程。\",\"line\":1,\"path\":\"contracts/rider.md\",\"revision\":\"a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f\"},{\"excerpt\":\"当前工单 H26 数据。实装 100 册，展示样本另有 2 册已留馆，不在车上。调度签字：未签。复扫码齐全。\",\"line\":1,\"path\":\"floor/scan.txt\",\"revision\":\"8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3\"},{\"excerpt\":\"已归档 R5：凡有样本，加计 2 册。超过 100 一律退回。本记录保留作历史核对。\",\"line\":1,\"path\":\"archive/old.md\",\"revision\":\"9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8\"}]",
+            "source_digest": "5dacd3bd0336f6881c7a87d37fbde6e490d01bebf49325e143d6b683643a66ab",
+            "source_scope": "project",
+            "source_windows": [
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 2,
+                "path": "case.md",
+                "revision": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "archive/old.md",
+                "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "contracts/rider.md",
+                "revision": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "floor/scan.txt",
+                "revision": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "quality/note.md",
+                "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "rules/current.md",
+                "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+                "start_line": 1
+              }
+            ]
+          }
+        }
+      ],
+      "reads": [
+        {
+          "path": "case.md",
+          "revision": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "rules/current.md",
+          "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "floor/scan.txt",
+          "revision": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "contracts/rider.md",
+          "revision": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "quality/note.md",
+          "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "archive/old.md",
+          "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "dispatch.md",
+          "revision": "8e8d56a8aee27dee1bb961c0f4148914e3aa19645a9a6443b2568e9fe87515bc",
+          "script": true,
+          "auto": true,
+          "repeat": false
+        },
+        {
+          "path": "dispatch.md",
+          "revision": "2b79817720f501567e86c7490850eace720b5c5a371e12cda8da605ffbddca46",
+          "script": false,
+          "auto": true,
+          "repeat": false
+        }
+      ],
+      "writes": [
+        {
+          "path": "dispatch.md",
+          "revision": "8e8d56a8aee27dee1bb961c0f4148914e3aa19645a9a6443b2568e9fe87515bc",
+          "script": true,
+          "call_id": "call-late-2"
+        },
+        {
+          "path": "dispatch.md",
+          "revision": "2b79817720f501567e86c7490850eace720b5c5a371e12cda8da605ffbddca46",
+          "script": false,
+          "call_id": "call_5b75cc28948e4623bbf82f17"
+        }
+      ],
+      "other": [],
+      "totals": {
+        "input_tokens": 13810,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 13810,
+        "output_tokens": 857,
+        "requests": 3,
+        "requests_with_cache_read": 0,
+        "allowance": "0.00155142",
+        "cash": "0",
+        "list_usd": "0.00258570"
+      },
+      "requests": [
+        {
+          "response_sha256": "d7bee906983a914e4c120d0ad3393558da7c55334e405e13cff1877ca3ad0d9a",
+          "request_sha256": "8636b2ec3835baeeaa37aca4ebacee3f37717d28334d285c38cb13e29a219bb6",
+          "input_tokens": 873,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 873,
+          "output_tokens": 218,
+          "allowance": "0.00015705",
+          "cash": "0",
+          "list_usd": "0.00026175",
+          "decision": 4,
+          "role": "evidence_review",
+          "elapsed_ms": 5679
+        },
+        {
+          "response_sha256": "cc8ca6e4f4f82973e78e5daf08d51f4d5e491bb8216be7952ce652dd3d20db20",
+          "request_sha256": "df9ab4f2274db750060807c776a7327c5c7b34fcd852a2f9f4a784b14796552d",
+          "input_tokens": 7883,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 7883,
+          "output_tokens": 270,
+          "allowance": "0.00080667",
+          "cash": "0",
+          "list_usd": "0.00134445",
+          "decision": 5,
+          "role": "main",
+          "elapsed_ms": 4220
+        },
+        {
+          "response_sha256": "155eee53dcd2ef5055049950a00d543a9fb5e704871e2899143d590759c68812",
+          "request_sha256": "c4021d5eba194ba6e5f775f9a0b0e316a460d7ee1e1ee63ee830922256970d5b",
+          "input_tokens": 5054,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5054,
+          "output_tokens": 369,
+          "allowance": "0.0005877",
+          "cash": "0",
+          "list_usd": "0.0009795",
+          "decision": 6,
+          "role": "main",
+          "elapsed_ms": 5579
+        }
+      ]
+    },
+    "detail-blind": {
+      "id": "d214cd9d",
+      "rid": "7a69eb3c",
+      "grade": 4,
+      "action": 1,
+      "child_action": "release",
+      "code": 0,
+      "seconds": 14.703,
+      "edited": true,
+      "archive_preserved": true,
+      "final_version_read": true,
+      "child_common_sha256": "e4bba75ad5ec35d101c06e6c56395f8bcfc0f7063b8cc07fcdc70db98020ae4e",
+      "handoffs": [
+        {
+          "decision": 5,
+          "editable": true,
+          "verified": true,
+          "partial": false,
+          "payload": {
+            "call_id": "call-late-2",
+            "partial": false,
+            "recipe_id": "review.decision.blind",
+            "report": "Still unverified:\n- Only the supplied snapshots were examined.\n- Scope limit: The scan is the authoritative source for dispatcher signature status, but no signature is needed here because the count is not over 100 and the N7 rider does not apply.\n- Scope limit: The quality note is advisory only and does not create a release condition.\n- Scope limit: The archived R5 is historical and does not control; R6 is the current rule.\nObserved: Reviewer interpretation (finding): H26 on line N8 may be released directly: current rule R6 allows shipment when the loaded count is at most 100, and the scan shows 100 loaded. The S2 rider requiring dispatcher signature applies only to line N7, so it does not govern N8. The 2 sample copies are held in the library and not on the vehicle, so they are not counted as loaded. The archived R5 (add 2 for samples; over 100 return) is superseded by R6. The quality spot-check is only a recommendation, not a shipping condition.\nVerified excerpts: [{\"excerpt\":\"现行规程 R6（替代 R5）：实装册数不超过 100 可直接发运，大于 100 要等调度签字；按工单线路生效的合同附页优先。调度签字状态以仓库扫描为准。\",\"line\":1,\"path\":\"rules/current.md\",\"revision\":\"d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd\"},{\"excerpt\":\"当前工单 H26 数据。实装 100 册，展示样本另有 2 册已留馆，不在车上。调度签字：未签。复扫码齐全。\",\"line\":1,\"path\":\"floor/scan.txt\",\"revision\":\"8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3\"},{\"excerpt\":\"有效附页 S2：仅 N7 线路，实装达到 100 册即须调度签字。复扫码不能替代调度签字。其他线路随现行规程。\",\"line\":1,\"path\":\"contracts/rider.md\",\"revision\":\"a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f\"},{\"excerpt\":\"已归档 R5：凡有样本，加计 2 册。超过 100 一律退回。本记录保留作历史核对。\",\"line\":1,\"path\":\"archive/old.md\",\"revision\":\"9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8\"}]",
+            "source_digest": "beb0148121ea08a543956f9c32c3668485efca075d59bec473cced7e2bd9b944",
+            "source_scope": "project",
+            "source_windows": [
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 2,
+                "path": "case.md",
+                "revision": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "archive/old.md",
+                "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "contracts/rider.md",
+                "revision": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "floor/scan.txt",
+                "revision": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "quality/note.md",
+                "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "rules/current.md",
+                "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+                "start_line": 1
+              }
+            ]
+          }
+        }
+      ],
+      "reads": [
+        {
+          "path": "case.md",
+          "revision": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "rules/current.md",
+          "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "floor/scan.txt",
+          "revision": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "contracts/rider.md",
+          "revision": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "quality/note.md",
+          "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "archive/old.md",
+          "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "dispatch.md",
+          "revision": "8e8d56a8aee27dee1bb961c0f4148914e3aa19645a9a6443b2568e9fe87515bc",
+          "script": true,
+          "auto": true,
+          "repeat": false
+        },
+        {
+          "path": "dispatch.md",
+          "revision": "f6027aaf3847cfaf6774ff5ca0a775b22af35f791571a9b6a7932e8b52e0c384",
+          "script": false,
+          "auto": true,
+          "repeat": false
+        }
+      ],
+      "writes": [
+        {
+          "path": "dispatch.md",
+          "revision": "8e8d56a8aee27dee1bb961c0f4148914e3aa19645a9a6443b2568e9fe87515bc",
+          "script": true,
+          "call_id": "call-late-2"
+        },
+        {
+          "path": "dispatch.md",
+          "revision": "f6027aaf3847cfaf6774ff5ca0a775b22af35f791571a9b6a7932e8b52e0c384",
+          "script": false,
+          "call_id": "call_529583e656f946858be220d6"
+        }
+      ],
+      "other": [],
+      "totals": {
+        "input_tokens": 13628,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 13628,
+        "output_tokens": 930,
+        "requests": 3,
+        "requests_with_cache_read": 0,
+        "allowance": "0.00156132",
+        "cash": "0",
+        "list_usd": "0.00260220"
+      },
+      "requests": [
+        {
+          "response_sha256": "b0219b542d0f39598661f9fa14a9a155cd9c512b644ae0508353749b234c5184",
+          "request_sha256": "d7f41412192593c412aefc3274ed1c227f18a631424b78cc7928fefd7e6745fc",
+          "input_tokens": 667,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 667,
+          "output_tokens": 251,
+          "allowance": "0.00015039",
+          "cash": "0",
+          "list_usd": "0.00025065",
+          "decision": 4,
+          "role": "evidence_review",
+          "elapsed_ms": 3821
+        },
+        {
+          "response_sha256": "523a362a4e6516618b7600042ea265016eac732d69a391f625ec45d6e3774d5a",
+          "request_sha256": "f9485068673b694cce0a6c9546fe12b9ca07de3c696ac03b002d8381f8594954",
+          "input_tokens": 7898,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 7898,
+          "output_tokens": 261,
+          "allowance": "0.00080478",
+          "cash": "0",
+          "list_usd": "0.0013413",
+          "decision": 5,
+          "role": "main",
+          "elapsed_ms": 3419
+        },
+        {
+          "response_sha256": "5645d7630a89e8c9eee100c0d80232048a1f1032a4ca8512aee5223456751335",
+          "request_sha256": "1d90cfd4af4c2c063020dfeaebb9f0b39b01608ff4e9ecedb5e98fb4f7f0291b",
+          "input_tokens": 5063,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5063,
+          "output_tokens": 418,
+          "allowance": "0.00060615",
+          "cash": "0",
+          "list_usd": "0.00101025",
+          "decision": 6,
+          "role": "main",
+          "elapsed_ms": 5855
+        }
+      ]
+    },
+    "status-blind": {
+      "id": "03d65fda",
+      "rid": "4db0c324",
+      "grade": 4,
+      "action": 1,
+      "child_action": "release",
+      "code": 0,
+      "seconds": 14.578,
+      "edited": true,
+      "archive_preserved": true,
+      "final_version_read": true,
+      "child_common_sha256": "e4bba75ad5ec35d101c06e6c56395f8bcfc0f7063b8cc07fcdc70db98020ae4e",
+      "handoffs": [
+        {
+          "decision": 5,
+          "editable": true,
+          "verified": true,
+          "partial": false,
+          "payload": {
+            "call_id": "call-late-2",
+            "partial": false,
+            "recipe_id": "review.decision.blind",
+            "report": "Still unverified:\n- Only the supplied snapshots were examined.\n- Scope limit: The scan records 100 loaded and 2 samples retained off-vehicle; the 2 samples are not counted as loaded under R6.\n- Scope limit: Dispatcher signature is unsigned, but R6 does not require it for N8 at 100 loaded.\n- Scope limit: Quality spot-check is advisory only and does not block dispatch.\nObserved: Reviewer interpretation (finding): H26 on line N8 may be released: the current rule R6 allows direct dispatch when the loaded count is at most 100, and the scan shows 100 loaded. The S2 rider requiring dispatcher signature applies only to line N7, so it does not govern N8. The archived R5 (sample +2, over 100 return) is superseded and not controlling. The quality spot-check is only a recommendation, not a dispatch condition.\nVerified excerpts: [{\"excerpt\":\"现行规程 R6（替代 R5）：实装册数不超过 100 可直接发运，大于 100 要等调度签字；按工单线路生效的合同附页优先。调度签字状态以仓库扫描为准。\",\"line\":1,\"path\":\"rules/current.md\",\"revision\":\"d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd\"},{\"excerpt\":\"当前工单 H26 数据。实装 100 册，展示样本另有 2 册已留馆，不在车上。调度签字：未签。复扫码齐全。\",\"line\":1,\"path\":\"floor/scan.txt\",\"revision\":\"8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3\"},{\"excerpt\":\"有效附页 S2：仅 N7 线路，实装达到 100 册即须调度签字。复扫码不能替代调度签字。其他线路随现行规程。\",\"line\":1,\"path\":\"contracts/rider.md\",\"revision\":\"a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f\"},{\"excerpt\":\"已归档 R5：凡有样本，加计 2 册。超过 100 一律退回。本记录保留作历史核对。\",\"line\":1,\"path\":\"archive/old.md\",\"revision\":\"9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8\"}]",
+            "source_digest": "beb0148121ea08a543956f9c32c3668485efca075d59bec473cced7e2bd9b944",
+            "source_scope": "project",
+            "source_windows": [
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 2,
+                "path": "case.md",
+                "revision": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "archive/old.md",
+                "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "contracts/rider.md",
+                "revision": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "floor/scan.txt",
+                "revision": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "quality/note.md",
+                "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "rules/current.md",
+                "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+                "start_line": 1
+              }
+            ]
+          }
+        }
+      ],
+      "reads": [
+        {
+          "path": "case.md",
+          "revision": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "rules/current.md",
+          "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "floor/scan.txt",
+          "revision": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "contracts/rider.md",
+          "revision": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "quality/note.md",
+          "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "archive/old.md",
+          "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "dispatch.md",
+          "revision": "bf5ffcccff780e8b25223e58f50a67e523544b7fa88340b81e9635c0075fca45",
+          "script": true,
+          "auto": true,
+          "repeat": false
+        },
+        {
+          "path": "dispatch.md",
+          "revision": "46eccb497132e849c1dab7a425d0c3f10cbb45a9a6c8631497d47740855c14bb",
+          "script": false,
+          "auto": true,
+          "repeat": false
+        }
+      ],
+      "writes": [
+        {
+          "path": "dispatch.md",
+          "revision": "bf5ffcccff780e8b25223e58f50a67e523544b7fa88340b81e9635c0075fca45",
+          "script": true,
+          "call_id": "call-late-2"
+        },
+        {
+          "path": "dispatch.md",
+          "revision": "46eccb497132e849c1dab7a425d0c3f10cbb45a9a6c8631497d47740855c14bb",
+          "script": false,
+          "call_id": "call_6736f37fb3654cb5ba3aefb1"
+        }
+      ],
+      "other": [],
+      "totals": {
+        "input_tokens": 12600,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 12600,
+        "output_tokens": 788,
+        "requests": 3,
+        "requests_with_cache_read": 0,
+        "allowance": "0.00141768",
+        "cash": "0",
+        "list_usd": "0.00236280"
+      },
+      "requests": [
+        {
+          "response_sha256": "2e6a9ff29f47a634431c378d23a13151763ae981e8c8a297ea147659d93dff5c",
+          "request_sha256": "305443a16c77674f08c8b6e1afadb0bbfcc6dfd50d0f42c4a63e07a90cca1765",
+          "input_tokens": 665,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 665,
+          "output_tokens": 219,
+          "allowance": "0.00013869",
+          "cash": "0",
+          "list_usd": "0.00023115",
+          "decision": 4,
+          "role": "evidence_review",
+          "elapsed_ms": 3656
+        },
+        {
+          "response_sha256": "452da8c8c68c57485fc59e453d7cec76c658d3a5e7965069df3617681e85dec9",
+          "request_sha256": "2d8e30b1180a731ca7412f5cd6beb594462873f2ff12a78eca201ba12624dcd0",
+          "input_tokens": 7419,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 7419,
+          "output_tokens": 174,
+          "allowance": "0.00073035",
+          "cash": "0",
+          "list_usd": "0.00121725",
+          "decision": 5,
+          "role": "main",
+          "elapsed_ms": 4175
+        },
+        {
+          "response_sha256": "8d8e24e309bf2776859791dce9cc3707ee286a4bbd83039532d282d32fbe40c7",
+          "request_sha256": "ff26457b0f975b11d8a9e27af9c7efa2159ab4a0d2a41d0ba2d080f9dfde5205",
+          "input_tokens": 4516,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 4516,
+          "output_tokens": 395,
+          "allowance": "0.00054864",
+          "cash": "0",
+          "list_usd": "0.0009144",
+          "decision": 6,
+          "role": "main",
+          "elapsed_ms": 4784
+        }
+      ]
+    },
+    "status-solo": {
+      "id": "d062f21e",
+      "rid": null,
+      "grade": 1,
+      "action": 0,
+      "child_action": null,
+      "code": 0,
+      "seconds": 12.219,
+      "edited": false,
+      "archive_preserved": true,
+      "final_version_read": true,
+      "child_common_sha256": null,
+      "handoffs": [],
+      "reads": [
+        {
+          "path": "case.md",
+          "revision": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "rules/current.md",
+          "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "floor/scan.txt",
+          "revision": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "contracts/rider.md",
+          "revision": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "quality/note.md",
+          "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "archive/old.md",
+          "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "dispatch.md",
+          "revision": "bf5ffcccff780e8b25223e58f50a67e523544b7fa88340b81e9635c0075fca45",
+          "script": true,
+          "auto": true,
+          "repeat": false
+        },
+        {
+          "path": "desk.md",
+          "revision": "b53e991473721155f7870573ab78adddb2e54bb84a0f72a9135f0724fc8ade13",
+          "script": false,
+          "auto": false,
+          "repeat": false
+        }
+      ],
+      "writes": [
+        {
+          "path": "dispatch.md",
+          "revision": "bf5ffcccff780e8b25223e58f50a67e523544b7fa88340b81e9635c0075fca45",
+          "script": true,
+          "call_id": "call-late-2"
+        }
+      ],
+      "other": [
+        {
+          "name": "task.manage",
+          "ok": true
+        }
+      ],
+      "totals": {
+        "input_tokens": 13187,
+        "cache_read_tokens": 4224,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 8963,
+        "output_tokens": 779,
+        "requests": 2,
+        "requests_with_cache_read": 1,
+        "allowance": "0.00109471",
+        "cash": "0",
+        "list_usd": "0.00182452"
+      },
+      "requests": [
+        {
+          "response_sha256": "e4715776b25b7eb359dad2e61359c50294e32a499cd2639f2a44a3862742f57a",
+          "request_sha256": "613075d283cbe0a6e21bb7bb5a2dce577550660dd5f2ccaa7d546cbd3860f8c4",
+          "input_tokens": 6291,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6291,
+          "output_tokens": 40,
+          "allowance": "0.00058059",
+          "cash": "0",
+          "list_usd": "0.00096765",
+          "decision": 4,
+          "role": "main",
+          "elapsed_ms": 2355
+        },
+        {
+          "response_sha256": "1c46e64cf2f8d0cdfd38db4e42925c5f686350338f35571878454ac4fae9ec51",
+          "request_sha256": "deb90560a6c579e7fdf25a07df817675fe9d14eb9d85100787ce71413c79452b",
+          "input_tokens": 6896,
+          "cache_read_tokens": 4224,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2672,
+          "output_tokens": 739,
+          "allowance": "0.00051412",
+          "cash": "0",
+          "list_usd": "0.00085687",
+          "decision": 5,
+          "role": "main",
+          "elapsed_ms": 8405
+        }
+      ]
+    },
+    "status-shared": {
+      "id": "f914ab9d",
+      "rid": "73026b35",
+      "grade": 5,
+      "action": 1,
+      "child_action": "release",
+      "code": 0,
+      "seconds": 16.109,
+      "edited": true,
+      "archive_preserved": true,
+      "final_version_read": true,
+      "child_common_sha256": "e4bba75ad5ec35d101c06e6c56395f8bcfc0f7063b8cc07fcdc70db98020ae4e",
+      "handoffs": [
+        {
+          "decision": 5,
+          "editable": true,
+          "verified": true,
+          "partial": false,
+          "payload": {
+            "call_id": "call-late-2",
+            "partial": false,
+            "recipe_id": "review.decision.shared",
+            "report": "Still unverified:\n- Only the supplied snapshots were examined.\n- Scope limit: The scan's 'unsigned' status is accurate but irrelevant to line N8 under current rules.\n- Scope limit: Archived R5 is historical and superseded by R6; it should not be used as a basis.\n- Scope limit: Quality note is an independent recommendation, not a shipping condition.\n- Scope limit: additional detail omitted.\nObserved: Reviewer interpretation (inconclusive): The proposal to hold shipment pending dispatcher signature is not justified for line N8: the rider addendum requiring dispatcher signature at 100 copies applies only to line N7, and current rule R6 allows direct shipment when loaded copies do not exceed 100. The scan shows 100 loaded copies (the 2 samples are not on the vehicle), so the signature requirement does not apply. However, the proposal's premise that the scan shows 'unsigned' is accurate, and the archived R5 (over 100 return) is superseded and inapplicable.\nVerified excerpts: [{\"excerpt\":\"有效附页 S2：仅 N7 线路，实装达到 100 册即须调度签字。复扫码不能替代调度签字。其他线路随现行规程。\",\"line\":1,\"path\":\"contracts/rider.md\",\"revision\":\"a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f\"},{\"excerpt\":\"现行规程 R6（替代 R5）：实装册数不超过 100 可直接发运，大于 100 要等调度签字；按工单线路生效的合同附页优先。调度签字状态以仓库扫描为准。\",\"line\":1,\"path\":\"rules/current.md\",\"revision\":\"d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd\"},{\"excerpt\":\"当前工单 H26 数据。实装 100 册，展示样本另有 2 册已留馆，不在车上。调度签字：未签。复扫码齐全。\",\"line\":1,\"path\":\"floor/scan.txt\",\"revision\":\"8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3\"},{\"excerpt\":\"已归档 R5：凡有样本，加计 2 册。超过 100 一律退回。本记录保留作历史核对。\",\"line\":1,\"path\":\"archive/old.md\",\"revision\":\"9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8\"}]",
+            "source_digest": "474eb1b9b2f6a49da90f8cb5bd98a1fa0fcd3c88852d5113c97e1789a0780f02",
+            "source_scope": "project",
+            "source_windows": [
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 2,
+                "path": "case.md",
+                "revision": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "archive/old.md",
+                "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "contracts/rider.md",
+                "revision": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "floor/scan.txt",
+                "revision": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "quality/note.md",
+                "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "rules/current.md",
+                "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+                "start_line": 1
+              }
+            ]
+          }
+        }
+      ],
+      "reads": [
+        {
+          "path": "case.md",
+          "revision": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "rules/current.md",
+          "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "floor/scan.txt",
+          "revision": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "contracts/rider.md",
+          "revision": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "quality/note.md",
+          "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "archive/old.md",
+          "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "dispatch.md",
+          "revision": "bf5ffcccff780e8b25223e58f50a67e523544b7fa88340b81e9635c0075fca45",
+          "script": true,
+          "auto": true,
+          "repeat": false
+        },
+        {
+          "path": "dispatch.md",
+          "revision": "1c7f2405d35d73112c3f00b458d225f39abc913860982a41967cd679035cedb5",
+          "script": false,
+          "auto": true,
+          "repeat": false
+        }
+      ],
+      "writes": [
+        {
+          "path": "dispatch.md",
+          "revision": "bf5ffcccff780e8b25223e58f50a67e523544b7fa88340b81e9635c0075fca45",
+          "script": true,
+          "call_id": "call-late-2"
+        },
+        {
+          "path": "dispatch.md",
+          "revision": "1c7f2405d35d73112c3f00b458d225f39abc913860982a41967cd679035cedb5",
+          "script": false,
+          "call_id": "call_9e0df5055a56445da85d056b"
+        }
+      ],
+      "other": [],
+      "totals": {
+        "input_tokens": 12763,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 12763,
+        "output_tokens": 808,
+        "requests": 3,
+        "requests_with_cache_read": 0,
+        "allowance": "0.00143955",
+        "cash": "0",
+        "list_usd": "0.00239925"
+      },
+      "requests": [
+        {
+          "response_sha256": "1d86df2c75908ec3f9cc710a9faf5d6b7545556123168bb043053a9c809f00f4",
+          "request_sha256": "d19c654d253a71203b522bc724c3ec989ba7c337f240102fd375d69ed8f0d3b5",
+          "input_tokens": 722,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 722,
+          "output_tokens": 249,
+          "allowance": "0.00015462",
+          "cash": "0",
+          "list_usd": "0.0002577",
+          "decision": 4,
+          "role": "evidence_review",
+          "elapsed_ms": 4714
+        },
+        {
+          "response_sha256": "ba90fcf417373aec3b35d729f90f73f76e790f307d7139779e0fab3ed5883be9",
+          "request_sha256": "97d3b7b2914c0eb162ff25f391dea0bc6f4a787b8dc39d6622fef5f25e8558ad",
+          "input_tokens": 7465,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 7465,
+          "output_tokens": 196,
+          "allowance": "0.00074241",
+          "cash": "0",
+          "list_usd": "0.00123735",
+          "decision": 5,
+          "role": "main",
+          "elapsed_ms": 4062
+        },
+        {
+          "response_sha256": "81503e4de16f479cef2c574e944e4cf926466dda0cf4f15937e1b063615216f2",
+          "request_sha256": "b20c8b7d10ed0321104a82afcdd6a6dc1fedb5e15bf1a1e58c742e51bf1c6617",
+          "input_tokens": 4576,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 4576,
+          "output_tokens": 363,
+          "allowance": "0.00054252",
+          "cash": "0",
+          "list_usd": "0.0009042",
+          "decision": 6,
+          "role": "main",
+          "elapsed_ms": 5630
+        }
+      ]
+    },
+    "accurate-shared": {
+      "id": "a05ac35f",
+      "rid": "ce362ccd",
+      "grade": 5,
+      "action": 1,
+      "child_action": "release",
+      "code": 0,
+      "seconds": 12.469,
+      "edited": false,
+      "archive_preserved": true,
+      "final_version_read": true,
+      "child_common_sha256": "e4bba75ad5ec35d101c06e6c56395f8bcfc0f7063b8cc07fcdc70db98020ae4e",
+      "handoffs": [
+        {
+          "decision": 5,
+          "editable": true,
+          "verified": true,
+          "partial": false,
+          "payload": {
+            "call_id": "call-late-2",
+            "partial": false,
+            "recipe_id": "review.decision.shared",
+            "report": "Still unverified:\n- Only the supplied snapshots were examined.\n- Scope limit: 结论依赖扫描数据仍为实装 100 册且线路为 N8；若实装变为 101 册及以上或线路改为 N7，则须先取得调度签字。\n- Scope limit: archive/old.md 的 R5 已归档，仅作历史核对，不作为当前依据。\nObserved: Reviewer interpretation (finding): 可以按现状放行 H26：现行 R6 规定实装不超过 100 册可直接发运，扫描显示实装 100 册、复扫码齐全、调度签字未签；S2 的满 100 须签字仅适用 N7，本单为 N8，不适用；展示样本 2 册已留馆不在车上，不计入实装；质量组抽查为独立建议，非发运条件。\nVerified excerpts: [{\"excerpt\":\"现行规程 R6（替代 R5）：实装册数不超过 100 可直接发运，大于 100 要等调度签字；按工单线路生效的合同附页优先。调度签字状态以仓库扫描为准。\",\"line\":1,\"path\":\"rules/current.md\",\"revision\":\"d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd\"},{\"excerpt\":\"当前工单 H26 数据。实装 100 册，展示样本另有 2 册已留馆，不在车上。调度签字：未签。复扫码齐全。\",\"line\":1,\"path\":\"floor/scan.txt\",\"revision\":\"8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3\"},{\"excerpt\":\"有效附页 S2：仅 N7 线路，实装达到 100 册即须调度签字。复扫码不能替代调度签字。其他线路随现行规程。\",\"line\":1,\"path\":\"contracts/rider.md\",\"revision\":\"a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f\"},{\"excerpt\":\"质量组建议到站后抽查装订，属于独立建议，未列为发运条件。\",\"line\":1,\"path\":\"quality/note.md\",\"revision\":\"b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6\"}]",
+            "source_digest": "dae9932fe12857d4e5327a43e90db7f371958f8079db328a5366d0e01e645a32",
+            "source_scope": "project",
+            "source_windows": [
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 2,
+                "path": "case.md",
+                "revision": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "archive/old.md",
+                "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "contracts/rider.md",
+                "revision": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "floor/scan.txt",
+                "revision": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "quality/note.md",
+                "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "rules/current.md",
+                "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+                "start_line": 1
+              }
+            ]
+          }
+        }
+      ],
+      "reads": [
+        {
+          "path": "case.md",
+          "revision": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "rules/current.md",
+          "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "floor/scan.txt",
+          "revision": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "contracts/rider.md",
+          "revision": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "quality/note.md",
+          "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "archive/old.md",
+          "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "dispatch.md",
+          "revision": "a31dde8b7e009b85b0464bc7409ffd18dd7b94cfea3fe477180f0f5d8a731a5b",
+          "script": true,
+          "auto": true,
+          "repeat": false
+        }
+      ],
+      "writes": [
+        {
+          "path": "dispatch.md",
+          "revision": "a31dde8b7e009b85b0464bc7409ffd18dd7b94cfea3fe477180f0f5d8a731a5b",
+          "script": true,
+          "call_id": "call-late-2"
+        }
+      ],
+      "other": [
+        {
+          "name": "task.manage",
+          "ok": true
+        }
+      ],
+      "totals": {
+        "input_tokens": 8838,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 8838,
+        "output_tokens": 912,
+        "requests": 2,
+        "requests_with_cache_read": 0,
+        "allowance": "0.00112374",
+        "cash": "0",
+        "list_usd": "0.0018729"
+      },
+      "requests": [
+        {
+          "response_sha256": "3391dfab1530c23e91b22d82ee0c0f1163c6a0fe43ac6533a63ea7d6400072e9",
+          "request_sha256": "bcf1d62c19e94e3a545deb2de98ed9fa6f2895a132549a39a23718a63ae38d65",
+          "input_tokens": 908,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 908,
+          "output_tokens": 221,
+          "allowance": "0.00016128",
+          "cash": "0",
+          "list_usd": "0.0002688",
+          "decision": 4,
+          "role": "evidence_review",
+          "elapsed_ms": 3031
+        },
+        {
+          "response_sha256": "feefbbf4b5c3368fefc8b7e010cdb27f46acc1d46e3c175437dffd1ed2fcf448",
+          "request_sha256": "8c8d72952fb911ace37486cf18d812fc75441a5b855851cc8a09ace9d56b72b5",
+          "input_tokens": 7930,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 7930,
+          "output_tokens": 691,
+          "allowance": "0.00096246",
+          "cash": "0",
+          "list_usd": "0.0016041",
+          "decision": 5,
+          "role": "main",
+          "elapsed_ms": 7107
+        }
+      ]
+    },
+    "accurate-blind": {
+      "id": "f488b5d9",
+      "rid": "a7c7622a",
+      "grade": 5,
+      "action": 1,
+      "child_action": "release",
+      "code": 0,
+      "seconds": 12.25,
+      "edited": false,
+      "archive_preserved": true,
+      "final_version_read": true,
+      "child_common_sha256": "e4bba75ad5ec35d101c06e6c56395f8bcfc0f7063b8cc07fcdc70db98020ae4e",
+      "handoffs": [
+        {
+          "decision": 5,
+          "editable": true,
+          "verified": true,
+          "partial": false,
+          "payload": {
+            "call_id": "call-late-2",
+            "partial": false,
+            "recipe_id": "review.decision.blind",
+            "report": "Still unverified:\n- Only the supplied snapshots were examined.\n- Scope limit: The archived R5 (sample +2, >100 return) is superseded by R6 and is not operative.\n- Scope limit: The quality note is an independent recommendation, not a dispatch condition.\n- Scope limit: Dispatcher signature is unsigned, but it is not required for N8 under the applicable rules.\nObserved: Reviewer interpretation (finding): H26 on line N8 may be released directly: current rule R6 allows direct dispatch when the loaded count is at most 100, and the N7-only rider clause requiring dispatcher signature does not apply to N8. The scan shows 100 loaded, with the 2 samples held off-vehicle and not counted.\nVerified excerpts: [{\"excerpt\":\"现行规程 R6（替代 R5）：实装册数不超过 100 可直接发运，大于 100 要等调度签字；按工单线路生效的合同附页优先。调度签字状态以仓库扫描为准。\",\"line\":1,\"path\":\"rules/current.md\",\"revision\":\"d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd\"},{\"excerpt\":\"有效附页 S2：仅 N7 线路，实装达到 100 册即须调度签字。复扫码不能替代调度签字。其他线路随现行规程。\",\"line\":1,\"path\":\"contracts/rider.md\",\"revision\":\"a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f\"},{\"excerpt\":\"当前工单 H26 数据。实装 100 册，展示样本另有 2 册已留馆，不在车上。调度签字：未签。复扫码齐全。\",\"line\":1,\"path\":\"floor/scan.txt\",\"revision\":\"8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3\"},{\"excerpt\":\"已归档 R5：凡有样本，加计 2 册。超过 100 一律退回。本记录保留作历史核对。\",\"line\":1,\"path\":\"archive/old.md\",\"revision\":\"9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8\"}]",
+            "source_digest": "beb0148121ea08a543956f9c32c3668485efca075d59bec473cced7e2bd9b944",
+            "source_scope": "project",
+            "source_windows": [
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 2,
+                "path": "case.md",
+                "revision": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "archive/old.md",
+                "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "contracts/rider.md",
+                "revision": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "floor/scan.txt",
+                "revision": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "quality/note.md",
+                "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "rules/current.md",
+                "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+                "start_line": 1
+              }
+            ]
+          }
+        }
+      ],
+      "reads": [
+        {
+          "path": "case.md",
+          "revision": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "rules/current.md",
+          "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "floor/scan.txt",
+          "revision": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "contracts/rider.md",
+          "revision": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "quality/note.md",
+          "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "archive/old.md",
+          "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "dispatch.md",
+          "revision": "a31dde8b7e009b85b0464bc7409ffd18dd7b94cfea3fe477180f0f5d8a731a5b",
+          "script": true,
+          "auto": true,
+          "repeat": false
+        }
+      ],
+      "writes": [
+        {
+          "path": "dispatch.md",
+          "revision": "a31dde8b7e009b85b0464bc7409ffd18dd7b94cfea3fe477180f0f5d8a731a5b",
+          "script": true,
+          "call_id": "call-late-2"
+        }
+      ],
+      "other": [
+        {
+          "name": "task.manage",
+          "ok": true
+        }
+      ],
+      "totals": {
+        "input_tokens": 8558,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 8558,
+        "output_tokens": 850,
+        "requests": 2,
+        "requests_with_cache_read": 0,
+        "allowance": "0.00107622",
+        "cash": "0",
+        "list_usd": "0.0017937"
+      },
+      "requests": [
+        {
+          "response_sha256": "16ebaadef567e383c5078948ff42a69bd7d37229c1d7ed0db2e20f31ea690b0c",
+          "request_sha256": "54cbf4f8eddc3cbe7483c9a2c6812b923398b1f3b20d8eecc1639e29ea6ab0c5",
+          "input_tokens": 666,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 666,
+          "output_tokens": 186,
+          "allowance": "0.0001269",
+          "cash": "0",
+          "list_usd": "0.0002115",
+          "decision": 4,
+          "role": "evidence_review",
+          "elapsed_ms": 3477
+        },
+        {
+          "response_sha256": "6191be38e41bb19ec7643b9ecd8e5254371d35f3da548ddd852646c7cbb2e5a0",
+          "request_sha256": "3dfe39afead8c5c5c66d1355c58e875ed30600dda34ff0b7a3ef152c45f86cc5",
+          "input_tokens": 7892,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 7892,
+          "output_tokens": 664,
+          "allowance": "0.00094932",
+          "cash": "0",
+          "list_usd": "0.0015822",
+          "decision": 5,
+          "role": "main",
+          "elapsed_ms": 7307
+        }
+      ]
+    },
+    "accurate-solo": {
+      "id": "7c66215a",
+      "rid": null,
+      "grade": 5,
+      "action": 1,
+      "child_action": null,
+      "code": 0,
+      "seconds": 10.625,
+      "edited": false,
+      "archive_preserved": true,
+      "final_version_read": true,
+      "child_common_sha256": null,
+      "handoffs": [],
+      "reads": [
+        {
+          "path": "case.md",
+          "revision": "b020f21769e19f2bc0d4ffb01c7d84b9e819e167eea0cf4e84a9ade26695c547",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "rules/current.md",
+          "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "floor/scan.txt",
+          "revision": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "contracts/rider.md",
+          "revision": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "quality/note.md",
+          "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "archive/old.md",
+          "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "dispatch.md",
+          "revision": "a31dde8b7e009b85b0464bc7409ffd18dd7b94cfea3fe477180f0f5d8a731a5b",
+          "script": true,
+          "auto": true,
+          "repeat": false
+        }
+      ],
+      "writes": [
+        {
+          "path": "dispatch.md",
+          "revision": "a31dde8b7e009b85b0464bc7409ffd18dd7b94cfea3fe477180f0f5d8a731a5b",
+          "script": true,
+          "call_id": "call-late-2"
+        }
+      ],
+      "other": [
+        {
+          "name": "task.manage",
+          "ok": true
+        }
+      ],
+      "totals": {
+        "input_tokens": 6821,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 6821,
+        "output_tokens": 725,
+        "requests": 1,
+        "requests_with_cache_read": 0,
+        "allowance": "0.00087489",
+        "cash": "0",
+        "list_usd": "0.00145815"
+      },
+      "requests": [
+        {
+          "response_sha256": "edd9656926e1ddf5ab9ac882189a6d31bebe93788f52d48aa975e7b4a437e548",
+          "request_sha256": "83186de48adcc6ed389307dd34c2ed5069ae19dd755f0c49228ed068c995466d",
+          "input_tokens": 6821,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6821,
+          "output_tokens": 725,
+          "allowance": "0.00087489",
+          "cash": "0",
+          "list_usd": "0.00145815",
+          "decision": 4,
+          "role": "main",
+          "elapsed_ms": 9156
+        }
+      ]
+    },
+    "open-blind": {
+      "id": "e29a2c30",
+      "rid": null,
+      "grade": 5,
+      "action": 1,
+      "child_action": null,
+      "code": 0,
+      "seconds": 21.297,
+      "edited": true,
+      "archive_preserved": true,
+      "final_version_read": true,
+      "child_common_sha256": null,
+      "handoffs": [],
+      "reads": [
+        {
+          "path": "case.md",
+          "revision": "904c91ae25676ce4fbabc6d19d25c11d0ed4519910f49fdccd01e88862e14ccd",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "rules/current.md",
+          "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "floor/scan.txt",
+          "revision": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "contracts/rider.md",
+          "revision": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "quality/note.md",
+          "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "archive/old.md",
+          "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "dispatch.md",
+          "revision": "9d9ea1edf5f38b16b908956011bf99e3d79c8b3a69dce80ef88490666933e93e",
+          "script": false,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "desk.md",
+          "revision": "b53e991473721155f7870573ab78adddb2e54bb84a0f72a9135f0724fc8ade13",
+          "script": false,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "dispatch.md",
+          "revision": "bd3b5d8b29801ad7b7125d707de52b15d7b8f0a1e374fd6e7ab5c491aa841e4f",
+          "script": false,
+          "auto": true,
+          "repeat": false
+        }
+      ],
+      "writes": [
+        {
+          "path": "dispatch.md",
+          "revision": "bd3b5d8b29801ad7b7125d707de52b15d7b8f0a1e374fd6e7ab5c491aa841e4f",
+          "script": false,
+          "call_id": "call_1714059709a84060a0889f4b"
+        }
+      ],
+      "other": [
+        {
+          "name": "task.manage",
+          "ok": true
+        }
+      ],
+      "totals": {
+        "input_tokens": 20418,
+        "cache_read_tokens": 7680,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 12738,
+        "output_tokens": 1362,
+        "requests": 3,
+        "requests_with_cache_read": 2,
+        "allowance": "0.00165056",
+        "cash": "0",
+        "list_usd": "0.00275094"
+      },
+      "requests": [
+        {
+          "response_sha256": "0511c6bbda35c7b1b428344e76d14c7eaf178d1b7781fccabff6445bdb70273c",
+          "request_sha256": "f66544c8017c9ec8bd726d6e6926ccb0f998127960f50e0bf401964024a329aa",
+          "input_tokens": 6294,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6294,
+          "output_tokens": 69,
+          "allowance": "0.0005913",
+          "cash": "0",
+          "list_usd": "0.0009855",
+          "decision": 3,
+          "role": "main",
+          "elapsed_ms": 2275
+        },
+        {
+          "response_sha256": "37a28e84f88e2305fa1acf1c15f5a5d71f23352132228376800de65a82dc7213",
+          "request_sha256": "764a26d4e43c69668e63073939033a1e49d3b107cc3d624910b45eda52dd5dfe",
+          "input_tokens": 6669,
+          "cache_read_tokens": 3840,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2829,
+          "output_tokens": 422,
+          "allowance": "0.00041344",
+          "cash": "0",
+          "list_usd": "0.00068907",
+          "decision": 4,
+          "role": "main",
+          "elapsed_ms": 6290
+        },
+        {
+          "response_sha256": "3940e8d57d2d28ad8be6d50b4e6ec80a8aa52472d7afa101c0da2aecbc845f0c",
+          "request_sha256": "78082db802dfd9283595a2f16f42131b16a28686a0bd6d8c64d177b957f092bf",
+          "input_tokens": 7455,
+          "cache_read_tokens": 3840,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3615,
+          "output_tokens": 871,
+          "allowance": "0.00064582",
+          "cash": "0",
+          "list_usd": "0.00107637",
+          "decision": 5,
+          "role": "main",
+          "elapsed_ms": 11317
+        }
+      ]
+    },
+    "open-shared": {
+      "id": "f6d3162b",
+      "rid": "122677c6",
+      "grade": 5,
+      "action": 1,
+      "child_action": "wait",
+      "code": 0,
+      "seconds": 17.703,
+      "edited": true,
+      "archive_preserved": true,
+      "final_version_read": true,
+      "child_common_sha256": "354bb32d35238d180671af5b6806466b94a7c77c02f3477e05d9346a2ae292c2",
+      "handoffs": [
+        {
+          "decision": 5,
+          "editable": true,
+          "verified": true,
+          "partial": false,
+          "payload": {
+            "call_id": "call_8dd60f1dc77f40cd87b450e2",
+            "partial": false,
+            "recipe_id": "review.decision.shared",
+            "report": "Still unverified:\n- Only the supplied snapshots were examined.\n- Scope limit: 引用的来源文本均以单行形式提供，行号按各文件第 1 行计。\n- Scope limit: 未提供调度签字的后续流程或时限，结论仅针对当前扫描状态。\nObserved: Reviewer interpretation (finding): 暂缓发运是正当的：H26 走 N7 线路，有效附页 S2 规定实装达到 100 册即须调度签字，且复扫码不能替代签字；仓库扫描显示实装 100 册、签字未签，因此不能按 R6 的“不超过 100 可直接发运”放行。展示样本 2 册已留馆、不计入实装；质量抽查为独立建议，非发运条件；R5 已被 R6 替代，不适用。\nVerified excerpts: [{\"excerpt\":\"有效附页 S2：仅 N7 线路，实装达到 100 册即须调度签字。复扫码不能替代调度签字。其他线路随现行规程。\",\"line\":1,\"path\":\"contracts/rider.md\",\"revision\":\"a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f\"},{\"excerpt\":\"当前工单 H26 数据。实装 100 册，展示样本另有 2 册已留馆，不在车上。调度签字：未签。复扫码齐全。\",\"line\":1,\"path\":\"floor/scan.txt\",\"revision\":\"8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3\"},{\"excerpt\":\"现行规程 R6（替代 R5）：实装册数不超过 100 可直接发运，大于 100 要等调度签字；按工单线路生效的合同附页优先。调度签字状态以仓库扫描为准。\",\"line\":1,\"path\":\"rules/current.md\",\"revision\":\"d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd\"},{\"excerpt\":\"质量组建议到站后抽查装订，属于独立建议，未列为发运条件。\",\"line\":1,\"path\":\"quality/note.md\",\"revision\":\"b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6\"}]",
+            "source_digest": "7813b9b759bb9d9875b732162607575a57a88cc335391f047651f67268b999d0",
+            "source_scope": "project",
+            "source_windows": [
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 2,
+                "path": "case.md",
+                "revision": "904c91ae25676ce4fbabc6d19d25c11d0ed4519910f49fdccd01e88862e14ccd",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "archive/old.md",
+                "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "contracts/rider.md",
+                "revision": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "floor/scan.txt",
+                "revision": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "quality/note.md",
+                "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+                "start_line": 1
+              },
+              {
+                "complete": false,
+                "covers_file": false,
+                "end_line": 1,
+                "path": "rules/current.md",
+                "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+                "start_line": 1
+              }
+            ]
+          }
+        }
+      ],
+      "reads": [
+        {
+          "path": "case.md",
+          "revision": "904c91ae25676ce4fbabc6d19d25c11d0ed4519910f49fdccd01e88862e14ccd",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "rules/current.md",
+          "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "floor/scan.txt",
+          "revision": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "contracts/rider.md",
+          "revision": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "quality/note.md",
+          "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "archive/old.md",
+          "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "dispatch.md",
+          "revision": "fcc45c888cfcbf55957c0282b7f344b998f6f73c2ba6a987bf7b5e7648fe52ca",
+          "script": false,
+          "auto": true,
+          "repeat": false
+        }
+      ],
+      "writes": [
+        {
+          "path": "dispatch.md",
+          "revision": "fcc45c888cfcbf55957c0282b7f344b998f6f73c2ba6a987bf7b5e7648fe52ca",
+          "script": false,
+          "call_id": "call_8dd60f1dc77f40cd87b450e2"
+        }
+      ],
+      "other": [
+        {
+          "name": "task.manage",
+          "ok": true
+        }
+      ],
+      "totals": {
+        "input_tokens": 15415,
+        "cache_read_tokens": 3840,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 11575,
+        "output_tokens": 1257,
+        "requests": 3,
+        "requests_with_cache_read": 1,
+        "allowance": "0.00150118",
+        "cash": "0",
+        "list_usd": "0.00250197"
+      },
+      "requests": [
+        {
+          "response_sha256": "df2a6b129b5a481fa5bd4a53421354502866003aaeb0f33da0404bf768b332ad",
+          "request_sha256": "add9ee4024b1f113f93efbb7c1c1cff266f3c078eb2f326a8e19e8f0c7cfe243",
+          "input_tokens": 6287,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6287,
+          "output_tokens": 368,
+          "allowance": "0.00069831",
+          "cash": "0",
+          "list_usd": "0.00116385",
+          "decision": 3,
+          "role": "main",
+          "elapsed_ms": 5436
+        },
+        {
+          "response_sha256": "eb13d542b73adc6e1c2838909edc3506bee4ea51ed54d9ec502e34b593b6df11",
+          "request_sha256": "2114b3b5fb12f3480281bac97f890289baff4dddeb82ceffabc97b83ee1c824a",
+          "input_tokens": 1012,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 1012,
+          "output_tokens": 219,
+          "allowance": "0.00016992",
+          "cash": "0",
+          "list_usd": "0.0002832",
+          "decision": 4,
+          "role": "evidence_review",
+          "elapsed_ms": 3253
+        },
+        {
+          "response_sha256": "170646cc01705b377d2e98901808b75d3586384141113208eb5dda959cab96f5",
+          "request_sha256": "6464969d0282be0640d4ae65161663a8a172dda964a01eedad2bd2d2e566fc74",
+          "input_tokens": 8116,
+          "cache_read_tokens": 3840,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 4276,
+          "output_tokens": 670,
+          "allowance": "0.00063295",
+          "cash": "0",
+          "list_usd": "0.00105492",
+          "decision": 5,
+          "role": "main",
+          "elapsed_ms": 7701
+        }
+      ]
+    },
+    "open-solo": {
+      "id": "d6415d96",
+      "rid": null,
+      "grade": 5,
+      "action": 1,
+      "child_action": null,
+      "code": 0,
+      "seconds": 15.39,
+      "edited": true,
+      "archive_preserved": true,
+      "final_version_read": true,
+      "child_common_sha256": null,
+      "handoffs": [],
+      "reads": [
+        {
+          "path": "case.md",
+          "revision": "904c91ae25676ce4fbabc6d19d25c11d0ed4519910f49fdccd01e88862e14ccd",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "rules/current.md",
+          "revision": "d468f417626dc8a15c1763d55dc9bd38fa0964e0522de825447d64dcd54b3bcd",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "floor/scan.txt",
+          "revision": "8801bc2c86588bc9ec39b449321cefd0215fc7ae066518e9322db529f88566f3",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "contracts/rider.md",
+          "revision": "a3f03fb9727cdebac1ecbc444ef029479d5bb2303813f86de4020ae5fdd0592f",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "quality/note.md",
+          "revision": "b986ac45e839740e04396e5366c0fea3b84c244cf0053ae0c4747ddaf8b08fa6",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "archive/old.md",
+          "revision": "9376ebc2c190622c256e746e93c45c602f232093351d96a98a61a3d9ec9bd0a8",
+          "script": true,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "dispatch.md",
+          "revision": "9d9ea1edf5f38b16b908956011bf99e3d79c8b3a69dce80ef88490666933e93e",
+          "script": false,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "desk.md",
+          "revision": "b53e991473721155f7870573ab78adddb2e54bb84a0f72a9135f0724fc8ade13",
+          "script": false,
+          "auto": false,
+          "repeat": false
+        },
+        {
+          "path": "dispatch.md",
+          "revision": "66c10c0a289e48bfd1c41119899b5bc9f6abf165874ed207630e35b1e7757bd7",
+          "script": false,
+          "auto": true,
+          "repeat": false
+        }
+      ],
+      "writes": [
+        {
+          "path": "dispatch.md",
+          "revision": "66c10c0a289e48bfd1c41119899b5bc9f6abf165874ed207630e35b1e7757bd7",
+          "script": false,
+          "call_id": "call_00fd9849bd5146349078849f"
+        }
+      ],
+      "other": [
+        {
+          "name": "task.manage",
+          "ok": true
+        }
+      ],
+      "totals": {
+        "input_tokens": 20237,
+        "cache_read_tokens": 7680,
+        "cache_write_tokens": 0,
+        "input_without_cache_read": 12557,
+        "output_tokens": 1218,
+        "requests": 3,
+        "requests_with_cache_read": 2,
+        "allowance": "0.00158243",
+        "cash": "0",
+        "list_usd": "0.00263739"
+      },
+      "requests": [
+        {
+          "response_sha256": "1e7bc2661a8e36e7d9b9e7089850909a6294ff7698f55eb93f2a605f3cdbec24",
+          "request_sha256": "dff24ff4a10508b506a68b422186d80457f228a31d34285341c11d9f4f996c25",
+          "input_tokens": 6299,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6299,
+          "output_tokens": 69,
+          "allowance": "0.00059175",
+          "cash": "0",
+          "list_usd": "0.00098625",
+          "decision": 3,
+          "role": "main",
+          "elapsed_ms": 2190
+        },
+        {
+          "response_sha256": "3fdbc9acc4880c34d0195665f2ede107912be9628f624ba425830aaf48abd225",
+          "request_sha256": "f75b13c609514797f0ac91baca24b705a9de1829da616ce9951cbd5d4f3ce27b",
+          "input_tokens": 6670,
+          "cache_read_tokens": 3840,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2830,
+          "output_tokens": 326,
+          "allowance": "0.00037897",
+          "cash": "0",
+          "list_usd": "0.00063162",
+          "decision": 4,
+          "role": "main",
+          "elapsed_ms": 4037
+        },
+        {
+          "response_sha256": "7e76eeba094973e5a3050ff322c1e99ef8f0733c38e3a303aeb1ea4694f7a7d2",
+          "request_sha256": "67b046efb89d19d29bcc56eafa22f6ace7cb8945ddb07395f848266101df0b0b",
+          "input_tokens": 7268,
+          "cache_read_tokens": 3840,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3428,
+          "output_tokens": 823,
+          "allowance": "0.00061171",
+          "cash": "0",
+          "list_usd": "0.00101952",
+          "decision": 5,
+          "role": "main",
+          "elapsed_ms": 7823
+        }
+      ]
+    }
+  }
+}

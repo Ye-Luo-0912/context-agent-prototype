@@ -1,0 +1,26 @@
+[
+  {
+    "case": "cedar",
+    "body": "# Cedar — HOLD: Do not ship\n\nCDR-29QF: 743 allocated − 162 reserved for replacements = 581 units available.\n\nDSP-81JX requires the full 593-unit shipment. Cedar is 593 − 581 = 12 units short.\n",
+    "sha": "637ebff3d2fa9ff4b1bd0fb21a3575bd266bcacb1132eda50e76589c49f1c204",
+    "id": "V1"
+  },
+  {
+    "case": "cedar",
+    "body": "# Cedar — HOLD: Do not ship\n\nCDR-29QF: 743 allocated − 162 reserved for replacements = 581 units available.\n\nDSP-81JX requires the full 593 units before release. Cedar is 593 − 581 = 12 units short.\n",
+    "sha": "54967d9472375ffec15c1b8f766e51c75c51fbe88be63bf8bd6f18928d1a0dbd",
+    "id": "V2"
+  },
+  {
+    "case": "orchid",
+    "body": "# Orchid rebate decision\n\n**Orchid qualifies.**\n\n- Purchase ORD-64NE: 984 gross credits − 129 returned credits = 855 net credits.\n- Rebate RBT-17LQ: The minimum is 855 net credits. Orchid meets it exactly, and equality counts.\n",
+    "sha": "feaa223e0f26d9f61069bff0f496bb53a1d0a533082c46eb3a95e7b58d01fd70",
+    "id": "V3"
+  },
+  {
+    "case": "orchid",
+    "body": "# Orchid rebate\n\n**Decision: Orchid qualifies.**\n\n- Purchase ORD-64NE: 984 gross credits − 129 returned credits = 855 net credits.\n- Rebate RBT-17LQ: The minimum is 855 net credits, inclusive. Orchid meets it exactly.\n",
+    "sha": "e2cf100e202ab5c8da5f18763f1d9b38d3f73a92c45af0e4c2196d60fad91895",
+    "id": "V4"
+  }
+]

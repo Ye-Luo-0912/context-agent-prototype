@@ -68,21 +68,58 @@ impl MemoryIndex {
         matches
     }
 
-    pub(super) fn has_related(&self, directive: &str) -> bool {
+    pub(super) fn related(&self, directive: &str) -> Option<(usize, Vec<String>)> {
         let mut overlapping = HashMap::<usize, usize>::new();
-        for term in terms(directive).into_iter().filter(|term| {
+        let observed = terms(directive);
+        let significant = |term: &String| {
             (term.len() >= 4 && !matches!(term.as_str(), "this" | "with" | "task" | "from"))
                 || term.chars().any(is_han)
-        }) {
-            for &index in self.postings.get(&term).into_iter().flatten() {
-                let count = overlapping.entry(index).or_default();
-                *count += 1;
-                if *count == 2 {
-                    return true;
-                }
+        };
+        for term in observed.iter().filter(|term| significant(term)) {
+            for &index in self.postings.get(term).into_iter().flatten() {
+                *overlapping.entry(index).or_default() += 1;
             }
         }
-        false
+        let (index, _) = overlapping
+            .into_iter()
+            .filter(|(_, count)| *count >= 2)
+            .max_by_key(|&(index, count)| (count, index))?;
+        // Only surface terms from this very observation, never unqueried
+        // publication prose. Prefer less common words without changing rank.
+        let mut candidates = observed
+            .into_iter()
+            .filter(|term| {
+                significant(term)
+                    && !term.chars().any(is_han)
+                    && term.len() <= 32
+                    && self
+                        .postings
+                        .get(term)
+                        .is_some_and(|rows| rows.binary_search(&index).is_ok())
+            })
+            .map(|term| (self.postings[&term].len(), term))
+            .collect::<Vec<_>>();
+        // Bigram postings are useful for ranking, not as standalone query
+        // suggestions. Keep contiguous Chinese phrases seen on both sides.
+        for phrase in shared_phrases(directive, &self.text[index]) {
+            if let Some(frequency) = terms(&phrase)
+                .iter()
+                .filter_map(|t| self.postings.get(t))
+                .map(Vec::len)
+                .min()
+            {
+                candidates.push((frequency, phrase));
+            }
+        }
+        candidates.sort_by_key(|(frequency, _)| *frequency);
+        Some((
+            index,
+            candidates
+                .into_iter()
+                .take(6)
+                .map(|(_, term)| term)
+                .collect(),
+        ))
     }
 
     fn rank(&self, query: &str) -> Arc<[usize]> {
@@ -109,6 +146,31 @@ impl MemoryIndex {
         matches.sort_unstable_by_key(|&row| Reverse(row));
         matches.into_iter().map(|(_, _, index)| index).collect()
     }
+}
+
+fn shared_phrases(observation: &str, indexed: &str) -> BTreeSet<String> {
+    let mut matches = BTreeSet::new();
+    let mut phrase = String::new();
+    for c in observation.chars().take(1024).chain(std::iter::once(' ')) {
+        if is_han(c) && phrase.len() < 30 {
+            phrase.push(c);
+            if indexed.contains(&phrase) {
+                continue;
+            }
+            phrase.pop();
+        }
+        if phrase.chars().nth(1).is_some() {
+            matches.insert(std::mem::take(&mut phrase));
+        }
+        phrase.clear();
+        if is_han(c) {
+            phrase.push(c);
+        }
+        if matches.len() >= 12 {
+            break;
+        }
+    }
+    matches
 }
 
 fn terms(text: &str) -> BTreeSet<String> {
@@ -138,4 +200,49 @@ fn terms(text: &str) -> BTreeSet<String> {
 
 fn is_han(ch: char) -> bool {
     matches!(ch, '\u{3400}'..='\u{9fff}' | '\u{f900}'..='\u{faff}' | '\u{20000}'..='\u{2fa1f}')
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn explanatory_phrases_never_join_separate_passages() {
+        let terms = shared_phrases(
+            "状态记录：复核未确认。操作条件在附件。",
+            "方法：状态记录与操作条件；未确认需核对。",
+        );
+        assert_eq!(
+            terms,
+            BTreeSet::from(["状态记录".into(), "未确认".into(), "操作条件".into()])
+        );
+        assert!(
+            shared_phrases("状态。记录", "状态记录")
+                .iter()
+                .all(|t| t.len() == 6)
+        );
+    }
+
+    #[test]
+    fn discovery_explains_only_the_observed_overlap() {
+        let index = MemoryIndex {
+            text: vec![
+                "visible invoice secret".into(),
+                "invoice pending 状态".into(),
+            ],
+            postings: HashMap::from([
+                ("invoice".into(), vec![0, 1]),
+                ("secret".into(), vec![0]),
+                ("pending".into(), vec![1]),
+                ("状态".into(), vec![1]),
+                ("visible".into(), vec![0]),
+            ]),
+            recent_queries: Mutex::default(),
+        };
+        let (row, words) = index.related("invoice pending 状态 unrelated").unwrap();
+        assert_eq!(row, 1);
+        assert_eq!(words, ["pending", "状态", "invoice"]);
+        assert!(index.related("invoice alone").is_none());
+        assert_eq!(index.search(&words.join(" "))[0], row);
+    }
 }

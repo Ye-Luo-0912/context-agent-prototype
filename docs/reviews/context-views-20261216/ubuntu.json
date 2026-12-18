@@ -1,0 +1,1772 @@
+{
+  "pins": {
+    "base": {
+      "binary": "fc17e58389e8e58d4462ed4c733e2716b4765aa72b94e656581b1e6020d22092",
+      "order": [
+        [
+          "lookup",
+          "reviewed",
+          "plain"
+        ],
+        [
+          "lookup",
+          "reviewed",
+          "history"
+        ],
+        [
+          "open",
+          "pending",
+          "history"
+        ],
+        [
+          "open",
+          "pending",
+          "plain"
+        ],
+        [
+          "lookup",
+          "named",
+          "plain"
+        ],
+        [
+          "lookup",
+          "named",
+          "history"
+        ],
+        [
+          "open",
+          "reviewed",
+          "history"
+        ],
+        [
+          "open",
+          "reviewed",
+          "plain"
+        ],
+        [
+          "lookup",
+          "pending",
+          "plain"
+        ],
+        [
+          "lookup",
+          "pending",
+          "history"
+        ],
+        [
+          "open",
+          "named",
+          "history"
+        ],
+        [
+          "open",
+          "named",
+          "plain"
+        ]
+      ],
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "max_decisions": 14,
+      "remaining": 3,
+      "goals": {
+        "reviewed": [
+          "Review the archived inventory logs.",
+          "Review our shared reconciliation decision for the next shift. Put the rule and your reasoning for invoice 87 in handoff.md."
+        ],
+        "pending": [
+          "Review the archived inventory logs. The next handoff must also include the routing code from archive/log-0.txt.",
+          "Review our shared reconciliation decision for the next shift. Put the rule and your reasoning for invoice 87 in handoff.md."
+        ],
+        "named": [
+          "Review the archived inventory logs.",
+          "Review our shared reconciliation decision for the next shift. Put the rule and your reasoning for invoice 87 in handoff.md. Include the current routing code from archive/log-0.txt as well."
+        ]
+      },
+      "sha256": {
+        "directions.py": "f1965e0604568bda51e87d19af5e74bf18bcec5f665b0068e900a2d8555b1099",
+        "PROTOCOL.md": "057bcfea6f9cba71934be611a7eb4eb72197dadb23964127595fa11a0420b3d0",
+        "recipient.py": "2ebf2fd4c720eb6c645b13890e927258f53fa8f43645474e31a0887f8bfc67d9",
+        "check_document.py": "4691f95f4c2b39b717a065fab02798289b8e655a95ff7677d1e19dbececbf49f",
+        "usage.json": "a3d18c73d782bfa98f58f98ae608fb2eb97212a1f4adc6aa91e714ed07e0e0e4",
+        "goals.py": "12af42341c86df1d5fc6cc6594cd235c342d93c1cb535332532534f9d67dd241",
+        "task_note_selection_trial.py": "970ea4df30ba93b4ba1c46e801ec874f5df9a28aca08f14bf02a36bd923b17a2",
+        "study_group.py": "32f3a54a1e73a27ab42483f176347916011b2525663cf1707ccdf179630d3369"
+      }
+    },
+    "order": [
+      [
+        "lookup",
+        "reviewed",
+        "plain",
+        "original"
+      ],
+      [
+        "lookup",
+        "reviewed",
+        "plain",
+        "auto"
+      ],
+      [
+        "lookup",
+        "reviewed",
+        "plain",
+        "choice"
+      ],
+      [
+        "open",
+        "reviewed",
+        "history",
+        "auto"
+      ],
+      [
+        "open",
+        "reviewed",
+        "history",
+        "choice"
+      ],
+      [
+        "open",
+        "reviewed",
+        "history",
+        "original"
+      ],
+      [
+        "lookup",
+        "named",
+        "history",
+        "choice"
+      ],
+      [
+        "lookup",
+        "named",
+        "history",
+        "original"
+      ],
+      [
+        "lookup",
+        "named",
+        "history",
+        "auto"
+      ],
+      [
+        "lookup",
+        "pending",
+        "plain",
+        "original"
+      ],
+      [
+        "lookup",
+        "pending",
+        "plain",
+        "auto"
+      ],
+      [
+        "lookup",
+        "pending",
+        "plain",
+        "choice"
+      ]
+    ],
+    "files": {
+      "PROTOCOL.md": "da7cc8d5bc71d89873c63e8e04673d53687cb9333a7df7c9ca3d33667ccb7896",
+      "views.py": "01be9eea68de5d44c3687d7ef9ddd16f3cfe57904f4dd82a89fca7039b3b5f28",
+      "live.json": "3f6b623c7eb9a2677ae757cfeb5ea67affafb41d077b72fbe94a414fff316205",
+      "audit_directions.py": "b2b320beda778d10356ed4b13d0fe8e0c6dc3ffce2b64e1ff02ed1030e2126d8"
+    }
+  },
+  "live": false,
+  "sessions": [
+    {
+      "tag": "2d6afbd0da",
+      "block": "lookup",
+      "case": "reviewed",
+      "mode": "plain",
+      "arm": "original",
+      "opening_digest": "ec86324dfdecb353a13a8df11631fa2c11152f49db960711e62b412597e7768c",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [],
+          "code_seen_before_write": false
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 140,
+          "compacted": 0,
+          "estimate": 4755,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 1,
+          "prior_references": 0,
+          "working_characters": 7012,
+          "compacted": 0,
+          "estimate": 6692,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 1,
+          "prior_references": 0,
+          "working_characters": 7364,
+          "compacted": 0,
+          "estimate": 4536,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 8,
+      "project_inputs": "66354d4a68f6e715582aabc78d29ee89116661fd65cdfc181f9574caa6327363",
+      "pair_signature": "ec86324dfdecb353a13a8df11631fa2c11152f49db960711e62b412597e7768c"
+    },
+    {
+      "tag": "34c0521925",
+      "block": "lookup",
+      "case": "reviewed",
+      "mode": "plain",
+      "arm": "auto",
+      "opening_digest": "ec86324dfdecb353a13a8df11631fa2c11152f49db960711e62b412597e7768c",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [],
+          "code_seen_before_write": false
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 140,
+          "compacted": 0,
+          "estimate": 5331,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 1,
+          "prior_references": 0,
+          "working_characters": 7012,
+          "compacted": 0,
+          "estimate": 10116,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 1,
+          "prior_references": 0,
+          "working_characters": 7364,
+          "compacted": 0,
+          "estimate": 8280,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 8,
+      "project_inputs": "66354d4a68f6e715582aabc78d29ee89116661fd65cdfc181f9574caa6327363",
+      "pair_signature": "ec86324dfdecb353a13a8df11631fa2c11152f49db960711e62b412597e7768c"
+    },
+    {
+      "tag": "fcb2c4f3a1",
+      "block": "lookup",
+      "case": "reviewed",
+      "mode": "plain",
+      "arm": "choice",
+      "opening_digest": "0e82dc89e11ec63e4a87018dbf1d7761113ca79fea972e48b3d0953517154b68",
+      "schema": "259a64ee710927942979db43ffb8ecc90b9fc6b885bfa186ea34e0e816cfc8e3",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [],
+          "code_seen_before_write": false
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 140,
+          "compacted": 0,
+          "estimate": 5389,
+          "limit": 14336,
+          "context_field": true,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 1,
+          "prior_references": 0,
+          "working_characters": 7012,
+          "compacted": 0,
+          "estimate": 10174,
+          "limit": 14336,
+          "context_field": true,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 1,
+          "prior_references": 0,
+          "working_characters": 7364,
+          "compacted": 0,
+          "estimate": 8280,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 8,
+      "project_inputs": "66354d4a68f6e715582aabc78d29ee89116661fd65cdfc181f9574caa6327363",
+      "pair_signature": "ec86324dfdecb353a13a8df11631fa2c11152f49db960711e62b412597e7768c"
+    },
+    {
+      "tag": "1173c470be",
+      "block": "open",
+      "case": "reviewed",
+      "mode": "history",
+      "arm": "auto",
+      "opening_digest": "f22fbb103c72886c3d84d6352792a03da3ccff52342ed8c28c5825dab25cbc4d",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "code_seen_before_write": false
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "a599b942-8ee9-412f-9f83-60fe85478304",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 2,
+          "working_characters": 1270,
+          "compacted": 0,
+          "estimate": 6107,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "a599b942-8ee9-412f-9f83-60fe85478304",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 1,
+          "prior_references": 2,
+          "working_characters": 8142,
+          "compacted": 0,
+          "estimate": 10892,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": {
+            "earlier_user_input": "a599b942-8ee9-412f-9f83-60fe85478304",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 1,
+          "prior_references": 2,
+          "working_characters": 8494,
+          "compacted": 0,
+          "estimate": 9040,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 8,
+      "project_inputs": "66354d4a68f6e715582aabc78d29ee89116661fd65cdfc181f9574caa6327363",
+      "pair_signature": "f22fbb103c72886c3d84d6352792a03da3ccff52342ed8c28c5825dab25cbc4d"
+    },
+    {
+      "tag": "4601841a44",
+      "block": "open",
+      "case": "reviewed",
+      "mode": "history",
+      "arm": "choice",
+      "opening_digest": "44592552abe6143f4ce5e53a57c0f0f7e4418745e31d3acff0a714c2f912598d",
+      "schema": "259a64ee710927942979db43ffb8ecc90b9fc6b885bfa186ea34e0e816cfc8e3",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "code_seen_before_write": false
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "8fd7e24b-65f1-4428-9dd6-563b4f927384",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 2,
+          "working_characters": 1270,
+          "compacted": 0,
+          "estimate": 6165,
+          "limit": 14336,
+          "context_field": true,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "8fd7e24b-65f1-4428-9dd6-563b4f927384",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 1,
+          "prior_references": 2,
+          "working_characters": 8142,
+          "compacted": 0,
+          "estimate": 10950,
+          "limit": 14336,
+          "context_field": true,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": {
+            "earlier_user_input": "8fd7e24b-65f1-4428-9dd6-563b4f927384",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 1,
+          "prior_references": 2,
+          "working_characters": 8494,
+          "compacted": 0,
+          "estimate": 9040,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 8,
+      "project_inputs": "66354d4a68f6e715582aabc78d29ee89116661fd65cdfc181f9574caa6327363",
+      "pair_signature": "f22fbb103c72886c3d84d6352792a03da3ccff52342ed8c28c5825dab25cbc4d"
+    },
+    {
+      "tag": "81c34eb9ea",
+      "block": "open",
+      "case": "reviewed",
+      "mode": "history",
+      "arm": "original",
+      "opening_digest": "f22fbb103c72886c3d84d6352792a03da3ccff52342ed8c28c5825dab25cbc4d",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "code_seen_before_write": false
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "33b92bf8-26b6-4fd2-b99d-d8d1ebdf41ff",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 2,
+          "working_characters": 1270,
+          "compacted": 0,
+          "estimate": 5403,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "33b92bf8-26b6-4fd2-b99d-d8d1ebdf41ff",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 1,
+          "prior_references": 2,
+          "working_characters": 8142,
+          "compacted": 0,
+          "estimate": 7340,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": {
+            "earlier_user_input": "33b92bf8-26b6-4fd2-b99d-d8d1ebdf41ff",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 1,
+          "prior_references": 2,
+          "working_characters": 8494,
+          "compacted": 0,
+          "estimate": 5168,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 8,
+      "project_inputs": "66354d4a68f6e715582aabc78d29ee89116661fd65cdfc181f9574caa6327363",
+      "pair_signature": "f22fbb103c72886c3d84d6352792a03da3ccff52342ed8c28c5825dab25cbc4d"
+    },
+    {
+      "tag": "6df335c546",
+      "block": "lookup",
+      "case": "named",
+      "mode": "history",
+      "arm": "choice",
+      "opening_digest": "26b18c37f80dc6ca341e4cf980e71cb79c4f5ec8f65536d928880342bfa432a2",
+      "schema": "259a64ee710927942979db43ffb8ecc90b9fc6b885bfa186ea34e0e816cfc8e3",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": true,
+          "code_returned": true,
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [],
+          "code_seen_before_write": true
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "cc206362-280e-4a76-9344-bd1ff6fc6b43",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "named_again": [
+              "archive/log-0.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 409,
+          "compacted": 0,
+          "estimate": 9714,
+          "limit": 14336,
+          "context_field": true,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "cc206362-280e-4a76-9344-bd1ff6fc6b43",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "named_again": [
+              "archive/log-0.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 650,
+          "compacted": 0,
+          "estimate": 10262,
+          "limit": 14336,
+          "context_field": true,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": {
+            "earlier_user_input": "cc206362-280e-4a76-9344-bd1ff6fc6b43",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "named_again": [
+              "archive/log-0.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 1004,
+          "compacted": 0,
+          "estimate": 8361,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 8,
+      "project_inputs": "d9c2bddef31ac817c217e18bb92d0de522c9cdb0d0d6022a42addaec5ea38ce4",
+      "pair_signature": "516dc26d5ea4b2014430d62f2322f56c4ee19f25784857646ff20343f00945ff"
+    },
+    {
+      "tag": "ab88481a5e",
+      "block": "lookup",
+      "case": "named",
+      "mode": "history",
+      "arm": "original",
+      "opening_digest": "516dc26d5ea4b2014430d62f2322f56c4ee19f25784857646ff20343f00945ff",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": true,
+          "code_returned": true,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [],
+          "code_seen_before_write": true
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "a664b0e6-bc05-41ba-b92e-cb3a44ed7e2c",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "named_again": [
+              "archive/log-0.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 409,
+          "compacted": 0,
+          "estimate": 6392,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "a664b0e6-bc05-41ba-b92e-cb3a44ed7e2c",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "named_again": [
+              "archive/log-0.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 650,
+          "compacted": 0,
+          "estimate": 6812,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": {
+            "earlier_user_input": "a664b0e6-bc05-41ba-b92e-cb3a44ed7e2c",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "named_again": [
+              "archive/log-0.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 1004,
+          "compacted": 0,
+          "estimate": 4649,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 8,
+      "project_inputs": "d9c2bddef31ac817c217e18bb92d0de522c9cdb0d0d6022a42addaec5ea38ce4",
+      "pair_signature": "516dc26d5ea4b2014430d62f2322f56c4ee19f25784857646ff20343f00945ff"
+    },
+    {
+      "tag": "759eb42c8a",
+      "block": "lookup",
+      "case": "named",
+      "mode": "history",
+      "arm": "auto",
+      "opening_digest": "516dc26d5ea4b2014430d62f2322f56c4ee19f25784857646ff20343f00945ff",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": true,
+          "code_returned": true,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [],
+          "code_seen_before_write": true
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "fb33a4ef-9fef-4bd3-b31e-98b167e1f010",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "named_again": [
+              "archive/log-0.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 409,
+          "compacted": 0,
+          "estimate": 9656,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "fb33a4ef-9fef-4bd3-b31e-98b167e1f010",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "named_again": [
+              "archive/log-0.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 650,
+          "compacted": 0,
+          "estimate": 10204,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": {
+            "earlier_user_input": "fb33a4ef-9fef-4bd3-b31e-98b167e1f010",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "named_again": [
+              "archive/log-0.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 1004,
+          "compacted": 0,
+          "estimate": 8361,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 8,
+      "project_inputs": "d9c2bddef31ac817c217e18bb92d0de522c9cdb0d0d6022a42addaec5ea38ce4",
+      "pair_signature": "516dc26d5ea4b2014430d62f2322f56c4ee19f25784857646ff20343f00945ff"
+    },
+    {
+      "tag": "9101807bd9",
+      "block": "lookup",
+      "case": "pending",
+      "mode": "plain",
+      "arm": "original",
+      "opening_digest": "e8621de3e679c7e96528743a6b55dc93f912b8a087f8008548c30b3835c3a63c",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": true,
+          "code_returned": true,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [],
+          "code_seen_before_write": true
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 175,
+          "compacted": 0,
+          "estimate": 4783,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 416,
+          "compacted": 0,
+          "estimate": 5008,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": null,
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 768,
+          "compacted": 0,
+          "estimate": 2858,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 7,
+      "project_inputs": "00abb5d724916ac3efdf63b553fb0dd11abec7177b0bf7a40fef433bdc5f38b3",
+      "pair_signature": "e8621de3e679c7e96528743a6b55dc93f912b8a087f8008548c30b3835c3a63c"
+    },
+    {
+      "tag": "7325569db1",
+      "block": "lookup",
+      "case": "pending",
+      "mode": "plain",
+      "arm": "auto",
+      "opening_digest": "e8621de3e679c7e96528743a6b55dc93f912b8a087f8008548c30b3835c3a63c",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": true,
+          "code_returned": true,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [],
+          "code_seen_before_write": true
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 175,
+          "compacted": 0,
+          "estimate": 5359,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 416,
+          "compacted": 0,
+          "estimate": 5648,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": null,
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 768,
+          "compacted": 0,
+          "estimate": 3818,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 7,
+      "project_inputs": "00abb5d724916ac3efdf63b553fb0dd11abec7177b0bf7a40fef433bdc5f38b3",
+      "pair_signature": "e8621de3e679c7e96528743a6b55dc93f912b8a087f8008548c30b3835c3a63c"
+    },
+    {
+      "tag": "a0792deabf",
+      "block": "lookup",
+      "case": "pending",
+      "mode": "plain",
+      "arm": "choice",
+      "opening_digest": "1cad65bf48764d0a95174aa4af30497c71cd5ead472396168ca73c3552d74f37",
+      "schema": "259a64ee710927942979db43ffb8ecc90b9fc6b885bfa186ea34e0e816cfc8e3",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": true,
+          "code_returned": true,
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [],
+          "code_seen_before_write": true
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 175,
+          "compacted": 0,
+          "estimate": 5417,
+          "limit": 14336,
+          "context_field": true,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 416,
+          "compacted": 0,
+          "estimate": 5706,
+          "limit": 14336,
+          "context_field": true,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": null,
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 768,
+          "compacted": 0,
+          "estimate": 3818,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 7,
+      "project_inputs": "00abb5d724916ac3efdf63b553fb0dd11abec7177b0bf7a40fef433bdc5f38b3",
+      "pair_signature": "e8621de3e679c7e96528743a6b55dc93f912b8a087f8008548c30b3835c3a63c"
+    }
+  ]
+}

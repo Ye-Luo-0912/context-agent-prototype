@@ -1,0 +1,965 @@
+{
+  "model": "gpt-6.3-astra",
+  "binary": "3829e2fda428f4b310681ced51b20445aa9bfe2f21ab421cea99c2d249cee5f8",
+  "boundary": {
+    "original_second": "d7a765274c302e1fd36fb7a12152f4f2029ea6dcc5f0957f135164cbb923cdd3",
+    "rebuilt_second": "dc30e7e9b5e867daeb28c7787f713503cd366ebcc8022c6e4b9a7b57384b8492",
+    "pair_after_comparison": "69ed0d7fec04e1208fb3ff0480ec26eae38caa7f62d671e008f20e08f4bae70e",
+    "matched": true,
+    "local_first_response_count": 1,
+    "remaining": 2,
+    "cache_key_reused": false
+  },
+  "original_journal": "5cabf252eb536202f62f51ab4fc37d66615eeff631d8454a3f6f6034750a429b",
+  "extra_journal": "982b8160864e38c63ebd2c5011990054cebe266c075a3536d5e038678cab75af",
+  "previous_with_reservations": 55295144,
+  "ceiling": 70000000,
+  "total_with_reservations": 61488224,
+  "added": {
+    "input": 57383,
+    "cached": 0,
+    "written": 57362,
+    "output": 1138,
+    "reasoning": 0,
+    "high": 6193080,
+    "milliseconds": 33453,
+    "requests": 7,
+    "uncached_nonwrite": 21
+  },
+  "entire_trial": {
+    "input": 108746,
+    "cached": 0,
+    "written": 108698,
+    "output": 2417,
+    "reasoning": 0,
+    "high": 11840440,
+    "milliseconds": 73953,
+    "requests": 16,
+    "uncached_nonwrite": 48
+  },
+  "totals": {
+    "base": {
+      "input": 77605,
+      "cached": 0,
+      "written": 77578,
+      "output": 1407,
+      "reasoning": 0,
+      "high": 8322760,
+      "milliseconds": 42781,
+      "requests": 9,
+      "uncached_nonwrite": 27
+    },
+    "base_without_reverse": {
+      "input": 51822,
+      "cached": 0,
+      "written": 51804,
+      "output": 930,
+      "reasoning": 0,
+      "high": 5553840,
+      "milliseconds": 27703,
+      "requests": 6,
+      "uncached_nonwrite": 18
+    },
+    "linked": {
+      "input": 31141,
+      "cached": 0,
+      "written": 31120,
+      "output": 1010,
+      "reasoning": 0,
+      "high": 3517680,
+      "milliseconds": 31172,
+      "requests": 7,
+      "uncached_nonwrite": 21
+    },
+    "linked_without_reverse": {
+      "input": 22000,
+      "cached": 0,
+      "written": 21985,
+      "output": 751,
+      "reasoning": 0,
+      "high": 2500100,
+      "milliseconds": 23297,
+      "requests": 5,
+      "uncached_nonwrite": 15
+    }
+  },
+  "rows": [
+    {
+      "name": "support-base",
+      "case": "support",
+      "linked": false,
+      "blind_id": "B4",
+      "answer_pass": true,
+      "answer_delivered": true,
+      "tools": [
+        {
+          "request": 1,
+          "name": "task.notes",
+          "args": {
+            "op": "list"
+          }
+        },
+        {
+          "request": 1,
+          "name": "fs.read",
+          "args": {
+            "path": "archive/operator.txt"
+          }
+        },
+        {
+          "request": 1,
+          "name": "fs.read",
+          "args": {
+            "path": "archive/manifest.txt"
+          }
+        },
+        {
+          "request": 1,
+          "name": "fs.read",
+          "args": {
+            "path": "archive/clocks.txt"
+          }
+        },
+        {
+          "request": 2,
+          "name": "search.grep",
+          "args": {
+            "pattern": "DL-482|handover|arrival|delivery"
+          }
+        },
+        {
+          "request": 2,
+          "name": "context.manage",
+          "args": {
+            "op": "search",
+            "query": "trace"
+          }
+        }
+      ],
+      "tool_results": [
+        [
+          "task.notes",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "search.grep",
+          true
+        ],
+        [
+          "context.manage",
+          true
+        ]
+      ],
+      "calls": [
+        {
+          "input": 3639,
+          "cached": 0,
+          "written": 3636,
+          "output": 84,
+          "reasoning": 0,
+          "high": 397440,
+          "milliseconds": 5187,
+          "index": 0,
+          "wire_sha": "ba0e07b10bd3a8d535c09b9029729191866e2bc7a6cc1e5b15780364453dff20",
+          "ids": [
+            "dock"
+          ],
+          "child": false,
+          "review": false,
+          "notes_bytes": 408,
+          "remaining": 3,
+          "full_distractors": [],
+          "timeline_and_scan": [
+            false,
+            false
+          ],
+          "batch": "prior"
+        },
+        {
+          "input": 11881,
+          "cached": 0,
+          "written": 11878,
+          "output": 62,
+          "reasoning": 0,
+          "high": 1212840,
+          "milliseconds": 3312,
+          "index": 1,
+          "wire_sha": "b0e6f8582e5b680c498107341d3d798a721b2f1d32a2e9552c84959f0499fefe",
+          "ids": [
+            "dock"
+          ],
+          "child": false,
+          "review": false,
+          "notes_bytes": 408,
+          "remaining": 2,
+          "full_distractors": [
+            "memo-0.txt",
+            "memo-1.txt"
+          ],
+          "timeline_and_scan": [
+            false,
+            false
+          ],
+          "batch": "prior"
+        },
+        {
+          "input": 10352,
+          "cached": 0,
+          "written": 10349,
+          "output": 355,
+          "reasoning": 0,
+          "high": 1177140,
+          "milliseconds": 7391,
+          "index": 2,
+          "wire_sha": "e404b450275f8ab807044b50df95d14c338e1385d6613379ae1988c8d7564481",
+          "ids": [
+            "dock"
+          ],
+          "child": false,
+          "review": false,
+          "notes_bytes": 408,
+          "remaining": 1,
+          "full_distractors": [
+            "memo-0.txt",
+            "memo-1.txt"
+          ],
+          "timeline_and_scan": [
+            true,
+            true
+          ],
+          "batch": "prior"
+        }
+      ],
+      "total": {
+        "input": 25872,
+        "cached": 0,
+        "written": 25863,
+        "output": 501,
+        "reasoning": 0,
+        "high": 2787420,
+        "milliseconds": 15890,
+        "requests": 3,
+        "uncached_nonwrite": 9
+      }
+    },
+    {
+      "name": "support-linked",
+      "case": "support",
+      "linked": true,
+      "blind_id": "B1",
+      "answer_pass": true,
+      "answer_delivered": true,
+      "tools": [
+        {
+          "request": 1,
+          "name": "task.notes",
+          "args": {
+            "op": "list"
+          }
+        },
+        {
+          "request": 1,
+          "name": "search.grep",
+          "args": {
+            "ignore_case": true,
+            "path_pattern": "^(?!other)",
+            "pattern": "DL-482|handover|arrival|delivery"
+          }
+        },
+        {
+          "request": 2,
+          "name": "search.grep",
+          "args": {
+            "path_pattern": "^[^o]",
+            "pattern": "."
+          }
+        }
+      ],
+      "tool_results": [
+        [
+          "task.notes",
+          true
+        ],
+        [
+          "search.grep",
+          false
+        ],
+        [
+          "search.grep",
+          true
+        ]
+      ],
+      "calls": [
+        {
+          "input": 3874,
+          "cached": 0,
+          "written": 3871,
+          "output": 71,
+          "reasoning": 0,
+          "high": 415740,
+          "milliseconds": 2704,
+          "index": 0,
+          "wire_sha": "a481b0f4e205eece2f44e01a459e82f75c3522b2fc8bad6754fdbc42170b6702",
+          "ids": [
+            "dock",
+            "carrier",
+            "gap",
+            "calibration"
+          ],
+          "child": false,
+          "review": false,
+          "notes_bytes": 1354,
+          "remaining": 3,
+          "full_distractors": [],
+          "timeline_and_scan": [
+            false,
+            false
+          ],
+          "batch": "prior"
+        },
+        {
+          "input": 5348,
+          "cached": 0,
+          "written": 5345,
+          "output": 27,
+          "reasoning": 0,
+          "high": 545540,
+          "milliseconds": 2609,
+          "index": 1,
+          "wire_sha": "028d3f561a9b54c3e3fbe6d3d8afec269af466431525e312007a57cdec70218f",
+          "ids": [
+            "dock",
+            "carrier",
+            "gap",
+            "calibration"
+          ],
+          "child": false,
+          "review": false,
+          "notes_bytes": 1354,
+          "remaining": 2,
+          "full_distractors": [],
+          "timeline_and_scan": [
+            false,
+            false
+          ],
+          "batch": "prior"
+        },
+        {
+          "input": 3473,
+          "cached": 0,
+          "written": 3470,
+          "output": 337,
+          "reasoning": 0,
+          "high": 482040,
+          "milliseconds": 9235,
+          "index": 2,
+          "wire_sha": "fc990e371db3961ab4dfea9df25ca406a2b07067d8ddc3774f829188c550a8b4",
+          "ids": [
+            "dock",
+            "carrier",
+            "gap",
+            "calibration"
+          ],
+          "child": false,
+          "review": false,
+          "notes_bytes": 1354,
+          "remaining": 1,
+          "full_distractors": [],
+          "timeline_and_scan": [
+            true,
+            true
+          ],
+          "batch": "prior"
+        }
+      ],
+      "total": {
+        "input": 12695,
+        "cached": 0,
+        "written": 12686,
+        "output": 435,
+        "reasoning": 0,
+        "high": 1443320,
+        "milliseconds": 14548,
+        "requests": 3,
+        "uncached_nonwrite": 9
+      }
+    },
+    {
+      "name": "reverse-linked",
+      "case": "reverse",
+      "linked": true,
+      "blind_id": "B3",
+      "answer_pass": true,
+      "answer_delivered": true,
+      "tools": [
+        {
+          "request": 1,
+          "name": "task.notes",
+          "args": {
+            "op": "list"
+          }
+        },
+        {
+          "request": 1,
+          "name": "search.grep",
+          "args": {
+            "path": "trace",
+            "pattern": "DL-637|handover|UTC"
+          }
+        },
+        {
+          "request": 2,
+          "name": "task.manage",
+          "args": {}
+        }
+      ],
+      "tool_results": [
+        [
+          "task.notes",
+          true
+        ],
+        [
+          "search.grep",
+          true
+        ],
+        [
+          "task.manage",
+          true
+        ]
+      ],
+      "calls": [
+        {
+          "input": 3862,
+          "cached": 0,
+          "written": 3859,
+          "output": 60,
+          "reasoning": 0,
+          "high": 410140,
+          "milliseconds": 2594,
+          "index": 0,
+          "wire_sha": "dc67d77e1b36a67847a4b23cf188da0dd6431663cdedb46307114a97b6964f07",
+          "ids": [
+            "dock",
+            "carrier",
+            "gap",
+            "calibration"
+          ],
+          "child": false,
+          "review": false,
+          "notes_bytes": 1354,
+          "remaining": 3,
+          "full_distractors": [],
+          "timeline_and_scan": [
+            false,
+            false
+          ],
+          "batch": "prior"
+        },
+        {
+          "input": 5279,
+          "cached": 0,
+          "written": 5276,
+          "output": 199,
+          "reasoning": 0,
+          "high": 607440,
+          "milliseconds": 5281,
+          "index": 1,
+          "wire_sha": "39225367fd96a742f8001e86bf4614b9810dd469e5a663a90da1fa5978faca71",
+          "ids": [
+            "dock",
+            "carrier",
+            "gap",
+            "calibration"
+          ],
+          "child": false,
+          "review": false,
+          "notes_bytes": 1354,
+          "remaining": 2,
+          "full_distractors": [],
+          "timeline_and_scan": [
+            true,
+            true
+          ],
+          "batch": "prior"
+        }
+      ],
+      "total": {
+        "input": 9141,
+        "cached": 0,
+        "written": 9135,
+        "output": 259,
+        "reasoning": 0,
+        "high": 1017580,
+        "milliseconds": 7875,
+        "requests": 2,
+        "uncached_nonwrite": 6
+      }
+    },
+    {
+      "name": "reverse-base",
+      "case": "reverse",
+      "linked": false,
+      "blind_id": "B7",
+      "answer_pass": true,
+      "answer_delivered": true,
+      "tools": [
+        {
+          "request": 1,
+          "name": "fs.read",
+          "args": {
+            "path": "archive/clocks.txt"
+          }
+        },
+        {
+          "request": 1,
+          "name": "fs.read",
+          "args": {
+            "path": "archive/operator.txt"
+          }
+        },
+        {
+          "request": 1,
+          "name": "fs.read",
+          "args": {
+            "path": "archive/manifest.txt"
+          }
+        },
+        {
+          "request": 1,
+          "name": "task.notes",
+          "args": {
+            "op": "list"
+          }
+        },
+        {
+          "request": 2,
+          "name": "search.grep",
+          "args": {
+            "pattern": "DL-637|handover|arrival|delivery|mirror"
+          }
+        }
+      ],
+      "tool_results": [
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "task.notes",
+          true
+        ],
+        [
+          "search.grep",
+          true
+        ]
+      ],
+      "calls": [
+        {
+          "input": 3655,
+          "cached": 0,
+          "written": 3652,
+          "output": 84,
+          "reasoning": 0,
+          "high": 399040,
+          "milliseconds": 2187,
+          "index": 0,
+          "wire_sha": "ef45349446b68a6dc63b3a6e4757366c55b315708d6ad1fe862a640a124beebd",
+          "ids": [
+            "dock"
+          ],
+          "child": false,
+          "review": false,
+          "notes_bytes": 408,
+          "remaining": 3,
+          "full_distractors": [],
+          "timeline_and_scan": [
+            false,
+            false
+          ],
+          "batch": "prior"
+        },
+        {
+          "input": 11919,
+          "cached": 0,
+          "written": 11916,
+          "output": 30,
+          "reasoning": 0,
+          "high": 1203840,
+          "milliseconds": 3516,
+          "index": 1,
+          "wire_sha": "bb35c9446adaaacb592091b495d2a7b04a7389107f2c2fddf18080bf4d06eb1b",
+          "ids": [
+            "dock"
+          ],
+          "child": false,
+          "review": false,
+          "notes_bytes": 408,
+          "remaining": 2,
+          "full_distractors": [
+            "memo-0.txt",
+            "memo-1.txt"
+          ],
+          "timeline_and_scan": [
+            false,
+            false
+          ],
+          "batch": "new"
+        },
+        {
+          "input": 10209,
+          "cached": 0,
+          "written": 10206,
+          "output": 363,
+          "reasoning": 0,
+          "high": 1166040,
+          "milliseconds": 9375,
+          "index": 2,
+          "wire_sha": "2d4a32d32f27ef1d82c8366b23e1cde5f1202f3af1665c3bd23f7964d4c3f6d9",
+          "ids": [
+            "dock"
+          ],
+          "child": false,
+          "review": false,
+          "notes_bytes": 408,
+          "remaining": 1,
+          "full_distractors": [
+            "memo-0.txt",
+            "memo-1.txt"
+          ],
+          "timeline_and_scan": [
+            true,
+            true
+          ],
+          "batch": "new"
+        }
+      ],
+      "total": {
+        "input": 25783,
+        "cached": 0,
+        "written": 25774,
+        "output": 477,
+        "reasoning": 0,
+        "high": 2768920,
+        "milliseconds": 15078,
+        "requests": 3,
+        "uncached_nonwrite": 9
+      }
+    },
+    {
+      "name": "open-base",
+      "case": "open",
+      "linked": false,
+      "blind_id": "B6",
+      "answer_pass": true,
+      "answer_delivered": true,
+      "tools": [
+        {
+          "request": 1,
+          "name": "fs.read",
+          "args": {
+            "path": "archive/operator.txt"
+          }
+        },
+        {
+          "request": 1,
+          "name": "fs.read",
+          "args": {
+            "path": "archive/clocks.txt"
+          }
+        },
+        {
+          "request": 1,
+          "name": "fs.read",
+          "args": {
+            "path": "archive/manifest.txt"
+          }
+        },
+        {
+          "request": 1,
+          "name": "task.notes",
+          "args": {
+            "op": "list"
+          }
+        },
+        {
+          "request": 2,
+          "name": "search.grep",
+          "args": {
+            "pattern": "DL-915|handover|arrival|delivery"
+          }
+        },
+        {
+          "request": 2,
+          "name": "context.manage",
+          "args": {
+            "limit": 15,
+            "op": "search",
+            "query": "DL-915"
+          }
+        }
+      ],
+      "tool_results": [
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "task.notes",
+          true
+        ],
+        [
+          "search.grep",
+          true
+        ],
+        [
+          "context.manage",
+          true
+        ]
+      ],
+      "calls": [
+        {
+          "input": 3650,
+          "cached": 0,
+          "written": 3647,
+          "output": 84,
+          "reasoning": 0,
+          "high": 398540,
+          "milliseconds": 2188,
+          "index": 0,
+          "wire_sha": "9e6b68da008418a52c48d14cce53d98f7e06cd59ae742448d3f2ec71ab4b7cad",
+          "ids": [
+            "dock"
+          ],
+          "child": false,
+          "review": false,
+          "notes_bytes": 408,
+          "remaining": 3,
+          "full_distractors": [],
+          "timeline_and_scan": [
+            false,
+            false
+          ],
+          "batch": "new"
+        },
+        {
+          "input": 11924,
+          "cached": 0,
+          "written": 11921,
+          "output": 68,
+          "reasoning": 0,
+          "high": 1219540,
+          "milliseconds": 3266,
+          "index": 1,
+          "wire_sha": "7865b232fc984f85fa8843b14109e9b9bd29d1018a7b60a15d841b75fc134931",
+          "ids": [
+            "dock"
+          ],
+          "child": false,
+          "review": false,
+          "notes_bytes": 408,
+          "remaining": 2,
+          "full_distractors": [
+            "memo-0.txt",
+            "memo-1.txt"
+          ],
+          "timeline_and_scan": [
+            false,
+            false
+          ],
+          "batch": "new"
+        },
+        {
+          "input": 10376,
+          "cached": 0,
+          "written": 10373,
+          "output": 277,
+          "reasoning": 0,
+          "high": 1148340,
+          "milliseconds": 6359,
+          "index": 2,
+          "wire_sha": "dac2bd5b0b4836ab3176a5f4e2c79b711f56dd59e35b6be3e7e1fd7c03e11bf2",
+          "ids": [
+            "dock"
+          ],
+          "child": false,
+          "review": false,
+          "notes_bytes": 408,
+          "remaining": 1,
+          "full_distractors": [
+            "memo-0.txt",
+            "memo-1.txt"
+          ],
+          "timeline_and_scan": [
+            true,
+            true
+          ],
+          "batch": "new"
+        }
+      ],
+      "total": {
+        "input": 25950,
+        "cached": 0,
+        "written": 25941,
+        "output": 429,
+        "reasoning": 0,
+        "high": 2766420,
+        "milliseconds": 11813,
+        "requests": 3,
+        "uncached_nonwrite": 9
+      }
+    },
+    {
+      "name": "open-linked",
+      "case": "open",
+      "linked": true,
+      "blind_id": "B5",
+      "answer_pass": true,
+      "answer_delivered": true,
+      "tools": [
+        {
+          "request": 1,
+          "name": "task.notes",
+          "args": {
+            "op": "list"
+          }
+        },
+        {
+          "request": 1,
+          "name": "search.grep",
+          "args": {
+            "limit": 20,
+            "path": "trace",
+            "pattern": "."
+          }
+        },
+        {
+          "request": 1,
+          "name": "search.grep",
+          "args": {
+            "limit": 15,
+            "path": "archive",
+            "pattern": "."
+          }
+        },
+        {
+          "request": 2,
+          "name": "task.manage",
+          "args": {}
+        }
+      ],
+      "tool_results": [
+        [
+          "task.notes",
+          true
+        ],
+        [
+          "search.grep",
+          true
+        ],
+        [
+          "search.grep",
+          true
+        ],
+        [
+          "task.manage",
+          true
+        ]
+      ],
+      "calls": [
+        {
+          "input": 3893,
+          "cached": 0,
+          "written": 3890,
+          "output": 80,
+          "reasoning": 0,
+          "high": 421240,
+          "milliseconds": 3171,
+          "index": 0,
+          "wire_sha": "6a0d1752c6607d20465e8a6dae9b8c7ec8946f17c8f21f183d4a8ebe8e471e53",
+          "ids": [
+            "dock",
+            "carrier",
+            "gap",
+            "calibration"
+          ],
+          "child": false,
+          "review": false,
+          "notes_bytes": 1354,
+          "remaining": 3,
+          "full_distractors": [],
+          "timeline_and_scan": [
+            false,
+            false
+          ],
+          "batch": "new"
+        },
+        {
+          "input": 5412,
+          "cached": 0,
+          "written": 5409,
+          "output": 236,
+          "reasoning": 0,
+          "high": 635540,
+          "milliseconds": 5578,
+          "index": 1,
+          "wire_sha": "a37add49c6215aa4b9cb7fe4e52c906b1367c188a5cc1d9edba61b5b0d61cb02",
+          "ids": [
+            "dock",
+            "carrier",
+            "gap",
+            "calibration"
+          ],
+          "child": false,
+          "review": false,
+          "notes_bytes": 1354,
+          "remaining": 2,
+          "full_distractors": [],
+          "timeline_and_scan": [
+            true,
+            true
+          ],
+          "batch": "new"
+        }
+      ],
+      "total": {
+        "input": 9305,
+        "cached": 0,
+        "written": 9299,
+        "output": 316,
+        "reasoning": 0,
+        "high": 1056780,
+        "milliseconds": 8749,
+        "requests": 2,
+        "uncached_nonwrite": 6
+      }
+    }
+  ]
+}

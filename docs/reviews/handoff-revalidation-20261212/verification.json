@@ -1,0 +1,259 @@
+{
+  "first_commit": "6792eb49bd9baa46d5adbacf9ccf0b392c9295f4",
+  "followup_commit": "38e504c70fb9187c33cf85e45ac4c280bd9891dc",
+  "final_commit": "7a2c8dbe011c17a48b73fa786b0647d225c8aa88",
+  "platforms": {
+    "windows": {
+      "initial": {
+        "lib": {
+          "agent-compose": {
+            "passed": 86,
+            "ignored": 1
+          },
+          "agent-contracts": {
+            "passed": 320,
+            "ignored": 0
+          },
+          "agent-runtime": {
+            "passed": 837,
+            "ignored": 2
+          }
+        },
+        "integration": {
+          "autonomous_execution": {
+            "passed": 57,
+            "ignored": 0
+          },
+          "input_budget_repacking": {
+            "passed": 13,
+            "ignored": 0
+          },
+          "turn": {
+            "passed": 225,
+            "ignored": 1
+          }
+        },
+        "clippy": "passed",
+        "extended_compose": {
+          "task_notes": {
+            "reference_commit": "4015b6e34739798249961dc70fd8f2751de90be5",
+            "same_named_failures_and_unconfirmed_paths_as_frozen_p1": {
+              "task_notes::structured_notes_survive_compaction_and_two_cold_restores_with_source_invalidation": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rollup/parse.py\",\"rollup/report.py\"]."
+            },
+            "result": "test result: FAILED. 1 passed; 1 failed; 1 ignored; 0 measured; 15 filtered out"
+          },
+          "project_memory": {
+            "reference_commit": "4015b6e34739798249961dc70fd8f2751de90be5",
+            "same_named_failures_and_unconfirmed_paths_as_frozen_p1": {
+              "project_memory::project_memory_keeps_task_scope_and_rechecks_observed_absence": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"tests/test_agent.py\"].",
+              "project_memory::explicit_project_memory_request_finds_and_uses_evidence_after_a_stale_first_page": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rollup/__main__.py\",\"rollup/parse.py\",\"rollup/report.py\"].",
+              "project_memory::project_memory_named_sessions_reuse_real_cross_file_findings_and_report_invalidation": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rollup/parse.py\"]."
+            },
+            "result": "test result: FAILED. 6 passed; 3 failed; 1 ignored; 0 measured; 8 filtered out"
+          }
+        },
+        "native": {
+          "task_note_history_native": 2,
+          "task_note_selection_trial": 3,
+          "decision_sources_native": 7,
+          "review_recovery_native": 25,
+          "natural_note_recall_native": 17,
+          "reply_evidence": "24 late-edit cases, five controls and additional scope checks passed",
+          "long_context": [
+            {
+              "changed": false,
+              "edit_during_answer": false,
+              "cold_reads": [],
+              "cold_requests": 1,
+              "delivery": "delivered",
+              "failures": []
+            },
+            {
+              "changed": true,
+              "edit_during_answer": false,
+              "cold_reads": [
+                "src/router.rs"
+              ],
+              "cold_requests": 2,
+              "delivery": "delivered",
+              "failures": []
+            },
+            {
+              "changed": true,
+              "edit_during_answer": true,
+              "cold_reads": [
+                "src/router.rs"
+              ],
+              "cold_requests": 3,
+              "delivery": "delivered",
+              "failures": []
+            }
+          ]
+        }
+      },
+      "write_refresh": {
+        "tests": {
+          "agent-runtime": {
+            "passed": 837,
+            "ignored": 2
+          },
+          "autonomous_execution": {
+            "passed": 57,
+            "ignored": 0
+          },
+          "input_budget_repacking": {
+            "passed": 13,
+            "ignored": 0
+          }
+        },
+        "clippy": "passed"
+      },
+      "final": {
+        "binary_sha256": "9d2f9a77fef885b003a33fdfbd427d08c835b4c2d2a2b469c6913519d18101f4",
+        "session_clippy": "passed",
+        "native": {
+          "handoff": 18,
+          "write_refresh": 12,
+          "multi_source": 7,
+          "search": 9
+        }
+      },
+      "logs_sha256": {
+        "integration": "db8739f50112dd693a0c0ed22051e432cdab7f9030a0c5a010c5d36f1e5c9c8b",
+        "lib": "fc4f10a565d691d98bbcb915e93aafbcce106e630f62a05310801eb70a989487",
+        "clippy": "c1e5125aba0ddb7848c3315f455ec00c13a764051f4e7dd77567e0316fe87fee",
+        "post-rust": "1cc9843ad1e3621b02461f81014c221ce1703e25c1fc78f788fa0e50d388dc18",
+        "post-clippy": "dfdf54aad0b2cdc3f649720afed90b22072668ffd2f353beb362568d40eaa991",
+        "final-clippy": "634207555d363585c895df9032caffe238ea2881569093e58f76e9a280e17bda",
+        "compose-task_notes": "a37862075071a82e2540d4d8ba989963509667288c8bd901d7e0b8f88933dbd3",
+        "compose-project_memory": "0518ee2698f1cce3bbd7ecac69b785d9a4e9e3c15c37f902088cb59284a06a7b"
+      }
+    },
+    "ubuntu": {
+      "initial": {
+        "lib": {
+          "agent-compose": {
+            "passed": 87,
+            "ignored": 1
+          },
+          "agent-contracts": {
+            "passed": 320,
+            "ignored": 0
+          },
+          "agent-runtime": {
+            "passed": 839,
+            "ignored": 2
+          }
+        },
+        "integration": {
+          "autonomous_execution": {
+            "passed": 57,
+            "ignored": 0
+          },
+          "input_budget_repacking": {
+            "passed": 13,
+            "ignored": 0
+          },
+          "turn": {
+            "passed": 225,
+            "ignored": 1
+          }
+        },
+        "clippy": "passed",
+        "extended_compose": {
+          "task_notes": {
+            "reference_commit": "4015b6e34739798249961dc70fd8f2751de90be5",
+            "same_named_failures_and_unconfirmed_paths_as_frozen_p1": {
+              "task_notes::structured_notes_survive_compaction_and_two_cold_restores_with_source_invalidation": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rollup/parse.py\",\"rollup/report.py\"]."
+            },
+            "result": "test result: FAILED. 1 passed; 1 failed; 1 ignored; 0 measured; 16 filtered out"
+          },
+          "project_memory": {
+            "reference_commit": "4015b6e34739798249961dc70fd8f2751de90be5",
+            "same_named_failures_and_unconfirmed_paths_as_frozen_p1": {
+              "project_memory::project_memory_keeps_task_scope_and_rechecks_observed_absence": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"tests/test_agent.py\"].",
+              "project_memory::explicit_project_memory_request_finds_and_uses_evidence_after_a_stale_first_page": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rollup/__main__.py\",\"rollup/parse.py\",\"rollup/report.py\"].",
+              "project_memory::project_memory_named_sessions_reuse_real_cross_file_findings_and_report_invalidation": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rollup/parse.py\"]."
+            },
+            "result": "test result: FAILED. 6 passed; 3 failed; 2 ignored; 0 measured; 8 filtered out"
+          }
+        },
+        "native": {
+          "task_note_history_native": 2,
+          "task_note_selection_trial": 3,
+          "decision_sources_native": 7,
+          "review_recovery_native": 25,
+          "natural_note_recall_native": 17,
+          "reply_evidence": "24 late-edit cases, five controls and additional scope checks passed",
+          "long_context": [
+            {
+              "changed": false,
+              "edit_during_answer": false,
+              "cold_reads": [],
+              "cold_requests": 1,
+              "delivery": "delivered",
+              "failures": []
+            },
+            {
+              "changed": true,
+              "edit_during_answer": false,
+              "cold_reads": [
+                "src/router.rs"
+              ],
+              "cold_requests": 2,
+              "delivery": "delivered",
+              "failures": []
+            },
+            {
+              "changed": true,
+              "edit_during_answer": true,
+              "cold_reads": [
+                "src/router.rs"
+              ],
+              "cold_requests": 3,
+              "delivery": "delivered",
+              "failures": []
+            }
+          ]
+        }
+      },
+      "write_refresh": {
+        "tests": {
+          "agent-runtime": {
+            "passed": 839,
+            "ignored": 2
+          },
+          "autonomous_execution": {
+            "passed": 57,
+            "ignored": 0
+          },
+          "input_budget_repacking": {
+            "passed": 13,
+            "ignored": 0
+          }
+        },
+        "clippy": "passed"
+      },
+      "final": {
+        "binary_sha256": "e1305f150ddbf5459ea501c000e763bd4d1ca63d288043cfcfd085c39257c9cb",
+        "session_clippy": "passed",
+        "native": {
+          "handoff": 18,
+          "write_refresh": 12,
+          "multi_source": 7,
+          "search": 9
+        }
+      },
+      "logs_sha256": {
+        "integration": "ddcf750291d47c2ff9d375e403637f824bc9c14faf2e989b49a92181a3b135cd",
+        "lib": "023296d570257c66b1981d55efa57f8cdaa343ab5f61c66e27231164992d4cdd",
+        "clippy": "9da54a0a89fbecec7a897148f6f0e9518fe7fee25a275373b012a6ae76304116",
+        "post-rust": "ba14afa7f33d63bb062e5b3fb03433b48ce2cda9df15b4335a66568b3dd18a70",
+        "post-clippy": "26c81d46c8ec73f2ec5ac91ecccd6a1cabecea24f64a0d493c6043e4d7fe2d1f",
+        "final-clippy": "fd1a5328faee8fec7f26268a46a32dae4c4bdb0247a1d73d66772ef1513084f0",
+        "compose-task_notes": "a0d534ed5f0822b86e90a066bc71225c634b82703f2424c29353d3ff9ad6643b",
+        "compose-project_memory": "5ffd0f51ab0c60a5355ea42bce6b549b07427046c92f1c1fd5911b3765054048"
+      }
+    }
+  }
+}

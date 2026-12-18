@@ -17,6 +17,8 @@ pub const MAX_TASK_NOTE_BYTES: usize = 8192;
 #[serde(rename_all = "snake_case")]
 pub enum TaskNoteKind {
     Finding,
+    /// A provisional interpretation that may precede source collection.
+    Hypothesis,
     Work,
     Failure,
 }
@@ -46,6 +48,8 @@ pub enum TaskNoteRequest {
     List {
         #[serde(default)]
         id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        revision: Option<u64>,
     },
     Put {
         id: String,
@@ -66,13 +70,20 @@ pub enum TaskNoteRequest {
 impl TaskNoteRequest {
     pub fn validate(&self) -> Result<(), String> {
         match self {
-            Self::List { id } => {
+            Self::List { id, revision } => {
                 if let Some(id) = id {
                     validate_note_id(id)?;
+                }
+                if revision.is_some() && (id.is_none() || *revision == Some(0)) {
+                    return Err(
+                        "task note revision lookup requires an ID and a positive revision".into(),
+                    );
                 }
             }
             Self::Put {
                 id,
+                kind,
+                scope,
                 text,
                 evidence_call_ids,
                 evidence_paths,
@@ -82,7 +93,11 @@ impl TaskNoteRequest {
                 if text.trim().is_empty() || text.chars().count() > MAX_TASK_NOTE_TEXT {
                     return Err("task note text must contain 1..=400 characters".into());
                 }
-                if evidence_call_ids.is_empty() == evidence_paths.is_empty() {
+                let has_no_source = evidence_call_ids.is_empty() && evidence_paths.is_empty();
+                if (!evidence_call_ids.is_empty() && !evidence_paths.is_empty())
+                    || has_no_source
+                        && (*kind != TaskNoteKind::Hypothesis || *scope != TaskNoteScope::Task)
+                {
                     return Err(
                         "task notes require exactly one of evidence_call_ids or evidence_paths"
                             .into(),
@@ -172,6 +187,16 @@ pub struct TaskNote {
     pub evidence: Vec<TaskNoteEvidence>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub basis: Option<TaskNoteBasis>,
+}
+
+/// A returned record's dependencies for final freshness checks. These
+/// describe historical scope and never supply a current body or permission.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NoteReplyDependency {
+    pub note_id: String,
+    pub revision: u64,
+    pub files: Vec<FileBodyWindow>,
+    pub absent_paths: Vec<String>,
 }
 
 /// Counts sources by the coverage of their workspace observations. Sealed

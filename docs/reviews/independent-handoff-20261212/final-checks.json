@@ -1,0 +1,274 @@
+{
+  "tested": "a8f3f91ec415346eafe0d1d6a40f3d579e563952",
+  "final_commit": "001ecc12e1cdde3c38f3bdb813562e7a8fe62f9f",
+  "archive_sha256": "84e572e7460409fb60710a3b77a5ecad26dfea194534359bcfbede8112568021",
+  "commands": [
+    "cargo build --offline --locked -p agent-tui --bin agent-session",
+    "cargo test --offline --locked -p agent-runtime --lib -- --test-threads 4",
+    "cargo clippy --offline --locked -p agent-runtime --lib --tests -- -D warnings"
+  ],
+  "platforms": {
+    "windows": {
+      "before": {
+        "cases": [
+          {
+            "mode": "normal",
+            "saved": 1,
+            "scope": 3,
+            "delivered": true,
+            "child": 1,
+            "checkpoint": "768699fbcc0fd76ab4b9329e2ba69325d8d653e750d73a3461945fbe1cd90f37"
+          },
+          {
+            "mode": "stable",
+            "saved": 0,
+            "scope": 0,
+            "delivered": true,
+            "child": 0,
+            "checkpoint": "143955385ca4c0ea7c9cdf1e5b75d059071e36e1551f118e190045694a474f2e"
+          },
+          {
+            "mode": "partial",
+            "saved": 0,
+            "scope": 0,
+            "delivered": false,
+            "child": 0,
+            "checkpoint": "3a354eaa23e5e7b0db44d3cc98961dfae65154bfc8dc8d5eed63ef210de7e11b"
+          },
+          {
+            "mode": "bad",
+            "saved": 1,
+            "scope": 0,
+            "delivered": true,
+            "child": 1,
+            "checkpoint": "e77725a1921d873c71bbd08c9121ef9eebc066aee3d8d71580d6d2737ff4b797"
+          },
+          {
+            "mode": "changed",
+            "saved": 0,
+            "scope": 0,
+            "delivered": false,
+            "child": 1,
+            "checkpoint": "11ea6a84095dd7260575777d9009e85398248c57d5bf9b62a9eda85795e30ea5"
+          },
+          {
+            "mode": "late",
+            "saved": 1,
+            "scope": 3,
+            "delivered": false,
+            "child": 1,
+            "checkpoint": "93d97b7d1f71f8bad50780b7736a95ab4c469cfa2592d3544d2ebc062018e432"
+          },
+          {
+            "mode": "budget",
+            "saved": 0,
+            "scope": 0,
+            "delivered": true,
+            "child": 0,
+            "checkpoint": "104aa229737ebf623267f979cd7d5f5926f3377f97bf10dd3d55ef61052e4714"
+          }
+        ],
+        "binary": "3b0d873ce7104d8294e8f7cd003642f54f8658ba856f69c9c4ed3eef784ea640"
+      },
+      "after": {
+        "cases": [
+          {
+            "mode": "normal",
+            "saved": 1,
+            "scope": 3,
+            "delivered": true,
+            "child": 1,
+            "checkpoint": "246330a0095ce1bfe46a879bdf3af2711607b54e683a1312a7b55200624e594e"
+          },
+          {
+            "mode": "stable",
+            "saved": 0,
+            "scope": 0,
+            "delivered": true,
+            "child": 0,
+            "checkpoint": "8df9bbd4220ab123941f164227a5a20dbcf8b051efa7055a5f8167a75373f53c"
+          },
+          {
+            "mode": "partial",
+            "saved": 0,
+            "scope": 0,
+            "delivered": false,
+            "child": 0,
+            "checkpoint": "f5ac6ff2b2c416c9d4d4b2f9e8c0b609691d443be37c34a15226059c650b9e72"
+          },
+          {
+            "mode": "bad",
+            "saved": 0,
+            "scope": 0,
+            "delivered": true,
+            "child": 1,
+            "checkpoint": "9cd5d78215ff4255989039d3b5a408d3d9c6de265010e619f86b4870f8ed920f"
+          },
+          {
+            "mode": "changed",
+            "saved": 0,
+            "scope": 0,
+            "delivered": false,
+            "child": 1,
+            "checkpoint": "8cd3500e08c23f72e5752fdb18d0a43455257a6f101fe1690683ed70c99cd52a"
+          },
+          {
+            "mode": "late",
+            "saved": 1,
+            "scope": 3,
+            "delivered": false,
+            "child": 1,
+            "checkpoint": "99478d9bc5f02c684cbc104729317fa3a6b90d5dc7b210d09fe62edd5e938a17"
+          },
+          {
+            "mode": "budget",
+            "saved": 0,
+            "scope": 0,
+            "delivered": true,
+            "child": 0,
+            "checkpoint": "bc4a1b8a800bdb382a28ec0a4bce15b921ce82df4ba4ae0bb09d15ed304b88d8"
+          }
+        ],
+        "binary": "2e4fea30c1f12b04356e17af1a16eb526154717d51178f715ba929bf352256ab"
+      },
+      "origins": 11,
+      "origin_sha256": "c25a57fa27ce6d24eb8d77734a13e28b9b89d75b21ec196cc2c7a42d894c5c33",
+      "runtime": {
+        "passed": 841,
+        "ignored": 2
+      },
+      "clippy": "passed"
+    },
+    "ubuntu": {
+      "before": {
+        "cases": [
+          {
+            "mode": "normal",
+            "saved": 1,
+            "scope": 3,
+            "delivered": true,
+            "child": 1,
+            "checkpoint": "96cca322d82988d75abbb508ac7e66390f4520a3a512049397038bff2b24e89d"
+          },
+          {
+            "mode": "stable",
+            "saved": 0,
+            "scope": 0,
+            "delivered": true,
+            "child": 0,
+            "checkpoint": "c75a4a7ada8ebb1d5eea9e55fb874aeb0eee6b118ed6bfd14fe403d1621cebb8"
+          },
+          {
+            "mode": "partial",
+            "saved": 0,
+            "scope": 0,
+            "delivered": false,
+            "child": 0,
+            "checkpoint": "1d3fd0874b0fa3c88f0072bf438b8c5c1b93f175541995ce23556502b5dc4352"
+          },
+          {
+            "mode": "bad",
+            "saved": 1,
+            "scope": 0,
+            "delivered": true,
+            "child": 1,
+            "checkpoint": "208ae8d2bdfa6cf9e3742b83b730c4bd101e507a6d00ccb931ea51679f84d30b"
+          },
+          {
+            "mode": "changed",
+            "saved": 0,
+            "scope": 0,
+            "delivered": false,
+            "child": 1,
+            "checkpoint": "b830e5c3bf32c4975baf1db15a7784ddf26495c8cec501e355599a446a7ecb03"
+          },
+          {
+            "mode": "late",
+            "saved": 1,
+            "scope": 3,
+            "delivered": false,
+            "child": 1,
+            "checkpoint": "57e1744ac46492c07bd7af5e03f784c210c74702033bada5f72e192777ee2857"
+          },
+          {
+            "mode": "budget",
+            "saved": 0,
+            "scope": 0,
+            "delivered": true,
+            "child": 0,
+            "checkpoint": "c102d4efaf0fb0ab2f507482fe50842b92ece5b47e064103ddfb84b2dd177166"
+          }
+        ],
+        "binary": "ffd562f7745ae41998e9b8253f603418427c413a83aff6819b1c53ee01842904"
+      },
+      "after": {
+        "cases": [
+          {
+            "mode": "normal",
+            "saved": 1,
+            "scope": 3,
+            "delivered": true,
+            "child": 1,
+            "checkpoint": "ef119dbbe51b3935ce13b6a6496a9d91c2740ba3ac5b3e6b58c605f516af8990"
+          },
+          {
+            "mode": "stable",
+            "saved": 0,
+            "scope": 0,
+            "delivered": true,
+            "child": 0,
+            "checkpoint": "5abdfcb6acf2e9ea8ed8455a2771fe0e38ffa1c9b90ef1ae55d455fe38dff13e"
+          },
+          {
+            "mode": "partial",
+            "saved": 0,
+            "scope": 0,
+            "delivered": false,
+            "child": 0,
+            "checkpoint": "b20910c458ca1beb7d239a10c6aee0885bea92237639cecbe0965600f970f1aa"
+          },
+          {
+            "mode": "bad",
+            "saved": 0,
+            "scope": 0,
+            "delivered": true,
+            "child": 1,
+            "checkpoint": "9a8a00dd62fa37634cc0c8a129a433e5a603f83ae10ebeac21f27f79374b2811"
+          },
+          {
+            "mode": "changed",
+            "saved": 0,
+            "scope": 0,
+            "delivered": false,
+            "child": 1,
+            "checkpoint": "fa4f8356ad06a5b113a1bc55f396871b4cb779c167ff34309be1d9fd040b3a2c"
+          },
+          {
+            "mode": "late",
+            "saved": 1,
+            "scope": 3,
+            "delivered": false,
+            "child": 1,
+            "checkpoint": "1e0e55147619bc0643a79894e324acfb2ce279fa981c48b8075ec257ee3f5ddb"
+          },
+          {
+            "mode": "budget",
+            "saved": 0,
+            "scope": 0,
+            "delivered": true,
+            "child": 0,
+            "checkpoint": "189b129594f373fb9fa2ce68e5be7626a3e7b9d942964ee8123044d7c6d8c1bb"
+          }
+        ],
+        "binary": "7b441fe2aa1ba2ad0a0708da6734df90433b055d328dcf80d55ed8525bd99ad5"
+      },
+      "origins": 11,
+      "origin_sha256": "25c18cb01824b11ff6b675d0c098ab001ef95797555f1f942aa2464b751a3644",
+      "runtime": {
+        "passed": 843,
+        "ignored": 2
+      },
+      "clippy": "passed"
+    }
+  }
+}

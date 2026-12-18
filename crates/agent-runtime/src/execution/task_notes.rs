@@ -1,7 +1,7 @@
 //! Task-local notes retain exact historical observations across context
 //! compaction. Current source checks are ephemeral and never authorize work.
 use std::cmp::Reverse;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::panic::AssertUnwindSafe;
 
 use agent_contracts::{
@@ -19,13 +19,36 @@ use tokio::time::Instant;
 use super::freshness::{ResourceRevisionChecks, check_resource_revisions_until};
 use super::state::path_mentioned_in_query;
 
+pub(crate) mod hypotheses;
+
 const MAX_SOURCE_SUMMARY: usize = 200;
 // Enough to check every source of a single explicit note lookup.
 const MAX_NOTE_SOURCE_CHECKS: usize = MAX_TASK_NOTE_SOURCES * MAX_RESOURCE_TOUCHES;
+const MAX_PREVIOUS_REVISIONS_PER_NOTE: usize = 2;
+const MAX_NOTE_HISTORY_BYTES: usize = 32 * 1024;
 
 pub(crate) struct TaskNoteQuery {
     text: String,
     terms: BTreeSet<String>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum TaskNotePriority {
+    Background,
+    Related,
+    Named,
+}
+
+pub(crate) struct EarlierTaskNote {
+    pub(crate) id: String,
+    pub(crate) revision: u64,
+    pub(crate) directive_revision: u64,
+    pub(crate) claim: String,
+}
+
+pub(crate) fn mentions_note_id(text: &str, id: &str) -> bool {
+    text.split(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '-' || ch == '_'))
+        .any(|token| token.eq_ignore_ascii_case(id))
 }
 
 impl TaskNoteQuery {
@@ -46,9 +69,7 @@ impl TaskNoteQuery {
             .filter(|term| self.terms.contains(*term))
             .collect::<BTreeSet<_>>();
         (
-            self.text
-                .split(|ch: char| !(ch.is_alphanumeric() || ch == '-' || ch == '_'))
-                .any(|term| term.eq_ignore_ascii_case(&note.id)),
+            self.names(note),
             source_paths(note)
                 .map(|path| {
                     let path = path.to_lowercase();
@@ -63,6 +84,194 @@ impl TaskNoteQuery {
             terms.len(),
         )
     }
+
+    pub(crate) fn names(&self, note: &TaskNote) -> bool {
+        mentions_note_id(&self.text, &note.id)
+    }
+
+    /// Reuse the history tokenizer without requiring a superseded revision.
+    /// A distinct business identifier is stronger than a shared topic.
+    pub(crate) fn concerns_claim(&self, note: &TaskNote, implicit_followup: bool) -> bool {
+        let claim = note.text.to_lowercase();
+        let mut ids = business_ids(&self.text).peekable();
+        if ids.peek().is_some() && business_ids(&claim).next().is_some() {
+            return ids.any(|id| business_ids(&claim).any(|other| id == other));
+        }
+        if ids.peek().is_none()
+            && implicit_followup
+            && (self
+                .text
+                .split(|ch: char| !ch.is_ascii_alphanumeric())
+                .any(|w| matches!(w, "it" | "they" | "them"))
+                || ["这批", "这项", "这件", "这笔", "它", "接手", "接下来"]
+                    .iter()
+                    .any(|cue| self.text.contains(cue)))
+        {
+            return true;
+        }
+        let mut subject = history_terms(&self.text);
+        subject.retain(|term| {
+            !matches!(
+                term.as_str(),
+                "now"
+                    | "latest"
+                    | "today"
+                    | "still"
+                    | "actual"
+                    | "currently"
+                    | "current"
+                    | "当前"
+                    | "目前"
+                    | "最新"
+                    | "今天"
+                    | "现行"
+            )
+        });
+        let terms = history_terms(&claim);
+        let mut same = subject.intersection(&terms);
+        same.next().is_some() && (implicit_followup || same.next().is_some())
+    }
+}
+
+// Business identifiers are compared as complete tokens. Their number and
+// prefix must stay together even when the surrounding sentence is not Latin.
+fn business_ids(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|ch: char| !(ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_')))
+        .map(|word| word.trim_matches(['-', '_']))
+        .filter(|word| {
+            word.bytes().any(|ch| ch.is_ascii_alphabetic())
+                && word.bytes().any(|ch| ch.is_ascii_digit())
+                && (word.contains(['-', '_'])
+                    || word.bytes().filter(u8::is_ascii_digit).count() >= 2)
+        })
+}
+
+// Function and recall words do not distinguish the subject of a prior judgment.
+const HISTORY_STOP_WORDS: &[&str] = &[
+    "and",
+    "are",
+    "can",
+    "check",
+    "could",
+    "current",
+    "did",
+    "does",
+    "earlier",
+    "failed",
+    "failure",
+    "for",
+    "from",
+    "had",
+    "has",
+    "how",
+    "into",
+    "investigation",
+    "its",
+    "not",
+    "note",
+    "notes",
+    "our",
+    "previous",
+    "reconsider",
+    "reopen",
+    "resume",
+    "revisit",
+    "should",
+    "that",
+    "the",
+    "then",
+    "this",
+    "was",
+    "were",
+    "what",
+    "when",
+    "where",
+    "which",
+    "why",
+    "with",
+    "would",
+];
+
+fn history_word(word: &str) -> Option<&str> {
+    if word.chars().count() < 3 || HISTORY_STOP_WORDS.binary_search(&word).is_ok() {
+        return None;
+    }
+    // Light inflection handling lets an observation and the follow-up use
+    // different tenses without expanding to unrelated word prefixes.
+    Some(
+        ["ing", "ed", "s"]
+            .into_iter()
+            .find_map(|suffix| {
+                word.strip_suffix(suffix)
+                    .filter(|stem| stem.is_ascii() && stem.len() >= 4)
+            })
+            .unwrap_or(word),
+    )
+}
+
+pub(crate) fn history_terms(text: &str) -> BTreeSet<String> {
+    let cjk = |ch: char| {
+        !ch.is_ascii()
+            && agent_contracts::query_fragment_uses_substring(ch.encode_utf8(&mut [0; 4]))
+    };
+    let mut terms = BTreeSet::new();
+    for token in agent_contracts::tokenize_query(text) {
+        for word in token.split(cjk).filter_map(history_word) {
+            terms.insert(word.to_owned());
+            if terms.len() >= agent_contracts::search::MAX_QUERY_TOKENS {
+                return terms;
+            }
+        }
+        if !token.is_ascii() {
+            for (a, b) in token.chars().zip(token.chars().skip(1)) {
+                if cjk(a) && cjk(b) {
+                    let term = String::from_iter([a, b]);
+                    const COMMON: &[&str] = &[
+                        "这个", "那个", "之前", "现在", "我们", "是否", "什么", "当时", "需要",
+                        "怎么", "如何", "问题", "检查", "上次", "这次", "为什", "条件", "可以",
+                    ];
+                    if !COMMON.contains(&term.as_str()) {
+                        terms.insert(term);
+                    }
+                }
+                if terms.len() >= agent_contracts::search::MAX_QUERY_TOKENS {
+                    return terms;
+                }
+            }
+        }
+        if terms.len() >= agent_contracts::search::MAX_QUERY_TOKENS {
+            break;
+        }
+    }
+    terms
+}
+
+pub(crate) fn task_note_priority(note: &TaskNote, named: &[&TaskNote]) -> TaskNotePriority {
+    if named.is_empty() {
+        return TaskNotePriority::Background;
+    }
+    if named.iter().any(|row| row.id == note.id) {
+        return TaskNotePriority::Named;
+    }
+    // A source-bound finding can give the model a reason to revisit the
+    // selected claim. A link is an exact note reference or shared path.
+    // Applicability and source validity are still evaluated separately.
+    if matches!(
+        note.kind,
+        TaskNoteKind::Finding | TaskNoteKind::Failure | TaskNoteKind::Hypothesis
+    ) && note
+        .basis
+        .as_ref()
+        .is_some_and(|basis| basis.scope == TaskNoteScope::Sources)
+        && source_paths(note).next().is_some()
+        && named.iter().any(|row| {
+            mentions_note_id(&note.text, &row.id)
+                || source_paths(row).any(|path| source_paths(note).any(|other| path == other))
+        })
+    {
+        return TaskNotePriority::Related;
+    }
+    TaskNotePriority::Background
 }
 
 fn note_applicability(note: &TaskNote, directive_revision: u64) -> TaskNoteApplicability {
@@ -84,8 +293,15 @@ fn note_applicability(note: &TaskNote, directive_revision: u64) -> TaskNoteAppli
 pub struct TaskNotes {
     #[serde(default)]
     pub(crate) entries: Vec<TaskNote>,
+    /// Superseded versions are excluded from active-source checks and views.
+    #[serde(default, skip_serializing_if = "VecDeque::is_empty")]
+    previous_revisions: VecDeque<TaskNote>,
     #[serde(skip)]
     source_checks: HashMap<String, Option<String>>,
+    // Rebuilt from public task records at the start of each decision.
+    // This is neither retained state nor an authorization or validity flag.
+    #[serde(skip)]
+    pub(crate) hypotheses: Option<hypotheses::Group>,
 }
 
 impl TaskNotes {
@@ -103,6 +319,90 @@ impl TaskNotes {
             .any(|note| source_paths(note).next().is_some())
     }
 
+    pub(crate) fn has_resources_for_query(&self, query: &str) -> bool {
+        if self.has_resources() {
+            return true;
+        }
+        if self.previous_revisions.is_empty() {
+            return false;
+        }
+        let query = TaskNoteQuery::new(query);
+        self.previous_revisions
+            .iter()
+            .any(|note| query.names(note) && source_paths(note).next().is_some())
+            || self
+                .history_match(&query)
+                .is_some_and(|(_, old)| source_paths(old).next().is_some())
+    }
+
+    /// Return at most one history entry. Current claims compete with old
+    /// ones so a good match to the head alone never resurrects a former
+    /// judgment. A literal identifier also competes across the whole scope.
+    pub(crate) fn history_match(&self, query: &TaskNoteQuery) -> Option<(&TaskNote, &TaskNote)> {
+        if self.previous_revisions.is_empty() {
+            return None;
+        }
+        let mut ids = BTreeSet::new();
+        for id in business_ids(&query.text) {
+            if !self
+                .entries
+                .iter()
+                .any(|note| note.id.eq_ignore_ascii_case(id))
+            {
+                ids.insert(id);
+                if ids.len() > 1 {
+                    return None;
+                }
+            }
+        }
+        let mut terms = history_terms(&query.text);
+        // Do not let the pieces of an unrecognized or partial label count
+        // as lexical evidence. Independent subject words remain usable.
+        for id in &ids {
+            for term in history_terms(id) {
+                terms.remove(&term);
+            }
+        }
+        if ids.is_empty() && terms.len() < 2 {
+            return None;
+        }
+        let explicit = self.entries.iter().any(|note| query.names(note));
+        let failure_query = query.terms.contains("failed")
+            || query.terms.contains("failure")
+            || query.text.contains("失败");
+        let mut matches = Vec::new();
+        for head in self
+            .entries
+            .iter()
+            .filter(|note| !explicit || query.names(note))
+        {
+            for note in std::iter::once(head).chain(self.earlier_revisions(&head.id)) {
+                let literal = !ids.is_empty() && {
+                    let claim = note.text.to_ascii_lowercase();
+                    business_ids(&claim).any(|id| ids.contains(id))
+                };
+                let overlap = history_terms(&note.text).intersection(&terms).count();
+                if literal || overlap >= 2 {
+                    let failure = literal && failure_query && note.kind == TaskNoteKind::Failure;
+                    matches.push(((literal, failure, overlap), head, note));
+                }
+            }
+        }
+        matches.sort_unstable_by_key(|(score, _, _)| Reverse(*score));
+        let &(rank, head, note) = matches.first()?;
+        if head.revision == note.revision
+            || matches[1..].iter().any(|&(other, owner, _)| {
+                other == rank
+                    || (other.0 == rank.0
+                        && owner.id != head.id
+                        && (rank.0 || rank.2.saturating_sub(other.2) < 2))
+            })
+        {
+            return None;
+        }
+        Some((head, note))
+    }
+
     /// Add the current round's file checks, then spend at most one note's
     /// allowance on additional paths. Check relevant, applicable notes
     /// first so an older finding can be considered for the next request.
@@ -118,17 +418,41 @@ impl TaskNotes {
             return;
         }
         let query = TaskNoteQuery::new(query);
+        let selected = self.history_match(&query);
+        let mut named = self
+            .entries
+            .iter()
+            .filter(|note| query.names(note))
+            .collect::<Vec<_>>();
+        let explicit = !named.is_empty();
+        if named.is_empty()
+            && let Some((head, _)) = selected
+        {
+            named.push(head);
+        }
         let mut candidates = self.entries.iter().rev().collect::<Vec<_>>();
         candidates.sort_by_cached_key(|note| {
             Reverse((
+                hypotheses::priority(self.hypotheses.as_ref(), note, &named),
                 note_applicability(note, directive_revision)
                     != TaskNoteApplicability::InstructionChanged,
                 query.relevance(note),
             ))
         });
+        let split = candidates.partition_point(|note| named.iter().any(|head| head.id == note.id));
+        let (heads, remaining) = candidates.split_at(split);
+        let history = selected.iter().map(|(_, old)| *old).chain(
+            heads
+                .iter()
+                .filter(|_| explicit)
+                .flat_map(|head| self.earlier_revisions(&head.id)),
+        );
         let mut seen = HashSet::new();
-        let pending = candidates
-            .into_iter()
+        let pending = heads
+            .iter()
+            .copied()
+            .chain(history)
+            .chain(remaining.iter().copied())
             .flat_map(source_paths)
             .filter(|path| {
                 !checks.contains_key(*path)
@@ -154,13 +478,90 @@ impl TaskNotes {
         }
     }
 
-    pub(crate) fn listing_snapshot(&self, id: Option<&str>) -> Self {
+    pub(crate) fn observed_file_windows(
+        &self,
+    ) -> impl Iterator<Item = &agent_contracts::FileBodyWindow> {
+        self.entries
+            .iter()
+            .rev()
+            .flat_map(|note| &note.evidence)
+            .filter_map(|source| source.observed_body.as_ref())
+    }
+
+    pub(crate) fn revision_assessment(
+        &self,
+        note: &TaskNote,
+        directive_revision: u64,
+    ) -> (TaskNoteValidity, NoteAssessment) {
+        let assessment = assess_sources(note, |path| {
+            self.source_checks.get(path).map(|value| value.as_deref())
+        });
+        (
+            assessment.validity(note_applicability(note, directive_revision)),
+            assessment,
+        )
+    }
+
+    /// A checked current version is separate from the original note's
+    /// dependency. It conveys no body coverage. Missing map entries mean
+    /// the oracle did not establish a current version within the budget.
+    pub(crate) fn checked_reply_dependency(
+        &self,
+        note: &TaskNote,
+    ) -> agent_contracts::NoteReplyDependency {
+        let original = reply_dependency(note);
+        let mut files = Vec::new();
+        let mut absent_paths = BTreeSet::new();
+        for mut scope in
+            original
+                .files
+                .into_iter()
+                .chain(original.absent_paths.into_iter().map(|path| {
+                    agent_contracts::FileBodyWindow {
+                        path,
+                        covers_file: true,
+                        ..Default::default()
+                    }
+                }))
+        {
+            match self.source_checks.get(&scope.path) {
+                Some(Some(current)) => {
+                    scope.revision = Some(current.clone());
+                    scope.complete = false;
+                    if !files.contains(&scope) {
+                        files.push(scope);
+                    }
+                }
+                Some(None) => {
+                    absent_paths.insert(scope.path);
+                }
+                None => {}
+            }
+        }
+        agent_contracts::NoteReplyDependency {
+            note_id: original.note_id,
+            revision: note.revision,
+            files,
+            absent_paths: absent_paths.into_iter().collect(),
+        }
+    }
+
+    pub(crate) fn listing_snapshot(&self, id: Option<&str>, revision: Option<u64>) -> Self {
         match id {
             Some(id) => Self {
-                entries: self.get(id).cloned().into_iter().collect(),
+                entries: self
+                    .get(id)
+                    .filter(|note| revision.is_none_or(|selected| selected == note.revision))
+                    .or_else(|| {
+                        self.earlier_revisions(id)
+                            .find(|note| revision == Some(note.revision))
+                    })
+                    .cloned()
+                    .into_iter()
+                    .collect(),
                 // A detail lookup observes the workspace at tool time. A
                 // check from before the model call may already be stale.
-                source_checks: HashMap::new(),
+                ..Default::default()
             },
             None => self.clone(),
         }
@@ -171,12 +572,10 @@ impl TaskNotes {
             .iter()
             .rev()
             .map(|note| {
-                let assessment = assess_sources(note, |path| {
-                    self.source_checks.get(path).map(|value| value.as_deref())
-                });
+                let (validity, assessment) = self.revision_assessment(note, directive_revision);
                 let applicability = note_applicability(note, directive_revision);
                 TaskNoteView {
-                    validity: assessment.validity(applicability),
+                    validity,
                     changed_resources: assessment
                         .changed
                         .union(&assessment.missing)
@@ -220,7 +619,27 @@ impl TaskNotes {
     }
 
     pub(crate) fn install(&mut self, note: TaskNote) {
-        self.entries.retain(|old| old.id != note.id);
+        self.hypotheses = None;
+        if let Some(index) = self.entries.iter().position(|old| old.id == note.id) {
+            let old = self.entries.remove(index);
+            if old.task_id == note.task_id && old.revision.checked_add(1) == Some(note.revision) {
+                if self.earlier_revisions(&note.id).count() >= MAX_PREVIOUS_REVISIONS_PER_NOTE
+                    && let Some(first) = self
+                        .previous_revisions
+                        .iter()
+                        .position(|row| row.id == note.id)
+                {
+                    self.previous_revisions.remove(first);
+                }
+                self.previous_revisions.push_back(old);
+                while self.history_exceeds_budget() {
+                    self.previous_revisions.pop_front();
+                }
+            } else if old != note {
+                self.previous_revisions
+                    .retain(|previous| previous.id != note.id);
+            }
+        }
         self.entries.push(note);
         self.clear_checks();
     }
@@ -229,16 +648,57 @@ impl TaskNotes {
         self.entries.iter().find(|note| note.id == id)
     }
 
+    pub(crate) fn earlier_revisions<'a>(
+        &'a self,
+        id: &'a str,
+    ) -> impl Iterator<Item = &'a TaskNote> + 'a {
+        self.previous_revisions
+            .iter()
+            .rev()
+            .filter(move |note| note.id == id)
+    }
+
+    fn history_exceeds_budget(&self) -> bool {
+        !self.previous_revisions.is_empty()
+            && !serde_json::to_vec(&self.previous_revisions)
+                .is_ok_and(|bytes| bytes.len() <= MAX_NOTE_HISTORY_BYTES)
+    }
+
     pub(crate) fn validate(&self, task: Option<TaskId>) -> Result<(), String> {
         if self.entries.len() > MAX_TASK_NOTES {
             return Err("too many task notes".into());
         }
-        let mut ids = HashSet::new();
+        let mut lineage = HashMap::new();
         for note in &self.entries {
             validate_note(note)?;
-            if task.is_some_and(|task| note.task_id != task) || !ids.insert(&note.id) {
+            if task.is_some_and(|task| note.task_id != task)
+                || lineage
+                    .insert(note.id.as_str(), (note.task_id, note.revision, 0))
+                    .is_some()
+            {
                 return Err("task note owner or ID is inconsistent".into());
             }
+        }
+        if self.previous_revisions.len() > MAX_TASK_NOTES * MAX_PREVIOUS_REVISIONS_PER_NOTE
+            || self.history_exceeds_budget()
+        {
+            return Err("task note revision history exceeds its bounds".into());
+        }
+        // Each retained history is a suffix of the active note's lineage.
+        // Older checkpoints may start with a head and no history.
+        for previous in self.previous_revisions.iter().rev() {
+            validate_note(previous)?;
+            let Some((owner, revision, count)) = lineage.get_mut(previous.id.as_str()) else {
+                return Err("task note history has no active note".into());
+            };
+            if previous.task_id != *owner
+                || previous.revision.checked_add(1) != Some(*revision)
+                || *count >= MAX_PREVIOUS_REVISIONS_PER_NOTE
+            {
+                return Err("task note history owner or revision is inconsistent".into());
+            }
+            *revision = previous.revision;
+            *count += 1;
         }
         Ok(())
     }
@@ -260,6 +720,36 @@ pub(crate) fn source_paths(note: &TaskNote) -> impl Iterator<Item = &str> {
         .iter()
         .flat_map(source_bindings)
         .map(|(path, _)| path)
+}
+
+pub(crate) fn reply_dependency(note: &TaskNote) -> agent_contracts::NoteReplyDependency {
+    let mut files = Vec::new();
+    let mut absent_paths = Vec::new();
+    for source in &note.evidence {
+        for (path, revision) in source_bindings(source) {
+            let Some(revision) = revision else {
+                absent_paths.push(path.to_owned());
+                continue;
+            };
+            let body = source.observed_body.as_ref().filter(|body| {
+                body.path == path && body.revision.as_deref() == Some(revision) && body.complete
+            });
+            files.push(agent_contracts::FileBodyWindow {
+                path: path.to_owned(),
+                revision: Some(revision.to_owned()),
+                start_line: body.and_then(|b| b.start_line),
+                end_line: body.and_then(|b| b.end_line),
+                covers_file: body.is_none_or(|b| b.covers_file),
+                complete: false,
+            });
+        }
+    }
+    agent_contracts::NoteReplyDependency {
+        note_id: note.id.clone(),
+        revision: note.revision,
+        files,
+        absent_paths,
+    }
 }
 
 #[derive(Default)]
@@ -497,6 +987,11 @@ fn validate_note(note: &TaskNote) -> Result<(), String> {
         || note.text.trim().is_empty()
         || note.text.chars().count() > MAX_TASK_NOTE_TEXT
         || note.evidence.is_empty()
+            && (note.kind != TaskNoteKind::Hypothesis
+                || note
+                    .basis
+                    .as_ref()
+                    .is_none_or(|basis| basis.scope != TaskNoteScope::Task))
         || note.evidence.len() > MAX_TASK_NOTE_SOURCES
     {
         return Err("invalid task note identity, text or source count".into());
@@ -612,6 +1107,212 @@ mod tests {
         }
     }
 
+    fn history_fixture() -> TaskNotes {
+        let mut notes = TaskNotes::default();
+        let mut note = proposed(&frame(), TaskId::new());
+        note.id = "parcel-route".into();
+        for (revision, claim) in [
+            (1, "CLOVER-126: parcel sorting might duplicate stamps."),
+            (
+                2,
+                "BIRCH-4082: suspend parcel sorting until the manifest can be checked.",
+            ),
+            (3, "Compare station totals first."),
+        ] {
+            note.revision = revision;
+            note.text = claim.into();
+            notes.install(note.clone());
+        }
+        notes
+    }
+
+    #[test]
+    fn identifies_a_retained_revision_without_requiring_its_note_id() {
+        let mut notes = history_fixture();
+        let mut second = notes.get("parcel-route").unwrap().clone();
+        second.id = "balance".into();
+        second.revision = 1;
+        second.text = "The station balance may already exclude stamps.".into();
+        notes.install(second);
+        for question in [
+            "查一下birch-4082，什么时候再看？",
+            "Revisit the suspended parcel-sorting investigation.",
+            "Resume parcel-route: what about BIRCH-4082?",
+        ] {
+            let (head, old) = notes.history_match(&TaskNoteQuery::new(question)).unwrap();
+            assert_eq!(
+                (head.id.as_str(), head.revision, old.revision),
+                ("parcel-route", 3, 2)
+            );
+        }
+        for question in [
+            "Compare BIRCH-4082 with CLOVER-126.",
+            "Why was BIRCH-408 omitted?",
+            "查一下BIRCH-4082-EXT",
+            "What do the station totals suggest?",
+            "What did we check? Should we reopen it?",
+            "parcel sorting",
+            "Resume balance. Reconsider the suspended parcel sorting.",
+        ] {
+            assert!(
+                notes.history_match(&TaskNoteQuery::new(question)).is_none(),
+                "{question}"
+            );
+        }
+    }
+
+    #[test]
+    fn current_question_scopes_a_visible_claim_without_its_note_name() {
+        let mut note = proposed(&frame(), TaskId::new());
+        note.text = "ARBOR-732: today the carrier needs a signed manifest.".into();
+        for (question, expected) in [
+            ("Can we rely on arbor-732?", true),
+            ("What about ARBOR-7320 and its signed manifest?", false),
+            ("Can it proceed now?", true),
+            ("What is the current carrier rule?", true),
+            ("What is the office address today?", false),
+            ("What is the current price of this lunch?", false),
+        ] {
+            assert_eq!(
+                TaskNoteQuery::new(question).concerns_claim(&note, true),
+                expected,
+                "{question}"
+            );
+        }
+        assert!(!TaskNoteQuery::new("carrier").concerns_claim(&note, false));
+    }
+
+    #[test]
+    fn abstains_on_shared_labels_and_close_competing_topics() {
+        let mut notes = history_fixture();
+        let mut competitor = notes.get("parcel-route").unwrap().clone();
+        competitor.id = "separate-route".into();
+        competitor.revision = 1;
+        competitor.text = "BIRCH-4082: compare parcel sorting across stations.".into();
+        notes.install(competitor);
+        for question in ["Investigate BIRCH-4082", "Revisit suspended parcel sorting"] {
+            assert!(notes.history_match(&TaskNoteQuery::new(question)).is_none());
+        }
+    }
+
+    #[test]
+    fn matches_distinctive_cjk_text_and_abstains_without_a_shared_anchor() {
+        let mut notes = TaskNotes::default();
+        let mut note = proposed(&frame(), TaskId::new());
+        note.revision = 1;
+        note.text = "包裹分拣出现重复印记，等到仓单能核对时再检查。".into();
+        notes.install(note.clone());
+        note.revision = 2;
+        note.text = "先核对驿站总数。".into();
+        notes.install(note);
+        let matched = notes.history_match(&TaskNoteQuery::new("我们上次为何暂缓包裹分拣？"));
+        assert_eq!(matched.unwrap().1.revision, 1);
+        assert!(
+            notes
+                .history_match(&TaskNoteQuery::new("Should we reopen parcel sorting?"))
+                .is_none()
+        );
+        assert!(
+            notes
+                .history_match(&TaskNoteQuery::new("我们现在应该做什么？"))
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn repeated_label_in_one_lineage_can_identify_the_failed_attempt() {
+        let mut notes = history_fixture();
+        notes.previous_revisions.back_mut().unwrap().kind = TaskNoteKind::Failure;
+        let mut head = notes.get("parcel-route").unwrap().clone();
+        head.revision += 1;
+        head.text =
+            "BIRCH-4082: the manifest appeared; the alternate explanation remains open.".into();
+        notes.install(head);
+        assert!(
+            notes
+                .history_match(&TaskNoteQuery::new("Resume BIRCH-4082."))
+                .is_none()
+        );
+        let matched = notes
+            .history_match(&TaskNoteQuery::new("What failed in BIRCH-4082?"))
+            .unwrap();
+        assert_eq!(matched.1.revision, 2);
+        let matched = notes
+            .history_match(&TaskNoteQuery::new(
+                "For SHIPPING-777 revisit the suspended parcel sorting.",
+            ))
+            .unwrap();
+        assert_eq!(matched.1.revision, 2);
+    }
+
+    #[test]
+    fn checkpointed_revisions_require_an_exact_retained_identity() {
+        let task = TaskId::new();
+        let mut notes = TaskNotes::default();
+        let mut candidate = proposed(&frame(), task);
+        for revision in 1..=4 {
+            candidate.revision = revision;
+            candidate.text = format!("Decision after observing version {revision}");
+            notes.install(candidate.clone());
+        }
+        notes.install(candidate);
+        let mut restored: TaskNotes =
+            serde_json::from_slice(&serde_json::to_vec(&notes).unwrap()).unwrap();
+        assert!(restored.validate(Some(task)).is_ok());
+        assert_eq!(
+            restored
+                .earlier_revisions("api")
+                .map(|row| row.revision)
+                .collect::<Vec<_>>(),
+            [3, 2]
+        );
+        assert_eq!(
+            restored.listing_snapshot(Some("api"), Some(2)).entries[0].revision,
+            2
+        );
+        assert!(
+            restored
+                .listing_snapshot(Some("api"), Some(1))
+                .entries
+                .is_empty()
+        );
+        assert!(
+            restored
+                .listing_snapshot(Some("api"), Some(5))
+                .entries
+                .is_empty()
+        );
+        assert_eq!(restored.views(1)[0].note.revision, 4);
+        restored.previous_revisions.back_mut().unwrap().task_id = TaskId::new();
+        assert!(restored.validate(Some(task)).is_err());
+
+        let legacy = serde_json::json!({"entries": notes.entries});
+        let legacy: TaskNotes = serde_json::from_value(legacy).unwrap();
+        assert_eq!(legacy.get("api").unwrap().revision, 4);
+        assert!(legacy.earlier_revisions("api").next().is_none());
+        assert!(legacy.validate(Some(task)).is_ok());
+    }
+
+    #[test]
+    fn historical_byte_pressure_keeps_current_notes_and_contiguous_suffixes() {
+        let task = TaskId::new();
+        let mut notes = TaskNotes::default();
+        let base = proposed(&frame(), task);
+        for index in 0..MAX_TASK_NOTES {
+            for revision in 1..=3 {
+                let mut note = base.clone();
+                note.id = format!("hypothesis-{index}");
+                note.revision = revision;
+                note.text = format!("{revision}{}", "\u{001b}".repeat(380));
+                notes.install(note);
+            }
+        }
+        assert_eq!(notes.entries.len(), MAX_TASK_NOTES);
+        assert!(notes.previous_revisions.len() < MAX_TASK_NOTES * MAX_PREVIOUS_REVISIONS_PER_NOTE);
+        assert!(notes.validate(Some(task)).is_ok());
+        assert!(!notes.history_exceeds_budget());
+    }
+
     #[test]
     fn a_missing_note_source_reports_exact_current_call_ids_for_retry() {
         let frame = frame();
@@ -664,6 +1365,74 @@ mod tests {
                 )
                 .await;
         }
+    }
+
+    #[tokio::test]
+    async fn focused_history_checks_are_ephemeral_and_separate_from_original_observations() {
+        let mut notes = history_fixture();
+        let head = notes.entries.last_mut().unwrap();
+        head.evidence.clear();
+        assert!(!notes.has_resources());
+        for question in ["BIRCH-4082", "what did parcel-route conclude?"] {
+            assert!(notes.has_resources_for_query(question));
+        }
+        assert!(!notes.has_resources_for_query("irrelevant request"));
+
+        let old = notes
+            .listing_snapshot(Some("parcel-route"), Some(2))
+            .entries
+            .pop()
+            .unwrap();
+        assert!(notes.checked_reply_dependency(&old).files.is_empty());
+        notes
+            .check_sources(
+                &Oracle(Ok(Some("new".into()))),
+                HashMap::new(),
+                "BIRCH-4082",
+                1,
+                Instant::now() + std::time::Duration::from_secs(2),
+            )
+            .await;
+        assert_eq!(
+            notes.revision_assessment(&old, 1).0,
+            TaskNoteValidity::SourceChanged
+        );
+        assert!(
+            notes
+                .revision_assessment(&old, 1)
+                .1
+                .changed
+                .contains("src/api.rs")
+        );
+        let original = reply_dependency(&old);
+        let checked = notes.checked_reply_dependency(&old);
+        assert_eq!(original.files[0].revision.as_deref(), Some("original"));
+        assert_eq!(checked.files[0].revision.as_deref(), Some("new"));
+        assert!(!checked.files[0].complete);
+
+        notes.clear_checks();
+        notes
+            .check_sources(
+                &Oracle(Ok(None)),
+                HashMap::new(),
+                "parcel-route",
+                1,
+                Instant::now() + std::time::Duration::from_secs(2),
+            )
+            .await;
+        assert_eq!(
+            notes.revision_assessment(&old, 1).0,
+            TaskNoteValidity::SourceMissing
+        );
+        assert_eq!(
+            notes.checked_reply_dependency(&old).absent_paths,
+            ["src/api.rs"]
+        );
+        notes.clear_checks();
+        assert_eq!(
+            notes.revision_assessment(&old, 1).0,
+            TaskNoteValidity::NeedsRevalidation
+        );
     }
 
     #[tokio::test]

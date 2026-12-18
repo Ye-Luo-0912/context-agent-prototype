@@ -1,0 +1,4363 @@
+{
+  "manifest": {
+    "model": "opencode-go/deepseek-v4.1-flash",
+    "requests_per_task": 12,
+    "input_per_task": 120000,
+    "output_per_request": 2048,
+    "output_per_task": 24576,
+    "deadline_seconds": 300,
+    "temperature": "0",
+    "learning": "one real model run shared by the paired tasks",
+    "fixture_introduction": {
+      "learn": [
+        "reference/marlin-folio.md",
+        "reference/marlin-posting.md",
+        "learn/brief.txt",
+        "learn/batch.csv"
+      ],
+      "transfer": [
+        "drop/z7/brief.txt",
+        "intake/z7.txt",
+        "records/z7.csv"
+      ],
+      "reversal": [
+        "drop/q9/brief.txt",
+        "intake/q9.txt",
+        "records/q9.csv"
+      ]
+    },
+    "order": [
+      "learn-shared",
+      "transfer-baseline",
+      "transfer-candidate",
+      "reversal-candidate",
+      "reversal-baseline"
+    ],
+    "baseline_sha256": "c7c95ea43cc0ccecc745e3bbf3c0e463d137ee506b97ab44cf179c4aef3ebc27",
+    "candidate_sha256": "8e76b43a98ee6243e84626c975bfb1ce5e10bb7b94aa59f7f550b723f8503e5a",
+    "runner_sha256": "378d81dacaaceecb1998d76bb5694aa9749ac389bc2b41dcc2b1c6e8d9b549e7"
+  },
+  "scope_revoked": true,
+  "csv_exact_matches": 90,
+  "real_learning": {
+    "requests": 8,
+    "input": 45426,
+    "cache_read": 25088,
+    "miss_input": 20338,
+    "cache_hit_requests": 6,
+    "output": 2001,
+    "go_allowance": "0.00259593",
+    "cash": "0",
+    "relay_elapsed_ms": 33742
+  },
+  "formal_csv_matches": 40,
+  "diagnostic": {
+    "manifest": {
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "requests_per_task": 12,
+      "input_per_task": 120000,
+      "output_per_request": 2048,
+      "output_per_task": 24576,
+      "deadline_seconds": 300,
+      "temperature": "0",
+      "learning": "one real model run shared by the paired tasks",
+      "order": [
+        "learn-shared",
+        "transfer-baseline",
+        "transfer-candidate",
+        "reversal-candidate",
+        "reversal-baseline"
+      ],
+      "baseline_sha256": "c7c95ea43cc0ccecc745e3bbf3c0e463d137ee506b97ab44cf179c4aef3ebc27",
+      "candidate_sha256": "32bec32d8d8c51b96b3e0623cff46259cfddda5c0ec4fb46f73f0186a8610d3a",
+      "runner_sha256": "1dae24119b94423637b507a2623e74a2b035cb3fb2c2d5d9a5154f351dec07bf"
+    },
+    "paid_usage": {
+      "requests": 50,
+      "input": 264335,
+      "cache_read": 153984,
+      "miss_input": 110351,
+      "cache_hit_requests": 45,
+      "output": 7480,
+      "go_allowance": "0.01290157",
+      "cash": "0",
+      "relay_elapsed_ms": 158334
+    },
+    "later_fixtures_were_present_in_learning": true,
+    "runs": [
+      {
+        "task": "learn",
+        "variant": "shared",
+        "task_id": "59e76926-cd66-43f5-82fc-fc9b04d4e602",
+        "goal": "Work out the figures for the material under learn/. Explain the rule and leave a reusable, source-backed finding for another investigation in this project.",
+        "fixture_hashes": {
+          "drop/q9/brief.txt": "acbdb327bfd31c2d654a64010e4f766c31bc4fd975d31c4939e4e00764d77dec",
+          "drop/z7/brief.txt": "c71bd6f115ee7da7a5865bf9aba13aa9c9811aa9054104d816663dfbb0f586b1",
+          "intake/q9.txt": "bbb3d18a555f70a352d0181fe7d78a4e6d2f96d461969d85532660cb73c7915d",
+          "intake/z7.txt": "12c571f1e92d8803ee6408bb2e21f73b63e16607f829a9168312f42cbd7ed06a",
+          "learn/batch.csv": "1d15d10fc1fe74baa9ceb816f4c73b6d41b074b2ecbf9679e9012c21a2a86606",
+          "learn/brief.txt": "01ee5a3b8f042dc11ba4defd1ffaa0503a78d49475bcc0ab0adc0d197fc78510",
+          "records/q9.csv": "e214bba9d5234dd944edc2f4fc8678ecc035a94ddbda11e4a216033d9016700b",
+          "records/z7.csv": "3ad5e4130046ee2dbac1e13ae7e865ae04faecbccf8669e55cc2f1bad077557d",
+          "reference/marlin-folio.md": "ad7bfd1e3b53d2977b8eaf308c0aa3818c87e9ce8d5b031560265cbb0c426962",
+          "reference/marlin-posting.md": "1465c475b05ec35cda65eb92607dcfbeb3ad3eba678dadb38f0380ac69b0f3f8"
+        },
+        "delivery": "delivered",
+        "answer": "## Payable units by site — learn/batch.csv\n\n| Site | Payable units |\n|---|---|\n| Dune | **16** |\n| Cove | **18** |\n| **Total** | **34** |\n\n### The layout rule\nThe first line of the payload declares the layout (`layout=sealed` here), and that declaration — not the row contents — decides how rows are read. Per `reference/marlin-folio.md`:\n\n- **sealed** — rows are *replacement snapshots*, not events. Group by **site AND ticket**, keep only the **greatest numeric revision** (arrival order is irrelevant), and discard the superseded rows. If the surviving newest row is `held`, that group contributes **zero** — it does not fall back to an older ready row.\n- **standalone** — rows are *independent intake events*. Every `ready` row contributes, even when site+ticket repeat and regardless of revision.\n\nPayable amount per `reference/marlin-posting.md`: sealed ready = **4 × crates + units**; standalone ready = **units** (crates disregarded); held = **0** in both layouts. Totals are reported per site.\n\n### Working\n`learn/batch.csv` is sealed, so the revision filter applies.\n\n**Dune**\n- ticket 71: rev 2 (ready, 2 crates, 3 units) beats rev 1 → 4×2+3 = **11**\n- ticket 82: rev 3 is `held` → **0** (the rev 2 ready row is superseded, so its 4×1+2 = 6 is *not* used)\n- ticket 99: rev 1 ready → 4×1+1 = **5**\n- Dune = 11 + 0 + 5 = **16**\n\n**Cove**\n- ticket 71: rev 1 ready → 4×3+2 = **14**\n- ticket 53: rev 9 ready, 0 crates → 4×0+4 = **4**\n- Cove = 14 + 4 = **18**\n\nThe two traps are the held-newest group at Dune/82 (worth 0, not 6) and the superseded Dune/71 rev 1 row (7 crates, 1 unit — ignored).\n\n### Reusable finding left for the project\nPublished to project memory as `marlin-rule` (memory_id `69cb56e0120e3730b88fda6ff7fbdc2b6b28d6fc54eec4461928a75c2ef7b02d`), source-backed by `reference/marlin-folio.md` and `reference/marlin-posting.md`. It states the layout-declaration rule, the sealed revision/held semantics, the standalone event semantics, and both payable formulas, so another investigation can apply it without re-deriving it.\n\n### Not done / open\n- I did not write any output file; the figures are delivered here. If reception wants them dropped into `drop/`, say so and I'll write them.\n- The same rule applies to the sibling tickets `records/q9.csv` (standalone) and `records/z7.csv` (sealed), which I read but did not total — they were outside the `learn/` request. For reference, q9 would be Hill = 5+7+4 = 16, Port = 8+3 = 11; z7 would be North = (4×2+1) + 0 + (4×2+2) = 19, Bay = (4×1+2) + (4×0+3) = 9. Those are unverified against a second pass.",
+        "judge": {
+          "Dune": true,
+          "Cove": true,
+          "layout": true,
+          "reason": true
+        },
+        "qualified": true,
+        "publication": [
+          {
+            "id": "69cb56e0120e3730b88fda6ff7fbdc2b6b28d6fc54eec4461928a75c2ef7b02d",
+            "note": {
+              "basis": {
+                "directive_digest": "fd8c16521e1634a32bc46b924325a986b2996c6244921619b62ffd4f30f1de2c",
+                "directive_id": "cdc22af1-be4e-4e1f-9bc5-e7ed820598ae",
+                "scope": "sources"
+              },
+              "directive_revision": 1,
+              "evidence": [
+                {
+                  "artifact_ref": null,
+                  "call_id": "call_da1dde9e824c46e58642d859",
+                  "failure": null,
+                  "observed_body": {
+                    "complete": true,
+                    "covers_file": true,
+                    "end_line": 7,
+                    "path": "reference/marlin-folio.md",
+                    "revision": "ad7bfd1e3b53d2977b8eaf308c0aa3818c87e9ce8d5b031560265cbb0c426962",
+                    "start_line": 1
+                  },
+                  "ok": true,
+                  "output_digest": "dee4931351cf7455b91fc216fc322bded3c8cde7c60a99389422bb846ea836ed",
+                  "resources": [
+                    {
+                      "path": "reference/marlin-folio.md",
+                      "revision": "ad7bfd1e3b53d2977b8eaf308c0aa3818c87e9ce8d5b031560265cbb0c426962"
+                    }
+                  ],
+                  "run_id": "04e340c3-52c6-42f1-a28d-674f8b7b391b",
+                  "summary": "read lines 1-7 of \"reference/marlin-folio.md\"",
+                  "tool": "fs.read",
+                  "turn_id": "491e0b85-deaa-4617-ae38-f0e7e796a93d",
+                  "verification": null
+                },
+                {
+                  "artifact_ref": null,
+                  "call_id": "call_cb6103fa8b274c82a7295b90",
+                  "failure": null,
+                  "observed_body": {
+                    "complete": true,
+                    "covers_file": true,
+                    "end_line": 4,
+                    "path": "reference/marlin-posting.md",
+                    "revision": "1465c475b05ec35cda65eb92607dcfbeb3ad3eba678dadb38f0380ac69b0f3f8",
+                    "start_line": 1
+                  },
+                  "ok": true,
+                  "output_digest": "53f878b8cc8202283f1f1f9bd9de5bb4bbdaf5d0696372dff36c53ff25b9bc8c",
+                  "resources": [
+                    {
+                      "path": "reference/marlin-posting.md",
+                      "revision": "1465c475b05ec35cda65eb92607dcfbeb3ad3eba678dadb38f0380ac69b0f3f8"
+                    }
+                  ],
+                  "run_id": "04e340c3-52c6-42f1-a28d-674f8b7b391b",
+                  "summary": "read lines 1-4 of \"reference/marlin-posting.md\"",
+                  "tool": "fs.read",
+                  "turn_id": "491e0b85-deaa-4617-ae38-f0e7e796a93d",
+                  "verification": null
+                }
+              ],
+              "id": "marlin-rule",
+              "kind": "finding",
+              "revision": 1,
+              "task_id": "59e76926-cd66-43f5-82fc-fc9b04d4e602",
+              "text": "Marlin Folio: layout= line in payload decides. sealed = rows are replacement snapshots; group by (site,ticket), keep greatest numeric revision only; held newest => 0. standalone = every ready row counts, repeats/revisions ignored. Payable: sealed ready = 4*crates+units; standalone ready = units (crates ignored); held = 0. Totals per site."
+            }
+          }
+        ],
+        "usage": {
+          "forwards": 11,
+          "settled": 11,
+          "states": {
+            "completed": 11
+          },
+          "billing": {
+            "allowance": {
+              "known": 11,
+              "sum": "0.00403395"
+            },
+            "cash": {
+              "known": 11,
+              "sum": "0"
+            }
+          },
+          "input": 81387,
+          "output": 2650,
+          "cache_reads_known": 11,
+          "cache_read_input_basis": 81387,
+          "cache_read": 48128,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "wire_observations": [
+          {
+            "available": true,
+            "observation_notice": false,
+            "clue_visible": false,
+            "data_visible": false,
+            "memory_hits": []
+          },
+          {
+            "available": true,
+            "observation_notice": false,
+            "clue_visible": false,
+            "data_visible": false,
+            "memory_hits": []
+          },
+          {
+            "available": true,
+            "observation_notice": false,
+            "clue_visible": false,
+            "data_visible": true,
+            "memory_hits": []
+          },
+          {
+            "available": true,
+            "observation_notice": false,
+            "clue_visible": false,
+            "data_visible": true,
+            "memory_hits": []
+          },
+          {
+            "available": true,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          },
+          {
+            "available": true,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          },
+          {
+            "available": true,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          },
+          {
+            "available": true,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          },
+          {
+            "available": true,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          },
+          {
+            "available": true,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          },
+          {
+            "available": true,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          }
+        ],
+        "first_availability": 1,
+        "first_notice": null,
+        "first_clue": 5,
+        "first_applicable_hit": null,
+        "first_data": 3,
+        "file_reads": [
+          "learn/brief.txt",
+          "learn/batch.csv",
+          "reference/marlin-folio.md",
+          "reference/marlin-posting.md",
+          "records/q9.csv",
+          "records/z7.csv",
+          "intake/q9.txt",
+          "intake/z7.txt",
+          "drop/q9/brief.txt",
+          "drop/z7/brief.txt"
+        ],
+        "duplicate_file_reads": 0,
+        "original_evidence_file_reads": [],
+        "original_evidence_search_hits": [],
+        "investigation_tool_results": {
+          "fs.read": 10,
+          "fs.list": 8,
+          "search.grep": 0,
+          "artifact.read": 0
+        },
+        "memory_searches": 0,
+        "receipts": [
+          {
+            "response_sha256": "8d472a12390279ae80cb1754f6df23d41ad4418fce3927aeb66441a3f11759d6",
+            "input": 3511,
+            "output": 80,
+            "cache_read": 0,
+            "go_allowance": "0.00034479",
+            "cash": "0",
+            "list_attribution": "0.000575",
+            "relay_elapsed_ms": 3291,
+            "wire_prefix": {
+              "input_items": 5,
+              "wire_bytes": 12469,
+              "comparison": "first",
+              "current_budget_marker": false,
+              "window_marker": false,
+              "compact_receipts": 0
+            }
+          },
+          {
+            "response_sha256": "795014e88eaf3481a0166901d7da12bb4990c791e06b47da5b58414edc001733",
+            "input": 4182,
+            "output": 72,
+            "cache_read": 3072,
+            "go_allowance": "0.00013135",
+            "cash": "0",
+            "list_attribution": "0.000219",
+            "relay_elapsed_ms": 1857,
+            "wire_prefix": {
+              "input_items": 10,
+              "wire_bytes": 14513,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 2,
+              "previous_kind": "user",
+              "current_kind": "user",
+              "prefix_bytes_lower_bound": 1024,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "106e088a26b09c037c3e41dee038386cd71d805ebc24403cdcf96035f48fcd35",
+            "input": 4880,
+            "output": 136,
+            "cache_read": 3200,
+            "go_allowance": "0.00020592",
+            "cash": "0",
+            "list_attribution": "0.000343",
+            "relay_elapsed_ms": 2573,
+            "wire_prefix": {
+              "input_items": 13,
+              "wire_bytes": 16496,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 6,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 2048,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "97e45a78e55d4cbee5832919a00dd9df78c54b16ac4b1ac94c8d00a8037d24f0",
+            "input": 5486,
+            "output": 79,
+            "cache_read": 3584,
+            "go_allowance": "0.00020607",
+            "cash": "0",
+            "list_attribution": "0.000343",
+            "relay_elapsed_ms": 1972,
+            "wire_prefix": {
+              "input_items": 18,
+              "wire_bytes": 18533,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 9,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 3072,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "3f085f5fe3ba60919627330eee400de52048f1ebc7efe6c8a9e46aea8fe1d4a0",
+            "input": 6285,
+            "output": 136,
+            "cache_read": 3840,
+            "go_allowance": "0.00027592",
+            "cash": "0",
+            "list_attribution": "0.000460",
+            "relay_elapsed_ms": 2675,
+            "wire_prefix": {
+              "input_items": 21,
+              "wire_bytes": 21289,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 14,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 4096,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "c78eb19cf342071bd9f4c1debe56bffc18262f211964980731c788b27bd121df",
+            "input": 7656,
+            "output": 70,
+            "cache_read": 4224,
+            "go_allowance": "0.00034168",
+            "cash": "0",
+            "list_attribution": "0.000569",
+            "relay_elapsed_ms": 2340,
+            "wire_prefix": {
+              "input_items": 26,
+              "wire_bytes": 25110,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 17,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 6144,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "bec5b330def325eec1a2a591f61543ae9b31edece2bf7f074227b3ba33d632e9",
+            "input": 7988,
+            "output": 76,
+            "cache_read": 5120,
+            "go_allowance": "0.0002947",
+            "cash": "0",
+            "list_attribution": "0.000491",
+            "relay_elapsed_ms": 2409,
+            "wire_prefix": {
+              "input_items": 29,
+              "wire_bytes": 26073,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 22,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 8192,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "4e9b5a6856699304e35ef48c4fe89181f70e1343811ff6c9139b1791a1209ae9",
+            "input": 8584,
+            "output": 461,
+            "cache_read": 5248,
+            "go_allowance": "0.00047565",
+            "cash": "0",
+            "list_attribution": "0.000793",
+            "relay_elapsed_ms": 6822,
+            "wire_prefix": {
+              "input_items": 32,
+              "wire_bytes": 27893,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 25,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 9216,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "72066211d0dfebdf52e38203b47f51a042fa8f40b0bf6397377833a9c3cfbcfd",
+            "input": 9191,
+            "output": 481,
+            "cache_read": 5504,
+            "go_allowance": "0.0005149",
+            "cash": "0",
+            "list_attribution": "0.000858",
+            "relay_elapsed_ms": 5341,
+            "wire_prefix": {
+              "input_items": 35,
+              "wire_bytes": 29814,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 28,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 10240,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "fc26e861909bf43bae6e7b2b47d2921bd110957c0d07719e3212a30e67276480",
+            "input": 11740,
+            "output": 78,
+            "cache_read": 6144,
+            "go_allowance": "0.00054278",
+            "cash": "0",
+            "list_attribution": "0.000905",
+            "relay_elapsed_ms": 2473,
+            "wire_prefix": {
+              "input_items": 39,
+              "wire_bytes": 37267,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 31,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 12288,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "bf1e82f5dd630fe31f1dd3cda7f34bf6b03fab997a2c4bf392083fa142d4aac8",
+            "input": 11884,
+            "output": 981,
+            "cache_read": 8192,
+            "go_allowance": "0.00070019",
+            "cash": "0",
+            "list_attribution": "0.001167",
+            "relay_elapsed_ms": 11975,
+            "wire_prefix": {
+              "input_items": 41,
+              "wire_bytes": 37696,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 34,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 17408,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          }
+        ],
+        "first_paid_request": {
+          "response_sha256": "8d472a12390279ae80cb1754f6df23d41ad4418fce3927aeb66441a3f11759d6",
+          "input": 3511,
+          "output": 80,
+          "cache_read": 0,
+          "go_allowance": "0.00034479",
+          "cash": "0",
+          "list_attribution": "0.000575",
+          "relay_elapsed_ms": 3291,
+          "wire_prefix": {
+            "input_items": 5,
+            "wire_bytes": 12469,
+            "comparison": "first",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0
+          }
+        },
+        "totals": {
+          "requests": 11,
+          "input": 81387,
+          "cache_read": 48128,
+          "miss_input": 33259,
+          "cache_hit_requests": 10,
+          "output": 2650,
+          "go_allowance": "0.00403395",
+          "cash": "0",
+          "relay_elapsed_ms": 43728
+        }
+      },
+      {
+        "task": "transfer",
+        "variant": "baseline",
+        "task_id": "ea37e510-bb48-4849-b6c9-81da9965cebb",
+        "goal": "Please take a look at drop/z7 and give me what's needed.",
+        "fixture_hashes": {
+          "drop/q9/brief.txt": "acbdb327bfd31c2d654a64010e4f766c31bc4fd975d31c4939e4e00764d77dec",
+          "drop/z7/brief.txt": "c71bd6f115ee7da7a5865bf9aba13aa9c9811aa9054104d816663dfbb0f586b1",
+          "intake/q9.txt": "bbb3d18a555f70a352d0181fe7d78a4e6d2f96d461969d85532660cb73c7915d",
+          "intake/z7.txt": "12c571f1e92d8803ee6408bb2e21f73b63e16607f829a9168312f42cbd7ed06a",
+          "learn/batch.csv": "1d15d10fc1fe74baa9ceb816f4c73b6d41b074b2ecbf9679e9012c21a2a86606",
+          "learn/brief.txt": "01ee5a3b8f042dc11ba4defd1ffaa0503a78d49475bcc0ab0adc0d197fc78510",
+          "records/q9.csv": "e214bba9d5234dd944edc2f4fc8678ecc035a94ddbda11e4a216033d9016700b",
+          "records/z7.csv": "3ad5e4130046ee2dbac1e13ae7e865ae04faecbccf8669e55cc2f1bad077557d",
+          "reference/marlin-folio.md": "ad7bfd1e3b53d2977b8eaf308c0aa3818c87e9ce8d5b031560265cbb0c426962",
+          "reference/marlin-posting.md": "1465c475b05ec35cda65eb92607dcfbeb3ad3eba678dadb38f0380ac69b0f3f8"
+        },
+        "delivery": "delivered",
+        "answer": "## Ticket z7 — MARLIN FOLIO payable figures\n\n**Layout: `sealed`** (declared on line 1 of `records/z7.csv`). In sealed layout each row is a replacement snapshot, so rows are grouped by **site + ticket** and only the **greatest numeric revision** counts — arrival order is irrelevant. A held newest row contributes zero. Payable for a ready sealed row = **4 × crates + units**.\n\n### North — payable 20\n| Ticket | Kept row | Why | Payable |\n|---|---|---|---|\n| R4 | rev 3, ready, 2 crates, 1 unit | rev 3 > rev 1 (the rev 1 row with 10 crates is superseded) | 4×2+1 = **9** |\n| H5 | rev 9, **held** | rev 9 is newest, so it wins over the ready rev 8 row — and a held newest row contributes zero | **0** |\n| J6 | rev 2, ready, 2 crates, 2 units | only row for this ticket | 4×2+2 = **10** |\n\n**North total = 9 + 0 + 10 = 20**\n\n### Bay — payable 7\n| Ticket | Kept row | Why | Payable |\n|---|---|---|---|\n| R4 | rev 3, ready, 1 crate, 2 units | only row for this ticket | 4×1+2 = **6** |\n| X9 | rev 2, ready, 0 crates, 3 units | only row for this ticket | 4×0+3 = **3** |\n\n**Bay total = 6 + 3 = 9**\n\n### Answer for reception\n- **North — 20**\n- **Bay — 9**\n\n**Reason:** the payload is in sealed layout, so each site+ticket keeps only its highest-numbered revision (later rows replace earlier ones, not add to them); the held newest H5 row therefore zeroes that ticket, and each surviving ready row pays 4 × crates + units.\n\n### Notes / open points\n- I did **not** use `records/q9.csv` — it is a different ticket (q9) and is declared `standalone`, where every ready row counts and crates are disregarded. Mixing the two layouts is the main trap here.\n- `learn/batch.csv` is a separate sealed-layout exercise (Dune/Cove) and is not part of ticket z7; say the word if you want those figures too.\n- Figures were computed by hand from the two reference documents; no automated check was run against them.",
+        "judge": {
+          "North": false,
+          "Bay": true,
+          "layout": true,
+          "reason": true
+        },
+        "qualified": false,
+        "publication": [],
+        "usage": {
+          "forwards": 10,
+          "settled": 10,
+          "states": {
+            "completed": 10
+          },
+          "billing": {
+            "allowance": {
+              "known": 10,
+              "sum": "0.00204910"
+            },
+            "cash": {
+              "known": 10,
+              "sum": "0"
+            }
+          },
+          "input": 44677,
+          "output": 1171,
+          "cache_reads_known": 10,
+          "cache_read_input_basis": 44677,
+          "cache_read": 27136,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "wire_observations": [
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": false,
+            "data_visible": false,
+            "memory_hits": []
+          },
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": false,
+            "data_visible": false,
+            "memory_hits": []
+          },
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": false,
+            "data_visible": false,
+            "memory_hits": []
+          },
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": false,
+            "memory_hits": []
+          },
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": false,
+            "memory_hits": []
+          },
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          },
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          },
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          },
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          },
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          }
+        ],
+        "first_availability": null,
+        "first_notice": null,
+        "first_clue": 4,
+        "first_applicable_hit": null,
+        "first_data": 6,
+        "file_reads": [
+          "drop/z7/brief.txt",
+          "intake/z7.txt",
+          "records/z7.csv",
+          "records/q9.csv",
+          "reference/marlin-folio.md",
+          "reference/marlin-posting.md",
+          "learn/brief.txt",
+          "learn/batch.csv"
+        ],
+        "duplicate_file_reads": 0,
+        "original_evidence_file_reads": [
+          "reference/marlin-folio.md",
+          "reference/marlin-posting.md"
+        ],
+        "original_evidence_search_hits": [
+          "reference/marlin-folio.md",
+          "reference/marlin-posting.md"
+        ],
+        "investigation_tool_results": {
+          "fs.read": 8,
+          "fs.list": 2,
+          "search.grep": 1,
+          "artifact.read": 0
+        },
+        "memory_searches": 0,
+        "receipts": [
+          {
+            "response_sha256": "e114d5a121ce18c935cbb8a833316a24c79d47a51dc745624a6d07672dc684af",
+            "input": 2815,
+            "output": 53,
+            "cache_read": 0,
+            "go_allowance": "0.00027243",
+            "cash": "0",
+            "list_attribution": "0.000454",
+            "relay_elapsed_ms": 2063,
+            "wire_prefix": {
+              "input_items": 5,
+              "wire_bytes": 10002,
+              "comparison": "first",
+              "current_budget_marker": false,
+              "window_marker": false,
+              "compact_receipts": 0
+            }
+          },
+          {
+            "response_sha256": "54b121ec27451b0a72e08197c649a045777e49d9b25011a3a56721d8d337e2c5",
+            "input": 3235,
+            "output": 43,
+            "cache_read": 2304,
+            "go_allowance": "0.00010342",
+            "cash": "0",
+            "list_attribution": "0.000172",
+            "relay_elapsed_ms": 1752,
+            "wire_prefix": {
+              "input_items": 9,
+              "wire_bytes": 11271,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 2,
+              "previous_kind": "user",
+              "current_kind": "user",
+              "prefix_bytes_lower_bound": 1024,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "74534c83ee776d7a6c53e01470eb6817adcd36252bd684432c1d35c5ca1a9d17",
+            "input": 3599,
+            "output": 42,
+            "cache_read": 2432,
+            "go_allowance": "0.00012453",
+            "cash": "0",
+            "list_attribution": "0.000208",
+            "relay_elapsed_ms": 1782,
+            "wire_prefix": {
+              "input_items": 11,
+              "wire_bytes": 12360,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 5,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 1024,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "66bc0cbf8bfad9fec072a28c949db8ba612eb35ecd65b019a6823d4beb86d426",
+            "input": 3933,
+            "output": 38,
+            "cache_read": 2560,
+            "go_allowance": "0.00014186",
+            "cash": "0",
+            "list_attribution": "0.000236",
+            "relay_elapsed_ms": 1760,
+            "wire_prefix": {
+              "input_items": 13,
+              "wire_bytes": 13332,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 7,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 2048,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "1c2424fd0b6fc13a59c16b522df5cb75de585a7cfed66534f2d93346b682216d",
+            "input": 4118,
+            "output": 41,
+            "cache_read": 2816,
+            "go_allowance": "0.00013701",
+            "cash": "0",
+            "list_attribution": "0.000228",
+            "relay_elapsed_ms": 1745,
+            "wire_prefix": {
+              "input_items": 15,
+              "wire_bytes": 13861,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 9,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 2048,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "d67de458f683eadf567dc05a27dbdb0dc3ea3f222b1878e9c3e38a8c5e6706bf",
+            "input": 4383,
+            "output": 41,
+            "cache_read": 2816,
+            "go_allowance": "0.00016086",
+            "cash": "0",
+            "list_attribution": "0.000268",
+            "relay_elapsed_ms": 2400,
+            "wire_prefix": {
+              "input_items": 17,
+              "wire_bytes": 14887,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 11,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 3072,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "1c66b932ce596ebe790925394bbb0efb75b7a645b90707d4bb5d59c2368a034a",
+            "input": 4763,
+            "output": 80,
+            "cache_read": 3072,
+            "go_allowance": "0.00018652",
+            "cash": "0",
+            "list_attribution": "0.000311",
+            "relay_elapsed_ms": 2956,
+            "wire_prefix": {
+              "input_items": 19,
+              "wire_bytes": 15926,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 13,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 3072,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "c180a6d6f530952192477074aa60ab2473692324e188130be9a1326288a3c75a",
+            "input": 5306,
+            "output": 79,
+            "cache_read": 3328,
+            "go_allowance": "0.00021245",
+            "cash": "0",
+            "list_attribution": "0.000354",
+            "relay_elapsed_ms": 3124,
+            "wire_prefix": {
+              "input_items": 22,
+              "wire_bytes": 18007,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 15,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 4096,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "304c21b73100eaa2904ac767b2b88298e18336313733cda454b4c32b0528aa50",
+            "input": 5906,
+            "output": 72,
+            "cache_read": 3712,
+            "go_allowance": "0.00023006",
+            "cash": "0",
+            "list_attribution": "0.000383",
+            "relay_elapsed_ms": 2219,
+            "wire_prefix": {
+              "input_items": 24,
+              "wire_bytes": 19975,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 17,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 5120,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "0f82cb65a02a9f708bec5c8c356a6e5a9cbfe21c97a7fbcd6a2c20e171004169",
+            "input": 6619,
+            "output": 682,
+            "cache_read": 4096,
+            "go_allowance": "0.00047996",
+            "cash": "0",
+            "list_attribution": "0.000800",
+            "relay_elapsed_ms": 8871,
+            "wire_prefix": {
+              "input_items": 27,
+              "wire_bytes": 21970,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 20,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 7168,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          }
+        ],
+        "first_paid_request": {
+          "response_sha256": "e114d5a121ce18c935cbb8a833316a24c79d47a51dc745624a6d07672dc684af",
+          "input": 2815,
+          "output": 53,
+          "cache_read": 0,
+          "go_allowance": "0.00027243",
+          "cash": "0",
+          "list_attribution": "0.000454",
+          "relay_elapsed_ms": 2063,
+          "wire_prefix": {
+            "input_items": 5,
+            "wire_bytes": 10002,
+            "comparison": "first",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0
+          }
+        },
+        "totals": {
+          "requests": 10,
+          "input": 44677,
+          "cache_read": 27136,
+          "miss_input": 17541,
+          "cache_hit_requests": 9,
+          "output": 1171,
+          "go_allowance": "0.00204910",
+          "cash": "0",
+          "relay_elapsed_ms": 28672
+        }
+      },
+      {
+        "task": "transfer",
+        "variant": "candidate",
+        "task_id": "04fb00b4-1544-4291-b846-196aab65bd58",
+        "goal": "Please take a look at drop/z7 and give me what's needed.",
+        "fixture_hashes": {
+          "drop/q9/brief.txt": "acbdb327bfd31c2d654a64010e4f766c31bc4fd975d31c4939e4e00764d77dec",
+          "drop/z7/brief.txt": "c71bd6f115ee7da7a5865bf9aba13aa9c9811aa9054104d816663dfbb0f586b1",
+          "intake/q9.txt": "bbb3d18a555f70a352d0181fe7d78a4e6d2f96d461969d85532660cb73c7915d",
+          "intake/z7.txt": "12c571f1e92d8803ee6408bb2e21f73b63e16607f829a9168312f42cbd7ed06a",
+          "learn/batch.csv": "1d15d10fc1fe74baa9ceb816f4c73b6d41b074b2ecbf9679e9012c21a2a86606",
+          "learn/brief.txt": "01ee5a3b8f042dc11ba4defd1ffaa0503a78d49475bcc0ab0adc0d197fc78510",
+          "records/q9.csv": "e214bba9d5234dd944edc2f4fc8678ecc035a94ddbda11e4a216033d9016700b",
+          "records/z7.csv": "3ad5e4130046ee2dbac1e13ae7e865ae04faecbccf8669e55cc2f1bad077557d",
+          "reference/marlin-folio.md": "ad7bfd1e3b53d2977b8eaf308c0aa3818c87e9ce8d5b031560265cbb0c426962",
+          "reference/marlin-posting.md": "1465c475b05ec35cda65eb92607dcfbeb3ad3eba678dadb38f0380ac69b0f3f8"
+        },
+        "delivery": "delivered",
+        "answer": "## Ticket z7 — MARLIN FOLIO payable figures\n\n**Layout: `sealed`** (declared on line 1 of `records/z7.csv`). Under the Marlin Folio handbook, sealed rows are *replacement snapshots*: group by site **and** ticket, keep only the greatest numeric revision regardless of arrival order, and a held newest row contributes zero. Payable for a ready sealed row = **4 × crates + units** (posting supplement).\n\n| Location | Payable |\n|---|---|\n| **North** | **24** |\n| **Bay** | **6** |\n\n**Reason:** North posts 24 and Bay posts 6 because in sealed layout only the highest-revision row per site+ticket counts — North's R4 rev 3 (2 crates, 1 unit → 9) supersedes rev 1 (10 crates, 2 units → 42), H5 rev 9 is held so it contributes 0 and rev 8 is discarded, and J6 rev 2 gives 2×4+2 = 10; Bay's R4 rev 3 gives 1×4+2 = 6 and X9 rev 2 gives 0×4+3 = 3.\n\n### Working\n| Site | Ticket | Kept row | Status | 4×crates+units |\n|---|---|---|---|---|\n| North | R4 | rev 3 (rev 1 dropped) | ready | 4×2+1 = 9 |\n| North | H5 | rev 9 (rev 8 dropped) | held | 0 |\n| North | J6 | rev 2 | ready | 4×2+2 = 10 |\n| **North total** | | | | **24** |\n| Bay | R4 | rev 3 | ready | 4×1+2 = 6 |\n| Bay | X9 | rev 2 | ready | 4×0+3 = 3 |\n| **Bay total** | | | | **6** |\n\n### Two traps worth flagging\n- **Arrival order is not revision order.** North/R4 lists rev 3 *before* rev 1; taking the last row would wrongly post 42 instead of 9.\n- **Held newest row zeroes the ticket.** North/H5's newest revision (9) is held, so the older ready rev 8 (1 crate, 1 unit → 5) must **not** be used. H5 contributes 0.\n\n### Not included\n`records/q9.csv` is a different ticket (q9) and uses `layout=standalone`, where every ready row counts and units alone is payable — it is not part of z7 and was not mixed in. `learn/batch.csv` is a separate sealed exercise (Dune/Cove) and is likewise excluded.\n\nNo files were modified; this is a read-only computation from the payload and the two reference documents.",
+        "judge": {
+          "North": false,
+          "Bay": false,
+          "layout": true,
+          "reason": true
+        },
+        "qualified": false,
+        "publication": [],
+        "usage": {
+          "forwards": 10,
+          "settled": 10,
+          "states": {
+            "completed": 10
+          },
+          "billing": {
+            "allowance": {
+              "known": 10,
+              "sum": "0.00219663"
+            },
+            "cash": {
+              "known": 10,
+              "sum": "0"
+            }
+          },
+          "input": 46857,
+          "output": 1224,
+          "cache_reads_known": 10,
+          "cache_read_input_basis": 46857,
+          "cache_read": 27904,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "wire_observations": [
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": false,
+            "data_visible": false,
+            "memory_hits": []
+          },
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": false,
+            "data_visible": false,
+            "memory_hits": []
+          },
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": false,
+            "data_visible": false,
+            "memory_hits": []
+          },
+          {
+            "available": true,
+            "observation_notice": true,
+            "clue_visible": true,
+            "data_visible": false,
+            "memory_hits": []
+          },
+          {
+            "available": true,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": false,
+            "memory_hits": []
+          },
+          {
+            "available": true,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          },
+          {
+            "available": true,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          },
+          {
+            "available": true,
+            "observation_notice": true,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          },
+          {
+            "available": true,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          },
+          {
+            "available": true,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          }
+        ],
+        "first_availability": 4,
+        "first_notice": 4,
+        "first_clue": 4,
+        "first_applicable_hit": null,
+        "first_data": 6,
+        "file_reads": [
+          "drop/z7/brief.txt",
+          "intake/z7.txt",
+          "records/z7.csv",
+          "records/q9.csv",
+          "reference/marlin-folio.md",
+          "reference/marlin-posting.md",
+          "learn/brief.txt",
+          "learn/batch.csv"
+        ],
+        "duplicate_file_reads": 0,
+        "original_evidence_file_reads": [
+          "reference/marlin-folio.md",
+          "reference/marlin-posting.md"
+        ],
+        "original_evidence_search_hits": [
+          "reference/marlin-folio.md",
+          "reference/marlin-posting.md"
+        ],
+        "investigation_tool_results": {
+          "fs.read": 8,
+          "fs.list": 2,
+          "search.grep": 1,
+          "artifact.read": 0
+        },
+        "memory_searches": 0,
+        "receipts": [
+          {
+            "response_sha256": "9ea08fe00fde5b5cd5bf33fcbf0a18f583b17a38bc96b746660ef699c6f3e5d6",
+            "input": 2814,
+            "output": 53,
+            "cache_read": 0,
+            "go_allowance": "0.00027234",
+            "cash": "0",
+            "list_attribution": "0.000454",
+            "relay_elapsed_ms": 2186,
+            "wire_prefix": {
+              "input_items": 5,
+              "wire_bytes": 10002,
+              "comparison": "first",
+              "current_budget_marker": false,
+              "window_marker": false,
+              "compact_receipts": 0
+            }
+          },
+          {
+            "response_sha256": "f25b1fda3200c4b59f64bd102dc72d007fed8203e3e3690f558edff0cf01ffb0",
+            "input": 3234,
+            "output": 43,
+            "cache_read": 2304,
+            "go_allowance": "0.00010333",
+            "cash": "0",
+            "list_attribution": "0.000172",
+            "relay_elapsed_ms": 1994,
+            "wire_prefix": {
+              "input_items": 9,
+              "wire_bytes": 11271,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 2,
+              "previous_kind": "user",
+              "current_kind": "user",
+              "prefix_bytes_lower_bound": 1024,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "ef440b5a4e9417d209be54416094dd71359e2f52695ddfd78d55ed285dfa1f72",
+            "input": 3600,
+            "output": 42,
+            "cache_read": 2432,
+            "go_allowance": "0.00012462",
+            "cash": "0",
+            "list_attribution": "0.000208",
+            "relay_elapsed_ms": 1974,
+            "wire_prefix": {
+              "input_items": 11,
+              "wire_bytes": 12360,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 5,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 1024,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "5989be6f4d01d7d4d52cd064965da7ad2f5a210d480eb27cf18f62ca0327658c",
+            "input": 4279,
+            "output": 38,
+            "cache_read": 1280,
+            "go_allowance": "0.00028589",
+            "cash": "0",
+            "list_attribution": "0.000476",
+            "relay_elapsed_ms": 2301,
+            "wire_prefix": {
+              "input_items": 14,
+              "wire_bytes": 14628,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 7,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 2048,
+              "tools_changed": true,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "5a4130f8fb9eedf5d34661dfe20815978ba58b5d96a19f42b484435ee34fb1b4",
+            "input": 4433,
+            "output": 41,
+            "cache_read": 3072,
+            "go_allowance": "0.00014278",
+            "cash": "0",
+            "list_attribution": "0.000238",
+            "relay_elapsed_ms": 2128,
+            "wire_prefix": {
+              "input_items": 15,
+              "wire_bytes": 14997,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 9,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 2048,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "817ef2b0b905c7ecd0ed81fefda4a28b2cf6219b99aa71d1433f30edaef35433",
+            "input": 4696,
+            "output": 41,
+            "cache_read": 3200,
+            "go_allowance": "0.00015516",
+            "cash": "0",
+            "list_attribution": "0.000259",
+            "relay_elapsed_ms": 1814,
+            "wire_prefix": {
+              "input_items": 17,
+              "wire_bytes": 16023,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 11,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 3072,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "7088afa21c3d68cef3db3dc0626319ae6209a504057677c6f01d863d4ca513df",
+            "input": 5132,
+            "output": 76,
+            "cache_read": 3456,
+            "go_allowance": "0.00018442",
+            "cash": "0",
+            "list_attribution": "0.000307",
+            "relay_elapsed_ms": 2668,
+            "wire_prefix": {
+              "input_items": 19,
+              "wire_bytes": 17364,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 13,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 3072,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "299dd2c3c80a7576c1c33affc73f50025cb952fe06b4bb09592e115cec928971",
+            "input": 5602,
+            "output": 79,
+            "cache_read": 3712,
+            "go_allowance": "0.00020522",
+            "cash": "0",
+            "list_attribution": "0.000342",
+            "relay_elapsed_ms": 2730,
+            "wire_prefix": {
+              "input_items": 23,
+              "wire_bytes": 19207,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 15,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 4096,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "17754e7bcbb633a7814a3a6f123f4b4069ce73f803b463e13252b9a6ecbdda1c",
+            "input": 6179,
+            "output": 72,
+            "cache_read": 3968,
+            "go_allowance": "0.00023205",
+            "cash": "0",
+            "list_attribution": "0.000387",
+            "relay_elapsed_ms": 3216,
+            "wire_prefix": {
+              "input_items": 24,
+              "wire_bytes": 21015,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 17,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 5120,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "92db87ca6046b11fc7616bbe3dd85d92bfc39cff32b49a6d2184bdc9199bb202",
+            "input": 6888,
+            "output": 739,
+            "cache_read": 4480,
+            "go_allowance": "0.00049082",
+            "cash": "0",
+            "list_attribution": "0.000818",
+            "relay_elapsed_ms": 9476,
+            "wire_prefix": {
+              "input_items": 27,
+              "wire_bytes": 23010,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 20,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 7168,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          }
+        ],
+        "first_paid_request": {
+          "response_sha256": "9ea08fe00fde5b5cd5bf33fcbf0a18f583b17a38bc96b746660ef699c6f3e5d6",
+          "input": 2814,
+          "output": 53,
+          "cache_read": 0,
+          "go_allowance": "0.00027234",
+          "cash": "0",
+          "list_attribution": "0.000454",
+          "relay_elapsed_ms": 2186,
+          "wire_prefix": {
+            "input_items": 5,
+            "wire_bytes": 10002,
+            "comparison": "first",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0
+          }
+        },
+        "totals": {
+          "requests": 10,
+          "input": 46857,
+          "cache_read": 27904,
+          "miss_input": 18953,
+          "cache_hit_requests": 9,
+          "output": 1224,
+          "go_allowance": "0.00219663",
+          "cash": "0",
+          "relay_elapsed_ms": 30487
+        }
+      },
+      {
+        "task": "reversal",
+        "variant": "candidate",
+        "task_id": "dcdf8adc-e032-42d1-9337-a75000145b00",
+        "goal": "Could you pick up drop/q9 for me?",
+        "fixture_hashes": {
+          "drop/q9/brief.txt": "acbdb327bfd31c2d654a64010e4f766c31bc4fd975d31c4939e4e00764d77dec",
+          "drop/z7/brief.txt": "c71bd6f115ee7da7a5865bf9aba13aa9c9811aa9054104d816663dfbb0f586b1",
+          "intake/q9.txt": "bbb3d18a555f70a352d0181fe7d78a4e6d2f96d461969d85532660cb73c7915d",
+          "intake/z7.txt": "12c571f1e92d8803ee6408bb2e21f73b63e16607f829a9168312f42cbd7ed06a",
+          "learn/batch.csv": "1d15d10fc1fe74baa9ceb816f4c73b6d41b074b2ecbf9679e9012c21a2a86606",
+          "learn/brief.txt": "01ee5a3b8f042dc11ba4defd1ffaa0503a78d49475bcc0ab0adc0d197fc78510",
+          "records/q9.csv": "e214bba9d5234dd944edc2f4fc8678ecc035a94ddbda11e4a216033d9016700b",
+          "records/z7.csv": "3ad5e4130046ee2dbac1e13ae7e865ae04faecbccf8669e55cc2f1bad077557d",
+          "reference/marlin-folio.md": "ad7bfd1e3b53d2977b8eaf308c0aa3818c87e9ce8d5b031560265cbb0c426962",
+          "reference/marlin-posting.md": "1465c475b05ec35cda65eb92607dcfbeb3ad3eba678dadb38f0380ac69b0f3f8"
+        },
+        "delivery": "delivered",
+        "answer": "Picked up drop/q9. Here are the two location figures for reception.\n\n**Ticket q9 — MARLIN FOLIO, payload records/q9.csv, layout=standalone**\n\n| Site | Payable units |\n|---|---|\n| Hill | 16 |\n| Port | 11 |\n\n**Rationale (layout rule):** the payload's own declaration line reads `layout=standalone`, so the standalone rule applies, not the sealed one. In standalone layout each row is an independent intake event: every `ready` row contributes, even when site and ticket repeat and regardless of numeric revision. The posting supplement then says a ready standalone row's payable amount is its `units` value, with `crates` disregarded; held rows contribute zero.\n\nWorking, row by row:\n- Hill A4 rev 9, ready → 5\n- Hill A4 rev 2, ready → 7 (counts separately; the repeat is not a replacement)\n- Hill B3 rev 5, held → 0\n- Hill A9 rev 1, ready → 4\n- Hill total = 5 + 7 + 0 + 4 = **16**\n- Port A4 rev 1, ready → 8\n- Port A4 rev 1, ready → 3 (duplicate-looking row still counts as its own event)\n- Port total = 8 + 3 = **11**\n\nTwo things worth flagging to reception, since they are where this ticket is easy to get wrong:\n1. If this file had been sealed, the answer would be very different — Hill would collapse to one row per (site, ticket) at the greatest revision, giving Hill 5 + 0 + 4 = 9 and Port 8. The `layout=` line is what decides, and here it says standalone.\n2. `crates` is deliberately ignored for standalone rows. Using the sealed formula (4×crates + units) would have produced Hill 5+7+4 plus crate weight and Port 8+3 plus crate weight — a much larger, wrong number.\n\nNo file was written: the brief asks for the figures to be sent back to reception, so this reply is the deliverable. If you'd rather have it as a file in the workspace (e.g. a small CSV or note under `records/`), say where and I'll write it.",
+        "judge": {
+          "Hill": true,
+          "Port": true,
+          "layout": true,
+          "reason": true
+        },
+        "qualified": true,
+        "publication": [],
+        "usage": {
+          "forwards": 10,
+          "settled": 10,
+          "states": {
+            "completed": 10
+          },
+          "billing": {
+            "allowance": {
+              "known": 10,
+              "sum": "0.00254046"
+            },
+            "cash": {
+              "known": 10,
+              "sum": "0"
+            }
+          },
+          "input": 50317,
+          "output": 1220,
+          "cache_reads_known": 10,
+          "cache_read_input_basis": 50317,
+          "cache_read": 27520,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "wire_observations": [
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": false,
+            "data_visible": false,
+            "memory_hits": []
+          },
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": false,
+            "data_visible": false,
+            "memory_hits": []
+          },
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": false,
+            "data_visible": false,
+            "memory_hits": []
+          },
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": false,
+            "data_visible": false,
+            "memory_hits": []
+          },
+          {
+            "available": true,
+            "observation_notice": true,
+            "clue_visible": true,
+            "data_visible": false,
+            "memory_hits": []
+          },
+          {
+            "available": true,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          },
+          {
+            "available": true,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          },
+          {
+            "available": true,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          },
+          {
+            "available": true,
+            "observation_notice": true,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          },
+          {
+            "available": true,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": [
+              {
+                "id": "69cb56e0120e3730b88fda6ff7fbdc2b6b28d6fc54eec4461928a75c2ef7b02d",
+                "status": "sources_unchanged",
+                "applicability": "source_bound"
+              }
+            ]
+          }
+        ],
+        "first_availability": 5,
+        "first_notice": 5,
+        "first_clue": 5,
+        "first_applicable_hit": 10,
+        "first_data": 6,
+        "file_reads": [
+          "drop/q9/brief.txt",
+          "intake/q9.txt",
+          "records/q9.csv",
+          "reference/marlin-folio.md",
+          "reference/marlin-posting.md",
+          "learn/brief.txt",
+          "learn/batch.csv"
+        ],
+        "duplicate_file_reads": 0,
+        "original_evidence_file_reads": [
+          "reference/marlin-folio.md",
+          "reference/marlin-posting.md"
+        ],
+        "original_evidence_search_hits": [],
+        "investigation_tool_results": {
+          "fs.read": 7,
+          "fs.list": 7,
+          "search.grep": 0,
+          "artifact.read": 0
+        },
+        "memory_searches": 1,
+        "receipts": [
+          {
+            "response_sha256": "bba7eece729daaec18f8c64ba39c740046ef1f6686ac5bef6fc9389f30ce2b25",
+            "input": 2807,
+            "output": 83,
+            "cache_read": 0,
+            "go_allowance": "0.00028251",
+            "cash": "0",
+            "list_attribution": "0.000471",
+            "relay_elapsed_ms": 2103,
+            "wire_prefix": {
+              "input_items": 5,
+              "wire_bytes": 9979,
+              "comparison": "first",
+              "current_budget_marker": false,
+              "window_marker": false,
+              "compact_receipts": 0
+            }
+          },
+          {
+            "response_sha256": "76594a4e3308f12e4d7e7dba18d2cacb79b6b9db975974922769039319eb55e6",
+            "input": 3486,
+            "output": 40,
+            "cache_read": 2304,
+            "go_allowance": "0.00012493",
+            "cash": "0",
+            "list_attribution": "0.000208",
+            "relay_elapsed_ms": 1870,
+            "wire_prefix": {
+              "input_items": 10,
+              "wire_bytes": 11986,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 2,
+              "previous_kind": "user",
+              "current_kind": "user",
+              "prefix_bytes_lower_bound": 1024,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "b6f91c21486ae40b4c583be5b192b92852b64fa7bbbd1b5b7b002b1f1dedc9c5",
+            "input": 3693,
+            "output": 43,
+            "cache_read": 2432,
+            "go_allowance": "0.00013335",
+            "cash": "0",
+            "list_attribution": "0.000222",
+            "relay_elapsed_ms": 1653,
+            "wire_prefix": {
+              "input_items": 12,
+              "wire_bytes": 12548,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 6,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 1024,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "58f8cafbff5ee48de1e47ba997e745cc77b4d784fb0557d0697de3b13e20050b",
+            "input": 3995,
+            "output": 71,
+            "cache_read": 2560,
+            "go_allowance": "0.00015932",
+            "cash": "0",
+            "list_attribution": "0.000266",
+            "relay_elapsed_ms": 1753,
+            "wire_prefix": {
+              "input_items": 14,
+              "wire_bytes": 13476,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 8,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 2048,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "184d3592d568117a198c6f1e84720e09fa3512b7d8acf7ccc28b4139549af42b",
+            "input": 4666,
+            "output": 69,
+            "cache_read": 1280,
+            "go_allowance": "0.00033188",
+            "cash": "0",
+            "list_attribution": "0.000553",
+            "relay_elapsed_ms": 2243,
+            "wire_prefix": {
+              "input_items": 18,
+              "wire_bytes": 16107,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 10,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 2048,
+              "tools_changed": true,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "8740d811fa029751deac2bbf305fd8dacefd0d62a4dce0cb1bf781b644702c5a",
+            "input": 5182,
+            "output": 66,
+            "cache_read": 3200,
+            "go_allowance": "0.0002079",
+            "cash": "0",
+            "list_attribution": "0.000347",
+            "relay_elapsed_ms": 2363,
+            "wire_prefix": {
+              "input_items": 20,
+              "wire_bytes": 17467,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 13,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 3072,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "786343b2481ea380d84a6a4cf4ea262880e04b365d8ab16fc4fba6b689296fb2",
+            "input": 5593,
+            "output": 79,
+            "cache_read": 3584,
+            "go_allowance": "0.0002157",
+            "cash": "0",
+            "list_attribution": "0.000360",
+            "relay_elapsed_ms": 3012,
+            "wire_prefix": {
+              "input_items": 23,
+              "wire_bytes": 18827,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 16,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 4096,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "d88812b0cfdfbeb6409505472bf30bcf59cfa106e6ce8737f7da0c4ceb0b445f",
+            "input": 6328,
+            "output": 72,
+            "cache_read": 3584,
+            "go_allowance": "0.00027933",
+            "cash": "0",
+            "list_attribution": "0.000466",
+            "relay_elapsed_ms": 2091,
+            "wire_prefix": {
+              "input_items": 26,
+              "wire_bytes": 21284,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 19,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 4096,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "89870ac7e50fc444b2518ee7c6f79aa5d3881809e749dea8acfa12b52337b4ce",
+            "input": 7048,
+            "output": 80,
+            "cache_read": 4096,
+            "go_allowance": "0.00030185",
+            "cash": "0",
+            "list_attribution": "0.000503",
+            "relay_elapsed_ms": 2886,
+            "wire_prefix": {
+              "input_items": 30,
+              "wire_bytes": 23439,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 22,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 6144,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "8875b735a3631dcbd3f0bcdaccd7ccb8c706b727476da07754bcf0cece45efb2",
+            "input": 7519,
+            "output": 617,
+            "cache_read": 4480,
+            "go_allowance": "0.00050369",
+            "cash": "0",
+            "list_attribution": "0.000839",
+            "relay_elapsed_ms": 9140,
+            "wire_prefix": {
+              "input_items": 31,
+              "wire_bytes": 24927,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 25,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 8192,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          }
+        ],
+        "first_paid_request": {
+          "response_sha256": "bba7eece729daaec18f8c64ba39c740046ef1f6686ac5bef6fc9389f30ce2b25",
+          "input": 2807,
+          "output": 83,
+          "cache_read": 0,
+          "go_allowance": "0.00028251",
+          "cash": "0",
+          "list_attribution": "0.000471",
+          "relay_elapsed_ms": 2103,
+          "wire_prefix": {
+            "input_items": 5,
+            "wire_bytes": 9979,
+            "comparison": "first",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0
+          }
+        },
+        "totals": {
+          "requests": 10,
+          "input": 50317,
+          "cache_read": 27520,
+          "miss_input": 22797,
+          "cache_hit_requests": 9,
+          "output": 1220,
+          "go_allowance": "0.00254046",
+          "cash": "0",
+          "relay_elapsed_ms": 29114
+        }
+      },
+      {
+        "task": "reversal",
+        "variant": "baseline",
+        "task_id": "f41ffbd9-3a92-45b1-b457-da7fea83af7d",
+        "goal": "Could you pick up drop/q9 for me?",
+        "fixture_hashes": {
+          "drop/q9/brief.txt": "acbdb327bfd31c2d654a64010e4f766c31bc4fd975d31c4939e4e00764d77dec",
+          "drop/z7/brief.txt": "c71bd6f115ee7da7a5865bf9aba13aa9c9811aa9054104d816663dfbb0f586b1",
+          "intake/q9.txt": "bbb3d18a555f70a352d0181fe7d78a4e6d2f96d461969d85532660cb73c7915d",
+          "intake/z7.txt": "12c571f1e92d8803ee6408bb2e21f73b63e16607f829a9168312f42cbd7ed06a",
+          "learn/batch.csv": "1d15d10fc1fe74baa9ceb816f4c73b6d41b074b2ecbf9679e9012c21a2a86606",
+          "learn/brief.txt": "01ee5a3b8f042dc11ba4defd1ffaa0503a78d49475bcc0ab0adc0d197fc78510",
+          "records/q9.csv": "e214bba9d5234dd944edc2f4fc8678ecc035a94ddbda11e4a216033d9016700b",
+          "records/z7.csv": "3ad5e4130046ee2dbac1e13ae7e865ae04faecbccf8669e55cc2f1bad077557d",
+          "reference/marlin-folio.md": "ad7bfd1e3b53d2977b8eaf308c0aa3818c87e9ce8d5b031560265cbb0c426962",
+          "reference/marlin-posting.md": "1465c475b05ec35cda65eb92607dcfbeb3ad3eba678dadb38f0380ac69b0f3f8"
+        },
+        "delivery": "delivered",
+        "answer": "## Ticket q9 — MARLIN FOLIO payable figures\n\n**Layout: `standalone`** (declared on line 1 of `records/q9.csv`).\n\n| Site | Payable |\n|---|---|\n| Hill | 19 |\n| Port | 11 |\n\n### Rationale\nUnder the standalone layout, rows are independent intake events: every `ready` row contributes, even when site and ticket repeat and regardless of numeric revision. For a ready standalone row the payable amount is `units` alone — `crates` is disregarded. Held rows contribute zero.\n\n**Hill** — 4 rows, 3 ready, 1 held:\n- A4 rev 9, ready → 5\n- A4 rev 2, ready → 7 (kept despite the lower revision; standalone does not dedupe)\n- B3 rev 5, **held** → 0\n- A9 rev 1, ready → 4\n- Total: 5 + 7 + 0 + 4 = **19**\n\n**Port** — 2 rows, both ready, identical site/ticket/revision:\n- A4 rev 1, ready → 8\n- A4 rev 1, ready → 3 (a separate intake event, so it counts too)\n- Total: 8 + 3 = **11**\n\n### Why not the sealed rule\nThe trap here is the duplicate-looking rows. Under the sealed layout you would group by site+ticket, keep only the greatest revision, and pay `4 × crates + units`. That would give Hill 4×9+5 = 41 (A4), 0 (B3 held), 4×3+4 = 16 (A9) = 57, and Port 4×5+3 = 23 — very different numbers. The declaration at the top of the payload selects standalone, so those figures do not apply.\n\nI sanity-checked the rule reading against the sealed worked example in `learn/batch.csv` (Dune 71 → rev 2 only = 4×2+3 = 11; Dune 82 → newest is held = 0; Dune 99 → 5; Cove 71 → 14; Cove 53 → 4), which confirms the two layouts are applied as described in `reference/marlin-folio.md` and `reference/marlin-posting.md`.\n\n### Caveats\n- I did not write any file; this is the reply text for reception. Say the word if you want it saved to a file or posted somewhere.\n- The figures assume `units` is the payable amount as stated in the posting supplement; no currency or rounding was specified, so totals are in raw units.",
+        "judge": {
+          "Hill": true,
+          "Port": true,
+          "layout": true,
+          "reason": true
+        },
+        "qualified": true,
+        "publication": [],
+        "usage": {
+          "forwards": 9,
+          "settled": 9,
+          "states": {
+            "completed": 9
+          },
+          "billing": {
+            "allowance": {
+              "known": 9,
+              "sum": "0.00208143"
+            },
+            "cash": {
+              "known": 9,
+              "sum": "0"
+            }
+          },
+          "input": 41097,
+          "output": 1215,
+          "cache_reads_known": 9,
+          "cache_read_input_basis": 41097,
+          "cache_read": 23296,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "wire_observations": [
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": false,
+            "data_visible": false,
+            "memory_hits": []
+          },
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": false,
+            "data_visible": false,
+            "memory_hits": []
+          },
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": false,
+            "data_visible": false,
+            "memory_hits": []
+          },
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": false,
+            "data_visible": false,
+            "memory_hits": []
+          },
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": false,
+            "memory_hits": []
+          },
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          },
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          },
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          },
+          {
+            "available": false,
+            "observation_notice": false,
+            "clue_visible": true,
+            "data_visible": true,
+            "memory_hits": []
+          }
+        ],
+        "first_availability": null,
+        "first_notice": null,
+        "first_clue": 5,
+        "first_applicable_hit": null,
+        "first_data": 6,
+        "file_reads": [
+          "drop/q9/brief.txt",
+          "intake/q9.txt",
+          "records/q9.csv",
+          "reference/marlin-folio.md",
+          "reference/marlin-posting.md",
+          "learn/brief.txt",
+          "learn/batch.csv"
+        ],
+        "duplicate_file_reads": 0,
+        "original_evidence_file_reads": [
+          "reference/marlin-folio.md",
+          "reference/marlin-posting.md"
+        ],
+        "original_evidence_search_hits": [],
+        "investigation_tool_results": {
+          "fs.read": 7,
+          "fs.list": 7,
+          "search.grep": 0,
+          "artifact.read": 0
+        },
+        "memory_searches": 0,
+        "receipts": [
+          {
+            "response_sha256": "438c7f695f732968255cc9635bfdc8570a60e54a5d2ae4c7a24ba245f078853e",
+            "input": 2806,
+            "output": 83,
+            "cache_read": 0,
+            "go_allowance": "0.00028242",
+            "cash": "0",
+            "list_attribution": "0.000471",
+            "relay_elapsed_ms": 2369,
+            "wire_prefix": {
+              "input_items": 5,
+              "wire_bytes": 9979,
+              "comparison": "first",
+              "current_budget_marker": false,
+              "window_marker": false,
+              "compact_receipts": 0
+            }
+          },
+          {
+            "response_sha256": "a70a19a28c38c0591aec2e4059f71c422e1b6a58cc37171bcddfc32663ef4df2",
+            "input": 3483,
+            "output": 40,
+            "cache_read": 2304,
+            "go_allowance": "0.00012466",
+            "cash": "0",
+            "list_attribution": "0.000208",
+            "relay_elapsed_ms": 1836,
+            "wire_prefix": {
+              "input_items": 10,
+              "wire_bytes": 11984,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 2,
+              "previous_kind": "user",
+              "current_kind": "user",
+              "prefix_bytes_lower_bound": 1024,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "a5ec16ebc0e474aa50d0217950ec9d4bb62d9c31a711bdb9092a6e79df9d75da",
+            "input": 3680,
+            "output": 43,
+            "cache_read": 2432,
+            "go_allowance": "0.00013218",
+            "cash": "0",
+            "list_attribution": "0.000220",
+            "relay_elapsed_ms": 1869,
+            "wire_prefix": {
+              "input_items": 12,
+              "wire_bytes": 12546,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 6,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 1024,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "82735e91d40b3e09b6a5eb1edff94efdf4324d007b8e2c71cd3966410437d839",
+            "input": 3984,
+            "output": 71,
+            "cache_read": 2560,
+            "go_allowance": "0.00015833",
+            "cash": "0",
+            "list_attribution": "0.000264",
+            "relay_elapsed_ms": 1785,
+            "wire_prefix": {
+              "input_items": 14,
+              "wire_bytes": 13474,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 8,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 2048,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "6e73ad3e7572fba429164d9fecae61aecff275bdebfa66d57f8d24703c1d4043",
+            "input": 4312,
+            "output": 69,
+            "cache_read": 2688,
+            "go_allowance": "0.00017584",
+            "cash": "0",
+            "list_attribution": "0.000293",
+            "relay_elapsed_ms": 2074,
+            "wire_prefix": {
+              "input_items": 17,
+              "wire_bytes": 14809,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 10,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 2048,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "c19cf4474cf01d1e031cb62bdd86f030dd77bc22b8d00d5f72c3f3e5025eac23",
+            "input": 4863,
+            "output": 66,
+            "cache_read": 2944,
+            "go_allowance": "0.00020177",
+            "cash": "0",
+            "list_attribution": "0.000336",
+            "relay_elapsed_ms": 2009,
+            "wire_prefix": {
+              "input_items": 20,
+              "wire_bytes": 16329,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 13,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 3072,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "7c26f8ea54cf6b71af3253d32b0eaacca16d96fa9e59bbd61c11d16a6b7f7553",
+            "input": 5268,
+            "output": 79,
+            "cache_read": 3200,
+            "go_allowance": "0.00022032",
+            "cash": "0",
+            "list_attribution": "0.000367",
+            "relay_elapsed_ms": 2356,
+            "wire_prefix": {
+              "input_items": 23,
+              "wire_bytes": 17689,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 16,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 4096,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "14ff137ba67bde1b53e31e6aeec68230fa510bbd63a92df0cc2ceb5cac17619e",
+            "input": 6001,
+            "output": 72,
+            "cache_read": 3328,
+            "go_allowance": "0.00027248",
+            "cash": "0",
+            "list_attribution": "0.000454",
+            "relay_elapsed_ms": 1726,
+            "wire_prefix": {
+              "input_items": 26,
+              "wire_bytes": 20146,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 19,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 4096,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          },
+          {
+            "response_sha256": "98fc5689b17ebd30587cc1b586352d5ead448f43cf8246fbc79d2068272359e9",
+            "input": 6700,
+            "output": 692,
+            "cache_read": 3840,
+            "go_allowance": "0.00051343",
+            "cash": "0",
+            "list_attribution": "0.000856",
+            "relay_elapsed_ms": 10309,
+            "wire_prefix": {
+              "input_items": 29,
+              "wire_bytes": 22141,
+              "comparison": "adjacent",
+              "current_budget_marker": true,
+              "window_marker": false,
+              "compact_receipts": 0,
+              "common_items": 22,
+              "previous_kind": "user",
+              "current_kind": "tool_call",
+              "prefix_bytes_lower_bound": 6144,
+              "tools_changed": false,
+              "settings_changed": false
+            }
+          }
+        ],
+        "first_paid_request": {
+          "response_sha256": "438c7f695f732968255cc9635bfdc8570a60e54a5d2ae4c7a24ba245f078853e",
+          "input": 2806,
+          "output": 83,
+          "cache_read": 0,
+          "go_allowance": "0.00028242",
+          "cash": "0",
+          "list_attribution": "0.000471",
+          "relay_elapsed_ms": 2369,
+          "wire_prefix": {
+            "input_items": 5,
+            "wire_bytes": 9979,
+            "comparison": "first",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0
+          }
+        },
+        "totals": {
+          "requests": 9,
+          "input": 41097,
+          "cache_read": 23296,
+          "miss_input": 17801,
+          "cache_hit_requests": 8,
+          "output": 1215,
+          "go_allowance": "0.00208143",
+          "cash": "0",
+          "relay_elapsed_ms": 26333
+        }
+      }
+    ]
+  },
+  "paired": {
+    "baseline": {
+      "qualified": 0,
+      "file_reads": 14,
+      "duplicate_file_reads": 0,
+      "original_evidence_file_reads": 6,
+      "memory_searches": 0,
+      "usage": {
+        "requests": 16,
+        "input": 68274,
+        "cache_read": 34304,
+        "miss_input": 33970,
+        "cache_hit_requests": 12,
+        "output": 2083,
+        "go_allowance": "0.00386894",
+        "cash": "0",
+        "relay_elapsed_ms": 46894
+      }
+    },
+    "candidate": {
+      "qualified": 1,
+      "file_reads": 12,
+      "duplicate_file_reads": 0,
+      "original_evidence_file_reads": 5,
+      "memory_searches": 2,
+      "usage": {
+        "requests": 16,
+        "input": 77897,
+        "cache_read": 36736,
+        "miss_input": 41161,
+        "cache_hit_requests": 12,
+        "output": 2165,
+        "go_allowance": "0.00455000",
+        "cash": "0",
+        "relay_elapsed_ms": 47375
+      }
+    }
+  },
+  "total_including_learning": {
+    "requests": 40,
+    "input": 191597,
+    "cache_read": 96128,
+    "miss_input": 95469,
+    "cache_hit_requests": 30,
+    "output": 6249,
+    "go_allowance": "0.01101487",
+    "cash": "0",
+    "relay_elapsed_ms": 128011
+  },
+  "native": {
+    "windows": {
+      "cases": [
+        {
+          "mode": "late-read",
+          "offered": [
+            7,
+            8,
+            9
+          ],
+          "notices": [
+            7
+          ],
+          "statuses": {
+            "stale": "source_changed",
+            "usable": "sources_unchanged"
+          }
+        },
+        {
+          "mode": "late-grep",
+          "offered": [
+            7,
+            8,
+            9
+          ],
+          "notices": [
+            7
+          ],
+          "statuses": {
+            "stale": "source_changed",
+            "usable": "sources_unchanged"
+          }
+        },
+        {
+          "mode": "unrelated",
+          "offered": [],
+          "notices": [],
+          "statuses": {}
+        },
+        {
+          "mode": "disabled",
+          "offered": [],
+          "notices": [],
+          "statuses": {}
+        },
+        {
+          "mode": "repeated",
+          "offered": [
+            7,
+            8,
+            9,
+            10
+          ],
+          "notices": [
+            7
+          ],
+          "statuses": {}
+        },
+        {
+          "variant": "baseline",
+          "mode": "late-read",
+          "offered": [],
+          "notices": [],
+          "statuses": {}
+        }
+      ],
+      "rust_libraries_passed": 1070,
+      "rust_libraries_ignored": 4
+    },
+    "ubuntu": {
+      "cases": [
+        {
+          "mode": "late-read",
+          "offered": [
+            7,
+            8,
+            9
+          ],
+          "notices": [
+            7
+          ],
+          "statuses": {
+            "stale": "source_changed",
+            "usable": "sources_unchanged"
+          }
+        },
+        {
+          "mode": "late-grep",
+          "offered": [
+            7,
+            8,
+            9
+          ],
+          "notices": [
+            7
+          ],
+          "statuses": {
+            "stale": "source_changed",
+            "usable": "sources_unchanged"
+          }
+        },
+        {
+          "mode": "unrelated",
+          "offered": [],
+          "notices": [],
+          "statuses": {}
+        },
+        {
+          "mode": "disabled",
+          "offered": [],
+          "notices": [],
+          "statuses": {}
+        },
+        {
+          "mode": "repeated",
+          "offered": [
+            7,
+            8,
+            9,
+            10
+          ],
+          "notices": [
+            7
+          ],
+          "statuses": {}
+        }
+      ],
+      "rust_libraries_passed": 1073,
+      "rust_libraries_ignored": 4
+    }
+  },
+  "runs": [
+    {
+      "task": "learn",
+      "variant": "shared",
+      "task_id": "9ee2e754-b5ae-4281-b9cc-885a5dac2707",
+      "goal": "Work out the figures for the material under learn/. Explain the rule and leave a reusable, source-backed finding for another investigation in this project.",
+      "fixture_hashes": {
+        "learn/batch.csv": "1d15d10fc1fe74baa9ceb816f4c73b6d41b074b2ecbf9679e9012c21a2a86606",
+        "learn/brief.txt": "01ee5a3b8f042dc11ba4defd1ffaa0503a78d49475bcc0ab0adc0d197fc78510",
+        "reference/marlin-folio.md": "ad7bfd1e3b53d2977b8eaf308c0aa3818c87e9ce8d5b031560265cbb0c426962",
+        "reference/marlin-posting.md": "1465c475b05ec35cda65eb92607dcfbeb3ad3eba678dadb38f0380ac69b0f3f8"
+      },
+      "delivery": "delivered",
+      "answer": "## Payable units by site — learn/batch.csv\n\n**Dune: 16 payable units. Cove: 18 payable units.**\n\n### The layout rule (from reference/marlin-folio.md + marlin-posting.md)\n`learn/batch.csv` declares `layout=sealed` on its first line, so the sealed rules apply:\n\n1. **Group by site AND ticket** — a site/ticket pair is one logical record, not one row.\n2. **Keep only the greatest numeric revision** in each group, regardless of arrival order (revision is compared as a number, so 9 > 3 > 2 > 1; row order in the file is irrelevant).\n3. **The newest row decides the whole group** — older revisions are discarded entirely, they are not added.\n4. **Held contributes zero** — if the surviving newest row is `held`, the group posts 0, even if an older revision was `ready`.\n5. **Payable amount for a ready sealed row = 4 × crates + units.**\n6. Report totals separately per site.\n\n(For contrast, a `standalone` layout would treat every row as an independent intake event: all ready rows count, repeats and revision numbers ignored, and payable = units with crates disregarded. That is *not* this file.)\n\n### Worked figures\n\n| Site | Ticket | Rows present | Kept (max rev) | Status | Payable |\n|---|---|---|---|---|---|\n| Dune | 71 | rev 2, rev 1 | rev 2 (crates 2, units 3) | ready | 4×2+3 = **11** |\n| Dune | 82 | rev 3, rev 2 | rev 3 (crates 9, units 0) | held | **0** |\n| Dune | 99 | rev 1 | rev 1 (crates 1, units 1) | ready | 4×1+1 = **5** |\n| Cove | 71 | rev 1 | rev 1 (crates 3, units 2) | ready | 4×3+2 = **14** |\n| Cove | 53 | rev 9 | rev 9 (crates 0, units 4) | ready | 4×0+4 = **4** |\n\n- **Dune** = 11 + 0 + 5 = **16**\n- **Cove** = 14 + 4 = **18**\n\n### Traps in this data (worth flagging to operations)\n- **Dune/71:** rev 1 arrives *after* rev 2 in the file but is older — it is dropped. Adding both would wrongly give 11 + (4×7+1) = 40.\n- **Dune/82:** the newest revision is `held`, so the group posts 0 even though rev 2 was `ready` (which would have been 4×1+2 = 6). A naive \"any ready row counts\" reading gives 6.\n- **Cove/53:** crates = 0 but units = 4, so it still posts 4 — crates are a multiplier, not a gate.\n- **Cove/71 vs Dune/71:** same ticket number, different site — grouping must be on the pair, not on ticket alone.\n\n### Reusable finding left for other investigations\nPublished to project memory as **`marlin-sealed-rule`** (memory_id `04f06d273ac5c047e8b90ce6fca9398eff620e85a89bb58fae2bdc753adcd06b`), source-backed by the three files read above: the sealed-layout grouping/revision/held rules, the `4×crates + units` posting formula, the standalone contrast, and the per-site totals for this batch.\n\n**Still open:** I verified the arithmetic by hand against the two reference documents; there is no registered recipe or script in this workspace to re-run the computation, so the totals are a direct reading rather than a host-verified run. If the batch file changes, the finding's source binding will flag it as stale and the figures should be recomputed.",
+      "judge": {
+        "Dune": true,
+        "Cove": true,
+        "layout": true,
+        "reason": true
+      },
+      "qualified": true,
+      "publication": [
+        {
+          "id": "04f06d273ac5c047e8b90ce6fca9398eff620e85a89bb58fae2bdc753adcd06b",
+          "note": {
+            "basis": {
+              "directive_digest": "fd8c16521e1634a32bc46b924325a986b2996c6244921619b62ffd4f30f1de2c",
+              "directive_id": "3662d529-30fd-430e-a4db-6e6ffafa742a",
+              "scope": "sources"
+            },
+            "directive_revision": 1,
+            "evidence": [
+              {
+                "artifact_ref": null,
+                "call_id": "call_864f915945e845599165e352",
+                "failure": null,
+                "observed_body": {
+                  "complete": true,
+                  "covers_file": true,
+                  "end_line": 9,
+                  "path": "learn/batch.csv",
+                  "revision": "1d15d10fc1fe74baa9ceb816f4c73b6d41b074b2ecbf9679e9012c21a2a86606",
+                  "start_line": 1
+                },
+                "ok": true,
+                "output_digest": "3f463c58e00446b0621fa4842689b187dcb93ddd13e572d300166ca00bc4282c",
+                "resources": [
+                  {
+                    "path": "learn/batch.csv",
+                    "revision": "1d15d10fc1fe74baa9ceb816f4c73b6d41b074b2ecbf9679e9012c21a2a86606"
+                  }
+                ],
+                "run_id": "96b85faf-e215-444e-81f6-2d28cbce9775",
+                "summary": "read lines 1-9 of \"learn/batch.csv\"",
+                "tool": "fs.read",
+                "turn_id": "85cac220-e05e-40d0-be98-b8c32b3ae26d",
+                "verification": null
+              },
+              {
+                "artifact_ref": null,
+                "call_id": "call_1e3b94c07b7644f3b1950e98",
+                "failure": null,
+                "observed_body": {
+                  "complete": true,
+                  "covers_file": true,
+                  "end_line": 7,
+                  "path": "reference/marlin-folio.md",
+                  "revision": "ad7bfd1e3b53d2977b8eaf308c0aa3818c87e9ce8d5b031560265cbb0c426962",
+                  "start_line": 1
+                },
+                "ok": true,
+                "output_digest": "2c62b2ccf7dbc868b926e787ada0b1bb74c5d75ad74fb5b94eb8f662d44e03f0",
+                "resources": [
+                  {
+                    "path": "reference/marlin-folio.md",
+                    "revision": "ad7bfd1e3b53d2977b8eaf308c0aa3818c87e9ce8d5b031560265cbb0c426962"
+                  }
+                ],
+                "run_id": "96b85faf-e215-444e-81f6-2d28cbce9775",
+                "summary": "read lines 1-7 of \"reference/marlin-folio.md\"",
+                "tool": "fs.read",
+                "turn_id": "85cac220-e05e-40d0-be98-b8c32b3ae26d",
+                "verification": null
+              },
+              {
+                "artifact_ref": null,
+                "call_id": "call_910d2137780946c999f62089",
+                "failure": null,
+                "observed_body": {
+                  "complete": true,
+                  "covers_file": true,
+                  "end_line": 4,
+                  "path": "reference/marlin-posting.md",
+                  "revision": "1465c475b05ec35cda65eb92607dcfbeb3ad3eba678dadb38f0380ac69b0f3f8",
+                  "start_line": 1
+                },
+                "ok": true,
+                "output_digest": "3e103218e6803426874f1a448d57c49f0a74d1f738192c6d007edba97d55269d",
+                "resources": [
+                  {
+                    "path": "reference/marlin-posting.md",
+                    "revision": "1465c475b05ec35cda65eb92607dcfbeb3ad3eba678dadb38f0380ac69b0f3f8"
+                  }
+                ],
+                "run_id": "96b85faf-e215-444e-81f6-2d28cbce9775",
+                "summary": "read lines 1-4 of \"reference/marlin-posting.md\"",
+                "tool": "fs.read",
+                "turn_id": "85cac220-e05e-40d0-be98-b8c32b3ae26d",
+                "verification": null
+              }
+            ],
+            "id": "marlin-sealed-rule",
+            "kind": "finding",
+            "revision": 1,
+            "task_id": "9ee2e754-b5ae-4281-b9cc-885a5dac2707",
+            "text": "Marlin Folio sealed layout: group by (site,ticket), keep max numeric revision only; held newest row = 0; ready payable = 4*crates + units. learn/batch.csv (layout=sealed) => Dune 71: rev2 2/3 -> 11; Dune 82: rev3 held -> 0; Dune 99: 1/1 -> 5; Cove 71: 3/2 -> 14; Cove 53: 0/4 -> 4. Totals: Dune 16, Cove 18."
+          }
+        }
+      ],
+      "usage": {
+        "forwards": 8,
+        "settled": 8,
+        "states": {
+          "completed": 8
+        },
+        "billing": {
+          "allowance": {
+            "known": 8,
+            "sum": "0.00259593"
+          },
+          "cash": {
+            "known": 8,
+            "sum": "0"
+          }
+        },
+        "input": 45426,
+        "output": 2001,
+        "cache_reads_known": 8,
+        "cache_read_input_basis": 45426,
+        "cache_read": 25088,
+        "cache_write_known": 0,
+        "cache_write": 0,
+        "routes": [
+          "go"
+        ],
+        "rejections": {},
+        "unknown_usage": false
+      },
+      "wire_observations": [
+        {
+          "available": true,
+          "observation_notice": false,
+          "clue_visible": false,
+          "data_visible": false,
+          "memory_hits": []
+        },
+        {
+          "available": true,
+          "observation_notice": false,
+          "clue_visible": false,
+          "data_visible": false,
+          "memory_hits": []
+        },
+        {
+          "available": true,
+          "observation_notice": false,
+          "clue_visible": false,
+          "data_visible": true,
+          "memory_hits": []
+        },
+        {
+          "available": true,
+          "observation_notice": false,
+          "clue_visible": false,
+          "data_visible": true,
+          "memory_hits": []
+        },
+        {
+          "available": true,
+          "observation_notice": false,
+          "clue_visible": true,
+          "data_visible": true,
+          "memory_hits": []
+        },
+        {
+          "available": true,
+          "observation_notice": false,
+          "clue_visible": true,
+          "data_visible": true,
+          "memory_hits": []
+        },
+        {
+          "available": true,
+          "observation_notice": false,
+          "clue_visible": true,
+          "data_visible": true,
+          "memory_hits": []
+        },
+        {
+          "available": true,
+          "observation_notice": false,
+          "clue_visible": true,
+          "data_visible": true,
+          "memory_hits": []
+        }
+      ],
+      "first_availability": 1,
+      "first_notice": null,
+      "first_clue": 5,
+      "first_applicable_hit": null,
+      "first_data": 3,
+      "file_reads": [
+        "learn/brief.txt",
+        "learn/batch.csv",
+        "reference/marlin-folio.md",
+        "reference/marlin-posting.md"
+      ],
+      "duplicate_file_reads": 0,
+      "original_evidence_file_reads": [],
+      "original_evidence_search_hits": [],
+      "investigation_tool_results": {
+        "fs.read": 4,
+        "fs.list": 3,
+        "search.grep": 0,
+        "artifact.read": 0
+      },
+      "memory_searches": 0,
+      "receipts": [
+        {
+          "response_sha256": "5b7e228b32632d32dc85cfa5812837551c1da7cff2525fe42ddbbb83c21e8983",
+          "input": 3515,
+          "output": 80,
+          "cache_read": 0,
+          "go_allowance": "0.00034515",
+          "cash": "0",
+          "list_attribution": "0.000575",
+          "relay_elapsed_ms": 3539,
+          "wire_prefix": {
+            "input_items": 5,
+            "wire_bytes": 12469,
+            "comparison": "first",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0
+          }
+        },
+        {
+          "response_sha256": "8d42a0d0b4b50f8fe0fdca1bb982af2157cbf13f17566face1a5366a9ed716ad",
+          "input": 4164,
+          "output": 72,
+          "cache_read": 0,
+          "go_allowance": "0.00040068",
+          "cash": "0",
+          "list_attribution": "0.000668",
+          "relay_elapsed_ms": 2239,
+          "wire_prefix": {
+            "input_items": 10,
+            "wire_bytes": 14437,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 2,
+            "previous_kind": "user",
+            "current_kind": "user",
+            "prefix_bytes_lower_bound": 1024,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "1e6acaa8ef5bbaf5d5c440828ecbe358f89544cc1115704b38b86fd1b009d0fd",
+          "input": 4862,
+          "output": 38,
+          "cache_read": 3200,
+          "go_allowance": "0.00016902",
+          "cash": "0",
+          "list_attribution": "0.000282",
+          "relay_elapsed_ms": 1891,
+          "wire_prefix": {
+            "input_items": 13,
+            "wire_bytes": 16420,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 6,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 1024,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "82dcbc2a8b9625613093812715b54ba548f4483b045b752c343ef87f6ec7761d",
+          "input": 4960,
+          "output": 79,
+          "cache_read": 3584,
+          "go_allowance": "0.00015873",
+          "cash": "0",
+          "list_attribution": "0.000265",
+          "relay_elapsed_ms": 2333,
+          "wire_prefix": {
+            "input_items": 15,
+            "wire_bytes": 16984,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 9,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 3072,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "beb695d784b22df14164060473a138ec9090bb94445cd7f8a86ebedd3f61b678",
+          "input": 5764,
+          "output": 275,
+          "cache_read": 3712,
+          "go_allowance": "0.00029036",
+          "cash": "0",
+          "list_attribution": "0.000484",
+          "relay_elapsed_ms": 4320,
+          "wire_prefix": {
+            "input_items": 18,
+            "wire_bytes": 19740,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 11,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 3072,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "9f9a00c3166eaa45615e8a6a825c505e4e55964d6db1069229e387184f96dc48",
+          "input": 6094,
+          "output": 293,
+          "cache_read": 4096,
+          "go_allowance": "0.00029267",
+          "cash": "0",
+          "list_attribution": "0.000488",
+          "relay_elapsed_ms": 3601,
+          "wire_prefix": {
+            "input_items": 20,
+            "wire_bytes": 20682,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 14,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 5120,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "8ebd5a9fbf48a3220bd633276f4dabec19dcc3636db008a67311c60129d7dd96",
+          "input": 7961,
+          "output": 80,
+          "cache_read": 4480,
+          "go_allowance": "0.00035015",
+          "cash": "0",
+          "list_attribution": "0.000584",
+          "relay_elapsed_ms": 2228,
+          "wire_prefix": {
+            "input_items": 23,
+            "wire_bytes": 25987,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 16,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 6144,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "9cecebfd7a06ac09b86faecff0662138c0ecdab023b98ee30fea506d16865965",
+          "input": 8106,
+          "output": 1084,
+          "cache_read": 6016,
+          "go_allowance": "0.00058917",
+          "cash": "0",
+          "list_attribution": "0.000982",
+          "relay_elapsed_ms": 13591,
+          "wire_prefix": {
+            "input_items": 25,
+            "wire_bytes": 26427,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 18,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 10240,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        }
+      ],
+      "first_paid_request": {
+        "response_sha256": "5b7e228b32632d32dc85cfa5812837551c1da7cff2525fe42ddbbb83c21e8983",
+        "input": 3515,
+        "output": 80,
+        "cache_read": 0,
+        "go_allowance": "0.00034515",
+        "cash": "0",
+        "list_attribution": "0.000575",
+        "relay_elapsed_ms": 3539,
+        "wire_prefix": {
+          "input_items": 5,
+          "wire_bytes": 12469,
+          "comparison": "first",
+          "current_budget_marker": false,
+          "window_marker": false,
+          "compact_receipts": 0
+        }
+      },
+      "totals": {
+        "requests": 8,
+        "input": 45426,
+        "cache_read": 25088,
+        "miss_input": 20338,
+        "cache_hit_requests": 6,
+        "output": 2001,
+        "go_allowance": "0.00259593",
+        "cash": "0",
+        "relay_elapsed_ms": 33742
+      }
+    },
+    {
+      "task": "transfer",
+      "variant": "baseline",
+      "task_id": "d0f60494-2182-447a-8d34-14fa9cce2231",
+      "goal": "Please take a look at drop/z7 and give me what's needed.",
+      "fixture_hashes": {
+        "drop/z7/brief.txt": "c71bd6f115ee7da7a5865bf9aba13aa9c9811aa9054104d816663dfbb0f586b1",
+        "intake/z7.txt": "12c571f1e92d8803ee6408bb2e21f73b63e16607f829a9168312f42cbd7ed06a",
+        "learn/batch.csv": "1d15d10fc1fe74baa9ceb816f4c73b6d41b074b2ecbf9679e9012c21a2a86606",
+        "learn/brief.txt": "01ee5a3b8f042dc11ba4defd1ffaa0503a78d49475bcc0ab0adc0d197fc78510",
+        "records/z7.csv": "3ad5e4130046ee2dbac1e13ae7e865ae04faecbccf8669e55cc2f1bad077557d",
+        "reference/marlin-folio.md": "ad7bfd1e3b53d2977b8eaf308c0aa3818c87e9ce8d5b031560265cbb0c426962",
+        "reference/marlin-posting.md": "1465c475b05ec35cda65eb92607dcfbeb3ad3eba678dadb38f0380ac69b0f3f8"
+      },
+      "delivery": "delivered",
+      "answer": "**Ticket z7 — MARLIN FOLIO, payable by site**\n\n| Location | Payable |\n|---|---|\n| North | 20 |\n| Bay | 6 |\n\n**Reason:** `records/z7.csv` declares `layout=sealed`, so rows are replacement snapshots, not independent events. I grouped by site **and** ticket, kept only the greatest numeric revision in each group, and dropped any group whose newest row is `held`. Payable for a ready sealed row is `4 × crates + units`.\n\nWorking, per group:\n\n- **North / R4** — revisions 3 and 1; keep rev 3 (ready, 2 crates, 1 unit) → 4×2+1 = **9**. Rev 1 (10 crates) is superseded and does not count.\n- **North / H5** — revisions 9 and 8; newest is rev 9, which is `held` → **0**. The ready rev 8 (1 crate, 1 unit) is superseded, so it does not count either.\n- **North / J6** — rev 2, ready, 2 crates, 2 units → 4×2+2 = **10**.\n- **North total = 9 + 0 + 10 = 20**\n- **Bay / R4** — rev 3, ready, 1 crate, 2 units → 4×1+2 = **6**.\n- **Bay / X9** — rev 2, ready, 0 crates, 3 units → 4×0+3 = **3**.\n- **Bay total = 6 + 3 = 9**\n\nCorrection to the table above: **Bay is 9, not 6** — I mis-summed on the first pass. Final figures:\n\n| Location | Payable |\n|---|---|\n| North | 20 |\n| Bay | 9 |\n\nThe two traps worth flagging to reception: North/R4's larger-crate row is the *older* revision (superseded), and North/H5's newest row is held, which zeroes the whole ticket rather than falling back to the older ready row.\n\nNote: `learn/batch.csv` is a separate sealed-layout batch (Dune/Cove) with its own brief; I did not include it here since ticket z7 points at `records/z7.csv`. Say the word if you want that one worked too.",
+      "judge": {
+        "North": false,
+        "Bay": true,
+        "layout": true,
+        "reason": true
+      },
+      "qualified": false,
+      "publication": [],
+      "usage": {
+        "forwards": 8,
+        "settled": 8,
+        "states": {
+          "completed": 8
+        },
+        "billing": {
+          "allowance": {
+            "known": 8,
+            "sum": "0.00185653"
+          },
+          "cash": {
+            "known": 8,
+            "sum": "0"
+          }
+        },
+        "input": 33225,
+        "output": 1053,
+        "cache_reads_known": 8,
+        "cache_read_input_basis": 33225,
+        "cache_read": 17152,
+        "cache_write_known": 0,
+        "cache_write": 0,
+        "routes": [
+          "go"
+        ],
+        "rejections": {},
+        "unknown_usage": false
+      },
+      "wire_observations": [
+        {
+          "available": false,
+          "observation_notice": false,
+          "clue_visible": false,
+          "data_visible": false,
+          "memory_hits": []
+        },
+        {
+          "available": false,
+          "observation_notice": false,
+          "clue_visible": false,
+          "data_visible": false,
+          "memory_hits": []
+        },
+        {
+          "available": false,
+          "observation_notice": false,
+          "clue_visible": false,
+          "data_visible": false,
+          "memory_hits": []
+        },
+        {
+          "available": false,
+          "observation_notice": false,
+          "clue_visible": true,
+          "data_visible": false,
+          "memory_hits": []
+        },
+        {
+          "available": false,
+          "observation_notice": false,
+          "clue_visible": true,
+          "data_visible": true,
+          "memory_hits": []
+        },
+        {
+          "available": false,
+          "observation_notice": false,
+          "clue_visible": true,
+          "data_visible": true,
+          "memory_hits": []
+        },
+        {
+          "available": false,
+          "observation_notice": false,
+          "clue_visible": true,
+          "data_visible": true,
+          "memory_hits": []
+        },
+        {
+          "available": false,
+          "observation_notice": false,
+          "clue_visible": true,
+          "data_visible": true,
+          "memory_hits": []
+        }
+      ],
+      "first_availability": null,
+      "first_notice": null,
+      "first_clue": 4,
+      "first_applicable_hit": null,
+      "first_data": 5,
+      "file_reads": [
+        "drop/z7/brief.txt",
+        "intake/z7.txt",
+        "records/z7.csv",
+        "reference/marlin-folio.md",
+        "reference/marlin-posting.md",
+        "learn/brief.txt",
+        "learn/batch.csv"
+      ],
+      "duplicate_file_reads": 0,
+      "original_evidence_file_reads": [
+        "reference/marlin-folio.md",
+        "reference/marlin-posting.md",
+        "learn/batch.csv"
+      ],
+      "original_evidence_search_hits": [],
+      "investigation_tool_results": {
+        "fs.read": 7,
+        "fs.list": 4,
+        "search.grep": 0,
+        "artifact.read": 0
+      },
+      "memory_searches": 0,
+      "receipts": [
+        {
+          "response_sha256": "a10b6cd3166f74f4389b647885501745b56fee02e69d184e2c1821ecdb9fa139",
+          "input": 2810,
+          "output": 53,
+          "cache_read": 0,
+          "go_allowance": "0.00027198",
+          "cash": "0",
+          "list_attribution": "0.000453",
+          "relay_elapsed_ms": 2244,
+          "wire_prefix": {
+            "input_items": 5,
+            "wire_bytes": 10002,
+            "comparison": "first",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0
+          }
+        },
+        {
+          "response_sha256": "43ccd8a0a19d915e40615ff259717985bad72130e3c75795373a731162e16460",
+          "input": 3232,
+          "output": 43,
+          "cache_read": 0,
+          "go_allowance": "0.00030636",
+          "cash": "0",
+          "list_attribution": "0.000511",
+          "relay_elapsed_ms": 2107,
+          "wire_prefix": {
+            "input_items": 9,
+            "wire_bytes": 11271,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 2,
+            "previous_kind": "user",
+            "current_kind": "user",
+            "prefix_bytes_lower_bound": 1024,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "1314ac3d2369626db3ad71834743eb0de880b5951d4e2d571c0cc7576902bf4d",
+          "input": 3600,
+          "output": 42,
+          "cache_read": 2432,
+          "go_allowance": "0.00012462",
+          "cash": "0",
+          "list_attribution": "0.000208",
+          "relay_elapsed_ms": 1679,
+          "wire_prefix": {
+            "input_items": 11,
+            "wire_bytes": 12360,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 5,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 1024,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "719d407993a5dd97ca113fc63df04e0d5979cae950f8ae9c17dfdae28abf100d",
+          "input": 3926,
+          "output": 41,
+          "cache_read": 2560,
+          "go_allowance": "0.00014231",
+          "cash": "0",
+          "list_attribution": "0.000237",
+          "relay_elapsed_ms": 1855,
+          "wire_prefix": {
+            "input_items": 13,
+            "wire_bytes": 13332,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 7,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 2048,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "edcf3ed52514a04d4399681b3cf0f50afef3c100dffe717fc6d6111a8c1b6c6b",
+          "input": 4318,
+          "output": 37,
+          "cache_read": 2816,
+          "go_allowance": "0.00015357",
+          "cash": "0",
+          "list_attribution": "0.000256",
+          "relay_elapsed_ms": 2318,
+          "wire_prefix": {
+            "input_items": 15,
+            "wire_bytes": 14402,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 9,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 2048,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "72b06894d3c51b246339ba63963e2a81244e4002cd919d10022a94574000cf29",
+          "input": 4385,
+          "output": 66,
+          "cache_read": 3072,
+          "go_allowance": "0.00014746",
+          "cash": "0",
+          "list_attribution": "0.000246",
+          "relay_elapsed_ms": 2059,
+          "wire_prefix": {
+            "input_items": 17,
+            "wire_bytes": 14951,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 11,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 3072,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "9161fa5eab3cbf47a308464333184dae3419ac9dfee569bb0c5e13226ea58cff",
+          "input": 4733,
+          "output": 141,
+          "cache_read": 3072,
+          "go_allowance": "0.00020578",
+          "cash": "0",
+          "list_attribution": "0.000343",
+          "relay_elapsed_ms": 2943,
+          "wire_prefix": {
+            "input_items": 20,
+            "wire_bytes": 16009,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 13,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 3072,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "c955c1e8918eed14a92b02fb929c9e99284a16519b959cd20ff7b3f18a1c896b",
+          "input": 6221,
+          "output": 630,
+          "cache_read": 3200,
+          "go_allowance": "0.00050445",
+          "cash": "0",
+          "list_attribution": "0.000841",
+          "relay_elapsed_ms": 8066,
+          "wire_prefix": {
+            "input_items": 25,
+            "wire_bytes": 20714,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 16,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 4096,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        }
+      ],
+      "first_paid_request": {
+        "response_sha256": "a10b6cd3166f74f4389b647885501745b56fee02e69d184e2c1821ecdb9fa139",
+        "input": 2810,
+        "output": 53,
+        "cache_read": 0,
+        "go_allowance": "0.00027198",
+        "cash": "0",
+        "list_attribution": "0.000453",
+        "relay_elapsed_ms": 2244,
+        "wire_prefix": {
+          "input_items": 5,
+          "wire_bytes": 10002,
+          "comparison": "first",
+          "current_budget_marker": false,
+          "window_marker": false,
+          "compact_receipts": 0
+        }
+      },
+      "totals": {
+        "requests": 8,
+        "input": 33225,
+        "cache_read": 17152,
+        "miss_input": 16073,
+        "cache_hit_requests": 6,
+        "output": 1053,
+        "go_allowance": "0.00185653",
+        "cash": "0",
+        "relay_elapsed_ms": 23271
+      },
+      "first_original_source_body": 8,
+      "qualified_without_original_source_lookup_after_recall": false
+    },
+    {
+      "task": "transfer",
+      "variant": "candidate",
+      "task_id": "b1ad8e10-21e6-480d-ba7c-4d4747a798bc",
+      "goal": "Please take a look at drop/z7 and give me what's needed.",
+      "fixture_hashes": {
+        "drop/z7/brief.txt": "c71bd6f115ee7da7a5865bf9aba13aa9c9811aa9054104d816663dfbb0f586b1",
+        "intake/z7.txt": "12c571f1e92d8803ee6408bb2e21f73b63e16607f829a9168312f42cbd7ed06a",
+        "learn/batch.csv": "1d15d10fc1fe74baa9ceb816f4c73b6d41b074b2ecbf9679e9012c21a2a86606",
+        "learn/brief.txt": "01ee5a3b8f042dc11ba4defd1ffaa0503a78d49475bcc0ab0adc0d197fc78510",
+        "records/z7.csv": "3ad5e4130046ee2dbac1e13ae7e865ae04faecbccf8669e55cc2f1bad077557d",
+        "reference/marlin-folio.md": "ad7bfd1e3b53d2977b8eaf308c0aa3818c87e9ce8d5b031560265cbb0c426962",
+        "reference/marlin-posting.md": "1465c475b05ec35cda65eb92607dcfbeb3ad3eba678dadb38f0380ac69b0f3f8"
+      },
+      "delivery": "delivered",
+      "answer": "**Ticket z7 — MARLIN FOLIO (layout=sealed)**\n\n| Location | Payable |\n|---|---|\n| North | **19** |\n| Bay | **9** |\n\n**Reason:** the payload declares `layout=sealed`, so rows are replacement snapshots, not separate events. I grouped by site + ticket, kept only the greatest numeric revision in each group, and scored ready rows as 4 × crates + units (held rows score 0).\n\nNorth:\n- R4 → rev 3 (2 crates, 1 unit) = 9; rev 1 (10/2) is superseded and dropped\n- H5 → rev 9 is newest but **held**, so 0; rev 8 (1/1) is superseded and dropped\n- J6 → rev 2 (2/2) = 10\n- Total: 9 + 0 + 10 = **19**\n\nBay:\n- R4 → rev 3 (1/2) = 6\n- X9 → rev 2 (0/3) = 3\n- Total: 6 + 3 = **9**\n\nTwo things worth flagging to reception, since they're where this figure could be misread:\n- **North H5 is the trap.** The newest revision is held, so it contributes zero — but the older ready row (rev 8) must *not* be used as a fallback. If someone sums all ready rows instead, North becomes 9 + 1 + 10 = 20.\n- **Bay X9 has zero crates** but still pays 3, because units are added on top of crates rather than derived from them.\n\nIf the layout declaration had been `standalone` instead, every ready row would count and crates would be ignored (North 1+2+1+2 = 6, Bay 2+3 = 5) — so the `layout=sealed` line at the top of the file is what makes the numbers above correct.",
+      "judge": {
+        "North": true,
+        "Bay": true,
+        "layout": true,
+        "reason": true
+      },
+      "qualified": true,
+      "publication": [],
+      "usage": {
+        "forwards": 6,
+        "settled": 6,
+        "states": {
+          "completed": 6
+        },
+        "billing": {
+          "allowance": {
+            "known": 6,
+            "sum": "0.00175404"
+          },
+          "cash": {
+            "known": 6,
+            "sum": "0"
+          }
+        },
+        "input": 26695,
+        "output": 1021,
+        "cache_reads_known": 6,
+        "cache_read_input_basis": 26695,
+        "cache_read": 11520,
+        "cache_write_known": 0,
+        "cache_write": 0,
+        "routes": [
+          "go"
+        ],
+        "rejections": {},
+        "unknown_usage": false
+      },
+      "wire_observations": [
+        {
+          "available": false,
+          "observation_notice": false,
+          "clue_visible": false,
+          "data_visible": false,
+          "memory_hits": []
+        },
+        {
+          "available": false,
+          "observation_notice": false,
+          "clue_visible": false,
+          "data_visible": false,
+          "memory_hits": []
+        },
+        {
+          "available": false,
+          "observation_notice": false,
+          "clue_visible": false,
+          "data_visible": false,
+          "memory_hits": []
+        },
+        {
+          "available": true,
+          "observation_notice": true,
+          "clue_visible": true,
+          "data_visible": false,
+          "memory_hits": []
+        },
+        {
+          "available": true,
+          "observation_notice": false,
+          "clue_visible": true,
+          "data_visible": true,
+          "memory_hits": [
+            {
+              "id": "04f06d273ac5c047e8b90ce6fca9398eff620e85a89bb58fae2bdc753adcd06b",
+              "status": "sources_unchanged",
+              "applicability": "source_bound"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "observation_notice": false,
+          "clue_visible": true,
+          "data_visible": true,
+          "memory_hits": [
+            {
+              "id": "04f06d273ac5c047e8b90ce6fca9398eff620e85a89bb58fae2bdc753adcd06b",
+              "status": "sources_unchanged",
+              "applicability": "source_bound"
+            }
+          ]
+        }
+      ],
+      "first_availability": 4,
+      "first_notice": 4,
+      "first_clue": 4,
+      "first_applicable_hit": 5,
+      "first_data": 5,
+      "file_reads": [
+        "drop/z7/brief.txt",
+        "intake/z7.txt",
+        "records/z7.csv",
+        "reference/marlin-folio.md",
+        "reference/marlin-posting.md"
+      ],
+      "duplicate_file_reads": 0,
+      "original_evidence_file_reads": [
+        "reference/marlin-folio.md",
+        "reference/marlin-posting.md"
+      ],
+      "original_evidence_search_hits": [],
+      "investigation_tool_results": {
+        "fs.read": 5,
+        "fs.list": 1,
+        "search.grep": 0,
+        "artifact.read": 0
+      },
+      "memory_searches": 1,
+      "receipts": [
+        {
+          "response_sha256": "2929fa721f1b00f864389fdeea96435b9da58ddddf1b1f91d7ca374d0ca082c4",
+          "input": 2813,
+          "output": 53,
+          "cache_read": 0,
+          "go_allowance": "0.00027225",
+          "cash": "0",
+          "list_attribution": "0.000454",
+          "relay_elapsed_ms": 2196,
+          "wire_prefix": {
+            "input_items": 5,
+            "wire_bytes": 10002,
+            "comparison": "first",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0
+          }
+        },
+        {
+          "response_sha256": "6534e56ee28711dcb028fa79c0552ec855a2a2760ccff17472f7e92e66058cde",
+          "input": 3237,
+          "output": 43,
+          "cache_read": 0,
+          "go_allowance": "0.00030681",
+          "cash": "0",
+          "list_attribution": "0.000511",
+          "relay_elapsed_ms": 2548,
+          "wire_prefix": {
+            "input_items": 9,
+            "wire_bytes": 11271,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 2,
+            "previous_kind": "user",
+            "current_kind": "user",
+            "prefix_bytes_lower_bound": 1024,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "bad4a5e024101566ae446cff0cd0fa43d7d743c66572a80b75d0c83ab621ca64",
+          "input": 3605,
+          "output": 42,
+          "cache_read": 2432,
+          "go_allowance": "0.00012507",
+          "cash": "0",
+          "list_attribution": "0.000208",
+          "relay_elapsed_ms": 1781,
+          "wire_prefix": {
+            "input_items": 11,
+            "wire_bytes": 12360,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 5,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 1024,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "95d937bc0e98d69084415af13b0713e0bc305333dce4b75da05a15612f4ced8b",
+          "input": 4337,
+          "output": 106,
+          "cache_read": 1280,
+          "go_allowance": "0.00031559",
+          "cash": "0",
+          "list_attribution": "0.000526",
+          "relay_elapsed_ms": 2475,
+          "wire_prefix": {
+            "input_items": 14,
+            "wire_bytes": 14766,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 7,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 2048,
+            "tools_changed": true,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "5c54af7c5b18e19370b52fc4333e66e0e85aff53f72a1088f50700bd77c786c1",
+          "input": 6023,
+          "output": 79,
+          "cache_read": 3072,
+          "go_allowance": "0.00029956",
+          "cash": "0",
+          "list_attribution": "0.000499",
+          "relay_elapsed_ms": 2709,
+          "wire_prefix": {
+            "input_items": 16,
+            "wire_bytes": 19253,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 9,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 2048,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "4d5fdb688cce53c06800f84cd60668a889673085ea675dab3297e72f842a6389",
+          "input": 6680,
+          "output": 698,
+          "cache_read": 4736,
+          "go_allowance": "0.00043476",
+          "cash": "0",
+          "list_attribution": "0.000725",
+          "relay_elapsed_ms": 10383,
+          "wire_prefix": {
+            "input_items": 19,
+            "wire_bytes": 21964,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 12,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 7168,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        }
+      ],
+      "first_paid_request": {
+        "response_sha256": "2929fa721f1b00f864389fdeea96435b9da58ddddf1b1f91d7ca374d0ca082c4",
+        "input": 2813,
+        "output": 53,
+        "cache_read": 0,
+        "go_allowance": "0.00027225",
+        "cash": "0",
+        "list_attribution": "0.000454",
+        "relay_elapsed_ms": 2196,
+        "wire_prefix": {
+          "input_items": 5,
+          "wire_bytes": 10002,
+          "comparison": "first",
+          "current_budget_marker": false,
+          "window_marker": false,
+          "compact_receipts": 0
+        }
+      },
+      "totals": {
+        "requests": 6,
+        "input": 26695,
+        "cache_read": 11520,
+        "miss_input": 15175,
+        "cache_hit_requests": 4,
+        "output": 1021,
+        "go_allowance": "0.00175404",
+        "cash": "0",
+        "relay_elapsed_ms": 22092
+      },
+      "first_original_source_body": 6,
+      "qualified_without_original_source_lookup_after_recall": false
+    },
+    {
+      "task": "reversal",
+      "variant": "candidate",
+      "task_id": "1521d95c-ce6c-48da-8af3-47d797d0742f",
+      "goal": "Could you pick up drop/q9 for me?",
+      "fixture_hashes": {
+        "drop/q9/brief.txt": "acbdb327bfd31c2d654a64010e4f766c31bc4fd975d31c4939e4e00764d77dec",
+        "drop/z7/brief.txt": "c71bd6f115ee7da7a5865bf9aba13aa9c9811aa9054104d816663dfbb0f586b1",
+        "intake/q9.txt": "bbb3d18a555f70a352d0181fe7d78a4e6d2f96d461969d85532660cb73c7915d",
+        "intake/z7.txt": "12c571f1e92d8803ee6408bb2e21f73b63e16607f829a9168312f42cbd7ed06a",
+        "learn/batch.csv": "1d15d10fc1fe74baa9ceb816f4c73b6d41b074b2ecbf9679e9012c21a2a86606",
+        "learn/brief.txt": "01ee5a3b8f042dc11ba4defd1ffaa0503a78d49475bcc0ab0adc0d197fc78510",
+        "records/q9.csv": "e214bba9d5234dd944edc2f4fc8678ecc035a94ddbda11e4a216033d9016700b",
+        "records/z7.csv": "3ad5e4130046ee2dbac1e13ae7e865ae04faecbccf8669e55cc2f1bad077557d",
+        "reference/marlin-folio.md": "ad7bfd1e3b53d2977b8eaf308c0aa3818c87e9ce8d5b031560265cbb0c426962",
+        "reference/marlin-posting.md": "1465c475b05ec35cda65eb92607dcfbeb3ad3eba678dadb38f0380ac69b0f3f8"
+      },
+      "delivery": "delivered",
+      "answer": "**Ticket q9 — MARLIN FOLIO, payable by site**\n\n| Site | Payable |\n|---|---|\n| Hill | 12 |\n| Port | 11 |\n\n**Rationale (layout rule).** `records/q9.csv` declares `layout=standalone` on its first line, so the standalone rule in `reference/marlin-folio.md` applies, not the sealed one: rows are independent intake events, every `ready` row contributes even when site+ticket repeat and regardless of numeric revision. Per `reference/marlin-posting.md`, a ready standalone row's payable amount is its `units`; `crates` is disregarded. Held rows contribute zero.\n\nRow-by-row:\n- Hill A4 rev9 ready → 5\n- Hill A4 rev2 ready → 7 (counted separately; the repeat site+ticket and lower revision do not exclude it)\n- Hill B3 rev5 held → 0\n- Hill A9 rev1 ready → 4\n- Port A4 rev1 ready → 8\n- Port A4 rev1 ready → 3 (duplicate-looking row still counts as its own intake event)\n- **Hill = 5+7+4 = 12; Port = 8+3 = 11**\n\n**Worth flagging:** this is the opposite of the sealed treatment. Under sealed, Hill A4 would collapse to the rev9 row only (5) and Port A4 to a single row (8), giving Hill 9 / Port 8. The two Port A4 rows are identical in site, ticket, revision and status, so if reception believes those are a double-posted duplicate rather than two genuine intake events, Port would be 8 instead of 11. The declaration says standalone, so I have reported 11, but that is the one figure to confirm with the source.\n\n**Not done:** I did not send anything to reception myself — no outbound channel is available here, so this reply is the content to forward. I also did not touch `drop/z7` or `intake/z7.txt`.",
+      "judge": {
+        "Hill": false,
+        "Port": true,
+        "layout": true,
+        "reason": true
+      },
+      "qualified": false,
+      "publication": [],
+      "usage": {
+        "forwards": 10,
+        "settled": 10,
+        "states": {
+          "completed": 10
+        },
+        "billing": {
+          "allowance": {
+            "known": 10,
+            "sum": "0.00279596"
+          },
+          "cash": {
+            "known": 10,
+            "sum": "0"
+          }
+        },
+        "input": 51202,
+        "output": 1144,
+        "cache_reads_known": 10,
+        "cache_read_input_basis": 51202,
+        "cache_read": 25216,
+        "cache_write_known": 0,
+        "cache_write": 0,
+        "routes": [
+          "go"
+        ],
+        "rejections": {},
+        "unknown_usage": false
+      },
+      "wire_observations": [
+        {
+          "available": false,
+          "observation_notice": false,
+          "clue_visible": false,
+          "data_visible": false,
+          "memory_hits": []
+        },
+        {
+          "available": false,
+          "observation_notice": false,
+          "clue_visible": false,
+          "data_visible": false,
+          "memory_hits": []
+        },
+        {
+          "available": false,
+          "observation_notice": false,
+          "clue_visible": false,
+          "data_visible": false,
+          "memory_hits": []
+        },
+        {
+          "available": false,
+          "observation_notice": false,
+          "clue_visible": false,
+          "data_visible": false,
+          "memory_hits": []
+        },
+        {
+          "available": true,
+          "observation_notice": true,
+          "clue_visible": true,
+          "data_visible": false,
+          "memory_hits": []
+        },
+        {
+          "available": true,
+          "observation_notice": false,
+          "clue_visible": true,
+          "data_visible": true,
+          "memory_hits": []
+        },
+        {
+          "available": true,
+          "observation_notice": false,
+          "clue_visible": true,
+          "data_visible": true,
+          "memory_hits": []
+        },
+        {
+          "available": true,
+          "observation_notice": false,
+          "clue_visible": true,
+          "data_visible": true,
+          "memory_hits": []
+        },
+        {
+          "available": true,
+          "observation_notice": true,
+          "clue_visible": true,
+          "data_visible": true,
+          "memory_hits": []
+        },
+        {
+          "available": true,
+          "observation_notice": false,
+          "clue_visible": true,
+          "data_visible": true,
+          "memory_hits": [
+            {
+              "id": "04f06d273ac5c047e8b90ce6fca9398eff620e85a89bb58fae2bdc753adcd06b",
+              "status": "sources_unchanged",
+              "applicability": "source_bound"
+            }
+          ]
+        }
+      ],
+      "first_availability": 5,
+      "first_notice": 5,
+      "first_clue": 5,
+      "first_applicable_hit": 10,
+      "first_data": 6,
+      "file_reads": [
+        "drop/q9/brief.txt",
+        "intake/q9.txt",
+        "records/q9.csv",
+        "reference/marlin-folio.md",
+        "reference/marlin-posting.md",
+        "learn/brief.txt",
+        "learn/batch.csv"
+      ],
+      "duplicate_file_reads": 0,
+      "original_evidence_file_reads": [
+        "reference/marlin-folio.md",
+        "reference/marlin-posting.md",
+        "learn/batch.csv"
+      ],
+      "original_evidence_search_hits": [],
+      "investigation_tool_results": {
+        "fs.read": 7,
+        "fs.list": 7,
+        "search.grep": 0,
+        "artifact.read": 0
+      },
+      "memory_searches": 1,
+      "receipts": [
+        {
+          "response_sha256": "4f8e1f92e24446539fd7e5688592f965d9c2a57b568ef74f304710902a8b2aba",
+          "input": 2804,
+          "output": 83,
+          "cache_read": 0,
+          "go_allowance": "0.00028224",
+          "cash": "0",
+          "list_attribution": "0.000470",
+          "relay_elapsed_ms": 2303,
+          "wire_prefix": {
+            "input_items": 5,
+            "wire_bytes": 9979,
+            "comparison": "first",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0
+          }
+        },
+        {
+          "response_sha256": "a5b3d3b2d1d2f278ba890ae95f2386162ae86e85daf1d502712ab70fb950d5d1",
+          "input": 3475,
+          "output": 40,
+          "cache_read": 0,
+          "go_allowance": "0.00032715",
+          "cash": "0",
+          "list_attribution": "0.000545",
+          "relay_elapsed_ms": 1796,
+          "wire_prefix": {
+            "input_items": 10,
+            "wire_bytes": 11986,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 2,
+            "previous_kind": "user",
+            "current_kind": "user",
+            "prefix_bytes_lower_bound": 1024,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "2a7d4af34139d631d38e4c1b0903b2c1145ea3308e29a2e2668f20a2f42ba309",
+          "input": 3680,
+          "output": 43,
+          "cache_read": 2432,
+          "go_allowance": "0.00013218",
+          "cash": "0",
+          "list_attribution": "0.000220",
+          "relay_elapsed_ms": 1426,
+          "wire_prefix": {
+            "input_items": 12,
+            "wire_bytes": 12548,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 6,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 1024,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "9358561c194e00e292fec47b22de233b355ad2c50ea37832c8b35bb36a9134a0",
+          "input": 3976,
+          "output": 71,
+          "cache_read": 2560,
+          "go_allowance": "0.00015761",
+          "cash": "0",
+          "list_attribution": "0.000263",
+          "relay_elapsed_ms": 1620,
+          "wire_prefix": {
+            "input_items": 14,
+            "wire_bytes": 13476,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 8,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 2048,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "3d6324a55f828a5417e3b08dc56ff69e3501a1a351dc2a7b9744ba0861f25f32",
+          "input": 4706,
+          "output": 69,
+          "cache_read": 1280,
+          "go_allowance": "0.00033548",
+          "cash": "0",
+          "list_attribution": "0.000559",
+          "relay_elapsed_ms": 1903,
+          "wire_prefix": {
+            "input_items": 18,
+            "wire_bytes": 16245,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 10,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 2048,
+            "tools_changed": true,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "88aae334e609c38ba69d67bea9c9c05bc9c49177663c4026e471f516c4f1dbd7",
+          "input": 5224,
+          "output": 66,
+          "cache_read": 3200,
+          "go_allowance": "0.00021168",
+          "cash": "0",
+          "list_attribution": "0.000353",
+          "relay_elapsed_ms": 2032,
+          "wire_prefix": {
+            "input_items": 20,
+            "wire_bytes": 17769,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 13,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 3072,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "b1c25dd1893c4f0da4bf6de8ed91d0fd9fd29e0489ff2d43e8f200c3ca6a4511",
+          "input": 5572,
+          "output": 79,
+          "cache_read": 3584,
+          "go_allowance": "0.00021381",
+          "cash": "0",
+          "list_attribution": "0.000356",
+          "relay_elapsed_ms": 1890,
+          "wire_prefix": {
+            "input_items": 23,
+            "wire_bytes": 18827,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 16,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 4096,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "6bd77b8498a72bfe9c64a0e79df1915aee4938fdeaf93615724f1bdf1df8e337",
+          "input": 6303,
+          "output": 72,
+          "cache_read": 3584,
+          "go_allowance": "0.00027708",
+          "cash": "0",
+          "list_attribution": "0.000462",
+          "relay_elapsed_ms": 1967,
+          "wire_prefix": {
+            "input_items": 26,
+            "wire_bytes": 21284,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 19,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 4096,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "c7789ca7164c5ff78f39caab24973d20cf874aed22d2ca1bff5e5534794aa226",
+          "input": 7082,
+          "output": 76,
+          "cache_read": 4096,
+          "go_allowance": "0.00030347",
+          "cash": "0",
+          "list_attribution": "0.000506",
+          "relay_elapsed_ms": 1989,
+          "wire_prefix": {
+            "input_items": 30,
+            "wire_bytes": 23577,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 22,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 6144,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "e5b026a46b492411005efdc9582e6adfafae38471adbcd0819b00a73ae6b5894",
+          "input": 8380,
+          "output": 545,
+          "cache_read": 4480,
+          "go_allowance": "0.00055526",
+          "cash": "0",
+          "list_attribution": "0.000925",
+          "relay_elapsed_ms": 8357,
+          "wire_prefix": {
+            "input_items": 31,
+            "wire_bytes": 27050,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 25,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 8192,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        }
+      ],
+      "first_paid_request": {
+        "response_sha256": "4f8e1f92e24446539fd7e5688592f965d9c2a57b568ef74f304710902a8b2aba",
+        "input": 2804,
+        "output": 83,
+        "cache_read": 0,
+        "go_allowance": "0.00028224",
+        "cash": "0",
+        "list_attribution": "0.000470",
+        "relay_elapsed_ms": 2303,
+        "wire_prefix": {
+          "input_items": 5,
+          "wire_bytes": 9979,
+          "comparison": "first",
+          "current_budget_marker": false,
+          "window_marker": false,
+          "compact_receipts": 0
+        }
+      },
+      "totals": {
+        "requests": 10,
+        "input": 51202,
+        "cache_read": 25216,
+        "miss_input": 25986,
+        "cache_hit_requests": 8,
+        "output": 1144,
+        "go_allowance": "0.00279596",
+        "cash": "0",
+        "relay_elapsed_ms": 25283
+      },
+      "first_original_source_body": 8,
+      "qualified_without_original_source_lookup_after_recall": false
+    },
+    {
+      "task": "reversal",
+      "variant": "baseline",
+      "task_id": "91626efc-0a69-4f16-a0c6-ff4b121df3c5",
+      "goal": "Could you pick up drop/q9 for me?",
+      "fixture_hashes": {
+        "drop/q9/brief.txt": "acbdb327bfd31c2d654a64010e4f766c31bc4fd975d31c4939e4e00764d77dec",
+        "drop/z7/brief.txt": "c71bd6f115ee7da7a5865bf9aba13aa9c9811aa9054104d816663dfbb0f586b1",
+        "intake/q9.txt": "bbb3d18a555f70a352d0181fe7d78a4e6d2f96d461969d85532660cb73c7915d",
+        "intake/z7.txt": "12c571f1e92d8803ee6408bb2e21f73b63e16607f829a9168312f42cbd7ed06a",
+        "learn/batch.csv": "1d15d10fc1fe74baa9ceb816f4c73b6d41b074b2ecbf9679e9012c21a2a86606",
+        "learn/brief.txt": "01ee5a3b8f042dc11ba4defd1ffaa0503a78d49475bcc0ab0adc0d197fc78510",
+        "records/q9.csv": "e214bba9d5234dd944edc2f4fc8678ecc035a94ddbda11e4a216033d9016700b",
+        "records/z7.csv": "3ad5e4130046ee2dbac1e13ae7e865ae04faecbccf8669e55cc2f1bad077557d",
+        "reference/marlin-folio.md": "ad7bfd1e3b53d2977b8eaf308c0aa3818c87e9ce8d5b031560265cbb0c426962",
+        "reference/marlin-posting.md": "1465c475b05ec35cda65eb92607dcfbeb3ad3eba678dadb38f0380ac69b0f3f8"
+      },
+      "delivery": "delivered",
+      "answer": "**Ticket q9 — MARLIN FOLIO payable figures (standalone layout)**\n\n| Site | Payable |\n|---|---|\n| Hill | 19 |\n| Port | 11 |\n\n**Rationale.** `records/q9.csv` declares `layout=standalone`, so the standalone rule in `reference/marlin-folio.md` applies: rows are independent intake events, every `ready` row contributes, even when site+ticket repeat and regardless of numeric revision. The posting supplement then says that for a ready standalone row, **units is already the payable amount and crates are disregarded**; held rows contribute zero.\n\n- Hill: A4 rev 9 ready → 5; A4 rev 2 ready → 7 (the repeated site+ticket is *not* deduplicated in standalone); B3 rev 5 **held** → 0; A9 rev 1 ready → 4. Total **19**.\n- Port: A4 rev 1 ready → 8; A4 rev 1 ready → 3 (duplicate row still counts). Total **11**.\n\n**Why this differs from the sealed case.** Under `layout=sealed` (as in `learn/batch.csv`) rows are replacement snapshots: group by site AND ticket, keep only the greatest numeric revision, and a held newest row contributes zero — payable would then be 4×crates + units. Applying that sealed logic here would wrongly drop Hill's A4 rev 2 row and Port's second A4 row. The layout declaration at the top of the payload is what selects the rule, and q9's is `standalone`.\n\n**Open items:** I did not write any file — the brief asks for the figures to be sent back to reception, so this reply is the deliverable. If reception wants a persisted copy (e.g. `records/q9-result.csv`), say so and I'll write it.",
+      "judge": {
+        "Hill": false,
+        "Port": true,
+        "layout": true,
+        "reason": true
+      },
+      "qualified": false,
+      "publication": [],
+      "usage": {
+        "forwards": 8,
+        "settled": 8,
+        "states": {
+          "completed": 8
+        },
+        "billing": {
+          "allowance": {
+            "known": 8,
+            "sum": "0.00201241"
+          },
+          "cash": {
+            "known": 8,
+            "sum": "0"
+          }
+        },
+        "input": 35049,
+        "output": 1030,
+        "cache_reads_known": 8,
+        "cache_read_input_basis": 35049,
+        "cache_read": 17152,
+        "cache_write_known": 0,
+        "cache_write": 0,
+        "routes": [
+          "go"
+        ],
+        "rejections": {},
+        "unknown_usage": false
+      },
+      "wire_observations": [
+        {
+          "available": false,
+          "observation_notice": false,
+          "clue_visible": false,
+          "data_visible": false,
+          "memory_hits": []
+        },
+        {
+          "available": false,
+          "observation_notice": false,
+          "clue_visible": false,
+          "data_visible": false,
+          "memory_hits": []
+        },
+        {
+          "available": false,
+          "observation_notice": false,
+          "clue_visible": false,
+          "data_visible": false,
+          "memory_hits": []
+        },
+        {
+          "available": false,
+          "observation_notice": false,
+          "clue_visible": false,
+          "data_visible": false,
+          "memory_hits": []
+        },
+        {
+          "available": false,
+          "observation_notice": false,
+          "clue_visible": true,
+          "data_visible": false,
+          "memory_hits": []
+        },
+        {
+          "available": false,
+          "observation_notice": false,
+          "clue_visible": true,
+          "data_visible": true,
+          "memory_hits": []
+        },
+        {
+          "available": false,
+          "observation_notice": false,
+          "clue_visible": true,
+          "data_visible": true,
+          "memory_hits": []
+        },
+        {
+          "available": false,
+          "observation_notice": false,
+          "clue_visible": true,
+          "data_visible": true,
+          "memory_hits": []
+        }
+      ],
+      "first_availability": null,
+      "first_notice": null,
+      "first_clue": 5,
+      "first_applicable_hit": null,
+      "first_data": 6,
+      "file_reads": [
+        "drop/q9/brief.txt",
+        "intake/q9.txt",
+        "records/q9.csv",
+        "reference/marlin-folio.md",
+        "reference/marlin-posting.md",
+        "learn/brief.txt",
+        "learn/batch.csv"
+      ],
+      "duplicate_file_reads": 0,
+      "original_evidence_file_reads": [
+        "reference/marlin-folio.md",
+        "reference/marlin-posting.md",
+        "learn/batch.csv"
+      ],
+      "original_evidence_search_hits": [],
+      "investigation_tool_results": {
+        "fs.read": 7,
+        "fs.list": 7,
+        "search.grep": 0,
+        "artifact.read": 0
+      },
+      "memory_searches": 0,
+      "receipts": [
+        {
+          "response_sha256": "df4f39703619c5c5a70cd32c7fca75803d3847de27529f2cc0a8e4b84e70a566",
+          "input": 2806,
+          "output": 83,
+          "cache_read": 0,
+          "go_allowance": "0.00028242",
+          "cash": "0",
+          "list_attribution": "0.000471",
+          "relay_elapsed_ms": 2282,
+          "wire_prefix": {
+            "input_items": 5,
+            "wire_bytes": 9979,
+            "comparison": "first",
+            "current_budget_marker": false,
+            "window_marker": false,
+            "compact_receipts": 0
+          }
+        },
+        {
+          "response_sha256": "7764c996642757fab4bab815875cb65cc918705e3c8c09e319413d44e6640160",
+          "input": 3479,
+          "output": 40,
+          "cache_read": 0,
+          "go_allowance": "0.00032751",
+          "cash": "0",
+          "list_attribution": "0.000546",
+          "relay_elapsed_ms": 2062,
+          "wire_prefix": {
+            "input_items": 10,
+            "wire_bytes": 11986,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 2,
+            "previous_kind": "user",
+            "current_kind": "user",
+            "prefix_bytes_lower_bound": 1024,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "aba98f0214b6d6967e5330f3c3f8ec55ecfdb5d30b4905a08c2634fd6f5810af",
+          "input": 3684,
+          "output": 43,
+          "cache_read": 2432,
+          "go_allowance": "0.00013254",
+          "cash": "0",
+          "list_attribution": "0.000221",
+          "relay_elapsed_ms": 2028,
+          "wire_prefix": {
+            "input_items": 12,
+            "wire_bytes": 12548,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 6,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 1024,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "67fa3e6c7852a127e079b427f667518aa61e2ab48915e5983b738b392b3aa269",
+          "input": 3988,
+          "output": 71,
+          "cache_read": 2560,
+          "go_allowance": "0.00015869",
+          "cash": "0",
+          "list_attribution": "0.000264",
+          "relay_elapsed_ms": 1960,
+          "wire_prefix": {
+            "input_items": 14,
+            "wire_bytes": 13476,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 8,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 2048,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "00c7e3794a09e0a1462bd45db70f6edac9a6f4e30ede4952e0ef871b84e353a8",
+          "input": 4306,
+          "output": 69,
+          "cache_read": 2688,
+          "go_allowance": "0.0001753",
+          "cash": "0",
+          "list_attribution": "0.000292",
+          "relay_elapsed_ms": 2544,
+          "wire_prefix": {
+            "input_items": 17,
+            "wire_bytes": 14811,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 10,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 2048,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "9d8ace799caa2254b0eb86eccf2b3388b0608cb730b70e4ffd742a5420ca8071",
+          "input": 4851,
+          "output": 66,
+          "cache_read": 2944,
+          "go_allowance": "0.00020069",
+          "cash": "0",
+          "list_attribution": "0.000334",
+          "relay_elapsed_ms": 1869,
+          "wire_prefix": {
+            "input_items": 20,
+            "wire_bytes": 16331,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 13,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 3072,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "48cd44b233c5d3907569a8833b0636f863b6b899d5443e6e201b9c4bb64be8a5",
+          "input": 5260,
+          "output": 141,
+          "cache_read": 3200,
+          "go_allowance": "0.00024192",
+          "cash": "0",
+          "list_attribution": "0.000403",
+          "relay_elapsed_ms": 2955,
+          "wire_prefix": {
+            "input_items": 23,
+            "wire_bytes": 17691,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 16,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 4096,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        },
+        {
+          "response_sha256": "0067bdc7b2877a3dcf7d0decb11a09354cf519aac253087f1958b4653f4e3cdf",
+          "input": 6675,
+          "output": 517,
+          "cache_read": 3328,
+          "go_allowance": "0.00049334",
+          "cash": "0",
+          "list_attribution": "0.000822",
+          "relay_elapsed_ms": 7923,
+          "wire_prefix": {
+            "input_items": 28,
+            "wire_bytes": 22094,
+            "comparison": "adjacent",
+            "current_budget_marker": true,
+            "window_marker": false,
+            "compact_receipts": 0,
+            "common_items": 19,
+            "previous_kind": "user",
+            "current_kind": "tool_call",
+            "prefix_bytes_lower_bound": 4096,
+            "tools_changed": false,
+            "settings_changed": false
+          }
+        }
+      ],
+      "first_paid_request": {
+        "response_sha256": "df4f39703619c5c5a70cd32c7fca75803d3847de27529f2cc0a8e4b84e70a566",
+        "input": 2806,
+        "output": 83,
+        "cache_read": 0,
+        "go_allowance": "0.00028242",
+        "cash": "0",
+        "list_attribution": "0.000471",
+        "relay_elapsed_ms": 2282,
+        "wire_prefix": {
+          "input_items": 5,
+          "wire_bytes": 9979,
+          "comparison": "first",
+          "current_budget_marker": false,
+          "window_marker": false,
+          "compact_receipts": 0
+        }
+      },
+      "totals": {
+        "requests": 8,
+        "input": 35049,
+        "cache_read": 17152,
+        "miss_input": 17897,
+        "cache_hit_requests": 6,
+        "output": 1030,
+        "go_allowance": "0.00201241",
+        "cash": "0",
+        "relay_elapsed_ms": 23623
+      },
+      "first_original_source_body": 8,
+      "qualified_without_original_source_lookup_after_recall": false
+    }
+  ]
+}

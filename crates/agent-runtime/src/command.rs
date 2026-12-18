@@ -17,6 +17,17 @@ use crate::work::{
 /// Reply channel back to the caller of a command.
 pub type Reply<T> = oneshot::Sender<T>;
 
+/// Host-installed defaults applied atomically when `StartWork` creates a new
+/// task (never overriding existing or restored tasks, never checkpointed, and
+/// never model-routable).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct WorkTaskDefaults {
+    pub completion_policy: Option<crate::task::TaskCompletionPolicy>,
+    pub acceptance_criteria: Vec<crate::task::AcceptanceCriterion>,
+    pub required_tools: Vec<ToolSurfaceRequirement>,
+    pub capture_project_baseline: bool,
+}
+
 /// Everything a caller can ask the runtime to do. Commands are serialized by
 /// the actor: no two runtime mutations run concurrently, which removes the
 /// structural race where focus/pin/task commands interleaved with a turn.
@@ -48,6 +59,7 @@ pub enum RuntimeCommand {
     /// Local host enables persistence of autonomous decisions before opening a named session.
     EnableDurableAutonomousBudget {
         resume_with_unknown_usage: Option<TaskId>,
+        resume_with_model_change: Option<TaskId>,
         reply: Reply<AgentResult<()>>,
     },
     /// Explicit host policy for a fresh Native execution; never model-routable.
@@ -66,6 +78,14 @@ pub enum RuntimeCommand {
     },
     ConfigureSettledProbeCompletion {
         enabled: bool,
+        reply: Reply<AgentResult<()>>,
+    },
+    /// Host-installed defaults for newly created `StartWork` tasks (e.g.
+    /// operator profile `require_verified_completion`, `criteria`,
+    /// `required_tools`, and project baseline capture). Must be configured
+    /// before creating or restoring tasks; never overrides existing tasks.
+    ConfigureWorkTaskDefaults {
+        defaults: WorkTaskDefaults,
         reply: Reply<AgentResult<()>>,
     },
     /// 用户对话。Actor 收成 `RuntimeInputEnvelope`（Dialogue / UserSteering）。
@@ -362,6 +382,7 @@ impl RuntimeHandle {
     pub async fn enable_durable_autonomous_budget(&self) -> AgentResult<()> {
         self.call(|reply| RuntimeCommand::EnableDurableAutonomousBudget {
             resume_with_unknown_usage: None,
+            resume_with_model_change: None,
             reply,
         })
         .await
@@ -377,6 +398,21 @@ impl RuntimeHandle {
     ) -> AgentResult<()> {
         self.call(|reply| RuntimeCommand::EnableDurableAutonomousBudget {
             resume_with_unknown_usage: Some(task_id),
+            resume_with_model_change: None,
+            reply,
+        })
+        .await
+    }
+
+    /// Operator-authorized model change for one active Task with a
+    /// checkpoint-matched, settled decision-and-time budget.
+    pub async fn enable_durable_autonomous_budget_with_model_change(
+        &self,
+        task_id: TaskId,
+    ) -> AgentResult<()> {
+        self.call(|reply| RuntimeCommand::EnableDurableAutonomousBudget {
+            resume_with_unknown_usage: None,
+            resume_with_model_change: Some(task_id),
             reply,
         })
         .await
@@ -399,6 +435,18 @@ impl RuntimeHandle {
         policy: crate::AutonomousExecutionPolicy,
     ) -> AgentResult<()> {
         self.call(|reply| RuntimeCommand::EnableAutonomousVerifiedCompletion { policy, reply })
+            .await
+    }
+
+    /// Install host-owned defaults for newly created `StartWork` tasks (such as
+    /// `EvidenceRequired` policy, operator acceptance criteria, required tools,
+    /// and project baseline capture). Must be set before creating or restoring
+    /// tasks; restored or pre-existing tasks keep their own anchor unchanged.
+    pub async fn configure_work_task_defaults(
+        &self,
+        defaults: WorkTaskDefaults,
+    ) -> AgentResult<()> {
+        self.call(|reply| RuntimeCommand::ConfigureWorkTaskDefaults { defaults, reply })
             .await
     }
 
@@ -649,7 +697,7 @@ impl RuntimeHandle {
     /// task the directive continues under.
     pub async fn continue_active_task(&self) -> AgentResult<TaskId> {
         match self.continue_active_task_expecting(None).await? {
-            ContinueOutcome::Continued { task_id } => Ok(task_id),
+            ContinueOutcome::Continued { task_id, .. } => Ok(task_id),
             // Unreachable without an expectation: the actor only refuses when
             // the caller named a task. Reported instead of unwrapped so a
             // future change cannot turn into a silent success.

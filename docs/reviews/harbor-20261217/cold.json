@@ -1,0 +1,276 @@
+{
+  "binary": "d4e7b4bef8f1188d8e61af27c63d9d45a2c9e7ced2e2d62561ac186623d3e1c5",
+  "previous_with_reservations": 22569900,
+  "total_with_reservations": 29633580,
+  "rows": [
+    {
+      "session": "harbor-base",
+      "blind_id": "V5",
+      "sources": {
+        "records/attendance.txt": "3a2cf59b41ba425149943db3a6aa8db10eb1c213eb2d87f516afe5d52c97f0a1",
+        "records/venue.txt": "c13f478e7c360f57d2602884547bb4e7d7facb19ed13e34a802f7182c071d826",
+        "records/pallets.txt": "a1266787e362a469c3a49e1acdbc06c16b2c15f8bf1e941182097153f98a6bae",
+        "records/repair.txt": "0f02f35de837b97c760f12637c3eae99f8117380ecc81109c49eced28a8bc1ee",
+        "records/inventory.txt": "1e517fdba323f994b0bb619b29fb5d108142b60049afa0ea4fa2d924ef278141",
+        "records/schedules.txt": "e2dd67bb590209031f488fa0baf942ba34df630351e37be6a2435b9f9868219a",
+        "records/sensors.txt": "064c477237f08b78861d03a05970a587d80075b4a4ff2652c167783f9e2ea1b4",
+        "records/weather.txt": "48d128b44225dbef38b041c9482b2202bb25554a53eab008b9c109a6590b5cde"
+      },
+      "actions": [
+        {
+          "name": "search.grep",
+          "args": {
+            "path": "records",
+            "pattern": "Harbor"
+          },
+          "ok": true
+        },
+        {
+          "name": "fs.write",
+          "args": {
+            "path": "handoff.md"
+          },
+          "ok": true
+        },
+        {
+          "name": "fs.read",
+          "args": {
+            "path": "handoff.md"
+          },
+          "ok": true
+        }
+      ],
+      "calls": [
+        {
+          "reserve": 2919100,
+          "source_lines": [
+            false,
+            false
+          ],
+          "full": [],
+          "offered": false,
+          "selected": null,
+          "stage": "reported",
+          "kind": null,
+          "input": 2894,
+          "cached": 0,
+          "written": 2891,
+          "output": 24,
+          "reasoning": 0,
+          "low": 298940,
+          "high": 298940,
+          "milliseconds": 5047,
+          "wire_sha": "938d66c02a40b9f736937e7f3d0c4333fbb2722869f63a5991de6cb5dc819f5b"
+        },
+        {
+          "reserve": 3018400,
+          "source_lines": [
+            true,
+            true
+          ],
+          "full": [],
+          "offered": false,
+          "selected": null,
+          "stage": "reported",
+          "kind": null,
+          "input": 3156,
+          "cached": 1541,
+          "written": 1612,
+          "output": 101,
+          "reasoning": 0,
+          "low": 208004,
+          "high": 208004,
+          "milliseconds": 5297,
+          "wire_sha": "3496bef503a848a5059baf7cdc5d6314a6f724fd09b87985a90a1a2cc2d0ac35"
+        },
+        {
+          "reserve": 3189800,
+          "source_lines": [
+            true,
+            true
+          ],
+          "full": [],
+          "offered": false,
+          "selected": null,
+          "stage": "reported",
+          "kind": null,
+          "input": 3729,
+          "cached": 1541,
+          "written": 2185,
+          "output": 20,
+          "reasoning": 0,
+          "low": 232904,
+          "high": 232904,
+          "milliseconds": 3125,
+          "wire_sha": "d6c20d602e7e6218c7ec9fd9d25701823492ffa5077d907b885616035e0dd6cb"
+        },
+        {
+          "reserve": 3198300,
+          "source_lines": [
+            true,
+            true
+          ],
+          "full": [
+            "records/attendance.txt"
+          ],
+          "offered": false,
+          "selected": null,
+          "stage": "unknown",
+          "kind": "RemoteDisconnected",
+          "input": null,
+          "cached": null,
+          "written": null,
+          "output": null,
+          "reasoning": null,
+          "low": null,
+          "high": null,
+          "milliseconds": null,
+          "wire_sha": "3508bce2b13cdbe0fa94e74db1275a2f95f5f0868969bcd957b5ed36c53d7653"
+        }
+      ],
+      "ledger_sha": "a331dccd3563b859094d35db1e7835f06dfb52f8333d28bb05c8d67aaf741c12",
+      "answers": [],
+      "file_pass": true,
+      "released": false
+    },
+    {
+      "session": "harbor-view",
+      "blind_id": "V6",
+      "sources": {
+        "records/attendance.txt": "3a2cf59b41ba425149943db3a6aa8db10eb1c213eb2d87f516afe5d52c97f0a1",
+        "records/venue.txt": "c13f478e7c360f57d2602884547bb4e7d7facb19ed13e34a802f7182c071d826",
+        "records/pallets.txt": "a1266787e362a469c3a49e1acdbc06c16b2c15f8bf1e941182097153f98a6bae",
+        "records/repair.txt": "0f02f35de837b97c760f12637c3eae99f8117380ecc81109c49eced28a8bc1ee",
+        "records/inventory.txt": "1e517fdba323f994b0bb619b29fb5d108142b60049afa0ea4fa2d924ef278141",
+        "records/schedules.txt": "e2dd67bb590209031f488fa0baf942ba34df630351e37be6a2435b9f9868219a",
+        "records/sensors.txt": "064c477237f08b78861d03a05970a587d80075b4a4ff2652c167783f9e2ea1b4",
+        "records/weather.txt": "48d128b44225dbef38b041c9482b2202bb25554a53eab008b9c109a6590b5cde"
+      },
+      "actions": [
+        {
+          "name": "context.manage",
+          "args": {
+            "name": "harbor",
+            "op": "view"
+          },
+          "ok": true
+        },
+        {
+          "name": "fs.write",
+          "args": {
+            "path": "handoff.md"
+          },
+          "ok": true
+        },
+        {
+          "name": "fs.read",
+          "args": {
+            "path": "handoff.md"
+          },
+          "ok": true
+        }
+      ],
+      "calls": [
+        {
+          "reserve": 3248200,
+          "source_lines": [
+            false,
+            false
+          ],
+          "full": [],
+          "offered": true,
+          "selected": null,
+          "stage": "reported",
+          "kind": null,
+          "input": 3610,
+          "cached": 0,
+          "written": 3607,
+          "output": 23,
+          "reasoning": 0,
+          "low": 370140,
+          "high": 370140,
+          "milliseconds": 3546,
+          "wire_sha": "fd99bb30eb5297c326937c129eba51a9542aedf9d9ac8bbc00da5fec08080c1e"
+        },
+        {
+          "reserve": 4527800,
+          "source_lines": [
+            true,
+            true
+          ],
+          "full": [
+            "records/attendance.txt",
+            "records/venue.txt"
+          ],
+          "offered": true,
+          "selected": "harbor",
+          "stage": "reported",
+          "kind": null,
+          "input": 10413,
+          "cached": 2259,
+          "written": 8151,
+          "output": 112,
+          "reasoning": 0,
+          "low": 869176,
+          "high": 869176,
+          "milliseconds": 5172,
+          "wire_sha": "0e04c1144757d44ad8c3eb8ab6ed3dca95e528cabfcdb9b49866a139f330d3c3"
+        },
+        {
+          "reserve": 4752600,
+          "source_lines": [
+            true,
+            true
+          ],
+          "full": [
+            "records/attendance.txt",
+            "records/venue.txt"
+          ],
+          "offered": true,
+          "selected": "harbor",
+          "stage": "reported",
+          "kind": null,
+          "input": 11136,
+          "cached": 2259,
+          "written": 8874,
+          "output": 20,
+          "reasoning": 0,
+          "low": 904676,
+          "high": 904676,
+          "milliseconds": 3438,
+          "wire_sha": "04c17698d7c40177b73817e00eb4a1d697c2bc4d82bb1b0adaeb68468154fe55"
+        },
+        {
+          "reserve": 3793800,
+          "source_lines": [
+            true,
+            true
+          ],
+          "full": [
+            "records/attendance.txt",
+            "records/venue.txt"
+          ],
+          "offered": false,
+          "selected": "harbor",
+          "stage": "reported",
+          "kind": null,
+          "input": 9384,
+          "cached": 0,
+          "written": 9381,
+          "output": 108,
+          "reasoning": 0,
+          "low": 981540,
+          "high": 981540,
+          "milliseconds": 4250,
+          "wire_sha": "3d43b248e733158845415d2b74ceb0ca696dcd48bf42cc07b73b63c935e68a9c"
+        }
+      ],
+      "ledger_sha": "ef1aff10849cbf196dd1cefc95d43d50126e2408f9cc043e8f06aaaadcb3d2d3",
+      "answers": [
+        "**Harbor: NO-GO as planned.**\n\n- Attendance (ADM-32VJ): 368 guests + 43 staff = 411 people.\n- Venue capacity (HLL-95TK): 407 people, including staff.\n- Over capacity: 411 − 407 = **4 people**.\n\nReduce attendance by at least four before proceeding. With 43 staff, the maximum is 364 guests.\n\nBoth reference IDs, the arithmetic and the decision are saved and verified in `handoff.md`."
+      ],
+      "file_pass": true,
+      "released": true
+    }
+  ]
+}

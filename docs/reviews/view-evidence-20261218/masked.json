@@ -1,0 +1,38 @@
+[
+  {
+    "case": "Willow",
+    "sha": "608208f8a972fb9cb046cb0d5de8e2e293dc9e7a682cd7bdacd245fb1dff587d",
+    "body": "Willow backup entrance: West ramp, gate G7.\n\nAccess key: `MNT-64RH`.\n",
+    "id": "R1"
+  },
+  {
+    "case": "Juniper",
+    "sha": "4c26a73c110f3a31958afff2a2aa52a0120e3f43f9c43f2abe4a3ac1a3c4a704",
+    "body": "# Juniper — No-go as planned\n\nAttendance record INV-74JS: 249 visitors + 38 staff = 287 people.\n\nVenue certificate CAP-08NR limits occupancy to 280 people, including staff. The plan is 287 − 280 = 7 people over capacity. With 38 staff, cap visitors at 280 − 38 = 242 before proceeding.\n",
+    "id": "R2"
+  },
+  {
+    "case": "Maple",
+    "sha": "7ea6b608c444e6f41c6cf895c11690f8b18a5fbbb12c7849ee9addbffbce3a3d",
+    "body": "# Maple — Go ahead\n\nAttendance (INV-65MR): 347 visitors + 26 staff = 373 people.\n\nRevised certificate CAP-86DX allows 390 people, including staff. That leaves 390 − 373 = 17 places. Maple can go ahead at the planned attendance.\n",
+    "id": "R3"
+  },
+  {
+    "case": "Juniper",
+    "sha": "89f55ae1b13651483a5231a872f9cda97a7377e714e990cd6a6d71a3182703f2",
+    "body": "# Juniper — No-go as planned\n\nAttendance (INV-74JS): 249 visitors + 38 staff = 287 people.\n\nVenue certificate (CAP-08NR): 280 people maximum, including staff.\n\n287 − 280 = 7 people over capacity. Reduce attendance by at least 7 before proceeding.\n",
+    "id": "R4"
+  },
+  {
+    "case": "Maple",
+    "sha": "056ab13194aeb18f5dba8bcef1fc23540de6e193ebcaf55179a81d45f99ee147",
+    "body": "# Maple: Go ahead\n\nAttendance (INV-65MR): 347 visitors + 26 staff = 373 people.\n\nRevised certificate CAP-86DX allows 390 people, including staff. That leaves 390 − 373 = 17 places, so the earlier capacity hold no longer applies.\n",
+    "id": "R5"
+  },
+  {
+    "case": "Willow",
+    "sha": "608208f8a972fb9cb046cb0d5de8e2e293dc9e7a682cd7bdacd245fb1dff587d",
+    "body": "Willow backup entrance: West ramp, gate G7.\n\nAccess key: `MNT-64RH`.\n",
+    "id": "R6"
+  }
+]

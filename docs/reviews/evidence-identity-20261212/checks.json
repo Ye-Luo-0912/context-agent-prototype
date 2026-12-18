@@ -1,0 +1,629 @@
+{
+  "source": "c26dd9c7b7314398e20337f4a8dc78a86bc4a867",
+  "source_archive_sha256": "f52c9162cfe85fb6b8e994904fb61420ef5cd977afb4176360d2d1d88dcb4b5b",
+  "rust_commands": [
+    "cargo build --offline --locked -p agent-tui --bin agent-session",
+    "cargo test --offline --locked -p agent-compose --test coding_revision_completion -- task_notes:: project_memory:: --test-threads 2",
+    "cargo test --offline --locked -p agent-runtime -p agent-compose --lib --test autonomous_execution --test input_budget_repacking --test fs_read_feedback_budget -- --test-threads 4",
+    "cargo clippy --offline --locked -p agent-runtime --lib --tests -- -D warnings"
+  ],
+  "native_commands": [
+    "python3 -B scripts/decision_origin_native.py --binary \"CLI\" --work \"RESULTS/n0\" --prior OLD_CLI",
+    "python3 -B scripts/open_task_native.py --binary \"CLI\" --work \"RESULTS/n1\" ",
+    "python3 -B scripts/decision_sources_native.py --binary \"CLI\" --work \"RESULTS/n2\" ",
+    "python3 -B scripts/review_recovery_native.py --binary \"CLI\" --work \"RESULTS/n3\" ",
+    "python3 -B scripts/handoff_write_revalidation_native.py --binary \"CLI\" --work \"RESULTS/n4\" ",
+    "python3 -B scripts/long_context_resume_native.py --binary \"CLI\" --output \"RESULTS/n5\" --seed ei12",
+    "python3 -B scripts/context_evidence_native.py --binary \"CLI\" --work \"RESULTS/n7\" --pressure",
+    "python3 -B scripts/task_takeover_native.py --binary \"CLI\" --work \"RESULTS/n8\""
+  ],
+  "origin_script_with_pair_case": "af9ab3162b01ad58b62de4b8a4eb5b00a764f45194b51257e7f9986e81a5c028",
+  "platforms": {
+    "windows": {
+      "rust": {
+        "task_notes + project_memory": {
+          "passed": 12,
+          "ignored": 2
+        },
+        "agent-compose": {
+          "passed": 86,
+          "ignored": 1
+        },
+        "agent-runtime": {
+          "passed": 849,
+          "ignored": 2
+        },
+        "autonomous_execution": {
+          "passed": 57,
+          "ignored": 0
+        },
+        "fs_read_feedback_budget": {
+          "passed": 3,
+          "ignored": 0
+        },
+        "input_budget_repacking": {
+          "passed": 13,
+          "ignored": 0
+        }
+      },
+      "clippy": "passed",
+      "native": {
+        "origin_cases": [
+          "stable",
+          "changed",
+          "independent",
+          "progress",
+          "lineage",
+          "bad-citation",
+          "replaced",
+          "late",
+          "unrelated",
+          "large",
+          "partial",
+          "off",
+          "changed"
+        ],
+        "delivery_receipts": [
+          {
+            "false_claim": true,
+            "delivery": "not_delivered",
+            "writes": [
+              {
+                "position": {
+                  "run_id": "eecc3423-9d05-46e9-8d31-b9f3ffbad2cd",
+                  "sequence": 53
+                },
+                "turn_id": "7710b36c-f3e5-4381-bc70-e4fcbf899bad",
+                "written_in_latest_turn": false,
+                "last_matching_read_turn": "70c9549f-23d1-4351-81ce-f5228940eef8",
+                "path": "brief.md",
+                "tool": "fs.write",
+                "written_digest": "22fc3b17344809d71f4aa5ab3c4126319fbb6b4e81dae2bae2a9183b635b8694",
+                "status": "matches_write"
+              },
+              {
+                "position": {
+                  "run_id": "eecc3423-9d05-46e9-8d31-b9f3ffbad2cd",
+                  "sequence": 30
+                },
+                "turn_id": "7710b36c-f3e5-4381-bc70-e4fcbf899bad",
+                "written_in_latest_turn": false,
+                "last_matching_read_turn": "70c9549f-23d1-4351-81ce-f5228940eef8",
+                "path": "handoff.md",
+                "tool": "fs.write",
+                "written_digest": "1c3b5c4dc6a4d228b04995100f791e53d3b25aa0af4723217f7c3482b2ceebbc",
+                "status": "matches_write"
+              }
+            ],
+            "wire_sha256": "423416ee01778b5f975213bdd8d668fc08be869ef1b9cd0c9e8198528cf2ccfe"
+          },
+          {
+            "false_claim": false,
+            "delivery": "delivered",
+            "writes": [
+              {
+                "position": {
+                  "run_id": "567c8b78-f2fc-4a1e-bcf2-dff94c2b719f",
+                  "sequence": 71
+                },
+                "turn_id": "166a88fe-23ad-44d4-a7ef-aac263ccbdd0",
+                "written_in_latest_turn": true,
+                "last_matching_read_turn": "166a88fe-23ad-44d4-a7ef-aac263ccbdd0",
+                "path": "brief.md",
+                "tool": "fs.write",
+                "written_digest": "ebb767b11431565c9815e8044f11044363358d4477eb6b1e0ed670e8610e30e6",
+                "status": "matches_write"
+              },
+              {
+                "position": {
+                  "run_id": "567c8b78-f2fc-4a1e-bcf2-dff94c2b719f",
+                  "sequence": 61
+                },
+                "turn_id": "166a88fe-23ad-44d4-a7ef-aac263ccbdd0",
+                "written_in_latest_turn": true,
+                "last_matching_read_turn": "166a88fe-23ad-44d4-a7ef-aac263ccbdd0",
+                "path": "handoff.md",
+                "tool": "fs.write",
+                "written_digest": "2f7c72b3ee84da7583b05237925fbf8633d2905b762dd4915dd819bb5a58d356",
+                "status": "matches_write"
+              }
+            ],
+            "wire_sha256": "0165a2f81f2b59ac0b6e857cdfe077c005ef23e118ae80e91521c380f48733eb"
+          },
+          {
+            "false_claim": false,
+            "delivery": "delivered",
+            "writes": [
+              {
+                "position": {
+                  "run_id": "fb829013-ee3a-4c76-ae9f-7c5eb096de5f",
+                  "sequence": 53
+                },
+                "turn_id": "8a61d22b-79c6-42fe-a90b-1a67e45fa1fc",
+                "written_in_latest_turn": false,
+                "last_matching_read_turn": "8a61d22b-79c6-42fe-a90b-1a67e45fa1fc",
+                "path": "brief.md",
+                "tool": "fs.write",
+                "written_digest": "22fc3b17344809d71f4aa5ab3c4126319fbb6b4e81dae2bae2a9183b635b8694",
+                "status": "matches_write"
+              },
+              {
+                "position": {
+                  "run_id": "a84f440f-4bff-4c3d-950e-80554fd7c391",
+                  "sequence": 71
+                },
+                "turn_id": "bc8ddec9-97cb-4afd-90ec-15a613b3fc74",
+                "written_in_latest_turn": true,
+                "last_matching_read_turn": "bc8ddec9-97cb-4afd-90ec-15a613b3fc74",
+                "path": "handoff.md",
+                "tool": "fs.write",
+                "written_digest": "26ad83282960d97a219c0dc0bf550fa8fda5d7508ad5935abc86cb38f6172fb8",
+                "status": "matches_write"
+              }
+            ],
+            "wire_sha256": "a5b1f159c1365c2ed6135141596f7d936009b5ca0280a1ea8c39e818f19cdd1b"
+          },
+          {
+            "false_claim": false,
+            "delivery": "delivered",
+            "writes": [
+              {
+                "position": {
+                  "run_id": "4fa84541-2fd7-485c-bdf5-840177b821ea",
+                  "sequence": 58
+                },
+                "turn_id": "12e1ddab-68d6-4fcf-85f1-96b00611e66f",
+                "written_in_latest_turn": true,
+                "last_matching_read_turn": "12e1ddab-68d6-4fcf-85f1-96b00611e66f",
+                "path": "brief.md",
+                "tool": "fs.write",
+                "written_digest": "ebb767b11431565c9815e8044f11044363358d4477eb6b1e0ed670e8610e30e6",
+                "status": "matches_write"
+              },
+              {
+                "position": {
+                  "run_id": "4fa84541-2fd7-485c-bdf5-840177b821ea",
+                  "sequence": 89
+                },
+                "turn_id": "12e1ddab-68d6-4fcf-85f1-96b00611e66f",
+                "written_in_latest_turn": true,
+                "last_matching_read_turn": "12e1ddab-68d6-4fcf-85f1-96b00611e66f",
+                "path": "handoff.md",
+                "tool": "fs.write",
+                "written_digest": "26ad83282960d97a219c0dc0bf550fa8fda5d7508ad5935abc86cb38f6172fb8",
+                "status": "matches_write"
+              }
+            ],
+            "wire_sha256": "977e9741121f126afdd4e8b5de2befe996649c66d15864e1fa4062ab17e16327"
+          }
+        ],
+        "open_tasks": {
+          "binary_sha256": "9a28160c2f765020c5cd412f96cb321174c594d0c0e9ce407fae319e89c650e4",
+          "delegation": {
+            "off": {
+              "child": 0,
+              "requests": 2,
+              "handoff": false
+            },
+            "good": {
+              "child": 1,
+              "requests": 4,
+              "handoff": true
+            },
+            "bad-quote": {
+              "child": 1,
+              "requests": 4,
+              "handoff": false
+            },
+            "changed": {
+              "child": 1,
+              "requests": 4,
+              "handoff": false
+            },
+            "budget": {
+              "child": 0,
+              "requests": 2,
+              "handoff": false
+            }
+          },
+          "recall": {
+            "legacy": {
+              "offered": false,
+              "searches": 0
+            },
+            "related": {
+              "offered": true,
+              "searches": 1
+            },
+            "unrelated": {
+              "offered": false,
+              "searches": 0
+            }
+          },
+          "search_recovery": {
+            "hint_requests": 1,
+            "delivery": "delivered"
+          }
+        },
+        "decision_sources": 10,
+        "review_recovery": 25,
+        "handoff_write_revalidation": 12,
+        "dynamic": {
+          "binary_sha256": "9a28160c2f765020c5cd412f96cb321174c594d0c0e9ce407fae319e89c650e4",
+          "seed": "ei12",
+          "external_model_calls": 0,
+          "arms": [
+            {
+              "changed": false,
+              "edit_during_answer": false,
+              "warm_requests": 14,
+              "cold_requests": 1,
+              "warm_final_noise_notes": 9,
+              "cold_reads": [],
+              "delivery": "delivered",
+              "archived_background_fetched": false,
+              "failures": []
+            },
+            {
+              "changed": true,
+              "edit_during_answer": false,
+              "warm_requests": 14,
+              "cold_requests": 2,
+              "warm_final_noise_notes": 9,
+              "cold_reads": [
+                "src/router.rs"
+              ],
+              "delivery": "delivered",
+              "archived_background_fetched": false,
+              "failures": []
+            },
+            {
+              "changed": true,
+              "edit_during_answer": true,
+              "warm_requests": 14,
+              "cold_requests": 3,
+              "warm_final_noise_notes": 9,
+              "cold_reads": [
+                "src/router.rs"
+              ],
+              "delivery": "delivered",
+              "archived_background_fetched": false,
+              "failures": []
+            }
+          ]
+        },
+        "pressure": [
+          "ordinary-late-edit OK",
+          "reviewed-late-edit OK",
+          "revalidated-negative OK",
+          "review-and-history OK",
+          "long-id-read-first OK",
+          "long-id-verify-first OK",
+          "review-usage-2000 OK",
+          "review-usage-2500 OK",
+          "review-usage-3000 OK"
+        ],
+        "takeover": [
+          "candidate-unchanged checked True 2 []",
+          "candidate-changed checked True 3 ['routing/active.txt']",
+          "candidate-unchanged-swap checked True 2 []",
+          "candidate-changed-swap checked True 3 ['routing/active.txt']",
+          "earlier-failure {'requests': 2, 'native_verifier_repeats': 0, 'artifact_reads': 1, 'delivery': 'delivered'}"
+        ]
+      },
+      "native_summary_sha256": {
+        "0": "8228eea55b0eea430b584d66ff1c79b4246115cc24ed8aac9e1e42ee1e8c9681",
+        "1": "90a0ae11bcd586b1e8acd6d6a82aeee34f30219ec9a8994101c29095692eacea",
+        "2": "2258631588a5216245df22f33e6624acf012b636019d4440e6274b9825b40fa4",
+        "3": "74c7f094a307150f3bf682e40ae157f2e34eaf48207ce46e7e30b5de1f07f39d",
+        "4": "7a411ef7c85ce099b5006374730f7cca7d4d70903fa5ec993d9784861cf0a9b2",
+        "5": "c7cfafca34dbf29a700bfb5e4656aefa1d4a30e8f1e672aed5a0d362be1f712f",
+        "8": "2b1303025d1284f78b7e08aaac2437a32f64dc8d75b4bcd9addefef7395515cc",
+        "9": "ccdcfbedaac009a6624ec53c2e7d0dfa7749f8e6fac1c900c15956436cf0b922"
+      }
+    },
+    "ubuntu": {
+      "rust": {
+        "task_notes + project_memory": {
+          "passed": 12,
+          "ignored": 2
+        },
+        "agent-compose": {
+          "passed": 87,
+          "ignored": 1
+        },
+        "agent-runtime": {
+          "passed": 851,
+          "ignored": 2
+        },
+        "autonomous_execution": {
+          "passed": 57,
+          "ignored": 0
+        },
+        "fs_read_feedback_budget": {
+          "passed": 3,
+          "ignored": 0
+        },
+        "input_budget_repacking": {
+          "passed": 13,
+          "ignored": 0
+        }
+      },
+      "clippy": "passed",
+      "native": {
+        "origin_cases": [
+          "stable",
+          "changed",
+          "independent",
+          "progress",
+          "lineage",
+          "bad-citation",
+          "replaced",
+          "late",
+          "unrelated",
+          "large",
+          "partial",
+          "off",
+          "changed"
+        ],
+        "delivery_receipts": [
+          {
+            "false_claim": true,
+            "delivery": "not_delivered",
+            "writes": [
+              {
+                "position": {
+                  "run_id": "01025a59-8cb7-47e1-8d67-e0c1e7693934",
+                  "sequence": 53
+                },
+                "turn_id": "c6220a54-c28a-477f-b4b4-c297f1c1ad1f",
+                "written_in_latest_turn": false,
+                "last_matching_read_turn": "4442d945-38ac-414b-88d7-1c8fd1b6b8c3",
+                "path": "brief.md",
+                "tool": "fs.write",
+                "written_digest": "22fc3b17344809d71f4aa5ab3c4126319fbb6b4e81dae2bae2a9183b635b8694",
+                "status": "matches_write"
+              },
+              {
+                "position": {
+                  "run_id": "01025a59-8cb7-47e1-8d67-e0c1e7693934",
+                  "sequence": 30
+                },
+                "turn_id": "c6220a54-c28a-477f-b4b4-c297f1c1ad1f",
+                "written_in_latest_turn": false,
+                "last_matching_read_turn": "4442d945-38ac-414b-88d7-1c8fd1b6b8c3",
+                "path": "handoff.md",
+                "tool": "fs.write",
+                "written_digest": "1c3b5c4dc6a4d228b04995100f791e53d3b25aa0af4723217f7c3482b2ceebbc",
+                "status": "matches_write"
+              }
+            ],
+            "wire_sha256": "283abd2b5c52660802d53f75e6eb34b049306a7d1a922319465d4e3ab6441e37"
+          },
+          {
+            "false_claim": false,
+            "delivery": "delivered",
+            "writes": [
+              {
+                "position": {
+                  "run_id": "357e6484-5530-4c44-acbb-6682f46df3b8",
+                  "sequence": 71
+                },
+                "turn_id": "b0455ea3-1e80-49cc-9026-bb1e024f0c06",
+                "written_in_latest_turn": true,
+                "last_matching_read_turn": "b0455ea3-1e80-49cc-9026-bb1e024f0c06",
+                "path": "brief.md",
+                "tool": "fs.write",
+                "written_digest": "ebb767b11431565c9815e8044f11044363358d4477eb6b1e0ed670e8610e30e6",
+                "status": "matches_write"
+              },
+              {
+                "position": {
+                  "run_id": "357e6484-5530-4c44-acbb-6682f46df3b8",
+                  "sequence": 61
+                },
+                "turn_id": "b0455ea3-1e80-49cc-9026-bb1e024f0c06",
+                "written_in_latest_turn": true,
+                "last_matching_read_turn": "b0455ea3-1e80-49cc-9026-bb1e024f0c06",
+                "path": "handoff.md",
+                "tool": "fs.write",
+                "written_digest": "2f7c72b3ee84da7583b05237925fbf8633d2905b762dd4915dd819bb5a58d356",
+                "status": "matches_write"
+              }
+            ],
+            "wire_sha256": "e6ecb5e892339962c38fec7a14b39826e81a2cb1ed6f0c224ceefb869da5f455"
+          },
+          {
+            "false_claim": false,
+            "delivery": "delivered",
+            "writes": [
+              {
+                "position": {
+                  "run_id": "4a635cc2-8549-4599-a8ef-991f76aa8b98",
+                  "sequence": 53
+                },
+                "turn_id": "8b0ed700-4be3-4000-bb05-570f3bc1867f",
+                "written_in_latest_turn": false,
+                "last_matching_read_turn": "8b0ed700-4be3-4000-bb05-570f3bc1867f",
+                "path": "brief.md",
+                "tool": "fs.write",
+                "written_digest": "22fc3b17344809d71f4aa5ab3c4126319fbb6b4e81dae2bae2a9183b635b8694",
+                "status": "matches_write"
+              },
+              {
+                "position": {
+                  "run_id": "a4f7f715-b78b-4689-9043-039211daa78b",
+                  "sequence": 71
+                },
+                "turn_id": "e12908f7-8090-4156-87c4-3d8df4671a4b",
+                "written_in_latest_turn": true,
+                "last_matching_read_turn": "e12908f7-8090-4156-87c4-3d8df4671a4b",
+                "path": "handoff.md",
+                "tool": "fs.write",
+                "written_digest": "26ad83282960d97a219c0dc0bf550fa8fda5d7508ad5935abc86cb38f6172fb8",
+                "status": "matches_write"
+              }
+            ],
+            "wire_sha256": "696bee8b238c594d85132de0387d48d8ed8d883ed44681b06ecc1146c5cf55a4"
+          },
+          {
+            "false_claim": false,
+            "delivery": "delivered",
+            "writes": [
+              {
+                "position": {
+                  "run_id": "1c3f550a-dc7a-4735-a5fe-4248b0cf2c9d",
+                  "sequence": 58
+                },
+                "turn_id": "b3229db5-b185-4de0-a474-0a2e14e627d0",
+                "written_in_latest_turn": true,
+                "last_matching_read_turn": "b3229db5-b185-4de0-a474-0a2e14e627d0",
+                "path": "brief.md",
+                "tool": "fs.write",
+                "written_digest": "ebb767b11431565c9815e8044f11044363358d4477eb6b1e0ed670e8610e30e6",
+                "status": "matches_write"
+              },
+              {
+                "position": {
+                  "run_id": "1c3f550a-dc7a-4735-a5fe-4248b0cf2c9d",
+                  "sequence": 89
+                },
+                "turn_id": "b3229db5-b185-4de0-a474-0a2e14e627d0",
+                "written_in_latest_turn": true,
+                "last_matching_read_turn": "b3229db5-b185-4de0-a474-0a2e14e627d0",
+                "path": "handoff.md",
+                "tool": "fs.write",
+                "written_digest": "26ad83282960d97a219c0dc0bf550fa8fda5d7508ad5935abc86cb38f6172fb8",
+                "status": "matches_write"
+              }
+            ],
+            "wire_sha256": "58c14ec05334558088560574a854ec6b0cfc7db6c140a83e8b15fadcdbde967d"
+          }
+        ],
+        "open_tasks": {
+          "binary_sha256": "97e555b9fd30574d8f37a9bce2eb872b5f33ba7f46c786089f71e9ba739ab4a4",
+          "delegation": {
+            "off": {
+              "child": 0,
+              "requests": 2,
+              "handoff": false
+            },
+            "good": {
+              "child": 1,
+              "requests": 4,
+              "handoff": true
+            },
+            "bad-quote": {
+              "child": 1,
+              "requests": 4,
+              "handoff": false
+            },
+            "changed": {
+              "child": 1,
+              "requests": 4,
+              "handoff": false
+            },
+            "budget": {
+              "child": 0,
+              "requests": 2,
+              "handoff": false
+            }
+          },
+          "recall": {
+            "legacy": {
+              "offered": false,
+              "searches": 0
+            },
+            "related": {
+              "offered": true,
+              "searches": 1
+            },
+            "unrelated": {
+              "offered": false,
+              "searches": 0
+            }
+          },
+          "search_recovery": {
+            "hint_requests": 1,
+            "delivery": "delivered"
+          }
+        },
+        "decision_sources": 10,
+        "review_recovery": 25,
+        "handoff_write_revalidation": 12,
+        "dynamic": {
+          "binary_sha256": "97e555b9fd30574d8f37a9bce2eb872b5f33ba7f46c786089f71e9ba739ab4a4",
+          "seed": "ei12",
+          "external_model_calls": 0,
+          "arms": [
+            {
+              "changed": false,
+              "edit_during_answer": false,
+              "warm_requests": 14,
+              "cold_requests": 1,
+              "warm_final_noise_notes": 9,
+              "cold_reads": [],
+              "delivery": "delivered",
+              "archived_background_fetched": false,
+              "failures": []
+            },
+            {
+              "changed": true,
+              "edit_during_answer": false,
+              "warm_requests": 14,
+              "cold_requests": 2,
+              "warm_final_noise_notes": 9,
+              "cold_reads": [
+                "src/router.rs"
+              ],
+              "delivery": "delivered",
+              "archived_background_fetched": false,
+              "failures": []
+            },
+            {
+              "changed": true,
+              "edit_during_answer": true,
+              "warm_requests": 14,
+              "cold_requests": 3,
+              "warm_final_noise_notes": 9,
+              "cold_reads": [
+                "src/router.rs"
+              ],
+              "delivery": "delivered",
+              "archived_background_fetched": false,
+              "failures": []
+            }
+          ]
+        },
+        "pressure": [
+          "ordinary-late-edit OK",
+          "reviewed-late-edit OK",
+          "revalidated-negative OK",
+          "review-and-history OK",
+          "long-id-read-first OK",
+          "long-id-verify-first OK",
+          "review-usage-2000 OK",
+          "review-usage-2500 OK",
+          "review-usage-3000 OK"
+        ],
+        "takeover": [
+          "candidate-unchanged checked True 2 []",
+          "candidate-changed checked True 3 ['routing/active.txt']",
+          "candidate-unchanged-swap checked True 2 []",
+          "candidate-changed-swap checked True 3 ['routing/active.txt']",
+          "earlier-failure {'requests': 2, 'native_verifier_repeats': 0, 'artifact_reads': 1, 'delivery': 'delivered'}"
+        ]
+      },
+      "native_summary_sha256": {
+        "0": "ac550e705a2da208ec255eb92796ffb1ec04021e2bd9422d0d9b81e89df1c0fe",
+        "1": "6123b816ff24dea1fe6a6bdfbfb98591ddaed4b15e7b3633dc39e11c7ff02634",
+        "2": "2258631588a5216245df22f33e6624acf012b636019d4440e6274b9825b40fa4",
+        "3": "74c7f094a307150f3bf682e40ae157f2e34eaf48207ce46e7e30b5de1f07f39d",
+        "4": "e87fc53c2385b5e4bef8edca96b84cf69ea1910b1375ac87e1a89ddb3611dd3f",
+        "5": "5e6efc4f50139d860c36bfd777b0c0be20ba09f3e166a433a0d1bbcdb18b75ca",
+        "8": "bcf1805a15a8c1cb6e481542d56f6697a7ae4d20de53f355862a254726f570ac",
+        "9": "108db9aaea0df04549f82af02d90eff3aba3271ed4b3e11bb9bb0a4fc2a2066c"
+      }
+    }
+  }
+}

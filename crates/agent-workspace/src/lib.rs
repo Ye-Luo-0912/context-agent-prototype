@@ -36,7 +36,7 @@ pub use broker::{
     WINDOW_TRUNCATED_METADATA_KEY, WorkspaceOutputBroker,
     invalidate_file_read_window_after_body_clip,
 };
-pub use confined::{ConfinedDir, ConfinedFile};
+pub use confined::{ConfinedDir, ConfinedFile, ExclusiveFileLock};
 pub use handles::{ArtifactStoreHandle, ConfinedWorkspaceHandle};
 pub use isolation::{
     TaskDeliveryCandidate, TaskDeliveryVerification, TaskRuntimeLease, TaskWorkspaceBinding,
@@ -44,7 +44,8 @@ pub use isolation::{
 };
 pub use journal::WorkspaceEffectRecovery;
 pub use project_memory::{
-    ProjectMemoryCandidate, ProjectMemoryCandidates, valid_project_session_name,
+    ProjectMemoryCandidate, ProjectMemoryCandidates, ProjectMemoryDiscovery,
+    valid_project_session_name,
 };
 pub use remote_journal::RemoteEffectAck;
 pub use runtime_facts::capture_host_runtime_facts;
@@ -390,6 +391,37 @@ struct MutationLockRegistry {
     locks: StdMutex<HashMap<String, Weak<tokio::sync::Mutex<()>>>>,
 }
 
+/// Share one in-process mutation lock table per canonical workspace root so
+/// multiple sessions inside a single daemon serialize concurrent mutations on
+/// the same files while isolated workspaces remain independent.
+fn shared_mutation_locks(root: &Path) -> Arc<MutationLockRegistry> {
+    use std::sync::OnceLock;
+
+    static REGISTRIES: OnceLock<StdMutex<HashMap<PathBuf, Weak<MutationLockRegistry>>>> =
+        OnceLock::new();
+    let key = {
+        #[cfg(windows)]
+        {
+            PathBuf::from(root.to_string_lossy().to_lowercase())
+        }
+        #[cfg(not(windows))]
+        {
+            root.to_path_buf()
+        }
+    };
+    let table = REGISTRIES.get_or_init(|| StdMutex::new(HashMap::new()));
+    let mut guard = table
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    guard.retain(|_, entry| entry.strong_count() > 0);
+    if let Some(existing) = guard.get(&key).and_then(Weak::upgrade) {
+        return existing;
+    }
+    let created = Arc::new(MutationLockRegistry::default());
+    guard.insert(key, Arc::downgrade(&created));
+    created
+}
+
 impl MutationLockRegistry {
     async fn acquire_key(&self, key: &str) -> OwnedMutexGuard<()> {
         let lock = {
@@ -447,6 +479,8 @@ pub struct Workspace {
     /// Trusted host allocation; task truth still belongs to RuntimeActor.
     task_binding: Option<Arc<TaskWorkspaceBinding>>,
     project_memory: Option<Arc<project_memory::ProjectMemoryScope>>,
+    retain_project_predecessor: bool,
+    revise_project_note: bool,
     /// Pinned handle for the trusted runtime state tree.  The default state
     /// directory is a child of `root`; benchmark integrations may place it
     /// outside the task tree so artifact collection cannot capture journals,
@@ -661,16 +695,19 @@ impl Workspace {
                 )
             })?;
         let remote_journal = Arc::new(remote_journal::RemoteEffectJournal::open(remote_authority)?);
+        let mutation_locks = shared_mutation_locks(&root);
         Ok(Self {
             root,
             state_dir,
             task_binding: None,
             project_memory: None,
+            retain_project_predecessor: false,
+            revise_project_note: false,
             state_handle: Arc::new(state_handle),
             effect_journal,
             process_journal,
             remote_journal,
-            mutation_locks: Arc::new(MutationLockRegistry::default()),
+            mutation_locks,
             change_journal_lock: Arc::new(StdMutex::new(())),
             storage_faults: StorageFaultPlan::shared(),
         })
@@ -3027,6 +3064,101 @@ impl ResourceVersionOracle for Workspace {
     async fn revision(&self, key: &str) -> AgentResult<Option<String>> {
         self.resource_revision(key).await
     }
+
+    async fn directory_membership(&self, path: &str) -> AgentResult<Option<ContentDigest>> {
+        Ok(self
+            .search_directory_members(path)
+            .await?
+            .and_then(agent_contracts::SearchObservation::membership_digest))
+    }
+
+    async fn directory_membership_after_file_added(
+        &self,
+        directory: &str,
+        name: &str,
+        prior: ContentDigest,
+    ) -> AgentResult<Option<ContentDigest>> {
+        use agent_contracts::SearchObservation;
+        if name.is_empty() || name.contains(['/', '\\']) || matches!(name, "." | "..") {
+            return Ok(None);
+        }
+        let Some(mut members) = self.search_directory_members(directory).await? else {
+            return Ok(None);
+        };
+        let Some(index) = members.iter().position(|(n, k)| n == name && *k == 2) else {
+            return Ok(None);
+        };
+        let stamp = SearchObservation::membership_digest(members.clone());
+        members.swap_remove(index);
+        if SearchObservation::membership_digest(members) != Some(prior) {
+            return Ok(None);
+        }
+        Ok(stamp)
+    }
+}
+
+impl Workspace {
+    async fn search_directory_members(&self, path: &str) -> AgentResult<Option<Vec<(String, u8)>>> {
+        let path = Path::new(path);
+        let open = || -> AgentResult<ConfinedDir> {
+            let mut dir = ConfinedDir::open_root(&self.root)
+                .map_err(|e| confined_io_error("open workspace", &self.root, e))?;
+            for part in clean_relative(path)?.components() {
+                let display = dir.display().join(part.as_os_str());
+                if self.is_runtime_state_path(&display) {
+                    return Err(AgentError::InvalidRequest(
+                        "cannot inspect runtime state as search evidence".into(),
+                    ));
+                }
+                dir = dir.child_directory(part.as_os_str()).map_err(|e| {
+                    confined_io_error("open directory for membership check", &display, e)
+                })?;
+            }
+            Ok(dir)
+        };
+        let dir = open()?;
+        let identity = |dir: &ConfinedDir| {
+            dir.entry_identity()
+                .map_err(|e| confined_io_error("identify search directory", dir.display(), e))
+        };
+        let before = identity(&dir)?;
+        let mut reader = fs::read_dir(dir.display())
+            .await
+            .map_err(|e| confined_io_error("list search directory", dir.display(), e))?;
+        let mut members = Vec::new();
+        while let Some(entry) = reader
+            .next_entry()
+            .await
+            .map_err(|e| confined_io_error("list search entry", dir.display(), e))?
+        {
+            let Ok(name) = entry.file_name().into_string() else {
+                return Ok(None);
+            };
+            if members.len() == agent_contracts::SearchObservation::MAX_DIRECTORY_MEMBERS
+                || name.len() > 1024
+            {
+                return Ok(None);
+            }
+            let kind = entry
+                .file_type()
+                .await
+                .map_err(|e| confined_io_error("identify search entry", dir.display(), e))?;
+            members.push((
+                name,
+                if kind.is_dir() {
+                    1
+                } else if kind.is_file() {
+                    2
+                } else {
+                    0
+                },
+            ));
+        }
+        if before != identity(&open()?)? {
+            return Ok(None);
+        }
+        Ok(Some(members))
+    }
 }
 
 /// Lexically clean a user-provided workspace-relative path: no absolute
@@ -3077,6 +3209,43 @@ mod tests {
     use super::*;
     use agent_contracts::{ArgumentDigest, EffectId, OperationId, ToolOperationIdentity, TurnId};
     use std::path::Path;
+
+    #[tokio::test]
+    async fn search_scope_membership_needs_exactly_one_regular_file_addition() {
+        let tmp = tempfile::tempdir().unwrap();
+        let ws = Workspace::open(tmp.path()).await.unwrap();
+        let folder = tmp.path().join("notes");
+        fs::create_dir(&folder).await.unwrap();
+        fs::write(folder.join("source"), "original").await.unwrap();
+        let prior = ws.directory_membership("notes").await.unwrap().unwrap();
+        let check = || ws.directory_membership_after_file_added("notes", "report", prior);
+        assert_eq!(check().await.unwrap(), None);
+        fs::create_dir(folder.join("report")).await.unwrap();
+        assert_eq!(check().await.unwrap(), None);
+        fs::remove_dir(folder.join("report")).await.unwrap();
+        fs::write(folder.join("report"), "delivery").await.unwrap();
+        let current = ws.directory_membership("notes").await.unwrap().unwrap();
+        assert_ne!(prior, current);
+        assert_eq!(check().await.unwrap(), Some(current));
+        assert_eq!(
+            ws.directory_membership_after_file_added("notes", "../report", prior)
+                .await
+                .unwrap(),
+            None
+        );
+        assert_eq!(
+            ws.directory_membership_after_file_added("notes", "report", current)
+                .await
+                .unwrap(),
+            None
+        );
+        fs::write(folder.join("unrelated"), "counterexample")
+            .await
+            .unwrap();
+        assert_eq!(check().await.unwrap(), None);
+        fs::remove_file(folder.join("source")).await.unwrap();
+        assert_eq!(check().await.unwrap(), None);
+    }
 
     #[cfg(windows)]
     #[test]
@@ -5432,4 +5601,60 @@ async fn an_oversized_lineage_file_fails_closed_at_the_read_bound() {
             .is_err(),
         "an over-bound lineage read fails closed without ingesting the file"
     );
+}
+
+#[tokio::test]
+async fn two_workspaces_on_same_root_share_mutation_lock_registry_while_isolated_stays_separate() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("project");
+    let other_project = dir.path().join("other-project");
+    let state_a = dir.path().join("sessions").join("a");
+    let state_b = dir.path().join("sessions").join("b");
+    let state_other = dir.path().join("sessions").join("other");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::create_dir_all(&other_project).unwrap();
+    std::fs::create_dir_all(dir.path().join("sessions")).unwrap();
+
+    let ws_a = Workspace::open_with_state_dir(&project, &state_a)
+        .await
+        .unwrap();
+    let ws_b = Workspace::open_with_state_dir(&project, &state_b)
+        .await
+        .unwrap();
+    let ws_other = Workspace::open_with_state_dir(&other_project, &state_other)
+        .await
+        .unwrap();
+
+    assert!(
+        Arc::ptr_eq(&ws_a.mutation_locks, &ws_b.mutation_locks),
+        "sibling sessions sharing one canonical workspace root must share the mutation lock registry"
+    );
+    assert!(
+        !Arc::ptr_eq(&ws_a.mutation_locks, &ws_other.mutation_locks),
+        "distinct canonical workspace roots must keep independent mutation lock registries"
+    );
+
+    let guard_a = ws_a.mutation_locks.acquire_key("src/app.rs").await;
+    let entered = Arc::new(tokio::sync::Notify::new());
+    let acquired = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let entered_waiter = Arc::clone(&entered);
+    let acquired_waiter = Arc::clone(&acquired);
+    let locks_b = Arc::clone(&ws_b.mutation_locks);
+    let waiter = tokio::spawn(async move {
+        entered_waiter.notify_one();
+        let _guard_b = locks_b.acquire_key("src/app.rs").await;
+        acquired_waiter.store(true, std::sync::atomic::Ordering::SeqCst);
+    });
+    entered.notified().await;
+    tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+    assert!(
+        !acquired.load(std::sync::atomic::Ordering::SeqCst),
+        "second session must wait while first session holds the shared path mutation lock"
+    );
+    drop(guard_a);
+    tokio::time::timeout(std::time::Duration::from_secs(2), waiter)
+        .await
+        .expect("second session should acquire lock once first session releases it")
+        .unwrap();
+    assert!(acquired.load(std::sync::atomic::Ordering::SeqCst));
 }

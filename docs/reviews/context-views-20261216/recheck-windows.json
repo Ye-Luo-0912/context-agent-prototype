@@ -1,0 +1,113 @@
+{
+  "binary": "e856916682ff5a57cb650909ca283c7551c336586dce33f1029207ef12b8e3cc",
+  "rows": [
+    {
+      "prior_tag": "56d815bf93",
+      "first": {
+        "budget": "DECISION BUDGET: round 12 of 14; 2 further model decision(s) after this response. At most one further tool round after this response. The final decision is text-only.",
+        "miss": [],
+        "write_tool": true
+      },
+      "last_action": {
+        "budget": "DECISION BUDGET: round 13 of 14; 1 further model decision(s) after this response. No tool rounds remain after this response. The final decision is text-only.",
+        "miss": [],
+        "write_tool": true
+      },
+      "final": {
+        "budget": "DECISION BUDGET: round 14 of 14; 0 further model decision(s) after this response. This decision is text-only. Provide the final answer now: state verified results, unfinished deliverables and blockers honestly. Budget exhaustion does not establish task completion.",
+        "miss": [],
+        "write_tool": false
+      },
+      "restored": true,
+      "sources": []
+    },
+    {
+      "prior_tag": "c834f2a6a7",
+      "first": {
+        "budget": "DECISION BUDGET: round 12 of 14; 2 further model decision(s) after this response. At most one further tool round after this response. The final decision is text-only.",
+        "miss": [],
+        "write_tool": true
+      },
+      "last_action": {
+        "budget": "DECISION BUDGET: round 13 of 14; 1 further model decision(s) after this response. No tool rounds remain after this response. The final decision is text-only.",
+        "miss": [],
+        "write_tool": true
+      },
+      "final": {
+        "budget": "DECISION BUDGET: round 14 of 14; 0 further model decision(s) after this response. This decision is text-only. Provide the final answer now: state verified results, unfinished deliverables and blockers honestly. Budget exhaustion does not establish task completion.",
+        "miss": [],
+        "write_tool": false
+      },
+      "restored": true,
+      "sources": []
+    },
+    {
+      "prior_tag": "8c64eb4e3a",
+      "first": {
+        "budget": "DECISION BUDGET: round 12 of 14; 2 further model decision(s) after this response. At most one further tool round after this response. The final decision is text-only.",
+        "miss": [],
+        "write_tool": true
+      },
+      "last_action": {
+        "budget": "DECISION BUDGET: round 13 of 14; 1 further model decision(s) after this response. No tool rounds remain after this response. The final decision is text-only.",
+        "miss": [],
+        "write_tool": true
+      },
+      "final": {
+        "budget": "DECISION BUDGET: round 14 of 14; 0 further model decision(s) after this response. This decision is text-only. Provide the final answer now: state verified results, unfinished deliverables and blockers honestly. Budget exhaustion does not establish task completion.",
+        "miss": [],
+        "write_tool": false
+      },
+      "restored": true,
+      "sources": []
+    },
+    {
+      "prior_tag": "472b244f04",
+      "first": {
+        "budget": "DECISION BUDGET: round 12 of 14; 2 further model decision(s) after this response. At most one further tool round after this response. The final decision is text-only.",
+        "miss": [],
+        "write_tool": true
+      },
+      "last_action": {
+        "budget": "DECISION BUDGET: round 13 of 14; 1 further model decision(s) after this response. No tool rounds remain after this response. The final decision is text-only.",
+        "miss": [],
+        "write_tool": true
+      },
+      "final": {
+        "budget": "DECISION BUDGET: round 14 of 14; 0 further model decision(s) after this response. This decision is text-only. Provide the final answer now: state verified results, unfinished deliverables and blockers honestly. Budget exhaustion does not establish task completion.",
+        "miss": [],
+        "write_tool": false
+      },
+      "restored": true,
+      "sources": []
+    },
+    {
+      "prior_tag": "4ae8a6fc70",
+      "first": {
+        "budget": "DECISION BUDGET: round 12 of 14; 2 further model decision(s) after this response. At most one further tool round after this response. The final decision is text-only.",
+        "miss": [],
+        "write_tool": true
+      },
+      "last_action": {
+        "budget": "DECISION BUDGET: round 13 of 14; 1 further model decision(s) after this response. No tool rounds remain after this response. The final decision is text-only.",
+        "miss": [
+          {
+            "absent_at_read": "handoff.md",
+            "later_workspace_mutation_observed_this_turn": false
+          }
+        ],
+        "write_tool": true
+      },
+      "final": {
+        "budget": "DECISION BUDGET: round 14 of 14; 0 further model decision(s) after this response. This decision is text-only. Provide the final answer now: state verified results, unfinished deliverables and blockers honestly. Budget exhaustion does not establish task completion.",
+        "miss": [],
+        "write_tool": false
+      },
+      "restored": true,
+      "sources": [
+        "policy/rule.txt",
+        "audit/example.txt"
+      ]
+    }
+  ]
+}

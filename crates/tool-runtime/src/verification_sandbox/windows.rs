@@ -118,6 +118,12 @@ impl Reservation {
     }
 }
 
+impl Drop for Reservation {
+    fn drop(&mut self) {
+        let _ = self._lock.unlock();
+    }
+}
+
 fn plain_directory(path: &Path) -> io::Result<PathBuf> {
     const REPARSE_POINT: u32 = 0x400;
     let facts = fs::symlink_metadata(path)?;

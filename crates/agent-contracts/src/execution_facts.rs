@@ -202,6 +202,77 @@ pub(crate) fn deserialize_verification_probe<'de, D: serde::Deserializer<'de>>(
     )
 }
 
+/// Versioned inputs of a native text search. A complete observation includes
+/// every scanned file and the membership of every traversed directory. For a
+/// partial search, file stamps cover only the visible hits that were bound.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SearchObservation {
+    pub scope: String,
+    pub query: crate::ContentDigest,
+    pub files: std::collections::BTreeMap<String, crate::ContentDigest>,
+    pub directories: std::collections::BTreeMap<String, crate::ContentDigest>,
+    pub complete: bool,
+}
+
+impl SearchObservation {
+    pub const MAX_FILES: usize = 16;
+    pub const MAX_DIRECTORIES: usize = 16;
+    pub const MAX_DIRECTORY_MEMBERS: usize = 128;
+
+    pub fn is_bounded(&self) -> bool {
+        let valid = |path: &str| {
+            crate::resource_path_has_exact_identity(path)
+                && crate::normalize_resource_path(path) == path
+                && !path.split('/').any(|part| matches!(part, "" | ".."))
+        };
+        let in_scope = |path: &str| {
+            path == self.scope
+                || self.scope == "."
+                || path
+                    .strip_prefix(&self.scope)
+                    .is_some_and(|suffix| suffix.starts_with('/'))
+        };
+        valid(&self.scope)
+            && self.files.len() <= Self::MAX_FILES
+            && self.directories.len() <= Self::MAX_DIRECTORIES
+            && self
+                .files
+                .keys()
+                .all(|path| path != "." && valid(path) && in_scope(path))
+            && self
+                .directories
+                .keys()
+                .all(|path| valid(path) && in_scope(path))
+            && if self.complete {
+                self.directories.contains_key(&self.scope)
+                    || self.directories.is_empty()
+                        && self.files.len() == 1
+                        && self.files.contains_key(&self.scope)
+            } else {
+                self.directories.is_empty()
+            }
+    }
+
+    /// Compare directory names and entry kinds independently of iteration
+    /// order or timestamp granularity. No contents are read here.
+    pub fn membership_digest(mut members: Vec<(String, u8)>) -> Option<crate::ContentDigest> {
+        if members.len() > Self::MAX_DIRECTORY_MEMBERS
+            || members.iter().any(|(name, _)| name.len() > 1024)
+        {
+            return None;
+        }
+        members.sort_unstable();
+        let bytes = serde_json::to_vec(&members).ok()?;
+        Some(crate::ContentDigest::sha256_bytes(&bytes))
+    }
+}
+
+/// Only a catalog page needs the second set of bindings. Keep one pointer
+/// in the common ToolFinished event and retain the list form on the wire.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(transparent)]
+struct NoteStatusDependencies(Vec<crate::NoteReplyDependency>);
+
 /// Trusted execution facts for one tool result. Every field is what a
 /// trusted producer asserts about its own execution — never parsed back
 /// from model-facing payload.
@@ -219,6 +290,14 @@ pub(crate) fn deserialize_verification_probe<'de, D: serde::Deserializer<'de>>(
 /// producer output). A separate top-level wire field remains deferred.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ToolExecutionFacts {
+    /// Version dependencies of the returned note records. These never grant
+    /// body coverage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    note_dependencies: Option<Box<[crate::NoteReplyDependency]>>,
+    /// File versions (or confirmed absence) behind an availability report.
+    /// These cannot establish current file contents or repair an old read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    note_status_dependencies: Option<Box<NoteStatusDependencies>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     rendered_file_bodies: Option<Box<crate::file_body::RenderedFileBodies>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -247,6 +326,8 @@ pub struct ToolExecutionFacts {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     approval_refusal: Option<Box<ApprovalRefusalObservation>>,
     resources: Vec<ResourceTouch>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    search_observation: Option<Box<SearchObservation>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     observed_absence: Option<Box<str>>,
     may_mutate_workspace: Option<bool>,
@@ -328,6 +409,30 @@ impl ExecutionFactsEnvelope {
 }
 
 impl ToolExecutionFacts {
+    pub fn with_note_dependencies(mut self, records: Vec<crate::NoteReplyDependency>) -> Self {
+        self.note_dependencies = (!records.is_empty()).then(|| records.into_boxed_slice());
+        self
+    }
+
+    pub fn note_dependencies(&self) -> &[crate::NoteReplyDependency] {
+        self.note_dependencies.as_deref().unwrap_or_default()
+    }
+
+    pub fn with_note_status_dependencies(
+        mut self,
+        records: Vec<crate::NoteReplyDependency>,
+    ) -> Self {
+        self.note_status_dependencies =
+            (!records.is_empty()).then(|| Box::new(NoteStatusDependencies(records)));
+        self
+    }
+
+    pub fn note_status_dependencies(&self) -> Option<&[crate::NoteReplyDependency]> {
+        self.note_status_dependencies
+            .as_ref()
+            .map(|rows| rows.0.as_slice())
+    }
+
     /// Native candidate text is not observed file data until Core confirms a
     /// durable, acknowledged commit. Never call the confirmer on a proposal.
     pub fn with_prepared_file_bodies(mut self, bodies: Vec<crate::RenderedFileBody>) -> Self {
@@ -613,6 +718,17 @@ impl ToolExecutionFacts {
         self
     }
 
+    pub fn with_search_observation(mut self, observation: SearchObservation) -> Self {
+        self.search_observation = observation.is_bounded().then(|| Box::new(observation));
+        self
+    }
+
+    pub fn search_observation(&self) -> Option<&SearchObservation> {
+        self.search_observation
+            .as_deref()
+            .filter(|row| row.is_bounded())
+    }
+
     pub fn resource_touches(&self) -> &[ResourceTouch] {
         &self.resources
     }
@@ -681,6 +797,35 @@ mod tests {
     use super::*;
     use crate::tool::{ToolFailureClass, ToolOutput};
     use serde_json::json;
+
+    #[test]
+    fn memory_status_bindings_round_trip_separately_from_historical_sources() {
+        let page =
+            ToolExecutionFacts::empty().with_note_dependencies(vec![crate::NoteReplyDependency {
+                note_id: "a".into(),
+                revision: 1,
+                files: Vec::new(),
+                absent_paths: vec!["then".into()],
+            }]);
+        let legacy = serde_json::to_value(&page).unwrap();
+        assert!(legacy.get("note_status_dependencies").is_none());
+        let prior: ToolExecutionFacts = serde_json::from_value(legacy).unwrap();
+        assert!(prior.note_status_dependencies().is_none());
+        let page = prior.with_note_status_dependencies(vec![crate::NoteReplyDependency {
+            note_id: "a".into(),
+            revision: 1,
+            files: Vec::new(),
+            absent_paths: vec!["now".into()],
+        }]);
+        let wire = serde_json::to_value(&page).unwrap();
+        assert!(wire["note_status_dependencies"].is_array());
+        let restored: ToolExecutionFacts = serde_json::from_value(wire).unwrap();
+        assert_eq!(
+            restored.note_status_dependencies().unwrap()[0].absent_paths,
+            ["now"]
+        );
+        assert_eq!(restored.note_dependencies()[0].absent_paths, ["then"]);
+    }
 
     #[test]
     fn approval_refusal_is_optional_bounded_and_not_a_resource_or_permission() {

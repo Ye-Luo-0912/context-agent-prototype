@@ -6,7 +6,8 @@ use agent_contracts::{
     ProjectMemoryWrite, ProjectMemoryWriteKind, TaskNote, TaskNoteApplicability, TaskNoteScope,
     TaskNoteValidity, ToolOperationIdentity,
 };
-use agent_workspace::{ProjectMemoryCandidate, Workspace};
+use agent_workspace::{ProjectMemoryCandidate, ProjectMemoryDiscovery, Workspace};
+use std::collections::VecDeque;
 use tokio::time::Instant;
 
 use super::*;
@@ -14,14 +15,212 @@ use crate::execution::task_notes::{assess_sources, source_paths};
 use crate::execution::{ResourceRevisionChecks, check_resource_revisions_until};
 
 const MAX_SOURCE_CHECKS: usize = MAX_TASK_NOTE_SOURCES * MAX_RESOURCE_TOUCHES;
+const RECALL_DECISIONS: usize = 4;
+const RECENT_RECALL_CLUES: usize = 32;
+const RECALL_OBSERVATIONS_PER_DECISION: usize = 4;
+const RECALL_OBSERVATION_CHARS: usize = 800;
+
+/// A directive-local chance to discover the search tool. It carries no
+/// publication text, source freshness, or authorization.
+#[derive(Default)]
+pub(super) struct ProjectRecall {
+    directive_revision: Option<u64>,
+    examined_steps: usize,
+    clues: VecDeque<ContentDigest>,
+    available_until: usize,
+    observation_offer: Option<(usize, ProjectMemoryDiscovery)>,
+}
+
+impl ProjectRecall {
+    fn new_observations(&mut self, steps: &[TurnFrameStep]) -> Vec<String> {
+        let new_steps = steps.get(self.examined_steps..).unwrap_or_default();
+        self.examined_steps = steps.len();
+        let mut observations = Vec::new();
+        for clue in new_steps.iter().rev().filter_map(project_recall_clue) {
+            let identity = ContentDigest::sha256_bytes(clue.as_bytes());
+            if self.clues.contains(&identity) {
+                continue;
+            }
+            if self.clues.len() == RECENT_RECALL_CLUES {
+                self.clues.pop_front();
+            }
+            self.clues.push_back(identity);
+            observations.push(clue);
+            if observations.len() == RECALL_OBSERVATIONS_PER_DECISION {
+                break;
+            }
+        }
+        observations
+    }
+}
+
+fn project_recall_clue(step: &TurnFrameStep) -> Option<String> {
+    let TurnFrameStep::ToolResult { output, .. } = step else {
+        return None;
+    };
+    if !output.ok {
+        return None;
+    }
+    let native = output.native_execution_facts()?;
+    let (path, body, text_line) = match output.tool_name.as_str() {
+        "fs.read" => {
+            let [touch] = native.resource_touches() else {
+                return None;
+            };
+            agent_contracts::file_read_window_from_output(output, touch)?;
+            let (header, body) = output.model_content.split_once('\n')?;
+            if !header.starts_with("file=") {
+                return None;
+            }
+            (
+                Some(touch.path.as_str()),
+                body,
+                read_clue_line as fn(&str) -> Option<&str>,
+            )
+        }
+        "search.grep" => {
+            native.search_observation()?;
+            (
+                None,
+                output.model_content.as_str(),
+                search_clue_line as fn(&str) -> Option<&str>,
+            )
+        }
+        _ => return None,
+    };
+    let excerpt = body
+        .lines()
+        .filter_map(text_line)
+        .flat_map(|text| text.chars().chain(std::iter::once('\n')))
+        .take(RECALL_OBSERVATION_CHARS)
+        .collect::<String>();
+    if !excerpt.chars().any(char::is_alphanumeric) {
+        return None;
+    }
+    Some(match path {
+        Some(path) => format!("{path}\n{excerpt}"),
+        None => excerpt,
+    })
+}
+
+fn read_clue_line(line: &str) -> Option<&str> {
+    let (line_number, text) = line.trim_start().split_once(" | ")?;
+    line_number.parse::<u64>().ok()?;
+    Some(text)
+}
+
+fn search_clue_line(line: &str) -> Option<&str> {
+    let mut parts = line.splitn(3, ':');
+    parts.next()?;
+    parts.next()?.parse::<u64>().ok()?;
+    parts.next()
+}
 
 impl RuntimeActor {
+    async fn project_memory_index_match(&self, directive: &str) -> bool {
+        self.project_memory_match(vec![directive.to_owned()])
+            .await
+            .is_some()
+    }
+
+    async fn project_memory_match(
+        &self,
+        observations: Vec<String>,
+    ) -> Option<ProjectMemoryDiscovery> {
+        let workspace = self.services.project_memory_workspace()?;
+        tokio::time::timeout(
+            std::time::Duration::from_millis(35),
+            workspace.discover_project_note(observations),
+        )
+        .await
+        .ok()?
+        .ok()
+        .flatten()
+    }
+
+    /// Recheck only new native observations. The search tool remains the
+    /// source of record contents, version checks and applicability.
+    pub(super) async fn offer_project_recall(&mut self, round: usize, directive: &str) -> bool {
+        if !self.services.project_recall
+            || self.services.project_memory_workspace().is_none()
+            || self
+                .services
+                .tools()
+                .inspect_tool(PROJECT_MEMORY_TOOL)
+                .is_none()
+        {
+            return false;
+        }
+        let Some(turn) = self.state.turn.as_mut() else {
+            return false;
+        };
+        let recall = &mut turn.project_recall;
+        let revision = turn.execution.directive_revision;
+        let fresh_directive = recall.directive_revision != Some(revision);
+        if fresh_directive {
+            let examined_steps = if recall.directive_revision.is_some() {
+                turn.turn_frame.steps.len()
+            } else {
+                0
+            };
+            *recall = ProjectRecall {
+                directive_revision: Some(revision),
+                examined_steps,
+                ..Default::default()
+            };
+        }
+        let observations = recall.new_observations(&turn.turn_frame.steps);
+        if round <= recall.available_until {
+            return true;
+        }
+        let from_directive = fresh_directive && self.project_memory_index_match(directive).await;
+        let from_observation = if !from_directive && !observations.is_empty() {
+            self.project_memory_match(observations).await
+        } else {
+            None
+        };
+        if !from_directive && from_observation.is_none() {
+            return false;
+        }
+        if let Some(turn) = self.state.turn.as_mut() {
+            turn.project_recall.available_until = round.saturating_add(RECALL_DECISIONS - 1);
+            turn.project_recall.observation_offer = from_observation.map(|record| (round, record));
+        }
+        true
+    }
+
+    pub(super) fn project_memory_observation_notice(
+        &self,
+        round: usize,
+        specs: &[ToolSpec],
+    ) -> Option<ModelMessage> {
+        let (offered_round, record) = self
+            .state
+            .turn
+            .as_ref()?
+            .project_recall
+            .observation_offer
+            .as_ref()?;
+        if *offered_round != round || !specs.iter().any(|spec| spec.name == PROJECT_MEMORY_TOOL) {
+            return None;
+        }
+        let mut message = ModelMessage::user(
+            serde_json::json!({
+                "project_memory": {"related_record": record, "source_status": "unchecked"},
+                "basis": "recent_tool_observations",
+            })
+            .to_string(),
+        );
+        message.name = Some("project_memory_observations".into());
+        Some(message)
+    }
+
     pub(super) async fn project_memory_discovery_hint(
         &self,
         directive: &str,
         specs: &[ToolSpec],
     ) -> Option<ModelMessage> {
-        let workspace = self.services.project_memory_workspace()?;
+        self.services.project_memory_workspace()?;
         if !specs.iter().any(|spec| spec.name == CAPABILITY_MANAGE)
             || specs.iter().any(|spec| spec.name == PROJECT_MEMORY_TOOL)
             || self
@@ -34,14 +233,7 @@ impl RuntimeActor {
         }
         let explicit = mentions_project_memory(directive);
         if !explicit
-            && !matches!(
-                tokio::time::timeout(
-                    std::time::Duration::from_millis(35),
-                    workspace.has_related_project_notes(directive.to_owned()),
-                )
-                .await,
-                Ok(Ok(true))
-            )
+            && (self.services.project_recall || !self.project_memory_index_match(directive).await)
         {
             return None;
         }
@@ -54,9 +246,88 @@ impl RuntimeActor {
         Some(message)
     }
 
-    pub(super) fn project_memory_preparer(
+    /// A catalog commit can precede the next checkpoint. Rebuild only the
+    /// local view, never a publication or an effect acknowledgement.
+    pub(super) async fn restore_project_revision_mirrors(
         &self,
+        checkpoint: &mut RuntimeCheckpoint,
+    ) -> AgentResult<()> {
+        use agent_contracts::{
+            EffectDurability, OperationQueryResult, OperationState, OperationTerminal,
+        };
+        let Some(workspace) = self
+            .services
+            .project_memory_workspace()
+            .filter(|w| w.supports_project_revision())
+        else {
+            return Ok(());
+        };
+        let Some(task) = checkpoint.tasks.tasks.iter_mut().find(|t| {
+            Some(t.id) == checkpoint.current_task_id
+                && t.status != crate::task::TaskStatus::Completed
+                && !t.resume.task_notes.entries.is_empty()
+        }) else {
+            return Ok(());
+        };
+        let mut changed = false;
+        for (op, prior, note) in workspace.committed_project_revisions(task.id).await? {
+            if task.resume.task_notes.get(&prior.id) != Some(&prior) {
+                continue;
+            }
+            let confirmed = matches!(
+                self.core.query_operation(op.identity.operation_id),
+                OperationQueryResult::Found { snapshot } if snapshot.identity == op.identity
+                    && matches!(snapshot.state, OperationState::Terminal {
+                        effect_id: Some(effect),
+                        terminal: OperationTerminal::Applied { durability: EffectDurability::Durable, .. }
+                    } if effect == op.effect_id)
+            );
+            if !confirmed {
+                return Err(AgentError::RecoveryRequired("Project revision has no matching durable Core terminal. No operation was replayed.".into()));
+            }
+            task.resume.task_notes.install(note);
+            changed = true;
+        }
+        if changed {
+            checkpoint.validate()?;
+        }
+        Ok(())
+    }
+
+    // Resolve an omitted base only from this turn's own Core-delivered
+    // observation. Never rebase an explicit stale write or read the catalog
+    // behind the model's back. Core sees the bound arguments before admission.
+    pub(super) fn bind_project_revision(&self, call: &mut ToolCall) {
+        if call.name != PROJECT_MEMORY_TOOL
+            || call.arguments["op"] != "revise"
+            || call.arguments.get("expected_revision").is_some()
+            || !self
+                .services
+                .project_memory_workspace()
+                .is_some_and(Workspace::supports_project_revision)
+        {
+            return;
+        }
+        let Some(id) = call.arguments["id"].as_str() else {
+            return;
+        };
+        let Some(turn) = self.state.turn.as_ref() else {
+            return;
+        };
+        let Some(head) = turn.execution.task_notes.get(id) else {
+            return;
+        };
+        if let Some(observed) = super::note_outcomes::goal::observed_revision(turn, id)
+            && observed == head.revision
+        {
+            call.arguments["expected_revision"] = serde_json::json!(observed);
+        }
+    }
+
+    pub(super) fn project_memory_preparer(
+        &mut self,
         call: &ToolCall,
+        operation_id: OperationId,
     ) -> Option<agent_core::ProjectMemoryPreparer> {
         if call.name != PROJECT_MEMORY_TOOL {
             return None;
@@ -66,6 +337,12 @@ impl RuntimeActor {
             return None;
         }
         let captured = self.capture_project_memory_write(request);
+        if let Ok(change) = &captured
+            && change.target.kind == ProjectMemoryWriteKind::Revise
+            && let (Some(turn), Some(note)) = (self.state.turn.as_mut(), change.note.as_ref())
+        {
+            turn.staged_project_revision = Some((operation_id, Box::new(note.clone())));
+        }
         Some(Box::new(move |context, cancel| {
             Box::pin(async move { captured?.prepare(context, cancel).await })
         }))
@@ -98,7 +375,44 @@ impl RuntimeActor {
                 AgentError::InvalidRequest("project memory requires a live turn".into())
             })?
             .execution;
-        let note = if target.kind == ProjectMemoryWriteKind::Publish {
+        let mut base = None;
+        let note = if let ProjectMemoryRequest::Revise {
+            id,
+            expected_revision,
+            text,
+            evidence_paths,
+        } = request
+        {
+            if !workspace.supports_project_revision() {
+                return Err(disabled());
+            }
+            let previous = execution
+                .task_notes
+                .get(&id)
+                .filter(|n| n.task_id == active && n.revision == expected_revision)
+                .ok_or_else(|| {
+                    AgentError::InvalidRequest(
+                        "Revision requires a matching current task and project version".into(),
+                    )
+                })?;
+            let (next, changed) =
+                self.prepare_task_note(agent_contracts::TaskNoteRequest::Put {
+                    id,
+                    expected_revision,
+                    text,
+                    evidence_paths,
+                    kind: agent_contracts::TaskNoteKind::Finding,
+                    scope: TaskNoteScope::Sources,
+                    evidence_call_ids: Vec::new(),
+                })?;
+            if !changed || next.revision != target.note_revision {
+                return Err(AgentError::InvalidRequest(
+                    "No new finding was supplied for this revision".into(),
+                ));
+            }
+            base = Some(previous.clone());
+            Some(next)
+        } else if target.kind == ProjectMemoryWriteKind::Publish {
             Some(
                 execution
                     .task_notes
@@ -114,12 +428,21 @@ impl RuntimeActor {
         } else {
             None
         };
+        if note.as_ref().is_some_and(|note| note.evidence.is_empty()) {
+            return Err(AgentError::InvalidRequest(
+                "Project memory requires observed sources. A provisional task hypothesis can be kept in task.notes.".into(),
+            ));
+        }
+        let decision_checks =
+            self.services.decision_checks || workspace.retains_project_predecessor();
         Ok(CapturedProjectMemoryWrite {
             workspace,
             target,
             active,
             note,
+            base,
             directive_revision: execution.directive_revision,
+            decision_checks,
         })
     }
 }
@@ -129,7 +452,9 @@ struct CapturedProjectMemoryWrite {
     target: ProjectMemoryWrite,
     active: TaskId,
     note: Option<TaskNote>,
+    base: Option<TaskNote>,
     directive_revision: u64,
+    decision_checks: bool,
 }
 
 impl CapturedProjectMemoryWrite {
@@ -144,6 +469,48 @@ impl CapturedProjectMemoryWrite {
             ));
         }
         if let Some(note) = &self.note {
+            if (self.decision_checks
+                && note
+                    .basis
+                    .as_ref()
+                    .is_some_and(|basis| basis.scope == TaskNoteScope::Sources))
+                || (self.workspace.retains_project_predecessor()
+                    && source_paths(note).next().is_some())
+            {
+                // Do not offer an old observation as a current reusable
+                // lesson. Approval, publication and later search retain their
+                // own checks. This verifies inputs, never the inference.
+                let paths = source_paths(note)
+                    .map(str::to_owned)
+                    .collect::<std::collections::BTreeSet<_>>();
+                if paths.len() > MAX_SOURCE_CHECKS {
+                    return Err(AgentError::InvalidRequest(
+                        "Too many sources to confirm for publication".into(),
+                    ));
+                }
+                let checks = tokio::select! {
+                    biased;
+                    _=cancel.cancelled()=>return Err(AgentError::Cancelled),
+                    checks=check_resource_revisions_until(&self.workspace,paths.into_iter().collect(),
+                        Instant::now()+super::revalidation::REVALIDATION_TIMEOUT)=>checks,
+                };
+                let current = assess_sources(note, |path| {
+                    checks
+                        .get(path)
+                        .and_then(|v| v.as_ref().ok())
+                        .map(|v| v.as_deref())
+                });
+                if current.validity(TaskNoteApplicability::SourceBound)
+                    != TaskNoteValidity::SourcesUnchanged
+                {
+                    let summary = if self.base.is_some() {
+                        "Neither revision changed. The proposed evidence changed, is missing or cannot be revalidated."
+                    } else {
+                        "Source-bound note remains local. Its evidence has changed, is missing or cannot be revalidated."
+                    };
+                    return Err(AgentError::InvalidRequest(summary.into()));
+                }
+            }
             let references = note
                 .evidence
                 .iter()
@@ -158,23 +525,38 @@ impl CapturedProjectMemoryWrite {
             }
         }
         let call_id = context.identity.call_id.clone();
-        let (memory_id, effect) = self
-            .workspace
-            .prepare_project_memory_write(
-                context,
-                self.target.clone(),
-                self.note,
-                self.directive_revision,
-                cancel,
-            )
-            .await?;
+        let (memory_id, effect) = if let Some(base) = self.base {
+            self.workspace
+                .prepare_project_revision(
+                    context,
+                    self.target.clone(),
+                    base,
+                    self.note.ok_or_else(disabled)?,
+                    cancel,
+                )
+                .await?
+        } else {
+            self.workspace
+                .prepare_project_memory_write(
+                    context,
+                    self.target.clone(),
+                    self.note,
+                    self.directive_revision,
+                    cancel,
+                )
+                .await?
+        };
         let action = match self.target.kind {
-            ProjectMemoryWriteKind::Publish => "published",
+            ProjectMemoryWriteKind::Publish | ProjectMemoryWriteKind::Revise => "published",
             ProjectMemoryWriteKind::Withdraw => "withdrawn",
         };
-        let metadata = serde_json::json!({
+        let mut metadata = serde_json::json!({
             "memory_id": memory_id, "note_revision": self.target.note_revision, "state": action,
         });
+        if self.target.kind == ProjectMemoryWriteKind::Revise {
+            metadata["replaces_revision"] = serde_json::json!(self.target.note_revision - 1);
+            metadata["note_id"] = serde_json::json!(self.target.note_id);
+        }
         Ok(ToolOutcome::PreparedEffect {
             output: ToolOutput {
                 call_id,
@@ -210,14 +592,20 @@ fn mentions_project_memory(directive: &str) -> bool {
     .any(|term| directive.contains(term))
 }
 
+pub(super) struct SearchContext<'a> {
+    pub(super) workspace: Option<&'a Workspace>,
+    pub(super) directive_revision: Option<u64>,
+    pub(super) decision_checks: bool,
+    pub(super) goal_outcomes: bool,
+}
+
 /// Search resolves on the admitted tool worker. Only a fenced current
 /// operation can deliver its results to the model.
 pub(super) async fn resolve_search(
-    workspace: Option<&Workspace>,
+    context: SearchContext<'_>,
     output: &mut ToolOutput,
     identity: &ToolOperationIdentity,
     query: ProjectMemoryQuery,
-    active_directive_revision: Option<u64>,
     cancel: &CancellationToken,
     execution_deadline: Option<Instant>,
 ) {
@@ -228,7 +616,7 @@ pub(super) async fn resolve_search(
         Ok(()) => tokio::select! {
             biased;
             _ = cancel.cancelled() => Err(AgentError::Cancelled),
-            result = search(workspace, output, query, identity.task_id.zip(active_directive_revision), deadline) => result,
+            result = search(context.workspace, output, query, identity.task_id.zip(context.directive_revision), deadline,context.decision_checks,context.goal_outcomes) => result,
         },
     };
     if let Err(error) = result {
@@ -242,7 +630,19 @@ async fn search(
     query: ProjectMemoryQuery,
     active: Option<(TaskId, u64)>,
     deadline: Instant,
+    decision_checks: bool,
+    goal_outcomes: bool,
 ) -> AgentResult<()> {
+    // Keep provisional records searchable. Their evidence may still be
+    // current, but an open hypothesis is not a recommendation.
+    let usable = |hit: &ProjectMemoryHit| {
+        current_and_applicable(hit)
+            && (!decision_checks
+                || matches!(
+                    hit.kind,
+                    agent_contracts::TaskNoteKind::Finding | agent_contracts::TaskNoteKind::Failure
+                ))
+    };
     let workspace = workspace.ok_or_else(disabled)?;
     let mut candidates =
         tokio::time::timeout_at(deadline, workspace.search_project_notes_page(query.clone()))
@@ -357,13 +757,60 @@ async fn search(
         let content = serde_json::to_string(&response)
             .map_err(|error| AgentError::Internal(error.to_string()))?;
         if content.len() <= MAX_TOOL_MODEL_CONTENT_CHARS {
+            // Bind only records returned on this page, including a visible
+            // lookahead. Summary views omit the evidence from model text.
+            let dependencies: Vec<_> = response
+                .matches
+                .iter()
+                .chain(
+                    response
+                        .lookahead
+                        .iter()
+                        .filter_map(|page| page.recommendation.as_ref()),
+                )
+                .filter_map(|hit| checks.dependencies.remove(&hit.memory_id))
+                .collect();
             output.summary = format!("{} project memory result(s)", response.matches.len());
             output.metadata = serde_json::json!({
                 "matching": response.matching,
                 "truncated": response.truncated,
                 "next_cursor": response.next_cursor,
             });
+            if (goal_outcomes || workspace.supports_project_revision())
+                && query.view != ProjectMemoryView::Previous
+                && let Some((task, _)) = active
+            {
+                // Only records on this returned page owned by the same
+                // session and task. A match by note name alone is unsafe.
+                let rows = response
+                    .matches
+                    .iter()
+                    .filter(|hit| {
+                        hit.task_id == task
+                            && workspace.owns_project_note(task, &hit.note_id, hit.memory_id)
+                    })
+                    .map(|hit| {
+                        serde_json::json!({"note_id":hit.note_id,
+                        "revision":hit.note_revision,"status_at_lookup":hit.status,
+                        "replaces":hit.replaces_revision})
+                    })
+                    .collect::<Vec<_>>();
+                if !rows.is_empty() {
+                    output.metadata["observed_project_notes"] = serde_json::json!(rows);
+                }
+            }
             output.model_content = content;
+            let status = dependencies
+                .iter()
+                .map(|d| checked_status(d, &checks.revisions))
+                .collect::<Option<Vec<_>>>();
+            let mut facts = agent_contracts::ToolExecutionFacts::empty()
+                .with_mutation_bound(false)
+                .with_note_dependencies(dependencies);
+            if let Some(status) = status {
+                facts = facts.with_note_status_dependencies(status);
+            }
+            output.set_native_execution_facts(facts);
             return Ok(());
         }
         if response.matches.len() <= 1 {
@@ -378,8 +825,42 @@ async fn search(
     }
 }
 
+// An availability question can be answered even if an old file disappeared.
+// Keep the actual checks performed for this page. A timeout, unknown path or
+// failed lookup must never turn into a positive observation of absence.
+fn checked_status(
+    record: &agent_contracts::NoteReplyDependency,
+    checks: &ResourceRevisionChecks,
+) -> Option<agent_contracts::NoteReplyDependency> {
+    let mut result = agent_contracts::NoteReplyDependency {
+        note_id: record.note_id.clone(),
+        revision: record.revision,
+        files: Vec::new(),
+        absent_paths: Vec::new(),
+    };
+    for path in record
+        .files
+        .iter()
+        .map(|w| &w.path)
+        .chain(&record.absent_paths)
+    {
+        match checks.get(path)?.as_ref().ok()? {
+            Some(revision) => result.files.push(agent_contracts::FileBodyWindow {
+                path: path.clone(),
+                revision: Some(revision.clone()),
+                covers_file: true,
+                complete: false,
+                ..Default::default()
+            }),
+            None => result.absent_paths.push(path.clone()),
+        }
+    }
+    Some(result)
+}
+
 #[derive(Default)]
 struct SearchSourceChecks {
+    dependencies: std::collections::HashMap<ContentDigest, agent_contracts::NoteReplyDependency>,
     attempted: HashSet<String>,
     revisions: ResourceRevisionChecks,
 }
@@ -409,12 +890,17 @@ impl SearchSourceChecks {
         }
         candidates
             .into_iter()
-            .map(|candidate| assess(candidate, &self.revisions, active, view))
+            .map(|candidate| {
+                let dependency = crate::execution::task_notes::reply_dependency(&candidate.note);
+                let hit = assess(candidate, &self.revisions, active, view);
+                self.dependencies.insert(hit.memory_id, dependency);
+                hit
+            })
             .collect()
     }
 }
 
-fn usable(hit: &ProjectMemoryHit) -> bool {
+fn current_and_applicable(hit: &ProjectMemoryHit) -> bool {
     hit.status == ProjectMemoryStatus::SourcesUnchanged
         && matches!(
             hit.applicability,
@@ -451,7 +937,10 @@ fn assess(
             .map(|value| value.as_deref())
     });
     let artifacts = candidate.artifacts.iter().flatten();
-    let status = if artifacts
+    let status = if candidate.superseded_by_revision.is_some() {
+        // Keep observed source coverage but never promote old guidance.
+        ProjectMemoryStatus::Historical
+    } else if artifacts
         .clone()
         .any(|state| *state == ProjectArtifactStatus::Missing)
     {
@@ -484,6 +973,7 @@ fn assess(
         note_id: note.id,
         note_revision: note.revision,
         replaces_revision: candidate.replaces_revision,
+        superseded_by_revision: candidate.superseded_by_revision,
         source_directive_revision: note.directive_revision,
         source_basis: note.basis,
         publisher_directive_revision: candidate.publisher_directive_revision,
@@ -537,6 +1027,35 @@ pub(super) fn refuse(output: &mut ToolOutput, error: AgentError) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unavailable_lookup_never_certifies_absence_or_a_body() {
+        let record = agent_contracts::NoteReplyDependency {
+            note_id: "old".into(),
+            revision: 1,
+            files: vec![agent_contracts::FileBodyWindow {
+                path: "input".into(),
+                complete: true,
+                ..Default::default()
+            }],
+            absent_paths: vec!["report".into()],
+        };
+        let mut checks = ResourceRevisionChecks::new();
+        checks.insert("input".into(), Ok(None));
+        assert!(checked_status(&record, &checks).is_none());
+        checks.insert(
+            "report".into(),
+            Err(AgentError::Internal("unavailable".into())),
+        );
+        assert!(checked_status(&record, &checks).is_none());
+        let digest = ContentDigest::sha256_bytes(b"new").to_string();
+        checks.insert("report".into(), Ok(Some(digest.clone())));
+        let bound = checked_status(&record, &checks).unwrap();
+        assert_eq!(bound.absent_paths, ["input"]);
+        assert_eq!(bound.files.len(), 1);
+        assert_eq!(bound.files[0].revision.as_deref(), Some(digest.as_str()));
+        assert!(!bound.files[0].complete);
+    }
 
     #[test]
     fn a_named_response_does_not_authorize_a_project_memory_directive() {

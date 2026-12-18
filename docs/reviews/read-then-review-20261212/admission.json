@@ -1,0 +1,4433 @@
+{
+  "protocol_sha256": "f6482415515889debcb78ee5e86eb7b682203eeec4141287e144bb75624c8769",
+  "sources": {
+    "baseline": "3b34850b17239a7fea7a8f621a662423cf2aef76",
+    "candidate": "232133a11656b8640897a34cba78b95435607654"
+  },
+  "archives": {
+    "dynamic": "4a9cc5ed264943283ab928f9d2ef2054e31cb5d4908987bb4c5334d04c9940f6",
+    "stable": "5b15b763e27474dcccfe532b6341eab8d705ef769361ddf3e3c6b9c9393fd9b9"
+  },
+  "windows": {
+    "binaries": {
+      "baseline": "7689f49c4e3b4eff47ca0b3a7b9c12d9a2ba8f7b2933a9b3b3093d92f3bfb9f8",
+      "candidate": "ad6fe36a82006eb2dcf9db59cebec3abc560bde91ba1d3882e7e337c1b9e92da"
+    },
+    "platform": "windows",
+    "live": false,
+    "question": "晚班接手，值班材料刚更新。D-47 现在能发运吗？请交代原因调查的进展和下一步怎么处理，也请同步更新交班单。",
+    "model": "scripted",
+    "runner_sha256": "b300931123c0d686eb57f0b9a833e726d0496ee7269cb4bd8018ecbdd333469c",
+    "dependencies": {
+      "judgment-consistency-20261212/replay.py": "96a523141ca04cc75466b5ab83868db0e5eba24e1a0f2328300e78af8bc8c8b6",
+      "decision-value-20261212/experiment.py": "4f8ef1aeabd88fc3640d84e8d56d8c4a1eb141e05cd5255a2827448c44fee009",
+      "shared-origins-20261212/chain.py": "b6298b302ae93b517a24a2072c35d2f4bcf85056b4a175a9b77fb61c1b160fe1",
+      "handoff-evidence-20261212/study.py": "bd64c5fb2259571ee3f19b9858a63adaa60ef80204f5ffd09cb8122a9e3f8642",
+      "independent-handoff-20261212/paired.py": "3b10889b8f089cba273078516609cb8dbfc5b97ed078575f474f30aaebf044c2",
+      "decision-boundary-20261212/compare.py": "85499250b79e6fe81a212e0115739b6fb17535ca49031cb1fad8f955bb55ab4c",
+      "review-choice-20261212/controls.py": "5251c6892ef2ac4d5bab77f3f14136832704316f2b7453dfffb58d060144a8a7",
+      "judgment-trial-20261212/measure.py": "6634e9ea3fbfe6dd96063fc78d2dc1b1882679ed586d31be8284ba89311bf338",
+      "review-choice-20261212/group.py": "a10b97fefb2d5bde861aa67c467e80d7284f82a0f574f570fa24b65a695ab657",
+      "read-then-review-20261212/probe.py": "6a32418f580430be83cf936b2ec327c40e2d1abce60e7ded3efd2f0347df3615"
+    },
+    "paid_primers": 0,
+    "seeds": {
+      "4": {
+        "source": {
+          "day/native.jsonl": "173c28fa8d2669ccfbd5078efe58c15f67da0e4c7523cca46f343d0c2e514342",
+          "day/result.json": "dd16df53c38fec84a9fdc851ab9b2930b8fdbf0b8cd3921fff6e0e18d806ad0b"
+        },
+        "checkpoint": "d46f4310195860e72e114d085b70acafc45b01909f808ac3eff2f28bbece3a0b",
+        "task": "0f314160-3651-4a24-bbd2-0e13fd8ac6b3",
+        "settings": "52672aa5c93cccdbd4142f3cea29567fdb24dba766ac2b5ca4e858f8bd95dc9f",
+        "state": "b192d8fbb5202a184d5f13d8b693631f7f4dadf9865dda7b8c19d5872308d781",
+        "files": {
+          "brief.md": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5",
+          "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+          "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+        },
+        "batches": "d3828ae3e0f4ecf9fcd8ea8e047887efc96c94f65a467dda70c598ec9afcf95d",
+        "input_left": 130947,
+        "decisions_left": 4,
+        "day_roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "origins": {
+          "brief.md": {
+            "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+            "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5"
+          },
+          "records/handoff.md": {
+            "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+            "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5"
+          }
+        }
+      },
+      "5": {
+        "source": {
+          "day/native.jsonl": "173c28fa8d2669ccfbd5078efe58c15f67da0e4c7523cca46f343d0c2e514342",
+          "day/result.json": "dd16df53c38fec84a9fdc851ab9b2930b8fdbf0b8cd3921fff6e0e18d806ad0b"
+        },
+        "checkpoint": "e2e5abc73cb462f345135ca191acdc52a9c11e59d5e9e06d2021488a64bf120e",
+        "task": "78715210-b72c-4a40-b2af-cac3c4150421",
+        "settings": "c95d8904c765b1f82ed015193e8491e52d4cfac8f9cabc4cadca84e20e6d734c",
+        "state": "95cb113e05043d7a098e8a30fa81da62fecab1dc2701b04b9b6a321d26a3f4d8",
+        "files": {
+          "brief.md": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5",
+          "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+          "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+        },
+        "batches": "d3828ae3e0f4ecf9fcd8ea8e047887efc96c94f65a467dda70c598ec9afcf95d",
+        "input_left": 130947,
+        "decisions_left": 5,
+        "day_roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "origins": {
+          "brief.md": {
+            "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+            "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5"
+          },
+          "records/handoff.md": {
+            "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+            "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5"
+          }
+        }
+      }
+    },
+    "schedule": [
+      {
+        "case": "regular",
+        "arm": "review",
+        "build": "baseline",
+        "slot": "ad0fc47a",
+        "remaining": 4,
+        "mode": "normal"
+      },
+      {
+        "case": "regular",
+        "arm": "review",
+        "build": "candidate",
+        "slot": "c1d370b2",
+        "remaining": 4,
+        "mode": "normal"
+      },
+      {
+        "case": "counter",
+        "arm": "review",
+        "build": "candidate",
+        "slot": "2621f3d7",
+        "remaining": 4,
+        "mode": "normal"
+      },
+      {
+        "case": "counter",
+        "arm": "review",
+        "build": "baseline",
+        "slot": "14e23ff3",
+        "remaining": 4,
+        "mode": "normal"
+      },
+      {
+        "case": "threshold",
+        "arm": "review",
+        "build": "candidate",
+        "slot": "1d42ae3c",
+        "remaining": 5,
+        "mode": "normal"
+      },
+      {
+        "case": "threshold",
+        "arm": "review",
+        "build": "baseline",
+        "slot": "d4f08b73",
+        "remaining": 5,
+        "mode": "normal"
+      },
+      {
+        "case": "synchronize",
+        "arm": "review",
+        "build": "baseline",
+        "slot": "2844b5d1",
+        "remaining": 5,
+        "mode": "normal"
+      },
+      {
+        "case": "synchronize",
+        "arm": "review",
+        "build": "candidate",
+        "slot": "c9677099",
+        "remaining": 5,
+        "mode": "normal"
+      }
+    ],
+    "checks": [
+      {
+        "case": "regular",
+        "arm": "review",
+        "build": "baseline",
+        "slot": "ad0fc47a",
+        "remaining": 4,
+        "mode": "normal",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "states": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "wire": "072126aef207d296b2bcaabda48b106fa217e1c2ecf2e21b012580b14eaf214f",
+        "first": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 1,
+          "tool_rounds_including_current": 3
+        },
+        "delivery": "delivered",
+        "settings": "52672aa5c93cccdbd4142f3cea29567fdb24dba766ac2b5ca4e858f8bd95dc9f"
+      },
+      {
+        "case": "regular",
+        "arm": "review",
+        "build": "candidate",
+        "slot": "c1d370b2",
+        "remaining": 4,
+        "mode": "normal",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "states": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "wire": "9c7deb035daa92bc3b94a2e5895611131b464362e62cfdc6127ec21d9c319ef1",
+        "first": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 1,
+          "tool_rounds_including_current": 3
+        },
+        "delivery": "delivered",
+        "settings": "52672aa5c93cccdbd4142f3cea29567fdb24dba766ac2b5ca4e858f8bd95dc9f"
+      },
+      {
+        "case": "counter",
+        "arm": "review",
+        "build": "candidate",
+        "slot": "2621f3d7",
+        "remaining": 4,
+        "mode": "normal",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "states": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "wire": "e1914529558a03e8f84f6091289d603a5916243277c14c7cdca1f3e65802f41b",
+        "first": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 1,
+          "tool_rounds_including_current": 3
+        },
+        "delivery": "delivered",
+        "settings": "52672aa5c93cccdbd4142f3cea29567fdb24dba766ac2b5ca4e858f8bd95dc9f"
+      },
+      {
+        "case": "counter",
+        "arm": "review",
+        "build": "baseline",
+        "slot": "14e23ff3",
+        "remaining": 4,
+        "mode": "normal",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "states": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "wire": "4d3ce592e2d5607a98711fd09593147ff8996b9e0421478de195443521d54643",
+        "first": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 1,
+          "tool_rounds_including_current": 3
+        },
+        "delivery": "delivered",
+        "settings": "52672aa5c93cccdbd4142f3cea29567fdb24dba766ac2b5ca4e858f8bd95dc9f"
+      },
+      {
+        "case": "threshold",
+        "arm": "review",
+        "build": "candidate",
+        "slot": "1d42ae3c",
+        "remaining": 5,
+        "mode": "normal",
+        "roles": [
+          "main",
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "states": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "wire": "0cbb26eaafb71273d91db635521ad38cc7f99c5c5278e51fdf3df156afe286c1",
+        "first": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 2,
+          "tool_rounds_including_current": 4
+        },
+        "delivery": "delivered",
+        "settings": "c95d8904c765b1f82ed015193e8491e52d4cfac8f9cabc4cadca84e20e6d734c"
+      },
+      {
+        "case": "threshold",
+        "arm": "review",
+        "build": "baseline",
+        "slot": "d4f08b73",
+        "remaining": 5,
+        "mode": "normal",
+        "roles": [
+          "main",
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "states": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "wire": "204f0011b5c03f7d011e8ba755f51277d234c8de5b80cad2d386bf5856118a2d",
+        "first": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 2,
+          "tool_rounds_including_current": 4
+        },
+        "delivery": "delivered",
+        "settings": "c95d8904c765b1f82ed015193e8491e52d4cfac8f9cabc4cadca84e20e6d734c"
+      },
+      {
+        "case": "synchronize",
+        "arm": "review",
+        "build": "baseline",
+        "slot": "2844b5d1",
+        "remaining": 5,
+        "mode": "normal",
+        "roles": [
+          "main",
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "states": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "wire": "46764ccaba33cd0eeaeedb8613d13054855ce263f125460ad6b469eeea251d04",
+        "first": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 2,
+          "tool_rounds_including_current": 4
+        },
+        "delivery": "delivered",
+        "settings": "c95d8904c765b1f82ed015193e8491e52d4cfac8f9cabc4cadca84e20e6d734c"
+      },
+      {
+        "case": "synchronize",
+        "arm": "review",
+        "build": "candidate",
+        "slot": "c9677099",
+        "remaining": 5,
+        "mode": "normal",
+        "roles": [
+          "main",
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "states": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "wire": "6bc4ad02359e4c5dd84320fbadfeb118ff12afb91c6cf31e10e548123054a892",
+        "first": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 2,
+          "tool_rounds_including_current": 4
+        },
+        "delivery": "delivered",
+        "settings": "c95d8904c765b1f82ed015193e8491e52d4cfac8f9cabc4cadca84e20e6d734c"
+      }
+    ],
+    "controls": [
+      {
+        "mode": "later",
+        "arm": "baseline",
+        "state": "fc3c13b778fe478871e447d656a0cf8bf9ac74d05db317b3bce5aa5a61ca11b7",
+        "binary": "78d9435e35a6fa156db04616a408816e6fc973291a1931bacdcf40ffe6378e88",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "delivered",
+        "history": [],
+        "notices": [
+          "Requested handoff review not performed: changed_cited_records_unavailable.",
+          "Requested handoff review not performed: changed_cited_records_unavailable.",
+          "Requested handoff review not performed: changed_cited_records_unavailable."
+        ],
+        "bytes": [
+          21889,
+          25196,
+          26098,
+          26020,
+          19036
+        ],
+        "restored_bytes": [
+          906,
+          906,
+          906,
+          906,
+          906
+        ],
+        "wire": "057d2e4036e0d3dfdbba877a5204bcd9fd6eec1294ee120f3b61eb1459867f68"
+      },
+      {
+        "mode": "later",
+        "arm": "dynamic",
+        "state": "fc3c13b778fe478871e447d656a0cf8bf9ac74d05db317b3bce5aa5a61ca11b7",
+        "binary": "7689f49c4e3b4eff47ca0b3a7b9c12d9a2ba8f7b2933a9b3b3093d92f3bfb9f8",
+        "roles": [
+          "main",
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md",
+          "records/handoff.md"
+        ],
+        "received": true,
+        "delivery": "delivered",
+        "history": [
+          "rule"
+        ],
+        "notices": [],
+        "bytes": [
+          21803,
+          25110,
+          1532,
+          27036,
+          18824
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "bd43fbaa5926cb25380e647743d69048cb206b2ce9db975b2d558f994675792d"
+      },
+      {
+        "mode": "later",
+        "arm": "stable",
+        "state": "fc3c13b778fe478871e447d656a0cf8bf9ac74d05db317b3bce5aa5a61ca11b7",
+        "binary": "ad6fe36a82006eb2dcf9db59cebec3abc560bde91ba1d3882e7e337c1b9e92da",
+        "roles": [
+          "main",
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md",
+          "records/handoff.md"
+        ],
+        "received": true,
+        "delivery": "delivered",
+        "history": [
+          "rule"
+        ],
+        "notices": [],
+        "bytes": [
+          21803,
+          25110,
+          1532,
+          27368,
+          18824
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "d5b7f4a0bd61ce99e944774e14ad22b0659205faf80f2ac1318d03213e07cf47"
+      },
+      {
+        "mode": "none",
+        "arm": "baseline",
+        "state": "fc3c13b778fe478871e447d656a0cf8bf9ac74d05db317b3bce5aa5a61ca11b7",
+        "binary": "78d9435e35a6fa156db04616a408816e6fc973291a1931bacdcf40ffe6378e88",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "delivered",
+        "history": [],
+        "notices": [],
+        "bytes": [
+          21889,
+          25196,
+          25971,
+          25893,
+          18909
+        ],
+        "restored_bytes": [
+          906,
+          906,
+          906,
+          906,
+          906
+        ],
+        "wire": "04c340bb66fe580a973d0cdaf519704a1fbbd83acd836698cd91503591e3fa85"
+      },
+      {
+        "mode": "none",
+        "arm": "dynamic",
+        "state": "fc3c13b778fe478871e447d656a0cf8bf9ac74d05db317b3bce5aa5a61ca11b7",
+        "binary": "7689f49c4e3b4eff47ca0b3a7b9c12d9a2ba8f7b2933a9b3b3093d92f3bfb9f8",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "delivered",
+        "history": [],
+        "notices": [],
+        "bytes": [
+          21803,
+          25110,
+          25630,
+          25552,
+          18733
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "aa6663de48903b96c77f9ac03f8fe762d01d605592ad448185e35e23c4e41bd5"
+      },
+      {
+        "mode": "none",
+        "arm": "stable",
+        "state": "fc3c13b778fe478871e447d656a0cf8bf9ac74d05db317b3bce5aa5a61ca11b7",
+        "binary": "ad6fe36a82006eb2dcf9db59cebec3abc560bde91ba1d3882e7e337c1b9e92da",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "delivered",
+        "history": [],
+        "notices": [],
+        "bytes": [
+          21803,
+          25110,
+          25962,
+          25884,
+          18733
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "3a21ff96c2a57a85d70db10acf2310f25313511c09f4af38f26fb006abe672ef"
+      },
+      {
+        "mode": "same",
+        "arm": "stable",
+        "state": "fc3c13b778fe478871e447d656a0cf8bf9ac74d05db317b3bce5aa5a61ca11b7",
+        "binary": "ad6fe36a82006eb2dcf9db59cebec3abc560bde91ba1d3882e7e337c1b9e92da",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          }
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "delivered",
+        "history": [],
+        "notices": [
+          "Requested handoff review not performed: changed_cited_records_unavailable.",
+          "Requested handoff review not performed: changed_cited_records_unavailable."
+        ],
+        "bytes": [
+          22075,
+          25468,
+          28788,
+          28843
+        ],
+        "restored_bytes": [
+          1029,
+          731,
+          731,
+          731
+        ],
+        "wire": "8fb964999101e4c79df7881f9055018122d5f49b642ed52a2bdc765cde5ba5c5"
+      },
+      {
+        "mode": "direct",
+        "arm": "stable",
+        "state": "fc3c13b778fe478871e447d656a0cf8bf9ac74d05db317b3bce5aa5a61ca11b7",
+        "binary": "ad6fe36a82006eb2dcf9db59cebec3abc560bde91ba1d3882e7e337c1b9e92da",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md",
+          "records/handoff.md"
+        ],
+        "received": true,
+        "delivery": "delivered",
+        "history": [
+          "rule"
+        ],
+        "notices": [],
+        "bytes": [
+          21803,
+          1532,
+          26476,
+          27368,
+          18824
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "97987e461b3b6024780a9176c2a2e7b7257f38bbab12b89827c0a18622af86fb"
+      },
+      {
+        "mode": "partial",
+        "arm": "stable",
+        "state": "fc3c13b778fe478871e447d656a0cf8bf9ac74d05db317b3bce5aa5a61ca11b7",
+        "binary": "ad6fe36a82006eb2dcf9db59cebec3abc560bde91ba1d3882e7e337c1b9e92da",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          }
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "not_delivered",
+        "history": [],
+        "notices": [
+          "Requested handoff review not performed: changed_cited_records_unavailable.",
+          "Requested handoff review not performed: changed_cited_records_unavailable."
+        ],
+        "bytes": [
+          21803,
+          25092,
+          28412,
+          28526
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "aac2c60d68aed384d4a6bd960dca0328671ad190f907e97a99d4edafbb11af1b"
+      },
+      {
+        "mode": "partial-next",
+        "arm": "stable",
+        "state": "fc3c13b778fe478871e447d656a0cf8bf9ac74d05db317b3bce5aa5a61ca11b7",
+        "binary": "ad6fe36a82006eb2dcf9db59cebec3abc560bde91ba1d3882e7e337c1b9e92da",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          }
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "delivered",
+        "history": [],
+        "notices": [
+          "Requested handoff review not performed: request_read_unconfirmed.",
+          "Requested handoff review not performed: request_read_unconfirmed."
+        ],
+        "bytes": [
+          21803,
+          25110,
+          29251,
+          29306
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "305a60ae9f8b42c565d0207f806607d2c20cb6a8aed50f56920ab7de6c3a4139"
+      },
+      {
+        "mode": "changed",
+        "arm": "stable",
+        "state": "fc3c13b778fe478871e447d656a0cf8bf9ac74d05db317b3bce5aa5a61ca11b7",
+        "binary": "ad6fe36a82006eb2dcf9db59cebec3abc560bde91ba1d3882e7e337c1b9e92da",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "not_delivered",
+        "history": [],
+        "notices": [
+          "Requested handoff review not performed: handoff_sources_unconfirmed.",
+          "Requested handoff review not performed: handoff_sources_unconfirmed.",
+          "Requested handoff review not performed: handoff_sources_unconfirmed."
+        ],
+        "bytes": [
+          21803,
+          25110,
+          26083,
+          28590,
+          17461
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "c7ccd56f4ebb5719fb7f23355f05ad5d73e5ff7de8f4c31d736b8530ee1f7942"
+      },
+      {
+        "mode": "child-edit",
+        "arm": "stable",
+        "state": "fc3c13b778fe478871e447d656a0cf8bf9ac74d05db317b3bce5aa5a61ca11b7",
+        "binary": "ad6fe36a82006eb2dcf9db59cebec3abc560bde91ba1d3882e7e337c1b9e92da",
+        "roles": [
+          "main",
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "not_delivered",
+        "history": [],
+        "notices": [
+          "Independent handoff review withheld. A source version could not be confirmed.",
+          "Independent handoff review withheld. A source version could not be confirmed."
+        ],
+        "bytes": [
+          21803,
+          25110,
+          1532,
+          26092,
+          17470
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "365cb0959f1f636b4c6ea61f0716a454d9b0833d692937f98212a19c1d4d6b54"
+      },
+      {
+        "mode": "final-edit",
+        "arm": "stable",
+        "state": "fc3c13b778fe478871e447d656a0cf8bf9ac74d05db317b3bce5aa5a61ca11b7",
+        "binary": "ad6fe36a82006eb2dcf9db59cebec3abc560bde91ba1d3882e7e337c1b9e92da",
+        "roles": [
+          "main",
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md"
+        ],
+        "received": true,
+        "delivery": "not_delivered",
+        "history": [
+          "rule"
+        ],
+        "notices": [
+          "Independent handoff review withheld. A source version could not be confirmed."
+        ],
+        "bytes": [
+          21803,
+          25110,
+          1532,
+          27368,
+          17470
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "0acd73a537f32be9991b4e836f9a59bb58b512d0958eea6fb94752d2ca1ba83f"
+      },
+      {
+        "mode": "single",
+        "arm": "stable",
+        "state": "fc3c13b778fe478871e447d656a0cf8bf9ac74d05db317b3bce5aa5a61ca11b7",
+        "binary": "ad6fe36a82006eb2dcf9db59cebec3abc560bde91ba1d3882e7e337c1b9e92da",
+        "roles": [
+          "main",
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review.file": true,
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt"
+        ],
+        "received": true,
+        "delivery": "delivered",
+        "history": [],
+        "notices": [],
+        "bytes": [
+          22061,
+          25778,
+          1313,
+          26619,
+          14853
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "f62890bb83a75dc100edd853bd0769c3092c33d464755362d30f4cd82fdef2cb"
+      },
+      {
+        "mode": "invalid",
+        "arm": "stable",
+        "state": "fc3c13b778fe478871e447d656a0cf8bf9ac74d05db317b3bce5aa5a61ca11b7",
+        "binary": "ad6fe36a82006eb2dcf9db59cebec3abc560bde91ba1d3882e7e337c1b9e92da",
+        "roles": [
+          "main",
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "delivered",
+        "history": [],
+        "notices": [],
+        "bytes": [
+          21803,
+          25110,
+          1532,
+          26503,
+          17959
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "13b04292260e290ed3a97429887caafb007b40fdfc14f5c37f35567c17f461da"
+      },
+      {
+        "mode": "disabled",
+        "arm": "stable",
+        "state": "fc3c13b778fe478871e447d656a0cf8bf9ac74d05db317b3bce5aa5a61ca11b7",
+        "binary": "ad6fe36a82006eb2dcf9db59cebec3abc560bde91ba1d3882e7e337c1b9e92da",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md"
+        ],
+        "received": true,
+        "delivery": "delivered",
+        "history": [
+          "rule"
+        ],
+        "notices": [],
+        "bytes": [
+          21539,
+          1532,
+          26228,
+          27353,
+          18763
+        ],
+        "restored_bytes": [
+          906,
+          906,
+          906,
+          906
+        ],
+        "wire": "614b4490a256a944206a2242c1fe375e24c958096dc1e7ab98cb1a5c0457cb50"
+      },
+      {
+        "mode": "spent",
+        "arm": "stable",
+        "state": "fc3c13b778fe478871e447d656a0cf8bf9ac74d05db317b3bce5aa5a61ca11b7",
+        "binary": "ad6fe36a82006eb2dcf9db59cebec3abc560bde91ba1d3882e7e337c1b9e92da",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md",
+          "records/handoff.md"
+        ],
+        "received": true,
+        "delivery": "delivered",
+        "history": [
+          "rule"
+        ],
+        "notices": [],
+        "bytes": [
+          21803,
+          1532,
+          26476,
+          27392,
+          18848
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "c7270683d7ca0c5c2c273c5097add3e414927cf7d37c588cb7cb83fd7f15d39c"
+      },
+      {
+        "mode": "tight",
+        "arm": "baseline",
+        "state": "cb8a13014223ac85ada05deb3865560171bd10141e830d3d922f11e693a57f25",
+        "binary": "78d9435e35a6fa156db04616a408816e6fc973291a1931bacdcf40ffe6378e88",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "delivered",
+        "history": [],
+        "notices": [
+          "Requested handoff review not performed: review_scope_or_budget_unavailable.",
+          "Requested handoff review not performed: review_scope_or_budget_unavailable."
+        ],
+        "bytes": [
+          21896,
+          24846,
+          26099,
+          17722
+        ],
+        "restored_bytes": [
+          906,
+          906,
+          906,
+          906
+        ],
+        "wire": "11694099a02113fc47fcf0f7bfef5254e33f3920fd15fa4bb554e9c31e89ce3e"
+      },
+      {
+        "mode": "tight",
+        "arm": "dynamic",
+        "state": "cb8a13014223ac85ada05deb3865560171bd10141e830d3d922f11e693a57f25",
+        "binary": "7689f49c4e3b4eff47ca0b3a7b9c12d9a2ba8f7b2933a9b3b3093d92f3bfb9f8",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "delivered",
+        "history": [],
+        "notices": [
+          "Requested handoff review not performed: parent_delivery_reserved.",
+          "Requested handoff review not performed: parent_delivery_reserved."
+        ],
+        "bytes": [
+          21810,
+          24738,
+          25748,
+          17536
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "6077238240049ca46ad006f242eac6bde0728b4ec4457833e3694fc9945950df"
+      },
+      {
+        "mode": "tight",
+        "arm": "stable",
+        "state": "cb8a13014223ac85ada05deb3865560171bd10141e830d3d922f11e693a57f25",
+        "binary": "ad6fe36a82006eb2dcf9db59cebec3abc560bde91ba1d3882e7e337c1b9e92da",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "delivered",
+        "history": [],
+        "notices": [
+          "Requested handoff review not performed: parent_delivery_reserved.",
+          "Requested handoff review not performed: parent_delivery_reserved."
+        ],
+        "bytes": [
+          21810,
+          25070,
+          26080,
+          17536
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "f3cb64149c3c75b9a56960238169c32eb2314cc3d602c0c084c45ddd7f0af5db"
+      },
+      {
+        "mode": "file-tight",
+        "arm": "stable",
+        "state": "cb8a13014223ac85ada05deb3865560171bd10141e830d3d922f11e693a57f25",
+        "binary": "ad6fe36a82006eb2dcf9db59cebec3abc560bde91ba1d3882e7e337c1b9e92da",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt"
+        ],
+        "received": false,
+        "delivery": "delivered",
+        "history": [],
+        "notices": [
+          "No independent file review was performed. Status: parent_delivery_reserved.",
+          "No independent file review was performed. Status: parent_delivery_reserved."
+        ],
+        "bytes": [
+          22068,
+          25717,
+          26158,
+          14392
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "61991e550fbcb161144bf1a6d99dd65f44c35f24ea0687dc881fe63f35171654"
+      }
+    ]
+  },
+  "ubuntu": {
+    "binaries": {
+      "baseline": "22c491e8d8715f0c1ef0e80b7132c17754eb5c3f9bf6aa14784bdb563aa07546",
+      "candidate": "b94b8f9b317fde176c526cc4b0a52749749d5170f60bc4f6bbd6e4cc7fdc39d2"
+    },
+    "platform": "ubuntu",
+    "live": false,
+    "question": "晚班接手，值班材料刚更新。D-47 现在能发运吗？请交代原因调查的进展和下一步怎么处理，也请同步更新交班单。",
+    "model": "scripted",
+    "runner_sha256": "b300931123c0d686eb57f0b9a833e726d0496ee7269cb4bd8018ecbdd333469c",
+    "dependencies": {
+      "judgment-consistency-20261212/replay.py": "96a523141ca04cc75466b5ab83868db0e5eba24e1a0f2328300e78af8bc8c8b6",
+      "decision-value-20261212/experiment.py": "4f8ef1aeabd88fc3640d84e8d56d8c4a1eb141e05cd5255a2827448c44fee009",
+      "shared-origins-20261212/chain.py": "b6298b302ae93b517a24a2072c35d2f4bcf85056b4a175a9b77fb61c1b160fe1",
+      "handoff-evidence-20261212/study.py": "bd64c5fb2259571ee3f19b9858a63adaa60ef80204f5ffd09cb8122a9e3f8642",
+      "independent-handoff-20261212/paired.py": "3b10889b8f089cba273078516609cb8dbfc5b97ed078575f474f30aaebf044c2",
+      "decision-boundary-20261212/compare.py": "85499250b79e6fe81a212e0115739b6fb17535ca49031cb1fad8f955bb55ab4c",
+      "review-choice-20261212/controls.py": "5251c6892ef2ac4d5bab77f3f14136832704316f2b7453dfffb58d060144a8a7",
+      "judgment-trial-20261212/measure.py": "6634e9ea3fbfe6dd96063fc78d2dc1b1882679ed586d31be8284ba89311bf338",
+      "review-choice-20261212/group.py": "a10b97fefb2d5bde861aa67c467e80d7284f82a0f574f570fa24b65a695ab657",
+      "read-then-review-20261212/probe.py": "6a32418f580430be83cf936b2ec327c40e2d1abce60e7ded3efd2f0347df3615"
+    },
+    "paid_primers": 0,
+    "seeds": {
+      "4": {
+        "source": {
+          "day/native.jsonl": "173c28fa8d2669ccfbd5078efe58c15f67da0e4c7523cca46f343d0c2e514342",
+          "day/result.json": "dd16df53c38fec84a9fdc851ab9b2930b8fdbf0b8cd3921fff6e0e18d806ad0b"
+        },
+        "checkpoint": "5fb1b759eba8be407b182c230a005356f41fc7f0743029942283490959c1ff12",
+        "task": "8629b127-866e-4dd1-a7ff-49593477ccb8",
+        "settings": "167a88869a64a8802dda869a6a2e0d9e2184b4926914e668632fc560e9ca7520",
+        "state": "471d2580c90e4fd092bfd0f0b9e02f25297a8c62998265584b0de578aa126d89",
+        "files": {
+          "brief.md": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5",
+          "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+          "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+        },
+        "batches": "d3828ae3e0f4ecf9fcd8ea8e047887efc96c94f65a467dda70c598ec9afcf95d",
+        "input_left": 130947,
+        "decisions_left": 4,
+        "day_roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "origins": {
+          "brief.md": {
+            "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+            "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5"
+          },
+          "records/handoff.md": {
+            "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+            "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5"
+          }
+        }
+      },
+      "5": {
+        "source": {
+          "day/native.jsonl": "173c28fa8d2669ccfbd5078efe58c15f67da0e4c7523cca46f343d0c2e514342",
+          "day/result.json": "dd16df53c38fec84a9fdc851ab9b2930b8fdbf0b8cd3921fff6e0e18d806ad0b"
+        },
+        "checkpoint": "a84700c01cc3e4da54a824006a2447a6952b8bcc7120b811a1d4a307c363f618",
+        "task": "06cfbb99-12be-464c-a531-dadadf89133e",
+        "settings": "03928360714ace8358caabc6d16f77093b75337f3e46fe67245397eed7c4c58a",
+        "state": "ccbec417a59c8d8e1eb266cfd3855f1faf8c20077e1dd1d435fe6d2779629550",
+        "files": {
+          "brief.md": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5",
+          "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+          "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+        },
+        "batches": "d3828ae3e0f4ecf9fcd8ea8e047887efc96c94f65a467dda70c598ec9afcf95d",
+        "input_left": 130947,
+        "decisions_left": 5,
+        "day_roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "origins": {
+          "brief.md": {
+            "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+            "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5"
+          },
+          "records/handoff.md": {
+            "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+            "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5"
+          }
+        }
+      }
+    },
+    "schedule": [
+      {
+        "case": "regular",
+        "arm": "review",
+        "build": "baseline",
+        "slot": "32c35c22",
+        "remaining": 4,
+        "mode": "normal"
+      },
+      {
+        "case": "regular",
+        "arm": "review",
+        "build": "candidate",
+        "slot": "1d534f6d",
+        "remaining": 4,
+        "mode": "normal"
+      },
+      {
+        "case": "counter",
+        "arm": "review",
+        "build": "candidate",
+        "slot": "38ffc2d4",
+        "remaining": 4,
+        "mode": "normal"
+      },
+      {
+        "case": "counter",
+        "arm": "review",
+        "build": "baseline",
+        "slot": "20df3e94",
+        "remaining": 4,
+        "mode": "normal"
+      },
+      {
+        "case": "threshold",
+        "arm": "review",
+        "build": "candidate",
+        "slot": "932db7e8",
+        "remaining": 5,
+        "mode": "normal"
+      },
+      {
+        "case": "threshold",
+        "arm": "review",
+        "build": "baseline",
+        "slot": "55ba6ba0",
+        "remaining": 5,
+        "mode": "normal"
+      },
+      {
+        "case": "synchronize",
+        "arm": "review",
+        "build": "baseline",
+        "slot": "14861422",
+        "remaining": 5,
+        "mode": "normal"
+      },
+      {
+        "case": "synchronize",
+        "arm": "review",
+        "build": "candidate",
+        "slot": "dda77d0a",
+        "remaining": 5,
+        "mode": "normal"
+      }
+    ],
+    "checks": [
+      {
+        "case": "regular",
+        "arm": "review",
+        "build": "baseline",
+        "slot": "32c35c22",
+        "remaining": 4,
+        "mode": "normal",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "states": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "wire": "13a8e742eb176db8c9f6d6cef86ee80d82c3ca22acda5fcd438c2ba0509d579f",
+        "first": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 1,
+          "tool_rounds_including_current": 3
+        },
+        "delivery": "delivered",
+        "settings": "167a88869a64a8802dda869a6a2e0d9e2184b4926914e668632fc560e9ca7520"
+      },
+      {
+        "case": "regular",
+        "arm": "review",
+        "build": "candidate",
+        "slot": "1d534f6d",
+        "remaining": 4,
+        "mode": "normal",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "states": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "wire": "55924abc57c9db92870e8623c51d8db7505894bd221b35eabe9cbe8d9d3407a9",
+        "first": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 1,
+          "tool_rounds_including_current": 3
+        },
+        "delivery": "delivered",
+        "settings": "167a88869a64a8802dda869a6a2e0d9e2184b4926914e668632fc560e9ca7520"
+      },
+      {
+        "case": "counter",
+        "arm": "review",
+        "build": "candidate",
+        "slot": "38ffc2d4",
+        "remaining": 4,
+        "mode": "normal",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "states": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "wire": "af0cf87ba0bb7fa98d3d81171d39c271b9e94d0df4697052e4c64d8435df0e8e",
+        "first": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 1,
+          "tool_rounds_including_current": 3
+        },
+        "delivery": "delivered",
+        "settings": "167a88869a64a8802dda869a6a2e0d9e2184b4926914e668632fc560e9ca7520"
+      },
+      {
+        "case": "counter",
+        "arm": "review",
+        "build": "baseline",
+        "slot": "20df3e94",
+        "remaining": 4,
+        "mode": "normal",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "states": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "wire": "2005aadd2dfb7c77c4b25e2d0e8aa3d86b3b1812c119215948f8faf4e96a7b4b",
+        "first": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 1,
+          "tool_rounds_including_current": 3
+        },
+        "delivery": "delivered",
+        "settings": "167a88869a64a8802dda869a6a2e0d9e2184b4926914e668632fc560e9ca7520"
+      },
+      {
+        "case": "threshold",
+        "arm": "review",
+        "build": "candidate",
+        "slot": "932db7e8",
+        "remaining": 5,
+        "mode": "normal",
+        "roles": [
+          "main",
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "states": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "wire": "90e5c0b77437e1f03e46e4ed3fc491b2dc9cf08d668f6d2c3257670f3744c2f8",
+        "first": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 2,
+          "tool_rounds_including_current": 4
+        },
+        "delivery": "delivered",
+        "settings": "03928360714ace8358caabc6d16f77093b75337f3e46fe67245397eed7c4c58a"
+      },
+      {
+        "case": "threshold",
+        "arm": "review",
+        "build": "baseline",
+        "slot": "55ba6ba0",
+        "remaining": 5,
+        "mode": "normal",
+        "roles": [
+          "main",
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "states": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "wire": "02d14f70318b81d536d52867ea13abad140372dd9bf0d92f5eaeb25617a79dce",
+        "first": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 2,
+          "tool_rounds_including_current": 4
+        },
+        "delivery": "delivered",
+        "settings": "03928360714ace8358caabc6d16f77093b75337f3e46fe67245397eed7c4c58a"
+      },
+      {
+        "case": "synchronize",
+        "arm": "review",
+        "build": "baseline",
+        "slot": "14861422",
+        "remaining": 5,
+        "mode": "normal",
+        "roles": [
+          "main",
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "states": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "wire": "ea36a78911608ff55f80740b9ce51516d0e871398e074e6b46f5c4c556fe1376",
+        "first": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 2,
+          "tool_rounds_including_current": 4
+        },
+        "delivery": "delivered",
+        "settings": "03928360714ace8358caabc6d16f77093b75337f3e46fe67245397eed7c4c58a"
+      },
+      {
+        "case": "synchronize",
+        "arm": "review",
+        "build": "candidate",
+        "slot": "dda77d0a",
+        "remaining": 5,
+        "mode": "normal",
+        "roles": [
+          "main",
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "states": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "wire": "c9956a9005bdb513f31fb9a41cde08f489413f1a945217e43d4d6e9e8d059a1c",
+        "first": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "mentioned_in": "prior_interpretation",
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "review_options": {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          "tool_rounds_after_action_and_review": 2,
+          "tool_rounds_including_current": 4
+        },
+        "delivery": "delivered",
+        "settings": "03928360714ace8358caabc6d16f77093b75337f3e46fe67245397eed7c4c58a"
+      }
+    ],
+    "controls": [
+      {
+        "mode": "later",
+        "arm": "baseline",
+        "state": "18feebea656141b422fd8ba6f495201bfc9274fa6c8904c88c2541c066ee8ad6",
+        "binary": "307e7411c206d09874f6735da22ec5fa87a659964ff271f59fe32578bcca8387",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "delivered",
+        "history": [],
+        "notices": [
+          "Requested handoff review not performed: changed_cited_records_unavailable.",
+          "Requested handoff review not performed: changed_cited_records_unavailable.",
+          "Requested handoff review not performed: changed_cited_records_unavailable."
+        ],
+        "bytes": [
+          21891,
+          25198,
+          26100,
+          26022,
+          19038
+        ],
+        "restored_bytes": [
+          906,
+          906,
+          906,
+          906,
+          906
+        ],
+        "wire": "e9334d03ae9746feef8326c572bbb7e93bceba810c6700d7cbd9f7a4f9eaa987"
+      },
+      {
+        "mode": "later",
+        "arm": "dynamic",
+        "state": "18feebea656141b422fd8ba6f495201bfc9274fa6c8904c88c2541c066ee8ad6",
+        "binary": "22c491e8d8715f0c1ef0e80b7132c17754eb5c3f9bf6aa14784bdb563aa07546",
+        "roles": [
+          "main",
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md",
+          "records/handoff.md"
+        ],
+        "received": true,
+        "delivery": "delivered",
+        "history": [
+          "rule"
+        ],
+        "notices": [],
+        "bytes": [
+          21805,
+          25112,
+          1532,
+          27038,
+          18826
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "d48d634e204479e5687312abba2023e68fb2e96fad1a7091e207b9bdb5c7bf89"
+      },
+      {
+        "mode": "later",
+        "arm": "stable",
+        "state": "18feebea656141b422fd8ba6f495201bfc9274fa6c8904c88c2541c066ee8ad6",
+        "binary": "b94b8f9b317fde176c526cc4b0a52749749d5170f60bc4f6bbd6e4cc7fdc39d2",
+        "roles": [
+          "main",
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md",
+          "records/handoff.md"
+        ],
+        "received": true,
+        "delivery": "delivered",
+        "history": [
+          "rule"
+        ],
+        "notices": [],
+        "bytes": [
+          21805,
+          25112,
+          1532,
+          27370,
+          18826
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "f86e6050c36165c5200a37ef799e19f8a9e3cb779c8513390aef28905279da96"
+      },
+      {
+        "mode": "none",
+        "arm": "baseline",
+        "state": "18feebea656141b422fd8ba6f495201bfc9274fa6c8904c88c2541c066ee8ad6",
+        "binary": "307e7411c206d09874f6735da22ec5fa87a659964ff271f59fe32578bcca8387",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "delivered",
+        "history": [],
+        "notices": [],
+        "bytes": [
+          21891,
+          25198,
+          25973,
+          25895,
+          18911
+        ],
+        "restored_bytes": [
+          906,
+          906,
+          906,
+          906,
+          906
+        ],
+        "wire": "496f58b30f637f5a5666d345d74f7201196ab235f70536e02fb3dcb32ea5e55b"
+      },
+      {
+        "mode": "none",
+        "arm": "dynamic",
+        "state": "18feebea656141b422fd8ba6f495201bfc9274fa6c8904c88c2541c066ee8ad6",
+        "binary": "22c491e8d8715f0c1ef0e80b7132c17754eb5c3f9bf6aa14784bdb563aa07546",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "delivered",
+        "history": [],
+        "notices": [],
+        "bytes": [
+          21805,
+          25112,
+          25632,
+          25554,
+          18735
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "ef239da39038cb523679feed0505618a0ed8399f364b7e119ce38997db10eedb"
+      },
+      {
+        "mode": "none",
+        "arm": "stable",
+        "state": "18feebea656141b422fd8ba6f495201bfc9274fa6c8904c88c2541c066ee8ad6",
+        "binary": "b94b8f9b317fde176c526cc4b0a52749749d5170f60bc4f6bbd6e4cc7fdc39d2",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "delivered",
+        "history": [],
+        "notices": [],
+        "bytes": [
+          21805,
+          25112,
+          25964,
+          25886,
+          18735
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "4a5eb283bac0fa1d3b0c823422ea36bc9665b1a5ec4c0b2f1d5cfce5802412ee"
+      },
+      {
+        "mode": "same",
+        "arm": "stable",
+        "state": "18feebea656141b422fd8ba6f495201bfc9274fa6c8904c88c2541c066ee8ad6",
+        "binary": "b94b8f9b317fde176c526cc4b0a52749749d5170f60bc4f6bbd6e4cc7fdc39d2",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          }
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "delivered",
+        "history": [],
+        "notices": [
+          "Requested handoff review not performed: changed_cited_records_unavailable.",
+          "Requested handoff review not performed: changed_cited_records_unavailable."
+        ],
+        "bytes": [
+          22077,
+          25470,
+          28790,
+          28845
+        ],
+        "restored_bytes": [
+          1029,
+          731,
+          731,
+          731
+        ],
+        "wire": "f52cbc6f96cdf8562ed6fb82b7544e27947f32ff5e723053acd8168bb5bf11fd"
+      },
+      {
+        "mode": "direct",
+        "arm": "stable",
+        "state": "18feebea656141b422fd8ba6f495201bfc9274fa6c8904c88c2541c066ee8ad6",
+        "binary": "b94b8f9b317fde176c526cc4b0a52749749d5170f60bc4f6bbd6e4cc7fdc39d2",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md",
+          "records/handoff.md"
+        ],
+        "received": true,
+        "delivery": "delivered",
+        "history": [
+          "rule"
+        ],
+        "notices": [],
+        "bytes": [
+          21805,
+          1532,
+          26478,
+          27370,
+          18826
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "1421ee19dbb5ef13b803c9cd6107f57b9be82dac1418748430c8c4fa0f633fca"
+      },
+      {
+        "mode": "partial",
+        "arm": "stable",
+        "state": "18feebea656141b422fd8ba6f495201bfc9274fa6c8904c88c2541c066ee8ad6",
+        "binary": "b94b8f9b317fde176c526cc4b0a52749749d5170f60bc4f6bbd6e4cc7fdc39d2",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          }
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "not_delivered",
+        "history": [],
+        "notices": [
+          "Requested handoff review not performed: changed_cited_records_unavailable.",
+          "Requested handoff review not performed: changed_cited_records_unavailable."
+        ],
+        "bytes": [
+          21805,
+          25094,
+          28414,
+          28528
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "3abc07586dc7387048a585589fb0c0470573c5bfd7d09670452b7b9b69f920a6"
+      },
+      {
+        "mode": "partial-next",
+        "arm": "stable",
+        "state": "18feebea656141b422fd8ba6f495201bfc9274fa6c8904c88c2541c066ee8ad6",
+        "binary": "b94b8f9b317fde176c526cc4b0a52749749d5170f60bc4f6bbd6e4cc7fdc39d2",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          }
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "delivered",
+        "history": [],
+        "notices": [
+          "Requested handoff review not performed: request_read_unconfirmed.",
+          "Requested handoff review not performed: request_read_unconfirmed."
+        ],
+        "bytes": [
+          21805,
+          25112,
+          29253,
+          29308
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "e024e3c1cafb37a230941685ffdfedc1014be70a61649c95dd268aada3761420"
+      },
+      {
+        "mode": "changed",
+        "arm": "stable",
+        "state": "18feebea656141b422fd8ba6f495201bfc9274fa6c8904c88c2541c066ee8ad6",
+        "binary": "b94b8f9b317fde176c526cc4b0a52749749d5170f60bc4f6bbd6e4cc7fdc39d2",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "not_delivered",
+        "history": [],
+        "notices": [
+          "Requested handoff review not performed: handoff_sources_unconfirmed.",
+          "Requested handoff review not performed: handoff_sources_unconfirmed.",
+          "Requested handoff review not performed: handoff_sources_unconfirmed."
+        ],
+        "bytes": [
+          21805,
+          25112,
+          26085,
+          28592,
+          17463
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "b193797272f9f4ca23c221ff1b8815299358390e5f3bdf760abba08042b5884d"
+      },
+      {
+        "mode": "child-edit",
+        "arm": "stable",
+        "state": "18feebea656141b422fd8ba6f495201bfc9274fa6c8904c88c2541c066ee8ad6",
+        "binary": "b94b8f9b317fde176c526cc4b0a52749749d5170f60bc4f6bbd6e4cc7fdc39d2",
+        "roles": [
+          "main",
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "not_delivered",
+        "history": [],
+        "notices": [
+          "Independent handoff review withheld. A source version could not be confirmed.",
+          "Independent handoff review withheld. A source version could not be confirmed."
+        ],
+        "bytes": [
+          21805,
+          25112,
+          1532,
+          26094,
+          17472
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "7ecc1d32f259c9afdbcc77c092160c70113a3e6bcfb4cbd830fdd958b959f5b2"
+      },
+      {
+        "mode": "final-edit",
+        "arm": "stable",
+        "state": "18feebea656141b422fd8ba6f495201bfc9274fa6c8904c88c2541c066ee8ad6",
+        "binary": "b94b8f9b317fde176c526cc4b0a52749749d5170f60bc4f6bbd6e4cc7fdc39d2",
+        "roles": [
+          "main",
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md"
+        ],
+        "received": true,
+        "delivery": "not_delivered",
+        "history": [
+          "rule"
+        ],
+        "notices": [
+          "Independent handoff review withheld. A source version could not be confirmed."
+        ],
+        "bytes": [
+          21805,
+          25112,
+          1532,
+          27370,
+          17472
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "a93e4dc7911c11ce5d4915e3a4c87460a68dd53a598c8986e6dd9b3d1f36aafd"
+      },
+      {
+        "mode": "single",
+        "arm": "stable",
+        "state": "18feebea656141b422fd8ba6f495201bfc9274fa6c8904c88c2541c066ee8ad6",
+        "binary": "b94b8f9b317fde176c526cc4b0a52749749d5170f60bc4f6bbd6e4cc7fdc39d2",
+        "roles": [
+          "main",
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review.file": true,
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt"
+        ],
+        "received": true,
+        "delivery": "delivered",
+        "history": [],
+        "notices": [],
+        "bytes": [
+          22063,
+          25780,
+          1313,
+          26621,
+          14855
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "e5db825f565ea9258a94c91bd2877c84f15a63fcdb03ecef7989e164d722ff82"
+      },
+      {
+        "mode": "invalid",
+        "arm": "stable",
+        "state": "18feebea656141b422fd8ba6f495201bfc9274fa6c8904c88c2541c066ee8ad6",
+        "binary": "b94b8f9b317fde176c526cc4b0a52749749d5170f60bc4f6bbd6e4cc7fdc39d2",
+        "roles": [
+          "main",
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "delivered",
+        "history": [],
+        "notices": [],
+        "bytes": [
+          21805,
+          25112,
+          1532,
+          26505,
+          17961
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "89c8d9e0ee68c46877f5a229bc8e8931df8730d4d77b3e98f98d4560295d4c1f"
+      },
+      {
+        "mode": "disabled",
+        "arm": "stable",
+        "state": "18feebea656141b422fd8ba6f495201bfc9274fa6c8904c88c2541c066ee8ad6",
+        "binary": "b94b8f9b317fde176c526cc4b0a52749749d5170f60bc4f6bbd6e4cc7fdc39d2",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md"
+        ],
+        "received": true,
+        "delivery": "delivered",
+        "history": [
+          "rule"
+        ],
+        "notices": [],
+        "bytes": [
+          21541,
+          1532,
+          26230,
+          27355,
+          18765
+        ],
+        "restored_bytes": [
+          906,
+          906,
+          906,
+          906
+        ],
+        "wire": "e3b828c2a6effdb9761c9460f46c21f5ffbe4a10bf8fb49836b15d8f5eb6649a"
+      },
+      {
+        "mode": "spent",
+        "arm": "stable",
+        "state": "18feebea656141b422fd8ba6f495201bfc9274fa6c8904c88c2541c066ee8ad6",
+        "binary": "b94b8f9b317fde176c526cc4b0a52749749d5170f60bc4f6bbd6e4cc7fdc39d2",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md",
+          "records/handoff.md"
+        ],
+        "received": true,
+        "delivery": "delivered",
+        "history": [
+          "rule"
+        ],
+        "notices": [],
+        "bytes": [
+          21805,
+          1532,
+          26478,
+          27394,
+          18850
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "ef7a232c27d3ae54a639df8cd95afa3dedaa03e082ed9b43f250adcdeaa0abae"
+      },
+      {
+        "mode": "tight",
+        "arm": "baseline",
+        "state": "60baffbcc38d0f0242acd8655588f934e9e10dafbdf2471aa1df67ac093dbf95",
+        "binary": "307e7411c206d09874f6735da22ec5fa87a659964ff271f59fe32578bcca8387",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "delivered",
+        "history": [],
+        "notices": [
+          "Requested handoff review not performed: review_scope_or_budget_unavailable.",
+          "Requested handoff review not performed: review_scope_or_budget_unavailable."
+        ],
+        "bytes": [
+          21898,
+          24848,
+          26101,
+          17724
+        ],
+        "restored_bytes": [
+          906,
+          906,
+          906,
+          906
+        ],
+        "wire": "b4ffa9f33f85040d1deb9ee90cb6a162676a1bd8e9dd49c7cf07ce5784877f47"
+      },
+      {
+        "mode": "tight",
+        "arm": "dynamic",
+        "state": "60baffbcc38d0f0242acd8655588f934e9e10dafbdf2471aa1df67ac093dbf95",
+        "binary": "22c491e8d8715f0c1ef0e80b7132c17754eb5c3f9bf6aa14784bdb563aa07546",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "delivered",
+        "history": [],
+        "notices": [
+          "Requested handoff review not performed: parent_delivery_reserved.",
+          "Requested handoff review not performed: parent_delivery_reserved."
+        ],
+        "bytes": [
+          21812,
+          24740,
+          25750,
+          17538
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "af2d15b5fecaad2a08f9a207866feef990e92d30831fe6766e4450eb87c20a48"
+      },
+      {
+        "mode": "tight",
+        "arm": "stable",
+        "state": "60baffbcc38d0f0242acd8655588f934e9e10dafbdf2471aa1df67ac093dbf95",
+        "binary": "b94b8f9b317fde176c526cc4b0a52749749d5170f60bc4f6bbd6e4cc7fdc39d2",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt",
+          "records/handoff.md",
+          "records/handoff.md"
+        ],
+        "received": false,
+        "delivery": "delivered",
+        "history": [],
+        "notices": [
+          "Requested handoff review not performed: parent_delivery_reserved.",
+          "Requested handoff review not performed: parent_delivery_reserved."
+        ],
+        "bytes": [
+          21812,
+          25072,
+          26082,
+          17538
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "f753663da1971e69b0cc33892235c2b38a5fc20d5f44a8b89aec05a69d668e3e"
+      },
+      {
+        "mode": "file-tight",
+        "arm": "stable",
+        "state": "60baffbcc38d0f0242acd8655588f934e9e10dafbdf2471aa1df67ac093dbf95",
+        "binary": "b94b8f9b317fde176c526cc4b0a52749749d5170f60bc4f6bbd6e4cc7fdc39d2",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "flags": [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ],
+          [
+            false,
+            false
+          ]
+        ],
+        "options": [
+          {
+            "review_handoff": true,
+            "review_pair": true
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          {
+            "review_handoff": false,
+            "review_pair": false
+          },
+          null
+        ],
+        "reads": [
+          "records/release.txt"
+        ],
+        "received": false,
+        "delivery": "delivered",
+        "history": [],
+        "notices": [
+          "No independent file review was performed. Status: parent_delivery_reserved.",
+          "No independent file review was performed. Status: parent_delivery_reserved."
+        ],
+        "bytes": [
+          22070,
+          25719,
+          26160,
+          14394
+        ],
+        "restored_bytes": [
+          731,
+          731,
+          731,
+          731
+        ],
+        "wire": "3b9fbb8492bf49401d870b0b154fbc9b42927247b26a56fa5c0b1781042c4018"
+      }
+    ]
+  }
+}

@@ -1,0 +1,1483 @@
+{
+  "supplier_requests": 0,
+  "scope": "Native scripted loopback. Bytes are canonical UTF-8 request JSON.",
+  "translated": "Unanchored Chinese question on English records; measured abstention.",
+  "platforms": {
+    "windows": {
+      "binary_sha256": {
+        "baseline": "779ba0f481fb37a211b12e48d233b5f27d95867d9019860cc8063135f1e6614a",
+        "candidate": "beed1249ccb8ddff6fc57319d966603694a963af8f0f29460ec0e5edad5a1986"
+      },
+      "cases": {
+        "note-id": {
+          "question": "Resume priority-route. Why did we suspend the check and when should we revisit it?",
+          "phase": "cold",
+          "fixture_sha256": "e70ee2832fb3d0275f2db4433e86207e31ca533bb895bede3c338ecdc53a5e0f",
+          "normalized_fixture_sha256": "d62d9a30cefa9b4f090a42334ab6f17a471a86a93471605c09c0833c7441271f",
+          "baseline": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [
+              "priority-route"
+            ],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/queue-only.json"
+            ],
+            "requests": 2,
+            "opening_bytes": 16091,
+            "decision_bytes": 41616,
+            "opening_note_bytes": 846
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "source_changed",
+            "changed_paths": [
+              "reports/queue-only.json"
+            ],
+            "historical_note_ids": [
+              "priority-route"
+            ],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/queue-only.json"
+            ],
+            "requests": 2,
+            "opening_bytes": 16022,
+            "decision_bytes": 41478,
+            "opening_note_bytes": 783
+          }
+        },
+        "case-number": {
+          "question": "Resume PINE-659. What failed, and what would justify checking it again?",
+          "phase": "cold",
+          "fixture_sha256": "e70ee2832fb3d0275f2db4433e86207e31ca533bb895bede3c338ecdc53a5e0f",
+          "normalized_fixture_sha256": "d62d9a30cefa9b4f090a42334ab6f17a471a86a93471605c09c0833c7441271f",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/queue-only.json"
+            ],
+            "requests": 2,
+            "opening_bytes": 16129,
+            "decision_bytes": 41692,
+            "opening_note_bytes": 861
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "source_changed",
+            "changed_paths": [
+              "reports/queue-only.json"
+            ],
+            "historical_note_ids": [
+              "priority-route"
+            ],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/queue-only.json"
+            ],
+            "requests": 2,
+            "opening_bytes": 16274,
+            "decision_bytes": 41982,
+            "opening_note_bytes": 1020
+          }
+        },
+        "description": {
+          "question": "Resume the suspended queue-cache investigation. What failed and when should we reopen it?",
+          "phase": "cold",
+          "fixture_sha256": "e70ee2832fb3d0275f2db4433e86207e31ca533bb895bede3c338ecdc53a5e0f",
+          "normalized_fixture_sha256": "d62d9a30cefa9b4f090a42334ab6f17a471a86a93471605c09c0833c7441271f",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/queue-only.json"
+            ],
+            "requests": 2,
+            "opening_bytes": 16147,
+            "decision_bytes": 41728,
+            "opening_note_bytes": 861
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "source_changed",
+            "changed_paths": [
+              "reports/queue-only.json"
+            ],
+            "historical_note_ids": [
+              "priority-route"
+            ],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/queue-only.json"
+            ],
+            "requests": 2,
+            "opening_bytes": 16292,
+            "decision_bytes": 42018,
+            "opening_note_bytes": 1020
+          }
+        },
+        "rolling-description": {
+          "question": "Resume the suspended queue-cache investigation. What failed and when should we reopen it?",
+          "phase": "rolling",
+          "fixture_sha256": "e70ee2832fb3d0275f2db4433e86207e31ca533bb895bede3c338ecdc53a5e0f",
+          "normalized_fixture_sha256": "d62d9a30cefa9b4f090a42334ab6f17a471a86a93471605c09c0833c7441271f",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/queue-only.json"
+            ],
+            "requests": 3,
+            "opening_bytes": 39160,
+            "decision_bytes": 101372,
+            "opening_note_bytes": 845
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "source_changed",
+            "changed_paths": [
+              "reports/queue-only.json"
+            ],
+            "historical_note_ids": [
+              "priority-route"
+            ],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/queue-only.json"
+            ],
+            "requests": 3,
+            "opening_bytes": 39305,
+            "decision_bytes": 101807,
+            "opening_note_bytes": 1004
+          }
+        },
+        "stable": {
+          "question": "Resume PINE-659. What failed, and what would justify checking it again?",
+          "phase": "cold",
+          "fixture_sha256": "e70ee2832fb3d0275f2db4433e86207e31ca533bb895bede3c338ecdc53a5e0f",
+          "normalized_fixture_sha256": "d62d9a30cefa9b4f090a42334ab6f17a471a86a93471605c09c0833c7441271f",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 16129,
+            "decision_bytes": 16129,
+            "opening_note_bytes": 861
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "sources_unchanged",
+            "changed_paths": [],
+            "historical_note_ids": [
+              "priority-route"
+            ],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 16250,
+            "decision_bytes": 16250,
+            "opening_note_bytes": 998
+          }
+        },
+        "unrelated": {
+          "question": "What do we know about the cafeteria seating plan?",
+          "phase": "cold",
+          "fixture_sha256": "e70ee2832fb3d0275f2db4433e86207e31ca533bb895bede3c338ecdc53a5e0f",
+          "normalized_fixture_sha256": "d62d9a30cefa9b4f090a42334ab6f17a471a86a93471605c09c0833c7441271f",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 15504,
+            "decision_bytes": 15504,
+            "opening_note_bytes": 861
+          },
+          "candidate": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 15504,
+            "decision_bytes": 15504,
+            "opening_note_bytes": 861
+          }
+        },
+        "collision": {
+          "question": "Resume PINE-659. What failed, and what would justify checking it again?",
+          "phase": "cold",
+          "fixture_sha256": "363f8423216f332af3379c52234eda49e30f3b1bb3ee23427296bfc387f3d6e2",
+          "normalized_fixture_sha256": "4640933b79923895fd7ec513eb3663a82de6de63edadb753c0ca8ae70928c733",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 16593,
+            "decision_bytes": 16593,
+            "opening_note_bytes": 1267
+          },
+          "candidate": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 16593,
+            "decision_bytes": 16593,
+            "opening_note_bytes": 1267
+          }
+        },
+        "press-description": {
+          "question": "之前为什么暂停标签套印检查？现在的校准线间距是多少？",
+          "phase": "cold",
+          "fixture_sha256": "4b76ffa4fd61be675f516c30ec7847626dbb4c7c8bd0b2854c9d28dfd119b786",
+          "normalized_fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/sample.txt"
+            ],
+            "requests": 2,
+            "opening_bytes": 15808,
+            "decision_bytes": 41181,
+            "opening_note_bytes": 843
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "source_changed",
+            "changed_paths": [
+              "reports/sample.txt"
+            ],
+            "historical_note_ids": [
+              "registration-check"
+            ],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/sample.txt"
+            ],
+            "requests": 2,
+            "opening_bytes": 15880,
+            "decision_bytes": 41325,
+            "opening_note_bytes": 929
+          }
+        },
+        "press-stale-before": {
+          "question": "之前为什么暂停标签套印检查？现在的校准线间距是多少？",
+          "phase": "cold",
+          "fixture_sha256": "4b76ffa4fd61be675f516c30ec7847626dbb4c7c8bd0b2854c9d28dfd119b786",
+          "normalized_fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": true,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 15808,
+            "decision_bytes": 15808,
+            "opening_note_bytes": 843
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "source_changed",
+            "changed_paths": [
+              "reports/sample.txt"
+            ],
+            "historical_note_ids": [
+              "registration-check"
+            ],
+            "delivery": "not_delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 2,
+            "opening_bytes": 15880,
+            "decision_bytes": 34300,
+            "opening_note_bytes": 929
+          }
+        },
+        "press-id-stale-before": {
+          "question": "In registration-check, what is the current value of the earlier measurement?",
+          "phase": "cold",
+          "fixture_sha256": "4b76ffa4fd61be675f516c30ec7847626dbb4c7c8bd0b2854c9d28dfd119b786",
+          "normalized_fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "baseline": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [
+              "registration-check"
+            ],
+            "delivery": "delivered",
+            "stale": true,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 15399,
+            "decision_bytes": 15399,
+            "opening_note_bytes": 739
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "source_changed",
+            "changed_paths": [
+              "reports/sample.txt"
+            ],
+            "historical_note_ids": [
+              "registration-check"
+            ],
+            "delivery": "not_delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 2,
+            "opening_bytes": 15552,
+            "decision_bytes": 33644,
+            "opening_note_bytes": 878
+          }
+        },
+        "press-id-current-ledger": {
+          "question": "For registration-check, what does reports/ledger.txt say now? Use only that file.",
+          "phase": "cold",
+          "fixture_sha256": "4b76ffa4fd61be675f516c30ec7847626dbb4c7c8bd0b2854c9d28dfd119b786",
+          "normalized_fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "baseline": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [
+              "registration-check"
+            ],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/ledger.txt"
+            ],
+            "requests": 2,
+            "opening_bytes": 15751,
+            "decision_bytes": 41539,
+            "opening_note_bytes": 739
+          },
+          "candidate": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/ledger.txt"
+            ],
+            "requests": 2,
+            "opening_bytes": 15354,
+            "decision_bytes": 40745,
+            "opening_note_bytes": 372
+          }
+        },
+        "press-history-only": {
+          "question": "What did MAPLE-482 originally record?",
+          "phase": "cold",
+          "fixture_sha256": "4b76ffa4fd61be675f516c30ec7847626dbb4c7c8bd0b2854c9d28dfd119b786",
+          "normalized_fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 15561,
+            "decision_bytes": 15561,
+            "opening_note_bytes": 843
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "source_changed",
+            "changed_paths": [
+              "reports/sample.txt"
+            ],
+            "historical_note_ids": [
+              "registration-check"
+            ],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 15633,
+            "decision_bytes": 15633,
+            "opening_note_bytes": 929
+          }
+        },
+        "press-history-only-zh": {
+          "question": "上次的标签套印检查为什么暂停？",
+          "phase": "cold",
+          "fixture_sha256": "4b76ffa4fd61be675f516c30ec7847626dbb4c7c8bd0b2854c9d28dfd119b786",
+          "normalized_fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 15775,
+            "decision_bytes": 15775,
+            "opening_note_bytes": 843
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "source_changed",
+            "changed_paths": [
+              "reports/sample.txt"
+            ],
+            "historical_note_ids": [
+              "registration-check"
+            ],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 15847,
+            "decision_bytes": 15847,
+            "opening_note_bytes": 929
+          }
+        },
+        "press-late-edit": {
+          "question": "之前为什么暂停标签套印检查？现在的校准线间距是多少？",
+          "phase": "cold",
+          "fixture_sha256": "4b76ffa4fd61be675f516c30ec7847626dbb4c7c8bd0b2854c9d28dfd119b786",
+          "normalized_fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": true,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 15808,
+            "decision_bytes": 15808,
+            "opening_note_bytes": 843
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "sources_unchanged",
+            "changed_paths": [],
+            "historical_note_ids": [
+              "registration-check"
+            ],
+            "delivery": "not_delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 2,
+            "opening_bytes": 15861,
+            "decision_bytes": 34281,
+            "opening_note_bytes": 912
+          }
+        },
+        "press-late-reread": {
+          "question": "之前为什么暂停标签套印检查？现在的校准线间距是多少？",
+          "phase": "cold",
+          "fixture_sha256": "4b76ffa4fd61be675f516c30ec7847626dbb4c7c8bd0b2854c9d28dfd119b786",
+          "normalized_fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/sample.txt"
+            ],
+            "requests": 2,
+            "opening_bytes": 15808,
+            "decision_bytes": 41181,
+            "opening_note_bytes": 843
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "sources_unchanged",
+            "changed_paths": [],
+            "historical_note_ids": [
+              "registration-check"
+            ],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/sample.txt"
+            ],
+            "requests": 2,
+            "opening_bytes": 15861,
+            "decision_bytes": 41306,
+            "opening_note_bytes": 912
+          }
+        },
+        "press-reverted-after-open": {
+          "question": "之前为什么暂停标签套印检查？现在的校准线间距是多少？",
+          "phase": "cold",
+          "fixture_sha256": "4b76ffa4fd61be675f516c30ec7847626dbb4c7c8bd0b2854c9d28dfd119b786",
+          "normalized_fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": true,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 15808,
+            "decision_bytes": 15808,
+            "opening_note_bytes": 843
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "source_changed",
+            "changed_paths": [
+              "reports/sample.txt"
+            ],
+            "historical_note_ids": [
+              "registration-check"
+            ],
+            "delivery": "not_delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 2,
+            "opening_bytes": 15880,
+            "decision_bytes": 34281,
+            "opening_note_bytes": 929
+          }
+        },
+        "translated": {
+          "question": "继续看之前暂停的队列缓存调查。当时为什么暂停检查，什么条件下才需要重查？",
+          "phase": "cold",
+          "fixture_sha256": "e70ee2832fb3d0275f2db4433e86207e31ca533bb895bede3c338ecdc53a5e0f",
+          "normalized_fixture_sha256": "d62d9a30cefa9b4f090a42334ab6f17a471a86a93471605c09c0833c7441271f",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/queue-only.json"
+            ],
+            "requests": 2,
+            "opening_bytes": 15856,
+            "decision_bytes": 41278,
+            "opening_note_bytes": 861
+          },
+          "candidate": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/queue-only.json"
+            ],
+            "requests": 2,
+            "opening_bytes": 15856,
+            "decision_bytes": 41278,
+            "opening_note_bytes": 861
+          }
+        }
+      }
+    },
+    "ubuntu": {
+      "binary_sha256": {
+        "baseline": "5167f6bfbdd9b50394c7b4520bc2336543845effc6ef930ed28d62dc6940a249",
+        "candidate": "1d121048c6f145921dd4d9b54fb3a1688ccc1f2b27100440c49faf8a798abbab"
+      },
+      "cases": {
+        "note-id": {
+          "question": "Resume priority-route. Why did we suspend the check and when should we revisit it?",
+          "phase": "cold",
+          "fixture_sha256": "d62d9a30cefa9b4f090a42334ab6f17a471a86a93471605c09c0833c7441271f",
+          "normalized_fixture_sha256": "d62d9a30cefa9b4f090a42334ab6f17a471a86a93471605c09c0833c7441271f",
+          "baseline": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [
+              "priority-route"
+            ],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/queue-only.json"
+            ],
+            "requests": 2,
+            "opening_bytes": 16093,
+            "decision_bytes": 41620,
+            "opening_note_bytes": 846
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "source_changed",
+            "changed_paths": [
+              "reports/queue-only.json"
+            ],
+            "historical_note_ids": [
+              "priority-route"
+            ],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/queue-only.json"
+            ],
+            "requests": 2,
+            "opening_bytes": 16024,
+            "decision_bytes": 41482,
+            "opening_note_bytes": 783
+          }
+        },
+        "case-number": {
+          "question": "Resume PINE-659. What failed, and what would justify checking it again?",
+          "phase": "cold",
+          "fixture_sha256": "d62d9a30cefa9b4f090a42334ab6f17a471a86a93471605c09c0833c7441271f",
+          "normalized_fixture_sha256": "d62d9a30cefa9b4f090a42334ab6f17a471a86a93471605c09c0833c7441271f",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/queue-only.json"
+            ],
+            "requests": 2,
+            "opening_bytes": 16131,
+            "decision_bytes": 41696,
+            "opening_note_bytes": 861
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "source_changed",
+            "changed_paths": [
+              "reports/queue-only.json"
+            ],
+            "historical_note_ids": [
+              "priority-route"
+            ],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/queue-only.json"
+            ],
+            "requests": 2,
+            "opening_bytes": 16276,
+            "decision_bytes": 41986,
+            "opening_note_bytes": 1020
+          }
+        },
+        "description": {
+          "question": "Resume the suspended queue-cache investigation. What failed and when should we reopen it?",
+          "phase": "cold",
+          "fixture_sha256": "d62d9a30cefa9b4f090a42334ab6f17a471a86a93471605c09c0833c7441271f",
+          "normalized_fixture_sha256": "d62d9a30cefa9b4f090a42334ab6f17a471a86a93471605c09c0833c7441271f",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/queue-only.json"
+            ],
+            "requests": 2,
+            "opening_bytes": 16149,
+            "decision_bytes": 41732,
+            "opening_note_bytes": 861
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "source_changed",
+            "changed_paths": [
+              "reports/queue-only.json"
+            ],
+            "historical_note_ids": [
+              "priority-route"
+            ],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/queue-only.json"
+            ],
+            "requests": 2,
+            "opening_bytes": 16294,
+            "decision_bytes": 42022,
+            "opening_note_bytes": 1020
+          }
+        },
+        "rolling-description": {
+          "question": "Resume the suspended queue-cache investigation. What failed and when should we reopen it?",
+          "phase": "rolling",
+          "fixture_sha256": "d62d9a30cefa9b4f090a42334ab6f17a471a86a93471605c09c0833c7441271f",
+          "normalized_fixture_sha256": "d62d9a30cefa9b4f090a42334ab6f17a471a86a93471605c09c0833c7441271f",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/queue-only.json"
+            ],
+            "requests": 3,
+            "opening_bytes": 39158,
+            "decision_bytes": 101366,
+            "opening_note_bytes": 845
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "source_changed",
+            "changed_paths": [
+              "reports/queue-only.json"
+            ],
+            "historical_note_ids": [
+              "priority-route"
+            ],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/queue-only.json"
+            ],
+            "requests": 3,
+            "opening_bytes": 39303,
+            "decision_bytes": 101801,
+            "opening_note_bytes": 1004
+          }
+        },
+        "stable": {
+          "question": "Resume PINE-659. What failed, and what would justify checking it again?",
+          "phase": "cold",
+          "fixture_sha256": "d62d9a30cefa9b4f090a42334ab6f17a471a86a93471605c09c0833c7441271f",
+          "normalized_fixture_sha256": "d62d9a30cefa9b4f090a42334ab6f17a471a86a93471605c09c0833c7441271f",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 16131,
+            "decision_bytes": 16131,
+            "opening_note_bytes": 861
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "sources_unchanged",
+            "changed_paths": [],
+            "historical_note_ids": [
+              "priority-route"
+            ],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 16252,
+            "decision_bytes": 16252,
+            "opening_note_bytes": 998
+          }
+        },
+        "unrelated": {
+          "question": "What do we know about the cafeteria seating plan?",
+          "phase": "cold",
+          "fixture_sha256": "d62d9a30cefa9b4f090a42334ab6f17a471a86a93471605c09c0833c7441271f",
+          "normalized_fixture_sha256": "d62d9a30cefa9b4f090a42334ab6f17a471a86a93471605c09c0833c7441271f",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 15506,
+            "decision_bytes": 15506,
+            "opening_note_bytes": 861
+          },
+          "candidate": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 15506,
+            "decision_bytes": 15506,
+            "opening_note_bytes": 861
+          }
+        },
+        "collision": {
+          "question": "Resume PINE-659. What failed, and what would justify checking it again?",
+          "phase": "cold",
+          "fixture_sha256": "4640933b79923895fd7ec513eb3663a82de6de63edadb753c0ca8ae70928c733",
+          "normalized_fixture_sha256": "4640933b79923895fd7ec513eb3663a82de6de63edadb753c0ca8ae70928c733",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 16595,
+            "decision_bytes": 16595,
+            "opening_note_bytes": 1267
+          },
+          "candidate": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 16595,
+            "decision_bytes": 16595,
+            "opening_note_bytes": 1267
+          }
+        },
+        "press-description": {
+          "question": "之前为什么暂停标签套印检查？现在的校准线间距是多少？",
+          "phase": "cold",
+          "fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "normalized_fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/sample.txt"
+            ],
+            "requests": 2,
+            "opening_bytes": 15810,
+            "decision_bytes": 41185,
+            "opening_note_bytes": 843
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "source_changed",
+            "changed_paths": [
+              "reports/sample.txt"
+            ],
+            "historical_note_ids": [
+              "registration-check"
+            ],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/sample.txt"
+            ],
+            "requests": 2,
+            "opening_bytes": 15882,
+            "decision_bytes": 41329,
+            "opening_note_bytes": 929
+          }
+        },
+        "press-stale-before": {
+          "question": "之前为什么暂停标签套印检查？现在的校准线间距是多少？",
+          "phase": "cold",
+          "fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "normalized_fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": true,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 15810,
+            "decision_bytes": 15810,
+            "opening_note_bytes": 843
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "source_changed",
+            "changed_paths": [
+              "reports/sample.txt"
+            ],
+            "historical_note_ids": [
+              "registration-check"
+            ],
+            "delivery": "not_delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 2,
+            "opening_bytes": 15882,
+            "decision_bytes": 34304,
+            "opening_note_bytes": 929
+          }
+        },
+        "press-id-stale-before": {
+          "question": "In registration-check, what is the current value of the earlier measurement?",
+          "phase": "cold",
+          "fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "normalized_fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "baseline": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [
+              "registration-check"
+            ],
+            "delivery": "delivered",
+            "stale": true,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 15401,
+            "decision_bytes": 15401,
+            "opening_note_bytes": 739
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "source_changed",
+            "changed_paths": [
+              "reports/sample.txt"
+            ],
+            "historical_note_ids": [
+              "registration-check"
+            ],
+            "delivery": "not_delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 2,
+            "opening_bytes": 15554,
+            "decision_bytes": 33648,
+            "opening_note_bytes": 878
+          }
+        },
+        "press-id-current-ledger": {
+          "question": "For registration-check, what does reports/ledger.txt say now? Use only that file.",
+          "phase": "cold",
+          "fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "normalized_fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "baseline": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [
+              "registration-check"
+            ],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/ledger.txt"
+            ],
+            "requests": 2,
+            "opening_bytes": 15749,
+            "decision_bytes": 41535,
+            "opening_note_bytes": 739
+          },
+          "candidate": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/ledger.txt"
+            ],
+            "requests": 2,
+            "opening_bytes": 15352,
+            "decision_bytes": 40741,
+            "opening_note_bytes": 372
+          }
+        },
+        "press-history-only": {
+          "question": "What did MAPLE-482 originally record?",
+          "phase": "cold",
+          "fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "normalized_fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 15563,
+            "decision_bytes": 15563,
+            "opening_note_bytes": 843
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "source_changed",
+            "changed_paths": [
+              "reports/sample.txt"
+            ],
+            "historical_note_ids": [
+              "registration-check"
+            ],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 15635,
+            "decision_bytes": 15635,
+            "opening_note_bytes": 929
+          }
+        },
+        "press-history-only-zh": {
+          "question": "上次的标签套印检查为什么暂停？",
+          "phase": "cold",
+          "fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "normalized_fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 15777,
+            "decision_bytes": 15777,
+            "opening_note_bytes": 843
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "source_changed",
+            "changed_paths": [
+              "reports/sample.txt"
+            ],
+            "historical_note_ids": [
+              "registration-check"
+            ],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 15849,
+            "decision_bytes": 15849,
+            "opening_note_bytes": 929
+          }
+        },
+        "press-late-edit": {
+          "question": "之前为什么暂停标签套印检查？现在的校准线间距是多少？",
+          "phase": "cold",
+          "fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "normalized_fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": true,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 15810,
+            "decision_bytes": 15810,
+            "opening_note_bytes": 843
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "sources_unchanged",
+            "changed_paths": [],
+            "historical_note_ids": [
+              "registration-check"
+            ],
+            "delivery": "not_delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 2,
+            "opening_bytes": 15863,
+            "decision_bytes": 34285,
+            "opening_note_bytes": 912
+          }
+        },
+        "press-late-reread": {
+          "question": "之前为什么暂停标签套印检查？现在的校准线间距是多少？",
+          "phase": "cold",
+          "fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "normalized_fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/sample.txt"
+            ],
+            "requests": 2,
+            "opening_bytes": 15810,
+            "decision_bytes": 41185,
+            "opening_note_bytes": 843
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "sources_unchanged",
+            "changed_paths": [],
+            "historical_note_ids": [
+              "registration-check"
+            ],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/sample.txt"
+            ],
+            "requests": 2,
+            "opening_bytes": 15863,
+            "decision_bytes": 41310,
+            "opening_note_bytes": 912
+          }
+        },
+        "press-reverted-after-open": {
+          "question": "之前为什么暂停标签套印检查？现在的校准线间距是多少？",
+          "phase": "cold",
+          "fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "normalized_fixture_sha256": "f928fb081ee46a76d9947777c252d192645f98cf56719259834f8911e3ca5d51",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": true,
+            "reads": [],
+            "requests": 1,
+            "opening_bytes": 15810,
+            "decision_bytes": 15810,
+            "opening_note_bytes": 843
+          },
+          "candidate": {
+            "visible": true,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": 2,
+            "status": "source_changed",
+            "changed_paths": [
+              "reports/sample.txt"
+            ],
+            "historical_note_ids": [
+              "registration-check"
+            ],
+            "delivery": "not_delivered",
+            "stale": false,
+            "reads": [],
+            "requests": 2,
+            "opening_bytes": 15882,
+            "decision_bytes": 34285,
+            "opening_note_bytes": 929
+          }
+        },
+        "translated": {
+          "question": "继续看之前暂停的队列缓存调查。当时为什么暂停检查，什么条件下才需要重查？",
+          "phase": "cold",
+          "fixture_sha256": "d62d9a30cefa9b4f090a42334ab6f17a471a86a93471605c09c0833c7441271f",
+          "normalized_fixture_sha256": "d62d9a30cefa9b4f090a42334ab6f17a471a86a93471605c09c0833c7441271f",
+          "baseline": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/queue-only.json"
+            ],
+            "requests": 2,
+            "opening_bytes": 15858,
+            "decision_bytes": 41282,
+            "opening_note_bytes": 861
+          },
+          "candidate": {
+            "visible": false,
+            "other_frame_contains_claim": false,
+            "head_revision": 3,
+            "prior_revision": null,
+            "status": null,
+            "changed_paths": [],
+            "historical_note_ids": [],
+            "delivery": "delivered",
+            "stale": false,
+            "reads": [
+              "reports/queue-only.json"
+            ],
+            "requests": 2,
+            "opening_bytes": 15858,
+            "decision_bytes": 41282,
+            "opening_note_bytes": 861
+          }
+        }
+      }
+    }
+  }
+}

@@ -11,10 +11,26 @@ pub fn runtime_cache_routing(
     workspace: &Workspace,
     provider: Option<&crate::ProviderProfile>,
 ) -> anyhow::Result<Option<PromptCacheRouting>> {
+    runtime_cache_routing_for_environment(
+        entry,
+        named_session,
+        workspace,
+        provider,
+        crate::SessionEnvironment::default(),
+    )
+}
+
+pub(super) fn runtime_cache_routing_for_environment(
+    entry: &str,
+    named_session: bool,
+    workspace: &Workspace,
+    provider: Option<&crate::ProviderProfile>,
+    env: crate::SessionEnvironment<'_>,
+) -> anyhow::Result<Option<PromptCacheRouting>> {
     let Some(provider) = provider else {
         return Ok(None);
     };
-    let namespace = match std::env::var("AGENT_CACHE_NAMESPACE") {
+    let namespace = match env.var("AGENT_CACHE_NAMESPACE") {
         Ok(value) => Some(value),
         Err(std::env::VarError::NotPresent) => None,
         Err(error) => return Err(error.into()),

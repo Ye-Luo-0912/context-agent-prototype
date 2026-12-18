@@ -12,6 +12,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use agent_compose::operator_session::{
     OperatorRuntime, compose_operator_session, configure_operator_autonomy,
+    configure_operator_work_task_defaults,
 };
 use agent_compose::operator_settings::Settings;
 use agent_compose::{
@@ -20,6 +21,10 @@ use agent_compose::{
     try_maintenance_transport_from_env, try_model_from_env,
 };
 use agent_core::{ApprovalBroker, InteractiveApprovalGate, PolicyApprovalGate, TaskApprovalGate};
+use agent_host::daemon::{BackendDaemon, DaemonConfig};
+use agent_host::http::{
+    BoundHttpGateway, HttpGatewayConfig, generate_bearer_token, write_private_token_file,
+};
 use agent_host::{
     HostPlane, HostServer, LocalEndpoint, SingleInstance, negotiated_profile,
     session_schema_digest_hex,
@@ -62,6 +67,14 @@ struct Args {
     /// offered (their skills activated) — the operator's explicit root IS
     /// the enabling act.
     plugins_root: Option<std::path::PathBuf>,
+    /// Unified multi-session agent backend daemon mode (HTTP+SSE API).
+    daemon: bool,
+    /// Loopback HTTP+SSE bind address (e.g. `127.0.0.1:8787` or `127.0.0.1:0`).
+    http_bind: Option<String>,
+    /// Environment variable carrying the HTTP bearer token.
+    http_token_env: Option<String>,
+    /// Private file where the HTTP bearer token is written on startup.
+    http_token_file: Option<std::path::PathBuf>,
 }
 
 fn parse_args() -> anyhow::Result<Args> {
@@ -85,6 +98,10 @@ fn parse_args() -> anyhow::Result<Args> {
         max_rounds: None,
         mcp_config: None,
         plugins_root: None,
+        daemon: false,
+        http_bind: None,
+        http_token_env: None,
+        http_token_file: None,
     };
     let mut iter = std::env::args().skip(1);
     while let Some(arg) = iter.next() {
@@ -163,6 +180,33 @@ fn parse_args() -> anyhow::Result<Args> {
             "--plugins-root" => {
                 args.plugins_root = Some(iter.next().context("--plugins-root needs a path")?.into())
             }
+            "--daemon" if !args.daemon => args.daemon = true,
+            "--http-bind" if args.http_bind.is_none() => {
+                args.http_bind = Some(iter.next().context("--http-bind needs a host:port")?)
+            }
+            other if other.starts_with("--http-bind=") && args.http_bind.is_none() => {
+                args.http_bind = Some(other.trim_start_matches("--http-bind=").to_owned());
+            }
+            "--http-token-env" if args.http_token_env.is_none() => {
+                args.http_token_env = Some(
+                    iter.next()
+                        .context("--http-token-env needs a variable name")?,
+                )
+            }
+            other if other.starts_with("--http-token-env=") && args.http_token_env.is_none() => {
+                args.http_token_env =
+                    Some(other.trim_start_matches("--http-token-env=").to_owned());
+            }
+            "--http-token-file" if args.http_token_file.is_none() => {
+                args.http_token_file = Some(
+                    iter.next()
+                        .context("--http-token-file needs a path")?
+                        .into(),
+                )
+            }
+            other if other.starts_with("--http-token-file=") && args.http_token_file.is_none() => {
+                args.http_token_file = Some(other.trim_start_matches("--http-token-file=").into());
+            }
             other => anyhow::bail!("unknown argument {other:?}; use agent-host --help"),
         }
     }
@@ -171,6 +215,30 @@ fn parse_args() -> anyhow::Result<Args> {
     }
     let discovery =
         args.list_sessions || args.search_sessions.is_some() || args.review_session.is_some();
+    if args.daemon {
+        anyhow::ensure!(
+            !discovery
+                && args.session.is_none()
+                && !args.isolated
+                && !args.restore_latest
+                && args.pipe.is_none()
+                && args.socket.is_none(),
+            "--daemon runs multi-session HTTP+SSE mode and cannot be combined with single-session IPC or discovery flags"
+        );
+    }
+    if discovery
+        && (args.http_bind.is_some()
+            || args.http_token_env.is_some()
+            || args.http_token_file.is_some())
+    {
+        anyhow::bail!("HTTP gateway flags cannot be combined with session discovery commands");
+    }
+    if !args.daemon
+        && args.http_bind.is_none()
+        && (args.http_token_env.is_some() || args.http_token_file.is_some())
+    {
+        anyhow::bail!("--http-token-env and --http-token-file require --daemon or --http-bind");
+    }
     if discovery && args.review_session.is_none() && !args.cargo_test_targets.is_empty() {
         anyhow::bail!("--cargo-test is a runtime option");
     }
@@ -192,16 +260,19 @@ fn parse_args() -> anyhow::Result<Args> {
             "choose --list-sessions, --search-sessions [--sessions-after CURSOR], or --review-session"
         );
     }
-    if args.sessions_root.is_some() && args.session.is_none() && !discovery {
-        anyhow::bail!("--sessions-root requires a session name or discovery command");
+    if args.sessions_root.is_some() && args.session.is_none() && !discovery && !args.daemon {
+        anyhow::bail!("--sessions-root requires --session, --daemon, or a discovery command");
     }
-    if args.isolated && args.session.is_none() {
-        anyhow::bail!("--isolated requires --session");
+    if args.isolated && args.session.is_none() && args.review_session.is_none() {
+        anyhow::bail!("--isolated requires --session or --review-session");
     }
     if args.settings.is_some() {
+        let settings_review =
+            args.review_session.is_some() && !args.list_sessions && args.search_sessions.is_none();
         anyhow::ensure!(
-            args.session.is_some() && !discovery && !args.restore_latest,
-            "--settings requires an existing named session"
+            ((args.session.is_some() && !discovery) || settings_review || args.daemon)
+                && !args.restore_latest,
+            "--settings requires --session, --daemon, or --review-session"
         );
         anyhow::ensure!(
             args.sessions_root.is_none()
@@ -275,8 +346,10 @@ fn main() -> anyhow::Result<()> {
     if std::env::args().skip(1).eq(["--help"]) {
         println!(
             "Usage: agent-host [--workdir PATH] [--pipe NAME | --socket PATH]\n\
+             Daemon (multi-session HTTP+SSE): --daemon [--http-bind 127.0.0.1:8787] [--http-token-env VAR | --http-token-file PATH]\n\
+             Dual-transport: [--session NAME] [--pipe NAME | --socket PATH] --http-bind 127.0.0.1:PORT\n\
              Session: --session NAME [--isolated] [--sessions-root PATH | --settings PATH]\n\
-             Discovery: --list-sessions | --search-sessions QUERY [--sessions-after CURSOR] | --review-session NAME\n\
+             Discovery: --list-sessions | --search-sessions QUERY [--sessions-after CURSOR] | --review-session NAME [--settings PATH]\n\
              Verification: --cargo-test PACKAGE:TARGET (repeatable)\n\
              Runtime: --read-only --restore-latest --context-policy append|rolling|dynamic|service --system-policy-file PATH\n\
              Limits and capabilities: --max-rounds COUNT --mcp-config PATH --plugins-root PATH"
@@ -292,10 +365,13 @@ fn main() -> anyhow::Result<()> {
                 "the operator profile is for a different workspace"
             );
         }
-        // Apply the explicit provider profile before this binary starts Tokio
-        // or creates any other thread that can read the environment.
-        for (key, value) in settings.environment_plan()? {
-            unsafe { std::env::set_var(key, value) };
+        // Offline `--review-session` never invokes a provider and must not
+        // require provider credentials to be present in the environment.
+        // Validate the explicit provider environment plan eagerly without
+        // writing secrets into process-global `std::env` (each session binds
+        // its own `SessionEnvironment` explicitly at composition time).
+        if args.review_session.is_none() && !args.daemon {
+            let _ = settings.environment_plan()?;
         }
     }
     let mut builder = tokio::runtime::Builder::new_multi_thread();
@@ -308,7 +384,163 @@ fn main() -> anyhow::Result<()> {
         .block_on(real_main(args, settings))
 }
 
+fn resolve_http_gateway_config(args: &Args) -> anyhow::Result<Option<HttpGatewayConfig>> {
+    let raw_bind = match (&args.http_bind, args.daemon) {
+        (Some(bind), _) => bind.as_str(),
+        (None, true) => "127.0.0.1:8787",
+        (None, false) => return Ok(None),
+    };
+    let bind_addr: std::net::SocketAddr = raw_bind
+        .parse()
+        .with_context(|| format!("invalid --http-bind address {raw_bind:?}; expected IP:PORT"))?;
+    let bearer_token = if let Some(var) = &args.http_token_env {
+        let token = std::env::var(var)
+            .with_context(|| format!("--http-token-env variable {var} is not set"))?;
+        anyhow::ensure!(
+            !token.trim().is_empty(),
+            "--http-token-env variable {var} is empty"
+        );
+        token
+    } else if let Ok(token) = std::env::var("AGENT_BACKEND_TOKEN")
+        && !token.trim().is_empty()
+    {
+        token
+    } else if args.http_token_file.is_some() {
+        generate_bearer_token()
+    } else {
+        anyhow::bail!(
+            "HTTP gateway requires authentication: set AGENT_BACKEND_TOKEN, --http-token-env VAR, or --http-token-file PATH"
+        );
+    };
+    let config = HttpGatewayConfig {
+        bind_addr,
+        bearer_token,
+    };
+    config.validate()?;
+    if let Some(path) = &args.http_token_file {
+        write_private_token_file(path, &config.bearer_token)?;
+    }
+    Ok(Some(config))
+}
+
+async fn serve_daemon(args: &Args, settings: Option<Settings>) -> anyhow::Result<()> {
+    let http_config = resolve_http_gateway_config(args)?
+        .context("--daemon requires a loopback HTTP gateway configuration")?;
+    let (default_workspace, sessions_root, context_policy) = match &settings {
+        Some(s) => (
+            s.workspace.clone(),
+            s.state_dir.clone(),
+            ContextPolicy::from_str_checked(&s.context)?,
+        ),
+        None => {
+            let root = args
+                .workdir
+                .clone()
+                .unwrap_or(std::env::current_dir().context("current directory")?);
+            let policy = match &args.context_policy {
+                Some(raw) => ContextPolicy::from_str_checked(raw)?,
+                None => ContextPolicy::Rolling,
+            };
+            (root, named_session_home(args)?, policy)
+        }
+    };
+    let daemon = Arc::new(BackendDaemon::new(DaemonConfig {
+        default_workspace: default_workspace.clone(),
+        sessions_root: sessions_root.clone(),
+        default_settings: args.settings.clone(),
+        context_policy,
+        system_policy_file: args.system_policy_file.clone(),
+        max_rounds: args.max_rounds,
+        read_only: args.read_only,
+        cargo_test_targets: args.cargo_test_targets.clone(),
+        ipc_endpoint: None,
+        http_bind: Some(http_config.bind_addr.to_string()),
+    }));
+    let stop = Arc::new(AtomicBool::new(false));
+    let gateway =
+        BoundHttpGateway::bind(http_config, Arc::clone(&daemon), Arc::clone(&stop)).await?;
+    let http_url = gateway.base_url();
+    println!(
+        "{}",
+        serde_json::json!({
+            "status": "ready",
+            "mode": "daemon",
+            "http_url": http_url,
+            "pid": std::process::id(),
+            "workspace": default_workspace,
+            "sessions_root": sessions_root,
+            "token_file": args.http_token_file,
+        })
+    );
+    let (done_tx, mut done_rx) = tokio::sync::oneshot::channel::<anyhow::Result<()>>();
+    tokio::spawn(async move {
+        let _ = done_tx.send(gateway.serve().await);
+    });
+    let server_result = tokio::select! {
+        _ = tokio::signal::ctrl_c() => {
+            stop.store(true, Ordering::SeqCst);
+            done_rx.await.unwrap_or(Ok(()))
+        }
+        result = &mut done_rx => result.unwrap_or(Ok(())),
+    };
+    eprintln!("host: daemon shutting down");
+    let shutdown_result = daemon.shutdown_all().await;
+    server_result?;
+    shutdown_result?;
+    Ok(())
+}
+
 async fn real_main(args: Args, settings: Option<Settings>) -> anyhow::Result<()> {
+    if args.daemon {
+        return serve_daemon(&args, settings).await;
+    }
+    if let Some(name) = &args.review_session {
+        let report = if let Some(settings) = settings {
+            let scope =
+                agent_workspace::TaskWorkspaceScope::new(settings.isolation_sources.clone())?;
+            let session = agent_compose::sessions::NamedSession::inspect(
+                &settings.workspace,
+                &settings.state_dir,
+                name,
+            )
+            .await?;
+            let binding = session.isolation_binding(&scope).await?;
+            let workspace = binding
+                .as_ref()
+                .map_or(settings.workspace.as_path(), |binding| {
+                    binding.workspace_root.as_path()
+                });
+            let recipes = settings.recipe_catalog_for_review(workspace)?;
+            let mut report =
+                agent_compose::sessions::review::read(&session, scope, recipes).await?;
+            if let Some(settings_path) = &args.settings {
+                report.include_settings_path(settings_path);
+            }
+            report
+        } else {
+            let root = args
+                .workdir
+                .clone()
+                .unwrap_or(std::env::current_dir().context("current directory")?);
+            let session = agent_compose::sessions::NamedSession::inspect(
+                &root,
+                &named_session_home(&args)?,
+                name,
+            )
+            .await?;
+            let scope = agent_workspace::TaskWorkspaceScope::default();
+            let binding = session.isolation_binding(&scope).await?;
+            let workspace = binding
+                .as_ref()
+                .map_or(root.as_path(), |binding| binding.workspace_root.as_path());
+            let recipes = VerificationRecipes::discover_without_processes(workspace)?
+                .with_cargo_integration_targets(&args.cargo_test_targets)
+                .map_err(anyhow::Error::msg)?;
+            agent_compose::sessions::review::read(&session, scope, recipes).await?
+        };
+        println!("{}", serde_json::to_string(&report)?);
+        return Ok(());
+    }
     if let Some(settings) = settings {
         return serve_operator_session(&args, settings).await;
     }
@@ -316,21 +548,6 @@ async fn real_main(args: Args, settings: Option<Settings>) -> anyhow::Result<()>
         .workdir
         .clone()
         .unwrap_or(std::env::current_dir().context("current directory")?);
-    if let Some(name) = &args.review_session {
-        let session = agent_compose::sessions::NamedSession::inspect(
-            &root,
-            &named_session_home(&args)?,
-            name,
-        )
-        .await?;
-        let recipes = VerificationRecipes::discover_without_processes(&root)?
-            .with_cargo_integration_targets(&args.cargo_test_targets)
-            .map_err(anyhow::Error::msg)?;
-        let report =
-            agent_compose::sessions::review::read(&session, Default::default(), recipes).await?;
-        println!("{}", serde_json::to_string(&report)?);
-        return Ok(());
-    }
     if args.list_sessions {
         let sessions =
             agent_compose::sessions::NamedSession::list(&root, &named_session_home(&args)?).await?;
@@ -581,45 +798,53 @@ async fn real_main(args: Args, settings: Option<Settings>) -> anyhow::Result<()>
     config.plugins = plugins;
     let composed = compose_with_system_policy(config, system_policy).await?;
 
-    // Subscribe before start, exactly like every other composition root.
-    let _run_events = composed.subscribe();
-    composed.instance.start().await?;
+    let boot_result: anyhow::Result<()> = async {
+        // Subscribe before start, exactly like every other composition root.
+        let _run_events = composed.subscribe();
+        composed.instance.start().await?;
 
-    if let Some(session) = &named {
-        let resumed = resume.is_some();
-        session.boot(&composed.instance, &workspace, resume).await?;
-        let mode = if workspace.task_binding().is_some() {
-            "isolated workspace"
-        } else {
-            "shared workspace"
-        };
-        let startup = if resumed { "restored" } else { "initialized" };
-        eprintln!("host: named session {} ({mode}, {startup})", session.name());
-    } else if args.restore_latest {
-        // The same resolution the TUI's `--restore=latest` performs: the
-        // newest store artifact that fully verifies (envelope checksum,
-        // bounds, version/compat), skipping invalid candidates visibly and
-        // failing closed when none verifies.
-        let (checkpoint, resolved) = agent_host::resolve_latest_verified_checkpoint(
-            &workspace.state_dir().join("checkpoints"),
-        )
-        .await?;
-        // The full cross-plane restore transaction — the same semantics the
-        // TUI and every other composition root use. This runs before the
-        // IPC server accepts its first connection, so a refused checkpoint
-        // exits the host before any work submission or model request can
-        // happen; nothing is half-restored into a serving host.
-        composed
-            .instance
-            .restore(checkpoint)
-            .await
-            .map_err(|error| {
-                anyhow::Error::new(error).context(format!(
-                    "startup restore from {} failed; the runtime refused the checkpoint before any mutation",
-                    resolved.display()
-                ))
-            })?;
-        eprintln!("host: restored {}", resolved.display());
+        if let Some(session) = &named {
+            let resumed = resume.is_some();
+            session.boot(&composed.instance, &workspace, resume).await?;
+            let mode = if workspace.task_binding().is_some() {
+                "isolated workspace"
+            } else {
+                "shared workspace"
+            };
+            let startup = if resumed { "restored" } else { "initialized" };
+            eprintln!("host: named session {} ({mode}, {startup})", session.name());
+        } else if args.restore_latest {
+            // The same resolution the TUI's `--restore=latest` performs: the
+            // newest store artifact that fully verifies (envelope checksum,
+            // bounds, version/compat), skipping invalid candidates visibly and
+            // failing closed when none verifies.
+            let (checkpoint, resolved) = agent_host::resolve_latest_verified_checkpoint(
+                &workspace.state_dir().join("checkpoints"),
+            )
+            .await?;
+            // The full cross-plane restore transaction — the same semantics the
+            // TUI and every other composition root use. This runs before the
+            // IPC server accepts its first connection, so a refused checkpoint
+            // exits the host before any work submission or model request can
+            // happen; nothing is half-restored into a serving host.
+            composed
+                .instance
+                .restore(checkpoint)
+                .await
+                .map_err(|error| {
+                    anyhow::Error::new(error).context(format!(
+                        "startup restore from {} failed; the runtime refused the checkpoint before any mutation",
+                        resolved.display()
+                    ))
+                })?;
+            eprintln!("host: restored {}", resolved.display());
+        }
+        Ok(())
+    }
+    .await;
+    if let Err(error) = boot_result {
+        let _ = composed.shutdown().await;
+        return Err(error);
     }
 
     // F5: the effective run configuration this host applied. Every value is
@@ -653,7 +878,42 @@ async fn real_main(args: Args, settings: Option<Settings>) -> anyhow::Result<()>
         || resolve_endpoint(&args, &root),
         |session| named_session_endpoint(&args, session),
     );
-    serve_composed(composed, endpoint, broker, gate, run_config).await
+    let attached_http = if let Some(http_config) = resolve_http_gateway_config(&args)? {
+        let sessions_root =
+            named_session_home(&args).unwrap_or_else(|_| workspace.state_dir().to_path_buf());
+        let session_name = named
+            .as_ref()
+            .map(|s| s.name().to_owned())
+            .unwrap_or_else(|| "default".into());
+        let banner = provider_profile
+            .as_ref()
+            .map(|p| p.banner())
+            .unwrap_or_else(|| "explicit demo transport".into());
+        Some(AttachedHttpContext {
+            session_name,
+            daemon_config: DaemonConfig {
+                default_workspace: root.clone(),
+                sessions_root,
+                default_settings: None,
+                context_policy: policy,
+                system_policy_file: args.system_policy_file.clone(),
+                max_rounds: args.max_rounds,
+                read_only: args.read_only,
+                cargo_test_targets: args.cargo_test_targets.clone(),
+                ipc_endpoint: Some(format!("{endpoint:?}")),
+                http_bind: Some(http_config.bind_addr.to_string()),
+            },
+            settings_path: None,
+            isolation_scope: agent_workspace::TaskWorkspaceScope::default(),
+            isolated: workspace.task_binding().is_some(),
+            resumed: args.restore_latest,
+            banner,
+            http_config,
+        })
+    } else {
+        None
+    };
+    serve_composed(composed, endpoint, broker, gate, run_config, attached_http).await
 }
 
 async fn serve_operator_session(args: &Args, settings: Settings) -> anyhow::Result<()> {
@@ -671,6 +931,7 @@ async fn serve_operator_session(args: &Args, settings: Settings) -> anyhow::Resu
         plan.checkpoint.is_some(),
         "the named session has no verified checkpoint"
     );
+    let isolated = args.isolated || plan.binding().is_some();
     let system_policy = settings.system_policy(plan.checkpoint.as_ref())?;
     let broker = ApprovalBroker::new();
     let gate = Arc::new(InteractiveApprovalGate::new(broker.clone()));
@@ -681,22 +942,35 @@ async fn serve_operator_session(args: &Args, settings: Settings) -> anyhow::Resu
     };
     let OperatorRuntime {
         runtime: composed,
+        recipes,
+        banner,
         provider_profile_digest,
         prompt_cache_mode,
         model_id,
         model_context_window,
+        maintenance_budget,
+        maintenance_timeout_secs,
         ..
     } = compose_operator_session(&settings, approval, Some(&plan), system_policy).await?;
-    let _events = composed.subscribe();
-    composed.instance.start().await?;
-    configure_operator_autonomy(&composed, &settings, true, None).await?;
-    session
-        .boot(&composed.instance, &composed.workspace, plan.checkpoint)
-        .await?;
+    let boot_result: anyhow::Result<()> = async {
+        let _events = composed.subscribe();
+        composed.instance.start().await?;
+        configure_operator_autonomy(&composed, &settings, true, None, None).await?;
+        configure_operator_work_task_defaults(&composed, &settings, &recipes).await?;
+        session
+            .boot(&composed.instance, &composed.workspace, plan.checkpoint)
+            .await?;
+        Ok(())
+    }
+    .await;
+    if let Err(error) = boot_result {
+        let _ = composed.shutdown().await;
+        return Err(error);
+    }
 
-    let maintenance_budget = maintenance_budget_from_env()?;
+    let context_policy = ContextPolicy::from_str_checked(&settings.context)?;
     let run_config = agent_runtime::HostRunConfig {
-        context_policy: settings.context,
+        context_policy: settings.context.clone(),
         max_model_rounds_from_cli: true,
         maintenance_max_calls_per_maintain: u32::try_from(
             maintenance_budget.max_calls_per_maintain,
@@ -705,7 +979,7 @@ async fn serve_operator_session(args: &Args, settings: Settings) -> anyhow::Resu
         maintenance_max_tokens_per_maintain: (maintenance_budget.max_tokens_per_maintain
             != u64::MAX)
             .then_some(maintenance_budget.max_tokens_per_maintain),
-        maintenance_timeout_secs: agent_compose::maintenance_timeout_secs_from_env()?,
+        maintenance_timeout_secs,
         provider_profile_digest,
         prompt_cache_mode,
         // 模型身份与窗口上限来自组合根（Mock 为 None，不猜）。
@@ -714,7 +988,44 @@ async fn serve_operator_session(args: &Args, settings: Settings) -> anyhow::Resu
         read_only: args.read_only,
     };
     let endpoint = named_session_endpoint(args, &session);
-    serve_composed(composed, endpoint, broker, gate, run_config).await
+    let attached_http = if let Some(http_config) = resolve_http_gateway_config(args)? {
+        let scope = agent_workspace::TaskWorkspaceScope::new(settings.isolation_sources.clone())?;
+        Some(AttachedHttpContext {
+            session_name: name.to_owned(),
+            daemon_config: DaemonConfig {
+                default_workspace: settings.workspace.clone(),
+                sessions_root: settings.state_dir.clone(),
+                default_settings: args.settings.clone(),
+                context_policy,
+                system_policy_file: None,
+                max_rounds: Some(settings.max_decisions),
+                read_only: args.read_only,
+                cargo_test_targets: Vec::new(),
+                ipc_endpoint: Some(format!("{endpoint:?}")),
+                http_bind: Some(http_config.bind_addr.to_string()),
+            },
+            settings_path: args.settings.clone(),
+            isolation_scope: scope,
+            isolated,
+            resumed: true,
+            banner,
+            http_config,
+        })
+    } else {
+        None
+    };
+    serve_composed(composed, endpoint, broker, gate, run_config, attached_http).await
+}
+
+struct AttachedHttpContext {
+    session_name: String,
+    daemon_config: DaemonConfig,
+    settings_path: Option<std::path::PathBuf>,
+    isolation_scope: agent_workspace::TaskWorkspaceScope,
+    isolated: bool,
+    resumed: bool,
+    banner: String,
+    http_config: HttpGatewayConfig,
 }
 
 async fn serve_composed(
@@ -723,6 +1034,7 @@ async fn serve_composed(
     broker: Arc<ApprovalBroker>,
     gate: Arc<InteractiveApprovalGate>,
     run_config: agent_runtime::HostRunConfig,
+    attached_http: Option<AttachedHttpContext>,
 ) -> anyhow::Result<()> {
     let read_only = run_config.read_only;
     let handle = composed.handle().clone();
@@ -746,6 +1058,32 @@ async fn serve_composed(
         run_config: Some(run_config),
     };
     let stop = Arc::new(AtomicBool::new(false));
+    let mut http_handle: Option<(
+        Arc<BackendDaemon>,
+        tokio::task::JoinHandle<anyhow::Result<()>>,
+    )> = None;
+    if let Some(ctx) = attached_http {
+        let daemon = Arc::new(BackendDaemon::new(ctx.daemon_config));
+        daemon
+            .register_attached_session(
+                ctx.session_name,
+                composed.workspace.root().to_path_buf(),
+                composed.workspace.state_dir().to_path_buf(),
+                ctx.isolated,
+                read_only,
+                ctx.resumed,
+                ctx.banner,
+                ctx.settings_path,
+                ctx.isolation_scope,
+                plane.clone(),
+            )
+            .await?;
+        let gateway =
+            BoundHttpGateway::bind(ctx.http_config, Arc::clone(&daemon), Arc::clone(&stop)).await?;
+        eprintln!("host: serving HTTP+SSE gateway {}", gateway.base_url());
+        let task = tokio::spawn(async move { gateway.serve().await });
+        http_handle = Some((daemon, task));
+    }
     let server = HostServer {
         endpoint: endpoint.clone(),
         read_only,
@@ -787,6 +1125,14 @@ async fn serve_composed(
     let serve_result = serve_thread
         .join()
         .map_err(|_| anyhow::anyhow!("host serve thread panicked"))?;
+    if let Some((daemon, task)) = http_handle {
+        let http_res = task
+            .await
+            .map_err(|error| anyhow::anyhow!("http gateway task failed: {error}"))?;
+        let daemon_shutdown = daemon.shutdown_all().await;
+        http_res?;
+        daemon_shutdown?;
+    }
     serve_result?;
     composed_shutdown?;
     Ok(())

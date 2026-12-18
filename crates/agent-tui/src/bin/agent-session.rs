@@ -1,7 +1,8 @@
 //! Persistent command entry for one explicitly configured project/session.
 //! RuntimeActor remains the sole orchestrator; this is a local stdin client.
-#[path = "../delivery_acceptance.rs"]
-mod delivery_acceptance;
+use agent_compose::delivery as delivery_acceptance;
+#[path = "../backend_client.rs"]
+mod backend_client;
 #[path = "../project_profile.rs"]
 mod project_profile;
 #[path = "../session_terminal.rs"]
@@ -66,8 +67,11 @@ struct SessionOptions {
     sessions_after: Option<String>,
     interactive_approvals: bool,
     resume_with_unknown_usage: Option<TaskId>,
+    resume_with_model_change: Option<TaskId>,
     delivery: Option<DeliveryCommand>,
     recipe: Option<String>,
+    backend_url: Option<String>,
+    backend_token_file: Option<std::path::PathBuf>,
 }
 impl SessionOptions {
     fn parse(args: &[String]) -> anyhow::Result<Self> {
@@ -90,8 +94,11 @@ impl SessionOptions {
         let mut sessions_after = None;
         let mut interactive_approvals = false;
         let mut resume_with_unknown_usage = None;
+        let mut resume_with_model_change = None;
         let mut delivery = None;
         let mut recipe = None;
+        let mut backend_url = None;
+        let mut backend_token_file = None;
         for arg in args {
             if let Some(value) = arg.strip_prefix("--settings=") {
                 if settings.replace(std::path::PathBuf::from(value)).is_some() {
@@ -162,6 +169,13 @@ impl SessionOptions {
                 if resume_with_unknown_usage.replace(task_id).is_some() {
                     bail!("pass one Task ID for usage-gap recovery");
                 }
+            } else if let Some(value) = arg.strip_prefix("--resume-with-model-change=") {
+                let task_id = value
+                    .parse()
+                    .context("pass the exact Task ID for a model change")?;
+                if resume_with_model_change.replace(task_id).is_some() {
+                    bail!("pass one Task ID for a model change");
+                }
             } else if let Some(path) = arg.strip_prefix("--export-delivery=") {
                 if delivery
                     .replace(DeliveryCommand::Export(path.into()))
@@ -193,6 +207,18 @@ impl SessionOptions {
             } else if let Some(id) = arg.strip_prefix("--recipe=") {
                 if id.is_empty() || recipe.replace(id.to_owned()).is_some() {
                     bail!("pass one non-empty acceptance recipe ID");
+                }
+            } else if let Some(url) = arg.strip_prefix("--backend-url=") {
+                if url.is_empty() || backend_url.replace(url.to_owned()).is_some() {
+                    bail!("pass one --backend-url=http://127.0.0.1:PORT");
+                }
+            } else if let Some(path) = arg.strip_prefix("--backend-token-file=") {
+                if path.is_empty()
+                    || backend_token_file
+                        .replace(std::path::PathBuf::from(path))
+                        .is_some()
+                {
+                    bail!("pass one --backend-token-file path");
                 }
             } else if !arg.starts_with('-') && goal.is_none() {
                 goal = Some(arg.to_owned());
@@ -240,6 +266,7 @@ impl SessionOptions {
                 || search_sessions.is_some()
                 || interactive_approvals
                 || resume_with_unknown_usage.is_some()
+                || resume_with_model_change.is_some()
                 || delivery.is_some())
         {
             bail!(
@@ -277,6 +304,21 @@ impl SessionOptions {
         {
             bail!(
                 "--resume-with-unknown-usage requires reopening one named session without a new goal"
+            );
+        }
+        if resume_with_model_change.is_some()
+            && (session.is_none()
+                || goal.is_some()
+                || goal_file.is_some()
+                || check_only
+                || delivery.is_some()
+                || list_sessions
+                || search_sessions.is_some()
+                || isolated
+                || resume_with_unknown_usage.is_some())
+        {
+            bail!(
+                "--resume-with-model-change requires an existing named session without a new goal or usage-gap recovery"
             );
         }
         if delivery.is_some()
@@ -317,6 +359,14 @@ impl SessionOptions {
         {
             bail!("goal must be non-empty and within the input limit");
         }
+        if backend_token_file.is_some() && backend_url.is_none() {
+            bail!("--backend-token-file requires --backend-url");
+        }
+        if backend_url.is_some() && check_only {
+            bail!(
+                "--check-settings is a local profile check and cannot be combined with --backend-url"
+            );
+        }
         Ok(Self {
             settings: settings
                 .or_else(|| std::env::var_os("AGENT_SESSION_SETTINGS").map(Into::into)),
@@ -334,8 +384,11 @@ impl SessionOptions {
             sessions_after,
             interactive_approvals,
             resume_with_unknown_usage,
+            resume_with_model_change,
             delivery,
             recipe,
+            backend_url,
+            backend_token_file,
         })
     }
 }
@@ -623,7 +676,7 @@ async fn dispatch(
             .continue_active_task_expecting(Some(task_id))
             .await?
         {
-            ContinueOutcome::Continued { task_id } => {
+            ContinueOutcome::Continued { task_id, .. } => {
                 Ok(json!({"status":"continued","task_id":task_id}))
             }
             ContinueOutcome::ExpectedTaskMismatch { active_task_id } => {
@@ -912,6 +965,7 @@ async fn run(
         isolated,
         interactive_approvals,
         resume_with_unknown_usage,
+        resume_with_model_change,
         ..
     } = options;
     let plain = (instruction_entry || continue_goal) && !jsonl;
@@ -948,6 +1002,15 @@ async fn run(
             != Some(task_id)
     {
         bail!("usage-gap authorization does not match the active Task in this checkpoint");
+    }
+    if let Some(task_id) = resume_with_model_change
+        && plan
+            .as_ref()
+            .and_then(|plan| plan.checkpoint.as_ref())
+            .and_then(|checkpoint| checkpoint.current_task_id)
+            != Some(task_id)
+    {
+        bail!("model change does not match the active Task in this checkpoint");
     }
     let resumed = plan.as_ref().is_some_and(|plan| plan.checkpoint.is_some());
     if continue_goal && !resumed {
@@ -1006,6 +1069,7 @@ async fn run(
         &settings,
         named.is_some(),
         resume_with_unknown_usage,
+        resume_with_model_change,
     )
     .await?;
     let store = CheckpointStore::new(runtime.workspace.state_dir().join("checkpoints"));
@@ -1288,6 +1352,9 @@ fn main() -> anyhow::Result<()> {
             "Use --resume-with-unknown-usage=<Task ID> with an existing named session to retain unknown usage while continuing. The latest dispatch must match the checkpoint and have known usage or a verified failed terminal without accepted output."
         );
         println!(
+            "Use --resume-with-model-change=<Task ID> with the new operator profile and an existing named session. The settled decision limit, used decisions and deadline are retained."
+        );
+        println!(
             "Use --validate-delivery=<absolute directory> --recipe=<id> to run a declared acceptance recipe, or --check-delivery-acceptance=<absolute directory> --recipe=<id> to check its latest local receipt."
         );
         println!(
@@ -1295,6 +1362,9 @@ fn main() -> anyhow::Result<()> {
         );
         println!(
             "Add --failures [--failures-after=<cursor>] to page through earlier failures or --turn=<failed ID> to find one. Add --export-failure=<new absolute directory> to a selected turn to export a learning input."
+        );
+        println!(
+            "Thin-client mode: pass --backend-url=http://127.0.0.1:PORT [--backend-token-file=<path>] (or AGENT_BACKEND_TOKEN) to delegate sessions, streaming turns, review, failures, and delivery to a running `agent-host --daemon`."
         );
         return Ok(());
     }
@@ -1318,6 +1388,9 @@ fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     let mut options = SessionOptions::parse(&args)?;
+    if let Some(backend_url) = options.backend_url.as_deref() {
+        return run_via_backend(&options, backend_url);
+    }
     let interactive_terminal = std::io::stdin().is_terminal() && std::io::stderr().is_terminal();
     if options.interactive_approvals
         && (options.instruction_entry || options.continue_goal)
@@ -1560,9 +1633,9 @@ fn main() -> anyhow::Result<()> {
         unsafe { std::env::set_var(key, value) };
     }
     let mut runtime_builder = tokio::runtime::Builder::new_multi_thread();
-    if cfg!(all(windows, debug_assertions)) {
-        // Unoptimized native verification and model preparation require more
-        // worker stack than the Windows default.
+    if cfg!(debug_assertions) {
+        // Unoptimized review of a stale answer can re-enter turn preparation
+        // on the same worker, including on Linux during cold handoff.
         runtime_builder.thread_stack_size(8 * 1024 * 1024);
     }
     let runtime = runtime_builder.enable_all().build()?;
@@ -1575,6 +1648,117 @@ fn main() -> anyhow::Result<()> {
     ));
     runtime.shutdown_timeout(Duration::from_secs(5));
     if result? == Some(false) {
+        std::process::exit(2);
+    }
+    Ok(())
+}
+
+fn run_via_backend(options: &SessionOptions, backend_url: &str) -> anyhow::Result<()> {
+    let token =
+        backend_client::BackendClient::resolve_token(options.backend_token_file.as_deref())?;
+    let client = backend_client::BackendClient::new(backend_url, token)?;
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    let settings = options.settings.as_deref();
+
+    if options.list_sessions {
+        let result = runtime.block_on(client.list_sessions(None))?;
+        println!("{result}");
+        return Ok(());
+    }
+    if let Some(query) = &options.search_sessions {
+        let result = runtime.block_on(client.search_sessions(
+            None,
+            query,
+            options.sessions_after.as_deref(),
+        ))?;
+        println!("{result}");
+        return Ok(());
+    }
+    if options.review {
+        let name = options
+            .session
+            .as_deref()
+            .context("--review requires --session=<name>")?;
+        let result = match &options.failure_review {
+            Some(FailureReview::Page(after)) => {
+                runtime.block_on(client.failure_history(name, settings, after.as_deref(), None))?
+            }
+            Some(FailureReview::Turn(turn, None)) => {
+                runtime.block_on(client.failure_history(name, settings, None, Some(*turn)))?
+            }
+            Some(FailureReview::Turn(turn, Some(dest))) => {
+                runtime.block_on(client.export_failure(name, settings, *turn, dest))?
+            }
+            None => runtime.block_on(client.review_session(name, settings))?,
+        };
+        println!("{result}");
+        return Ok(());
+    }
+    if let Some(delivery) = &options.delivery {
+        let name = options
+            .session
+            .as_deref()
+            .context("delivery command requires --session=<name>")?;
+        let (result, passed) = match delivery {
+            DeliveryCommand::Export(dest) => (
+                runtime.block_on(client.delivery_path_action(name, "export", settings, dest))?,
+                true,
+            ),
+            DeliveryCommand::Verify(bundle) => (
+                runtime.block_on(client.delivery_path_action(name, "verify", settings, bundle))?,
+                true,
+            ),
+            DeliveryCommand::Validate(bundle) => {
+                let recipe = options
+                    .recipe
+                    .as_deref()
+                    .context("--validate-delivery requires --recipe=<id>")?;
+                let res =
+                    runtime
+                        .block_on(client.delivery_acceptance_action(
+                            name, "validate", settings, bundle, recipe,
+                        ))?;
+                let ok = res.get("passed").and_then(Value::as_bool).unwrap_or(false);
+                (res, ok)
+            }
+            DeliveryCommand::CheckAcceptance(bundle) => {
+                let recipe = options
+                    .recipe
+                    .as_deref()
+                    .context("--check-delivery-acceptance requires --recipe=<id>")?;
+                let res = runtime.block_on(client.delivery_acceptance_action(
+                    name,
+                    "acceptance",
+                    settings,
+                    bundle,
+                    recipe,
+                ))?;
+                let ok = res.get("passed").and_then(Value::as_bool).unwrap_or(false);
+                (res, ok)
+            }
+        };
+        println!("{result}");
+        if !passed {
+            std::process::exit(2);
+        }
+        return Ok(());
+    }
+    let session_name = options.session.clone().unwrap_or_else(new_session_name);
+    let succeeded = runtime.block_on(client.run_turn(
+        &session_name,
+        settings,
+        options.isolated,
+        options.resume_with_unknown_usage,
+        options.resume_with_model_change,
+        options.goal.as_deref(),
+        options.continue_goal,
+        options.instruction_entry || options.continue_goal,
+        options.jsonl,
+        options.interactive_approvals,
+    ))?;
+    if !succeeded {
         std::process::exit(2);
     }
     Ok(())

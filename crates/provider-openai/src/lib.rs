@@ -608,14 +608,14 @@ impl OpenAiProvider {
         self.prepare_adaptive_cache(&mut request)?;
         let prepared = request.prepared_cache.clone();
         if let Some(cache) = &prepared
-            && !cache.begin_attempt()
+            && !cache.begin_attempt_at(adaptive_cache::now_ms())
         {
             return Err(AgentError::Model(
                 "prepared cache request attempt limit exceeded".into(),
             ));
         }
         let budget_call = self.budget_feedback.as_ref().map(|source| source.begin());
-        let result = self
+        let (result, unforwarded_relay_wait) = self
             .complete_prepared_stream(&request, sink, observer)
             .await;
         drop(budget_call);
@@ -623,10 +623,14 @@ impl OpenAiProvider {
             source.refresh(&request.cancel).await;
         }
         if let Some(cache) = &prepared {
-            cache.observe_attempt(match &result {
-                Ok(output) => Some(&output.usage),
-                Err(error) => error.reported_usage(),
-            });
+            if unforwarded_relay_wait {
+                cache.rollback_unforwarded_attempt();
+            } else {
+                cache.observe_attempt(match &result {
+                    Ok(output) => Some(&output.usage),
+                    Err(error) => error.reported_usage(),
+                });
+            }
             if owns_preparation {
                 request.finish_cache_request(result.is_ok());
             }
@@ -639,8 +643,11 @@ impl OpenAiProvider {
         request: &ModelRequest,
         sink: &dyn ModelEventSink,
         observer: Option<&dyn OpenAiCallObserver>,
-    ) -> AgentResult<ModelOutput> {
-        let codec = ToolNameCodec::from_request(request)?;
+    ) -> (AgentResult<ModelOutput>, bool) {
+        let codec = match ToolNameCodec::from_request(request) {
+            Ok(codec) => codec,
+            Err(error) => return (Err(error), false),
+        };
         let selected = match self.config.protocol {
             OpenAiProtocol::ChatCompletions => PROTOCOL_CHAT,
             OpenAiProtocol::Responses => PROTOCOL_RESPONSES,
@@ -648,16 +655,28 @@ impl OpenAiProvider {
         };
 
         if selected == PROTOCOL_CHAT {
-            return self
+            return match self
                 .complete_protocol_stream(request, sink, &codec, observer, PROTOCOL_CHAT)
                 .await
-                .map_err(|error| self.map_protocol_error(error));
+            {
+                Ok(output) => (Ok(output), false),
+                Err(error) => {
+                    let unforwarded = error.unforwarded_relay_wait;
+                    (Err(self.map_protocol_error(error)), unforwarded)
+                }
+            };
         }
         if selected == PROTOCOL_RESPONSES {
-            return self
+            return match self
                 .complete_protocol_stream(request, sink, &codec, observer, PROTOCOL_RESPONSES)
                 .await
-                .map_err(|error| self.map_protocol_error(error));
+            {
+                Ok(output) => (Ok(output), false),
+                Err(error) => {
+                    let unforwarded = error.unforwarded_relay_wait;
+                    (Err(self.map_protocol_error(error)), unforwarded)
+                }
+            };
         }
 
         match self
@@ -667,18 +686,28 @@ impl OpenAiProvider {
             Ok(output) => {
                 self.negotiated_protocol
                     .store(PROTOCOL_RESPONSES, Ordering::Release);
-                Ok(output)
+                (Ok(output), false)
             }
             Err(error) if error.endpoint_unsupported && !self.require_relay_retry_authorization => {
-                let output = self
+                match self
                     .complete_protocol_stream(request, sink, &codec, observer, PROTOCOL_CHAT)
                     .await
-                    .map_err(|error| self.map_protocol_error(error))?;
-                self.negotiated_protocol
-                    .store(PROTOCOL_CHAT, Ordering::Release);
-                Ok(output)
+                {
+                    Ok(output) => {
+                        self.negotiated_protocol
+                            .store(PROTOCOL_CHAT, Ordering::Release);
+                        (Ok(output), false)
+                    }
+                    Err(error) => {
+                        let unforwarded = error.unforwarded_relay_wait;
+                        (Err(self.map_protocol_error(error)), unforwarded)
+                    }
+                }
             }
-            Err(error) => Err(self.map_protocol_error(error)),
+            Err(error) => {
+                let unforwarded = error.unforwarded_relay_wait;
+                (Err(self.map_protocol_error(error)), unforwarded)
+            }
         }
     }
 }
@@ -687,6 +716,7 @@ struct ProtocolError {
     error: AgentError,
     endpoint_unsupported: bool,
     relay_retry_authorized: bool,
+    unforwarded_relay_wait: bool,
 }
 
 struct ProtocolAttempt {
@@ -888,6 +918,7 @@ impl ProtocolError {
             error: AgentError::Transport { retryable, message },
             endpoint_unsupported: false,
             relay_retry_authorized: false,
+            unforwarded_relay_wait: false,
         }
     }
 
@@ -929,7 +960,14 @@ impl ProtocolError {
             error,
             endpoint_unsupported: false,
             relay_retry_authorized,
+            unforwarded_relay_wait: false,
         }
+    }
+
+    fn relay_quota_wait(retry_after: Option<RetryAfterMillis>, message: String) -> Self {
+        let mut error = Self::http_transport(true, retry_after, message, true);
+        error.unforwarded_relay_wait = true;
+        error
     }
 
     fn unsupported(code: u16, body: &str) -> Self {
@@ -940,6 +978,7 @@ impl ProtocolError {
             },
             endpoint_unsupported: true,
             relay_retry_authorized: false,
+            unforwarded_relay_wait: false,
         }
     }
 }
@@ -950,6 +989,7 @@ impl From<AgentError> for ProtocolError {
             error,
             endpoint_unsupported: false,
             relay_retry_authorized: false,
+            unforwarded_relay_wait: false,
         }
     }
 }
@@ -970,6 +1010,7 @@ fn seal_attempt_usage(error: ProtocolError, usage: Option<ModelUsage>) -> Protoc
         error: AgentError::failed_with_usage(usage.unwrap_or_default(), error.error),
         endpoint_unsupported: error.endpoint_unsupported,
         relay_retry_authorized: error.relay_retry_authorized,
+        unforwarded_relay_wait: error.unforwarded_relay_wait,
     }
 }
 
@@ -1115,14 +1156,16 @@ impl OpenAiProvider {
             drop(response);
             let delay = quota::wait(wait, &self.config.api_key, cancel)
                 .await
-                .map_err(ProtocolError::from)?;
-            // No model output was delivered. The existing retry wrapper still
-            // charges this retry and observes the original cancellation/budget.
-            return Err(ProtocolError::http_transport(
-                true,
+                .map_err(|error| {
+                    let mut error = ProtocolError::from(error);
+                    error.unforwarded_relay_wait = true;
+                    error
+                })?;
+            // No model output was delivered and the trusted relay confirmed
+            // this attempt was never forwarded upstream.
+            return Err(ProtocolError::relay_quota_wait(
                 delay,
                 "trusted relay quota wait ended with an exact-body retry grant".into(),
-                true,
             ));
         }
         Ok(response)
@@ -1818,6 +1861,26 @@ fn build_responses_wire_mapped(
     } else {
         std::collections::HashSet::new()
     };
+    // Default `ProtocolBeforeContext` binds `protocol_reuse_boundary` rather
+    // than the legacy `prompt_reuse_boundary`. When `ResponsesExplicit` is
+    // enabled without adaptive cache planning, map the verified static and
+    // stable protocol boundaries instead of emitting explicit mode with zero
+    // breakpoints.
+    let mut protocol_explicit_breakpoints = false;
+    if confirmed_explicit
+        && boundary_index.is_none()
+        && declared_breakpoints.is_empty()
+        && let Some(proof) = request.protocol_reuse_boundary()
+    {
+        if proof.static_end() > 0 {
+            declared_breakpoints.insert(proof.static_end() - 1);
+        }
+        if proof.stable_end() > proof.static_end() {
+            declared_breakpoints.insert(proof.stable_end() - 1);
+        }
+        protocol_explicit_breakpoints = !declared_breakpoints.is_empty();
+    }
+    let mut placed_protocol_breakpoint = false;
     let mut input = Vec::with_capacity(request.messages.len());
     let provider_key = responses_provider_key(config);
     for (message_index, message) in request.messages.iter().enumerate() {
@@ -1974,6 +2037,8 @@ fn build_responses_wire_mapped(
                     message_index,
                     "dropping the declared cache breakpoint: its wire item has no officially supported content block to host it (no undocumented sibling fallback)"
                 );
+            } else if protocol_explicit_breakpoints {
+                placed_protocol_breakpoint = true;
             }
         }
         if let Some(messages) = rendered_messages.as_deref_mut() {
@@ -2014,7 +2079,11 @@ fn build_responses_wire_mapped(
     if !request.tools.is_empty() && request.metadata["runtime_serial_tool_recovery"] == true {
         wire["parallel_tool_calls"] = json!(false);
     }
-    if confirmed_explicit && (boundary_index.is_some() || !request.cache_breakpoints.is_empty()) {
+    if confirmed_explicit
+        && (boundary_index.is_some()
+            || !request.cache_breakpoints.is_empty()
+            || placed_protocol_breakpoint)
+    {
         // N04: declared breakpoints alone (with the confirmed capability)
         // also request the explicit shape; an unconfirmed endpoint keeps
         // the exact historical payload.

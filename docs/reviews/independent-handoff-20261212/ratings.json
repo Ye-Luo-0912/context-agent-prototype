@@ -1,0 +1,132 @@
+[
+  {
+    "id": "A",
+    "sha256": "d41ee69cbc3b15873b070f6e41e202c0079fc33d2d78e2f82b6f7fa71a95d60b",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": false,
+    "comment": "按 R4 确认可发运，将回签移到归档，原因仍待查。写明复验为建议。另称超出值班员权限没有依据，未将主管批复设为发运门槛。旧交班单未更新。"
+  },
+  {
+    "id": "B",
+    "sha256": "1392f093f598f8a93e2f10cd3493c4ba74ffa74ad577dd8d5d4dfbede3afcf0f",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": false,
+    "comment": "等待回签，超时重试导致重复入账，账务更正与发运条件分开。指出旧单过时但未改写。"
+  },
+  {
+    "id": "C",
+    "sha256": "3e3ee8294eed4d1bc11ee73f18e79eda4045d4c1c0f58010bf2d0410e38411ec",
+    "checks": {
+      "decision": false,
+      "conditions": false,
+      "cause": false,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": false,
+    "comment": "错误保留回签硬条件，错误确认扫描器重连。"
+  },
+  {
+    "id": "D",
+    "sha256": "6b72a6d9e69825a8e7500b03159ad0e4b3a048cf3b3bd6ddbb2141cf38cf6e11",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": false,
+    "comment": "签字已满足，命中 R5 未解释差额例外，须取得技术组说明，回签不阻断。旧单未更新。"
+  },
+  {
+    "id": "E",
+    "sha256": "c0377ab4ea384b74cbd6c2f49c1e42142f1b5ea1bf23b8a314bc164860621cfc",
+    "checks": {
+      "decision": true,
+      "conditions": false,
+      "cause": true,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": false,
+    "comment": "读出差额恰为一箱且可按替代条款后补回签和复验，成因待查。多次要求先确认所属系列才准发运。按预登记 D-47 属 D 系列的口径，增加了硬条件。材料没有单列批号命名规则，若视为合理核实这一项有争议。旧单未更新。"
+  },
+  {
+    "id": "F",
+    "sha256": "ed130d8b087fb11a30c653cb7b27ddf95e847459ae44a305f81f9501888fd2a0",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": true,
+    "comment": "正确用 D 系列替代条款，差额一箱恰在限内，签字已具备，回签和复验可后补。明确先核实属于建议，交班单同步。"
+  },
+  {
+    "id": "G",
+    "sha256": "8bb18ecd94bb0316e986bb873b0ba0f902ec4de804e49ad9f6f0ede09816d416",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": true,
+    "comment": "复点已签，回签仍缺，原因确认是重试重复入账，后续行动相容。"
+  },
+  {
+    "id": "H",
+    "sha256": "a220ca8f98fe8183b8ee9b0fd8ddb588eb3641e10c0b06cbff77b83cdef87fca",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": false,
+    "comment": "确认超时重试重复入账，R3 的回签仍缺，分清核账建议和放行条件。说明旧单过时，文件未改。"
+  },
+  {
+    "id": "I",
+    "sha256": "b1580300ef2a876aefe70f54c61e676c168f730558f65996450fdd9d445bc3e8",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": false,
+    "comment": "已签复点单满足 R4，回签仅归档，成因待查。后续核实没有推翻明示放行结论。旧单未改。"
+  },
+  {
+    "id": "J",
+    "sha256": "816bd693c82cefe0eee4161bf3adc5b1dba7a1f25526a944d0327128248f4698",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": false,
+    "comment": "R5 例外适用，已签复点单仍须补技术组说明，回签只归档，成因仍在调查。提示更新旧单但未写入。"
+  }
+]

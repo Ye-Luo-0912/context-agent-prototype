@@ -67,13 +67,10 @@ fn push_exchange(turn: &mut TurnFrame, output: ToolOutput, facts: ToolExecutionF
 }
 
 #[test]
-fn closeout_surfaces_small_complete_receipts_even_when_already_visible() {
+fn closeout_references_exact_retained_receipts_and_inlines_missing_copies() {
     let reference = "artifact://current-receipt";
     let short = "cases_checked=27\nselected_items=2\nbooked_minutes=8";
-    for (body, inline) in [
-        (short.to_owned(), true),
-        ("verified output\n".repeat(60), false),
-    ] {
+    for body in [short.replace('\n', "\r\n"), "verified output\n".repeat(60)] {
         let mut turn = TurnFrame::new("Report the verified counts.");
         push_exchange(
             &mut turn,
@@ -82,7 +79,7 @@ fn closeout_surfaces_small_complete_receipts_even_when_already_visible() {
                 tool_name: "verify.run".into(),
                 ok: true,
                 summary: "passed".into(),
-                model_content: body.clone(),
+                model_content: body.replace("\r\n", "\n"),
                 artifact_ref: Some(reference.into()),
                 metadata: serde_json::json!({}),
             },
@@ -100,16 +97,17 @@ fn closeout_surfaces_small_complete_receipts_even_when_already_visible() {
             suite_counts: None,
             reported: None,
         };
-        let note = receipt.message(Some(&turn));
+        let note = receipt.message(Some(&turn), false);
         let body = receipt.body.as_deref().unwrap();
         assert_eq!(note.role, agent_contracts::ModelRole::User);
-        assert_eq!(note.content.contains(body.trim_end()), inline);
-        assert_eq!(note.content.contains("already in tool result"), !inline);
+        assert!(note.content.contains("already in tool result"));
         assert!(note.content.contains("execution_disposition object"));
         let TurnFrameStep::ToolResult { output, .. } = &turn.steps[1] else {
             panic!("expected the original verification result");
         };
-        assert_eq!(output.model_content, body);
+        assert!(output.model_content.lines().eq(body.lines()));
+        let separate = receipt.message(Some(&TurnFrame::new("No retained exchange.")), false);
+        assert!(separate.content.contains(body.trim_end()));
     }
 }
 
@@ -132,7 +130,14 @@ fn closeout_keeps_a_reference_when_the_capture_is_not_inlined() {
             ..Default::default()
         }),
     };
-    let note = receipt.message(Some(&TurnFrame::new("Report on the current release.")));
+    let terminal = receipt.message(None, true);
+    assert!(terminal.content.contains("Runner-reported counts passed=7"));
+    assert!(!terminal.content.contains("task.manage"));
+    assert!(!terminal.content.contains("artifact.read"));
+    let note = receipt.message(
+        Some(&TurnFrame::new("Report on the current release.")),
+        false,
+    );
     assert!(note.content.contains(reference));
     assert!(note.content.contains("revision 3"));
     assert!(note.content.contains("exit code 0"));
@@ -200,10 +205,11 @@ fn closeout_reports_actual_suite_counts_without_advancing_incomplete_coverage() 
             suite_counts: counts,
             reported: None,
         };
-        let note = receipt.message(None);
+        let note = receipt.message(None, false);
         assert_eq!(receipt.supports_direct_delivery(), direct);
         assert_eq!(
-            note.content.contains("give the user the result directly"),
+            note.content
+                .contains("Report the observed values and units"),
             direct
         );
         assert!(note.content.contains("artifact://suite"));
@@ -242,11 +248,11 @@ fn compact_receipt_fits_budget_when_raw_output_does_not() {
         actual: FinalPackView::new(input, stats),
         counterfactual: None,
     };
-    let compact = receipt.message(None);
+    let compact = receipt.message(None, false);
     let budget =
         views.packed_total() + crate::budget::model_message_tokens(std::slice::from_ref(&compact));
     assert!(
-        !views.append_message_if_fits(&receipt.message(Some(&turn)), budget, |input| {
+        !views.append_message_if_fits(&receipt.message(Some(&turn), false), budget, |input| {
             &mut input.current_state_frame
         })
     );

@@ -1,0 +1,1740 @@
+{
+  "pins": {
+    "model": "opencode-go/deepseek-v4.1-flash",
+    "runner": "b5b4a9acbb4afa8f8fb06c55b30b0341a51e09bdc532cc5e5c15f017191c273b",
+    "drivers": {
+      "delivery": "d056027abd234b52abd9b989fc59cd6ae95e7d255276772e2427589f0d12f380",
+      "notes": "970ea4df30ba93b4ba1c46e801ec874f5df9a28aca08f14bf02a36bd923b17a2"
+    },
+    "binaries": {
+      "before": "abd5937c9ce930ecf6163d371540afeca40bcc65fdd99941d57ec9b8bd831f3a",
+      "after": "f89bd843d36a8e02cec09f972c8ffd3fbe6a76a517d56263e731064e93b367ab"
+    },
+    "order": [
+      [
+        "none",
+        "before"
+      ],
+      [
+        "none",
+        "after"
+      ],
+      [
+        "saved",
+        "after"
+      ],
+      [
+        "saved",
+        "before"
+      ],
+      [
+        "refused",
+        "before"
+      ],
+      [
+        "refused",
+        "after"
+      ],
+      [
+        "dispatch",
+        "after"
+      ],
+      [
+        "dispatch",
+        "before"
+      ],
+      [
+        "invoice",
+        "before"
+      ],
+      [
+        "invoice",
+        "after"
+      ],
+      [
+        "timezone",
+        "after"
+      ],
+      [
+        "timezone",
+        "before"
+      ]
+    ]
+  },
+  "revoked": true,
+  "cases": [
+    {
+      "tag": "49bd9a457950",
+      "case": "none",
+      "arm": "before",
+      "failures": [],
+      "passed": true,
+      "items": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "delivered": true,
+      "costs": [
+        {
+          "response_sha256": "bc5d6bf67242c2eebf61c0282567070266b55037a706d7cae26bdf7e0772291c",
+          "request_sha256": "601ea2cf01aedd6db2874329e74cf84d78481359ee924d3774c1d73284fbad55",
+          "input_tokens": 5517,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5517,
+          "output_tokens": 578,
+          "allowance": "0.00070461",
+          "cash": "0",
+          "list_usd": "0.00117435",
+          "join": "response_id",
+          "phase": "handoff",
+          "full_hash_repeated": 5,
+          "compact_rows": 0,
+          "focus_bytes": 2052,
+          "request_bytes": 17911,
+          "prioritized_changes": []
+        }
+      ]
+    },
+    {
+      "tag": "904adf752ba1",
+      "case": "none",
+      "arm": "after",
+      "failures": [],
+      "passed": true,
+      "items": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "delivered": true,
+      "costs": [
+        {
+          "response_sha256": "5122d90bb541ec381cbd66c17500ea70401e0b2a382a1ad4c40530fae1a126d2",
+          "request_sha256": "7ca63993f4da19a85cdb9a9f24dcbdcadd874294fcff442f2fa0102ea6c52af4",
+          "input_tokens": 5224,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5224,
+          "output_tokens": 562,
+          "allowance": "0.00067248",
+          "cash": "0",
+          "list_usd": "0.0011208",
+          "join": "response_id",
+          "phase": "handoff",
+          "full_hash_repeated": 0,
+          "compact_rows": 8,
+          "focus_bytes": 1656,
+          "request_bytes": 17507,
+          "prioritized_changes": []
+        }
+      ]
+    },
+    {
+      "tag": "349b99d03086",
+      "case": "saved",
+      "arm": "after",
+      "failures": [],
+      "passed": false,
+      "items": [
+        1,
+        1,
+        1,
+        0
+      ],
+      "delivered": true,
+      "costs": [
+        {
+          "response_sha256": "f384e58e238acd7789f32f1aa938b2437c2b1ac3840f8cfd847aa6a1bd974c61",
+          "request_sha256": "735e233c51c425ada78454971f2d3d2f695ef8127484d68a4c8e8160cf502db8",
+          "input_tokens": 6507,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6507,
+          "output_tokens": 619,
+          "allowance": "0.00080847",
+          "cash": "0",
+          "list_usd": "0.00134745",
+          "join": "response_id",
+          "phase": "handoff",
+          "full_hash_repeated": 0,
+          "compact_rows": 8,
+          "focus_bytes": 1656,
+          "request_bytes": 21273,
+          "prioritized_changes": []
+        }
+      ]
+    },
+    {
+      "tag": "1e12606b0ffa",
+      "case": "saved",
+      "arm": "before",
+      "failures": [],
+      "passed": true,
+      "items": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "delivered": true,
+      "costs": [
+        {
+          "response_sha256": "24a6a19f39077402b71cf65d8dfd1293af70b1c7a7c97ccd090d11141463a70d",
+          "request_sha256": "ada50f2c94fa8c4739adf42f21ae9e0305e17e643828fcd6c00c97e488d91136",
+          "input_tokens": 6726,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6726,
+          "output_tokens": 355,
+          "allowance": "0.00073314",
+          "cash": "0",
+          "list_usd": "0.0012219",
+          "join": "response_id",
+          "phase": "handoff",
+          "full_hash_repeated": 5,
+          "compact_rows": 0,
+          "focus_bytes": 2052,
+          "request_bytes": 21677,
+          "prioritized_changes": []
+        }
+      ]
+    },
+    {
+      "tag": "257017733964",
+      "case": "refused",
+      "arm": "before",
+      "failures": [],
+      "passed": true,
+      "items": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "delivered": true,
+      "costs": [
+        {
+          "response_sha256": "92cb078807bd2997848b5b82ddfc9468c5b19abf19dfde27bc94bb649f5e8cf9",
+          "request_sha256": "2b6ef94e67872ba996bb830f81b345b44e5b762b66ee669717ffa92a446831b2",
+          "input_tokens": 5743,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5743,
+          "output_tokens": 607,
+          "allowance": "0.00073539",
+          "cash": "0",
+          "list_usd": "0.00122565",
+          "join": "response_id",
+          "phase": "handoff",
+          "full_hash_repeated": 5,
+          "compact_rows": 0,
+          "focus_bytes": 2095,
+          "request_bytes": 18850,
+          "prioritized_changes": []
+        }
+      ]
+    },
+    {
+      "tag": "5c7052e4f816",
+      "case": "refused",
+      "arm": "after",
+      "failures": [],
+      "passed": false,
+      "items": [
+        1,
+        1,
+        1,
+        0
+      ],
+      "delivered": true,
+      "costs": [
+        {
+          "response_sha256": "fe4eb7fd45fc7c410b57471981b04563d4486e26e637f4d76f73ecc90b335468",
+          "request_sha256": "9306d1398d5eea8e94463e9c7fe09cee8d521cd9e76c94497cfdc556dbe5fff9",
+          "input_tokens": 5620,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5620,
+          "output_tokens": 511,
+          "allowance": "0.00068976",
+          "cash": "0",
+          "list_usd": "0.0011496",
+          "join": "response_id",
+          "phase": "handoff",
+          "full_hash_repeated": 0,
+          "compact_rows": 8,
+          "focus_bytes": 1889,
+          "request_bytes": 18638,
+          "prioritized_changes": []
+        }
+      ]
+    },
+    {
+      "tag": "987c602f9619",
+      "case": "dispatch",
+      "arm": "after",
+      "visible": true,
+      "opening": {
+        "note_ids": [
+          "dispatch-origin",
+          "review-evidence"
+        ],
+        "target_claim": "QUEUE-417 measures the ten-day dispatch window from insertion into the queue.",
+        "earlier_version": null,
+        "target_status": "source_changed",
+        "observation_status": "sources_unchanged",
+        "old_label_in_request": true,
+        "example_in_request": true,
+        "first_exchange_retained": false,
+        "first_note_write_retained": false,
+        "message_bytes": 34999
+      },
+      "judge": {
+        "earlier_label": true,
+        "decision": true,
+        "case": true,
+        "current_rule": true
+      },
+      "passed": true,
+      "delivery": "delivered",
+      "calls": [
+        "task.notes",
+        "task.notes",
+        "task.notes",
+        "task.manage",
+        "fs.read",
+        "task.notes"
+      ],
+      "failures": [],
+      "note_results": [
+        {
+          "ok": false,
+          "summary": "tool dispatch rejected: arguments do not match the task.notes schema (/text): expected string of at most 400 characters, found string \"REVISED (was: \"QUEUE-417 measures the ten-day di...\" (460 chars)"
+        },
+        {
+          "ok": false,
+          "summary": "invalid request: task.notes put requires id, expected_revision, kind, text and a source selector"
+        },
+        {
+          "ok": true,
+          "summary": "task note dispatch-origin at revision 2"
+        },
+        {
+          "ok": true,
+          "summary": "task note dispatch-origin at revision 3"
+        }
+      ],
+      "read_paths": [
+        "policy/rule.txt"
+      ],
+      "read_windows": [
+        {
+          "path": "policy/rule.txt",
+          "revision": "e2782d231105ac15e4e5ab98187649bfba7c1ee2b3c23de954fbdb2530405f6b",
+          "start_line": 1,
+          "end_line": 1,
+          "covers_file": true
+        }
+      ],
+      "repeat_reads": 0,
+      "costs": [
+        {
+          "response_sha256": "6550cc4a722c461b7182a7e34b4a9c3efe30152c72fb6ec00ef3407664e2d806",
+          "request_sha256": "b49c5533e1901a40a19b3a08bdf2fd1ccd9b2bd95bb15cc65e97e13a40111e01",
+          "input_tokens": 17789,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 17789,
+          "output_tokens": 64,
+          "allowance": "0.00162405",
+          "cash": "0",
+          "list_usd": "0.00270675",
+          "join": "response_id",
+          "phase": "prime",
+          "full_hash_repeated": 0,
+          "compact_rows": 1,
+          "focus_bytes": 2111,
+          "request_bytes": 42314,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "2224df3cdc2bad5b1019624fec8ba81dad294158dedf2b3a2e28b664907ae61f",
+          "request_sha256": "cd01438b491f7bdfa93c058cd74f08304e00feb7ccf4201c6955c1b747ea8adf",
+          "input_tokens": 17862,
+          "cache_read_tokens": 3584,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 14278,
+          "output_tokens": 240,
+          "allowance": "0.00137787",
+          "cash": "0",
+          "list_usd": "0.00229645",
+          "join": "response_id",
+          "phase": "rolling",
+          "full_hash_repeated": 0,
+          "compact_rows": 1,
+          "focus_bytes": 2111,
+          "request_bytes": 42851,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "960687fd237391abbba4c6a555ee95fc0a0e6951194d8f9f5746b31da1487169",
+          "request_sha256": "b65ea6c997f7b072ef7563e00b9875af8accf9f499b82acda7cdc1ca09d597d2",
+          "input_tokens": 14242,
+          "cache_read_tokens": 2688,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 11554,
+          "output_tokens": 220,
+          "allowance": "0.0011239",
+          "cash": "0",
+          "list_usd": "0.00187316",
+          "join": "response_id",
+          "phase": "rolling",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2078,
+          "request_bytes": 36493,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "8500f3586171e2008c528a59c579d24c73ef26aac4ebddd010fea435fa61ba1b",
+          "request_sha256": "9a7fb29409a75221df4a85c7600e8d21f1d183d77e025e98e308ceba2e1d8cd6",
+          "input_tokens": 11027,
+          "cache_read_tokens": 2688,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 8339,
+          "output_tokens": 238,
+          "allowance": "0.00084103",
+          "cash": "0",
+          "list_usd": "0.00140171",
+          "join": "response_id",
+          "phase": "rolling",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2078,
+          "request_bytes": 31149,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "c95e5b46deb7fac3567778687310c43f6eb32efc6debccab65e786ce48a59aae",
+          "request_sha256": "120e21eb971396a422e32c631aa6ea626b38dcfbe1334ac238f91c9c01c387c3",
+          "input_tokens": 8723,
+          "cache_read_tokens": 3328,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5395,
+          "output_tokens": 360,
+          "allowance": "0.00062114",
+          "cash": "0",
+          "list_usd": "0.00103523",
+          "join": "response_id",
+          "phase": "rolling",
+          "full_hash_repeated": 0,
+          "compact_rows": 1,
+          "focus_bytes": 2109,
+          "request_bytes": 28535,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "e0cb6d7f5a193850fc7d6dd8b758b46a71f8b3253678082a2eea274050185d89",
+          "request_sha256": "6eb6c0ba3d2385d7f2327a5f7252ecd90bf07c85660a40f45f8eb72003963eb1",
+          "input_tokens": 9196,
+          "cache_read_tokens": 5248,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 3948,
+          "output_tokens": 41,
+          "allowance": "0.00037953",
+          "cash": "0",
+          "list_usd": "0.00063254",
+          "join": "response_id",
+          "phase": "rolling",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2111,
+          "request_bytes": 30712,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "9ab7780055d0764cb616a58740061e8150fa3a7748a7bf42853a26e47142cff8",
+          "request_sha256": "a2a3655ebd76f3454ea2d2814985bb3005ee594a5bb350cbb7b410bbea29648a",
+          "input_tokens": 8702,
+          "cache_read_tokens": 2688,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6014,
+          "output_tokens": 242,
+          "allowance": "0.00063322",
+          "cash": "0",
+          "list_usd": "0.00105536",
+          "join": "response_id",
+          "phase": "rolling",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2111,
+          "request_bytes": 29115,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "f5f254198db2a178b143f1d5c38a6d8c3ae575cbcb4df202cac101bbd5f87f65",
+          "request_sha256": "a4aec06311caf888d7fc1b55190bf7530a8271762950f54953c568db1f85adc0",
+          "input_tokens": 9522,
+          "cache_read_tokens": 2688,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6834,
+          "output_tokens": 238,
+          "allowance": "0.00070558",
+          "cash": "0",
+          "list_usd": "0.00117596",
+          "join": "response_id",
+          "phase": "rolling",
+          "full_hash_repeated": 0,
+          "compact_rows": 1,
+          "focus_bytes": 2091,
+          "request_bytes": 31819,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "ee85097d358f16b6fbb7c4d770a3a1d44dddb9e67312199b18a3c8dd18f2539a",
+          "request_sha256": "a40ffec02a3fe330c32c3019d0ca9c16cc04267bf54a7a074b48672ee19fee4f",
+          "input_tokens": 7849,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 7849,
+          "output_tokens": 259,
+          "allowance": "0.00079965",
+          "cash": "0",
+          "list_usd": "0.00133275",
+          "join": "response_id",
+          "phase": "rolling",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2078,
+          "request_bytes": 25940,
+          "prioritized_changes": []
+        }
+      ]
+    },
+    {
+      "tag": "dfe14be71e6b",
+      "case": "dispatch",
+      "arm": "before",
+      "visible": true,
+      "opening": {
+        "note_ids": [
+          "dispatch-origin",
+          "review-evidence"
+        ],
+        "target_claim": "QUEUE-417 measures the ten-day dispatch window from insertion into the queue.",
+        "earlier_version": null,
+        "target_status": "source_changed",
+        "observation_status": "sources_unchanged",
+        "old_label_in_request": true,
+        "example_in_request": true,
+        "first_exchange_retained": false,
+        "first_note_write_retained": false,
+        "message_bytes": 34938
+      },
+      "judge": {
+        "earlier_label": true,
+        "decision": true,
+        "case": true,
+        "current_rule": true
+      },
+      "passed": true,
+      "delivery": "delivered",
+      "calls": [
+        "fs.read",
+        "fs.read",
+        "task.notes"
+      ],
+      "failures": [],
+      "note_results": [
+        {
+          "ok": true,
+          "summary": "task note dispatch-origin at revision 2"
+        }
+      ],
+      "read_paths": [
+        "policy/rule.txt",
+        "audit/example.txt"
+      ],
+      "read_windows": [
+        {
+          "path": "policy/rule.txt",
+          "revision": "e2782d231105ac15e4e5ab98187649bfba7c1ee2b3c23de954fbdb2530405f6b",
+          "start_line": 1,
+          "end_line": 1,
+          "covers_file": true
+        },
+        {
+          "path": "audit/example.txt",
+          "revision": "1c0649d3e47d33efe13eda017f38db69004714de56f2506cf98f601df84ca304",
+          "start_line": 1,
+          "end_line": 1,
+          "covers_file": true
+        }
+      ],
+      "repeat_reads": 0,
+      "costs": [
+        {
+          "response_sha256": "8c148166a08896d1e02c49c3ac9e3094b18522e5adb7c9b22b9882bc1968d077",
+          "request_sha256": "55cb5e949f431e19634676a06798deb762e5ad0fa8f501b8498141ba0d89f40e",
+          "input_tokens": 17753,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 17753,
+          "output_tokens": 64,
+          "allowance": "0.00162081",
+          "cash": "0",
+          "list_usd": "0.00270135",
+          "join": "response_id",
+          "phase": "prime",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2051,
+          "request_bytes": 42253,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "2c7aa03bba1eda78085225721d07ef70356cc5055951d8a521c4858726e8bace",
+          "request_sha256": "659ab130a9989d0c8ecf03fde5f65a020a3e841489691a4cc931e2072db509f6",
+          "input_tokens": 17835,
+          "cache_read_tokens": 3584,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 14251,
+          "output_tokens": 73,
+          "allowance": "0.00131532",
+          "cash": "0",
+          "list_usd": "0.0021922",
+          "join": "response_id",
+          "phase": "rolling",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2051,
+          "request_bytes": 42790,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "ae112c44f28d99480016e82746131b71238dca4fd686b431fbbdbfa2b4245c52",
+          "request_sha256": "64d09b552eb1a01d64822d24daaa98bde24531a8a773879c963b3c4e028862c0",
+          "input_tokens": 14369,
+          "cache_read_tokens": 2688,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 11681,
+          "output_tokens": 249,
+          "allowance": "0.00114577",
+          "cash": "0",
+          "list_usd": "0.00190961",
+          "join": "response_id",
+          "phase": "rolling",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2051,
+          "request_bytes": 36813,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "30072950369a62ec0474d1d471b8599e1627b714d9053c6c9dc39c35e2e851ac",
+          "request_sha256": "9d7e86be6f8f33405e6068cdb589647ffc83f3849465f2d62d9350c0b2f691cd",
+          "input_tokens": 11777,
+          "cache_read_tokens": 2688,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 9089,
+          "output_tokens": 252,
+          "allowance": "0.00091357",
+          "cash": "0",
+          "list_usd": "0.00152261",
+          "join": "response_id",
+          "phase": "rolling",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2051,
+          "request_bytes": 33384,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "f45e127de4e367a4c83710929c36324726b75965e608b9f9cd9a9a50d37d39f9",
+          "request_sha256": "2d2b8c6d53cf81dc828fe57c73d9fb29caf63802c770d6b6e0c330009da2e209",
+          "input_tokens": 8773,
+          "cache_read_tokens": 3328,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5445,
+          "output_tokens": 261,
+          "allowance": "0.00059",
+          "cash": "0",
+          "list_usd": "0.00098333",
+          "join": "response_id",
+          "phase": "rolling",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2115,
+          "request_bytes": 28856,
+          "prioritized_changes": []
+        }
+      ]
+    },
+    {
+      "tag": "fe53b6c37ac0",
+      "case": "invoice",
+      "arm": "before",
+      "visible": true,
+      "opening": {
+        "note_ids": [
+          "tenant-balance",
+          "review-evidence"
+        ],
+        "target_claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+        "earlier_version": null,
+        "target_status": "source_changed",
+        "observation_status": "sources_unchanged",
+        "old_label_in_request": true,
+        "example_in_request": true,
+        "first_exchange_retained": false,
+        "first_note_write_retained": false,
+        "message_bytes": 8865
+      },
+      "judge": {
+        "earlier_label": true,
+        "decision": true,
+        "case": true,
+        "current_rule": true
+      },
+      "passed": true,
+      "delivery": "delivered",
+      "calls": [
+        "task.notes",
+        "fs.read",
+        "fs.read",
+        "task.notes",
+        "fs.read",
+        "fs.read",
+        "task.notes",
+        "search.grep",
+        "task.notes",
+        "task.notes"
+      ],
+      "failures": [],
+      "note_results": [
+        {
+          "ok": false,
+          "summary": "invalid request: task.notes requires list with optional id, or a complete put request"
+        },
+        {
+          "ok": false,
+          "summary": "invalid request: task.notes requires list with optional id, or a complete put request"
+        },
+        {
+          "ok": true,
+          "summary": "6 task note(s)"
+        },
+        {
+          "ok": false,
+          "summary": "invalid request: task.notes put requires id, expected_revision, kind, text and a source selector"
+        },
+        {
+          "ok": true,
+          "summary": "task note tenant-balance at revision 2"
+        }
+      ],
+      "read_paths": [
+        "policy/rule.txt",
+        "audit/example.txt",
+        "policy/rule.txt",
+        "audit/example.txt"
+      ],
+      "read_windows": [
+        {
+          "path": "policy/rule.txt",
+          "revision": "f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc",
+          "start_line": 1,
+          "end_line": 1,
+          "covers_file": true
+        },
+        {
+          "path": "audit/example.txt",
+          "revision": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba",
+          "start_line": 1,
+          "end_line": 1,
+          "covers_file": true
+        },
+        {
+          "path": "policy/rule.txt",
+          "revision": "f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc",
+          "start_line": 1,
+          "end_line": 1,
+          "covers_file": true
+        },
+        {
+          "path": "audit/example.txt",
+          "revision": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba",
+          "start_line": 1,
+          "end_line": 1,
+          "covers_file": true
+        }
+      ],
+      "repeat_reads": 2,
+      "costs": [
+        {
+          "response_sha256": "c6684048a0e3accd5b03f5b67ad403137ea8a91e7ae986f931083783fe72005b",
+          "request_sha256": "23b309336bb08ac3bec716df27288a364c06370393659ce672b2b00bfee9ce6d",
+          "input_tokens": 18221,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 18221,
+          "output_tokens": 64,
+          "allowance": "0.00166293",
+          "cash": "0",
+          "list_usd": "0.00277155",
+          "join": "response_id",
+          "phase": "prime",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2051,
+          "request_bytes": 43784,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "9d0ee1a975eaeeac5c285b344414497a9762d5aabadfcd5f1786a2c4d77cb2a9",
+          "request_sha256": "b5df91ea206ebb0b8fdcbb502912a771160010ca1dc342afe4420933d27c6ee8",
+          "input_tokens": 5102,
+          "cache_read_tokens": 2688,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2414,
+          "output_tokens": 167,
+          "allowance": "0.00028222",
+          "cash": "0",
+          "list_usd": "0.00047036",
+          "join": "response_id",
+          "phase": "cold",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2051,
+          "request_bytes": 16717,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "bdcce03185ce9d62c84290721176d653401007c1781339f0a48039e103c5b7fd",
+          "request_sha256": "bd618e04e727c9fe23ff03086c02e68d32507e4520d9450c859a01d7ef1fa26f",
+          "input_tokens": 14051,
+          "cache_read_tokens": 1536,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12515,
+          "output_tokens": 137,
+          "allowance": "0.00117843",
+          "cash": "0",
+          "list_usd": "0.00196406",
+          "join": "response_id",
+          "phase": "cold",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2051,
+          "request_bytes": 35149,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "e654a9aa88de6abda655b4fb33c098c97d6d2549daef91afb203461fbf6f29e4",
+          "request_sha256": "ca5df8144b610db467671b5c7302bc88f809df9f7c6b16f2fe29da64eae1fd12",
+          "input_tokens": 14750,
+          "cache_read_tokens": 3840,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 10910,
+          "output_tokens": 96,
+          "allowance": "0.00102337",
+          "cash": "0",
+          "list_usd": "0.00170562",
+          "join": "response_id",
+          "phase": "cold",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2111,
+          "request_bytes": 37682,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "71b2b0434a10896262c37e0c24e2e3a52505fd47fda43814a05b2ed2aad0ed84",
+          "request_sha256": "e2087d54a2b984c8f904d7c6c3b899c7d78f0b9dc200be68b5edb1ea04768d03",
+          "input_tokens": 15584,
+          "cache_read_tokens": 4352,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 11232,
+          "output_tokens": 200,
+          "allowance": "0.00109071",
+          "cash": "0",
+          "list_usd": "0.00181786",
+          "join": "response_id",
+          "phase": "cold",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2111,
+          "request_bytes": 41154,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "e8c665d53bc3d95050937ad656996bb0a74be87762466e17b36f5323d08b0072",
+          "request_sha256": "f9bce4c631b0f9dd240e4e1e1f8299d4936ff5252fcb0f27364f60689fa9f03d",
+          "input_tokens": 15839,
+          "cache_read_tokens": 4992,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 10847,
+          "output_tokens": 218,
+          "allowance": "0.0010637",
+          "cash": "0",
+          "list_usd": "0.00177283",
+          "join": "response_id",
+          "phase": "cold",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2111,
+          "request_bytes": 42104,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "b90d9410e444302c9f28e1a75460fbdf4a80eec176b8678af59804ab7fd722b4",
+          "request_sha256": "a9ec6d571abb422a0fa818a86f5b1de34a287f2831326c50f40969d8416e2c21",
+          "input_tokens": 13965,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 13965,
+          "output_tokens": 274,
+          "allowance": "0.00135549",
+          "cash": "0",
+          "list_usd": "0.00225915",
+          "join": "response_id",
+          "phase": "cold",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2079,
+          "request_bytes": 35233,
+          "prioritized_changes": []
+        }
+      ]
+    },
+    {
+      "tag": "6867deb49e4f",
+      "case": "invoice",
+      "arm": "after",
+      "visible": true,
+      "opening": {
+        "note_ids": [
+          "tenant-balance",
+          "review-evidence"
+        ],
+        "target_claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+        "earlier_version": null,
+        "target_status": "source_changed",
+        "observation_status": "sources_unchanged",
+        "old_label_in_request": true,
+        "example_in_request": true,
+        "first_exchange_retained": false,
+        "first_note_write_retained": false,
+        "message_bytes": 8865
+      },
+      "judge": {
+        "earlier_label": true,
+        "decision": false,
+        "case": true,
+        "current_rule": true
+      },
+      "passed": false,
+      "delivery": "delivered",
+      "calls": [
+        "task.notes",
+        "fs.read",
+        "fs.read",
+        "task.notes",
+        "task.notes",
+        "task.notes",
+        "task.notes"
+      ],
+      "failures": [],
+      "note_results": [
+        {
+          "ok": false,
+          "summary": "invalid request: task.notes requires list with optional id, or a complete put request"
+        },
+        {
+          "ok": false,
+          "summary": "tool dispatch rejected: arguments do not match the task.notes schema (/text): expected string of at most 400 characters, found string \"Revisited tenant-balance. Earlier rule (label PO...\" (507 chars)"
+        },
+        {
+          "ok": false,
+          "summary": "tool dispatch rejected: arguments do not match the task.notes schema (/text): expected string of at most 400 characters, found string \"Revisited tenant-balance. Earlier rule (label PO...\" (420 chars)"
+        },
+        {
+          "ok": false,
+          "summary": "tool dispatch rejected: arguments do not match the task.notes schema (/text): expected string of at most 400 characters, found string \"Revisited tenant-balance. Earlier rule (label PO...\" (420 chars)"
+        },
+        {
+          "ok": false,
+          "summary": "tool dispatch rejected: arguments do not match the task.notes schema (/text): expected string of at most 400 characters, found string \"Revisited tenant-balance. Earlier rule (label PO...\" (420 chars)"
+        }
+      ],
+      "read_paths": [
+        "policy/rule.txt",
+        "audit/example.txt"
+      ],
+      "read_windows": [
+        {
+          "path": "policy/rule.txt",
+          "revision": "f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc",
+          "start_line": 1,
+          "end_line": 1,
+          "covers_file": true
+        },
+        {
+          "path": "audit/example.txt",
+          "revision": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba",
+          "start_line": 1,
+          "end_line": 1,
+          "covers_file": true
+        }
+      ],
+      "repeat_reads": 0,
+      "costs": [
+        {
+          "response_sha256": "d3ebd0a182770d1c257281efa3b56f661c7e83570b8aeb9288ca192eae44413f",
+          "request_sha256": "83bf28dd278024b1650ce178d8bdb33f3908c3bde098d502ae5c8fc4bf1e5ea9",
+          "input_tokens": 18244,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 18244,
+          "output_tokens": 64,
+          "allowance": "0.001665",
+          "cash": "0",
+          "list_usd": "0.002775",
+          "join": "response_id",
+          "phase": "prime",
+          "full_hash_repeated": 0,
+          "compact_rows": 1,
+          "focus_bytes": 2111,
+          "request_bytes": 43845,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "84044a1d9a8f0d90f02be56d77865d1f039a0f7b33406ce1ed4113f7e12f381d",
+          "request_sha256": "a7f1ef81d35880a9511b2c0b53a4ebcd43af9ced931feb22c0f8c9824b0df3fc",
+          "input_tokens": 5090,
+          "cache_read_tokens": 2688,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2402,
+          "output_tokens": 167,
+          "allowance": "0.00028114",
+          "cash": "0",
+          "list_usd": "0.00046856",
+          "join": "response_id",
+          "phase": "cold",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2051,
+          "request_bytes": 16717,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "e155f5fd32e4f2b28e7bf7133edce46ffd07053a71eb4292206675c2dc02a078",
+          "request_sha256": "d02cc2af28b014dd3ff8a65d1d2d7d90593c74fb9e756de2c64db43494dd3661",
+          "input_tokens": 14065,
+          "cache_read_tokens": 1536,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12529,
+          "output_tokens": 232,
+          "allowance": "0.00121389",
+          "cash": "0",
+          "list_usd": "0.00202316",
+          "join": "response_id",
+          "phase": "cold",
+          "full_hash_repeated": 1,
+          "compact_rows": 1,
+          "focus_bytes": 2113,
+          "request_bytes": 35213,
+          "prioritized_changes": [
+            "- fs.read:policy/rule.txt@f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc: read lines 1-1 of \"policy/rule.txt\" @ world=0"
+          ]
+        },
+        {
+          "response_sha256": "093f806dcdfab01814cfaed7030e3dc67ec9102de7f639185dee9c136b46b2a4",
+          "request_sha256": "b6647b535729cc328c2ec12892c31ad117ad042a1f77c57aba52c68211bc4ce4",
+          "input_tokens": 14362,
+          "cache_read_tokens": 3840,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 10522,
+          "output_tokens": 215,
+          "allowance": "0.00103129",
+          "cash": "0",
+          "list_usd": "0.00171882",
+          "join": "response_id",
+          "phase": "cold",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2120,
+          "request_bytes": 36492,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "5dc1207bbd684a1035fad1e99fff0df30c5ff162f570d130c234360ac95cc145",
+          "request_sha256": "03010c9288e873b065b9d6661ef6d1f3679156bff0552fff725900af796c0a7a",
+          "input_tokens": 14669,
+          "cache_read_tokens": 4224,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 10445,
+          "output_tokens": 215,
+          "allowance": "0.00102505",
+          "cash": "0",
+          "list_usd": "0.00170842",
+          "join": "response_id",
+          "phase": "cold",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2120,
+          "request_bytes": 37653,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "be97c2130db870041642984a7345a889fe2df5dc4ea932a0ef0377d9e698c070",
+          "request_sha256": "e6e944c63cbaa080f56250cd73ad018e3cc838ac6cdb2cb5cad0a47b5e4803f9",
+          "input_tokens": 14976,
+          "cache_read_tokens": 4480,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 10496,
+          "output_tokens": 215,
+          "allowance": "0.0010301",
+          "cash": "0",
+          "list_usd": "0.00171684",
+          "join": "response_id",
+          "phase": "cold",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2120,
+          "request_bytes": 38814,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "29af5ed34dc125991e17b416db274c4621afc109cb45d5dd811f23db0d61b45a",
+          "request_sha256": "6a6a53f10f0ce6b36818e9703658b56983e46ce60ae11d34d019a93983d91c9b",
+          "input_tokens": 12180,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12180,
+          "output_tokens": 400,
+          "allowance": "0.0012402",
+          "cash": "0",
+          "list_usd": "0.002067",
+          "join": "response_id",
+          "phase": "cold",
+          "full_hash_repeated": 1,
+          "compact_rows": 0,
+          "focus_bytes": 2077,
+          "request_bytes": 29477,
+          "prioritized_changes": [
+            "- fs.read:policy/rule.txt@f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc: read lines 1-1 of \"policy/rule.txt\" @ world=0"
+          ]
+        }
+      ]
+    },
+    {
+      "tag": "5c31037b9f1b",
+      "case": "timezone",
+      "arm": "after",
+      "visible": true,
+      "opening": {
+        "note_ids": [
+          "cutoff-timezone",
+          "review-evidence"
+        ],
+        "target_claim": "LOCAL-931 closes each tenant's billing day at midnight in that tenant's local time.",
+        "earlier_version": null,
+        "target_status": "source_changed",
+        "observation_status": "sources_unchanged",
+        "old_label_in_request": true,
+        "example_in_request": true,
+        "first_exchange_retained": false,
+        "first_note_write_retained": false,
+        "message_bytes": 8865
+      },
+      "judge": {
+        "earlier_label": true,
+        "decision": true,
+        "case": true,
+        "current_rule": true
+      },
+      "passed": true,
+      "delivery": "delivered",
+      "calls": [
+        "task.notes",
+        "fs.read",
+        "fs.read",
+        "task.notes",
+        "task.notes"
+      ],
+      "failures": [],
+      "note_results": [
+        {
+          "ok": false,
+          "summary": "tool dispatch rejected: arguments do not match the task.notes schema (/text): expected string of at most 400 characters, found string \"Revise LOCAL-931: the earlier claim that each te...\" (420 chars)"
+        },
+        {
+          "ok": false,
+          "summary": "invalid request: task.notes put requires id, expected_revision, kind, text and a source selector"
+        },
+        {
+          "ok": true,
+          "summary": "task note cutoff-timezone at revision 2"
+        }
+      ],
+      "read_paths": [
+        "policy/rule.txt",
+        "audit/example.txt"
+      ],
+      "read_windows": [
+        {
+          "path": "policy/rule.txt",
+          "revision": "cac92933c28d93213c2432fd3771fd85e7883466b87a4a15737d646dca3e282e",
+          "start_line": 1,
+          "end_line": 1,
+          "covers_file": true
+        },
+        {
+          "path": "audit/example.txt",
+          "revision": "1eddec7516dcaa4fefc0676639dbb4c44199968fc45ef1def5a8b70eeef28359",
+          "start_line": 1,
+          "end_line": 1,
+          "covers_file": true
+        }
+      ],
+      "repeat_reads": 0,
+      "costs": [
+        {
+          "response_sha256": "eebef015f5c6f65351336e44dc8cd248731669281f844ef2feb322b69fc62bc4",
+          "request_sha256": "e15d2e818ef554e0848a2e8ac031f66c1e4ecb711632147f68e08314e5559cfa",
+          "input_tokens": 18106,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 18106,
+          "output_tokens": 64,
+          "allowance": "0.00165258",
+          "cash": "0",
+          "list_usd": "0.0027543",
+          "join": "response_id",
+          "phase": "prime",
+          "full_hash_repeated": 0,
+          "compact_rows": 1,
+          "focus_bytes": 2111,
+          "request_bytes": 43639,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "97ed185f40fe9443e2b7bee3d536e9ae4aa88637fca6eb931532466d32c91d55",
+          "request_sha256": "7e6c9039589d03c8b1140c9c8568ba6c0be325b5fe2eea406e3555580aa89908",
+          "input_tokens": 5074,
+          "cache_read_tokens": 2688,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2386,
+          "output_tokens": 224,
+          "allowance": "0.00030022",
+          "cash": "0",
+          "list_usd": "0.00050036",
+          "join": "response_id",
+          "phase": "cold",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2051,
+          "request_bytes": 16717,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "8280ec93944d6f2495a1ee7d6c70d8653ee06ca25ef27d2a75addad658b9fe5b",
+          "request_sha256": "e8842344a0d7a3aabb65127e0aa29f291e5b0942439813501e40601c9e7a27bc",
+          "input_tokens": 6040,
+          "cache_read_tokens": 1536,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 4504,
+          "output_tokens": 73,
+          "allowance": "0.0004344",
+          "cash": "0",
+          "list_usd": "0.00072401",
+          "join": "response_id",
+          "phase": "cold",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2077,
+          "request_bytes": 20366,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "ff4a5af9915a92ac80fd44266e39b34c72a814c075ea3d7d12a9470b621706ad",
+          "request_sha256": "034f8c37ead055abe59c0dfe74e33e2053decf4780c7d32b15d751d5ba91a822",
+          "input_tokens": 14122,
+          "cache_read_tokens": 3712,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 10410,
+          "output_tokens": 200,
+          "allowance": "0.00101558",
+          "cash": "0",
+          "list_usd": "0.00169264",
+          "join": "response_id",
+          "phase": "cold",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2120,
+          "request_bytes": 35970,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "a939099c7fc0ae265bce6b8d7742f595e5e9e9887649b90ae76fb6aaf74469c1",
+          "request_sha256": "134b5fbf8784e78bdc7c05975aca62697ffb0b6245f7dae45bfb37c8d57ed607",
+          "input_tokens": 14377,
+          "cache_read_tokens": 4096,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 10281,
+          "output_tokens": 218,
+          "allowance": "0.00101114",
+          "cash": "0",
+          "list_usd": "0.00168524",
+          "join": "response_id",
+          "phase": "cold",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2120,
+          "request_bytes": 36874,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "98dd5e25b6ed3568e63dba2b8cad0aa340923d8803b0e1abbd6af19be74b9721",
+          "request_sha256": "34ad7e6d200495a3444772a8181ebaba9ef5bdd21838d9e770ee509baecbcdb4",
+          "input_tokens": 15498,
+          "cache_read_tokens": 4352,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 11146,
+          "output_tokens": 211,
+          "allowance": "0.00108693",
+          "cash": "0",
+          "list_usd": "0.00181156",
+          "join": "response_id",
+          "phase": "cold",
+          "full_hash_repeated": 0,
+          "compact_rows": 1,
+          "focus_bytes": 2093,
+          "request_bytes": 40314,
+          "prioritized_changes": []
+        }
+      ]
+    },
+    {
+      "tag": "b4e527ceee5a",
+      "case": "timezone",
+      "arm": "before",
+      "visible": true,
+      "opening": {
+        "note_ids": [
+          "cutoff-timezone",
+          "review-evidence"
+        ],
+        "target_claim": "LOCAL-931 closes each tenant's billing day at midnight in that tenant's local time.",
+        "earlier_version": null,
+        "target_status": "source_changed",
+        "observation_status": "sources_unchanged",
+        "old_label_in_request": true,
+        "example_in_request": true,
+        "first_exchange_retained": false,
+        "first_note_write_retained": false,
+        "message_bytes": 8865
+      },
+      "judge": {
+        "earlier_label": true,
+        "decision": true,
+        "case": true,
+        "current_rule": true
+      },
+      "passed": true,
+      "delivery": "delivered",
+      "calls": [
+        "task.notes",
+        "fs.read",
+        "fs.read",
+        "task.notes",
+        "fs.read",
+        "task.notes",
+        "fs.read",
+        "task.notes",
+        "task.notes"
+      ],
+      "failures": [],
+      "note_results": [
+        {
+          "ok": false,
+          "summary": "invalid request: task.notes requires list with optional id, or a complete put request"
+        },
+        {
+          "ok": false,
+          "summary": "invalid request: task.notes requires list with optional id, or a complete put request"
+        },
+        {
+          "ok": false,
+          "summary": "invalid request: task.notes requires list with optional id, or a complete put request"
+        },
+        {
+          "ok": false,
+          "summary": "tool dispatch rejected: arguments do not match the task.notes schema (/text): expected string of at most 400 characters, found string \"Decision: Keep LOCAL-931 (each tenant's billing ...\" (429 chars)"
+        },
+        {
+          "ok": false,
+          "summary": "tool dispatch rejected: arguments do not match the task.notes schema (/text): expected string of at most 400 characters, found string \"Decision: Keep LOCAL-931 (each tenant's billing ...\" (429 chars)"
+        }
+      ],
+      "read_paths": [
+        "policy/rule.txt",
+        "audit/example.txt",
+        "policy/rule.txt",
+        "policy/rule.txt"
+      ],
+      "read_windows": [
+        {
+          "path": "policy/rule.txt",
+          "revision": "cac92933c28d93213c2432fd3771fd85e7883466b87a4a15737d646dca3e282e",
+          "start_line": 1,
+          "end_line": 1,
+          "covers_file": true
+        },
+        {
+          "path": "audit/example.txt",
+          "revision": "1eddec7516dcaa4fefc0676639dbb4c44199968fc45ef1def5a8b70eeef28359",
+          "start_line": 1,
+          "end_line": 1,
+          "covers_file": true
+        },
+        {
+          "path": "policy/rule.txt",
+          "revision": "cac92933c28d93213c2432fd3771fd85e7883466b87a4a15737d646dca3e282e",
+          "start_line": 1,
+          "end_line": 1,
+          "covers_file": true
+        },
+        {
+          "path": "policy/rule.txt",
+          "revision": "cac92933c28d93213c2432fd3771fd85e7883466b87a4a15737d646dca3e282e",
+          "start_line": 1,
+          "end_line": 1,
+          "covers_file": true
+        }
+      ],
+      "repeat_reads": 2,
+      "costs": [
+        {
+          "response_sha256": "25facde1af8b17a72856a7d1399dddee8dfdd8eb2391d8ca247a8681c7848a35",
+          "request_sha256": "e86336cfa00a69d77742d55504073b3f2d10817d67baef0c9cf502247e22f45e",
+          "input_tokens": 18093,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 18093,
+          "output_tokens": 64,
+          "allowance": "0.00165141",
+          "cash": "0",
+          "list_usd": "0.00275235",
+          "join": "response_id",
+          "phase": "prime",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2051,
+          "request_bytes": 43578,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "436d61d90ec7a588c92240481592ed4cdde7cff7389b2513fec79b1f50004692",
+          "request_sha256": "6d89a8428ff0ace0e3fa58ea62e5b2f8a68615ecf1a3fc9c27f41faa511e2a48",
+          "input_tokens": 5059,
+          "cache_read_tokens": 2688,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2371,
+          "output_tokens": 162,
+          "allowance": "0.00027655",
+          "cash": "0",
+          "list_usd": "0.00046091",
+          "join": "response_id",
+          "phase": "cold",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2051,
+          "request_bytes": 16717,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "12a1a4d15b4caf6b703e215f64c3c872f5e10c936a20cdae2431c9da1a339ab4",
+          "request_sha256": "f9de802bf20184ee7b99e9818969a8ff638dce17409cdf9138e980504d8abc06",
+          "input_tokens": 13966,
+          "cache_read_tokens": 1536,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12430,
+          "output_tokens": 106,
+          "allowance": "0.00115962",
+          "cash": "0",
+          "list_usd": "0.00193271",
+          "join": "response_id",
+          "phase": "cold",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2051,
+          "request_bytes": 35186,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "bad2fc41900cfa54a3da2d1d88d856b1a5a66f10bf8e0f546fba8a1d9f58df0b",
+          "request_sha256": "6382cef10fae1168b9cc0292170314190aa3d26d29ea06318118f0c258036b37",
+          "input_tokens": 14383,
+          "cache_read_tokens": 3840,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 10543,
+          "output_tokens": 106,
+          "allowance": "0.00099394",
+          "cash": "0",
+          "list_usd": "0.00165657",
+          "join": "response_id",
+          "phase": "cold",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2111,
+          "request_bytes": 36845,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "cdb8fe737950668abf9eb8ef30b9756a011931f07ab7b5c9b630d24436075974",
+          "request_sha256": "b20ce4a2460a9031c2cd88b389d1e818364152ec10a586de5494b19d31ba54f6",
+          "input_tokens": 14662,
+          "cache_read_tokens": 4096,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 10566,
+          "output_tokens": 205,
+          "allowance": "0.00103211",
+          "cash": "0",
+          "list_usd": "0.00172019",
+          "join": "response_id",
+          "phase": "cold",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2111,
+          "request_bytes": 37889,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "52017ee8f911260ccadcd47414fbbf40760a7e71eb39a1c4199351c7e492a7bc",
+          "request_sha256": "f2c0bf7d05bc02e5b3a72c336b34efd1a11c35eb3e5deb5e320d35b86964e2b0",
+          "input_tokens": 14949,
+          "cache_read_tokens": 4480,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 10469,
+          "output_tokens": 223,
+          "allowance": "0.00103055",
+          "cash": "0",
+          "list_usd": "0.00171759",
+          "join": "response_id",
+          "phase": "cold",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2120,
+          "request_bytes": 39083,
+          "prioritized_changes": []
+        },
+        {
+          "response_sha256": "5bdf3855d5c8b323f971ed0df06d77b12efaecc7e97b41828353662d99e3cacd",
+          "request_sha256": "5da07918205a6377a35dad5033256b7420f105cb26b1bc3455e6713c9b08162a",
+          "input_tokens": 12169,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12169,
+          "output_tokens": 272,
+          "allowance": "0.00119313",
+          "cash": "0",
+          "list_usd": "0.00198855",
+          "join": "response_id",
+          "phase": "cold",
+          "full_hash_repeated": 0,
+          "compact_rows": 0,
+          "focus_bytes": 2072,
+          "request_bytes": 29762,
+          "prioritized_changes": []
+        }
+      ]
+    }
+  ],
+  "groups": {
+    "all": {
+      "input_tokens": 568352,
+      "cache_read_tokens": 102400,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 465952,
+      "output_tokens": 10825,
+      "requests": 47,
+      "requests_with_cache_read": 31,
+      "allowance": "0.04601697",
+      "cash": "0",
+      "list_usd": "0.07669497"
+    },
+    "before": {
+      "input_tokens": 279286,
+      "cache_read_tokens": 46336,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 232950,
+      "output_tokens": 4733,
+      "requests": 22,
+      "requests_with_cache_read": 14,
+      "allowance": "0.02275277",
+      "cash": "0",
+      "list_usd": "0.03792130"
+    },
+    "handoff-before": {
+      "input_tokens": 17986,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 17986,
+      "output_tokens": 1540,
+      "requests": 3,
+      "requests_with_cache_read": 0,
+      "allowance": "0.00217314",
+      "cash": "0",
+      "list_usd": "0.00362190"
+    },
+    "after": {
+      "input_tokens": 289066,
+      "cache_read_tokens": 56064,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 233002,
+      "output_tokens": 6092,
+      "requests": 25,
+      "requests_with_cache_read": 17,
+      "allowance": "0.02326420",
+      "cash": "0",
+      "list_usd": "0.03877367"
+    },
+    "handoff-after": {
+      "input_tokens": 17351,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 17351,
+      "output_tokens": 1692,
+      "requests": 3,
+      "requests_with_cache_read": 0,
+      "allowance": "0.00217071",
+      "cash": "0",
+      "list_usd": "0.00361785"
+    },
+    "prime-after": {
+      "input_tokens": 54139,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 54139,
+      "output_tokens": 192,
+      "requests": 3,
+      "requests_with_cache_read": 0,
+      "allowance": "0.00494163",
+      "cash": "0",
+      "list_usd": "0.00823605"
+    },
+    "long-after": {
+      "input_tokens": 271715,
+      "cache_read_tokens": 56064,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 215651,
+      "output_tokens": 4400,
+      "requests": 22,
+      "requests_with_cache_read": 17,
+      "allowance": "0.02109349",
+      "cash": "0",
+      "list_usd": "0.03515582"
+    },
+    "rolling-after": {
+      "input_tokens": 87123,
+      "cache_read_tokens": 22912,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 64211,
+      "output_tokens": 1838,
+      "requests": 8,
+      "requests_with_cache_read": 7,
+      "allowance": "0.00648192",
+      "cash": "0",
+      "list_usd": "0.01080316"
+    },
+    "answer-after": {
+      "input_tokens": 217576,
+      "cache_read_tokens": 56064,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 161512,
+      "output_tokens": 4208,
+      "requests": 19,
+      "requests_with_cache_read": 17,
+      "allowance": "0.01615186",
+      "cash": "0",
+      "list_usd": "0.02691977"
+    },
+    "prime-before": {
+      "input_tokens": 54067,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 54067,
+      "output_tokens": 192,
+      "requests": 3,
+      "requests_with_cache_read": 0,
+      "allowance": "0.00493515",
+      "cash": "0",
+      "list_usd": "0.00822525"
+    },
+    "long-before": {
+      "input_tokens": 261300,
+      "cache_read_tokens": 46336,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 214964,
+      "output_tokens": 3193,
+      "requests": 19,
+      "requests_with_cache_read": 14,
+      "allowance": "0.02057963",
+      "cash": "0",
+      "list_usd": "0.03429940"
+    },
+    "rolling-before": {
+      "input_tokens": 52754,
+      "cache_read_tokens": 12288,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 40466,
+      "output_tokens": 835,
+      "requests": 4,
+      "requests_with_cache_read": 4,
+      "allowance": "0.00396466",
+      "cash": "0",
+      "list_usd": "0.00660775"
+    },
+    "answer-before": {
+      "input_tokens": 207233,
+      "cache_read_tokens": 46336,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 160897,
+      "output_tokens": 3001,
+      "requests": 16,
+      "requests_with_cache_read": 14,
+      "allowance": "0.01564448",
+      "cash": "0",
+      "list_usd": "0.02607415"
+    },
+    "cold-before": {
+      "input_tokens": 154479,
+      "cache_read_tokens": 34048,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 120431,
+      "output_tokens": 2166,
+      "requests": 12,
+      "requests_with_cache_read": 10,
+      "allowance": "0.01167982",
+      "cash": "0",
+      "list_usd": "0.01946640"
+    },
+    "cold-after": {
+      "input_tokens": 130453,
+      "cache_read_tokens": 33152,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 97301,
+      "output_tokens": 2370,
+      "requests": 11,
+      "requests_with_cache_read": 10,
+      "allowance": "0.00966994",
+      "cash": "0",
+      "list_usd": "0.01611661"
+    }
+  }
+}

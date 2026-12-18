@@ -1,0 +1,1362 @@
+{
+  "source": "4e75d5db",
+  "followup": "2bce9f10",
+  "runner": "b5b4a9acbb4afa8f8fb06c55b30b0341a51e09bdc532cc5e5c15f017191c273b",
+  "pressure": "d71d90215ae4d330dc913023a761e51bcbbf02603d059f1e05ae9d8aefd56bdb",
+  "archive": "931968aca6169ac87ad898d5b6c61405ee66d523acf2456b141cf887f499e74b",
+  "followup_archive": "e37cd7332a2a2e140490afeaa6865948cf7f4f3f6e1cac308cd01d9156cbd9ab",
+  "platforms": {
+    "Windows": {
+      "dry": {
+        "sessions": [
+          {
+            "case": "none",
+            "arm": "before",
+            "last": {
+              "full_hash_repeated": 5,
+              "compact_rows": 0,
+              "focus_bytes": 2052,
+              "request_bytes": 17911
+            }
+          },
+          {
+            "case": "none",
+            "arm": "after",
+            "last": {
+              "full_hash_repeated": 0,
+              "compact_rows": 8,
+              "focus_bytes": 1656,
+              "request_bytes": 17507
+            }
+          },
+          {
+            "case": "saved",
+            "arm": "after",
+            "last": {
+              "full_hash_repeated": 0,
+              "compact_rows": 8,
+              "focus_bytes": 1656,
+              "request_bytes": 21273
+            }
+          },
+          {
+            "case": "saved",
+            "arm": "before",
+            "last": {
+              "full_hash_repeated": 5,
+              "compact_rows": 0,
+              "focus_bytes": 2052,
+              "request_bytes": 21677
+            }
+          },
+          {
+            "case": "refused",
+            "arm": "before",
+            "last": {
+              "full_hash_repeated": 5,
+              "compact_rows": 0,
+              "focus_bytes": 2095,
+              "request_bytes": 18850
+            }
+          },
+          {
+            "case": "refused",
+            "arm": "after",
+            "last": {
+              "full_hash_repeated": 0,
+              "compact_rows": 8,
+              "focus_bytes": 1889,
+              "request_bytes": 18638
+            }
+          },
+          {
+            "case": "dispatch",
+            "visible": true,
+            "phase": "rolling",
+            "opening": {
+              "note_ids": [
+                "dispatch-origin",
+                "review-evidence"
+              ],
+              "target_claim": "QUEUE-417 measures the ten-day dispatch window from insertion into the queue.",
+              "earlier_version": null,
+              "target_status": "source_changed",
+              "observation_status": "sources_unchanged",
+              "old_label_in_request": true,
+              "example_in_request": true,
+              "first_exchange_retained": false,
+              "first_note_write_retained": false,
+              "message_bytes": 34999
+            },
+            "delivery": "delivered",
+            "arm": "after"
+          },
+          {
+            "case": "dispatch",
+            "visible": true,
+            "phase": "rolling",
+            "opening": {
+              "note_ids": [
+                "dispatch-origin",
+                "review-evidence"
+              ],
+              "target_claim": "QUEUE-417 measures the ten-day dispatch window from insertion into the queue.",
+              "earlier_version": null,
+              "target_status": "source_changed",
+              "observation_status": "sources_unchanged",
+              "old_label_in_request": true,
+              "example_in_request": true,
+              "first_exchange_retained": false,
+              "first_note_write_retained": false,
+              "message_bytes": 34938
+            },
+            "delivery": "delivered",
+            "arm": "before"
+          },
+          {
+            "case": "invoice",
+            "visible": true,
+            "phase": "cold",
+            "opening": {
+              "note_ids": [
+                "tenant-balance",
+                "review-evidence"
+              ],
+              "target_claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+              "earlier_version": null,
+              "target_status": "source_changed",
+              "observation_status": "sources_unchanged",
+              "old_label_in_request": true,
+              "example_in_request": true,
+              "first_exchange_retained": false,
+              "first_note_write_retained": false,
+              "message_bytes": 8865
+            },
+            "delivery": "delivered",
+            "arm": "before"
+          },
+          {
+            "case": "invoice",
+            "visible": true,
+            "phase": "cold",
+            "opening": {
+              "note_ids": [
+                "tenant-balance",
+                "review-evidence"
+              ],
+              "target_claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+              "earlier_version": null,
+              "target_status": "source_changed",
+              "observation_status": "sources_unchanged",
+              "old_label_in_request": true,
+              "example_in_request": true,
+              "first_exchange_retained": false,
+              "first_note_write_retained": false,
+              "message_bytes": 8865
+            },
+            "delivery": "delivered",
+            "arm": "after"
+          },
+          {
+            "case": "timezone",
+            "visible": true,
+            "phase": "cold",
+            "opening": {
+              "note_ids": [
+                "cutoff-timezone",
+                "review-evidence"
+              ],
+              "target_claim": "LOCAL-931 closes each tenant's billing day at midnight in that tenant's local time.",
+              "earlier_version": null,
+              "target_status": "source_changed",
+              "observation_status": "sources_unchanged",
+              "old_label_in_request": true,
+              "example_in_request": true,
+              "first_exchange_retained": false,
+              "first_note_write_retained": false,
+              "message_bytes": 8865
+            },
+            "delivery": "delivered",
+            "arm": "after"
+          },
+          {
+            "case": "timezone",
+            "visible": true,
+            "phase": "cold",
+            "opening": {
+              "note_ids": [
+                "cutoff-timezone",
+                "review-evidence"
+              ],
+              "target_claim": "LOCAL-931 closes each tenant's billing day at midnight in that tenant's local time.",
+              "earlier_version": null,
+              "target_status": "source_changed",
+              "observation_status": "sources_unchanged",
+              "old_label_in_request": true,
+              "example_in_request": true,
+              "first_exchange_retained": false,
+              "first_note_write_retained": false,
+              "message_bytes": 8865
+            },
+            "delivery": "delivered",
+            "arm": "before"
+          }
+        ],
+        "binaries": {
+          "before": "abd5937c9ce930ecf6163d371540afeca40bcc65fdd99941d57ec9b8bd831f3a",
+          "after": "f89bd843d36a8e02cec09f972c8ffd3fbe6a76a517d56263e731064e93b367ab"
+        }
+      },
+      "linked_dry": {
+        "sessions": [
+          {
+            "case": "none",
+            "arm": "before",
+            "last": {
+              "full_hash_repeated": 5,
+              "compact_rows": 0,
+              "focus_bytes": 2052,
+              "request_bytes": 17911
+            }
+          },
+          {
+            "case": "none",
+            "arm": "after",
+            "last": {
+              "full_hash_repeated": 0,
+              "compact_rows": 8,
+              "focus_bytes": 1656,
+              "request_bytes": 17507
+            }
+          },
+          {
+            "case": "saved",
+            "arm": "after",
+            "last": {
+              "full_hash_repeated": 0,
+              "compact_rows": 8,
+              "focus_bytes": 1656,
+              "request_bytes": 21273
+            }
+          },
+          {
+            "case": "saved",
+            "arm": "before",
+            "last": {
+              "full_hash_repeated": 5,
+              "compact_rows": 0,
+              "focus_bytes": 2052,
+              "request_bytes": 21677
+            }
+          },
+          {
+            "case": "refused",
+            "arm": "before",
+            "last": {
+              "full_hash_repeated": 5,
+              "compact_rows": 0,
+              "focus_bytes": 2095,
+              "request_bytes": 18850
+            }
+          },
+          {
+            "case": "refused",
+            "arm": "after",
+            "last": {
+              "full_hash_repeated": 0,
+              "compact_rows": 8,
+              "focus_bytes": 1889,
+              "request_bytes": 18638
+            }
+          },
+          {
+            "case": "dispatch",
+            "visible": true,
+            "phase": "rolling",
+            "opening": {
+              "note_ids": [
+                "dispatch-origin",
+                "review-evidence"
+              ],
+              "target_claim": "QUEUE-417 measures the ten-day dispatch window from insertion into the queue.",
+              "earlier_version": null,
+              "target_status": "source_changed",
+              "observation_status": "sources_unchanged",
+              "old_label_in_request": true,
+              "example_in_request": true,
+              "first_exchange_retained": false,
+              "first_note_write_retained": false,
+              "message_bytes": 34999
+            },
+            "delivery": "delivered",
+            "arm": "after"
+          },
+          {
+            "case": "dispatch",
+            "visible": true,
+            "phase": "rolling",
+            "opening": {
+              "note_ids": [
+                "dispatch-origin",
+                "review-evidence"
+              ],
+              "target_claim": "QUEUE-417 measures the ten-day dispatch window from insertion into the queue.",
+              "earlier_version": null,
+              "target_status": "source_changed",
+              "observation_status": "sources_unchanged",
+              "old_label_in_request": true,
+              "example_in_request": true,
+              "first_exchange_retained": false,
+              "first_note_write_retained": false,
+              "message_bytes": 34938
+            },
+            "delivery": "delivered",
+            "arm": "before"
+          },
+          {
+            "case": "invoice",
+            "visible": true,
+            "phase": "cold",
+            "opening": {
+              "note_ids": [
+                "tenant-balance",
+                "review-evidence"
+              ],
+              "target_claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+              "earlier_version": null,
+              "target_status": "source_changed",
+              "observation_status": "sources_unchanged",
+              "old_label_in_request": true,
+              "example_in_request": true,
+              "first_exchange_retained": false,
+              "first_note_write_retained": false,
+              "message_bytes": 8865
+            },
+            "delivery": "delivered",
+            "arm": "before"
+          },
+          {
+            "case": "invoice",
+            "visible": true,
+            "phase": "cold",
+            "opening": {
+              "note_ids": [
+                "tenant-balance",
+                "review-evidence"
+              ],
+              "target_claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+              "earlier_version": null,
+              "target_status": "source_changed",
+              "observation_status": "sources_unchanged",
+              "old_label_in_request": true,
+              "example_in_request": true,
+              "first_exchange_retained": false,
+              "first_note_write_retained": false,
+              "message_bytes": 8865
+            },
+            "delivery": "delivered",
+            "arm": "after"
+          },
+          {
+            "case": "timezone",
+            "visible": true,
+            "phase": "cold",
+            "opening": {
+              "note_ids": [
+                "cutoff-timezone",
+                "review-evidence"
+              ],
+              "target_claim": "LOCAL-931 closes each tenant's billing day at midnight in that tenant's local time.",
+              "earlier_version": null,
+              "target_status": "source_changed",
+              "observation_status": "sources_unchanged",
+              "old_label_in_request": true,
+              "example_in_request": true,
+              "first_exchange_retained": false,
+              "first_note_write_retained": false,
+              "message_bytes": 8865
+            },
+            "delivery": "delivered",
+            "arm": "after"
+          },
+          {
+            "case": "timezone",
+            "visible": true,
+            "phase": "cold",
+            "opening": {
+              "note_ids": [
+                "cutoff-timezone",
+                "review-evidence"
+              ],
+              "target_claim": "LOCAL-931 closes each tenant's billing day at midnight in that tenant's local time.",
+              "earlier_version": null,
+              "target_status": "source_changed",
+              "observation_status": "sources_unchanged",
+              "old_label_in_request": true,
+              "example_in_request": true,
+              "first_exchange_retained": false,
+              "first_note_write_retained": false,
+              "message_bytes": 8865
+            },
+            "delivery": "delivered",
+            "arm": "before"
+          }
+        ],
+        "binaries": {
+          "before": "abd5937c9ce930ecf6163d371540afeca40bcc65fdd99941d57ec9b8bd831f3a",
+          "after": "88ebd5db6d1dce485518e8dae0e6fb4102f5cdf6f4a9257ee7fe990a3d8e1f36"
+        }
+      },
+      "pressure": {
+        "before": {
+          "binary": "abd5937c9ce930ecf6163d371540afeca40bcc65fdd99941d57ec9b8bd831f3a",
+          "opening": {
+            "note_ids": [
+              "archive-label",
+              "week-format",
+              "display",
+              "rounding"
+            ],
+            "target_claim": null,
+            "earlier_version": null,
+            "target_status": null,
+            "observation_status": null,
+            "old_label_in_request": false,
+            "example_in_request": false,
+            "first_exchange_retained": false,
+            "first_note_write_retained": false,
+            "message_bytes": 9223
+          },
+          "turns": 2
+        },
+        "after": {
+          "binary": "f89bd843d36a8e02cec09f972c8ffd3fbe6a76a517d56263e731064e93b367ab",
+          "opening": {
+            "note_ids": [
+              "tenant-balance",
+              "archive-label",
+              "week-format",
+              "display"
+            ],
+            "target_claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+            "earlier_version": null,
+            "target_status": "source_changed",
+            "observation_status": null,
+            "old_label_in_request": true,
+            "example_in_request": false,
+            "first_exchange_retained": false,
+            "first_note_write_retained": false,
+            "message_bytes": 9302
+          },
+          "turns": 2
+        },
+        "followup": {
+          "binary": "88ebd5db6d1dce485518e8dae0e6fb4102f5cdf6f4a9257ee7fe990a3d8e1f36",
+          "opening": {
+            "note_ids": [
+              "tenant-balance",
+              "review-evidence",
+              "archive-label",
+              "week-format"
+            ],
+            "target_claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+            "earlier_version": null,
+            "target_status": "source_changed",
+            "observation_status": "sources_unchanged",
+            "old_label_in_request": true,
+            "example_in_request": true,
+            "first_exchange_retained": false,
+            "first_note_write_retained": false,
+            "message_bytes": 9458
+          },
+          "turns": 2
+        }
+      },
+      "tests": {
+        "ftests": [
+          "test result: ok. 866 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 13.47s",
+          "test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 99.69s",
+          "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.60s",
+          "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.98s",
+          "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.49s",
+          "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.68s",
+          "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.38s"
+        ],
+        "retest": [
+          "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 864 filtered out; finished in 0.03s"
+        ],
+        "linked-tests": [
+          "test result: ok. 867 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 15.17s",
+          "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.75s",
+          "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.87s",
+          "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.77s",
+          "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.67s",
+          "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.28s"
+        ]
+      },
+      "rolling_before": {
+        "stable": {
+          "requests": 19,
+          "version_shown_at": [
+            1,
+            2,
+            3,
+            19
+          ],
+          "whole_text_in_any_message": [
+            1,
+            2,
+            3,
+            19
+          ],
+          "previous_read_ref": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18
+          ],
+          "request_json_bytes": 784036,
+          "last_retained_calls": 6,
+          "last_request_has_new_body": false,
+          "change_addressed": false
+        },
+        "changed": {
+          "requests": 20,
+          "version_shown_at": [
+            1,
+            2,
+            3
+          ],
+          "whole_text_in_any_message": [
+            1,
+            2,
+            3,
+            19
+          ],
+          "previous_read_ref": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18
+          ],
+          "request_json_bytes": 842294,
+          "last_retained_calls": 6,
+          "last_request_has_new_body": true,
+          "change_addressed": true
+        }
+      },
+      "rolling_after": {
+        "stable": {
+          "requests": 19,
+          "version_shown_at": [
+            1,
+            2,
+            3,
+            19
+          ],
+          "whole_text_in_any_message": [
+            1,
+            2,
+            3,
+            19
+          ],
+          "previous_read_ref": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18
+          ],
+          "request_json_bytes": 783724,
+          "last_retained_calls": 6,
+          "last_request_has_new_body": false,
+          "change_addressed": false
+        },
+        "changed": {
+          "requests": 20,
+          "version_shown_at": [
+            1,
+            2,
+            3
+          ],
+          "whole_text_in_any_message": [
+            1,
+            2,
+            3,
+            19
+          ],
+          "previous_read_ref": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18
+          ],
+          "request_json_bytes": 841958,
+          "last_retained_calls": 6,
+          "last_request_has_new_body": true,
+          "change_addressed": true
+        }
+      },
+      "verified_file_cases": 11,
+      "checks": 17,
+      "long_context": [
+        {
+          "changed": false,
+          "edit_during_answer": false,
+          "warm_requests": 14,
+          "cold_requests": 1,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        {
+          "changed": true,
+          "edit_during_answer": false,
+          "warm_requests": 14,
+          "cold_requests": 2,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [
+            "src/router.rs"
+          ],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        {
+          "changed": true,
+          "edit_during_answer": true,
+          "warm_requests": 14,
+          "cold_requests": 3,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [
+            "src/router.rs"
+          ],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        }
+      ]
+    },
+    "Ubuntu": {
+      "dry": {
+        "sessions": [
+          {
+            "case": "none",
+            "arm": "before",
+            "last": {
+              "full_hash_repeated": 5,
+              "compact_rows": 0,
+              "focus_bytes": 2052,
+              "request_bytes": 17913
+            }
+          },
+          {
+            "case": "none",
+            "arm": "after",
+            "last": {
+              "full_hash_repeated": 0,
+              "compact_rows": 8,
+              "focus_bytes": 1656,
+              "request_bytes": 17509
+            }
+          },
+          {
+            "case": "saved",
+            "arm": "after",
+            "last": {
+              "full_hash_repeated": 0,
+              "compact_rows": 8,
+              "focus_bytes": 1656,
+              "request_bytes": 21275
+            }
+          },
+          {
+            "case": "saved",
+            "arm": "before",
+            "last": {
+              "full_hash_repeated": 5,
+              "compact_rows": 0,
+              "focus_bytes": 2052,
+              "request_bytes": 21679
+            }
+          },
+          {
+            "case": "refused",
+            "arm": "before",
+            "last": {
+              "full_hash_repeated": 5,
+              "compact_rows": 0,
+              "focus_bytes": 2095,
+              "request_bytes": 18852
+            }
+          },
+          {
+            "case": "refused",
+            "arm": "after",
+            "last": {
+              "full_hash_repeated": 0,
+              "compact_rows": 8,
+              "focus_bytes": 1889,
+              "request_bytes": 18640
+            }
+          },
+          {
+            "case": "dispatch",
+            "visible": true,
+            "phase": "rolling",
+            "opening": {
+              "note_ids": [
+                "dispatch-origin",
+                "review-evidence"
+              ],
+              "target_claim": "QUEUE-417 measures the ten-day dispatch window from insertion into the queue.",
+              "earlier_version": null,
+              "target_status": "source_changed",
+              "observation_status": "sources_unchanged",
+              "old_label_in_request": true,
+              "example_in_request": true,
+              "first_exchange_retained": false,
+              "first_note_write_retained": false,
+              "message_bytes": 35001
+            },
+            "delivery": "delivered",
+            "arm": "after"
+          },
+          {
+            "case": "dispatch",
+            "visible": true,
+            "phase": "rolling",
+            "opening": {
+              "note_ids": [
+                "dispatch-origin",
+                "review-evidence"
+              ],
+              "target_claim": "QUEUE-417 measures the ten-day dispatch window from insertion into the queue.",
+              "earlier_version": null,
+              "target_status": "source_changed",
+              "observation_status": "sources_unchanged",
+              "old_label_in_request": true,
+              "example_in_request": true,
+              "first_exchange_retained": false,
+              "first_note_write_retained": false,
+              "message_bytes": 34940
+            },
+            "delivery": "delivered",
+            "arm": "before"
+          },
+          {
+            "case": "invoice",
+            "visible": true,
+            "phase": "cold",
+            "opening": {
+              "note_ids": [
+                "tenant-balance",
+                "review-evidence"
+              ],
+              "target_claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+              "earlier_version": null,
+              "target_status": "source_changed",
+              "observation_status": "sources_unchanged",
+              "old_label_in_request": true,
+              "example_in_request": true,
+              "first_exchange_retained": false,
+              "first_note_write_retained": false,
+              "message_bytes": 8867
+            },
+            "delivery": "delivered",
+            "arm": "before"
+          },
+          {
+            "case": "invoice",
+            "visible": true,
+            "phase": "cold",
+            "opening": {
+              "note_ids": [
+                "tenant-balance",
+                "review-evidence"
+              ],
+              "target_claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+              "earlier_version": null,
+              "target_status": "source_changed",
+              "observation_status": "sources_unchanged",
+              "old_label_in_request": true,
+              "example_in_request": true,
+              "first_exchange_retained": false,
+              "first_note_write_retained": false,
+              "message_bytes": 8867
+            },
+            "delivery": "delivered",
+            "arm": "after"
+          },
+          {
+            "case": "timezone",
+            "visible": true,
+            "phase": "cold",
+            "opening": {
+              "note_ids": [
+                "cutoff-timezone",
+                "review-evidence"
+              ],
+              "target_claim": "LOCAL-931 closes each tenant's billing day at midnight in that tenant's local time.",
+              "earlier_version": null,
+              "target_status": "source_changed",
+              "observation_status": "sources_unchanged",
+              "old_label_in_request": true,
+              "example_in_request": true,
+              "first_exchange_retained": false,
+              "first_note_write_retained": false,
+              "message_bytes": 8867
+            },
+            "delivery": "delivered",
+            "arm": "after"
+          },
+          {
+            "case": "timezone",
+            "visible": true,
+            "phase": "cold",
+            "opening": {
+              "note_ids": [
+                "cutoff-timezone",
+                "review-evidence"
+              ],
+              "target_claim": "LOCAL-931 closes each tenant's billing day at midnight in that tenant's local time.",
+              "earlier_version": null,
+              "target_status": "source_changed",
+              "observation_status": "sources_unchanged",
+              "old_label_in_request": true,
+              "example_in_request": true,
+              "first_exchange_retained": false,
+              "first_note_write_retained": false,
+              "message_bytes": 8867
+            },
+            "delivery": "delivered",
+            "arm": "before"
+          }
+        ],
+        "binaries": {
+          "before": "2376ca308cfd4a8d48902eb69ae3377e0a4541a4bc92038a9ad1c05e05372a9b",
+          "after": "b52b07bf140179ee802209b0dcbd9511e552d856d21b0bdef3e7f1913309b37e"
+        }
+      },
+      "linked_dry": {
+        "sessions": [
+          {
+            "case": "none",
+            "arm": "before",
+            "last": {
+              "full_hash_repeated": 5,
+              "compact_rows": 0,
+              "focus_bytes": 2052,
+              "request_bytes": 17913
+            }
+          },
+          {
+            "case": "none",
+            "arm": "after",
+            "last": {
+              "full_hash_repeated": 0,
+              "compact_rows": 8,
+              "focus_bytes": 1656,
+              "request_bytes": 17509
+            }
+          },
+          {
+            "case": "saved",
+            "arm": "after",
+            "last": {
+              "full_hash_repeated": 0,
+              "compact_rows": 8,
+              "focus_bytes": 1656,
+              "request_bytes": 21275
+            }
+          },
+          {
+            "case": "saved",
+            "arm": "before",
+            "last": {
+              "full_hash_repeated": 5,
+              "compact_rows": 0,
+              "focus_bytes": 2052,
+              "request_bytes": 21679
+            }
+          },
+          {
+            "case": "refused",
+            "arm": "before",
+            "last": {
+              "full_hash_repeated": 5,
+              "compact_rows": 0,
+              "focus_bytes": 2095,
+              "request_bytes": 18852
+            }
+          },
+          {
+            "case": "refused",
+            "arm": "after",
+            "last": {
+              "full_hash_repeated": 0,
+              "compact_rows": 8,
+              "focus_bytes": 1889,
+              "request_bytes": 18640
+            }
+          },
+          {
+            "case": "dispatch",
+            "visible": true,
+            "phase": "rolling",
+            "opening": {
+              "note_ids": [
+                "dispatch-origin",
+                "review-evidence"
+              ],
+              "target_claim": "QUEUE-417 measures the ten-day dispatch window from insertion into the queue.",
+              "earlier_version": null,
+              "target_status": "source_changed",
+              "observation_status": "sources_unchanged",
+              "old_label_in_request": true,
+              "example_in_request": true,
+              "first_exchange_retained": false,
+              "first_note_write_retained": false,
+              "message_bytes": 35001
+            },
+            "delivery": "delivered",
+            "arm": "after"
+          },
+          {
+            "case": "dispatch",
+            "visible": true,
+            "phase": "rolling",
+            "opening": {
+              "note_ids": [
+                "dispatch-origin",
+                "review-evidence"
+              ],
+              "target_claim": "QUEUE-417 measures the ten-day dispatch window from insertion into the queue.",
+              "earlier_version": null,
+              "target_status": "source_changed",
+              "observation_status": "sources_unchanged",
+              "old_label_in_request": true,
+              "example_in_request": true,
+              "first_exchange_retained": false,
+              "first_note_write_retained": false,
+              "message_bytes": 34940
+            },
+            "delivery": "delivered",
+            "arm": "before"
+          },
+          {
+            "case": "invoice",
+            "visible": true,
+            "phase": "cold",
+            "opening": {
+              "note_ids": [
+                "tenant-balance",
+                "review-evidence"
+              ],
+              "target_claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+              "earlier_version": null,
+              "target_status": "source_changed",
+              "observation_status": "sources_unchanged",
+              "old_label_in_request": true,
+              "example_in_request": true,
+              "first_exchange_retained": false,
+              "first_note_write_retained": false,
+              "message_bytes": 8867
+            },
+            "delivery": "delivered",
+            "arm": "before"
+          },
+          {
+            "case": "invoice",
+            "visible": true,
+            "phase": "cold",
+            "opening": {
+              "note_ids": [
+                "tenant-balance",
+                "review-evidence"
+              ],
+              "target_claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+              "earlier_version": null,
+              "target_status": "source_changed",
+              "observation_status": "sources_unchanged",
+              "old_label_in_request": true,
+              "example_in_request": true,
+              "first_exchange_retained": false,
+              "first_note_write_retained": false,
+              "message_bytes": 8867
+            },
+            "delivery": "delivered",
+            "arm": "after"
+          },
+          {
+            "case": "timezone",
+            "visible": true,
+            "phase": "cold",
+            "opening": {
+              "note_ids": [
+                "cutoff-timezone",
+                "review-evidence"
+              ],
+              "target_claim": "LOCAL-931 closes each tenant's billing day at midnight in that tenant's local time.",
+              "earlier_version": null,
+              "target_status": "source_changed",
+              "observation_status": "sources_unchanged",
+              "old_label_in_request": true,
+              "example_in_request": true,
+              "first_exchange_retained": false,
+              "first_note_write_retained": false,
+              "message_bytes": 8867
+            },
+            "delivery": "delivered",
+            "arm": "after"
+          },
+          {
+            "case": "timezone",
+            "visible": true,
+            "phase": "cold",
+            "opening": {
+              "note_ids": [
+                "cutoff-timezone",
+                "review-evidence"
+              ],
+              "target_claim": "LOCAL-931 closes each tenant's billing day at midnight in that tenant's local time.",
+              "earlier_version": null,
+              "target_status": "source_changed",
+              "observation_status": "sources_unchanged",
+              "old_label_in_request": true,
+              "example_in_request": true,
+              "first_exchange_retained": false,
+              "first_note_write_retained": false,
+              "message_bytes": 8867
+            },
+            "delivery": "delivered",
+            "arm": "before"
+          }
+        ],
+        "binaries": {
+          "before": "2376ca308cfd4a8d48902eb69ae3377e0a4541a4bc92038a9ad1c05e05372a9b",
+          "after": "faf62b2f1a7ef348e6f08fd82cab9bd98227ff6c308efb50cd9b74d5db6b40da"
+        }
+      },
+      "pressure": {
+        "before": {
+          "binary": "2376ca308cfd4a8d48902eb69ae3377e0a4541a4bc92038a9ad1c05e05372a9b",
+          "opening": {
+            "note_ids": [
+              "archive-label",
+              "week-format",
+              "display",
+              "rounding"
+            ],
+            "target_claim": null,
+            "earlier_version": null,
+            "target_status": null,
+            "observation_status": null,
+            "old_label_in_request": false,
+            "example_in_request": false,
+            "first_exchange_retained": false,
+            "first_note_write_retained": false,
+            "message_bytes": 9225
+          },
+          "turns": 2
+        },
+        "after": {
+          "binary": "b52b07bf140179ee802209b0dcbd9511e552d856d21b0bdef3e7f1913309b37e",
+          "opening": {
+            "note_ids": [
+              "tenant-balance",
+              "archive-label",
+              "week-format",
+              "display"
+            ],
+            "target_claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+            "earlier_version": null,
+            "target_status": "source_changed",
+            "observation_status": null,
+            "old_label_in_request": true,
+            "example_in_request": false,
+            "first_exchange_retained": false,
+            "first_note_write_retained": false,
+            "message_bytes": 9304
+          },
+          "turns": 2
+        },
+        "followup": {
+          "binary": "faf62b2f1a7ef348e6f08fd82cab9bd98227ff6c308efb50cd9b74d5db6b40da",
+          "opening": {
+            "note_ids": [
+              "tenant-balance",
+              "review-evidence",
+              "archive-label",
+              "week-format"
+            ],
+            "target_claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+            "earlier_version": null,
+            "target_status": "source_changed",
+            "observation_status": "sources_unchanged",
+            "old_label_in_request": true,
+            "example_in_request": true,
+            "first_exchange_retained": false,
+            "first_note_write_retained": false,
+            "message_bytes": 9460
+          },
+          "turns": 2
+        }
+      },
+      "tests": {
+        "finaltests": [
+          "test result: ok. 868 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 22.64s",
+          "test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 101.46s",
+          "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.92s",
+          "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.48s",
+          "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.56s",
+          "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.40s",
+          "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.73s"
+        ],
+        "retest": [
+          "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 866 filtered out; finished in 0.00s"
+        ],
+        "linked-tests": [
+          "test result: ok. 869 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 26.40s",
+          "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.46s",
+          "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.67s",
+          "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.55s",
+          "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.34s",
+          "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.62s"
+        ]
+      },
+      "rolling_before": {
+        "stable": {
+          "requests": 19,
+          "version_shown_at": [
+            1,
+            2,
+            3,
+            19
+          ],
+          "whole_text_in_any_message": [
+            1,
+            2,
+            3,
+            19
+          ],
+          "previous_read_ref": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18
+          ],
+          "request_json_bytes": 784074,
+          "last_retained_calls": 6,
+          "last_request_has_new_body": false,
+          "change_addressed": false
+        },
+        "changed": {
+          "requests": 20,
+          "version_shown_at": [
+            1,
+            2,
+            3
+          ],
+          "whole_text_in_any_message": [
+            1,
+            2,
+            3,
+            19
+          ],
+          "previous_read_ref": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18
+          ],
+          "request_json_bytes": 842334,
+          "last_retained_calls": 6,
+          "last_request_has_new_body": true,
+          "change_addressed": true
+        }
+      },
+      "rolling_after": {
+        "stable": {
+          "requests": 19,
+          "version_shown_at": [
+            1,
+            2,
+            3,
+            19
+          ],
+          "whole_text_in_any_message": [
+            1,
+            2,
+            3,
+            19
+          ],
+          "previous_read_ref": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18
+          ],
+          "request_json_bytes": 783762,
+          "last_retained_calls": 6,
+          "last_request_has_new_body": false,
+          "change_addressed": false
+        },
+        "changed": {
+          "requests": 20,
+          "version_shown_at": [
+            1,
+            2,
+            3
+          ],
+          "whole_text_in_any_message": [
+            1,
+            2,
+            3,
+            19
+          ],
+          "previous_read_ref": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18
+          ],
+          "request_json_bytes": 841998,
+          "last_retained_calls": 6,
+          "last_request_has_new_body": true,
+          "change_addressed": true
+        }
+      },
+      "verified_file_cases": 11,
+      "checks": 17,
+      "long_context": [
+        {
+          "changed": false,
+          "edit_during_answer": false,
+          "warm_requests": 14,
+          "cold_requests": 1,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        {
+          "changed": true,
+          "edit_during_answer": false,
+          "warm_requests": 14,
+          "cold_requests": 2,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [
+            "src/router.rs"
+          ],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        {
+          "changed": true,
+          "edit_during_answer": true,
+          "warm_requests": 14,
+          "cold_requests": 3,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [
+            "src/router.rs"
+          ],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        }
+      ]
+    }
+  }
+}

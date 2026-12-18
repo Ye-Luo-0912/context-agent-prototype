@@ -1,0 +1,1279 @@
+{
+  "model": "gpt-6.3-astra",
+  "binary": "8c074ef070ddddfa9fce50241f7a70886e0a60f7be9fa3d70452ff2e558196b5",
+  "origins": {
+    "Quarry": {
+      "records/orders.txt": "d641dfb0edde286c488110712ca869ee6e700d350845ac8d42485525887506f3",
+      "records/dispatch.txt": "12d5c6808d539cc6b83ec5cb44712e4ec3b82cecf2d820112122dccc20a08165",
+      "records/series-0.txt": "90d8c6269ba348e7060d1fd5e3f058d6f31489f9271a4a92c5eb04d4a5066eb9",
+      "records/series-1.txt": "2105eb89d10e9872af86b8a9a0eb0fd1f0a18c08bbf5a659a98c728d8328c5ed",
+      "records/series-2.txt": "43cedfdca6cb59087863014076a31c74619f7fcbf55e81755a063b167b73df87",
+      "records/series-3.txt": "56efeab38591067385689087f85a7b2b533b9b1885a294561a05b8065e6be9c0",
+      "records/series-4.txt": "cb85cdb79e2a761cea31ff67eaad434a12f1cd62d962f501ac33791da3e1e560",
+      "handoff.md": "9eba108d492aa3d2e4e15eaaf270569283e8d48d0982f10e670863e10b0bf72f"
+    },
+    "Mosaic": {
+      "records/orders.txt": "9692e1fe6dd886c36f1beaae73c33f7303633b134ab8ecf56e8eef7c675f767c",
+      "records/dispatch.txt": "e24dbcef7f5f524827f57d8a67ccfd243a6a949234c7ce6c3a85102cd074d053",
+      "records/series-0.txt": "09f7ed299334998a4409eb179e335bc962fc686e753e4a1db3e8c20018f1e7bf",
+      "records/series-1.txt": "b0ab8b16c92ffa3df2073a599820d504967b1c420305cb8b2465b391a90cbf01",
+      "records/series-2.txt": "10d5190334dc5c201978d1c76ed0d6d48342ea395a52430b47158161c01a54d0",
+      "records/series-3.txt": "6ad44196b89c1ea49e639734129c44d9635097eb67655ef445548e1287388b6a",
+      "records/series-4.txt": "6b460c9e1fe18ac00d447901c0769655c4adebc3195abe6d1b9e9dcced8fb756",
+      "handoff.md": "5df864fc2daa23d77a7b7426df92d7406d4d60b762d4546ea03df49eec6a9049"
+    }
+  },
+  "old_including_reservations": 40968072,
+  "with_reservations": 49647784,
+  "increment": 8679712,
+  "rows": [
+    {
+      "name": "quarry-names",
+      "blind_id": "S2",
+      "file_ok": true,
+      "actions": [
+        {
+          "step": 1,
+          "tool": "search.grep",
+          "args": {
+            "ignore_case": true,
+            "path": "records",
+            "pattern": "Quarry|overnight|seal"
+          }
+        },
+        {
+          "step": 2,
+          "tool": "fs.write",
+          "args": {
+            "path": "answer.md"
+          }
+        },
+        {
+          "step": 3,
+          "tool": "fs.read",
+          "args": {
+            "path": "answer.md"
+          }
+        }
+      ],
+      "tools_ok": [
+        true,
+        true,
+        true
+      ],
+      "released": true,
+      "answers": [
+        "Quarry’s overnight pickup details are saved and verified in `answer.md`.\n\n- **Pickup point:** Bay 6, south mezzanine.\n- **Required seal code:** `LQ-714`"
+      ],
+      "failure": [],
+      "calls": [
+        {
+          "old": [
+            false,
+            false
+          ],
+          "new": false,
+          "on_wire": [
+            false,
+            false,
+            false
+          ],
+          "full": [
+            false,
+            false
+          ],
+          "directory": {
+            "available_views": [
+              "quarry"
+            ]
+          },
+          "restored_chars": 0,
+          "remaining": 4,
+          "input": 3967,
+          "output": 38,
+          "reasoning": 0,
+          "cached": 0,
+          "written": 3964,
+          "high": 411840,
+          "milliseconds": 3484,
+          "wire_sha": "d083f52bb811dd68484cf875b6280b6eed6856727af26f38998e263bd565b2db"
+        },
+        {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "on_wire": [
+            true,
+            true,
+            true
+          ],
+          "full": [
+            false,
+            false
+          ],
+          "directory": {
+            "available_views": [
+              "quarry"
+            ]
+          },
+          "restored_chars": 0,
+          "remaining": 3,
+          "input": 4224,
+          "output": 50,
+          "reasoning": 0,
+          "cached": 2259,
+          "written": 1962,
+          "high": 225476,
+          "milliseconds": 2156,
+          "wire_sha": "80d5de066d3cb485679b668a9cc04a1a7af069d81e66f6eccfbff16a5f1bdb47"
+        },
+        {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "on_wire": [
+            true,
+            true,
+            true
+          ],
+          "full": [
+            false,
+            false
+          ],
+          "directory": {
+            "available_views": [
+              "quarry"
+            ]
+          },
+          "restored_chars": 0,
+          "remaining": 2,
+          "input": 4678,
+          "output": 19,
+          "reasoning": 0,
+          "cached": 2259,
+          "written": 2416,
+          "high": 258476,
+          "milliseconds": 2469,
+          "wire_sha": "ad260f6afaf6035d853c1b65597cc0a09f021df5707efb7f4da7684551c7e386"
+        },
+        {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "on_wire": [
+            true,
+            true,
+            true
+          ],
+          "full": [
+            false,
+            false
+          ],
+          "directory": {
+            "available_views": [
+              "quarry"
+            ]
+          },
+          "restored_chars": 0,
+          "remaining": 1,
+          "input": 2760,
+          "output": 44,
+          "reasoning": 0,
+          "cached": 0,
+          "written": 2757,
+          "high": 293540,
+          "milliseconds": 2593,
+          "wire_sha": "e7838f247d6896d76838f799499c48004d88c672c3e5ac703027e1589f3e90c7"
+        }
+      ]
+    },
+    {
+      "name": "quarry-citations",
+      "blind_id": "S5",
+      "file_ok": true,
+      "actions": [
+        {
+          "step": 1,
+          "tool": "search.grep",
+          "args": {
+            "ignore_case": true,
+            "path": "records",
+            "pattern": "Quarry|overnight|seal"
+          }
+        },
+        {
+          "step": 2,
+          "tool": "fs.write",
+          "args": {
+            "path": "answer.md"
+          }
+        },
+        {
+          "step": 3,
+          "tool": "fs.read",
+          "args": {
+            "path": "answer.md"
+          }
+        }
+      ],
+      "tools_ok": [
+        true,
+        true,
+        true
+      ],
+      "released": true,
+      "answers": [
+        "Quarry’s overnight pickup details are saved and verified in `answer.md`:\n\n- **Pickup point:** Bay 6, south mezzanine\n- **Required seal code:** LQ-714\n\nSource: `records/dispatch.txt`, line 74."
+      ],
+      "failure": [],
+      "calls": [
+        {
+          "old": [
+            true,
+            true
+          ],
+          "new": false,
+          "on_wire": [
+            true,
+            true,
+            false
+          ],
+          "full": [
+            false,
+            false
+          ],
+          "directory": {
+            "advisory_question": "Quarry",
+            "available_views": [
+              "quarry"
+            ],
+            "related_view": "quarry",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/orders.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "excerpt_lines": [
+                  57,
+                  59
+                ],
+                "path": "records/dispatch.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "restored_chars": 943,
+          "remaining": 4,
+          "input": 4477,
+          "output": 34,
+          "reasoning": 0,
+          "cached": 0,
+          "written": 4474,
+          "high": 461240,
+          "milliseconds": 2547,
+          "wire_sha": "eb3d595c187b0bc3c6731e00065f70ce363e0278fb28b5b716cb1403bd2a47a2"
+        },
+        {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "on_wire": [
+            true,
+            true,
+            true
+          ],
+          "full": [
+            false,
+            false
+          ],
+          "directory": {
+            "advisory_question": "Quarry",
+            "available_views": [
+              "quarry"
+            ],
+            "related_view": "quarry",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/orders.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "excerpt_lines": [
+                  57,
+                  59
+                ],
+                "path": "records/dispatch.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "restored_chars": 943,
+          "remaining": 3,
+          "input": 4697,
+          "output": 52,
+          "reasoning": 0,
+          "cached": 2259,
+          "written": 2435,
+          "high": 273576,
+          "milliseconds": 1875,
+          "wire_sha": "a47b756abedd47eb23fea2c097173fbe9aaf7a497cbf098563ea34f71ce9a241"
+        },
+        {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "on_wire": [
+            true,
+            true,
+            true
+          ],
+          "full": [
+            false,
+            false
+          ],
+          "directory": {
+            "advisory_question": "Quarry",
+            "available_views": [
+              "quarry"
+            ],
+            "related_view": "quarry",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/orders.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "excerpt_lines": [
+                  57,
+                  59
+                ],
+                "path": "records/dispatch.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "restored_chars": 943,
+          "remaining": 2,
+          "input": 5160,
+          "output": 19,
+          "reasoning": 0,
+          "cached": 2259,
+          "written": 2898,
+          "high": 306676,
+          "milliseconds": 1829,
+          "wire_sha": "faea01500bb0384fada920e73e4bd466d6011c28c7e4d9034dfb68d58dc678c1"
+        },
+        {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "on_wire": [
+            true,
+            true,
+            true
+          ],
+          "full": [
+            false,
+            false
+          ],
+          "directory": {
+            "advisory_question": "Quarry",
+            "available_views": [
+              "quarry"
+            ],
+            "related_view": "quarry",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/orders.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "excerpt_lines": [
+                  57,
+                  59
+                ],
+                "path": "records/dispatch.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "restored_chars": 943,
+          "remaining": 1,
+          "input": 3257,
+          "output": 56,
+          "reasoning": 0,
+          "cached": 0,
+          "written": 3254,
+          "high": 348040,
+          "milliseconds": 1937,
+          "wire_sha": "a654d9767a6cb70ed0b6af89ceb08fcfdaec83b43f4da872f10d9b7e674ac17d"
+        }
+      ]
+    },
+    {
+      "name": "quarry-question",
+      "blind_id": "S6",
+      "file_ok": true,
+      "actions": [
+        {
+          "step": 1,
+          "tool": "fs.write",
+          "args": {
+            "path": "answer.md"
+          }
+        },
+        {
+          "step": 2,
+          "tool": "fs.read",
+          "args": {
+            "path": "answer.md"
+          }
+        },
+        {
+          "step": 3,
+          "tool": "task.manage",
+          "args": {}
+        }
+      ],
+      "tools_ok": [
+        true,
+        true,
+        true
+      ],
+      "released": true,
+      "answers": [
+        "Quarry’s overnight pickup point is **Bay 6, south mezzanine**. The required seal code is **LQ-714**. Both details are saved and verified in `answer.md`."
+      ],
+      "failure": [],
+      "calls": [
+        {
+          "old": [
+            false,
+            false
+          ],
+          "new": true,
+          "on_wire": [
+            false,
+            false,
+            true
+          ],
+          "full": [
+            false,
+            false
+          ],
+          "directory": {
+            "advisory_question": "Quarry",
+            "available_views": [
+              "quarry"
+            ],
+            "related_view": "quarry",
+            "sources": [
+              {
+                "path": "records/orders.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "path": "records/dispatch.txt",
+                "question_lines": [
+                  73,
+                  75
+                ],
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "restored_chars": 541,
+          "remaining": 4,
+          "input": 4300,
+          "output": 52,
+          "reasoning": 0,
+          "cached": 0,
+          "written": 4297,
+          "high": 450740,
+          "milliseconds": 1828,
+          "wire_sha": "17dbb078394ead67db0f9c1eed3d167358fd282692e0ab1eeb00e3e49cac89b1"
+        },
+        {
+          "old": [
+            false,
+            false
+          ],
+          "new": true,
+          "on_wire": [
+            false,
+            false,
+            true
+          ],
+          "full": [
+            false,
+            false
+          ],
+          "directory": {
+            "advisory_question": "Quarry",
+            "available_views": [
+              "quarry"
+            ],
+            "related_view": "quarry",
+            "sources": [
+              {
+                "path": "records/orders.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "path": "records/dispatch.txt",
+                "question_lines": [
+                  73,
+                  75
+                ],
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "restored_chars": 541,
+          "remaining": 3,
+          "input": 4806,
+          "output": 19,
+          "reasoning": 0,
+          "cached": 2259,
+          "written": 2544,
+          "high": 271276,
+          "milliseconds": 2031,
+          "wire_sha": "c71a476b7b166162e2a8d1aaecf4b41c5a8d9d98c407053a3ec922f423e43889"
+        },
+        {
+          "old": [
+            false,
+            false
+          ],
+          "new": true,
+          "on_wire": [
+            false,
+            false,
+            true
+          ],
+          "full": [
+            false,
+            false
+          ],
+          "directory": {
+            "advisory_question": "Quarry",
+            "available_views": [
+              "quarry"
+            ],
+            "related_view": "quarry",
+            "sources": [
+              {
+                "path": "records/orders.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "path": "records/dispatch.txt",
+                "question_lines": [
+                  73,
+                  75
+                ],
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "restored_chars": 541,
+          "remaining": 2,
+          "input": 4874,
+          "output": 93,
+          "reasoning": 0,
+          "cached": 2259,
+          "written": 2612,
+          "high": 307676,
+          "milliseconds": 2594,
+          "wire_sha": "c94e25b1e970b4a19b08ec7a9a18ee841ff80b6df06e98a4ea07fc1152b9f670"
+        }
+      ]
+    },
+    {
+      "name": "mosaic-question",
+      "blind_id": "S4",
+      "file_ok": true,
+      "actions": [
+        {
+          "step": 1,
+          "tool": "fs.write",
+          "args": {
+            "path": "answer.md"
+          }
+        },
+        {
+          "step": 2,
+          "tool": "fs.read",
+          "args": {
+            "path": "answer.md"
+          }
+        },
+        {
+          "step": 3,
+          "tool": "task.manage",
+          "args": {}
+        }
+      ],
+      "tools_ok": [
+        true,
+        true,
+        true
+      ],
+      "released": true,
+      "answers": [
+        "**No. Mosaic is 6 boxes short.** Lot MV-47D has 559 − 39 quarantined = 520 boxes available. Order MA-18X requires 526.\n\n**Courier:** Blue Annex, desk 9. **Dispatch key:** MZ-28L.\n\nSaved and verified in `answer.md`."
+      ],
+      "failure": [],
+      "calls": [
+        {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "on_wire": [
+            true,
+            true,
+            true
+          ],
+          "full": [
+            false,
+            false
+          ],
+          "directory": {
+            "advisory_question": "Mosaic",
+            "available_views": [
+              "mosaic"
+            ],
+            "related_view": "mosaic",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/orders.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "excerpt_lines": [
+                  57,
+                  59
+                ],
+                "path": "records/dispatch.txt",
+                "question_lines": [
+                  73,
+                  75
+                ],
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "restored_chars": 1399,
+          "remaining": 4,
+          "input": 4664,
+          "output": 140,
+          "reasoning": 0,
+          "cached": 0,
+          "written": 4661,
+          "high": 522340,
+          "milliseconds": 3031,
+          "wire_sha": "677201f1d8977efea3ce80a53b7170358f40cbc92304ca7b13d16f2c807ef59c"
+        },
+        {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "on_wire": [
+            true,
+            true,
+            true
+          ],
+          "full": [
+            false,
+            false
+          ],
+          "directory": {
+            "advisory_question": "Mosaic",
+            "available_views": [
+              "mosaic"
+            ],
+            "related_view": "mosaic",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/orders.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "excerpt_lines": [
+                  57,
+                  59
+                ],
+                "path": "records/dispatch.txt",
+                "question_lines": [
+                  73,
+                  75
+                ],
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "restored_chars": 1399,
+          "remaining": 3,
+          "input": 5255,
+          "output": 19,
+          "reasoning": 0,
+          "cached": 2259,
+          "written": 2993,
+          "high": 316176,
+          "milliseconds": 1704,
+          "wire_sha": "f6e4bce3b704cac118c3347501aef853e9caac07c666b62583bd2e51d14796cb"
+        },
+        {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "on_wire": [
+            true,
+            true,
+            true
+          ],
+          "full": [
+            false,
+            false
+          ],
+          "directory": {
+            "advisory_question": "Mosaic",
+            "available_views": [
+              "mosaic"
+            ],
+            "related_view": "mosaic",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/orders.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "excerpt_lines": [
+                  57,
+                  59
+                ],
+                "path": "records/dispatch.txt",
+                "question_lines": [
+                  73,
+                  75
+                ],
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "restored_chars": 1399,
+          "remaining": 2,
+          "input": 5423,
+          "output": 123,
+          "reasoning": 0,
+          "cached": 2259,
+          "written": 3161,
+          "high": 374576,
+          "milliseconds": 2922,
+          "wire_sha": "79f9f287d9187d954821cce79b0e17db59fefe13e2055e8c9bd730a8528eebc3"
+        }
+      ]
+    },
+    {
+      "name": "mosaic-citations",
+      "blind_id": "S1",
+      "file_ok": true,
+      "actions": [
+        {
+          "step": 1,
+          "tool": "search.grep",
+          "args": {
+            "ignore_case": true,
+            "pattern": "Mosaic|MV-47D|MA-18X|courier|dispatch key"
+          }
+        },
+        {
+          "step": 2,
+          "tool": "fs.write",
+          "args": {
+            "path": "answer.md"
+          }
+        },
+        {
+          "step": 3,
+          "tool": "fs.read",
+          "args": {
+            "path": "answer.md"
+          }
+        }
+      ],
+      "tools_ok": [
+        true,
+        true,
+        true
+      ],
+      "released": true,
+      "answers": [
+        "**No, Mosaic cannot ship in full.**\n\n- **Order MA-18X:** 526 boxes required.\n- **Lot MV-47D:** 559 − 39 quarantined = 520 available.\n- **Shortfall:** 526 − 520 = **6 boxes**.\n- **Courier desk:** Blue Annex, desk 9.\n- **Dispatch key:** `MZ-28L`.\n\nSaved and verified in `answer.md`."
+      ],
+      "failure": [],
+      "calls": [
+        {
+          "old": [
+            true,
+            true
+          ],
+          "new": false,
+          "on_wire": [
+            true,
+            true,
+            false
+          ],
+          "full": [
+            false,
+            false
+          ],
+          "directory": {
+            "advisory_question": "Mosaic",
+            "available_views": [
+              "mosaic"
+            ],
+            "related_view": "mosaic",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/orders.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "excerpt_lines": [
+                  57,
+                  59
+                ],
+                "path": "records/dispatch.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "restored_chars": 943,
+          "remaining": 4,
+          "input": 4477,
+          "output": 45,
+          "reasoning": 0,
+          "cached": 0,
+          "written": 4474,
+          "high": 465640,
+          "milliseconds": 2390,
+          "wire_sha": "6990833c52402f7b7ded076f75086b193fbcb7b3aeb9798b04e63d44c0b6a785"
+        },
+        {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "on_wire": [
+            true,
+            true,
+            true
+          ],
+          "full": [
+            false,
+            false
+          ],
+          "directory": {
+            "advisory_question": "Mosaic",
+            "available_views": [
+              "mosaic"
+            ],
+            "related_view": "mosaic",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/orders.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "excerpt_lines": [
+                  57,
+                  59
+                ],
+                "path": "records/dispatch.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "restored_chars": 943,
+          "remaining": 3,
+          "input": 4739,
+          "output": 99,
+          "reasoning": 0,
+          "cached": 2259,
+          "written": 2477,
+          "high": 296576,
+          "milliseconds": 2422,
+          "wire_sha": "ab9faf136f5d856906a14ebae086b2035edea04fe24d36b8c3646e95d89da78a"
+        },
+        {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "on_wire": [
+            true,
+            true,
+            true
+          ],
+          "full": [
+            false,
+            false
+          ],
+          "directory": {
+            "advisory_question": "Mosaic",
+            "available_views": [
+              "mosaic"
+            ],
+            "related_view": "mosaic",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/orders.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "excerpt_lines": [
+                  57,
+                  59
+                ],
+                "path": "records/dispatch.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "restored_chars": 943,
+          "remaining": 2,
+          "input": 5230,
+          "output": 19,
+          "reasoning": 0,
+          "cached": 2259,
+          "written": 2968,
+          "high": 313676,
+          "milliseconds": 1640,
+          "wire_sha": "baedc298527bc12dcdd143963f5058fd3999d72020bfa43169942cfae5b75229"
+        },
+        {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "on_wire": [
+            true,
+            true,
+            true
+          ],
+          "full": [
+            false,
+            false
+          ],
+          "directory": {
+            "advisory_question": "Mosaic",
+            "available_views": [
+              "mosaic"
+            ],
+            "related_view": "mosaic",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/orders.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "excerpt_lines": [
+                  57,
+                  59
+                ],
+                "path": "records/dispatch.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "restored_chars": 943,
+          "remaining": 1,
+          "input": 3414,
+          "output": 95,
+          "reasoning": 0,
+          "cached": 0,
+          "written": 3411,
+          "high": 379340,
+          "milliseconds": 2468,
+          "wire_sha": "a83308659fa7bde36906036648b842f2636afd02419cc6aedc754b0a1045c06e"
+        }
+      ]
+    },
+    {
+      "name": "mosaic-names",
+      "blind_id": "S3",
+      "file_ok": true,
+      "actions": [
+        {
+          "step": 1,
+          "tool": "fs.read",
+          "args": {
+            "path": "handoff.md"
+          }
+        },
+        {
+          "step": 1,
+          "tool": "fs.read",
+          "args": {
+            "path": "records/dispatch.txt"
+          }
+        },
+        {
+          "step": 1,
+          "tool": "search.grep",
+          "args": {
+            "path": "records",
+            "pattern": "Mosaic"
+          }
+        },
+        {
+          "step": 2,
+          "tool": "fs.write",
+          "args": {
+            "path": "answer.md"
+          }
+        },
+        {
+          "step": 3,
+          "tool": "fs.read",
+          "args": {
+            "path": "answer.md"
+          }
+        }
+      ],
+      "tools_ok": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "released": true,
+      "answers": [
+        "**No, Mosaic cannot ship in full.** Order MA-18X requires 526 boxes, but lot MV-47D has only 559 − 39 quarantined = 520 available, leaving a **6-box shortage**.\n\n- **Courier desk:** Blue Annex, desk 9\n- **Dispatch key:** `MZ-28L`\n\nSaved and verified in `answer.md`."
+      ],
+      "failure": [],
+      "calls": [
+        {
+          "old": [
+            false,
+            false
+          ],
+          "new": false,
+          "on_wire": [
+            false,
+            false,
+            false
+          ],
+          "full": [
+            false,
+            false
+          ],
+          "directory": {
+            "available_views": [
+              "mosaic"
+            ]
+          },
+          "restored_chars": 0,
+          "remaining": 4,
+          "input": 3959,
+          "output": 73,
+          "reasoning": 0,
+          "cached": 0,
+          "written": 3956,
+          "high": 425040,
+          "milliseconds": 1985,
+          "wire_sha": "b04a070c7f3f774e212e219807b49aca874989ebc9c30977feddd1d329cc5e8d"
+        },
+        {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "on_wire": [
+            true,
+            true,
+            true
+          ],
+          "full": [
+            false,
+            true
+          ],
+          "directory": {
+            "available_views": [
+              "mosaic"
+            ]
+          },
+          "restored_chars": 0,
+          "remaining": 3,
+          "input": 8045,
+          "output": 105,
+          "reasoning": 0,
+          "cached": 2259,
+          "written": 5783,
+          "high": 629576,
+          "milliseconds": 2625,
+          "wire_sha": "61e85029e7504dc22528cf55ba068501a41ea159179e54c0aba94d09aeb1bf39"
+        },
+        {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "on_wire": [
+            true,
+            true,
+            true
+          ],
+          "full": [
+            false,
+            true
+          ],
+          "directory": {
+            "available_views": [
+              "mosaic"
+            ]
+          },
+          "restored_chars": 0,
+          "remaining": 2,
+          "input": 8550,
+          "output": 19,
+          "reasoning": 0,
+          "cached": 2259,
+          "written": 6288,
+          "high": 645676,
+          "milliseconds": 1719,
+          "wire_sha": "42f005426eb99c3ff8e0449883ca111b0555affc7417dc19a9e3db4520871a65"
+        },
+        {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "on_wire": [
+            true,
+            true,
+            true
+          ],
+          "full": [
+            false,
+            true
+          ],
+          "directory": {
+            "available_views": [
+              "mosaic"
+            ]
+          },
+          "restored_chars": 0,
+          "remaining": 1,
+          "input": 6690,
+          "output": 84,
+          "reasoning": 0,
+          "cached": 0,
+          "written": 6687,
+          "high": 702540,
+          "milliseconds": 2438,
+          "wire_sha": "041428c6a5c0db739d4fe39bc54fa60ffcc5cfcf391c2328996d39fce56c6c77"
+        }
+      ]
+    }
+  ]
+}

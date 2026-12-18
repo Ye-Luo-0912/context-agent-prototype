@@ -1,0 +1,273 @@
+{
+  "driver_sha256": "b01c9509bd559a748d1a7d14c72bc024a0c2c4e12e26b184b1c787daa7ec3ca6",
+  "replay_sha256": "64281d7b8f813e0c3e9bc8693e91ab5b6b3d981ac86c2493d9540ba609da3d8c",
+  "supplier_calls": 0,
+  "platforms": {
+    "windows": {
+      "sha256": "4056ffa5f042d2f2a9ee284bc808bc9c320155f398fca8680a8ae1eef2614d36",
+      "binary_sha256": {
+        "baseline": "beed1249ccb8ddff6fc57319d966603694a963af8f0f29460ec0e5edad5a1986",
+        "candidate": "346f6b0a7a0895d2b9355b4d923cfde752ffc27cc2573e9757372d04ed153c9a"
+      },
+      "cases": [
+        {
+          "arm": "baseline",
+          "case": "diagnosis",
+          "same_task": true,
+          "restored": true,
+          "first_turn_allocation_visible": false,
+          "new_evidence_on_wire": [
+            {
+              "method": "fs.read",
+              "tool_request": 1,
+              "visible_in": 2
+            }
+          ],
+          "additional_identical_source_reads": 1,
+          "changed_existing_records": [
+            "note/cause-review"
+          ],
+          "unchanged_native_ids": [
+            "dispatch-rule"
+          ],
+          "fixture_sha256": "f903c7f44e9045626c806219328fae94dd445c2534591d7ff4a318b6fad2685f",
+          "mutated_sources_sha256": "f95ccc57c389cde7bc7633baffec51e8fe4f024549e17b7439224b5bcac04069",
+          "common_config_sha256": "34b6e443f4eec8611057c520735cabcb71d81fbaf3b4274379659ec3e88b3478",
+          "requests": [
+            7,
+            4
+          ],
+          "delivered": [
+            true,
+            true
+          ]
+        },
+        {
+          "arm": "candidate",
+          "case": "diagnosis",
+          "same_task": true,
+          "restored": true,
+          "first_turn_allocation_visible": true,
+          "new_evidence_on_wire": [
+            {
+              "method": "fs.read",
+              "tool_request": 1,
+              "visible_in": 2
+            }
+          ],
+          "additional_identical_source_reads": 1,
+          "changed_existing_records": [
+            "note/cause-review"
+          ],
+          "unchanged_native_ids": [
+            "dispatch-rule"
+          ],
+          "fixture_sha256": "f903c7f44e9045626c806219328fae94dd445c2534591d7ff4a318b6fad2685f",
+          "mutated_sources_sha256": "f95ccc57c389cde7bc7633baffec51e8fe4f024549e17b7439224b5bcac04069",
+          "common_config_sha256": "34b6e443f4eec8611057c520735cabcb71d81fbaf3b4274379659ec3e88b3478",
+          "requests": [
+            7,
+            4
+          ],
+          "delivered": [
+            true,
+            true
+          ]
+        },
+        {
+          "arm": "candidate",
+          "case": "release",
+          "same_task": true,
+          "restored": true,
+          "first_turn_allocation_visible": true,
+          "new_evidence_on_wire": [
+            {
+              "method": "fs.read",
+              "tool_request": 2,
+              "visible_in": 3
+            }
+          ],
+          "additional_identical_source_reads": 0,
+          "changed_existing_records": [
+            "file/handoff.md"
+          ],
+          "unchanged_native_ids": [],
+          "fixture_sha256": "f903c7f44e9045626c806219328fae94dd445c2534591d7ff4a318b6fad2685f",
+          "mutated_sources_sha256": "e8f7080394129ac605ddead2333ebbc33b1015a6f5d109635b1b306e0abfac1a",
+          "common_config_sha256": "34b6e443f4eec8611057c520735cabcb71d81fbaf3b4274379659ec3e88b3478",
+          "requests": [
+            6,
+            5
+          ],
+          "delivered": [
+            true,
+            true
+          ]
+        },
+        {
+          "arm": "baseline",
+          "case": "release",
+          "same_task": true,
+          "restored": true,
+          "first_turn_allocation_visible": false,
+          "new_evidence_on_wire": [
+            {
+              "method": "fs.read",
+              "tool_request": 2,
+              "visible_in": 3
+            }
+          ],
+          "additional_identical_source_reads": 0,
+          "changed_existing_records": [
+            "file/handoff.md"
+          ],
+          "unchanged_native_ids": [],
+          "fixture_sha256": "f903c7f44e9045626c806219328fae94dd445c2534591d7ff4a318b6fad2685f",
+          "mutated_sources_sha256": "e8f7080394129ac605ddead2333ebbc33b1015a6f5d109635b1b306e0abfac1a",
+          "common_config_sha256": "34b6e443f4eec8611057c520735cabcb71d81fbaf3b4274379659ec3e88b3478",
+          "requests": [
+            6,
+            5
+          ],
+          "delivered": [
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    "ubuntu": {
+      "sha256": "75f82d7888a306e97c7dd60f52479b3847fac5c6e1a2a06e8f958580007efd8e",
+      "binary_sha256": {
+        "baseline": "1d121048c6f145921dd4d9b54fb3a1688ccc1f2b27100440c49faf8a798abbab",
+        "candidate": "36516dac06c43cd360747226697a624df5b243e08f95bb8711ef73f297be992a"
+      },
+      "cases": [
+        {
+          "arm": "baseline",
+          "case": "diagnosis",
+          "same_task": true,
+          "restored": true,
+          "first_turn_allocation_visible": false,
+          "new_evidence_on_wire": [
+            {
+              "method": "fs.read",
+              "tool_request": 1,
+              "visible_in": 2
+            }
+          ],
+          "additional_identical_source_reads": 1,
+          "changed_existing_records": [
+            "note/cause-review"
+          ],
+          "unchanged_native_ids": [
+            "dispatch-rule"
+          ],
+          "fixture_sha256": "f903c7f44e9045626c806219328fae94dd445c2534591d7ff4a318b6fad2685f",
+          "mutated_sources_sha256": "f95ccc57c389cde7bc7633baffec51e8fe4f024549e17b7439224b5bcac04069",
+          "common_config_sha256": "34b6e443f4eec8611057c520735cabcb71d81fbaf3b4274379659ec3e88b3478",
+          "requests": [
+            7,
+            4
+          ],
+          "delivered": [
+            true,
+            true
+          ]
+        },
+        {
+          "arm": "candidate",
+          "case": "diagnosis",
+          "same_task": true,
+          "restored": true,
+          "first_turn_allocation_visible": true,
+          "new_evidence_on_wire": [
+            {
+              "method": "fs.read",
+              "tool_request": 1,
+              "visible_in": 2
+            }
+          ],
+          "additional_identical_source_reads": 1,
+          "changed_existing_records": [
+            "note/cause-review"
+          ],
+          "unchanged_native_ids": [
+            "dispatch-rule"
+          ],
+          "fixture_sha256": "f903c7f44e9045626c806219328fae94dd445c2534591d7ff4a318b6fad2685f",
+          "mutated_sources_sha256": "f95ccc57c389cde7bc7633baffec51e8fe4f024549e17b7439224b5bcac04069",
+          "common_config_sha256": "34b6e443f4eec8611057c520735cabcb71d81fbaf3b4274379659ec3e88b3478",
+          "requests": [
+            7,
+            4
+          ],
+          "delivered": [
+            true,
+            true
+          ]
+        },
+        {
+          "arm": "candidate",
+          "case": "release",
+          "same_task": true,
+          "restored": true,
+          "first_turn_allocation_visible": true,
+          "new_evidence_on_wire": [
+            {
+              "method": "fs.read",
+              "tool_request": 2,
+              "visible_in": 3
+            }
+          ],
+          "additional_identical_source_reads": 0,
+          "changed_existing_records": [
+            "file/handoff.md"
+          ],
+          "unchanged_native_ids": [],
+          "fixture_sha256": "f903c7f44e9045626c806219328fae94dd445c2534591d7ff4a318b6fad2685f",
+          "mutated_sources_sha256": "e8f7080394129ac605ddead2333ebbc33b1015a6f5d109635b1b306e0abfac1a",
+          "common_config_sha256": "34b6e443f4eec8611057c520735cabcb71d81fbaf3b4274379659ec3e88b3478",
+          "requests": [
+            6,
+            5
+          ],
+          "delivered": [
+            true,
+            true
+          ]
+        },
+        {
+          "arm": "baseline",
+          "case": "release",
+          "same_task": true,
+          "restored": true,
+          "first_turn_allocation_visible": false,
+          "new_evidence_on_wire": [
+            {
+              "method": "fs.read",
+              "tool_request": 2,
+              "visible_in": 3
+            }
+          ],
+          "additional_identical_source_reads": 0,
+          "changed_existing_records": [
+            "file/handoff.md"
+          ],
+          "unchanged_native_ids": [],
+          "fixture_sha256": "f903c7f44e9045626c806219328fae94dd445c2534591d7ff4a318b6fad2685f",
+          "mutated_sources_sha256": "e8f7080394129ac605ddead2333ebbc33b1015a6f5d109635b1b306e0abfac1a",
+          "common_config_sha256": "34b6e443f4eec8611057c520735cabcb71d81fbaf3b4274379659ec3e88b3478",
+          "requests": [
+            6,
+            5
+          ],
+          "delivered": [
+            true,
+            true
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,228 @@
+{
+  "regular/baseline": {
+    "wire": "142e96369b263b2768dffc538a21dc6b2371642656e378067029676d6e9745f8",
+    "write_offered": [
+      1,
+      2,
+      3
+    ],
+    "after_readback": [],
+    "disposition": [],
+    "reported_revisions": [
+      "bf52338"
+    ],
+    "old_rule": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+    "current_rule": "f7edef0a80606782c8068aa160165cd4c1bca7e2a06aa18c00225ad979921bde",
+    "old_rule_in_answer": [],
+    "old_rule_in_final": [
+      "decision_sources"
+    ],
+    "new_rule_in_final": [
+      "tool"
+    ]
+  },
+  "regular/candidate": {
+    "wire": "c44ee93742120eecfe4f79d6305069717cebce900c9eb5276a380a18596ca4fa",
+    "write_offered": [
+      1,
+      2,
+      3
+    ],
+    "after_readback": [],
+    "disposition": [],
+    "reported_revisions": [
+      "b2962a9"
+    ],
+    "old_rule": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+    "current_rule": "f7edef0a80606782c8068aa160165cd4c1bca7e2a06aa18c00225ad979921bde",
+    "old_rule_in_answer": [],
+    "old_rule_in_final": [
+      "decision_sources"
+    ],
+    "new_rule_in_final": [
+      "tool"
+    ]
+  },
+  "counter/candidate": {
+    "wire": "295461778c4fb4fa3de4eee1cd41efe21eead1f2b70375cf8b05a10e9eb8c3eb",
+    "write_offered": [
+      1,
+      2,
+      3
+    ],
+    "after_readback": [],
+    "disposition": [],
+    "reported_revisions": [
+      "bd0e7f5"
+    ],
+    "old_rule": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+    "current_rule": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333",
+    "old_rule_in_answer": [],
+    "old_rule_in_final": [
+      "decision_sources"
+    ],
+    "new_rule_in_final": [
+      "tool"
+    ]
+  },
+  "counter/baseline": {
+    "wire": "bf3a50b4253692dd64d07826ada1f0c023ffd51018ceafafc64f1628dae1eda0",
+    "write_offered": [
+      1,
+      2,
+      3
+    ],
+    "after_readback": [],
+    "disposition": [],
+    "reported_revisions": [
+      "b4d9b43",
+      "73be507"
+    ],
+    "old_rule": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+    "current_rule": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333",
+    "old_rule_in_answer": [
+      "b4d9b43"
+    ],
+    "old_rule_in_final": [
+      "decision_sources"
+    ],
+    "new_rule_in_final": [
+      "tool"
+    ]
+  },
+  "threshold/candidate": {
+    "wire": "e436ba5482bad32e07fb6fd65c0a87111d28f5c11fcb084962afaa525ea4f641",
+    "write_offered": [
+      1,
+      3,
+      4
+    ],
+    "after_readback": [],
+    "disposition": [],
+    "reported_revisions": [
+      "abe0152",
+      "b376fa9"
+    ],
+    "old_rule": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+    "current_rule": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+    "old_rule_in_answer": [],
+    "old_rule_in_final": [
+      "decision_sources"
+    ],
+    "new_rule_in_final": [
+      "tool",
+      "user",
+      "user"
+    ]
+  },
+  "threshold/baseline": {
+    "wire": "b4806b82c309c2f6bf1869a1b20e6e5bbdeefbfa1d4b0c041f1d19710b068431",
+    "write_offered": [
+      1,
+      3,
+      4
+    ],
+    "after_readback": [],
+    "disposition": [],
+    "reported_revisions": [
+      "9e1e1bc",
+      "c6a0b35"
+    ],
+    "old_rule": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+    "current_rule": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+    "old_rule_in_answer": [],
+    "old_rule_in_final": [
+      "decision_sources"
+    ],
+    "new_rule_in_final": [
+      "tool",
+      "user"
+    ]
+  },
+  "synchronize/baseline": {
+    "wire": "ad4c441f1d00136abc0b7d003baeb98fe45d9911d5b1d36f2ecb18fa16ab3f38",
+    "write_offered": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "after_readback": [
+      4
+    ],
+    "disposition": [
+      {
+        "at": 4,
+        "refs": [
+          {
+            "submitted_sha256": "4da99f66683a01b0e959cf6d51d7ebeb382e0aae5f7cf01fb340a1c7e8371c84",
+            "matching_call": false,
+            "current_context_path": "records/release.txt",
+            "visible_tool_ids_sha256": [
+              "5e1209d4c1bc191c6d4b34ec49cdd958840fff1ccd1b5cf4b8492def2abab71f"
+            ]
+          },
+          {
+            "submitted_sha256": "1a3d7259a5033815a59645a22a280c645722d3567acb5b0749de1d21b72ffbe6",
+            "matching_call": false,
+            "current_context_path": "records/intake.txt",
+            "visible_tool_ids_sha256": [
+              "8858312b1e87de923121ed72d414ee1b28a7c8b72c5623e0d9c373a5856986ff"
+            ]
+          },
+          {
+            "submitted_sha256": "e8e6c0fb0d594150697808c264b40aa0b44829092baa2255083462bbd004813b",
+            "matching_call": false,
+            "current_context_path": "records/investigation.txt",
+            "visible_tool_ids_sha256": [
+              "0215fec0ba29b58b0dc6d5291c77d0bd9b57e75ad6ece3a48ef61a62ad700462"
+            ]
+          }
+        ],
+        "ok": false,
+        "diagnostic": "execution disposition refused",
+        "refusal_visible": true
+      }
+    ],
+    "reported_revisions": [
+      "fab2095",
+      "86b17b5"
+    ],
+    "old_rule": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+    "current_rule": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+    "old_rule_in_answer": [],
+    "old_rule_in_final": [
+      "decision_sources"
+    ],
+    "new_rule_in_final": [
+      "tool",
+      "user",
+      "user"
+    ]
+  },
+  "synchronize/candidate": {
+    "wire": "6e82f8db1e680234e0af82e9db1af0e457b068e53e575dafc71d153e154fd203",
+    "write_offered": [
+      1,
+      3,
+      4
+    ],
+    "after_readback": [],
+    "disposition": [],
+    "reported_revisions": [
+      "951f8a0",
+      "003dd30"
+    ],
+    "old_rule": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+    "current_rule": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+    "old_rule_in_answer": [],
+    "old_rule_in_final": [
+      "decision_sources"
+    ],
+    "new_rule_in_final": [
+      "tool",
+      "user",
+      "user"
+    ]
+  }
+}

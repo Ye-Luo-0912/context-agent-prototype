@@ -1,0 +1,490 @@
+{
+  "source": "0f81e6d481740624a96f32d6bddecea6c4caa36f",
+  "source_archive": "5f44928973f4b5f7bb5d5ebde919d77f1415c698fe8fe5f8dd0869ec9cd659aa",
+  "rust_commands": [
+    "cargo test --offline --locked -p agent-runtime --lib --test input_budget_repacking -- --test-threads 4",
+    "cargo clippy --offline --locked -p agent-runtime --lib --tests -- -D warnings"
+  ],
+  "platforms": {
+    "windows": {
+      "rust": {
+        "agent-runtime": {
+          "passed": 848,
+          "ignored": 2
+        },
+        "input_budget_repacking": {
+          "passed": 13,
+          "ignored": 0
+        }
+      },
+      "clippy": "passed",
+      "replay": [
+        {
+          "mode": "before",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "wrote": false,
+          "readback_seen": [],
+          "delivery": "delivered",
+          "errors": [],
+          "source_batches": "838c25ae138215beb40e875f3ed13cdbf4c666820efee78dd8f758dae44e9a9e",
+          "state": "572e2bbda3c1fa257b2058519693ce838d5b6529a00edff03563b78100796aee",
+          "binary": "2c5bb796b4e8d155d3240c17d6af84a48572240f6eba5d35f7c56d70e3745959",
+          "wire": "d9670972470d2572aabcac6033dca866e628310cd1f669ebb19bcdafcf329180"
+        },
+        {
+          "mode": "after",
+          "roles": [
+            "main",
+            "main",
+            "main",
+            "main",
+            "main"
+          ],
+          "wrote": true,
+          "readback_seen": [
+            "records/handoff.md",
+            "brief.md"
+          ],
+          "delivery": "delivered",
+          "errors": [],
+          "source_batches": "838c25ae138215beb40e875f3ed13cdbf4c666820efee78dd8f758dae44e9a9e",
+          "state": "572e2bbda3c1fa257b2058519693ce838d5b6529a00edff03563b78100796aee",
+          "binary": "fb2eea1e3c2622efc7e3e59e22f921c45e75bfcde9aadbe65c1488d413352882",
+          "wire": "9155991de22a56624058eae1850ac6ad015d9986179ead23df262ee024fe9ec4"
+        },
+        {
+          "mode": "late",
+          "roles": [
+            "main",
+            "main",
+            "main",
+            "main",
+            "main"
+          ],
+          "wrote": true,
+          "readback_seen": [
+            "records/handoff.md",
+            "brief.md"
+          ],
+          "delivery": "not_delivered",
+          "errors": [
+            "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"brief.md\"]."
+          ],
+          "source_batches": "838c25ae138215beb40e875f3ed13cdbf4c666820efee78dd8f758dae44e9a9e",
+          "state": "572e2bbda3c1fa257b2058519693ce838d5b6529a00edff03563b78100796aee",
+          "binary": "fb2eea1e3c2622efc7e3e59e22f921c45e75bfcde9aadbe65c1488d413352882",
+          "wire": "476b1505f8acbb796942d099f7f8b98c46885ea16ad944d85ca323964820e315"
+        },
+        {
+          "mode": "no-link",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "wrote": false,
+          "readback_seen": [],
+          "delivery": "delivered",
+          "errors": [],
+          "source_batches": "838c25ae138215beb40e875f3ed13cdbf4c666820efee78dd8f758dae44e9a9e",
+          "state": "572e2bbda3c1fa257b2058519693ce838d5b6529a00edff03563b78100796aee",
+          "binary": "fb2eea1e3c2622efc7e3e59e22f921c45e75bfcde9aadbe65c1488d413352882",
+          "wire": "9084b4806913e5b463754b04e553e315cd1c636991a0d91f9be9a3ab57e4bd9d"
+        },
+        {
+          "mode": "inspected",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "wrote": false,
+          "readback_seen": [],
+          "delivery": "delivered",
+          "errors": [],
+          "source_batches": "c024476fba3622efe68500c9d9892d6aea5420e8f6a52f3194189a4fe1fab043",
+          "state": "572e2bbda3c1fa257b2058519693ce838d5b6529a00edff03563b78100796aee",
+          "binary": "fb2eea1e3c2622efc7e3e59e22f921c45e75bfcde9aadbe65c1488d413352882",
+          "wire": "17c503eec86a476922b6beafacd4f968e01e6168a308b1e6e97776601c75548f"
+        },
+        {
+          "mode": "question",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "wrote": false,
+          "readback_seen": [],
+          "delivery": "delivered",
+          "errors": [],
+          "source_batches": "838c25ae138215beb40e875f3ed13cdbf4c666820efee78dd8f758dae44e9a9e",
+          "state": "572e2bbda3c1fa257b2058519693ce838d5b6529a00edff03563b78100796aee",
+          "binary": "fb2eea1e3c2622efc7e3e59e22f921c45e75bfcde9aadbe65c1488d413352882",
+          "wire": "03a3215ac84e908c9dccbfe5a5db37bad740708bd66cd8e166d6ca5e25647de5"
+        },
+        {
+          "mode": "spare",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main",
+            "main"
+          ],
+          "wrote": true,
+          "readback_seen": [
+            "records/handoff.md",
+            "brief.md"
+          ],
+          "delivery": "delivered",
+          "errors": [],
+          "source_batches": "838c25ae138215beb40e875f3ed13cdbf4c666820efee78dd8f758dae44e9a9e",
+          "state": "edfb9f2a36eaadb6004ac145eeba95110905662b4218606aa7b3cc90ad92acd9",
+          "binary": "fb2eea1e3c2622efc7e3e59e22f921c45e75bfcde9aadbe65c1488d413352882",
+          "wire": "7b3bab722a9f4a8a643688b82971ec56f449e90aff567f783610f1d5492cd778"
+        }
+      ],
+      "origin_summary_sha256": "f48d90fb7e051b88aaa0c910b8d7d3d85259c8a5f105f68dee6b5458b601baa8",
+      "origin_cases": 13,
+      "receipt_cases": 2,
+      "boundaries": [
+        {
+          "scenario": "positive",
+          "retained": true,
+          "restored_stamp": [
+            false,
+            true
+          ],
+          "reference": {
+            "mentions_prior_document": "archive.md",
+            "source": "rules.txt",
+            "whole_body_in_request": true
+          },
+          "wire_sha256": "8637f5855f2fef21e00aa1400e94a48c52f34e79584e6bc67faee4a08cb6b9bf"
+        },
+        {
+          "scenario": "partial",
+          "retained": true,
+          "restored_stamp": [
+            false,
+            false
+          ],
+          "reference": null,
+          "wire_sha256": "26f41d82ab14d1b8c8ee5ef40725423befcae5b3ea885589cbc15375757bdea1"
+        },
+        {
+          "scenario": "different",
+          "retained": true,
+          "restored_stamp": [
+            false,
+            false
+          ],
+          "reference": null,
+          "wire_sha256": "ec06c073c678624281be69b1447603ff7e647022020611a73d20bc0df4b34725"
+        },
+        {
+          "scenario": "off",
+          "retained": true,
+          "restored_stamp": [
+            false,
+            false
+          ],
+          "reference": null,
+          "wire_sha256": "920636141daaf4165fa55456d507f8db484b2476dbfbc264c7f7c88f4b8af242"
+        },
+        {
+          "scenario": "large",
+          "retained": true,
+          "restored_stamp": [
+            false,
+            false
+          ],
+          "reference": {
+            "mentions_prior_document": "archive.md",
+            "source": "rules.txt",
+            "whole_body_in_request": false
+          },
+          "wire_sha256": "23596fed70afa30e5d54d2bfdaa31efd60712667e3817148d6df86454fd6adb0"
+        },
+        {
+          "scenario": "evicted",
+          "retained": false,
+          "restored_stamp": [
+            false,
+            false
+          ],
+          "reference": null,
+          "wire_sha256": "145aa1d577d1f14b9cebef9d1f2c01151f4ebe1446680b808cc2d835851e7b4d"
+        },
+        {
+          "scenario": "many",
+          "retained": true,
+          "restored_stamp": [
+            true,
+            true
+          ],
+          "reference": {
+            "mentions_prior_document": "archive.md",
+            "source": "rules.txt",
+            "whole_body_in_request": true
+          },
+          "wire_sha256": "a9e31b17b58804fa77fdca66452e1b23f54ecedb51595c835182356b0686d66c"
+        }
+      ]
+    },
+    "ubuntu": {
+      "rust": {
+        "agent-runtime": {
+          "passed": 850,
+          "ignored": 2
+        },
+        "input_budget_repacking": {
+          "passed": 13,
+          "ignored": 0
+        }
+      },
+      "clippy": "passed",
+      "replay": [
+        {
+          "mode": "before",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "wrote": false,
+          "readback_seen": [],
+          "delivery": "delivered",
+          "errors": [],
+          "source_batches": "838c25ae138215beb40e875f3ed13cdbf4c666820efee78dd8f758dae44e9a9e",
+          "state": "fbf70582dcc0c41a58df526421e490081b737b68042abacb48bc1fb554c0ac92",
+          "binary": "e3cd9cc06146f3c71b486fc8511e4f79e52aa02ae6c4186a8faeb24d6c1ada9e",
+          "wire": "3c4d0dbe6a76df69700a0cb8db93e77388681dfaccc67a68b6e8a9e43db20321"
+        },
+        {
+          "mode": "after",
+          "roles": [
+            "main",
+            "main",
+            "main",
+            "main",
+            "main"
+          ],
+          "wrote": true,
+          "readback_seen": [
+            "records/handoff.md",
+            "brief.md"
+          ],
+          "delivery": "delivered",
+          "errors": [],
+          "source_batches": "838c25ae138215beb40e875f3ed13cdbf4c666820efee78dd8f758dae44e9a9e",
+          "state": "fbf70582dcc0c41a58df526421e490081b737b68042abacb48bc1fb554c0ac92",
+          "binary": "477adddb0ad7b71c39dc118871e42bf2b95032902d1ab2cbc1a9807a1d0947be",
+          "wire": "f80ea63e51abec331b3f74e5857b9ba891dfc7f8016cc9feb33d0b0dd2be8d4a"
+        },
+        {
+          "mode": "late",
+          "roles": [
+            "main",
+            "main",
+            "main",
+            "main",
+            "main"
+          ],
+          "wrote": true,
+          "readback_seen": [
+            "records/handoff.md",
+            "brief.md"
+          ],
+          "delivery": "not_delivered",
+          "errors": [
+            "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"brief.md\"]."
+          ],
+          "source_batches": "838c25ae138215beb40e875f3ed13cdbf4c666820efee78dd8f758dae44e9a9e",
+          "state": "fbf70582dcc0c41a58df526421e490081b737b68042abacb48bc1fb554c0ac92",
+          "binary": "477adddb0ad7b71c39dc118871e42bf2b95032902d1ab2cbc1a9807a1d0947be",
+          "wire": "b0f2d80d252152ddd2fa18fe93897fa153a906b11824db5c75145192dd567206"
+        },
+        {
+          "mode": "no-link",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "wrote": false,
+          "readback_seen": [],
+          "delivery": "delivered",
+          "errors": [],
+          "source_batches": "838c25ae138215beb40e875f3ed13cdbf4c666820efee78dd8f758dae44e9a9e",
+          "state": "fbf70582dcc0c41a58df526421e490081b737b68042abacb48bc1fb554c0ac92",
+          "binary": "477adddb0ad7b71c39dc118871e42bf2b95032902d1ab2cbc1a9807a1d0947be",
+          "wire": "0fd1fa185be800672d5dc9777dc3b4a5b2b290841b8378e0e567680e45482b6b"
+        },
+        {
+          "mode": "inspected",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "wrote": false,
+          "readback_seen": [],
+          "delivery": "delivered",
+          "errors": [],
+          "source_batches": "c024476fba3622efe68500c9d9892d6aea5420e8f6a52f3194189a4fe1fab043",
+          "state": "fbf70582dcc0c41a58df526421e490081b737b68042abacb48bc1fb554c0ac92",
+          "binary": "477adddb0ad7b71c39dc118871e42bf2b95032902d1ab2cbc1a9807a1d0947be",
+          "wire": "4de236f907f6dc65c56340a576af1bfb36eaba46e91a5371e664d7927cabe477"
+        },
+        {
+          "mode": "question",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "wrote": false,
+          "readback_seen": [],
+          "delivery": "delivered",
+          "errors": [],
+          "source_batches": "838c25ae138215beb40e875f3ed13cdbf4c666820efee78dd8f758dae44e9a9e",
+          "state": "fbf70582dcc0c41a58df526421e490081b737b68042abacb48bc1fb554c0ac92",
+          "binary": "477adddb0ad7b71c39dc118871e42bf2b95032902d1ab2cbc1a9807a1d0947be",
+          "wire": "182585663256b2dca322bb12c79ec854af39e16457f6bc35b5b083b96f6ab414"
+        },
+        {
+          "mode": "spare",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main",
+            "main"
+          ],
+          "wrote": true,
+          "readback_seen": [
+            "records/handoff.md",
+            "brief.md"
+          ],
+          "delivery": "delivered",
+          "errors": [],
+          "source_batches": "838c25ae138215beb40e875f3ed13cdbf4c666820efee78dd8f758dae44e9a9e",
+          "state": "be73d6f6166c914ab1bcc64333034389cfdb2ac9202f267a09fe8fcdbb7077a1",
+          "binary": "477adddb0ad7b71c39dc118871e42bf2b95032902d1ab2cbc1a9807a1d0947be",
+          "wire": "86acdbbe7570b10ceaa83ce709ae0ff6ec0f19a1040268aaa2eb0da8fca81f72"
+        }
+      ],
+      "origin_summary_sha256": "2b471204b2bd4f02f8e7148ba3d7d741ee98056fd88b1ac9e12208cff1603d0a",
+      "origin_cases": 13,
+      "receipt_cases": 2,
+      "boundaries": [
+        {
+          "scenario": "positive",
+          "retained": true,
+          "restored_stamp": [
+            false,
+            true
+          ],
+          "reference": {
+            "mentions_prior_document": "archive.md",
+            "source": "rules.txt",
+            "whole_body_in_request": true
+          },
+          "wire_sha256": "d627ac62c35d79f48bbfc5948e866a8d8cb228edf768e9947f8121c6b1577201"
+        },
+        {
+          "scenario": "partial",
+          "retained": true,
+          "restored_stamp": [
+            false,
+            false
+          ],
+          "reference": null,
+          "wire_sha256": "871fa9098c7d5dcede3b050dd3e70999031f4c39f2e490704befd990b3bb91c8"
+        },
+        {
+          "scenario": "different",
+          "retained": true,
+          "restored_stamp": [
+            false,
+            false
+          ],
+          "reference": null,
+          "wire_sha256": "ebe5f7020713761d8c9895747fc14f099dd36d3dddccb12f6c0ddd70770d85c6"
+        },
+        {
+          "scenario": "off",
+          "retained": true,
+          "restored_stamp": [
+            false,
+            false
+          ],
+          "reference": null,
+          "wire_sha256": "302de3f56fd4abdd1c86272294e537b282a62b6da37e967986e602dc34729caa"
+        },
+        {
+          "scenario": "large",
+          "retained": true,
+          "restored_stamp": [
+            false,
+            false
+          ],
+          "reference": {
+            "mentions_prior_document": "archive.md",
+            "source": "rules.txt",
+            "whole_body_in_request": false
+          },
+          "wire_sha256": "373c5f3c0e57f466255ae082b78ed6c2f858189344d96f93cb913885f019ba6f"
+        },
+        {
+          "scenario": "evicted",
+          "retained": false,
+          "restored_stamp": [
+            false,
+            false
+          ],
+          "reference": null,
+          "wire_sha256": "5bf4a03f4e3fbe77c51bea544a8840f9ed6c6019f28168a2e954e74daa895f61"
+        },
+        {
+          "scenario": "many",
+          "retained": true,
+          "restored_stamp": [
+            true,
+            true
+          ],
+          "reference": {
+            "mentions_prior_document": "archive.md",
+            "source": "rules.txt",
+            "whole_body_in_request": true
+          },
+          "wire_sha256": "459313c8d493972acf548fa36c401ec06b4c534b7bdba96b6cb0889ab72fa42d"
+        }
+      ]
+    }
+  }
+}

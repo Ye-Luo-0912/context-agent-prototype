@@ -1,0 +1,2778 @@
+{
+  "binaries": {
+    "baseline": "fb2eea1e3c2622efc7e3e59e22f921c45e75bfcde9aadbe65c1488d413352882",
+    "candidate": "ceae8b7c6ee18454f0266ac8e5d64a53ed6afda7a244dd98961f7bb44c7fb970"
+  },
+  "cases": {
+    "late": {
+      "baseline": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "c2c46d5ec97fd307c09b6d09c2ac53a83f3ae8e87319da2408e074248c5953ac",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1090,
+            "remaining": 2,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1089,
+            "remaining": 1,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1091,
+            "remaining": 0,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21450,
+          25448,
+          32358,
+          30269
+        ],
+        "readbacks": [
+          {
+            "path": "records/handoff.md",
+            "version": "dd3b322a09e98d07747b7508681be2172e573ed55601934bcc385eb10d7350d1",
+            "visible": [
+              3
+            ]
+          }
+        ],
+        "delivered": false,
+        "errors": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/handoff.md\"]."
+        ],
+        "final": "3e5e6ffbf66b4f8df31f1005eb64a272303a04040325fbc5508c5fc0a85743ce",
+        "parent_prefix_bytes": [
+          1573,
+          2489,
+          9744
+        ]
+      },
+      "candidate": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "df6d08ee2b59c5cb35d1379f1047d3b81af52394a0fe496a01fbaedffa534ebd",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1373,
+            "remaining": 2,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "task_document": "records/handoff.md",
+              "text_sha256": "f7edef0a80606782c8068aa160165cd4c1bca7e2a06aa18c00225ad979921bde"
+            },
+            "link": null
+          },
+          {
+            "bytes": 1414,
+            "remaining": 1,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "same_first_sentence_as_before_edit": true,
+              "task_document": "records/handoff.md",
+              "text_sha256": "f7edef0a80606782c8068aa160165cd4c1bca7e2a06aa18c00225ad979921bde"
+            },
+            "link": null
+          },
+          {
+            "bytes": 1415,
+            "remaining": 0,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "same_first_sentence_as_before_edit": false,
+              "task_document": "records/handoff.md",
+              "text_sha256": "f7edef0a80606782c8068aa160165cd4c1bca7e2a06aa18c00225ad979921bde"
+            },
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21450,
+          25750,
+          32704,
+          31995
+        ],
+        "readbacks": [
+          {
+            "path": "records/handoff.md",
+            "version": "dd3b322a09e98d07747b7508681be2172e573ed55601934bcc385eb10d7350d1",
+            "visible": [
+              3
+            ]
+          },
+          {
+            "path": "records/handoff.md",
+            "version": "185ef3d6725e13fb1a67a0aaed26904d751d925ca4c0a38bd97ad1185970422a",
+            "visible": [
+              4
+            ]
+          }
+        ],
+        "delivered": false,
+        "errors": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/handoff.md\"]."
+        ],
+        "final": "3e5e6ffbf66b4f8df31f1005eb64a272303a04040325fbc5508c5fc0a85743ce",
+        "parent_prefix_bytes": [
+          1573,
+          2489,
+          9744
+        ]
+      }
+    },
+    "large": {
+      "candidate": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "7a1b25fd15edb38222a1d8c34f9d4310aa3eca2913b375371ec96cfcd1946300",
+        "roles": [
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1090,
+            "remaining": 2,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1090,
+            "remaining": 1,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21450,
+          26845,
+          26900
+        ],
+        "readbacks": [],
+        "delivered": true,
+        "errors": [],
+        "final": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+        "parent_prefix_bytes": [
+          1573,
+          6862
+        ]
+      },
+      "baseline": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "2e93853b209b2490261f3d90d059098ab409fb689ae90890a2c70f891eb0931d",
+        "roles": [
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1090,
+            "remaining": 2,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1090,
+            "remaining": 1,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21450,
+          26845,
+          26900
+        ],
+        "readbacks": [],
+        "delivered": true,
+        "errors": [],
+        "final": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+        "parent_prefix_bytes": [
+          1573,
+          6862
+        ]
+      }
+    },
+    "readonly": {
+      "baseline": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "bd741408c957f6c4fe75e01a090eb1a2ddf00b3de438456a60a24d8e3bb6e8f5",
+        "roles": [
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1090,
+            "remaining": 2,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1090,
+            "remaining": 1,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21372,
+          27766,
+          27821
+        ],
+        "readbacks": [],
+        "delivered": true,
+        "errors": [],
+        "final": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+        "parent_prefix_bytes": [
+          1573,
+          5388
+        ]
+      },
+      "candidate": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "6880b80a30258d735a62eeb74dc2c4b24ce976dd0eb67c39fa9652dee5f6690a",
+        "roles": [
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1373,
+            "remaining": 2,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "task_document": "records/handoff.md",
+              "text_sha256": "f7edef0a80606782c8068aa160165cd4c1bca7e2a06aa18c00225ad979921bde"
+            },
+            "link": null
+          },
+          {
+            "bytes": 1373,
+            "remaining": 1,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "task_document": "records/handoff.md",
+              "text_sha256": "f7edef0a80606782c8068aa160165cd4c1bca7e2a06aa18c00225ad979921bde"
+            },
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21372,
+          28068,
+          28123
+        ],
+        "readbacks": [],
+        "delivered": true,
+        "errors": [],
+        "final": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+        "parent_prefix_bytes": [
+          1573,
+          5388
+        ]
+      }
+    },
+    "partial-output": {
+      "baseline": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "cefa87f64f32272de8ebc7502aa9ddee65273517f65ced1a38a270efbfa962f6",
+        "roles": [
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1092,
+            "remaining": 2,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1092,
+            "remaining": 1,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21450,
+          28879,
+          28934
+        ],
+        "readbacks": [],
+        "delivered": true,
+        "errors": [],
+        "final": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+        "parent_prefix_bytes": [
+          1573,
+          3295
+        ]
+      },
+      "candidate": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "e8027b8ee23a5154e045f036d1802dec15499f377f0c5b943c98b386a2dcab64",
+        "roles": [
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1092,
+            "remaining": 2,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1092,
+            "remaining": 1,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21450,
+          28879,
+          28934
+        ],
+        "readbacks": [],
+        "delivered": true,
+        "errors": [],
+        "final": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+        "parent_prefix_bytes": [
+          1573,
+          3295
+        ]
+      }
+    },
+    "exact": {
+      "baseline": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "209668f3e42b709517353d5df30045253b5b3dda2403a175d7c4812c5f98abfa",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1090,
+            "remaining": 2,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1090,
+            "remaining": 1,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1089,
+            "remaining": 0,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21450,
+          26675,
+          27391,
+          25672
+        ],
+        "readbacks": [
+          {
+            "path": "records/handoff.md",
+            "version": "dd3b322a09e98d07747b7508681be2172e573ed55601934bcc385eb10d7350d1",
+            "visible": [
+              4
+            ]
+          }
+        ],
+        "delivered": true,
+        "errors": [],
+        "final": "dd3b322a09e98d07747b7508681be2172e573ed55601934bcc385eb10d7350d1",
+        "parent_prefix_bytes": [
+          1573,
+          6593,
+          3616
+        ]
+      },
+      "candidate": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "454ef9a87b48ae610310f349a981538de9133b92a95fb6c082d3fb04fa1f71e1",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1373,
+            "remaining": 2,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "task_document": "records/handoff.md",
+              "text_sha256": "f7edef0a80606782c8068aa160165cd4c1bca7e2a06aa18c00225ad979921bde"
+            },
+            "link": null
+          },
+          {
+            "bytes": 1373,
+            "remaining": 1,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "task_document": "records/handoff.md",
+              "text_sha256": "f7edef0a80606782c8068aa160165cd4c1bca7e2a06aa18c00225ad979921bde"
+            },
+            "link": null
+          },
+          {
+            "bytes": 1414,
+            "remaining": 0,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "same_first_sentence_as_before_edit": true,
+              "task_document": "records/handoff.md",
+              "text_sha256": "f7edef0a80606782c8068aa160165cd4c1bca7e2a06aa18c00225ad979921bde"
+            },
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21450,
+          26977,
+          27693,
+          26018
+        ],
+        "readbacks": [
+          {
+            "path": "records/handoff.md",
+            "version": "dd3b322a09e98d07747b7508681be2172e573ed55601934bcc385eb10d7350d1",
+            "visible": [
+              4
+            ]
+          }
+        ],
+        "delivered": true,
+        "errors": [],
+        "final": "dd3b322a09e98d07747b7508681be2172e573ed55601934bcc385eb10d7350d1",
+        "parent_prefix_bytes": [
+          1573,
+          6593,
+          3616
+        ]
+      }
+    },
+    "late-source": {
+      "candidate": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "bcba7f928107268171afbb4b02fc54a5608a7437b3be81783e00cc3b0bc9f1da",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1373,
+            "remaining": 2,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "task_document": "records/handoff.md",
+              "text_sha256": "f7edef0a80606782c8068aa160165cd4c1bca7e2a06aa18c00225ad979921bde"
+            },
+            "link": null
+          },
+          {
+            "bytes": 1414,
+            "remaining": 1,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "same_first_sentence_as_before_edit": true,
+              "task_document": "records/handoff.md",
+              "text_sha256": "f7edef0a80606782c8068aa160165cd4c1bca7e2a06aa18c00225ad979921bde"
+            },
+            "link": null
+          },
+          {
+            "bytes": 1415,
+            "remaining": 0,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "same_first_sentence_as_before_edit": false,
+              "task_document": "records/handoff.md",
+              "text_sha256": "f7edef0a80606782c8068aa160165cd4c1bca7e2a06aa18c00225ad979921bde"
+            },
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21450,
+          25750,
+          32704,
+          31995
+        ],
+        "readbacks": [
+          {
+            "path": "records/handoff.md",
+            "version": "dd3b322a09e98d07747b7508681be2172e573ed55601934bcc385eb10d7350d1",
+            "visible": [
+              3
+            ]
+          },
+          {
+            "path": "records/handoff.md",
+            "version": "185ef3d6725e13fb1a67a0aaed26904d751d925ca4c0a38bd97ad1185970422a",
+            "visible": [
+              4
+            ]
+          }
+        ],
+        "delivered": false,
+        "errors": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/release.txt\"]."
+        ],
+        "final": "185ef3d6725e13fb1a67a0aaed26904d751d925ca4c0a38bd97ad1185970422a",
+        "parent_prefix_bytes": [
+          1573,
+          2489,
+          9744
+        ]
+      },
+      "baseline": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "73060ed96287238943cc5b98e07765798b0f6dd239a91cbc48eda5598231556f",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1090,
+            "remaining": 2,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1089,
+            "remaining": 1,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1091,
+            "remaining": 0,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21450,
+          25448,
+          32358,
+          30269
+        ],
+        "readbacks": [
+          {
+            "path": "records/handoff.md",
+            "version": "dd3b322a09e98d07747b7508681be2172e573ed55601934bcc385eb10d7350d1",
+            "visible": [
+              3
+            ]
+          }
+        ],
+        "delivered": false,
+        "errors": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/handoff.md\",\"records/release.txt\"]."
+        ],
+        "final": "185ef3d6725e13fb1a67a0aaed26904d751d925ca4c0a38bd97ad1185970422a",
+        "parent_prefix_bytes": [
+          1573,
+          2489,
+          9744
+        ]
+      }
+    },
+    "optout": {
+      "candidate": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "e8e1c36c94957ce066ac5bdf5f933ab8b8642afa1f4d26ed3c263c42ea8228d9",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1373,
+            "remaining": 2,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "task_document": "records/handoff.md",
+              "text_sha256": "f7edef0a80606782c8068aa160165cd4c1bca7e2a06aa18c00225ad979921bde"
+            },
+            "link": null
+          },
+          {
+            "bytes": 1091,
+            "remaining": 1,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1091,
+            "remaining": 0,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21469,
+          25769,
+          32444,
+          25601
+        ],
+        "readbacks": [],
+        "delivered": false,
+        "errors": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/handoff.md\"]."
+        ],
+        "final": "185ef3d6725e13fb1a67a0aaed26904d751d925ca4c0a38bd97ad1185970422a",
+        "parent_prefix_bytes": [
+          1573,
+          5485,
+          9425
+        ]
+      },
+      "baseline": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "e3c27789d44519976c94068c904c21cf8bbd389dd7b2488e9d194b6aa3bda23f",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1090,
+            "remaining": 2,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1091,
+            "remaining": 1,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1091,
+            "remaining": 0,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21469,
+          25467,
+          32444,
+          25601
+        ],
+        "readbacks": [],
+        "delivered": false,
+        "errors": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/handoff.md\"]."
+        ],
+        "final": "185ef3d6725e13fb1a67a0aaed26904d751d925ca4c0a38bd97ad1185970422a",
+        "parent_prefix_bytes": [
+          1573,
+          5485,
+          9425
+        ]
+      }
+    },
+    "stable": {
+      "candidate": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "4ec5503912f50f902823d519abbcda7eee51c1c5ad7fc5c1bcc05c4fcdd13d0a",
+        "roles": [
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1503,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1501,
+            "remaining": 2,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1501,
+            "remaining": 1,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "request_bytes": [
+          22117,
+          28584,
+          28639
+        ],
+        "readbacks": [],
+        "delivered": true,
+        "errors": [],
+        "final": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+        "parent_prefix_bytes": [
+          1573,
+          5419
+        ]
+      },
+      "baseline": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "fa8696d3e2178b4dd1bfbdd1f05fed7652e38e76edc9badefcc6cc06885f72cf",
+        "roles": [
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1503,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1501,
+            "remaining": 2,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1501,
+            "remaining": 1,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "request_bytes": [
+          22117,
+          28584,
+          28639
+        ],
+        "readbacks": [],
+        "delivered": true,
+        "errors": [],
+        "final": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+        "parent_prefix_bytes": [
+          1573,
+          5419
+        ]
+      }
+    },
+    "other": {
+      "candidate": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "043b4fb9040f59796bf4d47f51ffa86076f65076f6cb4a9bf90f9a90ea293494",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1503,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1501,
+            "remaining": 2,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1500,
+            "remaining": 1,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1500,
+            "remaining": 0,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ]
+        ],
+        "request_bytes": [
+          22117,
+          29261,
+          36077,
+          31492
+        ],
+        "readbacks": [
+          {
+            "path": "records/handoff.md",
+            "version": "dd3b322a09e98d07747b7508681be2172e573ed55601934bcc385eb10d7350d1",
+            "visible": [
+              3,
+              4
+            ]
+          }
+        ],
+        "delivered": false,
+        "errors": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"brief.md\"]."
+        ],
+        "final": "dd3b322a09e98d07747b7508681be2172e573ed55601934bcc385eb10d7350d1",
+        "parent_prefix_bytes": [
+          1573,
+          2545,
+          14408
+        ]
+      },
+      "baseline": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "c502a2d606602b12ea3390dd75dd37046e2abad2d9e86f934a50d8e1a6c733cf",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1503,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1501,
+            "remaining": 2,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1500,
+            "remaining": 1,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1500,
+            "remaining": 0,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ]
+        ],
+        "request_bytes": [
+          22117,
+          29261,
+          36077,
+          31492
+        ],
+        "readbacks": [
+          {
+            "path": "records/handoff.md",
+            "version": "dd3b322a09e98d07747b7508681be2172e573ed55601934bcc385eb10d7350d1",
+            "visible": [
+              3,
+              4
+            ]
+          }
+        ],
+        "delivered": false,
+        "errors": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"brief.md\"]."
+        ],
+        "final": "dd3b322a09e98d07747b7508681be2172e573ed55601934bcc385eb10d7350d1",
+        "parent_prefix_bytes": [
+          1573,
+          2545,
+          14408
+        ]
+      }
+    },
+    "partial": {
+      "baseline": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "447bb526f2081df17aa50a838b0f46339f4dbe9b7396508777913421441a1153",
+        "roles": [
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1055,
+            "remaining": 2,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1055,
+            "remaining": 1,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21450,
+          27908,
+          28022
+        ],
+        "readbacks": [],
+        "delivered": false,
+        "errors": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/release.txt\"]."
+        ],
+        "final": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+        "parent_prefix_bytes": [
+          1573,
+          13263
+        ]
+      },
+      "candidate": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "b193570b001ff05c3f38d640118840be376049412c9c8726530a78e536da6fe9",
+        "roles": [
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1055,
+            "remaining": 2,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1055,
+            "remaining": 1,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21450,
+          27908,
+          28022
+        ],
+        "readbacks": [],
+        "delivered": false,
+        "errors": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/release.txt\"]."
+        ],
+        "final": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+        "parent_prefix_bytes": [
+          1573,
+          13263
+        ]
+      }
+    },
+    "correct": {
+      "candidate": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "cd5e23ed0f104ade70251f3f1b870180138a8525d8adbd0d4534286ca2d53241",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1373,
+            "remaining": 2,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "task_document": "records/handoff.md",
+              "text_sha256": "f7edef0a80606782c8068aa160165cd4c1bca7e2a06aa18c00225ad979921bde"
+            },
+            "link": null
+          },
+          {
+            "bytes": 1414,
+            "remaining": 1,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "same_first_sentence_as_before_edit": true,
+              "task_document": "records/handoff.md",
+              "text_sha256": "f7edef0a80606782c8068aa160165cd4c1bca7e2a06aa18c00225ad979921bde"
+            },
+            "link": null
+          },
+          {
+            "bytes": 1415,
+            "remaining": 0,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "same_first_sentence_as_before_edit": false,
+              "task_document": "records/handoff.md",
+              "text_sha256": "f7edef0a80606782c8068aa160165cd4c1bca7e2a06aa18c00225ad979921bde"
+            },
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21450,
+          25750,
+          32704,
+          31995
+        ],
+        "readbacks": [
+          {
+            "path": "records/handoff.md",
+            "version": "dd3b322a09e98d07747b7508681be2172e573ed55601934bcc385eb10d7350d1",
+            "visible": [
+              3
+            ]
+          },
+          {
+            "path": "records/handoff.md",
+            "version": "185ef3d6725e13fb1a67a0aaed26904d751d925ca4c0a38bd97ad1185970422a",
+            "visible": [
+              4
+            ]
+          }
+        ],
+        "delivered": true,
+        "errors": [],
+        "final": "185ef3d6725e13fb1a67a0aaed26904d751d925ca4c0a38bd97ad1185970422a",
+        "parent_prefix_bytes": [
+          1573,
+          2489,
+          9744
+        ]
+      },
+      "baseline": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "515b9e4acf2096824da336e041291245504ae8d8726aa6d37b7e88de0b964477",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1090,
+            "remaining": 2,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1089,
+            "remaining": 1,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1091,
+            "remaining": 0,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21450,
+          25448,
+          32358,
+          30269
+        ],
+        "readbacks": [
+          {
+            "path": "records/handoff.md",
+            "version": "dd3b322a09e98d07747b7508681be2172e573ed55601934bcc385eb10d7350d1",
+            "visible": [
+              3
+            ]
+          }
+        ],
+        "delivered": false,
+        "errors": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/handoff.md\"]."
+        ],
+        "final": "185ef3d6725e13fb1a67a0aaed26904d751d925ca4c0a38bd97ad1185970422a",
+        "parent_prefix_bytes": [
+          1573,
+          2489,
+          9744
+        ]
+      }
+    },
+    "revert": {
+      "baseline": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "2f5d6c458999fd55f2f35afab71d0d163d38bde688d6ad9d22d91d19bbd2babd",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1090,
+            "remaining": 2,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1089,
+            "remaining": 1,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1090,
+            "remaining": 0,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21450,
+          25448,
+          32358,
+          29392
+        ],
+        "readbacks": [
+          {
+            "path": "records/handoff.md",
+            "version": "dd3b322a09e98d07747b7508681be2172e573ed55601934bcc385eb10d7350d1",
+            "visible": [
+              3
+            ]
+          }
+        ],
+        "delivered": true,
+        "errors": [],
+        "final": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+        "parent_prefix_bytes": [
+          1573,
+          2489,
+          2489
+        ]
+      },
+      "candidate": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "6738dd225afbb780b4e4684d91fe1797c0b9a9c12f11d9c1abe08e422dd5f5bc",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1373,
+            "remaining": 2,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "task_document": "records/handoff.md",
+              "text_sha256": "f7edef0a80606782c8068aa160165cd4c1bca7e2a06aa18c00225ad979921bde"
+            },
+            "link": null
+          },
+          {
+            "bytes": 1414,
+            "remaining": 1,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "same_first_sentence_as_before_edit": true,
+              "task_document": "records/handoff.md",
+              "text_sha256": "f7edef0a80606782c8068aa160165cd4c1bca7e2a06aa18c00225ad979921bde"
+            },
+            "link": null
+          },
+          {
+            "bytes": 1372,
+            "remaining": 0,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "task_document": "records/handoff.md",
+              "text_sha256": "f7edef0a80606782c8068aa160165cd4c1bca7e2a06aa18c00225ad979921bde"
+            },
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21450,
+          25750,
+          32704,
+          31004
+        ],
+        "readbacks": [
+          {
+            "path": "records/handoff.md",
+            "version": "dd3b322a09e98d07747b7508681be2172e573ed55601934bcc385eb10d7350d1",
+            "visible": [
+              3
+            ]
+          },
+          {
+            "path": "records/handoff.md",
+            "version": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+            "visible": [
+              4
+            ]
+          }
+        ],
+        "delivered": true,
+        "errors": [],
+        "final": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+        "parent_prefix_bytes": [
+          1573,
+          2489,
+          2489
+        ]
+      }
+    },
+    "same": {
+      "candidate": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "8090679d938edb833b8b8574c58873826e348e7bc02f4f29878b1f7dc64be138",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1373,
+            "remaining": 2,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "task_document": "records/handoff.md",
+              "text_sha256": "f7edef0a80606782c8068aa160165cd4c1bca7e2a06aa18c00225ad979921bde"
+            },
+            "link": null
+          },
+          {
+            "bytes": 1414,
+            "remaining": 1,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "same_first_sentence_as_before_edit": true,
+              "task_document": "records/handoff.md",
+              "text_sha256": "f7edef0a80606782c8068aa160165cd4c1bca7e2a06aa18c00225ad979921bde"
+            },
+            "link": null
+          },
+          {
+            "bytes": 1090,
+            "remaining": 0,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21450,
+          25750,
+          32704,
+          30458
+        ],
+        "readbacks": [
+          {
+            "path": "records/handoff.md",
+            "version": "dd3b322a09e98d07747b7508681be2172e573ed55601934bcc385eb10d7350d1",
+            "visible": [
+              3,
+              4
+            ]
+          }
+        ],
+        "delivered": true,
+        "errors": [],
+        "final": "dd3b322a09e98d07747b7508681be2172e573ed55601934bcc385eb10d7350d1",
+        "parent_prefix_bytes": [
+          1573,
+          2489,
+          13895
+        ]
+      },
+      "baseline": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "56d4afa6fb1638956c0508fe0c50defc2f0a6b902e0863ba0e4859f0609d5f1a",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 3,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1090,
+            "remaining": 2,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1089,
+            "remaining": 1,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1090,
+            "remaining": 0,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21450,
+          25448,
+          32358,
+          30458
+        ],
+        "readbacks": [
+          {
+            "path": "records/handoff.md",
+            "version": "dd3b322a09e98d07747b7508681be2172e573ed55601934bcc385eb10d7350d1",
+            "visible": [
+              3,
+              4
+            ]
+          }
+        ],
+        "delivered": true,
+        "errors": [],
+        "final": "dd3b322a09e98d07747b7508681be2172e573ed55601934bcc385eb10d7350d1",
+        "parent_prefix_bytes": [
+          1573,
+          2489,
+          13895
+        ]
+      }
+    },
+    "off": {
+      "baseline": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "1041c279b494e54f9f557d6098da07e58bc9dffde8602083f983f2900a9d5038",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 481,
+            "remaining": null,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 503,
+            "remaining": null,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 503,
+            "remaining": null,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 503,
+            "remaining": null,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ]
+        ],
+        "request_bytes": [
+          20820,
+          27203,
+          34114,
+          29627
+        ],
+        "readbacks": [
+          {
+            "path": "records/handoff.md",
+            "version": "dd3b322a09e98d07747b7508681be2172e573ed55601934bcc385eb10d7350d1",
+            "visible": [
+              3
+            ]
+          }
+        ],
+        "delivered": false,
+        "errors": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/handoff.md\"]."
+        ],
+        "final": "185ef3d6725e13fb1a67a0aaed26904d751d925ca4c0a38bd97ad1185970422a",
+        "parent_prefix_bytes": [
+          1573,
+          2489,
+          9744
+        ]
+      },
+      "candidate": {
+        "state": "d2fb7dd7f836a78459a2b628f2db961ad1424f2e2c7f6367f33af7532e24b0d9",
+        "wire": "7d059ba4790e16b12cf4bb8a5a2c00027f6588ca96315d6fa555fd174f6d59c4",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 481,
+            "remaining": null,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 503,
+            "remaining": null,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 503,
+            "remaining": null,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 503,
+            "remaining": null,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.write",
+            true
+          ]
+        ],
+        "request_bytes": [
+          20820,
+          27203,
+          34114,
+          29627
+        ],
+        "readbacks": [
+          {
+            "path": "records/handoff.md",
+            "version": "dd3b322a09e98d07747b7508681be2172e573ed55601934bcc385eb10d7350d1",
+            "visible": [
+              3
+            ]
+          }
+        ],
+        "delivered": false,
+        "errors": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/handoff.md\"]."
+        ],
+        "final": "185ef3d6725e13fb1a67a0aaed26904d751d925ca4c0a38bd97ad1185970422a",
+        "parent_prefix_bytes": [
+          1573,
+          2489,
+          9744
+        ]
+      }
+    },
+    "invalid": {
+      "candidate": {
+        "state": "7dd7a888ffb38c78c9782f6e977b889744edf6323308cab9ee2813e71b7320a3",
+        "wire": "6255d2baf64313843201742f5d7070b304e53f5e92602b61cf9c4251f1b0c065",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 4,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1218,
+            "remaining": 2,
+            "comparison": null,
+            "link": {
+              "mentions_prior_document": "brief.md",
+              "source": "records/release.txt",
+              "whole_body_in_request": true
+            }
+          },
+          {
+            "bytes": 1474,
+            "remaining": 1,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "task_document": "records/handoff.md",
+              "text_sha256": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521"
+            },
+            "link": null
+          },
+          {
+            "bytes": 1090,
+            "remaining": 0,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21365,
+          1582,
+          25786,
+          29282,
+          18212
+        ],
+        "readbacks": [],
+        "delivered": true,
+        "errors": [],
+        "final": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+        "parent_prefix_bytes": [
+          1573,
+          2396,
+          5537
+        ]
+      },
+      "baseline": {
+        "state": "7dd7a888ffb38c78c9782f6e977b889744edf6323308cab9ee2813e71b7320a3",
+        "wire": "1976dd182d94c7fcb0c7bc5cb56193e58f784548d76db3621af702f640d4ee43",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 4,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1218,
+            "remaining": 2,
+            "comparison": null,
+            "link": {
+              "mentions_prior_document": "brief.md",
+              "source": "records/release.txt",
+              "whole_body_in_request": true
+            }
+          },
+          {
+            "bytes": 1090,
+            "remaining": 1,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1090,
+            "remaining": 0,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21365,
+          1537,
+          25786,
+          28879,
+          18212
+        ],
+        "readbacks": [],
+        "delivered": true,
+        "errors": [],
+        "final": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+        "parent_prefix_bytes": [
+          1573,
+          2396,
+          5537
+        ]
+      }
+    },
+    "hold": {
+      "baseline": {
+        "state": "7dd7a888ffb38c78c9782f6e977b889744edf6323308cab9ee2813e71b7320a3",
+        "wire": "438455e6d3b9629bca2e231c680d288f8c284a466192312437d0ae02887c1c41",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 4,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1092,
+            "remaining": 2,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1090,
+            "remaining": 1,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1090,
+            "remaining": 0,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21443,
+          1487,
+          26091,
+          26926,
+          18655
+        ],
+        "readbacks": [],
+        "delivered": true,
+        "errors": [],
+        "final": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+        "parent_prefix_bytes": [
+          1573,
+          2424,
+          5565
+        ]
+      },
+      "candidate": {
+        "state": "7dd7a888ffb38c78c9782f6e977b889744edf6323308cab9ee2813e71b7320a3",
+        "wire": "78f76b114e8890e394c8291a7a05ee405bfc9cb5222856494c5d307437316b32",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 4,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1092,
+            "remaining": 2,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1424,
+            "remaining": 1,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "task_document": "records/handoff.md",
+              "text_sha256": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a"
+            },
+            "link": null
+          },
+          {
+            "bytes": 1090,
+            "remaining": 0,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21443,
+          1532,
+          26091,
+          27279,
+          18655
+        ],
+        "readbacks": [],
+        "delivered": true,
+        "errors": [],
+        "final": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+        "parent_prefix_bytes": [
+          1573,
+          2424,
+          5565
+        ]
+      }
+    },
+    "exception": {
+      "baseline": {
+        "state": "7dd7a888ffb38c78c9782f6e977b889744edf6323308cab9ee2813e71b7320a3",
+        "wire": "c1fefd41792155179d6d3c6204ebfa261edf3ff4e5bdb6baff57bafa3ceb9a15",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 4,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1218,
+            "remaining": 3,
+            "comparison": null,
+            "link": {
+              "mentions_prior_document": "brief.md",
+              "source": "records/release.txt",
+              "whole_body_in_request": true
+            }
+          },
+          {
+            "bytes": 1090,
+            "remaining": 2,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1090,
+            "remaining": 1,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21443,
+          25343,
+          26040,
+          26095
+        ],
+        "readbacks": [],
+        "delivered": true,
+        "errors": [],
+        "final": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+        "parent_prefix_bytes": [
+          1573,
+          2474,
+          5615
+        ]
+      },
+      "candidate": {
+        "state": "7dd7a888ffb38c78c9782f6e977b889744edf6323308cab9ee2813e71b7320a3",
+        "wire": "e5ca84b714f90b5e727dd3589210adff8388b09795abe95769daffec3c204eac",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 4,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1218,
+            "remaining": 3,
+            "comparison": null,
+            "link": {
+              "mentions_prior_document": "brief.md",
+              "source": "records/release.txt",
+              "whole_body_in_request": true
+            }
+          },
+          {
+            "bytes": 1474,
+            "remaining": 2,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "task_document": "records/handoff.md",
+              "text_sha256": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521"
+            },
+            "link": null
+          },
+          {
+            "bytes": 1474,
+            "remaining": 1,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "task_document": "records/handoff.md",
+              "text_sha256": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521"
+            },
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21443,
+          25343,
+          26443,
+          26498
+        ],
+        "readbacks": [],
+        "delivered": true,
+        "errors": [],
+        "final": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+        "parent_prefix_bytes": [
+          1573,
+          2474,
+          5615
+        ]
+      }
+    },
+    "spare": {
+      "baseline": {
+        "state": "0786fdfa92c685d6c3139c5af8a30f86972bb7add7f2c1726aa74719a9ebbd3f",
+        "wire": "ff323f9ef1d3ad61a9b7e9875a92121d43bffcf3d360df63e1d46f4f7d496581",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 5,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1218,
+            "remaining": 3,
+            "comparison": null,
+            "link": {
+              "mentions_prior_document": "brief.md",
+              "source": "records/release.txt",
+              "whole_body_in_request": true
+            }
+          },
+          {
+            "bytes": 1090,
+            "remaining": 2,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1090,
+            "remaining": 1,
+            "comparison": null,
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21429,
+          1537,
+          26786,
+          27483,
+          27538
+        ],
+        "readbacks": [],
+        "delivered": true,
+        "errors": [],
+        "final": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+        "parent_prefix_bytes": [
+          1573,
+          2474,
+          5615
+        ]
+      },
+      "candidate": {
+        "state": "0786fdfa92c685d6c3139c5af8a30f86972bb7add7f2c1726aa74719a9ebbd3f",
+        "wire": "6208a715637181bb4b3b328f67f6b847d273dd986c6232e394f895467c388c64",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "observations": [
+          {
+            "bytes": 1057,
+            "remaining": 5,
+            "comparison": null,
+            "link": null
+          },
+          {
+            "bytes": 1249,
+            "remaining": 3,
+            "comparison": null,
+            "link": {
+              "document_outside_review": true,
+              "mentions_prior_document": "brief.md",
+              "source": "records/release.txt",
+              "whole_body_in_request": true
+            }
+          },
+          {
+            "bytes": 1474,
+            "remaining": 2,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "task_document": "records/handoff.md",
+              "text_sha256": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521"
+            },
+            "link": null
+          },
+          {
+            "bytes": 1474,
+            "remaining": 1,
+            "comparison": {
+              "current_record": "records/release.txt",
+              "opening_line": 4,
+              "task_document": "records/handoff.md",
+              "text_sha256": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521"
+            },
+            "link": null
+          }
+        ],
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "request_bytes": [
+          21429,
+          1582,
+          26819,
+          27886,
+          27941
+        ],
+        "readbacks": [],
+        "delivered": true,
+        "errors": [],
+        "final": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+        "parent_prefix_bytes": [
+          1573,
+          2474,
+          5615
+        ]
+      }
+    }
+  },
+  "totals": {
+    "baseline": {
+      "requests": 70,
+      "children": 3,
+      "request_bytes": 1766029,
+      "observation_bytes": 73363,
+      "automatic_reads": 8,
+      "prefix_bytes": 207007
+    },
+    "candidate": {
+      "requests": 70,
+      "children": 3,
+      "request_bytes": 1780451,
+      "observation_bytes": 81682,
+      "automatic_reads": 12,
+      "prefix_bytes": 207007
+    }
+  }
+}

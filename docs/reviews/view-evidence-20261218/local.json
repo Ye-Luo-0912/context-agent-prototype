@@ -1,0 +1,1149 @@
+{
+  "windows": {
+    "binary": "ed51e0ad2797baa6e8b1d070b7b74c9ca69556850fb35f187d5261a7c9bc3f0b",
+    "checks": {
+      "suites": 23,
+      "passed": 1972,
+      "failed": 0,
+      "ignored": 10
+    },
+    "focused": {
+      "suites": 1,
+      "passed": 3,
+      "failed": 0,
+      "ignored": 0
+    },
+    "first_run": {
+      "suites": 11,
+      "passed": 1322,
+      "failed": 3,
+      "ignored": 3
+    },
+    "recovery_repeat": {
+      "suites": 1,
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "ubuntu": {
+    "binary": "ff4acc38e4f3ecf6ee978f039fe926d0fd6668a20552580f9b36be9ada8b1795",
+    "checks": {
+      "suites": 23,
+      "passed": 1973,
+      "failed": 0,
+      "ignored": 7
+    },
+    "focused": {
+      "suites": 1,
+      "passed": 3,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "controls": [
+    {
+      "id": "juniper-base",
+      "delivered": true,
+      "restored_chars": [
+        0,
+        11495,
+        11495,
+        11495
+      ],
+      "visible_facts": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "full": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "followup": null,
+      "change": []
+    },
+    {
+      "id": "juniper-fold",
+      "delivered": true,
+      "restored_chars": [
+        0,
+        11495,
+        969,
+        969
+      ],
+      "visible_facts": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "full": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "followup": null,
+      "change": []
+    },
+    {
+      "id": "maple-base",
+      "delivered": true,
+      "restored_chars": [
+        0,
+        11491,
+        11491,
+        11491
+      ],
+      "visible_facts": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "full": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "followup": {
+        "full": [
+          false,
+          false
+        ],
+        "lines": [
+          false,
+          false
+        ],
+        "restored_chars": 0,
+        "backup": false,
+        "new": false,
+        "directory": {
+          "available_views": [
+            "maple"
+          ]
+        },
+        "view_available": true,
+        "remaining": 4
+      },
+      "change": []
+    },
+    {
+      "id": "maple-fold",
+      "delivered": true,
+      "restored_chars": [
+        0,
+        11491,
+        965,
+        965
+      ],
+      "visible_facts": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "full": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "followup": {
+        "full": [
+          false,
+          false
+        ],
+        "lines": [
+          true,
+          false
+        ],
+        "restored_chars": 513,
+        "backup": false,
+        "new": false,
+        "directory": {
+          "advisory_question": "Maple",
+          "available_views": [
+            "maple"
+          ],
+          "related_view": "maple",
+          "sources": [
+            {
+              "excerpt_lines": [
+                23,
+                25
+              ],
+              "path": "records/attendance.txt",
+              "version_confirmed": true,
+              "window_in_packet": false
+            },
+            {
+              "path": "records/venue.txt",
+              "source_state": "changed",
+              "version_confirmed": false,
+              "window_in_packet": false
+            }
+          ]
+        },
+        "view_available": true,
+        "remaining": 4
+      },
+      "change": []
+    },
+    {
+      "id": "willow-base",
+      "delivered": true,
+      "restored_chars": [
+        0,
+        11494,
+        11494,
+        11494
+      ],
+      "visible_facts": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "full": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "followup": {
+        "full": [
+          false,
+          false
+        ],
+        "lines": [
+          false,
+          false
+        ],
+        "restored_chars": 0,
+        "backup": false,
+        "new": false,
+        "directory": {
+          "available_views": [
+            "willow"
+          ]
+        },
+        "view_available": true,
+        "remaining": 4
+      },
+      "change": []
+    },
+    {
+      "id": "willow-fold",
+      "delivered": true,
+      "restored_chars": [
+        0,
+        11494,
+        967,
+        967
+      ],
+      "visible_facts": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "full": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "followup": {
+        "full": [
+          false,
+          false
+        ],
+        "lines": [
+          true,
+          true
+        ],
+        "restored_chars": 967,
+        "backup": false,
+        "new": false,
+        "directory": {
+          "advisory_question": "Willow",
+          "available_views": [
+            "willow"
+          ],
+          "related_view": "willow",
+          "sources": [
+            {
+              "excerpt_lines": [
+                23,
+                25
+              ],
+              "path": "records/attendance.txt",
+              "version_confirmed": true,
+              "window_in_packet": false
+            },
+            {
+              "excerpt_lines": [
+                57,
+                59
+              ],
+              "path": "records/venue.txt",
+              "version_confirmed": true,
+              "window_in_packet": false
+            }
+          ]
+        },
+        "view_available": true,
+        "remaining": 4
+      },
+      "change": []
+    },
+    {
+      "id": "changed",
+      "delivered": false,
+      "restored_chars": [
+        0,
+        11495,
+        515,
+        515
+      ],
+      "visible_facts": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          false
+        ]
+      ],
+      "full": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "followup": null,
+      "change": [
+        "changed",
+        "changed"
+      ]
+    },
+    {
+      "id": "late",
+      "delivered": false,
+      "restored_chars": [
+        0,
+        11495,
+        969,
+        969
+      ],
+      "visible_facts": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "full": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "followup": null,
+      "change": []
+    },
+    {
+      "id": "missing",
+      "delivered": false,
+      "restored_chars": [
+        0,
+        11495,
+        515,
+        515
+      ],
+      "visible_facts": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          false
+        ]
+      ],
+      "full": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "followup": null,
+      "change": [
+        "missing",
+        "missing"
+      ]
+    },
+    {
+      "id": "named",
+      "delivered": true,
+      "restored_chars": [
+        11495,
+        11495,
+        11495,
+        11495
+      ],
+      "visible_facts": [
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "full": [
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "followup": null,
+      "change": []
+    },
+    {
+      "id": "one",
+      "delivered": true,
+      "restored_chars": [
+        0,
+        11495,
+        6232,
+        6232
+      ],
+      "visible_facts": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "full": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          true
+        ],
+        [
+          false,
+          true
+        ]
+      ],
+      "followup": null,
+      "change": []
+    },
+    {
+      "id": "other",
+      "delivered": true,
+      "restored_chars": [
+        0,
+        11494,
+        967,
+        967
+      ],
+      "visible_facts": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "full": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "followup": {
+        "full": [
+          false,
+          false
+        ],
+        "lines": [
+          false,
+          false
+        ],
+        "restored_chars": 0,
+        "backup": false,
+        "new": false,
+        "directory": {
+          "available_views": [
+            "willow"
+          ]
+        },
+        "view_available": true,
+        "remaining": 4
+      },
+      "change": []
+    },
+    {
+      "id": "pressure",
+      "delivered": true,
+      "restored_chars": [
+        0,
+        11495,
+        969,
+        969,
+        12730
+      ],
+      "visible_facts": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "full": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "followup": null,
+      "change": []
+    },
+    {
+      "id": "refresh",
+      "delivered": true,
+      "restored_chars": [
+        0,
+        11495,
+        515,
+        515,
+        515
+      ],
+      "visible_facts": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          false
+        ]
+      ],
+      "full": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "followup": null,
+      "change": [
+        "changed",
+        "changed",
+        "changed"
+      ]
+    },
+    {
+      "id": "reopen",
+      "delivered": true,
+      "restored_chars": [
+        0,
+        11495,
+        969,
+        969,
+        11495
+      ],
+      "visible_facts": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "full": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "followup": null,
+      "change": []
+    },
+    {
+      "id": "repeat",
+      "delivered": true,
+      "restored_chars": [
+        0,
+        11495,
+        11495,
+        969,
+        969
+      ],
+      "visible_facts": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "full": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "followup": null,
+      "change": []
+    },
+    {
+      "id": "scattered",
+      "delivered": true,
+      "restored_chars": [
+        0,
+        11435,
+        11435,
+        11435
+      ],
+      "visible_facts": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "full": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "followup": null,
+      "change": []
+    },
+    {
+      "id": "switch",
+      "delivered": true,
+      "restored_chars": [
+        0,
+        11495,
+        969,
+        969,
+        0
+      ],
+      "visible_facts": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "full": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "followup": null,
+      "change": []
+    },
+    {
+      "id": "unrelated",
+      "delivered": true,
+      "restored_chars": [
+        0,
+        11495,
+        11495,
+        11495
+      ],
+      "visible_facts": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "full": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "followup": null,
+      "change": []
+    }
+  ]
+}

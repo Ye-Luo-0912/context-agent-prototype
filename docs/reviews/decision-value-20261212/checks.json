@@ -1,0 +1,635 @@
+{
+  "source": "299863976625bc5e19c3daf2a437b0affe9f7680",
+  "source_archive": "44dac0bd09b812e14e583a84d9e1ddb3e1fc29bca598b1f9a231b35393672cf2",
+  "rust_commands": [
+    "cargo build --offline --locked -p agent-tui --bin agent-session",
+    "cargo test --offline --locked -p agent-compose --test coding_revision_completion -- task_notes:: project_memory:: --test-threads 2",
+    "cargo test --offline --locked -p agent-runtime -p agent-compose --lib --test autonomous_execution --test input_budget_repacking -- --test-threads 4",
+    "cargo clippy --offline --locked -p agent-runtime --lib --tests -- -D warnings"
+  ],
+  "native_commands": [
+    "python3 -B scripts/decision_origin_native.py --binary \"CLI\" --work \"RESULTS/n0\" --prior OLD_CLI",
+    "python3 -B scripts/open_task_native.py --binary \"CLI\" --work \"RESULTS/n1\"",
+    "python3 -B scripts/decision_sources_native.py --binary \"CLI\" --work \"RESULTS/n2\"",
+    "python3 -B scripts/review_recovery_native.py --binary \"CLI\" --work \"RESULTS/n3\"",
+    "python3 -B scripts/handoff_write_revalidation_native.py --binary \"CLI\" --work \"RESULTS/n4\"",
+    "python3 -B scripts/long_context_resume_native.py --binary \"CLI\" --output \"RESULTS/n5\" --seed dv12",
+    "python3 -B scripts/review_continuity_native.py --binary \"CLI\" --output \"RESULTS/n6\"",
+    "python3 -B scripts/context_evidence_native.py --binary \"CLI\" --work \"RESULTS/n7\" --pressure",
+    "python3 -B docs/reviews/decision-value-20261212/boundary.py --binary CLI --work RESULTS/h --frozen FROZEN"
+  ],
+  "platforms": {
+    "windows": {
+      "binary": "2c5bb796b4e8d155d3240c17d6af84a48572240f6eba5d35f7c56d70e3745959",
+      "rust": {
+        "task_notes + project_memory": {
+          "passed": 12,
+          "ignored": 2
+        },
+        "agent-compose": {
+          "passed": 86,
+          "ignored": 1
+        },
+        "agent-runtime": {
+          "passed": 848,
+          "ignored": 2
+        },
+        "autonomous_execution": {
+          "passed": 57,
+          "ignored": 0
+        },
+        "input_budget_repacking": {
+          "passed": 13,
+          "ignored": 0
+        }
+      },
+      "clippy": "passed",
+      "boundary": [
+        {
+          "scenario": "positive",
+          "retained": true,
+          "restored_stamp": [
+            false,
+            true
+          ],
+          "reference": {
+            "mentions_prior_document": "archive.md",
+            "source": "rules.txt",
+            "whole_body_in_request": true
+          },
+          "wire_sha256": "6ab6ab7fbaef990bf6efae1dfc04b1fbf846c85337b7ea1ec0a7c0272d9f933b"
+        },
+        {
+          "scenario": "partial",
+          "retained": true,
+          "restored_stamp": [
+            false,
+            false
+          ],
+          "reference": null,
+          "wire_sha256": "edf2d0010a93957a427beb45ec55aee6722065b868483499f26c4679c0e10899"
+        },
+        {
+          "scenario": "different",
+          "retained": true,
+          "restored_stamp": [
+            false,
+            false
+          ],
+          "reference": null,
+          "wire_sha256": "c2c8226f577efa273ff532898049cb72a92bf82de8ad146caa96cbda9ebef774"
+        },
+        {
+          "scenario": "off",
+          "retained": true,
+          "restored_stamp": [
+            false,
+            false
+          ],
+          "reference": null,
+          "wire_sha256": "90ccc72774b59206c24a91c50c6498eaa8d1707917b766c95a5b8316911ac4e7"
+        },
+        {
+          "scenario": "large",
+          "retained": true,
+          "restored_stamp": [
+            false,
+            false
+          ],
+          "reference": {
+            "mentions_prior_document": "archive.md",
+            "source": "rules.txt",
+            "whole_body_in_request": false
+          },
+          "wire_sha256": "f9d24abaa5bc05b38ea8d93119108de226f732af454eb426e9e0efd0ce2d8c7b"
+        },
+        {
+          "scenario": "evicted",
+          "retained": false,
+          "restored_stamp": [
+            false,
+            false
+          ],
+          "reference": null,
+          "wire_sha256": "773e7a72acd2f21cccec509da36a7c78aaf8de3f0d14a9c43b672532f9a46510"
+        },
+        {
+          "scenario": "many",
+          "retained": true,
+          "restored_stamp": [
+            true,
+            true
+          ],
+          "reference": {
+            "mentions_prior_document": "archive.md",
+            "source": "rules.txt",
+            "whole_body_in_request": true
+          },
+          "wire_sha256": "36e9f4070820761776eb93138c04a2e9560b17b31cc26c5ef6562df7c140e08a"
+        }
+      ],
+      "origin_cases": 13,
+      "receipt_cases": 2,
+      "open_tasks": {
+        "binary_sha256": "2c5bb796b4e8d155d3240c17d6af84a48572240f6eba5d35f7c56d70e3745959",
+        "delegation": {
+          "off": {
+            "child": 0,
+            "requests": 2,
+            "handoff": false
+          },
+          "good": {
+            "child": 1,
+            "requests": 4,
+            "handoff": true
+          },
+          "bad-quote": {
+            "child": 1,
+            "requests": 4,
+            "handoff": false
+          },
+          "changed": {
+            "child": 1,
+            "requests": 4,
+            "handoff": false
+          },
+          "budget": {
+            "child": 0,
+            "requests": 2,
+            "handoff": false
+          }
+        },
+        "recall": {
+          "legacy": {
+            "offered": false,
+            "searches": 0
+          },
+          "related": {
+            "offered": true,
+            "searches": 1
+          },
+          "unrelated": {
+            "offered": false,
+            "searches": 0
+          }
+        },
+        "search_recovery": {
+          "hint_requests": 1,
+          "delivery": "delivered"
+        }
+      },
+      "source_cases": 10,
+      "recovery_cases": 25,
+      "revalidation_cases": 12,
+      "dynamic": {
+        "binary_sha256": "2c5bb796b4e8d155d3240c17d6af84a48572240f6eba5d35f7c56d70e3745959",
+        "seed": "dv12",
+        "external_model_calls": 0,
+        "arms": [
+          {
+            "changed": false,
+            "edit_during_answer": false,
+            "warm_requests": 14,
+            "cold_requests": 1,
+            "warm_final_noise_notes": 9,
+            "cold_reads": [],
+            "delivery": "delivered",
+            "archived_background_fetched": false,
+            "failures": []
+          },
+          {
+            "changed": true,
+            "edit_during_answer": false,
+            "warm_requests": 14,
+            "cold_requests": 2,
+            "warm_final_noise_notes": 9,
+            "cold_reads": [
+              "src/router.rs"
+            ],
+            "delivery": "delivered",
+            "archived_background_fetched": false,
+            "failures": []
+          },
+          {
+            "changed": true,
+            "edit_during_answer": true,
+            "warm_requests": 14,
+            "cold_requests": 3,
+            "warm_final_noise_notes": 9,
+            "cold_reads": [
+              "src/router.rs"
+            ],
+            "delivery": "delivered",
+            "archived_background_fetched": false,
+            "failures": []
+          }
+        ]
+      },
+      "continuity": [
+        {
+          "scenario": "opposite",
+          "limit": 24200,
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "handoff_partial": true,
+          "correct_answer_with_gap": true
+        },
+        {
+          "scenario": "opposite",
+          "limit": 25200,
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "handoff_partial": false,
+          "correct_answer_with_gap": true
+        },
+        {
+          "scenario": "opposite",
+          "limit": 70000,
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "handoff_partial": false,
+          "correct_answer_with_gap": true
+        },
+        {
+          "scenario": "original",
+          "limit": 24200,
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "handoff_partial": true,
+          "correct_answer_with_gap": true
+        },
+        {
+          "scenario": "original",
+          "limit": 25200,
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "handoff_partial": false,
+          "correct_answer_with_gap": true
+        },
+        {
+          "scenario": "original",
+          "limit": 70000,
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "handoff_partial": false,
+          "correct_answer_with_gap": true
+        }
+      ],
+      "pressure": [
+        "ordinary-late-edit OK",
+        "reviewed-late-edit OK",
+        "revalidated-negative OK",
+        "review-and-history OK",
+        "long-id-read-first OK",
+        "long-id-verify-first OK",
+        "review-usage-2000 OK",
+        "review-usage-2500 OK",
+        "review-usage-3000 OK"
+      ],
+      "summaries_sha256": [
+        "880303369cf1735c100cfe62d950dad7180b62b1df16c9a1c17ff2d50a96c794",
+        "68caab637b1bdae26e11a41db284c81045ae6a944e32f2702b0e887c3b18c778",
+        "2258631588a5216245df22f33e6624acf012b636019d4440e6274b9825b40fa4",
+        "74c7f094a307150f3bf682e40ae157f2e34eaf48207ce46e7e30b5de1f07f39d",
+        "6603e37ab4cdd85a4bf1f6ab4169499312fe436d1e1536eb4c26372e466f9716",
+        "202151b8faa329b3613d5b0d8ff1a73d2c1f39d854cc0b8551547a88de808d44"
+      ]
+    },
+    "ubuntu": {
+      "binary": "e3cd9cc06146f3c71b486fc8511e4f79e52aa02ae6c4186a8faeb24d6c1ada9e",
+      "rust": {
+        "task_notes + project_memory": {
+          "passed": 12,
+          "ignored": 2
+        },
+        "agent-compose": {
+          "passed": 87,
+          "ignored": 1
+        },
+        "agent-runtime": {
+          "passed": 850,
+          "ignored": 2
+        },
+        "autonomous_execution": {
+          "passed": 57,
+          "ignored": 0
+        },
+        "input_budget_repacking": {
+          "passed": 13,
+          "ignored": 0
+        }
+      },
+      "clippy": "passed",
+      "boundary": [
+        {
+          "scenario": "positive",
+          "retained": true,
+          "restored_stamp": [
+            false,
+            true
+          ],
+          "reference": {
+            "mentions_prior_document": "archive.md",
+            "source": "rules.txt",
+            "whole_body_in_request": true
+          },
+          "wire_sha256": "97b91727d7af7fd80cb97d47f4afdd14cb9007bc06ffe19c4363586fc83789a2"
+        },
+        {
+          "scenario": "partial",
+          "retained": true,
+          "restored_stamp": [
+            false,
+            false
+          ],
+          "reference": null,
+          "wire_sha256": "942fe06600d33ac627b947886b7f8c938325577961e84cfc180d7599f22e014b"
+        },
+        {
+          "scenario": "different",
+          "retained": true,
+          "restored_stamp": [
+            false,
+            false
+          ],
+          "reference": null,
+          "wire_sha256": "0e50b5e207afbac6ed248479a0bb55fa41f39d68fe7ad9e18f9baf5916ccf3c3"
+        },
+        {
+          "scenario": "off",
+          "retained": true,
+          "restored_stamp": [
+            false,
+            false
+          ],
+          "reference": null,
+          "wire_sha256": "9dc665485c7f379ad25f2c89d3eed4cf970c28739b3886b5d3c90cd7d2f0c60c"
+        },
+        {
+          "scenario": "large",
+          "retained": true,
+          "restored_stamp": [
+            false,
+            false
+          ],
+          "reference": {
+            "mentions_prior_document": "archive.md",
+            "source": "rules.txt",
+            "whole_body_in_request": false
+          },
+          "wire_sha256": "78884a5624a76498265e42c9c9dcbed4b5eed90d5ff72ad02f08e2d1ebe5a14b"
+        },
+        {
+          "scenario": "evicted",
+          "retained": false,
+          "restored_stamp": [
+            false,
+            false
+          ],
+          "reference": null,
+          "wire_sha256": "32641edee6393cf55823e0daad47aeec7224359b0ee8e98d94047dc113f0f9c4"
+        },
+        {
+          "scenario": "many",
+          "retained": true,
+          "restored_stamp": [
+            true,
+            true
+          ],
+          "reference": {
+            "mentions_prior_document": "archive.md",
+            "source": "rules.txt",
+            "whole_body_in_request": true
+          },
+          "wire_sha256": "66f4e324117e19278bf06d7dd4973d5fa841344106ad9cfe12d0124982305d35"
+        }
+      ],
+      "origin_cases": 13,
+      "receipt_cases": 2,
+      "open_tasks": {
+        "binary_sha256": "e3cd9cc06146f3c71b486fc8511e4f79e52aa02ae6c4186a8faeb24d6c1ada9e",
+        "delegation": {
+          "off": {
+            "child": 0,
+            "requests": 2,
+            "handoff": false
+          },
+          "good": {
+            "child": 1,
+            "requests": 4,
+            "handoff": true
+          },
+          "bad-quote": {
+            "child": 1,
+            "requests": 4,
+            "handoff": false
+          },
+          "changed": {
+            "child": 1,
+            "requests": 4,
+            "handoff": false
+          },
+          "budget": {
+            "child": 0,
+            "requests": 2,
+            "handoff": false
+          }
+        },
+        "recall": {
+          "legacy": {
+            "offered": false,
+            "searches": 0
+          },
+          "related": {
+            "offered": true,
+            "searches": 1
+          },
+          "unrelated": {
+            "offered": false,
+            "searches": 0
+          }
+        },
+        "search_recovery": {
+          "hint_requests": 1,
+          "delivery": "delivered"
+        }
+      },
+      "source_cases": 10,
+      "recovery_cases": 25,
+      "revalidation_cases": 12,
+      "dynamic": {
+        "binary_sha256": "e3cd9cc06146f3c71b486fc8511e4f79e52aa02ae6c4186a8faeb24d6c1ada9e",
+        "seed": "dv12",
+        "external_model_calls": 0,
+        "arms": [
+          {
+            "changed": false,
+            "edit_during_answer": false,
+            "warm_requests": 14,
+            "cold_requests": 1,
+            "warm_final_noise_notes": 9,
+            "cold_reads": [],
+            "delivery": "delivered",
+            "archived_background_fetched": false,
+            "failures": []
+          },
+          {
+            "changed": true,
+            "edit_during_answer": false,
+            "warm_requests": 14,
+            "cold_requests": 2,
+            "warm_final_noise_notes": 9,
+            "cold_reads": [
+              "src/router.rs"
+            ],
+            "delivery": "delivered",
+            "archived_background_fetched": false,
+            "failures": []
+          },
+          {
+            "changed": true,
+            "edit_during_answer": true,
+            "warm_requests": 14,
+            "cold_requests": 3,
+            "warm_final_noise_notes": 9,
+            "cold_reads": [
+              "src/router.rs"
+            ],
+            "delivery": "delivered",
+            "archived_background_fetched": false,
+            "failures": []
+          }
+        ]
+      },
+      "continuity": [
+        {
+          "scenario": "opposite",
+          "limit": 24200,
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "handoff_partial": true,
+          "correct_answer_with_gap": true
+        },
+        {
+          "scenario": "opposite",
+          "limit": 25200,
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "handoff_partial": false,
+          "correct_answer_with_gap": true
+        },
+        {
+          "scenario": "opposite",
+          "limit": 70000,
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "handoff_partial": false,
+          "correct_answer_with_gap": true
+        },
+        {
+          "scenario": "original",
+          "limit": 24200,
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "handoff_partial": true,
+          "correct_answer_with_gap": true
+        },
+        {
+          "scenario": "original",
+          "limit": 25200,
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "handoff_partial": false,
+          "correct_answer_with_gap": true
+        },
+        {
+          "scenario": "original",
+          "limit": 70000,
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "handoff_partial": false,
+          "correct_answer_with_gap": true
+        }
+      ],
+      "pressure": [
+        "ordinary-late-edit OK",
+        "reviewed-late-edit OK",
+        "revalidated-negative OK",
+        "review-and-history OK",
+        "long-id-read-first OK",
+        "long-id-verify-first OK",
+        "review-usage-2000 OK",
+        "review-usage-2500 OK",
+        "review-usage-3000 OK"
+      ],
+      "summaries_sha256": [
+        "5e3ce2c0fdf369f3f65af66d07f44fa1a26d5756b2d275a9a0d5bdd40713d446",
+        "46f2a876ffb674cdf279670dd43500b7fb4aa262e006153d2390997e5156d4ef",
+        "2258631588a5216245df22f33e6624acf012b636019d4440e6274b9825b40fa4",
+        "74c7f094a307150f3bf682e40ae157f2e34eaf48207ce46e7e30b5de1f07f39d",
+        "49e33965e05c2b7f2f7cc58c70153f68c50b21de65a05721b70ec6ee3922b52f",
+        "ab0bd08b63495d3fe54965ca60a677fd21088733f4f36d85fb94547e44554dcd"
+      ]
+    }
+  }
+}

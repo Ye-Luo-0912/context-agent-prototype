@@ -1,0 +1,246 @@
+{
+  "baseline": "a8c2a508dfc5d762aac4385fe798e92357e5d8c7",
+  "candidate_source": "d16b28c792a905d25ce15150b5a09f00e3172aaa",
+  "windows": {
+    "binary_sha256": "2a4d6d412472fde1bb6f6173ec570a56bfe093ad30d06b4a677b9ad609040a47",
+    "late_edits": {
+      "controls_delivered": 5,
+      "revalidated_and_delivered": 6,
+      "stale_answer_refused": 18
+    },
+    "additional_scope_results": {
+      "mixed-history": "delivered",
+      "unrelated-edit": "delivered",
+      "early-edit": "not_delivered",
+      "unchanged": "delivered",
+      "nested-addition": "not_delivered",
+      "partial": "delivered",
+      "recover": "delivered",
+      "reopened-hit": "not_delivered",
+      "reopened-zero-hit": "not_delivered"
+    },
+    "historical_review": {
+      "by-call": {
+        "call": "call-first-0",
+        "delivered": "delivered"
+      },
+      "by-receipt": {
+        "call": "call-first-0",
+        "delivered": "delivered"
+      },
+      "latest": {
+        "call": "call-second-0",
+        "delivered": "delivered"
+      },
+      "chinese": {
+        "call": "call-second-0",
+        "delivered": "delivered"
+      }
+    },
+    "takeover": [
+      {
+        "case": "candidate-unchanged",
+        "status": "checked",
+        "requests": 2,
+        "reads": [],
+        "delivery": "delivered",
+        "correct": true,
+        "initial_decisions": [
+          1,
+          2
+        ],
+        "resumed_decisions": [
+          3,
+          4
+        ],
+        "model_change": false,
+        "same_task": true,
+        "resumed": true
+      },
+      {
+        "case": "baseline-unchanged",
+        "status": "checked",
+        "requests": 3,
+        "reads": [
+          "routing/active.txt"
+        ],
+        "delivery": "delivered",
+        "correct": true
+      },
+      {
+        "case": "candidate-changed",
+        "status": "checked",
+        "requests": 3,
+        "reads": [
+          "routing/active.txt"
+        ],
+        "delivery": "delivered",
+        "correct": true,
+        "initial_decisions": [
+          1,
+          2
+        ],
+        "resumed_decisions": [
+          3,
+          4,
+          5
+        ],
+        "model_change": false,
+        "same_task": true,
+        "resumed": true
+      },
+      {
+        "case": "baseline-changed",
+        "status": "checked",
+        "requests": 3,
+        "reads": [
+          "routing/active.txt"
+        ],
+        "delivery": "delivered",
+        "correct": true
+      },
+      {
+        "case": "candidate-unchanged-swap",
+        "status": "checked",
+        "requests": 2,
+        "reads": [],
+        "delivery": "delivered",
+        "correct": true,
+        "initial_decisions": [
+          1,
+          2
+        ],
+        "resumed_decisions": [
+          3,
+          4
+        ],
+        "model_change": true,
+        "same_task": true,
+        "resumed": true
+      },
+      {
+        "case": "baseline-unchanged-swap",
+        "status": "resume_budget_blocked",
+        "requests": 0
+      },
+      {
+        "case": "candidate-changed-swap",
+        "status": "checked",
+        "requests": 3,
+        "reads": [
+          "routing/active.txt"
+        ],
+        "delivery": "delivered",
+        "correct": true,
+        "initial_decisions": [
+          1,
+          2
+        ],
+        "resumed_decisions": [
+          3,
+          4,
+          5
+        ],
+        "model_change": true,
+        "same_task": true,
+        "resumed": true
+      },
+      {
+        "case": "baseline-changed-swap",
+        "status": "resume_budget_blocked",
+        "requests": 0
+      },
+      {
+        "case": "unapproved-switch",
+        "status": "resume_budget_blocked",
+        "requests": 0
+      },
+      {
+        "case": "earlier-failure",
+        "requests": 2,
+        "delivery": "delivered",
+        "artifact_reads": 1,
+        "native_verifier_repeats": 0
+      }
+    ],
+    "prior_native_checks": [
+      "ordinary-late-edit",
+      "reviewed-late-edit",
+      "revalidated-negative",
+      "review-and-history",
+      "long-id-read-first",
+      "long-id-verify-first"
+    ],
+    "writes_final": {
+      "targets": 3,
+      "passed": 16,
+      "ignored": 0
+    },
+    "registry_search_facts": {
+      "targets": 1,
+      "passed": 1,
+      "ignored": 0
+    }
+  },
+  "ubuntu": {
+    "matrix_binary_sha256": "f3b17c3729b595c8be1381662e20599c56b043edd5578263d91510a36482cbf3",
+    "matrix_and_takeover_before_legacy_write_fallback": "passed",
+    "latest_source_writes_final": {
+      "targets": 3,
+      "passed": 16,
+      "ignored": 0
+    },
+    "latest_full_repeat": "interrupted by WSL instance startup failure",
+    "first_startup_error": "Wsl/Service/CreateInstance/E_FAIL",
+    "startup_after_local_WSL_restart": "Wsl/Service/E_UNEXPECTED"
+  },
+  "actual_models": {
+    "binary_sha256": "199615303c175331242ceb1fb735a0d51587b61435df2819fdeb240396402b9b",
+    "reports_earlier_candidate_snapshot": true,
+    "inference_server": "llama.cpp b13047",
+    "supplier_inference_requests": 0,
+    "same_model": {
+      "initial_model": "Qwen3-0.6B Q8_0",
+      "resume_model": "Qwen3-0.6B Q8_0",
+      "resume_from": "cancelled_at_write_approval",
+      "guided_seed_calls": 2,
+      "same_task": true,
+      "requests": 2,
+      "fs_rereads": 0,
+      "delivered": true,
+      "correct_value": true,
+      "identifier_only": false,
+      "input_tokens": [
+        3380,
+        3090
+      ],
+      "output_tokens": [
+        15,
+        16
+      ],
+      "raw_results": "~/.cache/context-evidence-continuation-20261208/real-two-models/candidate-qwen-small-unchanged/result.json"
+    },
+    "model_change": {
+      "initial_model": "Qwen3-0.6B Q8_0",
+      "resume_model": "Qwen2.5-Coder-3B-Instruct Q4_K_M",
+      "resume_from": "earlier_read_only_turn_committed",
+      "guided_seed_calls": 1,
+      "same_task": true,
+      "requests": 1,
+      "fs_rereads": 0,
+      "delivered": true,
+      "correct_value": true,
+      "identifier_only": false,
+      "answer_form": "tool-shaped JSON delivered as text",
+      "previous_decisions": 3,
+      "first_resumed_decision": 4,
+      "input_tokens": [
+        3491
+      ],
+      "output_tokens": [
+        106
+      ],
+      "raw_results": "~/.cache/context-evidence-continuation-20261208/real-committed-swap/result.json"
+    }
+  }
+}

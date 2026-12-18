@@ -138,7 +138,12 @@ fn directive_statements(directive: &str) -> impl Iterator<Item = &str> {
         })
 }
 
-fn outcome_guard(text: &str) -> Option<(&str, bool)> {
+fn outcome_guard<'a, 'b>(
+    text: &'a str,
+    probes: &'b [VerificationProbe],
+) -> Option<(Option<&'b str>, &'a str, bool)> {
+    let text = text.trim_start();
+    // 1. Short outcome prefixes referencing the preceding check implicitly.
     for (prefixes, on_pass) in [
         (
             &[
@@ -146,18 +151,137 @@ fn outcome_guard(text: &str) -> Option<(&str, bool)> {
                 "成功后",
                 "如果通过，",
                 "如果通过,",
-                "if it passes,",
-                "if it succeeds,",
+                "假如通过，",
+                "假如通过,",
+                "若通过，",
+                "若通过,",
+                "仅当通过，",
+                "仅当通过,",
             ][..],
             true,
         ),
         (
-            &["失败后", "如果失败，", "如果失败,", "if it fails,"][..],
+            &[
+                "失败后",
+                "如果不通过，",
+                "如果不通过,",
+                "如果失败，",
+                "如果失败,",
+                "假如失败，",
+                "假如失败,",
+                "若失败，",
+                "若失败,",
+                "仅当失败，",
+                "仅当失败,",
+            ][..],
             false,
         ),
     ] {
         if let Some(rest) = strip_any(text, prefixes) {
-            return Some((rest.trim_start_matches([',', '，']).trim_start(), on_pass));
+            return Some((
+                None,
+                rest.trim_start_matches([',', '，']).trim_start(),
+                on_pass,
+            ));
+        }
+    }
+
+    // 2. Chinese conditional guards with optional explicit recipe name and optional comma:
+    //    e.g. "如果 python.unittest 失败，运行 cmake.ctest" or "仅当 python.unittest 通过后再运行 cmake.ctest"
+    if let Some(after_cond) = strip_any(text, &["仅当", "如果", "假如", "若", "当"]) {
+        let (explicit, pred_part) = match recipe_start(after_cond, probes) {
+            Some((recipe, tail)) => (Some(recipe), tail.trim_start()),
+            None => (None, after_cond),
+        };
+        let zh_pred = [
+            (&["通过后", "成功后", "通过时", "通过", "成功"][..], true),
+            (
+                &[
+                    "不通过后",
+                    "未通过后",
+                    "不通过",
+                    "未通过",
+                    "失败后",
+                    "失败时",
+                    "失败",
+                ][..],
+                false,
+            ),
+        ]
+        .into_iter()
+        .find_map(|(preds, on_pass)| strip_any(pred_part, preds).map(|rest| (rest, on_pass)));
+        if let Some((after_pred, on_pass)) = zh_pred {
+            let trimmed = after_pred.trim_start();
+            if let Some(after_comma) = trimmed.strip_prefix([',', '，']) {
+                return Some((explicit, after_comma.trim_start(), on_pass));
+            }
+            let after_link = strip_any(trimmed, &["则", "就", "再", "然后"]).unwrap_or(trimmed);
+            if starts_action(after_link) {
+                return Some((explicit, after_link, on_pass));
+            }
+        }
+    }
+
+    // 3. English conditional guards with implicit pronoun or explicit recipe name,
+    //    supporting both comma-separated and comma-less action clauses:
+    //    e.g. "if it fails, run X", "if it fails run X", "only if python.unittest fails, run X"
+    if let Some(after_cond) = strip_any(text, &["only if ", "if ", "when ", "whenever "]) {
+        let (explicit, pred_part) = if let Some((recipe, tail)) = recipe_start(after_cond, probes) {
+            (Some(recipe), tail.trim_start())
+        } else {
+            let tail = strip_any(
+                after_cond,
+                &[
+                    "it ",
+                    "that ",
+                    "the check ",
+                    "the test ",
+                    "the suite ",
+                    "the first ",
+                    "the previous ",
+                ],
+            )?;
+            (None, tail)
+        };
+        let en_pred = [
+            (
+                &["passes", "succeeds", "passed", "succeeded", "is green"][..],
+                true,
+            ),
+            (
+                &["does not pass", "doesn't pass", "fails", "failed"][..],
+                false,
+            ),
+        ]
+        .into_iter()
+        .find_map(|(preds, on_pass)| {
+            preds.iter().find_map(|pred| {
+                let lead = pred_part.get(..pred.len())?;
+                if !lead.eq_ignore_ascii_case(pred) {
+                    return None;
+                }
+                let rest = &pred_part[pred.len()..];
+                if rest
+                    .chars()
+                    .next()
+                    .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_')
+                {
+                    return None;
+                }
+                Some((rest, on_pass))
+            })
+        });
+        if let Some((after_pred, on_pass)) = en_pred {
+            let trimmed = after_pred.trim_start();
+            if let Some(after_comma) = trimmed.strip_prefix([',', '，']) {
+                return Some((explicit, after_comma.trim_start(), on_pass));
+            }
+            if after_pred.starts_with(char::is_whitespace) {
+                let after_then = strip_any(trimmed, &["then "]).unwrap_or(trimmed);
+                if starts_action(after_then) {
+                    return Some((explicit, after_then, on_pass));
+                }
+            }
         }
     }
     None
@@ -172,7 +296,7 @@ pub(crate) fn report_only_sequence<'a>(
 ) -> Option<(&'a str, bool, &'a str)> {
     let text = directive.trim().trim_end_matches(['.', '。']).trim_end();
     let (boundary, separator) = text.char_indices().find(|(i, c)| {
-        matches!(c, ',' | '，' | '。')
+        matches!(c, ',' | '，' | '。' | ';' | '；')
             || (*c == '.' && text[*i + 1..].starts_with(char::is_whitespace))
     })?;
     let (first, guard) = (&text[..boundary], &text[boundary + separator.len_utf8()..]);
@@ -185,7 +309,10 @@ pub(crate) fn report_only_sequence<'a>(
         tail.trim().is_empty().then_some(recipe)
     };
     let first = exact_run(first)?;
-    let (action, on_pass) = outcome_guard(guard.trim_start())?;
+    let (explicit_prereq, action, on_pass) = outcome_guard(guard.trim_start(), probes)?;
+    if explicit_prereq.is_some_and(|prereq| prereq != first) {
+        return None;
+    }
     let second = exact_run(action)?;
     (first != second).then_some((first, on_pass, second))
 }
@@ -211,15 +338,17 @@ pub(crate) fn outcome_conditions<'a>(
                 .map(|(pos, c)| (pos, pos + c.len())),
         );
         let guard = start_positions.into_iter().find_map(|(end, start)| {
-            outcome_guard(statement[start..].trim_start())
-                .map(|(actions, on_pass)| (end, actions, on_pass))
+            outcome_guard(statement[start..].trim_start(), probes)
+                .map(|(explicit_prereq, actions, on_pass)| (end, explicit_prereq, actions, on_pass))
         });
-        if let Some((end, actions, on_pass)) = guard {
-            let prerequisite = if end == 0 {
-                previous
-            } else {
-                single_run(&statement[..end])
-            };
+        if let Some((end, explicit_prereq, actions, on_pass)) = guard {
+            let prerequisite = explicit_prereq.or_else(|| {
+                if end == 0 {
+                    previous
+                } else {
+                    single_run(&statement[..end])
+                }
+            });
             if let Some((ids, mention)) = statement_roles(actions, probes) {
                 for dependent in ids {
                     let condition = prerequisite
@@ -305,7 +434,7 @@ fn starts_action(text: &str) -> bool {
     strip_any(text, CHECK).is_some() || strip_any(text, WITHDRAW).is_some()
 }
 
-fn guarded_actions(text: &str) -> Option<&str> {
+fn guarded_actions<'a>(text: &'a str, probes: &[VerificationProbe]) -> Option<&'a str> {
     if let Some(actions) = strip_any(text, &["如需", "如有必要", "视情况"])
         && starts_action(actions)
     {
@@ -313,6 +442,9 @@ fn guarded_actions(text: &str) -> Option<&str> {
     }
     if let Some(actions) = strip_any(text, OUTCOME_PREFIX) {
         return Some(actions.trim_start_matches([',', '，']).trim_start());
+    }
+    if let Some((_, actions, _)) = outcome_guard(text, probes) {
+        return Some(actions);
     }
     text.split_once([',', '，'])
         .filter(|(prefix, _)| strip_any(prefix, GUARD_PREFIX).is_some())
@@ -336,7 +468,7 @@ fn observe_statement<'a>(
         }
         true
     };
-    if guarded_actions(text).is_some() {
+    if guarded_actions(text, probes).is_some() {
         observe(text);
         return;
     }
@@ -350,7 +482,7 @@ fn observe_statement<'a>(
     for (comma, ch) in text.match_indices([',', '，']) {
         let next = comma + ch.len();
         let tail = text[next..].trim_start();
-        let guarded = guarded_actions(tail).is_some_and(starts_action);
+        let guarded = guarded_actions(tail, probes).is_some_and(starts_action);
         if guarded || (!guarded_group && starts_action(tail)) {
             // When this clause cannot stand alone, parse the untouched
             // group once. Avoid reparsing its growing prefix at every comma.
@@ -487,7 +619,7 @@ fn statement_roles<'a>(
     probes: &'a [VerificationProbe],
 ) -> Option<(Vec<&'a str>, Mention)> {
     let text = text.trim();
-    let actions = guarded_actions(text);
+    let actions = guarded_actions(text, probes);
     let text = action_text(actions.unwrap_or(text));
     let withdraw = strip_any(text, WITHDRAW);
     let check = strip_any(text, CHECK);
@@ -822,5 +954,78 @@ mod tests {
         assert_eq!(roles["rust.integration:observations"], Withdrawn);
         let roles = recipe_roles("Run project.smoke.", &prior, &probes);
         assert_eq!(roles, BTreeMap::from([("project.smoke", Requested)]));
+    }
+
+    #[test]
+    fn outcome_conditions_bind_explicit_recipe_names_and_comma_less_guards() {
+        let probes = catalog();
+        for (directive, expected_prereq, on_pass) in [
+            (
+                "Run release.acceptance; if release.acceptance fails, run project.smoke.",
+                "release.acceptance",
+                false,
+            ),
+            (
+                "Run release.acceptance. If it fails run project.smoke.",
+                "release.acceptance",
+                false,
+            ),
+            (
+                "Run release.acceptance. Only if it passes, run project.smoke.",
+                "release.acceptance",
+                true,
+            ),
+            (
+                "Run release.acceptance; if release.acceptance fails then execute project.smoke.",
+                "release.acceptance",
+                false,
+            ),
+            (
+                "运行 release.acceptance，如果 release.acceptance 失败，运行 project.smoke。",
+                "release.acceptance",
+                false,
+            ),
+            (
+                "运行 release.acceptance，仅当 release.acceptance 通过后再运行 project.smoke。",
+                "release.acceptance",
+                true,
+            ),
+            (
+                "运行 release.acceptance。如果失败运行 project.smoke。",
+                "release.acceptance",
+                false,
+            ),
+        ] {
+            assert_eq!(
+                outcome_conditions(directive, &probes).get("project.smoke"),
+                Some(&Some((expected_prereq, on_pass))),
+                "{directive}"
+            );
+            let roles = recipe_roles(directive, &[], &probes);
+            assert_eq!(
+                roles.get("release.acceptance"),
+                Some(&Requested),
+                "{directive}"
+            );
+            assert_eq!(
+                roles.get("project.smoke"),
+                Some(&Conditional),
+                "{directive}"
+            );
+        }
+        // Explicit recipe name resolves prerequisite even after a multi-recipe prior statement.
+        let multi = "Run release.acceptance and project.smoke. If release.acceptance fails, run rust.integration:observations.";
+        assert_eq!(
+            outcome_conditions(multi, &probes).get("rust.integration:observations"),
+            Some(&Some(("release.acceptance", false)))
+        );
+        // Prose like "if it fails to compile" must not match as an action without a valid verb.
+        assert!(
+            outcome_conditions(
+                "Run release.acceptance. If it fails to compile check logs.",
+                &probes
+            )
+            .is_empty()
+        );
     }
 }
