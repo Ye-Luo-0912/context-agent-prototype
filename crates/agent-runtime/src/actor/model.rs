@@ -456,6 +456,7 @@ fn model_request_metadata(
 /// exactly as it did when it ran inline.
 pub(super) struct ModelRoundPlan {
     prior_reply_to: Option<ContentDigest>,
+    prior_reply_mode: Option<agent_contracts::PriorReplyMode>,
     pub(super) turn_id: TurnId,
     pub(super) model_round: usize,
     pub(super) turn_frame: TurnFrame,
@@ -1294,6 +1295,7 @@ impl RuntimeActor {
             .state
             .task_id
             .and_then(|task_id| self.state.tasks.get(task_id));
+        let mut prior_reply_mode = self.services.prior_reply_mode;
         let prior_reply_to = self.state.turn.as_ref().and_then(|turn| {
             let task = active_task?;
             crate::execution::task_notes::hypotheses::prior_reply_to(
@@ -1303,6 +1305,21 @@ impl RuntimeActor {
                 &turn.prior_user_directives,
                 &turn_frame,
             )
+            .or_else(|| {
+                if !self.services.committed_reply_history
+                    || !self.services.hypothesis_context
+                    || prior_reply_mode != Some(agent_contracts::PriorReplyMode::OnDemand)
+                {
+                    return None;
+                }
+                let key = crate::execution::task_notes::hypotheses::reply_locator(
+                    &task.directive_history,
+                    &turn.prior_user_directives,
+                    &current_input,
+                )?;
+                prior_reply_mode = Some(agent_contracts::PriorReplyMode::Reference);
+                Some(key)
+            })
         });
         let need_evidence = snapshot
             .as_ref()
@@ -2234,7 +2251,7 @@ impl RuntimeActor {
             budget_tokens: context_budget,
             hints: ContextHints {
                 prior_reply_to,
-                prior_reply_mode: self.services.prior_reply_mode,
+                prior_reply_mode,
                 max_selected_items: Some(CONTEXT_CONSUMPTION_ACK_ITEM_CAP),
                 anchor_roots,
                 task: task_view.as_ref().map(TaskAnchorView::context_hint),
@@ -2255,6 +2272,7 @@ impl RuntimeActor {
         };
         let plan = ModelRoundPlan {
             prior_reply_to,
+            prior_reply_mode,
             turn_id,
             model_round,
             turn_frame,
@@ -2344,6 +2362,7 @@ impl RuntimeActor {
         };
         let ModelRoundPlan {
             prior_reply_to,
+            prior_reply_mode,
             turn_id,
             model_round,
             turn_frame,
@@ -2857,6 +2876,7 @@ impl RuntimeActor {
                 .any(|spec| spec.name == "verify.run");
             let next_plan = ModelRoundPlan {
                 prior_reply_to,
+                prior_reply_mode,
                 turn_id,
                 model_round,
                 turn_frame,
@@ -3253,6 +3273,7 @@ impl RuntimeActor {
                         .any(|spec| spec.name == "verify.run");
                     let next_plan = ModelRoundPlan {
                         prior_reply_to,
+                        prior_reply_mode,
                         turn_id,
                         model_round,
                         turn_frame,
@@ -4750,7 +4771,7 @@ impl RuntimeActor {
             budget_tokens: budget.context_frame_budget,
             hints: ContextHints {
                 prior_reply_to: plan.prior_reply_to,
-                prior_reply_mode: self.services.prior_reply_mode,
+                prior_reply_mode: plan.prior_reply_mode,
                 max_selected_items: Some(CONTEXT_CONSUMPTION_ACK_ITEM_CAP),
                 anchor_roots: self
                     .state

@@ -23,20 +23,7 @@ pub(crate) fn prior_reply_to(
     related_question(prior, current, steps)
 }
 
-/// An exact, single identifier and the older question's topic must occur
-/// together on a bounded line. Assistant tool arguments, errors and other
-/// tools (notably context fetches) must not confirm their own relevance.
-fn observed_subject(
-    steps: &[TurnFrameStep],
-    key: &str,
-    earlier: &BTreeSet<String>,
-    current: &str,
-) -> bool {
-    // A broad search for an ID can return many topics. When the new
-    // question names another subject, require it on that same line too.
-    if steps.is_empty() {
-        return false;
-    }
+fn question_subjects(current: &str, key: &str) -> BTreeSet<String> {
     // Split discourse phrases before CJK bigrams are generated. A bigram
     // spanning two such phrases is not an independent subject.
     let mut question = current.to_lowercase().replace(key, " ");
@@ -69,6 +56,75 @@ fn observed_subject(
                 | "status"
         )
     });
+    subjects
+}
+
+/// A short follow-up may identify an earlier exchange without identifying
+/// its topic. Only the address is eligible, never the text or its preview.
+pub(crate) fn reply_locator(
+    history: &crate::TaskDirectiveHistory,
+    prior: &[agent_contracts::UserDirectiveView],
+    current: &str,
+) -> Option<ContentDigest> {
+    if !history.complete
+        || history.explicitly_edited
+        || current.len() > 256
+        || prior.iter().any(|row| row.content.len() > 4096)
+    {
+        return None;
+    }
+    let mut ids = business_ids(current);
+    let key = ids.next()?.to_ascii_lowercase();
+    if ids.next().is_some() {
+        return None;
+    }
+    let mut rest = current.to_lowercase().replace(&key, " ");
+    if rest.contains(['/', '\\']) || rest.chars().any(|c| c.is_numeric()) {
+        return None;
+    }
+    for phrase in ["怎么", "答复", "回复", "回答"] {
+        rest = rest.replace(phrase, " ");
+    }
+    if question_subjects(&rest, &key)
+        .iter()
+        .any(|term| !matches!(term.as_str(), "reply" | "answer" | "respond" | "response"))
+    {
+        return None;
+    }
+    let mut matches = prior
+        .iter()
+        .filter(|row| business_ids(&row.content).any(|id| id.eq_ignore_ascii_case(&key)));
+    let row = matches.next()?;
+    if matches.next().is_some()
+        || !business_ids(&row.content).all(|id| id.eq_ignore_ascii_case(&key))
+    {
+        return None;
+    }
+    let digest = ContentDigest::sha256_bytes(row.content.as_bytes());
+    history
+        .prior
+        .iter()
+        .any(|d| {
+            d.committed_reply.is_some()
+                && d.input.input_id == Some(row.input_id)
+                && d.input.digest.as_deref() == Some(digest.to_string().as_str())
+        })
+        .then_some(digest)
+}
+
+/// An exact, single identifier and the older question's topic must occur
+/// together on a bounded line. Assistant tool arguments, errors and other
+/// tools (notably context fetches) must not confirm their own relevance.
+fn observed_subject(
+    steps: &[TurnFrameStep],
+    key: &str,
+    earlier: &BTreeSet<String>,
+    current: &str,
+) -> bool {
+    if steps.is_empty() {
+        return false;
+    }
+    let subjects = question_subjects(current, key);
     let mut remaining = 16_384;
     for step in steps.iter().rev().take(32) {
         let TurnFrameStep::ToolResult { output, .. } = step else {
@@ -401,6 +457,57 @@ mod tests {
             content: text.into(),
             input_id: agent_contracts::RuntimeInputId::new(),
         }
+    }
+
+    #[test]
+    fn reply_locator_requires_a_unique_committed_source_and_unqualified_followup() {
+        use agent_contracts::{RuntimeInputEnvelope, TurnId};
+        let text = "Project ZX-94 packing rules";
+        let earlier = prior(text);
+        let task = TaskId::new();
+        let turn = TurnId::new();
+        let applied = RuntimeInputEnvelope::user_dialogue(
+            text,
+            Some(earlier.input_id),
+            Some(task),
+            Some(turn),
+            None,
+            None,
+        );
+        let directive = crate::TaskDirective::capture(task, text, applied.clone()).unwrap();
+        let mut history = crate::TaskDirectiveHistory::new_task();
+        history.prior.push(directive);
+        let rows = std::slice::from_ref(&earlier);
+        let ask = "ZX-94：现在怎么回复？";
+        assert!(reply_locator(&history, rows, ask).is_none());
+        history.prior[0].record_reply(task, turn, &applied, text);
+        for q in [ask, "ZX-94: any update?", "How should I respond for ZX-94?"] {
+            assert_eq!(
+                reply_locator(&history, rows, q),
+                Some(ContentDigest::sha256_bytes(text.as_bytes())),
+                "{q}"
+            );
+        }
+        for q in [
+            "怎么答复？",
+            "ZX-94 和 ZX-95",
+            "ZX-941",
+            "ZX-94：附件在哪？",
+            "ZX-94 reply on pricing",
+            "ZX-94 src/a.rs",
+            "ZX-94 12 件",
+        ] {
+            assert!(reply_locator(&history, rows, q).is_none(), "{q}");
+        }
+        assert!(
+            reply_locator(&history, &[earlier.clone(), prior("ZX-94 alternate")], ask).is_none()
+        );
+        assert!(reply_locator(&history, &[prior(text)], ask).is_none());
+        history.complete = false;
+        assert!(reply_locator(&history, rows, ask).is_none());
+        history.complete = true;
+        history.explicitly_edited = true;
+        assert!(reply_locator(&history, rows, ask).is_none());
     }
 
     #[test]
