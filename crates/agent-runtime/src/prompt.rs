@@ -4012,13 +4012,15 @@ fn render_user_directives(task: Option<&TaskAnchorView>) -> Vec<ModelMessage> {
     // Append immutable source messages. A newly retained source leaves each
     // old message boundary reusable; edits intentionally invalidate it.
     messages.extend(history.prior.iter().map(|source| {
+        // Keep the verbatim request and its observed outcome in order.
+        // This is metadata on the source, not a synthetic assistant turn.
         let status = if history.committed_reply_ids.contains(&source.input_id) {
-            " | assistant replied"
+            "\n[assistant replied]"
         } else {
             ""
         };
         ModelMessage::user(format!(
-            "[user input {}{status}]\n{}",
+            "[user input {}]\n{}{status}",
             source.input_id, source.content
         ))
     }));

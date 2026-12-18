@@ -238,7 +238,7 @@ async fn committed_reply_is_bound_to_the_original_input_across_restore_and_reass
     {
         let q = model.0.lock().unwrap();
         assert!(q.iter().any(|m| m.role == ModelRole::User
-            && m.content == format!("[user input {old_id} | assistant replied]\n{old}")));
+            && m.content == format!("[user input {old_id}]\n{old}\n[assistant replied]")));
         assert!(
             q.iter()
                 .any(|m| m.role == ModelRole::User && m.content == current)

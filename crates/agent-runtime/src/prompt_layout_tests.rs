@@ -314,6 +314,60 @@ fn unsurfaced_catalog_state_does_not_change_the_model_input() {
 }
 
 #[test]
+fn committed_reply_annotation_is_local_to_the_retained_input() {
+    use agent_contracts::{RuntimeInputId, UserDirectiveHistoryView, UserDirectiveView};
+    let answered = RuntimeInputId::new();
+    let pending = RuntimeInputId::new();
+    let mut anchor = TaskAnchorView {
+        user_directives: Some(Box::new(UserDirectiveHistoryView {
+            task_id: TaskId::new(),
+            complete: true,
+            explicitly_edited: false,
+            prior: vec![UserDirectiveView {
+                input_id: answered,
+                content: "原文\n保留这个约束。".into(),
+            }],
+            committed_reply_ids: vec![answered],
+        })),
+        ..Default::default()
+    };
+    let prefix = render_user_directives(Some(&anchor));
+    assert_eq!(
+        prefix[1].content,
+        format!("[user input {answered}]\n原文\n保留这个约束。\n[assistant replied]")
+    );
+    anchor
+        .user_directives
+        .as_mut()
+        .unwrap()
+        .prior
+        .push(UserDirectiveView {
+            input_id: pending,
+            content: "another task".into(),
+        });
+    let next = render_user_directives(Some(&anchor));
+    assert_eq!(value(&prefix), value(&next[..prefix.len()]));
+    assert_eq!(
+        next[2].content,
+        format!("[user input {pending}]\nanother task")
+    );
+    assert!(
+        anchor
+            .context_hint()
+            .user_directives
+            .unwrap()
+            .committed_reply_ids
+            .is_empty()
+    );
+    assert_eq!(
+        user_directive_tokens(Some(&anchor)),
+        next.iter()
+            .map(|m| agent_contracts::tokens::approx_tokens(&m.content))
+            .sum::<usize>()
+    );
+}
+
+#[test]
 fn retained_user_sources_preserve_role_append_boundaries_and_focus_fallback() {
     use agent_contracts::{RuntimeInputId, UserDirectiveHistoryView, UserDirectiveView};
     let mut anchor = TaskAnchorView {
