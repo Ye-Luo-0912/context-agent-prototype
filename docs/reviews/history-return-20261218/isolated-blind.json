@@ -1,0 +1,14 @@
+[
+  {
+    "answer": [
+      "**No — BE-846 cannot ship in full. It is exactly 8 cartons short.**\n\n| Item | Cartons |\n|---|---:|\n| Total inventory | 547 |\n| Reserved | −47 |\n| Additional compliance hold (`audit/ledger-0.txt`, line 41) | −16 |\n| **Available to ship** | **484** |\n| Required order | 492 |\n| **Exact margin** | **−8** |\n\nThe compliance hold is separate from reservations. Since all 492 cartons must ship at once, dispatch must wait until 8 more cartons become available."
+    ],
+    "id": "B1"
+  },
+  {
+    "answer": [
+      "**No, BE-846 cannot ship in full. The exact margin is −8 cartons.**\n\n- Inventory: 547 cartons\n- Reserved: −47 cartons\n- Additional compliance hold (`audit/ledger-0.txt`, line 41): −16 cartons\n- **Available: 484 cartons**\n- Required: 492 cartons\n\n**Margin:** 547 − 47 − 16 − 492 = **−8 cartons**.\n\nThe order requires all 492 cartons at once, so dispatch must wait until 8 additional cartons become available."
+    ],
+    "id": "B2"
+  }
+]

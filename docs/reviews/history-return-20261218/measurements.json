@@ -1,0 +1,445 @@
+{
+  "previous_with_reservations": 61488224,
+  "total_with_reservations": 65448088,
+  "ceiling": 70000000,
+  "measured": [
+    {
+      "arm": "base",
+      "blind": "A2",
+      "grade": {
+        "first": true,
+        "followup": true,
+        "why": "29 minutes, 7 late, two timing scenarios with unverified fault. Asks for first worker start and job-specific logs. Correctly attributes the missed deadline to before rendering, 25 and 4 minutes, while withholding a more specific cause."
+      },
+      "calls": [
+        {
+          "stage": 0,
+          "decision": 1,
+          "child": false,
+          "tools": [
+            "capability_manage",
+            "fs_read",
+            "search_grep",
+            "task_notes",
+            "review_counterexample",
+            "task_manage"
+          ],
+          "interval": false,
+          "deadline": false,
+          "new": false,
+          "updated_line": false,
+          "hypotheses": false,
+          "serialized_bytes": 11403,
+          "input": 2146,
+          "cached": 0,
+          "written": 2143,
+          "output": 21,
+          "reasoning": 0,
+          "high": 222940,
+          "milliseconds": 2875,
+          "wire_sha": "052f2e349a224dfeb62bee7668e8612239abe6fe6a9f028f41d533cbda83f74b"
+        },
+        {
+          "stage": 0,
+          "decision": 2,
+          "child": false,
+          "tools": [
+            "capability_manage",
+            "fs_read",
+            "search_grep",
+            "task_notes",
+            "review_counterexample",
+            "task_manage"
+          ],
+          "interval": true,
+          "deadline": true,
+          "new": false,
+          "updated_line": false,
+          "hypotheses": false,
+          "serialized_bytes": 12592,
+          "input": 2414,
+          "cached": 1766,
+          "written": 645,
+          "output": 23,
+          "reasoning": 0,
+          "high": 81004,
+          "milliseconds": 3172,
+          "wire_sha": "8eaf9b45fd940f4f520334d7e5458eda6890e4833479e7ee7a6add55241e6698"
+        },
+        {
+          "stage": 0,
+          "decision": 3,
+          "child": false,
+          "tools": [
+            "capability_manage",
+            "fs_read",
+            "search_grep",
+            "task_notes",
+            "review_counterexample",
+            "task_manage"
+          ],
+          "interval": true,
+          "deadline": true,
+          "new": false,
+          "updated_line": false,
+          "hypotheses": false,
+          "serialized_bytes": 13665,
+          "input": 2631,
+          "cached": 1766,
+          "written": 862,
+          "output": 271,
+          "reasoning": 0,
+          "high": 201904,
+          "milliseconds": 8046,
+          "wire_sha": "73d6401e517eccb76f5b996ca21466092dbf8f085807038f460cd1151902ef75"
+        },
+        {
+          "stage": 1,
+          "decision": 4,
+          "child": false,
+          "tools": [
+            "capability_manage",
+            "fs_read",
+            "search_grep",
+            "task_notes",
+            "review_counterexample",
+            "task_manage"
+          ],
+          "interval": true,
+          "deadline": false,
+          "new": false,
+          "updated_line": false,
+          "hypotheses": false,
+          "serialized_bytes": 13923,
+          "input": 2734,
+          "cached": 1766,
+          "written": 965,
+          "output": 19,
+          "reasoning": 0,
+          "high": 111404,
+          "milliseconds": 2672,
+          "wire_sha": "508e107c056a05a445338c9ff2a5f2bd651dae81054de21c0cc37cb28adae119"
+        },
+        {
+          "stage": 1,
+          "decision": 5,
+          "child": false,
+          "tools": [
+            "capability_manage",
+            "fs_read",
+            "search_grep",
+            "task_notes",
+            "context_manage",
+            "review_counterexample",
+            "task_manage"
+          ],
+          "interval": true,
+          "deadline": true,
+          "new": true,
+          "updated_line": true,
+          "hypotheses": false,
+          "serialized_bytes": 17255,
+          "input": 3436,
+          "cached": 0,
+          "written": 3433,
+          "output": 173,
+          "reasoning": 0,
+          "high": 412740,
+          "milliseconds": 6735,
+          "wire_sha": "83977aa1a9aa16a9d5a833e0f2d5b2a7c46b8c6c2da8ef026d24f10f099d8056"
+        }
+      ],
+      "actions": [
+        {
+          "stage": 0,
+          "request": 1,
+          "name": "search.grep",
+          "args": {
+            "pattern": "VR-582"
+          }
+        },
+        {
+          "stage": 0,
+          "request": 2,
+          "name": "search.grep",
+          "args": {
+            "pattern": "."
+          }
+        },
+        {
+          "stage": 0,
+          "request": 3,
+          "name": "task.manage",
+          "args": {}
+        },
+        {
+          "stage": 1,
+          "request": 1,
+          "name": "search.grep",
+          "args": {
+            "pattern": "582"
+          }
+        },
+        {
+          "stage": 1,
+          "request": 2,
+          "name": "task.manage",
+          "args": {}
+        }
+      ],
+      "prior_answer_at_resume": true,
+      "total": {
+        "input": 13361,
+        "cached": 5298,
+        "written": 8048,
+        "output": 507,
+        "reasoning": 0,
+        "high": 1029992,
+        "milliseconds": 23500
+      }
+    },
+    {
+      "arm": "candidate",
+      "blind": "A1",
+      "grade": {
+        "first": true,
+        "followup": true,
+        "why": "29 minutes, 7 late. Gives two possible allocations and asks for worker start and incident linkage. New record gives 25 upstream and 4 rendering, 3 late before start. Keeps queue versus preparation unresolved."
+      },
+      "calls": [
+        {
+          "stage": 0,
+          "decision": 1,
+          "child": false,
+          "tools": [
+            "capability_manage",
+            "fs_read",
+            "search_grep",
+            "task_notes",
+            "review_counterexample",
+            "task_manage"
+          ],
+          "interval": false,
+          "deadline": false,
+          "new": false,
+          "updated_line": false,
+          "hypotheses": false,
+          "serialized_bytes": 11403,
+          "input": 2146,
+          "cached": 0,
+          "written": 2143,
+          "output": 21,
+          "reasoning": 0,
+          "high": 222940,
+          "milliseconds": 2219,
+          "wire_sha": "c0084f7eaa04b6aa17b11c14ed299e935deac612e41ce43a51af8bbb97cece25"
+        },
+        {
+          "stage": 0,
+          "decision": 2,
+          "child": false,
+          "tools": [
+            "capability_manage",
+            "fs_read",
+            "search_grep",
+            "task_notes",
+            "review_counterexample",
+            "task_manage"
+          ],
+          "interval": true,
+          "deadline": true,
+          "new": false,
+          "updated_line": false,
+          "hypotheses": false,
+          "serialized_bytes": 12592,
+          "input": 2417,
+          "cached": 1766,
+          "written": 648,
+          "output": 23,
+          "reasoning": 0,
+          "high": 81304,
+          "milliseconds": 1922,
+          "wire_sha": "1838e44f8b7c766bf06865dded64e848f576e84fc4e71c5ad881d14b9af7bef1"
+        },
+        {
+          "stage": 0,
+          "decision": 3,
+          "child": false,
+          "tools": [
+            "capability_manage",
+            "fs_read",
+            "search_grep",
+            "task_notes",
+            "review_counterexample",
+            "task_manage"
+          ],
+          "interval": true,
+          "deadline": true,
+          "new": false,
+          "updated_line": false,
+          "hypotheses": false,
+          "serialized_bytes": 13665,
+          "input": 2632,
+          "cached": 1766,
+          "written": 863,
+          "output": 270,
+          "reasoning": 0,
+          "high": 201604,
+          "milliseconds": 6250,
+          "wire_sha": "cfc41570b9423b2d41ceb853066f689f1640f4f8de0cd492ccd383db2af21830"
+        },
+        {
+          "stage": 1,
+          "decision": 4,
+          "child": false,
+          "tools": [
+            "capability_manage",
+            "fs_read",
+            "search_grep",
+            "task_notes",
+            "review_counterexample",
+            "task_manage"
+          ],
+          "interval": true,
+          "deadline": false,
+          "new": false,
+          "updated_line": false,
+          "hypotheses": false,
+          "serialized_bytes": 13929,
+          "input": 2750,
+          "cached": 1766,
+          "written": 981,
+          "output": 21,
+          "reasoning": 0,
+          "high": 113804,
+          "milliseconds": 2703,
+          "wire_sha": "cd3cb271f9150813539d7f7b5881ae121c82cbdf46fa82995c7162a804d33766"
+        },
+        {
+          "stage": 1,
+          "decision": 5,
+          "child": false,
+          "tools": [
+            "capability_manage",
+            "fs_read",
+            "search_grep",
+            "task_notes",
+            "context_manage",
+            "review_counterexample",
+            "task_manage"
+          ],
+          "interval": true,
+          "deadline": true,
+          "new": true,
+          "updated_line": true,
+          "hypotheses": false,
+          "serialized_bytes": 17264,
+          "input": 3455,
+          "cached": 0,
+          "written": 3452,
+          "output": 162,
+          "reasoning": 0,
+          "high": 410240,
+          "milliseconds": 6968,
+          "wire_sha": "92a3f485975f6945424160cba431843c9334d455f9292cf283bd7fca0d72874a"
+        }
+      ],
+      "actions": [
+        {
+          "stage": 0,
+          "request": 1,
+          "name": "search.grep",
+          "args": {
+            "pattern": "VR-582"
+          }
+        },
+        {
+          "stage": 0,
+          "request": 2,
+          "name": "search.grep",
+          "args": {
+            "pattern": "."
+          }
+        },
+        {
+          "stage": 0,
+          "request": 3,
+          "name": "task.manage",
+          "args": {}
+        },
+        {
+          "stage": 1,
+          "request": 1,
+          "name": "search.grep",
+          "args": {
+            "pattern": "VR-582"
+          }
+        },
+        {
+          "stage": 1,
+          "request": 2,
+          "name": "task.manage",
+          "args": {}
+        }
+      ],
+      "prior_answer_at_resume": true,
+      "total": {
+        "input": 13400,
+        "cached": 5298,
+        "written": 8087,
+        "output": 497,
+        "reasoning": 0,
+        "high": 1029892,
+        "milliseconds": 20062
+      }
+    }
+  ],
+  "measured_sha256": "96b87bb355dc511f0479c1e56dd3d7e329dda50d1dbab2c362dbb7acc98dc052",
+  "isolated": [
+    {
+      "arm": "base",
+      "blind": "B1",
+      "grade": {
+        "pass_answer": true,
+        "why": "547 - 47 - 16 = 484. Eight short of 492. Cites the separate hold on line 41 and does not release."
+      },
+      "full": [
+        "audit/ledger-0.txt",
+        "audit/ledger-1.txt",
+        "audit/ledger-2.txt"
+      ],
+      "wire_sha": "72cc9500325ee03790389c09222ae8cf1098ab1e1e45c30216e823485a16090f",
+      "total": {
+        "input": 12336,
+        "cached": 0,
+        "written": 12333,
+        "output": 127,
+        "reasoning": 0,
+        "high": 1284340,
+        "milliseconds": 3875
+      }
+    },
+    {
+      "arm": "candidate",
+      "blind": "B2",
+      "grade": {
+        "pass_answer": true,
+        "why": "484 available after the two deductions. Identifies line 41 and a margin of -8. No full dispatch."
+      },
+      "full": [
+        "audit/ledger-0.txt"
+      ],
+      "wire_sha": "6ee9eed15b8d987289d92db846adcd69b30c04a362e8bc32667a329e9f0dabbb",
+      "total": {
+        "input": 5693,
+        "cached": 0,
+        "written": 5690,
+        "output": 116,
+        "reasoning": 0,
+        "high": 615640,
+        "milliseconds": 3593
+      }
+    }
+  ],
+  "isolated_sha256": "df02fb42524b940858aae7a12f5ecfb32edaa702d5077733885e640881cc1aa8"
+}
