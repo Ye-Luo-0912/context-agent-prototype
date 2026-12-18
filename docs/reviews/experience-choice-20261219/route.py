@@ -44,8 +44,10 @@ def read_model():
 
 
 def wire(q):
+    reviewer=any(m.get("role")=="system" and "fresh, read-only counterexample reviewer" in m.get("content","")
+                 for m in q["input"])
     assert (q["model"]==MODEL and q["reasoning"]=={"effort":"low"} and q["stream"]
-            and not q["store"] and q["max_output_tokens"]==OUT)
+            and not q["store"] and q["max_output_tokens"]==(512 if reviewer else OUT))
     return json.dumps(q,ensure_ascii=False,separators=(",",":")).encode()
 
 
