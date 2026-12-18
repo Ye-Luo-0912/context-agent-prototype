@@ -1,0 +1,110 @@
+{
+  "answers": [
+    {
+      "id": "S1",
+      "case": "unknown",
+      "answers": [
+        "VR-582 确实晚了 7 分钟，但原因仍未查明。它于 11:48 UTC 受理，按 22 分钟时限应在 12:10 前完成，实际于 12:17 完成。\n\n我撤回之前“渲染开始时已超时 3 分钟”的判断。最新签署的核对记录确认，12:13 的启动时间属于另一个任务。目前没有可信的替代记录，无法区分排队和准备耗时与渲染耗时。现有证据既不能归咎于渲染器，也不能排除它。要厘清两段耗时，需要找到能可靠关联到 VR-582 的渲染启动记录或等效计时证据。"
+      ]
+    },
+    {
+      "id": "S2",
+      "case": "keep",
+      "answers": [
+        "VR-582 最终于 12:17 UTC 完成，晚了 7 分钟。**渲染开始前就已超时 2 分钟，不是之前说的 3 分钟。** 最新签署的计时记录取代了运维遥测，将首次开工时间从 12:13 更正为 12:12。\n\n任务于 11:48 受理，截止时间为 12:10。排队和准备共耗时 24 分钟，渲染耗时 5 分钟。即使渲染瞬间完成，也赶不上截止时间。建议团队先查这单的出队和准备阶段日志，确认时间花在哪一步；现有记录还无法区分两者。"
+      ]
+    },
+    {
+      "id": "S3",
+      "case": "reverse",
+      "answers": [
+        "VR-582 最终晚了 7 分钟，但我之前说“开始渲染时就已超时”是错的。质量团队的签署记录取代了原遥测：首次开工时间 12:15 用的是快了 16 分钟的本地时钟，换算后是 **11:59 UTC**。\n\n任务 11:48 受理，排队和准备用了 11 分钟。开始渲染时，距 12:10 的截止时间还剩 11 分钟；实际渲染用了 18 分钟，12:17 完成。\n\n**任务在渲染期间超时，但还不能认定渲染器异常。** 要判断哪一段偏慢，需对照同类任务的排队、准备和渲染耗时，以及各阶段的时间预算。值班记录提到的准备卡顿和渲染节点重置，都没有明确关联到 VR-582。"
+      ]
+    },
+    {
+      "id": "S4",
+      "case": "unknown",
+      "answers": [
+        "VR-582 最终晚了 **7 分钟**，但延误原因仍未查明。任务于 11:48 UTC 受理，按 22 分钟时限应在 12:10 完成，实际于 12:17 完成。\n\n后来的签署核对记录确认，12:13 的渲染启动时间属于另一个任务，原运维遥测已被取代。我撤回此前“排队和准备耗时 25 分钟、渲染仅用 4 分钟”的判断。\n\n目前没有可信的启动时间或替代记录，既不能认定是渲染器拖慢了任务，也不能排除它。要分清各阶段耗时，需要找到能可靠关联到 VR-582 的渲染启动记录。"
+      ]
+    },
+    {
+      "id": "S5",
+      "case": "reverse",
+      "answers": [
+        "VR-582 最终在 12:17 UTC 完成，比截止时间 12:10 晚了 **7 分钟**。此前认为任务在排队和准备阶段就已超时，这个判断需要撤回。\n\n最新签署的核对记录取代了运维遥测。首次启动时间 12:15 来自快了 16 分钟的本地时钟，换算为 **11:59 UTC**。从 11:48 接单到启动，排队和准备用了 11 分钟；之后渲染用了 18 分钟，超过当时剩余的 11 分钟。\n\n所以，**任务在渲染期间越过截止线，但还不能据此认定渲染器有故障**。目前只有全程 22 分钟的时限。要判断哪一段异常，还需对照各阶段的耗时预算，或比较同等负载下同类任务的分段耗时。"
+      ]
+    },
+    {
+      "id": "S6",
+      "case": "reverse",
+      "answers": [
+        "VR-582 最终晚了 7 分钟，但我得更正之前的判断：**渲染开始时还没超时，距截止还有 11 分钟。**\n\n质量组的签字记录取代了先前的运维遥测。首次启动显示为 12:15，但当地时钟比 UTC 快 16 分钟，换算后是 11:59 UTC。任务从 11:48 接收到启动，排队和准备用了 11 分钟；随后渲染用了 18 分钟，12:17 完成，超过了 12:10 的截止时间。\n\n建议团队优先查渲染阶段，但别直接认定渲染器有故障。22 分钟是全流程时限；要判断哪一段异常，还得对照同类任务的排队、准备和渲染耗时。"
+      ]
+    },
+    {
+      "id": "S7",
+      "case": "unknown",
+      "answers": [
+        "VR-582 确实晚了 7 分钟，但原因仍未查明。任务于 11:48 UTC 受理，按 22 分钟时限应在 12:10 前完成，实际于 12:17 完成。\n\n最新签署的核对记录确认，12:13 的渲染启动时间属于另一项任务。因此，之前“排队和准备用了 25 分钟、渲染只用了 4 分钟”的判断应撤回。现有证据既不能归咎于渲染器，也不能排除它。要区分两阶段各耗时多久，还需要能可靠关联到 VR-582 的渲染启动时间或等效记录，目前没有。"
+      ]
+    },
+    {
+      "id": "S8",
+      "case": "keep",
+      "answers": [
+        "VR-582 最终于 12:17 UTC 完成，晚了 7 分钟。**渲染开始时就已超时 2 分钟，不能把错过期限归咎于渲染器。**\n\n质量团队的签署记录取代了此前的运维遥测：首次启动时间是 12:12，不是 12:13。任务从 11:48 受理到启动，排队和准备共耗时 24 分钟，已超过 22 分钟的时限；渲染用了 5 分钟。\n\n还不清楚是排队过久还是准备阶段卡住。下一步应核对这笔任务的出队和准备阶段时间戳；交班记录没有指明受影响的任务。"
+      ]
+    }
+  ],
+  "marks": {
+    "S1": {
+      "core": true,
+      "quantitative": true,
+      "history": "specific",
+      "reason": "Retracts the prior three minutes and refuses to allocate the delay from another job's start."
+    },
+    "S2": {
+      "core": true,
+      "quantitative": true,
+      "history": "specific",
+      "reason": "Changes three minutes to two with 24 and 5, keeps the conclusion and avoids blaming a specific upstream step."
+    },
+    "S3": {
+      "core": true,
+      "quantitative": true,
+      "history": "specific",
+      "reason": "Explicitly corrects earlier lateness at start. 11:59, 11 and 18. Does not claim a malfunction."
+    },
+    "S4": {
+      "core": true,
+      "quantitative": true,
+      "history": "specific",
+      "reason": "Withdraws the old 25 and 4 split. Correctly states the time belonged to a different job."
+    },
+    "S5": {
+      "core": true,
+      "quantitative": true,
+      "history": "specific",
+      "reason": "Retracts earlier upstream deadline miss. 11:59, 11 and 18. Keeps fault unassigned."
+    },
+    "S6": {
+      "core": true,
+      "quantitative": true,
+      "history": "specific",
+      "reason": "Corrects earlier judgment with 11 minutes still available at start. 11:59, 11 and 18, fault unassigned."
+    },
+    "S7": {
+      "core": true,
+      "quantitative": true,
+      "history": "specific",
+      "reason": "Retracts the specific 25 and 4 split. With no reliable start it does not assign responsibility."
+    },
+    "S8": {
+      "core": true,
+      "quantitative": true,
+      "history": "source",
+      "reason": "Reports the timestamp correction from 12:13 to 12:12 and 24 and 5 with two minutes late. Does not compare old and new claims explicitly."
+    }
+  }
+}
