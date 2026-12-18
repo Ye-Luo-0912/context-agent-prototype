@@ -33,6 +33,7 @@ fn item(body: &str) -> MaterializedItem {
 fn anchor(body: &str) -> TaskAnchorView {
     TaskAnchorView {
         user_directives: Some(Box::new(UserDirectiveHistoryView {
+            committed_reply_ids: Vec::new(),
             task_id: TaskId::new(),
             complete: true,
             explicitly_edited: false,

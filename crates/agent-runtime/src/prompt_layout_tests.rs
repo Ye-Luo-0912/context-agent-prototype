@@ -318,6 +318,7 @@ fn retained_user_sources_preserve_role_append_boundaries_and_focus_fallback() {
     use agent_contracts::{RuntimeInputId, UserDirectiveHistoryView, UserDirectiveView};
     let mut anchor = TaskAnchorView {
         user_directives: Some(Box::new(UserDirectiveHistoryView {
+            committed_reply_ids: Vec::new(),
             task_id: TaskId::new(),
             complete: true,
             explicitly_edited: false,

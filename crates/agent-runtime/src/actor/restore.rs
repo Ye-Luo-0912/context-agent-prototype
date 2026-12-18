@@ -1021,6 +1021,7 @@ mod exec6_extraction_tests {
                 turn_intent: String::new(),
                 directive_history: Default::default(),
                 current_directive: Some(crate::TaskDirective {
+                    committed_reply: None,
                     input: directive_input,
                     inline_body: None,
                 }),

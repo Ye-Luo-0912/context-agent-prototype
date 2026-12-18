@@ -21,6 +21,7 @@ fn task_with_sources(sources: Vec<UserDirectiveView>) -> TaskAnchorView {
     TaskAnchorView {
         original_goal: "maintain the release policy".into(),
         user_directives: Some(Box::new(UserDirectiveHistoryView {
+            committed_reply_ids: Vec::new(),
             task_id: TaskId::new(),
             complete: true,
             explicitly_edited: false,

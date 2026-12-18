@@ -1576,6 +1576,7 @@ impl TaskAnchorView {
         Self {
             user_directives: self.user_directives.as_ref().map(|history| {
                 Box::new(UserDirectiveHistoryView {
+                    committed_reply_ids: Vec::new(),
                     task_id: history.task_id,
                     complete: history.complete,
                     explicitly_edited: history.explicitly_edited,
@@ -1604,6 +1605,9 @@ pub struct UserDirectiveView {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UserDirectiveHistoryView {
+    /// Runtime-rendered historical facts. Never completion or a waiver.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub committed_reply_ids: Vec<crate::RuntimeInputId>,
     pub task_id: TaskId,
     pub complete: bool,
     #[serde(default)]

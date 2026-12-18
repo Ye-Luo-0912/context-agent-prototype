@@ -250,6 +250,7 @@ async fn retained_user_coverage_skips_only_optional_same_task_dialogue() {
             hints: ContextHints {
                 task: Some(TaskAnchorView {
                     user_directives: Some(Box::new(UserDirectiveHistoryView {
+                        committed_reply_ids: Vec::new(),
                         task_id: if case == 4 { TaskId::new() } else { task },
                         complete: case != 1,
                         explicitly_edited: false,

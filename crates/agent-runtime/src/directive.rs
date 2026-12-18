@@ -20,6 +20,21 @@ pub struct TaskDirective {
     pub input: RuntimeInputEnvelope,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inline_body: Option<String>,
+    /// Published only after the durable turn barrier. Travels with the
+    /// exact input, so a reassertion or replacement starts without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub committed_reply: Option<Box<CommittedDirectiveReply>>,
+}
+
+/// A historical response event. No claim about correctness, completion,
+/// effect success or the continued applicability of the original input.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CommittedDirectiveReply {
+    task_id: TaskId,
+    turn_id: agent_contracts::TurnId,
+    input_id: agent_contracts::RuntimeInputId,
+    input_digest: ContentDigest,
 }
 
 impl TaskDirective {
@@ -41,10 +56,45 @@ impl TaskDirective {
         }
         input.digest = Some(digest);
         let inline_body = input.body_ref.is_none().then(|| content.to_string());
-        let directive = Self { input, inline_body };
+        let directive = Self {
+            input,
+            inline_body,
+            committed_reply: None,
+        };
         directive.validate(task_id)?;
         directive.validate_body(content)?;
         Ok(directive)
+    }
+
+    pub(crate) fn record_reply(
+        &mut self,
+        task_id: TaskId,
+        turn_id: agent_contracts::TurnId,
+        applied: &RuntimeInputEnvelope,
+        content: &str,
+    ) {
+        let Some(input_id) = applied.input_id else {
+            return;
+        };
+        let digest = ContentDigest::sha256_bytes(content.as_bytes());
+        if applied.task_id != Some(task_id)
+            || applied.turn_id != Some(turn_id)
+            || applied.lifecycle != InputLifecycle::Applied
+            || self.input.task_id != Some(task_id)
+            || self.input.turn_id != Some(turn_id)
+            || self.input.input_id != Some(input_id)
+            || self.input.digest.as_deref() != Some(digest.to_string().as_str())
+            || self.input.bytes != content.len() as u64
+            || turn_id.0.is_nil()
+        {
+            return;
+        }
+        self.committed_reply = Some(Box::new(CommittedDirectiveReply {
+            task_id,
+            turn_id,
+            input_id,
+            input_digest: digest,
+        }));
     }
 
     /// Structural validation runs before checkpoint restore mutates any
@@ -70,6 +120,15 @@ impl TaskDirective {
             .as_deref()
             .ok_or_else(|| invalid("missing body digest"))?;
         let digest: ContentDigest = digest.parse().map_err(|_| invalid("invalid body digest"))?;
+        if let Some(reply) = self.committed_reply.as_deref()
+            && (reply.task_id != task_id
+                || reply.turn_id.0.is_nil()
+                || Some(reply.turn_id) != self.input.turn_id
+                || Some(reply.input_id) != self.input.input_id
+                || reply.input_digest != digest)
+        {
+            return Err(invalid("committed reply does not match the applied source"));
+        }
         match (&self.input.body_ref, &self.inline_body) {
             (Some(reference), None) => {
                 if reference.chars().count() > MAX_COMPLETION_REF_CHARS {

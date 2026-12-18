@@ -56,7 +56,7 @@ pub use checkpoint::{
     TaskRecordSnapshot, decode_checkpoint_bytes, decode_checkpoint_file,
 };
 pub use command::RuntimeHandle;
-pub use directive::TaskDirective;
+pub use directive::{CommittedDirectiveReply, TaskDirective};
 pub use directive_history::{TaskDirectiveHistory, TaskUserDirections};
 pub use host::{
     APPROVAL_POLICY, ARTIFACT_STORE, CONTEXT_SERVICE, CapabilityId, EVENT_STORE, MODEL_PROVIDER,
