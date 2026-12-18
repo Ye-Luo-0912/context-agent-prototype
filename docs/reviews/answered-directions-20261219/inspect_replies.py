@@ -3,8 +3,9 @@ import argparse
 from pathlib import Path
 import json
 import sys
-from reply_cases import ORDER, HERE, MARKER, p, route, verify, check_history, history, old
+from reply_cases import ORDER, HERE, PRIOR, MARKER, p, route, verify, check_history, history, old
 from measure_replies import charges
+sys.path.insert(0,str(PRIOR))
 import account as prior
 
 
