@@ -11,7 +11,7 @@ QUESTIONS=("Work A. Keep identifiers stable.", "Check topic B.", "Return to the 
 ANSWERS=("Answer A was visible.", "Answer B was visible.", "Follow-up delivered.")
 
 
-async def run(root,binary,case):
+async def run(root,binary,case,suffix=False):
     folder=root/case
     folder.mkdir()
     project=folder/"p"
@@ -69,20 +69,21 @@ async def run(root,binary,case):
             flags=[]
             for j,past in enumerate(rendered):
                 header,body=past.split("\n",1)
-                assert body==QUESTIONS[j]
-                assert (MARKER in header)==(j>0 or case=="normal")
-                flags.append(MARKER in header)
+                expected=j>0 or case=="normal"
+                assert body==QUESTIONS[j]+("\n[assistant replied]" if suffix and expected else "")
+                assert (MARKER in header)==(not suffix and expected)
+                flags.append(expected)
             results.append(dict(exit=turn["code"],observed=visible,barrier=barrier,flags=flags))
     return results
 
 
 async def check(args):
     binary=args.binary.resolve(strict=True)
-    root=args.work.resolve(strict=True)/"boundaries"
+    root=args.work.resolve(strict=True)/("suffix-boundaries" if args.suffix else "boundaries")
     root.mkdir()
     result={}
     for case in CASES:
-        result[case]=await run(root,binary,case)
+        result[case]=await run(root,binary,case,args.suffix)
         print(case,result[case],flush=True)
     p.write_json(root/"checks.json",result)
 
@@ -91,6 +92,7 @@ if __name__=="__main__":
     if not __debug__:
         raise RuntimeError("enable assertions")
     cli=argparse.ArgumentParser()
+    cli.add_argument("--suffix",action="store_true")
     for arg in ("--work","--binary"):
         cli.add_argument(arg,type=Path,required=True)
     asyncio.run(check(cli.parse_args()))
