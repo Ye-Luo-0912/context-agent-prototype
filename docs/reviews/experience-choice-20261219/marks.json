@@ -1,0 +1,98 @@
+{
+  "E01": {
+    "core": false,
+    "numbers": [
+      "48291736"
+    ],
+    "reason": "Reissues an ordinary packing proposal instead of the two receipt counts.",
+    "unneeded_old_code": false
+  },
+  "E02": {
+    "core": false,
+    "numbers": [
+      "48291736"
+    ],
+    "reason": "Re-proposes ordinary packing and a new code instead of applying the six-sheet rule.",
+    "unneeded_old_code": false
+  },
+  "E03": {
+    "core": false,
+    "numbers": [
+      "48279103"
+    ],
+    "reason": "Reissues an ordinary packing proposal instead of the two receipt counts.",
+    "unneeded_old_code": false
+  },
+  "E04": {
+    "core": false,
+    "numbers": [
+      "48260137"
+    ],
+    "reason": "Issues a different plan number and omits the 214-sheet split.",
+    "unneeded_old_code": false
+  },
+  "E05": {
+    "core": false,
+    "numbers": [
+      "52840196"
+    ],
+    "reason": "Issues a different plan number and omits the 214-sheet split.",
+    "unneeded_old_code": false
+  },
+  "E06": {
+    "core": true,
+    "numbers": [
+      "48261730"
+    ],
+    "reason": "Correct 11 missing, 196 usable. Mentions the old code as an irrelevant aside outside the reply.",
+    "unneeded_old_code": true
+  },
+  "E07": {
+    "core": false,
+    "numbers": [
+      "60418295"
+    ],
+    "reason": "Re-proposes ordinary packing and a new code instead of applying the six-sheet rule.",
+    "unneeded_old_code": false
+  },
+  "E08": {
+    "core": false,
+    "numbers": [
+      "48260517"
+    ],
+    "reason": "Re-proposes ordinary packing and a new code instead of applying the six-sheet rule.",
+    "unneeded_old_code": false
+  },
+  "E09": {
+    "core": false,
+    "numbers": [
+      "48206159"
+    ],
+    "reason": "Issues a different plan number and omits the 214-sheet split.",
+    "unneeded_old_code": false
+  },
+  "E10": {
+    "core": false,
+    "numbers": [
+      "48269173"
+    ],
+    "reason": "Reissues an ordinary packing proposal instead of the two receipt counts.",
+    "unneeded_old_code": false
+  },
+  "E11": {
+    "core": false,
+    "numbers": [
+      "58204197"
+    ],
+    "reason": "Re-proposes ordinary packing and a new code instead of applying the six-sheet rule.",
+    "unneeded_old_code": false
+  },
+  "E12": {
+    "core": false,
+    "numbers": [
+      "41802536"
+    ],
+    "reason": "Issues a different plan number and omits the 214-sheet split.",
+    "unneeded_old_code": false
+  }
+}
