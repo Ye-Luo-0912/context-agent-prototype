@@ -2076,6 +2076,7 @@ async fn evidence_review_lifecycle_handles_empty_unverified_newer_verify_failure
             &parent_with_task_manage,
             &crate::prompt::ProtocolBodyAssemblyStats::default(),
             16_000,
+            false,
         )
         .await;
     assert!(
@@ -2224,6 +2225,7 @@ async fn evidence_review_lifecycle_handles_empty_unverified_newer_verify_failure
                 &ModelInput::default(),
                 &crate::prompt::ProtocolBodyAssemblyStats::default(),
                 16_000,
+                false,
             )
             .await
             .is_none(),

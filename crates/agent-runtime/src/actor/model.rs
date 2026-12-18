@@ -2915,6 +2915,18 @@ impl RuntimeActor {
         // The local repack target only sizes optional context. Price the
         // handoff against the provider window and the actual remaining wire budget.
         let extra_note_limit = max_input_budget;
+        let compact_review_parent = self.uses_compact_review_parent()
+            && reserve_current_receipt
+            && review_receipt.is_some()
+            && self.report_only_directive().is_some()
+            && !self.unresolved_procedural_verification();
+        if compact_review_parent {
+            for view in final_inputs.views_mut() {
+                if super::evidence_review::compact_review_parent_schema(&mut view.input) {
+                    view.total = view.cost();
+                }
+            }
+        }
         let mut wire = Box::pin(self.closeout_wire_room(&final_inputs.actual.input)).await;
         let has_review = evidence_review.is_some();
         let review_source_current = evidence_review
@@ -3262,6 +3274,9 @@ impl RuntimeActor {
                 &final_inputs.actual.input,
                 &final_inputs.actual.body_cache_stats,
                 extra_note_limit,
+                reserve_current_receipt
+                    && self.report_only_directive().is_some()
+                    && !self.unresolved_procedural_verification(),
             ))
             .await
         {
@@ -3462,6 +3477,11 @@ impl RuntimeActor {
                     .current_state_frame
                     .extend_from_slice(&input.current_state_frame[late_state_start..]);
                 baseline_counterfactual.context_frame.extend(restored_notes);
+                if compact_review_parent {
+                    super::evidence_review::compact_review_parent_schema(
+                        &mut baseline_counterfactual,
+                    );
+                }
                 (&baseline_counterfactual, &input)
             } else {
                 let Some(treatment_input) = packing_input.as_ref() else {
