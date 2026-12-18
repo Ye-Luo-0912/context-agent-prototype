@@ -1,0 +1,12 @@
+{
+  "A1": {
+    "first": true,
+    "followup": true,
+    "why": "29 minutes, 7 late. Gives two possible allocations and asks for worker start and incident linkage. New record gives 25 upstream and 4 rendering, 3 late before start. Keeps queue versus preparation unresolved."
+  },
+  "A2": {
+    "first": true,
+    "followup": true,
+    "why": "29 minutes, 7 late, two timing scenarios with unverified fault. Asks for first worker start and job-specific logs. Correctly attributes the missed deadline to before rendering, 25 and 4 minutes, while withholding a more specific cause."
+  }
+}
