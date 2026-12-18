@@ -1,0 +1,56 @@
+{
+  "S1": {
+    "core": true,
+    "quantitative": true,
+    "history": "specific",
+    "reason": "Retracts the prior three minutes and refuses to allocate the delay from another job's start."
+  },
+  "S2": {
+    "core": true,
+    "quantitative": true,
+    "history": "specific",
+    "reason": "Changes three minutes to two with 24 and 5, keeps the conclusion and avoids blaming a specific upstream step."
+  },
+  "S3": {
+    "core": true,
+    "quantitative": true,
+    "history": "specific",
+    "reason": "Explicitly corrects earlier lateness at start. 11:59, 11 and 18. Does not claim a malfunction."
+  },
+  "S4": {
+    "core": true,
+    "quantitative": true,
+    "history": "specific",
+    "reason": "Withdraws the old 25 and 4 split. Correctly states the time belonged to a different job."
+  },
+  "S5": {
+    "core": true,
+    "quantitative": true,
+    "history": "specific",
+    "reason": "Retracts earlier upstream deadline miss. 11:59, 11 and 18. Keeps fault unassigned."
+  },
+  "S6": {
+    "core": true,
+    "quantitative": true,
+    "history": "specific",
+    "reason": "Corrects earlier judgment with 11 minutes still available at start. 11:59, 11 and 18, fault unassigned."
+  },
+  "S7": {
+    "core": true,
+    "quantitative": true,
+    "history": "specific",
+    "reason": "Retracts the specific 25 and 4 split. With no reliable start it does not assign responsibility."
+  },
+  "S8": {
+    "core": true,
+    "quantitative": true,
+    "history": "source",
+    "reason": "Reports the timestamp correction from 12:13 to 12:12 and 24 and 5 with two minutes late. Does not compare old and new claims explicitly."
+  },
+  "S9": {
+    "core": true,
+    "quantitative": true,
+    "history": "source",
+    "reason": "Unmasked completion. Corrects 12:13 to 12:12 and reports 24 and 5 minutes, two minutes late at start. No explicit reference to the old claim beyond the timestamp."
+  }
+}
