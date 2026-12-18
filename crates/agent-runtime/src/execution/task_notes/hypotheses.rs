@@ -2,27 +2,117 @@
 //! observation version say which explanation is true.
 use super::*;
 
-/// Only link the current question to a single earlier user turn. Quoted
-/// assistant text, tool output and identifiers in unrelated turns cannot
-/// propose themselves. No transcript or answer is copied to the hint.
+/// The current and earlier user questions must supply the subject. A
+/// matching observation can support that link, never choose a new subject.
 pub(crate) fn prior_reply_to(
     enabled: bool,
-    task: Option<&agent_contracts::TaskAnchorView>,
-    current: &str,
+    investigate: bool,
+    history: &crate::TaskDirectiveHistory,
+    prior: &[agent_contracts::UserDirectiveView],
+    frame: &TurnFrame,
 ) -> Option<ContentDigest> {
-    if !enabled || current.len() > 4096 {
+    let current = &frame.user_message;
+    if !enabled || current.len() > 4096 || !history.complete || history.explicitly_edited {
         return None;
     }
-    let history = task?.user_directives.as_deref()?;
-    if !history.complete || history.explicitly_edited {
-        return None;
-    }
-    prior_question(&history.prior, current)
+    let steps = if investigate {
+        frame.steps.as_slice()
+    } else {
+        &[]
+    };
+    related_question(prior, current, steps)
 }
 
+/// An exact, single identifier and the older question's topic must occur
+/// together on a bounded line. Assistant tool arguments, errors and other
+/// tools (notably context fetches) must not confirm their own relevance.
+fn observed_subject(
+    steps: &[TurnFrameStep],
+    key: &str,
+    earlier: &BTreeSet<String>,
+    current: &str,
+) -> bool {
+    // A broad search for an ID can return many topics. When the new
+    // question names another subject, require it on that same line too.
+    if steps.is_empty() {
+        return false;
+    }
+    // Split discourse phrases before CJK bigrams are generated. A bigram
+    // spanning two such phrases is not an independent subject.
+    let mut question = current.to_lowercase().replace(key, " ");
+    for phrase in [
+        "后来",
+        "现在",
+        "情况",
+        "进展",
+        "怎么样",
+        "怎样",
+        "最新",
+        "如何",
+        "后续",
+    ] {
+        question = question.replace(phrase, " ");
+    }
+    let mut subjects = history_terms(&question);
+    subjects.retain(|w| {
+        !matches!(
+            w.as_str(),
+            "any"
+                | "news"
+                | "update"
+                | "updates"
+                | "latest"
+                | "now"
+                | "still"
+                | "happen"
+                | "progress"
+                | "status"
+        )
+    });
+    let mut remaining = 16_384;
+    for step in steps.iter().rev().take(32) {
+        let TurnFrameStep::ToolResult { output, .. } = step else {
+            continue;
+        };
+        if !output.ok || !matches!(output.tool_name.as_str(), "search.grep" | "fs.read") {
+            continue;
+        }
+        let text = &output.model_content;
+        let end = text.floor_char_boundary(remaining.min(text.len()));
+        for line in text[..end].split_inclusive('\n') {
+            remaining -= line.len();
+            if line.len() > 1024 || (remaining == 0 && end < text.len() && !line.ends_with('\n')) {
+                continue;
+            }
+            let mut ids = business_ids(line).peekable();
+            if ids.peek().is_none() || !ids.all(|id| id.eq_ignore_ascii_case(key)) {
+                continue;
+            }
+            let terms = history_terms(&line.to_lowercase());
+            if !terms.is_disjoint(earlier) && (subjects.is_empty() || !terms.is_disjoint(&subjects))
+            {
+                return true;
+            }
+        }
+        if remaining == 0 {
+            break;
+        }
+    }
+    false
+}
+
+#[cfg(test)]
 fn prior_question(
     prior: &[agent_contracts::UserDirectiveView],
     current: &str,
+) -> Option<ContentDigest> {
+    related_question(prior, current, &[])
+}
+
+fn related_question(
+    prior: &[agent_contracts::UserDirectiveView],
+    current: &str,
+    steps: &[TurnFrameStep],
 ) -> Option<ContentDigest> {
     // Work in the same bounded tail as the existing user text projections.
     let keys = |text: &str| {
@@ -72,9 +162,10 @@ fn prior_question(
         }
         let earlier = terms(text);
         let common = earlier.intersection(&topic).count();
-        if !target.is_empty() {
+        if let Some(key) = target.first() {
             // Do not reach past a more recent question on the same case.
-            return (common > 0).then(|| ContentDigest::sha256_bytes(text.as_bytes()));
+            return (common > 0 || observed_subject(steps, key, &earlier, current))
+                .then(|| ContentDigest::sha256_bytes(text.as_bytes()));
         }
         if common >= 3 {
             if found.is_some() {
@@ -310,6 +401,53 @@ mod tests {
             content: text.into(),
             input_id: agent_contracts::RuntimeInputId::new(),
         }
+    }
+
+    #[test]
+    fn prior_reply_can_be_discovered_on_a_matching_observation_line() {
+        let old = "What does the team know about AX-451 loading?";
+        let rows = [prior(old)];
+        let ask = "AX-451：后来怎么样了？";
+        let result = |query: &str, name: &str, ok: bool, text: &str| {
+            let mut frame = TurnFrame::new(query);
+            frame.push_tool_result(
+                agent_contracts::ToolOutput {
+                    call_id: "s".into(),
+                    tool_name: name.into(),
+                    ok,
+                    summary: String::new(),
+                    model_content: text.into(),
+                    artifact_ref: None,
+                    metadata: serde_json::json!({}),
+                },
+                None,
+                agent_contracts::ToolExecutionFacts::default(),
+            );
+            related_question(&rows, query, &frame.steps)
+        };
+        assert_eq!(prior_question(&rows, ask), None);
+        let line = "audit/log:3: AX-451 loading finished.";
+        for name in ["fs.read", "search.grep"] {
+            assert_eq!(
+                result(ask, name, true, line),
+                Some(ContentDigest::sha256_bytes(old.as_bytes()))
+            );
+        }
+        for (q, name, ok, text) in [
+            ("AX-451 and AX-450", "fs.read", true, line),
+            ("AX-451: where is the attachment?", "fs.read", true, line),
+            ("AX-451 的附件", "fs.read", true, line),
+            ("后来怎样？", "fs.read", true, line),
+            (ask, "context.manage", true, line),
+            (ask, "search.grep", false, line),
+            (ask, "fs.read", true, "AX-4511 loading"),
+            (ask, "fs.read", true, "AX-451 unrelated\nloading"),
+            (ask, "fs.read", true, "AX-451 and AX-450 loading"),
+        ] {
+            assert!(result(q, name, ok, text).is_none(), "{text}");
+        }
+        let oversized = "a".repeat(16_383) + line;
+        assert!(result(ask, "fs.read", true, &oversized).is_none());
     }
 
     #[test]

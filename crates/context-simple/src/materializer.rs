@@ -344,6 +344,12 @@ pub(crate) fn materialize(
         {
             continue;
         }
+        if query.hints.prior_reply_mode.is_some()
+            && !prompt_required_ids.contains(&id)
+            && weak_dialogue_hit(state, item)
+        {
+            continue;
+        }
         // The recent-file cache keeps a bounded number of bodies reachable
         // across turns. Recency alone is not demand to resend one. Required
         // items and model-admitted or otherwise protected evidence keep
@@ -434,7 +440,27 @@ pub(crate) fn materialize(
     deferred_reads.retain(|index| !selected_indices.contains(index));
     deferred_reads
         .sort_unstable_by_key(|index| std::cmp::Reverse(state.items[*index].created_tick));
-    let external = external_view(state, &state.hot_entities, &checked_files, &deferred_reads);
+    let external = external_view(
+        state,
+        &state.hot_entities,
+        &checked_files,
+        &deferred_reads,
+        query.hints.prior_reply_mode.is_some(),
+    );
+    for entry in external.iter() {
+        if let Some(path) = entry.file_path.as_deref() {
+            let path = normalize_resource_path(path);
+            if path.is_empty() {
+                continue;
+            }
+            if state.selected_body_paths.contains(&path)
+                || state.selected_descriptor_paths.contains(&path)
+            {
+                continue;
+            }
+            state.external_descriptor_paths.insert(path);
+        }
+    }
     let approx_tokens_total = selections
         .iter()
         .map(|selection| selection.approx_tokens)
@@ -529,6 +555,47 @@ fn defer_prior_read(
         })
 }
 
+/// A lone sentence word or abbreviation can keep an entire earlier
+/// episode hot. Suppress only that optional assistant projection. Leave
+/// the catalog, GC, continuation edges and protected items alone.
+fn weak_dialogue_hit(state: &State, item: &ContextItem) -> bool {
+    if item.kind != agent_contracts::ContextKind::AssistantMessage
+        || item.source.as_deref() != Some("assistant")
+        || item.scope != ContextScope::Task
+        || item.created_turn == 0
+        || item.created_turn >= state.turn
+        || item.keep_alive
+        || item
+            .lease_until_turn
+            .is_some_and(|until| until >= state.turn)
+        || crate::scope::retention_or_tag_promotable(item.retention, &item.tags)
+        || item
+            .dependencies
+            .iter()
+            .any(|e| e.kind.requires_prompt_body())
+        || !item
+            .scope_id
+            .and_then(|id| state.scopes.by_id(id))
+            .is_some_and(|s| s.kind == ScopeKind::Focus && s.state == ScopeState::Closed)
+    {
+        return false;
+    }
+    let mut hits = item
+        .entities
+        .iter()
+        .filter(|name| state.hot_entities.contains(name));
+    let Some(word) = hits.next() else {
+        return false;
+    };
+    let word = word.trim_end_matches('.');
+    // Paths, case identifiers, camel-case symbols and multiple hits are
+    // stronger than a single ordinary title-case word (or UTC-like token).
+    hits.next().is_none()
+        && word.bytes().all(|c| c.is_ascii_alphabetic())
+        && (word.bytes().all(|c| c.is_ascii_uppercase())
+            || word.bytes().skip(1).all(|c| c.is_ascii_lowercase()))
+}
+
 /// Cap on external refs surfaced in one materialized context. The bound is
 /// enforced by the [`ContextMapView`] type; this is the selection side that
 /// keeps the producer within it.
@@ -556,6 +623,7 @@ fn external_view(
     hot_entities: &[String],
     checked_files: &[String],
     deferred_reads: &[usize],
+    filter_dialogue: bool,
 ) -> ContextMapView {
     let mut seen: HashSet<ContextItemId> = HashSet::new();
     let mut ranked: Vec<agent_contracts::ExternalizedContext> = Vec::new();
@@ -588,7 +656,7 @@ fn external_view(
         let hot = !hot_entities.is_empty() && entities_match_exact(&item.entities, hot_entities);
         let checked = observation_file_path(item)
             .is_some_and(|path| checked_files_cover_path(checked_files, path));
-        if !(hot || checked) {
+        if !(hot || checked) || (filter_dialogue && weak_dialogue_hit(state, item)) {
             continue;
         }
         let Some(entry) = crate::store::project_search_hit(state, item.id) else {
@@ -2100,13 +2168,13 @@ pub(crate) fn add_prior_reply(state: &State, query: &ContextQuery, out: &mut Mat
         });
     let Some(answer) = answers.next() else { return };
     if answers.next().is_some()
-        || answer.residency != agent_contracts::ContextResidency::Warm
+        || !(answer.residency == agent_contracts::ContextResidency::Warm
+            || query.hints.prior_reply_mode.is_some() && weak_dialogue_hit(state, answer))
         || answer.source.as_deref() != Some("assistant")
         || !eligible(answer)
         || answer.created_tick <= question.created_tick
         || answer.scope_id != question.scope_id
         || answer.content.is_empty()
-        || answer.content.len() > 2048
         || out
             .items
             .iter()
@@ -2115,8 +2183,21 @@ pub(crate) fn add_prior_reply(state: &State, query: &ContextQuery, out: &mut Mat
     {
         return;
     }
+    let reference = matches!(
+        query.hints.prior_reply_mode,
+        Some(
+            agent_contracts::PriorReplyMode::Reference | agent_contracts::PriorReplyMode::OnDemand
+        )
+    );
     let tokens = approx_tokens(&answer.content);
-    if tokens > 512 || tokens > query.budget_tokens.saturating_sub(out.approx_tokens) {
+    if reference
+        || answer.content.len() > 2048
+        || tokens > 512
+        || tokens > query.budget_tokens.saturating_sub(out.approx_tokens)
+    {
+        if query.hints.prior_reply_mode.is_some() {
+            add_reply_ref(state, out, query, answer.id);
+        }
         return;
     }
     let item_id = answer.id;
@@ -2148,6 +2229,47 @@ pub(crate) fn add_prior_reply(state: &State, query: &ContextQuery, out: &mut Mat
     remove_external_descriptor(out, item_id);
     out.approx_tokens =
         packed_selected_tokens(out) + out.external.iter().map(external_ref_tokens).sum::<usize>();
+}
+
+fn add_reply_ref(
+    state: &State,
+    out: &mut MaterializedContext,
+    query: &ContextQuery,
+    id: ContextItemId,
+) {
+    let position = out.external.iter().position(|e| e.item_id == id);
+    if out.external.len() >= MAX_EXTERNAL_REFS && position.is_none() {
+        return;
+    }
+    let Some(mut entry) = store::project_search_hit(state, id) else {
+        return;
+    };
+    // This projection never changes the catalog summary or creates a
+    // second identity. Preview text is neither current nor a body receipt.
+    let origin = format!("reply_turn={} currency=not_revalidated", entry.created_turn);
+    entry.context_ref.summary =
+        if query.hints.prior_reply_mode == Some(agent_contracts::PriorReplyMode::Reference) {
+            origin
+        } else {
+            format!("{origin} preview={}", entry.context_ref.summary)
+        };
+    let old_tokens = position.map_or(0, |i| external_ref_tokens(&out.external[i]));
+    let tokens = external_ref_tokens(&entry);
+    let used = out.external.iter().map(external_ref_tokens).sum::<usize>();
+    let increase = tokens.saturating_sub(old_tokens);
+    if increase > EXTERNAL_REF_TOKENS.saturating_sub(used)
+        || increase > query.budget_tokens.saturating_sub(out.approx_tokens)
+    {
+        return;
+    }
+    let mut entries = out.external.to_vec();
+    if let Some(index) = position {
+        entries[index] = entry;
+    } else {
+        entries.push(entry);
+    }
+    out.external = ContextMapView::new(entries);
+    out.approx_tokens = out.approx_tokens.saturating_sub(old_tokens) + tokens;
 }
 
 fn packed_selected_tokens(materialized: &MaterializedContext) -> usize {

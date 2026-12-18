@@ -65,6 +65,79 @@ async fn rotated(reply: &str) -> SimpleContextEngine {
 }
 
 #[tokio::test]
+async fn prior_reply_reference_is_fetchable_without_implying_body_consumption() {
+    use agent_contracts::PriorReplyMode;
+    let answer = format!("{REPLY} {} End of counterexample.", "context ".repeat(290));
+    let engine = rotated(&answer).await;
+    let id = engine
+        .state
+        .lock()
+        .await
+        .eviction_buffer
+        .iter()
+        .find(|x| x.content == answer)
+        .unwrap()
+        .id;
+    for mode in [
+        PriorReplyMode::Reference,
+        PriorReplyMode::OnDemand,
+        PriorReplyMode::Full,
+    ] {
+        let mut q = query();
+        q.hints.prior_reply_mode = Some(mode);
+        let out = engine.materialize(q).await.unwrap();
+        assert!(out.items.iter().all(|i| i.item_id != id));
+        assert_eq!(out.external.iter().filter(|i| i.item_id == id).count(), 1);
+        let entry = out.external.iter().find(|i| i.item_id == id).unwrap();
+        assert!(!entry.context_ref.summary.contains("End of counterexample."));
+        assert!(
+            entry
+                .context_ref
+                .summary
+                .contains("currency=not_revalidated")
+        );
+        assert_eq!(
+            entry.context_ref.summary.contains("OR-924"),
+            mode != PriorReplyMode::Reference
+        );
+        assert!(!out.required_item_ids.contains(&id));
+        acknowledge_all(&engine, &out).await;
+        assert_eq!(
+            engine.fetch_external(id).await.unwrap().unwrap().content,
+            answer
+        );
+    }
+}
+
+#[tokio::test]
+async fn prior_reply_reference_yields_to_required_body() {
+    use agent_contracts::{AnchorRootClaim, AnchorRootStrength, PriorReplyMode, RootReason};
+    let engine = rotated(REPLY).await;
+    let id = engine
+        .state
+        .lock()
+        .await
+        .eviction_buffer
+        .iter()
+        .find(|x| x.content == REPLY)
+        .unwrap()
+        .id;
+    let mut q = query();
+    q.hints.prior_reply_mode = Some(PriorReplyMode::OnDemand);
+    q.hints.anchor_roots = vec![AnchorRootClaim {
+        item_ref: id.to_string(),
+        strength: AnchorRootStrength::PromptRequired,
+        source_field_id: "evidence_refs".into(),
+        anchor_revision: 0,
+        reason: RootReason::HardConstraint,
+    }];
+    let out = engine.materialize(q).await.unwrap();
+    assert!(out.required_item_ids.contains(&id));
+    assert_eq!(out.items.iter().filter(|i| i.content == REPLY).count(), 1);
+    assert!(!out.external.iter().any(|i| i.item_id == id));
+}
+
+#[tokio::test]
 async fn prior_reply_is_optional_history_not_a_root_or_an_admission() {
     let engine = rotated(REPLY).await;
     let id = engine
