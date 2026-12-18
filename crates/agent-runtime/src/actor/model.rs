@@ -455,6 +455,7 @@ fn model_request_metadata(
 /// runs; destructured back to the original names so the tail reads
 /// exactly as it did when it ran inline.
 pub(super) struct ModelRoundPlan {
+    prior_reply_to: Option<ContentDigest>,
     pub(super) turn_id: TurnId,
     pub(super) model_round: usize,
     pub(super) turn_frame: TurnFrame,
@@ -1279,6 +1280,16 @@ impl RuntimeActor {
             .state
             .task_id
             .and_then(|task_id| self.state.tasks.get(task_id));
+        let prior_reply_to = self.state.turn.as_ref().and_then(|turn| {
+            let task = active_task?;
+            crate::execution::task_notes::hypotheses::prior_reply_to(
+                self.services.hypothesis_context,
+                self.services.prior_reply_mode.is_some(),
+                &task.directive_history,
+                &turn.prior_user_directives,
+                &turn_frame,
+            )
+        });
         let need_evidence = snapshot
             .as_ref()
             .map(|snap| snap.needs.evidence_needed || snap.needs.open_loop_needs_evidence)
@@ -1488,11 +1499,20 @@ impl RuntimeActor {
                         .turn
                         .as_ref()
                         .is_some_and(|t| !t.execution.investigations.is_empty())));
-        if offer_view && !requirements.iter().any(|r| r.tool_name == CONTEXT_MANAGE) {
+        let offer_reply = prior_reply_to.is_some()
+            && self.services.prior_reply_mode == Some(agent_contracts::PriorReplyMode::OnDemand);
+        if (offer_view || offer_reply)
+            && !requirements.iter().any(|r| r.tool_name == CONTEXT_MANAGE)
+        {
             requirements.push(ToolSurfaceRequirement {
                 tool_name: CONTEXT_MANAGE.into(),
                 demand: ToolSurfaceDemand::PreferSurface,
-                reason: "adjust earlier read windows".into(),
+                reason: if offer_view {
+                    "adjust earlier read windows"
+                } else {
+                    "related historical reply available for lookup"
+                }
+                .into(),
             });
         }
         if self.offer_counterexample_review() {
@@ -2199,11 +2219,8 @@ impl RuntimeActor {
             current_input: current_input.clone(),
             budget_tokens: context_budget,
             hints: ContextHints {
-                prior_reply_to: crate::execution::task_notes::hypotheses::prior_reply_to(
-                    self.services.hypothesis_context,
-                    task_view.as_ref(),
-                    &current_input,
-                ),
+                prior_reply_to,
+                prior_reply_mode: self.services.prior_reply_mode,
                 max_selected_items: Some(CONTEXT_CONSUMPTION_ACK_ITEM_CAP),
                 anchor_roots,
                 task: task_view.as_ref().map(TaskAnchorView::context_hint),
@@ -2223,6 +2240,7 @@ impl RuntimeActor {
             },
         };
         let plan = ModelRoundPlan {
+            prior_reply_to,
             turn_id,
             model_round,
             turn_frame,
@@ -2296,6 +2314,7 @@ impl RuntimeActor {
             None
         };
         let ModelRoundPlan {
+            prior_reply_to,
             turn_id,
             model_round,
             turn_frame,
@@ -2808,6 +2827,7 @@ impl RuntimeActor {
                 .iter()
                 .any(|spec| spec.name == "verify.run");
             let next_plan = ModelRoundPlan {
+                prior_reply_to,
                 turn_id,
                 model_round,
                 turn_frame,
@@ -3229,6 +3249,7 @@ impl RuntimeActor {
                         .iter()
                         .any(|spec| spec.name == "verify.run");
                     let next_plan = ModelRoundPlan {
+                        prior_reply_to,
                         turn_id,
                         model_round,
                         turn_frame,
@@ -4696,11 +4717,8 @@ impl RuntimeActor {
             current_input: current_input.clone(),
             budget_tokens: budget.context_frame_budget,
             hints: ContextHints {
-                prior_reply_to: crate::execution::task_notes::hypotheses::prior_reply_to(
-                    self.services.hypothesis_context,
-                    plan.task_view.as_ref(),
-                    &current_input,
-                ),
+                prior_reply_to: plan.prior_reply_to,
+                prior_reply_mode: self.services.prior_reply_mode,
                 max_selected_items: Some(CONTEXT_CONSUMPTION_ACK_ITEM_CAP),
                 anchor_roots: self
                     .state

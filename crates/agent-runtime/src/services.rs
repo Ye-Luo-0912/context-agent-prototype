@@ -161,6 +161,7 @@ pub struct RuntimeServices {
     view_evidence: bool,
     question_context: bool,
     pub(crate) hypothesis_context: bool,
+    pub(crate) prior_reply_mode: Option<agent_contracts::PriorReplyMode>,
     pub(crate) delivery_state: bool,
     pub(crate) search_scope: bool,
     pub(crate) rejected_note_history: RejectedNoteHistory,
@@ -391,6 +392,7 @@ impl RuntimeServices {
             view_evidence: false,
             question_context: false,
             hypothesis_context: false,
+            prior_reply_mode: None,
             delivery_state: false,
             search_scope: false,
             rejected_note_history: RejectedNoteHistory::Full,
@@ -921,6 +923,12 @@ impl RuntimeServices {
     /// Consider co-relevant, public task hypotheses in the existing note budget.
     pub fn with_hypothesis_context(mut self, enabled: bool) -> Self {
         self.hypothesis_context = enabled;
+        self
+    }
+
+    /// Match earlier questions during investigation. No extra tool authority.
+    pub fn with_prior_reply_mode(mut self, mode: Option<agent_contracts::PriorReplyMode>) -> Self {
+        self.prior_reply_mode = mode;
         self
     }
 

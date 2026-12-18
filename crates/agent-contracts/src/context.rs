@@ -1078,6 +1078,17 @@ impl ContextQuery {
     }
 }
 
+/// Request-local choice for one matched public reply. A reference carries
+/// provenance only. OnDemand may include a bounded preview and Runtime
+/// can offer the existing fetch tool subject to normal surface policy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PriorReplyMode {
+    Full,
+    Reference,
+    OnDemand,
+}
+
 /// Runtime knobs for one materialization. Kept open so later policy work can
 /// add per-request guidance without breaking the contract.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -1087,6 +1098,9 @@ pub struct ContextHints {
     /// Engines without a reversible dialogue buffer may ignore the hint.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prior_reply_to: Option<crate::ContentDigest>,
+    /// Absent preserves the previous dialogue selection policy.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prior_reply_mode: Option<PriorReplyMode>,
     /// Hard cap on how many items the engine may select. Dependency
     /// expansion still respects it; `None` means the budget alone decides.
     pub max_selected_items: Option<usize>,
