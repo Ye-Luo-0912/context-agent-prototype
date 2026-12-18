@@ -1625,6 +1625,7 @@ async fn cold_read_groups_and_explicit_direction_edits_select_only_the_requested
     );
     query.hints.task = Some(TaskAnchorView {
         user_directives: Some(Box::new(UserDirectiveHistoryView {
+            committed_reply_ids: Vec::new(),
             task_id,
             prior: Vec::new(),
             complete: true,

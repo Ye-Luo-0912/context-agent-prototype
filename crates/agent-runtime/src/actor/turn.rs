@@ -789,6 +789,7 @@ impl RuntimeActor {
             turn_id,
             turn_frame: TurnFrame::new(content),
             prior_user_directives: Vec::new(),
+            nonempty_reply_emitted: false,
             context_ingested_steps: 0,
             model_round: initial_model_round,
             exhausted_grant_denials: HashMap::new(),
@@ -3628,6 +3629,7 @@ impl RuntimeActor {
                 .commit_failed(TurnCommitPhase::AssistantMessageIngest, error)
                 .await;
         }
+        let nonempty = !content.trim().is_empty();
         if let Err(error) = self
             .core
             .emit_event(RuntimeEvent::AssistantMessage { content })
@@ -3636,6 +3638,9 @@ impl RuntimeActor {
             return self
                 .commit_failed(TurnCommitPhase::AssistantMessageEvent, error)
                 .await;
+        }
+        if let Some(turn) = self.state.turn.as_mut() {
+            turn.nonempty_reply_emitted = nonempty;
         }
         self.spawn_maintenance(
             maintenance::MaintenanceContinuation::AfterModel {
@@ -3730,6 +3735,23 @@ impl RuntimeActor {
         }
         if let Some(turn) = self.state.turn.as_mut() {
             turn.turn_state = TurnState::Committed;
+            if self.services.committed_reply_history
+                && turn.nonempty_reply_emitted
+                && let Some(task_id) = self.state.task_id
+                && let Some(applied) = turn.applied_input.as_ref()
+                && let Some(directive) = self
+                    .state
+                    .tasks
+                    .get_mut(task_id)
+                    .and_then(|task| task.current_directive.as_mut())
+            {
+                directive.record_reply(
+                    task_id,
+                    turn.turn_id,
+                    applied,
+                    &turn.turn_frame.user_message,
+                );
+            }
             if let Some(views) = turn.staged_investigations.take() {
                 turn.execution.investigations = views;
             }

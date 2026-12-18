@@ -4012,8 +4012,13 @@ fn render_user_directives(task: Option<&TaskAnchorView>) -> Vec<ModelMessage> {
     // Append immutable source messages. A newly retained source leaves each
     // old message boundary reusable; edits intentionally invalidate it.
     messages.extend(history.prior.iter().map(|source| {
+        let status = if history.committed_reply_ids.contains(&source.input_id) {
+            " | assistant replied"
+        } else {
+            ""
+        };
         ModelMessage::user(format!(
-            "[user input {}]\n{}",
+            "[user input {}{status}]\n{}",
             source.input_id, source.content
         ))
     }));
@@ -7696,6 +7701,7 @@ stale={stale_bytes:?}"
         let input_id = agent_contracts::RuntimeInputId::new();
         let anchor = TaskAnchorView {
             user_directives: Some(Box::new(agent_contracts::UserDirectiveHistoryView {
+                committed_reply_ids: Vec::new(),
                 task_id: agent_contracts::TaskId::new(),
                 complete: true,
                 explicitly_edited: false,

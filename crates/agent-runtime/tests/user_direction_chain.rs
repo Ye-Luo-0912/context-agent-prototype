@@ -33,6 +33,17 @@ impl ModelTransport for LastRequest {
     }
     async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
         *self.0.lock().unwrap() = request.messages;
+        if self
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|m| m.role == ModelRole::User && m.content == "interrupted user request")
+        {
+            return Err(agent_contracts::AgentError::Internal(
+                "test interruption".into(),
+            ));
+        }
         Ok(ModelOutput {
             content: "segment finished; task remains active".into(),
             tool_calls: vec![],
@@ -52,6 +63,14 @@ impl ToolDispatcher for NoTools {
     }
 }
 async fn fixture(dir: &Path, model: Arc<LastRequest>) -> (RuntimeInstance, Arc<Workspace>) {
+    fixture_history(dir, model, false).await
+}
+
+async fn fixture_history(
+    dir: &Path,
+    model: Arc<LastRequest>,
+    replies: bool,
+) -> (RuntimeInstance, Arc<Workspace>) {
     let workspace = Arc::new(Workspace::open(dir).await.unwrap());
     let context = Arc::new(SimpleContextEngine::new(SimpleContextConfig {
         context_store_dir: Some(dir.join("context-store")),
@@ -74,7 +93,8 @@ async fn fixture(dir: &Path, model: Arc<LastRequest>) -> (RuntimeInstance, Arc<W
         ),
     )
     .unwrap()
-    .with_artifact_workspace(workspace.clone());
+    .with_artifact_workspace(workspace.clone())
+    .with_committed_reply_history(replies);
     let mut host = ModuleHost::new();
     host.start().await.unwrap();
     let runtime = RuntimeInstance::spawn(host, services);
@@ -119,6 +139,131 @@ fn verify(model: &LastRequest, sources: &[String], ids: &[RuntimeInputId]) {
                 .any(|m| m.role == ModelRole::System && m.content.contains(body))
         );
     }
+}
+
+#[tokio::test]
+async fn failed_request_and_control_only_continue_do_not_acquire_a_committed_reply() {
+    let dir = tempfile::tempdir().unwrap();
+    let model = Arc::new(LastRequest::default());
+    let (runtime, ws) = fixture_history(dir.path(), model.clone(), true).await;
+    runtime
+        .handle()
+        .set_focus("A separate issue".into())
+        .await
+        .unwrap();
+    let mut events = runtime.handle().subscribe();
+    runtime
+        .handle()
+        .user_message("interrupted user request".into())
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            match events.recv().await.unwrap().event {
+                RuntimeEvent::TurnFailed { .. } => break,
+                RuntimeEvent::TurnCompleted => panic!("the interrupted turn cannot commit"),
+                _ => {}
+            }
+        }
+    })
+    .await
+    .unwrap();
+    let snap = runtime.checkpoint().await.unwrap();
+    let current = snap.tasks.tasks[0].current_directive.as_ref().unwrap();
+    let input_id = current.input.input_id.unwrap();
+    assert!(current.committed_reply.is_none());
+    assert!(
+        serde_json::to_value(current)
+            .unwrap()
+            .get("committed_reply")
+            .is_none()
+    );
+    runtime.shutdown().await.unwrap();
+    drop(ws);
+    let (fresh, _ws) = fixture_history(dir.path(), model.clone(), true).await;
+    fresh.restore(snap).await.unwrap();
+    let mut events = fresh.handle().subscribe();
+    for msg in ["继续", "What is left?"] {
+        fresh.handle().user_message(msg.into()).await.unwrap();
+        finish(&mut events).await;
+        let q = model.0.lock().unwrap();
+        assert!(q.iter().any(|m| m.role == ModelRole::User
+            && m.content == format!("[user input {input_id}]\ninterrupted user request")));
+    }
+    fresh.shutdown().await.unwrap();
+}
+
+#[tokio::test]
+async fn committed_reply_is_bound_to_the_original_input_across_restore_and_reassertion() {
+    let dir = tempfile::tempdir().unwrap();
+    let model = Arc::new(LastRequest::default());
+    let (runtime, ws) = fixture_history(dir.path(), model.clone(), true).await;
+    runtime
+        .handle()
+        .set_focus("Long review".into())
+        .await
+        .unwrap();
+    let mut events = runtime.handle().subscribe();
+    let old = "Answer the initial question. Preserve invoice IDs throughout.";
+    runtime.handle().user_message(old.into()).await.unwrap();
+    finish(&mut events).await;
+    let checkpoint = runtime.checkpoint().await.unwrap();
+    let task = &checkpoint.tasks.tasks[0];
+    let directive = task.current_directive.as_ref().unwrap();
+    assert!(directive.committed_reply.is_some());
+    assert_ne!(task.status, TaskStatus::Completed);
+    let raw = serde_json::to_value(&checkpoint).unwrap();
+    for key in ["task_id", "turn_id", "input_id", "input_digest"] {
+        let mut mismatched = raw.clone();
+        let field =
+            &mut mismatched["tasks"]["tasks"][0]["current_directive"]["committed_reply"][key];
+        assert!(field.is_string());
+        *field = if key == "input_digest" {
+            serde_json::json!(ContentDigest::sha256_bytes(b"changed"))
+        } else {
+            serde_json::json!(TaskId::new())
+        };
+        let invalid: agent_runtime::RuntimeCheckpoint = serde_json::from_value(mismatched).unwrap();
+        assert!(invalid.validate().is_err(), "{key}");
+    }
+    let old_id = directive.input.input_id.unwrap();
+    runtime.shutdown().await.unwrap();
+    drop(ws);
+    let (next, _ws) = fixture_history(dir.path(), model.clone(), true).await;
+    next.restore(checkpoint).await.unwrap();
+    let mut events = next.handle().subscribe();
+    let current = "Now verify the totals.";
+    next.handle().user_message(current.into()).await.unwrap();
+    finish(&mut events).await;
+    {
+        let q = model.0.lock().unwrap();
+        assert!(q.iter().any(|m| m.role == ModelRole::User
+            && m.content == format!("[user input {old_id} | assistant replied]\n{old}")));
+        assert!(
+            q.iter()
+                .any(|m| m.role == ModelRole::User && m.content == current)
+        );
+        assert!(
+            !q.iter()
+                .any(|m| m.role == ModelRole::System && m.content.contains("assistant replied"))
+        );
+    }
+    next.handle().user_message(old.into()).await.unwrap();
+    finish(&mut events).await;
+    {
+        let q = model.0.lock().unwrap();
+        assert!(
+            q.iter()
+                .any(|m| m.role == ModelRole::User && m.content == old)
+        );
+        assert!(
+            !q.iter()
+                .any(|m| m.content.contains(&format!("[user input {old_id}")))
+        );
+    }
+    let now = next.handle().user_directions().await.unwrap().unwrap();
+    assert_ne!(now.current.unwrap().input_id, Some(old_id));
+    next.shutdown().await.unwrap();
 }
 
 #[tokio::test]
@@ -284,6 +429,7 @@ async fn tb159_restore_reports_omitted_unique_runs_and_rejected_restore_keeps_th
         task.directive_history = Default::default();
         task.turn_intent = body.clone();
         task.current_directive = Some(TaskDirective {
+            committed_reply: None,
             input,
             inline_body: None,
         });

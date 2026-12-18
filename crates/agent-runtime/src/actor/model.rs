@@ -5239,6 +5239,20 @@ impl RuntimeActor {
         if let Some(turn) = self.state.turn.as_ref() {
             anchor_view.user_directives =
                 Some(Box::new(agent_contracts::UserDirectiveHistoryView {
+                    committed_reply_ids: if self.services.committed_reply_history {
+                        task.directive_history
+                            .prior
+                            .iter()
+                            .chain(task.current_directive.iter())
+                            .filter(|d| d.committed_reply.is_some())
+                            .filter_map(|d| d.input.input_id)
+                            .filter(|id| {
+                                turn.prior_user_directives.iter().any(|p| p.input_id == *id)
+                            })
+                            .collect()
+                    } else {
+                        Vec::new()
+                    },
                     task_id: task.id,
                     complete: task.directive_history.complete,
                     explicitly_edited: task.directive_history.explicitly_edited,

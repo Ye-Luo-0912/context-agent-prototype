@@ -419,6 +419,8 @@ struct ActiveTurn {
     turn_id: TurnId,
     turn_frame: TurnFrame,
     prior_user_directives: Vec<agent_contracts::UserDirectiveView>,
+    /// Staged in this live turn only, until the turn barrier succeeds.
+    nonempty_reply_emitted: bool,
     /// Settled tool results before this position already entered Context in
     /// this live turn. The normal end/cancel paths ingest only the suffix.
     context_ingested_steps: usize,
@@ -976,6 +978,7 @@ mod edit_attempt_tests {
             turn_id: TurnId::new(),
             turn_frame: TurnFrame::new("edit the file"),
             prior_user_directives: Vec::new(),
+            nonempty_reply_emitted: false,
             context_ingested_steps: 0,
             model_round: 1,
             exhausted_grant_denials: HashMap::new(),

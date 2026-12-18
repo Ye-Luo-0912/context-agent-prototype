@@ -1424,6 +1424,9 @@ async fn compose_runtime(
         .with_goal_outcomes(env.var("FOCUS_AGENT_GOAL_OUTCOMES").as_deref() == Ok("1"))
         .with_project_basis(env.var("FOCUS_AGENT_PROJECT_BASIS").as_deref() == Ok("1"))
         .with_direction_history(env.var("FOCUS_AGENT_DIRECTION_HISTORY").as_deref() == Ok("1"))
+        .with_committed_reply_history(
+            env.var("FOCUS_AGENT_DIRECTION_HISTORY").as_deref() == Ok("replies"),
+        )
         .with_context_blocks(
             env.var("FOCUS_AGENT_CONTEXT_BLOCKS").as_deref() == Ok("1"),
             env.var("FOCUS_AGENT_CONTEXT_CHOICES").as_deref() == Ok("1"),

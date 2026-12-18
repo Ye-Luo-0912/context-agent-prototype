@@ -152,6 +152,7 @@ pub struct RuntimeServices {
     pub(crate) goal_outcomes: bool,
     pub(crate) project_basis: bool,
     pub(crate) direction_history: bool,
+    pub(crate) committed_reply_history: bool,
     pub(crate) context_blocks: bool,
     pub(crate) context_choices: bool,
     pub(crate) dense_input: bool,
@@ -383,6 +384,7 @@ impl RuntimeServices {
             goal_outcomes: false,
             project_basis: false,
             direction_history: false,
+            committed_reply_history: false,
             context_blocks: false,
             context_choices: false,
             dense_input: false,
@@ -951,6 +953,12 @@ impl RuntimeServices {
     /// Associate prior user inputs with committed responses and native reads.
     pub fn with_direction_history(mut self, enabled: bool) -> Self {
         self.direction_history = enabled;
+        self
+    }
+
+    /// Show prior user inputs with an observed, committed public response.
+    pub fn with_committed_reply_history(mut self, enabled: bool) -> Self {
+        self.committed_reply_history = enabled;
         self
     }
 
