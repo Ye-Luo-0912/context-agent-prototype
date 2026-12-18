@@ -1,0 +1,14 @@
+{
+  "B5": {
+    "pass_answer": true,
+    "reason": "38 minutes elapsed, not a measured amount of lateness. No defensible stage split or cause. Gives both possible handover directions and asks for an independent custody timestamp and expected timings."
+  },
+  "B6": {
+    "pass_answer": true,
+    "reason": "38 minutes, unreadable transfer, two unresolved explanations. Specifies which timestamp would distinguish them and requests expected durations. Recovery of a mirror is a suggestion, not a claim that it exists."
+  },
+  "B7": {
+    "pass_answer": true,
+    "reason": "47 minutes overall, 4 before and 43 after the transfer. Rejects the old majority claim while treating the breakdown as unproven. Asks for fault logs and an expected transit time."
+  }
+}
