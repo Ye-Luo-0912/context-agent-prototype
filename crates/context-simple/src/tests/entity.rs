@@ -1310,6 +1310,190 @@ async fn fs_read_reread_warm_and_stored() {
 }
 
 #[tokio::test]
+async fn prior_read_does_not_resurface_when_an_unrelated_read_rotates_the_recent_set() {
+    let engine = SimpleContextEngine::new(SimpleContextConfig {
+        recent_file_bodies: 1,
+        ..SimpleContextConfig::default()
+    });
+    open_focus(&engine, "compare shipments").await;
+    let ingest = |content: &str| ContextIngress::UserMessage {
+        content: content.into(),
+    };
+    let query = |text: &str| ContextQuery {
+        current_input: text.into(),
+        budget_tokens: 8192,
+        hints: ContextHints::default(),
+    };
+    let archive = "old/batch.log";
+    let read = |path: &str| ContextIngress::ToolObservation {
+        facts: None,
+        output: fs_read(path, path),
+        scope_id: None,
+    };
+    engine.ingest(ingest("Review the backlog.")).await.unwrap();
+    engine.ingest(read(archive)).await.unwrap();
+    let first = engine
+        .materialize(query("Review the backlog."))
+        .await
+        .unwrap();
+    let prior = first
+        .items
+        .iter()
+        .find(|v| v.file_path.as_deref() == Some(archive))
+        .unwrap();
+    let id = prior.item_id;
+    let current = "How long did delivery take?";
+    engine.ingest(ingest(current)).await.unwrap();
+    let before = engine.materialize(query(current)).await.unwrap();
+    assert!(before.external.iter().any(|entry| entry.item_id == id));
+    assert!(!before.items.iter().any(|item| item.item_id == id));
+    super::harness::acknowledge_all(&engine, &before).await;
+    engine.ingest(read("shipping/receipt.txt")).await.unwrap();
+    engine
+        .maintain(ContextMaintenanceTrigger::BeforeModel)
+        .await
+        .unwrap();
+    {
+        let state = engine.state.lock().await;
+        assert!(!state.latest_file_body_ids().contains(&id));
+        assert!(state.hot_entities.iter().any(|path| path == archive));
+        let old = state.items.iter().find(|i| i.id == id).unwrap();
+        assert_eq!(old.attention, AttentionState::Cooling);
+    }
+    let after = engine.materialize(query(current)).await.unwrap();
+    assert!(
+        after
+            .items
+            .iter()
+            .any(|v| v.file_path.as_deref() == Some("shipping/receipt.txt"))
+    );
+    assert!(
+        !after.items.iter().any(|v| v.item_id == id),
+        "rotation alone brought back the old body"
+    );
+    assert!(after.external.iter().any(|entry| entry.item_id == id));
+    super::harness::acknowledge_all(&engine, &after).await;
+    assert_eq!(
+        engine.fetch_external(id).await.unwrap().unwrap().content,
+        prior.content
+    );
+    let explicit = engine
+        .materialize(query("Check old/batch.log now."))
+        .await
+        .unwrap();
+    assert!(
+        explicit
+            .items
+            .iter()
+            .chain(&explicit.foreground)
+            .any(|v| v.item_id == id && v.content == prior.content && !v.partial_body)
+    );
+}
+
+#[tokio::test]
+async fn rotated_prior_reads_keep_group_and_explicit_evidence_demands() {
+    use agent_contracts::{AnchorRootClaim, AnchorRootStrength, ContextAction, ResourceKey};
+    let engine = SimpleContextEngine::new(SimpleContextConfig {
+        recent_file_bodies: 1,
+        ..SimpleContextConfig::default()
+    });
+    open_focus(&engine, "compare records").await;
+    let ask = |text: &str| ContextIngress::UserMessage {
+        content: text.into(),
+    };
+    let read = |path: &str| ContextIngress::ToolObservation {
+        facts: None,
+        output: fs_read(path, path),
+        scope_id: None,
+    };
+    let query = |text: &str| ContextQuery {
+        current_input: text.into(),
+        budget_tokens: 8192,
+        hints: ContextHints::default(),
+    };
+    let prior = "Recheck reserve.csv";
+    let next = "Continue.";
+    engine.ingest(ask(prior)).await.unwrap();
+    for path in [
+        "audit-east.csv",
+        "audit-west.csv",
+        "reserve.csv",
+        "unrelated.txt",
+    ] {
+        engine.ingest(read(path)).await.unwrap();
+    }
+    engine.ingest(ask(next)).await.unwrap();
+    engine.ingest(read("updated.txt")).await.unwrap();
+    engine
+        .maintain(ContextMaintenanceTrigger::BeforeModel)
+        .await
+        .unwrap();
+    let id = {
+        let state = engine.state.lock().await;
+        let id = state
+            .items
+            .iter()
+            .find(|i| i.file_path.as_deref() == Some("audit-east.csv"))
+            .unwrap()
+            .id;
+        assert!(!state.latest_file_body_ids().contains(&id));
+        id
+    };
+    let bodies = |ctx: &agent_contracts::MaterializedContext| {
+        ctx.items
+            .iter()
+            .chain(&ctx.foreground)
+            .filter(|item| !item.partial_body)
+            .filter_map(|item| item.file_path.as_deref().map(str::to_owned))
+            .collect::<std::collections::HashSet<_>>()
+    };
+    let cold = engine.materialize(query(next)).await.unwrap();
+    let visible = bodies(&cold);
+    assert!(visible.contains("reserve.csv") && visible.contains("updated.txt"));
+    assert!(!visible.contains("unrelated.txt") && !visible.contains("audit-east.csv"));
+    let both = engine
+        .materialize(query("Compare both audits."))
+        .await
+        .unwrap();
+    let visible = bodies(&both);
+    assert!(visible.contains("audit-east.csv") && visible.contains("audit-west.csv"));
+    assert!(!visible.contains("unrelated.txt"));
+    let single = engine
+        .materialize(query("Compare audit-east.csv."))
+        .await
+        .unwrap();
+    assert!(bodies(&single).contains("audit-east.csv"));
+    assert!(!bodies(&single).contains("audit-west.csv"));
+    let mut req = query(next);
+    req.hints.anchor_roots.push(AnchorRootClaim {
+        item_ref: id.to_string(),
+        strength: AnchorRootStrength::PromptRequired,
+        source_field_id: "proof".into(),
+        ..Default::default()
+    });
+    let required = engine.materialize(req).await.unwrap();
+    assert!(
+        required.required_item_ids.contains(&id) && required.items.iter().any(|i| i.item_id == id)
+    );
+    let mut fg = query(next);
+    fg.hints.foreground_resources.push(ResourceKey {
+        path: "audit-east.csv".into(),
+        revision: Some("test-rev".into()),
+    });
+    assert!(bodies(&engine.materialize(fg).await.unwrap()).contains("audit-east.csv"));
+    engine
+        .ingest(ContextIngress::ContextDirective {
+            action: ContextAction::Lease {
+                item_id: id,
+                turns: 2,
+            },
+        })
+        .await
+        .unwrap();
+    assert!(bodies(&engine.materialize(query(next)).await.unwrap()).contains("audit-east.csv"));
+}
+
+#[tokio::test]
 async fn prior_turn_read_is_fetchable_and_returns_on_demand() {
     let engine = SimpleContextEngine::new(SimpleContextConfig::default());
     open_focus(&engine, "review totals").await;

@@ -272,14 +272,39 @@ pub(crate) fn materialize(
         .collect();
     let mut candidates: Vec<(usize, ScoreBreakdown, usize)> = Vec::new();
     let mut deferred_reads = Vec::new();
-    let recent_reads = latest_file_bodies.iter().filter_map(|id| {
-        state
-            .items
-            .indexes()
-            .get(*id)
-            .map(|index| &state.items[index])
-    });
-    let (prior_directive, group_paths) = if recent_reads
+    // The recent-file cap adds candidates. It must not decide which of
+    // those candidates need a body. After rotation an older observation
+    // can still qualify through the hot-entity index or scope membership.
+    // Keep unsourced/legacy observations on their existing path.
+    let file_candidate = |item: &ContextItem| {
+        latest_file_bodies.contains(&item.id)
+            || (active_task_id.is_some()
+                && item.task_id == active_task_id
+                && item.kind == agent_contracts::ContextKind::ToolObservation
+                && item.source.as_deref() == Some("tool:fs.read")
+                && is_file_body_observation(item)
+                && item
+                    .file_path
+                    .as_deref()
+                    .is_some_and(agent_contracts::resource_path_has_exact_identity)
+                && item
+                    .file_revision
+                    .as_deref()
+                    .is_some_and(|rev| !rev.is_empty()))
+    };
+    // Use the same candidate population for group mentions. In particular
+    // a request for two siblings still covers the one outside the ring.
+    let reads = candidate_ids
+        .iter()
+        .filter_map(|id| state.items.indexes().get(*id))
+        .map(|index| &state.items[index])
+        .filter(|item| {
+            file_candidate(item)
+                && item.semantic.is_live()
+                && !is_excluded(item)
+                && item_in_working_scope(state, item)
+        });
+    let (prior_directive, group_paths) = if reads
         .clone()
         .any(|item| item.created_turn > 0 && item.created_turn < turn)
     {
@@ -287,7 +312,7 @@ pub(crate) fn materialize(
             previous_read_directive(state, query, turn),
             agent_contracts::mentioned_file_group_paths(
                 &query.current_input,
-                recent_reads.filter_map(observation_file_path),
+                reads.filter_map(observation_file_path),
             ),
         )
     } else {
@@ -324,7 +349,7 @@ pub(crate) fn materialize(
         // items and model-admitted or otherwise protected evidence keep
         // their existing packing paths. A selected seed can still pull a
         // deferred target through a Continuation edge below.
-        if latest_file_bodies.contains(&id)
+        if file_candidate(item)
             && !prompt_required_ids.contains(&id)
             && defer_prior_read(item, query, turn, prior_directive, &group_paths)
         {
