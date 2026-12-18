@@ -212,13 +212,31 @@ async def main(args):
     if args.live:
         dry=p.load_json(root/"offline7"/"boundary.json")
         assert dry["matched"] and dry["remaining"]==2 and dry["original_second"]==Q1_HASH
-    work=root/("supplement7" if args.live else "offline7")
-    work.mkdir()
+    work=root/("confirmed7" if args.live else "offline7")
     live=None
     if args.live:
-        from connection import PersistentRelay
-        live=PersistentRelay(args.env_file,work,SPENT)
+        import connection
+        from transport import VerifiedConnection
+        # Retain failed GET-only attempts separately. An existing job or
+        # even a single reservation must preclude a restart of this batch.
+        prior_setup=root/"supplement7"
+        if prior_setup.exists():
+            assert list(prior_setup.iterdir())==[prior_setup/"ledger.jsonl"]
+            assert (prior_setup/"ledger.jsonl").stat().st_size==0
+        assert not work.exists()
+        gates=root/"preflight7"
+        gates.mkdir(exist_ok=True)
+        assert all(x.stat().st_size==0 for x in gates.glob("*/ledger.jsonl"))
+        gate=gates/f"get-{len(list(gates.iterdir()))}"
+        gate.mkdir()
+        with patch.object(connection,"Connection",VerifiedConnection):
+            live=connection.PersistentRelay(args.env_file,gate,SPENT)
+        work.mkdir()
+        live.journal=work/"ledger.jsonl"
+        live.journal.touch(exist_ok=False)
         live.seen.update((e["session"],e["index"]) for e in prior[1::2])
+    else:
+        work.mkdir()
     try:
         bridge=Boundary(root,work,prior,live)
         for case,flag in JOBS:
