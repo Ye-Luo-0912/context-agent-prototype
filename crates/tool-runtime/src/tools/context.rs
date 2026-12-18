@@ -275,7 +275,7 @@ fn item_id_refusal(call_id: &str, args: &ManageArgs, message: String) -> ToolOut
     let repair = json!({
         "kind":"context_item_identifier", "suggestion_only":true,
         "original_operation":args.op.name(),
-        "item_id_format":"UUID or context://run/<UUID>; copy an exact id from context.manage search, never a content digest",
+        "item_id_format":"UUID or context://run/<UUID> from EXTERNAL CONTEXT or a context.manage search result. Content digests are invalid.",
         "next_tool":"context.manage", "next_arguments_omitted":next_arguments.is_none(),
         "next_arguments":next_arguments,
         "after_search":"use the returned item id in an explicit call to the original operation; scope/query/limit are search filters, not item selectors",
@@ -283,7 +283,7 @@ fn item_id_refusal(call_id: &str, args: &ManageArgs, message: String) -> ToolOut
     let metadata = json!({"engine_query_issued":false,"directive_issued":false,"argument_value_repair":repair});
     ToolOutcome::Value(agent_contracts::tool_failure_output(call_id, CONTEXT_MANAGE,
         agent_contracts::ToolFailureClass::InvalidRequest, message.clone(),
-        format!("{message}\nNo query or directive was issued. Discover a UUID through context.manage search first; normal Core checks still apply.\n{metadata}"), metadata)
+        format!("{message}\nNo query or directive was issued. Existing context references carry usable IDs. Core checks still apply.\n{metadata}"), metadata)
         .with_native_execution_facts(super::builtin_bound(false)))
 }
 
@@ -293,23 +293,23 @@ impl Tool for ContextManageTool {
         ToolSpec {
             name: CONTEXT_MANAGE.into(),
             description: concat!(
-                "Runtime context control and catalog retrieval. ",
-                "Directive ops: tag, lease, admit, derive. ",
-                "Query ops: search, inspect, fetch. search covers the whole catalog (Resident/Warm/Stored), not only the selected working context. Hits include id, source, and residency. fetch returns the catalog or stored body; catalog residency is not the selected working set. ",
-                "item_id accepts a bare UUID or the catalog uri context://run/<uuid>. Saved artifact:// captures use artifact.read."
-                ," inspect/fetch require item_id, not scope/query. tag requires item_id+tag; lease requires item_id+turns; admit requires item_id+reason; derive requires item_id+fact+reason. Search first to discover the exact id; a content digest is not an item id."
+                "fetch reads a body by item_id. inspect shows metadata. search finds IDs in the whole catalog ",
+                "(Resident/Warm/Stored), including unselected items. ",
+                "An item_id is a UUID or context://run/<uuid>. ",
+                "Fetching history does not revalidate it. Saved artifact:// captures use artifact.read. ",
+                "Directive operations include tag, lease, admit and derive."
             )
             .to_string(),
             input_schema: json!({
                 "type": "object",
                 "required": ["op"],
-                "description": "search uses query/filter/limit; inspect and fetch require item_id copied from a returned descriptor (UUID or context://run/UUID), not scope/query or a content digest. tag requires item_id+tag; lease item_id+turns; admit item_id+reason; derive item_id+fact+reason.",
+                "description": "fetch and inspect accept item_id directly from EXTERNAL CONTEXT or search (UUID or context://run/<uuid>). search uses query or filters. tag requires item_id+tag, lease item_id+turns, admit item_id+reason, derive item_id+fact+reason.",
                 "properties": {
                     "op": {
                         "type": "string",
                         "enum": ["tag", "lease", "search", "inspect", "fetch", "admit", "derive"]
                     },
-                    "item_id": {"type": "string", "minLength": 36, "description": "Target item (tag/lease/inspect/fetch/admit/derive). Bare UUID or context://run/<uuid>. Omit for search; never send an empty placeholder."},
+                    "item_id": {"type": "string", "minLength": 36, "description": "Exact UUID or context://run/<uuid>. Omit for search. Content digests are invalid."},
                     "tag": {"type": "string", "minLength": 1, "description": "tag: tag text (stored under the ext: namespace)"},
                     "turns": {"type": "integer", "minimum": 1, "description": "lease: how many turns the item stays protected"},
                     "reason": {"type": "string", "minLength": 1, "description": "admit/derive: why this ref is being admitted or derived"},
@@ -548,6 +548,17 @@ fn describe(action: &ContextAction) -> String {
 #[cfg(test)]
 mod repair_tests {
     use super::*;
+
+    #[test]
+    fn compact_context_description_distinguishes_body_and_metadata() {
+        let spec = ContextManageTool::new().spec();
+        let brief: String = spec.description.chars().take(92).collect();
+        for notion in ["fetch", "body", "item_id", "inspect", "metadata", "search"] {
+            assert!(brief.contains(notion), "{notion} missing in {brief}");
+        }
+        let details = spec.input_schema["description"].as_str().unwrap();
+        assert!(details.contains("context://run/") && details.contains("EXTERNAL CONTEXT"));
+    }
 
     #[tokio::test]
     async fn capture_reference_suggests_artifact_read_without_querying_context() {
