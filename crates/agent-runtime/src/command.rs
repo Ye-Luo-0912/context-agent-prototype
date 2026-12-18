@@ -17,6 +17,17 @@ use crate::work::{
 /// Reply channel back to the caller of a command.
 pub type Reply<T> = oneshot::Sender<T>;
 
+/// Host-installed defaults applied atomically when `StartWork` creates a new
+/// task (never overriding existing or restored tasks, never checkpointed, and
+/// never model-routable).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct WorkTaskDefaults {
+    pub completion_policy: Option<crate::task::TaskCompletionPolicy>,
+    pub acceptance_criteria: Vec<crate::task::AcceptanceCriterion>,
+    pub required_tools: Vec<ToolSurfaceRequirement>,
+    pub capture_project_baseline: bool,
+}
+
 /// Everything a caller can ask the runtime to do. Commands are serialized by
 /// the actor: no two runtime mutations run concurrently, which removes the
 /// structural race where focus/pin/task commands interleaved with a turn.
@@ -66,6 +77,14 @@ pub enum RuntimeCommand {
     },
     ConfigureSettledProbeCompletion {
         enabled: bool,
+        reply: Reply<AgentResult<()>>,
+    },
+    /// Host-installed defaults for newly created `StartWork` tasks (e.g.
+    /// operator profile `require_verified_completion`, `criteria`,
+    /// `required_tools`, and project baseline capture). Must be configured
+    /// before creating or restoring tasks; never overrides existing tasks.
+    ConfigureWorkTaskDefaults {
+        defaults: WorkTaskDefaults,
         reply: Reply<AgentResult<()>>,
     },
     /// 用户对话。Actor 收成 `RuntimeInputEnvelope`（Dialogue / UserSteering）。
@@ -399,6 +418,18 @@ impl RuntimeHandle {
         policy: crate::AutonomousExecutionPolicy,
     ) -> AgentResult<()> {
         self.call(|reply| RuntimeCommand::EnableAutonomousVerifiedCompletion { policy, reply })
+            .await
+    }
+
+    /// Install host-owned defaults for newly created `StartWork` tasks (such as
+    /// `EvidenceRequired` policy, operator acceptance criteria, required tools,
+    /// and project baseline capture). Must be set before creating or restoring
+    /// tasks; restored or pre-existing tasks keep their own anchor unchanged.
+    pub async fn configure_work_task_defaults(
+        &self,
+        defaults: WorkTaskDefaults,
+    ) -> AgentResult<()> {
+        self.call(|reply| RuntimeCommand::ConfigureWorkTaskDefaults { defaults, reply })
             .await
     }
 

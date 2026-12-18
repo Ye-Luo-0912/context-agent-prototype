@@ -193,6 +193,35 @@ impl RuntimeActor {
                 });
                 let _ = reply.send(result);
             }
+            RuntimeCommand::ConfigureWorkTaskDefaults {
+                mut defaults,
+                reply,
+            } => {
+                let result = self.ensure_idle().and_then(|()| {
+                    defaults.required_tools =
+                        crate::task::normalize_tool_requirements(defaults.required_tools)?;
+                    if defaults.completion_policy
+                        == Some(crate::task::TaskCompletionPolicy::EvidenceRequired)
+                        && defaults.acceptance_criteria.is_empty()
+                    {
+                        return Err(AgentError::InvalidRequest(
+                            "EvidenceRequired work task defaults require at least one acceptance criterion"
+                                .into(),
+                        ));
+                    }
+                    if self.state.work_task_defaults.as_ref() == Some(&defaults) {
+                        return Ok(());
+                    }
+                    if !self.state.tasks.list().is_empty() {
+                        return Err(AgentError::InvalidRequest(
+                            "work task defaults must be set before creating/restoring tasks".into(),
+                        ));
+                    }
+                    self.state.work_task_defaults = Some(defaults);
+                    Ok(())
+                });
+                let _ = reply.send(result);
+            }
             RuntimeCommand::UserMessage { content, reply } => {
                 self.start_turn(content, reply, op_tx).await;
             }

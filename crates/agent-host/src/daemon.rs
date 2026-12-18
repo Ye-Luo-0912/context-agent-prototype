@@ -18,6 +18,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use agent_compose::delivery;
 use agent_compose::operator_session::{
     OperatorRuntime, compose_operator_session_with_environment, configure_operator_autonomy,
+    configure_operator_work_task_defaults,
 };
 use agent_compose::operator_settings::Settings;
 use agent_compose::sessions::NamedSession;
@@ -26,7 +27,7 @@ use agent_compose::{
     SystemPolicy, build_context_engine, compose_with_system_policy, maintenance_budget_from_env,
     try_maintenance_transport_from_env, try_model_from_env,
 };
-use agent_contracts::{ContentDigest, ModelTransport, TaskId, TurnId};
+use agent_contracts::{CancellationToken, ContentDigest, ModelTransport, TaskId, TurnId};
 use agent_core::{ApprovalBroker, InteractiveApprovalGate, PolicyApprovalGate, TaskApprovalGate};
 use agent_runtime::{HostRunConfig, WorkControlSessionRegistry};
 use agent_storage::FileEventJournal;
@@ -151,11 +152,34 @@ impl SessionBinding {
     }
 }
 
+/// Outcome of looking up an active session plane with an optional workspace check.
+#[derive(Debug)]
+pub enum SessionLookupError {
+    NotOpen,
+    WorkspaceConflict(String),
+}
+
+/// Outcome of closing a session over the daemon control API.
+#[derive(Debug)]
+pub enum CloseSessionError {
+    WorkspaceConflict(String),
+    AttachedPrimary,
+    ShutdownFailed(anyhow::Error),
+}
+
 struct ActiveSession {
     info: ManagedSessionInfo,
     plane: HostPlane,
     binding: SessionBinding,
     profile_digest: Option<ContentDigest>,
+    /// True when the session belongs to a dual-transport primary host runtime
+    /// owned outside the daemon (`register_attached_session`). HTTP `DELETE`
+    /// refuses to detach/orphan it while the IPC host is serving.
+    attached: bool,
+    /// Cancelled immediately when the session closes or the daemon shuts down,
+    /// waking and terminating any live SSE streams without waiting for keepalive
+    /// or leaking `WorkControlSessionRegistry` / semaphore permits.
+    cancel: CancellationToken,
     /// Keeps the `ComposedRuntime` actor alive for the full managed lifetime;
     /// cleanly shut down on `close_session` / `shutdown_all`.
     runtime: Option<ComposedRuntime>,
@@ -208,7 +232,9 @@ impl BackendDaemon {
         plane: HostPlane,
     ) -> anyhow::Result<()> {
         let _transition = self.lifecycle.lock().await;
-        let mut binding = self.resolve_binding(None, settings_path.as_deref())?;
+        let requested_workspace =
+            (settings_path.is_none() && !isolated).then_some(workspace.as_path());
+        let mut binding = self.resolve_binding(requested_workspace, settings_path.as_deref())?;
         binding.scope = isolation_scope;
         let digest = binding.profile_digest(&binding.environment()?)?;
         let mut sessions = self.sessions.write().await;
@@ -239,6 +265,8 @@ impl BackendDaemon {
                 plane,
                 binding,
                 profile_digest: digest,
+                attached: true,
+                cancel: CancellationToken::new(),
                 runtime: None,
                 _lock: None,
             },
@@ -361,27 +389,30 @@ impl BackendDaemon {
         }
         let _transition = self.lifecycle.lock().await;
         let read_only = self.config.read_only || request.read_only;
+        // Always resolve the requested binding up front — including when
+        // `request.workspace` or `request.settings` is omitted — so an
+        // existing active session bound to another workspace or operator
+        // profile can never be silently hijacked by an unqualified open.
+        let binding =
+            self.resolve_binding(request.workspace.as_deref(), request.settings.as_deref())?;
+        let requested_digest = binding.profile_digest(&binding.environment()?)?;
         {
             let sessions = self.sessions.read().await;
             if let Some(existing) = sessions.get(&request.name) {
-                existing
-                    .binding
-                    .check_workspace(request.workspace.as_deref())?;
+                if binding.project != existing.binding.project {
+                    bail!("session workspace conflicts with the active session");
+                }
+                if binding.state_home != existing.binding.state_home
+                    || binding.settings_path != existing.binding.settings_path
+                    || binding.scope != existing.binding.scope
+                    || requested_digest != existing.profile_digest
+                {
+                    bail!("operator profile conflicts with the active session");
+                }
                 if read_only != existing.info.read_only
                     || request.isolated && !existing.info.isolated
                 {
                     bail!("requested access or isolation conflicts with the active session");
-                }
-                if let Some(path) = request.settings.as_deref() {
-                    let binding = self.resolve_binding(request.workspace.as_deref(), Some(path))?;
-                    let digest = binding.profile_digest(&binding.environment()?)?;
-                    if binding.settings_path != existing.binding.settings_path
-                        || binding.project != existing.binding.project
-                        || binding.state_home != existing.binding.state_home
-                        || digest != existing.profile_digest
-                    {
-                        bail!("operator profile conflicts with the active session");
-                    }
                 }
                 if request.resume_with_unknown_usage.is_some() {
                     bail!("unknown usage recovery applies when opening a closed session");
@@ -393,8 +424,6 @@ impl BackendDaemon {
             }
         }
 
-        let binding =
-            self.resolve_binding(request.workspace.as_deref(), request.settings.as_deref())?;
         let active = if binding.settings.is_some() {
             self.compose_settings_session(&request, binding, read_only)
                 .await?
@@ -437,6 +466,7 @@ impl BackendDaemon {
         };
         let OperatorRuntime {
             runtime,
+            recipes,
             banner,
             provider_profile_digest,
             prompt_cache_mode,
@@ -453,13 +483,34 @@ impl BackendDaemon {
             &environment,
         )
         .await?;
-        let _events = runtime.subscribe();
-        runtime.instance.start().await?;
-        configure_operator_autonomy(&runtime, settings, true, request.resume_with_unknown_usage)
-            .await?;
-        named
-            .boot(&runtime.instance, &runtime.workspace, plan.checkpoint)
-            .await?;
+        let boot_result: anyhow::Result<agent_platform_protocol::NegotiatedContractProfile> =
+            async {
+                let _events = runtime.subscribe();
+                runtime.instance.start().await?;
+                configure_operator_autonomy(
+                    &runtime,
+                    settings,
+                    true,
+                    request.resume_with_unknown_usage,
+                )
+                .await?;
+                configure_operator_work_task_defaults(&runtime, settings, &recipes).await?;
+                named
+                    .boot(&runtime.instance, &runtime.workspace, plan.checkpoint)
+                    .await?;
+                negotiated_profile()
+            }
+            .await;
+        let profile = match boot_result {
+            Ok(profile) => profile,
+            Err(error) => {
+                // Explicitly shut down the spawned actor before releasing the
+                // OS session lock so no orphan actor can race with a retry.
+                let _ = runtime.shutdown().await;
+                drop(lock);
+                return Err(error);
+            }
+        };
         let run_config = HostRunConfig {
             context_policy: settings.context.clone(),
             max_model_rounds_from_cli: true,
@@ -481,7 +532,7 @@ impl BackendDaemon {
         let registry = WorkControlSessionRegistry::new(handle.run_id());
         let checkpoints = runtime.instance.checkpoint_plane();
         let plane = HostPlane {
-            profile: negotiated_profile()?,
+            profile,
             handle,
             broker,
             gate: interactive_gate,
@@ -506,6 +557,8 @@ impl BackendDaemon {
             plane,
             binding,
             profile_digest,
+            attached: false,
+            cancel: CancellationToken::new(),
             runtime: Some(runtime),
             _lock: Some(lock),
         })
@@ -642,11 +695,26 @@ impl BackendDaemon {
         compose_config.verification_recipes = Some(recipes.clone());
         compose_config.project_proof_refresh = !recipes.is_empty();
         let runtime = compose_with_system_policy(compose_config, system_policy).await?;
-        let _events = runtime.subscribe();
-        runtime.instance.start().await?;
-        named
-            .boot(&runtime.instance, &runtime.workspace, plan.checkpoint)
-            .await?;
+        let boot_result: anyhow::Result<agent_platform_protocol::NegotiatedContractProfile> =
+            async {
+                let _events = runtime.subscribe();
+                runtime.instance.start().await?;
+                named
+                    .boot(&runtime.instance, &runtime.workspace, plan.checkpoint)
+                    .await?;
+                negotiated_profile()
+            }
+            .await;
+        let profile = match boot_result {
+            Ok(profile) => profile,
+            Err(error) => {
+                // Explicitly shut down the spawned actor before releasing the
+                // OS session lock so no orphan actor can race with a retry.
+                let _ = runtime.shutdown().await;
+                drop(lock);
+                return Err(error);
+            }
+        };
         let run_config = HostRunConfig {
             context_policy: self.config.context_policy.as_str().to_owned(),
             max_model_rounds_from_cli: self.config.max_rounds.is_some(),
@@ -668,7 +736,7 @@ impl BackendDaemon {
         let registry = WorkControlSessionRegistry::new(handle.run_id());
         let checkpoints = runtime.instance.checkpoint_plane();
         let plane = HostPlane {
-            profile: negotiated_profile()?,
+            profile,
             handle,
             broker,
             gate: interactive_gate,
@@ -693,21 +761,56 @@ impl BackendDaemon {
             plane,
             binding,
             profile_digest: None,
+            attached: false,
+            cancel: CancellationToken::new(),
             runtime: Some(runtime),
             _lock: Some(lock),
         })
     }
 
     pub async fn close_session(&self, name: &str) -> anyhow::Result<bool> {
+        match self.close_session_checked(name, None).await {
+            Ok(closed) => Ok(closed),
+            Err(CloseSessionError::AttachedPrimary) => {
+                bail!("cannot close host-attached primary session over HTTP")
+            }
+            Err(CloseSessionError::WorkspaceConflict(message)) => bail!("{message}"),
+            Err(CloseSessionError::ShutdownFailed(error)) => Err(error),
+        }
+    }
+
+    pub async fn close_session_checked(
+        &self,
+        name: &str,
+        workspace: Option<&Path>,
+    ) -> Result<bool, CloseSessionError> {
         let _transition = self.lifecycle.lock().await;
-        let removed = self.sessions.write().await.remove(name);
+        let removed = {
+            let mut sessions = self.sessions.write().await;
+            let Some(existing) = sessions.get(name) else {
+                return Ok(false);
+            };
+            if let Err(error) = existing.binding.check_workspace(workspace) {
+                return Err(CloseSessionError::WorkspaceConflict(error.to_string()));
+            }
+            if existing.attached {
+                return Err(CloseSessionError::AttachedPrimary);
+            }
+            sessions.remove(name)
+        };
         let Some(mut session) = removed else {
             return Ok(false);
         };
-        if let Some(runtime) = session.runtime.take() {
-            runtime.shutdown().await?;
-        }
+        // Immediately signal any active SSE streams on this session to close
+        // and drop their `SessionGrantGuard` / `HostPlane` / SSE permits.
+        session.cancel.cancel();
+        let shutdown_result = if let Some(runtime) = session.runtime.take() {
+            runtime.shutdown().await.map_err(anyhow::Error::from)
+        } else {
+            Ok(())
+        };
         drop(session._lock);
+        shutdown_result.map_err(CloseSessionError::ShutdownFailed)?;
         Ok(true)
     }
 
@@ -720,6 +823,7 @@ impl BackendDaemon {
         };
         let mut first_error = None;
         for mut session in drained {
+            session.cancel.cancel();
             if let Some(runtime) = session.runtime.take()
                 && let Err(error) = runtime.shutdown().await
                 && first_error.is_none()
@@ -735,10 +839,29 @@ impl BackendDaemon {
     }
 
     pub async fn session_plane(&self, name: &str) -> Option<(HostPlane, bool)> {
+        self.session_plane_checked(name, None)
+            .await
+            .ok()
+            .map(|(plane, read_only, _)| (plane, read_only))
+    }
+
+    pub async fn session_plane_checked(
+        &self,
+        name: &str,
+        workspace: Option<&Path>,
+    ) -> Result<(HostPlane, bool, CancellationToken), SessionLookupError> {
         let sessions = self.sessions.read().await;
-        sessions
-            .get(name)
-            .map(|entry| (entry.plane.clone(), entry.info.read_only))
+        let Some(entry) = sessions.get(name) else {
+            return Err(SessionLookupError::NotOpen);
+        };
+        if let Err(error) = entry.binding.check_workspace(workspace) {
+            return Err(SessionLookupError::WorkspaceConflict(error.to_string()));
+        }
+        Ok((
+            entry.plane.clone(),
+            entry.info.read_only,
+            entry.cancel.clone(),
+        ))
     }
 
     /// Resolve inspection context (named session + workspace + scope + settings)

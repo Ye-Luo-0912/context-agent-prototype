@@ -285,3 +285,67 @@ pub async fn configure_operator_autonomy(
     }
     Ok(())
 }
+
+/// Install host-owned defaults for newly created `StartWork` tasks (used by
+/// `BackendDaemon` and dual-transport `agent-host` so `require_verified_completion`,
+/// `criteria`, `required_tools`, and project baseline capture match the CLI
+/// operator session instead of leaving `TaskAnchor` on `OperatorClosureOnly`).
+pub async fn configure_operator_work_task_defaults(
+    runtime: &ComposedRuntime,
+    settings: &Settings,
+    recipes: &VerificationRecipes,
+) -> anyhow::Result<()> {
+    let capture_project_baseline = recipes
+        .as_slice()
+        .iter()
+        .any(|recipe| recipe.uses_project_baseline());
+    let (completion_policy, acceptance_criteria) = if settings.require_verified_completion {
+        let mut criteria = Vec::with_capacity(settings.criteria.len());
+        for criterion in &settings.criteria {
+            let coverage = recipes
+                .coverage_declaration(&criterion.domain)
+                .with_context(|| {
+                    format!(
+                        "operator criterion domain {:?} is not covered by the session's verification recipes",
+                        criterion.domain
+                    )
+                })?;
+            criteria.push(agent_runtime::AcceptanceCriterion::declared(
+                &criterion.description,
+                coverage,
+            ));
+        }
+        (
+            Some(agent_runtime::TaskCompletionPolicy::EvidenceRequired),
+            criteria,
+        )
+    } else {
+        (None, Vec::new())
+    };
+    let required_tools = settings
+        .required_tools
+        .iter()
+        .map(|name| agent_contracts::ToolSurfaceRequirement {
+            tool_name: name.clone(),
+            demand: agent_contracts::ToolSurfaceDemand::MustSurface,
+            reason: "operator session requirement".into(),
+        })
+        .collect::<Vec<_>>();
+    if completion_policy.is_none()
+        && acceptance_criteria.is_empty()
+        && required_tools.is_empty()
+        && !capture_project_baseline
+    {
+        return Ok(());
+    }
+    runtime
+        .handle()
+        .configure_work_task_defaults(agent_runtime::WorkTaskDefaults {
+            completion_policy,
+            acceptance_criteria,
+            required_tools,
+            capture_project_baseline,
+        })
+        .await?;
+    Ok(())
+}

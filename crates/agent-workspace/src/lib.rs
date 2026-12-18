@@ -390,6 +390,37 @@ struct MutationLockRegistry {
     locks: StdMutex<HashMap<String, Weak<tokio::sync::Mutex<()>>>>,
 }
 
+/// Share one in-process mutation lock table per canonical workspace root so
+/// multiple sessions inside a single daemon serialize concurrent mutations on
+/// the same files while isolated workspaces remain independent.
+fn shared_mutation_locks(root: &Path) -> Arc<MutationLockRegistry> {
+    use std::sync::OnceLock;
+
+    static REGISTRIES: OnceLock<StdMutex<HashMap<PathBuf, Weak<MutationLockRegistry>>>> =
+        OnceLock::new();
+    let key = {
+        #[cfg(windows)]
+        {
+            PathBuf::from(root.to_string_lossy().to_lowercase())
+        }
+        #[cfg(not(windows))]
+        {
+            root.to_path_buf()
+        }
+    };
+    let table = REGISTRIES.get_or_init(|| StdMutex::new(HashMap::new()));
+    let mut guard = table
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    guard.retain(|_, entry| entry.strong_count() > 0);
+    if let Some(existing) = guard.get(&key).and_then(Weak::upgrade) {
+        return existing;
+    }
+    let created = Arc::new(MutationLockRegistry::default());
+    guard.insert(key, Arc::downgrade(&created));
+    created
+}
+
 impl MutationLockRegistry {
     async fn acquire_key(&self, key: &str) -> OwnedMutexGuard<()> {
         let lock = {
@@ -661,6 +692,7 @@ impl Workspace {
                 )
             })?;
         let remote_journal = Arc::new(remote_journal::RemoteEffectJournal::open(remote_authority)?);
+        let mutation_locks = shared_mutation_locks(&root);
         Ok(Self {
             root,
             state_dir,
@@ -670,7 +702,7 @@ impl Workspace {
             effect_journal,
             process_journal,
             remote_journal,
-            mutation_locks: Arc::new(MutationLockRegistry::default()),
+            mutation_locks,
             change_journal_lock: Arc::new(StdMutex::new(())),
             storage_faults: StorageFaultPlan::shared(),
         })
@@ -5432,4 +5464,60 @@ async fn an_oversized_lineage_file_fails_closed_at_the_read_bound() {
             .is_err(),
         "an over-bound lineage read fails closed without ingesting the file"
     );
+}
+
+#[tokio::test]
+async fn two_workspaces_on_same_root_share_mutation_lock_registry_while_isolated_stays_separate() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("project");
+    let other_project = dir.path().join("other-project");
+    let state_a = dir.path().join("sessions").join("a");
+    let state_b = dir.path().join("sessions").join("b");
+    let state_other = dir.path().join("sessions").join("other");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::create_dir_all(&other_project).unwrap();
+    std::fs::create_dir_all(dir.path().join("sessions")).unwrap();
+
+    let ws_a = Workspace::open_with_state_dir(&project, &state_a)
+        .await
+        .unwrap();
+    let ws_b = Workspace::open_with_state_dir(&project, &state_b)
+        .await
+        .unwrap();
+    let ws_other = Workspace::open_with_state_dir(&other_project, &state_other)
+        .await
+        .unwrap();
+
+    assert!(
+        Arc::ptr_eq(&ws_a.mutation_locks, &ws_b.mutation_locks),
+        "sibling sessions sharing one canonical workspace root must share the mutation lock registry"
+    );
+    assert!(
+        !Arc::ptr_eq(&ws_a.mutation_locks, &ws_other.mutation_locks),
+        "distinct canonical workspace roots must keep independent mutation lock registries"
+    );
+
+    let guard_a = ws_a.mutation_locks.acquire_key("src/app.rs").await;
+    let entered = Arc::new(tokio::sync::Notify::new());
+    let acquired = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let entered_waiter = Arc::clone(&entered);
+    let acquired_waiter = Arc::clone(&acquired);
+    let locks_b = Arc::clone(&ws_b.mutation_locks);
+    let waiter = tokio::spawn(async move {
+        entered_waiter.notify_one();
+        let _guard_b = locks_b.acquire_key("src/app.rs").await;
+        acquired_waiter.store(true, std::sync::atomic::Ordering::SeqCst);
+    });
+    entered.notified().await;
+    tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+    assert!(
+        !acquired.load(std::sync::atomic::Ordering::SeqCst),
+        "second session must wait while first session holds the shared path mutation lock"
+    );
+    drop(guard_a);
+    tokio::time::timeout(std::time::Duration::from_secs(2), waiter)
+        .await
+        .expect("second session should acquire lock once first session releases it")
+        .unwrap();
+    assert!(acquired.load(std::sync::atomic::Ordering::SeqCst));
 }

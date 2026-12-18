@@ -12,6 +12,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use agent_compose::operator_session::{
     OperatorRuntime, compose_operator_session, configure_operator_autonomy,
+    configure_operator_work_task_defaults,
 };
 use agent_compose::operator_settings::Settings;
 use agent_compose::{
@@ -366,12 +367,11 @@ fn main() -> anyhow::Result<()> {
         }
         // Offline `--review-session` never invokes a provider and must not
         // require provider credentials to be present in the environment.
+        // Validate the explicit provider environment plan eagerly without
+        // writing secrets into process-global `std::env` (each session binds
+        // its own `SessionEnvironment` explicitly at composition time).
         if args.review_session.is_none() && !args.daemon {
-            // Apply the explicit provider profile before this binary starts Tokio
-            // or creates any other thread that can read the environment.
-            for (key, value) in settings.environment_plan()? {
-                unsafe { std::env::set_var(key, value) };
-            }
+            let _ = settings.environment_plan()?;
         }
     }
     let mut builder = tokio::runtime::Builder::new_multi_thread();
@@ -798,45 +798,53 @@ async fn real_main(args: Args, settings: Option<Settings>) -> anyhow::Result<()>
     config.plugins = plugins;
     let composed = compose_with_system_policy(config, system_policy).await?;
 
-    // Subscribe before start, exactly like every other composition root.
-    let _run_events = composed.subscribe();
-    composed.instance.start().await?;
+    let boot_result: anyhow::Result<()> = async {
+        // Subscribe before start, exactly like every other composition root.
+        let _run_events = composed.subscribe();
+        composed.instance.start().await?;
 
-    if let Some(session) = &named {
-        let resumed = resume.is_some();
-        session.boot(&composed.instance, &workspace, resume).await?;
-        let mode = if workspace.task_binding().is_some() {
-            "isolated workspace"
-        } else {
-            "shared workspace"
-        };
-        let startup = if resumed { "restored" } else { "initialized" };
-        eprintln!("host: named session {} ({mode}, {startup})", session.name());
-    } else if args.restore_latest {
-        // The same resolution the TUI's `--restore=latest` performs: the
-        // newest store artifact that fully verifies (envelope checksum,
-        // bounds, version/compat), skipping invalid candidates visibly and
-        // failing closed when none verifies.
-        let (checkpoint, resolved) = agent_host::resolve_latest_verified_checkpoint(
-            &workspace.state_dir().join("checkpoints"),
-        )
-        .await?;
-        // The full cross-plane restore transaction — the same semantics the
-        // TUI and every other composition root use. This runs before the
-        // IPC server accepts its first connection, so a refused checkpoint
-        // exits the host before any work submission or model request can
-        // happen; nothing is half-restored into a serving host.
-        composed
-            .instance
-            .restore(checkpoint)
-            .await
-            .map_err(|error| {
-                anyhow::Error::new(error).context(format!(
-                    "startup restore from {} failed; the runtime refused the checkpoint before any mutation",
-                    resolved.display()
-                ))
-            })?;
-        eprintln!("host: restored {}", resolved.display());
+        if let Some(session) = &named {
+            let resumed = resume.is_some();
+            session.boot(&composed.instance, &workspace, resume).await?;
+            let mode = if workspace.task_binding().is_some() {
+                "isolated workspace"
+            } else {
+                "shared workspace"
+            };
+            let startup = if resumed { "restored" } else { "initialized" };
+            eprintln!("host: named session {} ({mode}, {startup})", session.name());
+        } else if args.restore_latest {
+            // The same resolution the TUI's `--restore=latest` performs: the
+            // newest store artifact that fully verifies (envelope checksum,
+            // bounds, version/compat), skipping invalid candidates visibly and
+            // failing closed when none verifies.
+            let (checkpoint, resolved) = agent_host::resolve_latest_verified_checkpoint(
+                &workspace.state_dir().join("checkpoints"),
+            )
+            .await?;
+            // The full cross-plane restore transaction — the same semantics the
+            // TUI and every other composition root use. This runs before the
+            // IPC server accepts its first connection, so a refused checkpoint
+            // exits the host before any work submission or model request can
+            // happen; nothing is half-restored into a serving host.
+            composed
+                .instance
+                .restore(checkpoint)
+                .await
+                .map_err(|error| {
+                    anyhow::Error::new(error).context(format!(
+                        "startup restore from {} failed; the runtime refused the checkpoint before any mutation",
+                        resolved.display()
+                    ))
+                })?;
+            eprintln!("host: restored {}", resolved.display());
+        }
+        Ok(())
+    }
+    .await;
+    if let Err(error) = boot_result {
+        let _ = composed.shutdown().await;
+        return Err(error);
     }
 
     // F5: the effective run configuration this host applied. Every value is
@@ -934,21 +942,32 @@ async fn serve_operator_session(args: &Args, settings: Settings) -> anyhow::Resu
     };
     let OperatorRuntime {
         runtime: composed,
+        recipes,
         banner,
         provider_profile_digest,
         prompt_cache_mode,
         model_id,
         model_context_window,
+        maintenance_budget,
+        maintenance_timeout_secs,
         ..
     } = compose_operator_session(&settings, approval, Some(&plan), system_policy).await?;
-    let _events = composed.subscribe();
-    composed.instance.start().await?;
-    configure_operator_autonomy(&composed, &settings, true, None).await?;
-    session
-        .boot(&composed.instance, &composed.workspace, plan.checkpoint)
-        .await?;
+    let boot_result: anyhow::Result<()> = async {
+        let _events = composed.subscribe();
+        composed.instance.start().await?;
+        configure_operator_autonomy(&composed, &settings, true, None).await?;
+        configure_operator_work_task_defaults(&composed, &settings, &recipes).await?;
+        session
+            .boot(&composed.instance, &composed.workspace, plan.checkpoint)
+            .await?;
+        Ok(())
+    }
+    .await;
+    if let Err(error) = boot_result {
+        let _ = composed.shutdown().await;
+        return Err(error);
+    }
 
-    let maintenance_budget = maintenance_budget_from_env()?;
     let context_policy = ContextPolicy::from_str_checked(&settings.context)?;
     let run_config = agent_runtime::HostRunConfig {
         context_policy: settings.context.clone(),
@@ -960,7 +979,7 @@ async fn serve_operator_session(args: &Args, settings: Settings) -> anyhow::Resu
         maintenance_max_tokens_per_maintain: (maintenance_budget.max_tokens_per_maintain
             != u64::MAX)
             .then_some(maintenance_budget.max_tokens_per_maintain),
-        maintenance_timeout_secs: agent_compose::maintenance_timeout_secs_from_env()?,
+        maintenance_timeout_secs,
         provider_profile_digest,
         prompt_cache_mode,
         // 模型身份与窗口上限来自组合根（Mock 为 None，不猜）。

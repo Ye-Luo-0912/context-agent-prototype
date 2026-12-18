@@ -55,7 +55,7 @@ pub use checkpoint::{
     RUNTIME_CHECKPOINT_VERSION, RunMetadata, RuntimeCheckpoint, TaskManagerSnapshot,
     TaskRecordSnapshot, decode_checkpoint_bytes, decode_checkpoint_file,
 };
-pub use command::RuntimeHandle;
+pub use command::{RuntimeHandle, WorkTaskDefaults};
 pub use directive::TaskDirective;
 pub use directive_history::{TaskDirectiveHistory, TaskUserDirections};
 pub use host::{

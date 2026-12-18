@@ -765,6 +765,33 @@ impl RuntimeActor {
                 .map(|task| task.anchor.validation_checks.as_slice())
                 .unwrap_or_default(),
         );
+        let memory_preparer = self.project_memory_preparer(&call);
+        // Project-memory writes hold a shared OS `writer.lock` from prepare
+        // until effect commit. Take the autonomous pre-effect checkpoint
+        // BEFORE acquiring that lock so sibling sessions are never blocked
+        // across checkpoint I/O.
+        let pre_effect_checkpoint_seq =
+            if memory_preparer.is_some() && self.state.autonomous_budget_journal.is_some() {
+                match Box::pin(self.checkpoint_before_autonomous_effect()).await {
+                    Ok(()) => self.state.durable_sequence,
+                    Err(error) => {
+                        let message = crate::output::bound_error_message(format!(
+                            "checkpoint before effect commit failed: {error}"
+                        ));
+                        let _ = self
+                            .core
+                            .emit_event(RuntimeEvent::Error {
+                                message: message.clone(),
+                            })
+                            .await;
+                        self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
+                            .await;
+                        return ToolDispatchNext::NoContinuation;
+                    }
+                }
+            } else {
+                None
+            };
 
         // The tool scope opens when the tool starts — it is an execution
         // frame, not a batch artifact of turn-end persistence.
@@ -855,6 +882,9 @@ impl RuntimeActor {
             }
         };
         let admitted_permit = admission;
+        let Some(turn) = self.state.turn.as_mut() else {
+            return ToolDispatchNext::NoContinuation;
+        };
         turn.op = Some(InFlightOp {
             operation_id,
             turn_id,
@@ -865,6 +895,7 @@ impl RuntimeActor {
             cancel: cancel.clone(),
             abort: None,
         });
+        self.state.pre_effect_checkpoint = pre_effect_checkpoint_seq.map(|seq| (operation_id, seq));
         let permit = match self
             .core
             .publish_tool_operation(admitted_permit, &call)
@@ -896,7 +927,6 @@ impl RuntimeActor {
             .turn
             .as_ref()
             .map(|turn| turn.execution.directive_revision);
-        let memory_preparer = self.project_memory_preparer(&call);
         let project_workspace = (call.name == agent_contracts::PROJECT_MEMORY_TOOL)
             .then(|| self.services.project_memory_workspace().cloned())
             .flatten();
@@ -1504,6 +1534,10 @@ impl RuntimeActor {
             return;
         }
 
+        let pre_effect_checkpoint = self
+            .state
+            .pre_effect_checkpoint
+            .take_if(|(op_id, _)| *op_id == completion.operation.operation_id);
         if let Some(effect) = completion.effect.take() {
             let request = EffectCommitRequest {
                 run_id: completion.operation.run_id,
@@ -1521,9 +1555,16 @@ impl RuntimeActor {
                     .tasks
                     .active()
                     .is_some_and(|t| self.state.inbox.paused(t));
+            let checkpoint_already_covered = pre_effect_checkpoint.is_some_and(|(_, seq)| {
+                self.state.durable_sequence == Some(seq)
+                    && self.state.checkpoint_debt.is_empty()
+                    && self.state.checkpoint_prepare.is_none()
+                    && self.state.checkpoint_write.is_none()
+            });
             let rollback_reason = if superseded {
                 Some("superseded by a task input before effect commit".to_owned())
             } else if self.state.autonomous_budget_journal.is_some()
+                && !checkpoint_already_covered
                 && let Err(error) = Box::pin(self.checkpoint_before_autonomous_effect()).await
             {
                 Some(format!("checkpoint before effect commit failed: {error}"))

@@ -2220,3 +2220,261 @@ async fn evidence_review_lifecycle_handles_empty_unverified_newer_verify_failure
         "dispatch_evidence_review must respect usage_audit_failures fence"
     );
 }
+
+#[tokio::test]
+async fn work_task_defaults_apply_evidence_required_criteria_and_tools_to_new_start_work_tasks_only()
+ {
+    let services = Arc::new(RuntimeServices::new(
+        CoreAuthorityConfig::default(),
+        Arc::new(TestContext),
+        Arc::new(TestModel),
+        Arc::new(TestTools),
+        Arc::new(PolicyApprovalGate::read_only()),
+        None,
+    ));
+    let mut actor = RuntimeActor::new(services.core_port(), services);
+    mark_actor_serving(&mut actor);
+    let (op_tx, _op_rx) = mpsc::channel(8);
+
+    // Reject EvidenceRequired without criteria fail-closed.
+    let (reply_tx, reply_rx) = oneshot::channel();
+    actor
+        .process(
+            RuntimeCommand::ConfigureWorkTaskDefaults {
+                defaults: crate::WorkTaskDefaults {
+                    completion_policy: Some(crate::task::TaskCompletionPolicy::EvidenceRequired),
+                    acceptance_criteria: Vec::new(),
+                    required_tools: Vec::new(),
+                    capture_project_baseline: false,
+                },
+                reply: reply_tx,
+            },
+            &op_tx,
+        )
+        .await;
+    assert!(
+        reply_rx.await.unwrap().is_err(),
+        "EvidenceRequired work task defaults without criteria must fail closed"
+    );
+
+    // Install valid operator defaults before any task exists.
+    let criterion = crate::task::AcceptanceCriterion {
+        description: "Unit tests pass".into(),
+        coverage_domain: "unit".into(),
+        domain_declaration_revision: 1,
+        domain_source_digest: ContentDigest::sha256_bytes(b"direct.exact").to_string(),
+    };
+    let (reply_tx, reply_rx) = oneshot::channel();
+    actor
+        .process(
+            RuntimeCommand::ConfigureWorkTaskDefaults {
+                defaults: crate::WorkTaskDefaults {
+                    completion_policy: Some(crate::task::TaskCompletionPolicy::EvidenceRequired),
+                    acceptance_criteria: vec![criterion.clone()],
+                    required_tools: vec![ToolSurfaceRequirement {
+                        tool_name: "verify.run".into(),
+                        demand: ToolSurfaceDemand::MustSurface,
+                        reason: "operator session requirement".into(),
+                    }],
+                    capture_project_baseline: false,
+                },
+                reply: reply_tx,
+            },
+            &op_tx,
+        )
+        .await;
+    reply_rx.await.unwrap().unwrap();
+
+    // StartWork creates a brand-new task and atomically installs EvidenceRequired,
+    // operator criteria, operator required_tools, and task.manage.
+    let submission = actor
+        .start_work("verify the module".into(), "req-1".into(), &op_tx)
+        .await
+        .unwrap();
+    let task = actor.state.tasks.get(submission.task_id).unwrap();
+    assert_eq!(
+        task.anchor.completion_policy,
+        crate::task::TaskCompletionPolicy::EvidenceRequired
+    );
+    assert_eq!(task.anchor.acceptance_criteria, vec![criterion]);
+    assert!(
+        task.tool_requirements
+            .entries
+            .iter()
+            .any(|req| req.tool_name == "verify.run")
+    );
+    assert!(
+        task.tool_requirements
+            .entries
+            .iter()
+            .any(|req| req.tool_name == "task.manage")
+    );
+    let revision_after_create = task.anchor.revision;
+
+    actor
+        .cancel_turn(TurnCancellationReason::Requested, None)
+        .await
+        .unwrap();
+
+    // Re-configuring defaults after a task exists must fail closed.
+    let (reply_tx, reply_rx) = oneshot::channel();
+    actor
+        .process(
+            RuntimeCommand::ConfigureWorkTaskDefaults {
+                defaults: crate::WorkTaskDefaults::default(),
+                reply: reply_tx,
+            },
+            &op_tx,
+        )
+        .await;
+    assert!(reply_rx.await.unwrap().is_err());
+
+    // Resuming the same task via StartWork must NOT re-patch its existing anchor.
+    let resumed = actor
+        .start_work("verify the module".into(), "req-2".into(), &op_tx)
+        .await
+        .unwrap();
+    assert_eq!(resumed.task_id, submission.task_id);
+    assert_eq!(
+        actor
+            .state
+            .tasks
+            .get(resumed.task_id)
+            .unwrap()
+            .anchor
+            .revision,
+        revision_after_create
+    );
+    actor
+        .cancel_turn(TurnCancellationReason::Requested, None)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn pre_effect_checkpoint_marker_skips_redundant_checkpoint_while_holding_effect_lock() {
+    #[derive(Debug)]
+    struct NoopEffect;
+    #[async_trait]
+    impl Effect for NoopEffect {
+        fn describe(&self) -> String {
+            "noop project memory effect".into()
+        }
+        async fn commit(self: Box<Self>) -> EffectReceipt {
+            EffectReceipt::Applied {
+                durability: EffectDurability::Durable,
+                evidence: Some("project-memory:test:1".into()),
+            }
+        }
+        async fn rollback(self: Box<Self>, _reason: &str) -> AgentResult<()> {
+            Ok(())
+        }
+    }
+
+    let dir = tempfile::tempdir().unwrap();
+    let workspace = Arc::new(agent_workspace::Workspace::open(dir.path()).await.unwrap());
+    let services = Arc::new(
+        RuntimeServices::try_new(
+            CoreAuthorityConfig::default(),
+            Arc::new(TestContext),
+            Arc::new(TestModel),
+            Arc::new(TestTools),
+            Arc::new(PolicyApprovalGate::read_only()),
+            None,
+            crate::services::AuthorityRecoveryServices::new(
+                Arc::new(
+                    agent_storage::FileOperationJournal::open(dir.path().join("operations.jsonl"))
+                        .unwrap()
+                        .0,
+                ),
+                None,
+            ),
+        )
+        .unwrap()
+        .with_artifact_workspace(workspace),
+    );
+    let mut actor = RuntimeActor::new(services.core_port(), services);
+    mark_actor_serving(&mut actor);
+    let authority = actor.core.authority_checkpoint_marker().unwrap().unwrap();
+    actor.state.autonomous_budget_journal = Some(authority.journal_id);
+    let (op_tx, _op_rx) = mpsc::channel(4);
+    let (proof_tx, _proof_rx) = mpsc::channel(1);
+    let task_id = actor.apply_focus("publish note".into()).await.unwrap();
+    let turn_id = TurnId::new();
+    let op_id = OperationId::new();
+    let run_id = actor.core.run_id();
+    actor.state.snapshot_sequence = 5;
+    actor.state.durable_sequence = Some(5);
+    actor.state.checkpoint_debt.clear();
+    actor.state.pre_effect_checkpoint = Some((op_id, 5));
+
+    let mut turn = test_active_turn(turn_id, "publish note");
+    turn.op = Some(InFlightOp {
+        operation_id: op_id,
+        turn_id,
+        generation: actor.state.generation,
+        kind: OpKind::Tool,
+        scope_id: None,
+        tool_identity: None,
+        cancel: CancellationToken::new(),
+        abort: None,
+    });
+    actor.state.turn = Some(turn);
+
+    actor
+        .on_operation_completed(
+            OperationCompletion {
+                operation: OperationResult {
+                    run_id,
+                    turn_id,
+                    task_id: Some(task_id),
+                    scope_id: None,
+                    operation_id: op_id,
+                    generation: actor.state.generation,
+                    outcome: OperationOutcome::ToolOutput(ToolOutput {
+                        call_id: "pm-1".into(),
+                        tool_name: agent_contracts::PROJECT_MEMORY_TOOL.into(),
+                        ok: true,
+                        summary: "published".into(),
+                        model_content: "published".into(),
+                        artifact_ref: None,
+                        metadata: serde_json::json!({}),
+                    }),
+                },
+                kind: OpKind::Tool,
+                model_role: None,
+                malformed_model_tool_call: false,
+                effect: Some(Box::new(NoopEffect)),
+                lease: None,
+                effect_id: Some(EffectId::new()),
+                argument_digest: Some(ArgumentDigest::from_json(&serde_json::json!({}))),
+                attribution: None,
+                verification_call: None,
+                tool_identity: None,
+                value_completion_pending: false,
+                recovery_required: None,
+                directive: None,
+                disposition: ToolResultDisposition::TransientNoPersist,
+                context_ack: None,
+                maintenance: None,
+                materialization: None,
+                gc: None,
+                task_note_write: None,
+            },
+            &op_tx,
+            &proof_tx,
+        )
+        .await;
+
+    assert_eq!(
+        actor.state.snapshot_sequence, 5,
+        "covered pre_effect_checkpoint must NOT re-run checkpoint_before_autonomous_effect while holding the prepared effect lock"
+    );
+    assert!(
+        actor.state.effect_commit.is_some(),
+        "effect commit worker must be spawned immediately without waiting on checkpoint I/O"
+    );
+    if let Some(worker) = actor.state.effect_commit.take() {
+        let _ = worker.await;
+    }
+}
