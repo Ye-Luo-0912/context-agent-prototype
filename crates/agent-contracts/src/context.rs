@@ -290,6 +290,8 @@ fn is_path_token_boundary(byte: u8) -> bool {
             | b'}'
             | b'<'
             | b'>'
+            | b'?'
+            | b'!'
     )
 }
 
@@ -4693,6 +4695,14 @@ mod tests {
         ));
         assert!(path_exactly_in_directive(
             "Check file.rs. Then stop.",
+            "src/file.rs"
+        ));
+        assert!(path_exactly_in_directive(
+            "What handler is in src/file.rs?",
+            "src/file.rs"
+        ));
+        assert!(path_exactly_in_directive(
+            "Check src/file.rs!",
             "src/file.rs"
         ));
         for directive in [

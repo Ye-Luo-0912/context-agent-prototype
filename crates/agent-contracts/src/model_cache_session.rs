@@ -512,9 +512,9 @@ impl PromptCacheSession {
         if let Some(history) = &decision.history {
             state.history.clone_from(history);
         }
-        // An aggregate write can confirm a point only when the attempt
-        // offered one point and reported no simultaneous read. Its premium
-        // is settled above, even when it cannot prove an endpoint's lifetime.
+        // Only a pure write on one explicit breakpoint identifies the written
+        // prefix and its expiry. Mixed aggregate feedback leaves earlier
+        // anchors untouched without inferring confirmation of a new point.
         let ([point], Some(started_at)) = (
             decision.endpoints.as_slice(),
             feedback.last_write_only_started_ms,
@@ -649,14 +649,17 @@ impl PreparedPromptCache {
         f.attempts += 1;
         true
     }
-    /// Release a slot only after the trusted transport confirms no upstream dispatch.
+    /// Release an attempt slot that was confirmed never forwarded upstream
+    /// (for example, a trusted local relay quota-wait pause). Must never be
+    /// used for any attempt whose upstream dispatch or billing is uncertain.
     pub fn rollback_unforwarded_attempt(&self) {
-        let Ok(mut feedback) = self.feedback.lock() else {
+        let Ok(mut f) = self.feedback.lock() else {
             return;
         };
-        if !feedback.finished && feedback.attempts > feedback.observed {
-            feedback.attempts -= 1;
+        if f.finished || f.attempts <= f.observed {
+            return;
         }
+        f.attempts -= 1;
     }
 
     pub fn observe_attempt(&self, usage: Option<&ModelUsage>) {

@@ -482,26 +482,97 @@ impl RuntimeActor {
         // If the message half fails after focus applied, no receipt is
         // recorded: the caller's retry with the same id re-runs safely
         // because `prepare_create` resumes the same-goal task.
-        let task_id = self.apply_focus(goal.clone()).await?;
+        let (task_id, newly_created) = self.apply_focus_with_created(goal.clone()).await?;
+        let operator_defaults = newly_created
+            .then(|| self.state.work_task_defaults.clone())
+            .flatten();
 
-        // Merge the planning preference into the actor-owned snapshot. The
-        // whole-set CAS preserves every existing demand; a full set remains
-        // intact and produces a notice without rejecting the user's goal.
+        if let Some(defaults) = &operator_defaults {
+            if defaults.capture_project_baseline
+                && let Some(workspace) = self.services.artifact_workspace().cloned()
+                && let Err(error) = workspace.capture_project_baseline(task_id).await
+            {
+                tracing::warn!(
+                    %task_id,
+                    %error,
+                    "project baseline capture unavailable for new task"
+                );
+            }
+            if defaults.completion_policy.is_some() || !defaults.acceptance_criteria.is_empty() {
+                let patch = AnchorPatch {
+                    completion_policy: defaults.completion_policy,
+                    acceptance_criteria: (!defaults.acceptance_criteria.is_empty())
+                        .then(|| defaults.acceptance_criteria.clone()),
+                    ..Default::default()
+                };
+                let (txn, revision, changed_fields, kind) =
+                    self.state.tasks.prepare_patch_anchor(task_id, 0, &patch)?;
+                if changed_fields.is_empty() {
+                    self.state.tasks.commit(txn);
+                } else {
+                    self.bump_generation()?;
+                    self.core
+                        .emit_event(RuntimeEvent::TaskAnchorChanged {
+                            task_id,
+                            revision,
+                            changed_fields,
+                            patch_kind: kind,
+                        })
+                        .await?;
+                    self.state.tasks.commit(txn);
+                    self.accrue_checkpoint_debt(
+                        crate::checkpoint::CheckpointDebtReason::TaskAnchorChanged,
+                    );
+                }
+            }
+        }
+
+        // Merge operator-required tools (for newly created tasks) and the
+        // planning preference into the actor-owned snapshot. The whole-set CAS
+        // preserves every existing demand; operator-configured required tools
+        // fail closed while the advisory task.manage preference degrades to a
+        // notice if the set is already full.
         let mut task_manage_notice = None;
         if let Some(task) = self.state.tasks.get(task_id) {
             let revision = task.tool_requirements.revision;
-            let attachment = match crate::work::with_task_management_requirement(
-                &task.tool_requirements.entries,
-            ) {
-                Ok(Some(entries)) => self
-                    .set_task_tool_requirements(task_id, revision, entries)
-                    .await
-                    .map(|_| ()),
-                Ok(None) => Ok(()),
-                Err(error) => Err(error),
-            };
-            if let Err(error) = attachment {
-                task_manage_notice = Some(format!("task.manage not attached: {error}"));
+            let mut entries = task.tool_requirements.entries.clone();
+            let mut had_operator_required = false;
+            if let Some(defaults) = &operator_defaults {
+                for req in &defaults.required_tools {
+                    if !entries
+                        .iter()
+                        .any(|existing| existing.tool_name == req.tool_name)
+                    {
+                        entries.push(req.clone());
+                        had_operator_required = true;
+                    }
+                }
+            }
+            match crate::work::with_task_management_requirement(&entries) {
+                Ok(Some(with_manage)) => {
+                    if let Err(error) = self
+                        .set_task_tool_requirements(task_id, revision, with_manage)
+                        .await
+                    {
+                        if had_operator_required {
+                            return Err(error);
+                        }
+                        task_manage_notice = Some(format!("task.manage not attached: {error}"));
+                    }
+                }
+                Ok(None) => {
+                    if had_operator_required {
+                        self.set_task_tool_requirements(task_id, revision, entries)
+                            .await?;
+                    }
+                }
+                Err(error) => {
+                    if had_operator_required {
+                        self.set_task_tool_requirements(task_id, revision, entries)
+                            .await?;
+                    }
+                    task_manage_notice = Some(format!("task.manage not attached: {error}"));
+                }
             }
         }
 

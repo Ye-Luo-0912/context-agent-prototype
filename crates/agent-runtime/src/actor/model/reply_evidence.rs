@@ -31,6 +31,12 @@ pub(in crate::actor) struct ReplyEvidence {
     suite_recovery: Option<SuiteRecovery>,
     receipts: Vec<ReceiptReplyBasis>,
     pending_receipts: BTreeSet<String>,
+    /// Directive revision for which an indirect/unnamed current file reference
+    /// had no visible file/evidence source yet.
+    indirect_unconfirmed: Option<u64>,
+    /// Directive revision for which one bounded replan round has already been
+    /// offered on an unconfirmed indirect file reference.
+    indirect_replan_offered: Option<u64>,
 }
 
 // One complete search on the request that led to a named write. Keep only
@@ -52,6 +58,7 @@ pub(super) struct ReplySources {
     required_bodies: BTreeSet<String>,
     observed_absences: BTreeSet<String>,
     note_absences: BTreeSet<String>,
+    pub(super) indirect_unconfirmed: Option<u64>,
 }
 
 impl ReplySources {
@@ -63,6 +70,7 @@ impl ReplySources {
     }
 
     pub(super) fn add_file(&mut self, window: FileBodyWindow) {
+        self.indirect_unconfirmed = None;
         let windows = self.files.entry(window.path.clone()).or_default();
         if !windows.contains(&window) {
             windows.push(window);
@@ -413,6 +421,7 @@ impl ReplyEvidence {
     }
 
     pub(super) fn set_sources(&mut self, sources: ReplySources, reviewing_draft: bool) {
+        let incoming_indirect = sources.indirect_unconfirmed;
         if reviewing_draft {
             // Only the immediately preceding input can support a readback.
             self.observed.restored_outputs = sources.restored_outputs;
@@ -437,6 +446,46 @@ impl ReplyEvidence {
         } else {
             self.observed = sources;
         }
+        let next_indirect = if !self.observed.files.is_empty() {
+            None
+        } else {
+            incoming_indirect
+        };
+        match next_indirect {
+            None => self.indirect_replan_offered = None,
+            Some(rev)
+                if self
+                    .indirect_replan_offered
+                    .is_some_and(|offered| offered != rev) =>
+            {
+                self.indirect_replan_offered = None;
+            }
+            Some(_) => {}
+        }
+        self.indirect_unconfirmed = next_indirect;
+    }
+
+    pub(in crate::actor) fn claim_indirect_replan(&mut self) -> bool {
+        let Some(revision) = self.indirect_unconfirmed else {
+            return false;
+        };
+        if self.indirect_replan_offered == Some(revision) {
+            return false;
+        }
+        self.indirect_replan_offered = Some(revision);
+        true
+    }
+
+    pub(in crate::actor) fn has_reply_checks(&self) -> bool {
+        !self.observed.files.is_empty()
+            || !self.observed.searches.is_empty()
+            || !self.observed.required_bodies.is_empty()
+            || !self.observed.note_absences.is_empty()
+            || !self.observed.observed_absences.is_empty()
+            || !self.decision_versions.is_empty()
+            || !self.view_versions.is_empty()
+            || !self.receipts.is_empty()
+            || self.is_pending()
     }
 
     pub(super) fn set_receipts(
@@ -716,6 +765,7 @@ impl ReplyEvidence {
             || !self.pending_note_absences.is_empty()
             || !self.pending_receipts.is_empty()
             || !self.pending_searches.is_empty()
+            || self.indirect_unconfirmed.is_some()
     }
 
     fn pending_file_paths(&self) -> BTreeSet<&str> {
@@ -733,6 +783,7 @@ impl ReplyEvidence {
         exposed: &[FileBodyWindow],
         frame: &TurnFrame,
         rendered_frame: &TurnFrame,
+        indirect_unconfirmed_now: bool,
     ) -> Option<ModelMessage> {
         let mut note = String::new();
         if let Some(path) = &self.disputed_output {
@@ -843,6 +894,14 @@ impl ReplyEvidence {
                 serde_json::json!(self.pending_receipts),
             ));
         }
+        if indirect_unconfirmed_now {
+            if !note.is_empty() {
+                note.push('\n');
+            }
+            note.push_str(
+                "Before reporting current contents for the file referred to indirectly, confirm it with a fresh read.",
+            );
+        }
         (!note.is_empty()).then(|| ModelMessage::user(note))
     }
 
@@ -879,6 +938,11 @@ impl ReplyEvidence {
                 " Current verification could not be confirmed for {}.",
                 serde_json::json!(self.pending_receipts),
             ));
+        }
+        if self.indirect_unconfirmed.is_some() {
+            message.push_str(
+                " Current contents of the file referred to indirectly have not been confirmed with a fresh read.",
+            );
         }
         message
     }
@@ -1457,6 +1521,7 @@ fn observed_run_recipe<'a>(
 
 /// Recognize a file-valued current clause even when its reference is a
 /// paraphrase. A known path in the same clause already names the dependency.
+/// Historical-only comma segments never create a new current-file dependency.
 fn asks_for_unnamed_current_source(directive: &str, paths: &BTreeSet<&str>) -> bool {
     let prose = directive.to_ascii_lowercase();
     let prose = prose
@@ -1466,7 +1531,15 @@ fn asks_for_unnamed_current_source(directive: &str, paths: &BTreeSet<&str>) -> b
         .replace("以及", "\n");
     prose
         .split(['\n', ';', '；', '。', '!', '！', '?', '？'])
-        .any(|clause| {
+        .any(|raw_clause| {
+            let filtered = raw_clause
+                .split([',', '，'])
+                .filter(|segment| {
+                    !(historical_qualifier(segment) && !has_current_qualifier(segment))
+                })
+                .collect::<Vec<_>>()
+                .join(" ");
+            let clause = filtered.as_str();
             has_current_qualifier(clause)
                 && (clause
                     .split(|c: char| !c.is_ascii_alphanumeric())
@@ -1762,6 +1835,34 @@ impl RuntimeActor {
                 .then_some(basis)
             })
             .collect()
+    }
+
+    pub(super) fn indirect_source_unconfirmed_now(
+        &self,
+        input: &ModelInput,
+        context: &MaterializedContext,
+        stats: &crate::prompt::ProtocolBodyAssemblyStats,
+    ) -> bool {
+        if self.services.resource_version_oracle().is_none() || !stats.file_body_windows.is_empty()
+        {
+            return false;
+        }
+        let Some(turn) = self.state.turn.as_ref() else {
+            return false;
+        };
+        let task = self.state.task_id.and_then(|id| self.state.tasks.get(id));
+        let directive = task.map_or(turn.turn_frame.user_message.as_str(), |task| {
+            turn.verification_directives(task).0
+        });
+        let prose = directive.to_ascii_lowercase();
+        if !asks_for_unnamed_current_source(directive, &BTreeSet::new())
+            && !(has_current_qualifier(&prose) && uses_prior_file(&prose))
+        {
+            return false;
+        }
+        self.current_reply_sources(input, context, stats)
+            .indirect_unconfirmed
+            .is_some()
     }
 
     pub(super) fn current_reply_sources(
@@ -2296,6 +2397,17 @@ impl RuntimeActor {
         }
         if !history_only || !note_paths.is_empty() {
             sources.observed_absences.extend(observed_absences);
+        }
+        if indirect
+            && !retrospective
+            && !history_only
+            && sources.files.is_empty()
+            && sources.required_bodies.is_empty()
+            && sources.searches.is_empty()
+            && sources.note_absences.is_empty()
+            && sources.observed_absences.is_empty()
+        {
+            sources.indirect_unconfirmed = Some(execution.directive_revision);
         }
         sources
     }
@@ -3084,6 +3196,13 @@ mod tests {
             )
             .is_empty()
         );
+        assert!(
+            current_file_mentions(
+                "Explain the recorded incident in reports/previous.txt and report the current status.",
+                paths
+            )
+            .is_empty()
+        );
     }
 
     #[test]
@@ -3093,6 +3212,9 @@ mod tests {
             "Report the current handler in the routing source you inspected, together with the recorded incident in reports/previous.txt.",
             "Report the current handler in the routing source you looked at.",
             "报告上次翻过的路由文件当前的处理函数，以及旧事件记录。",
+            "报告刚才查过的路由源码里当前的处理函数，以及旧事件记录。",
+            "In the file you inspected, what is the current handler?",
+            "刚才查过的文件，当前处理函数是什么？",
             "Report the current value in src/router.rs and the current value in the other source.",
         ] {
             assert!(
@@ -3102,6 +3224,8 @@ mod tests {
         }
         for directive in [
             "Report the recorded value in the source you inspected.",
+            "Report the recorded value in the source you inspected, current status too.",
+            "报告刚才查过的历史记录，当前系统状态如何？",
             "Report the current handler in the source you inspected (src/router.rs).",
             "报告刚才看过的路由文件 (src/router.rs) 当前的处理函数。",
             "Inspect src/router.rs and report the exact current evidence.",

@@ -226,6 +226,15 @@ impl RuntimeActor {
     /// planes can never diverge. An oversized goal or a saturated catalog
     /// fails closed here, before any engine or event mutation.
     pub(super) async fn apply_focus(&mut self, goal: String) -> AgentResult<TaskId> {
+        self.apply_focus_with_created(goal)
+            .await
+            .map(|(task_id, _)| task_id)
+    }
+
+    pub(super) async fn apply_focus_with_created(
+        &mut self,
+        goal: String,
+    ) -> AgentResult<(TaskId, bool)> {
         if let Err(error) = self.services.validate_task_workspace() {
             return Err(self.context_transition_failed(error));
         }
@@ -260,7 +269,7 @@ impl RuntimeActor {
                     report,
                 )
                 .await?;
-                Ok(task_id)
+                Ok((task_id, newly_created))
             }
             Err(error) => Err(self.context_transition_failed(error)),
         }

@@ -447,7 +447,15 @@ impl RuntimeActor {
     /// permit. This makes the event stream a safe discovery surface without
     /// turning it into operation authority. A locally settled batch can
     /// return control to the model without keeping dispatch on its stack.
-    pub(super) async fn spawn_tool_operation(
+    pub(super) fn spawn_tool_operation<'a>(
+        &'a mut self,
+        call: ToolCall,
+        op_tx: &'a mpsc::Sender<OperationCompletion>,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ToolDispatchNext> + Send + 'a>> {
+        Box::pin(self.spawn_tool_operation_inner(call, op_tx))
+    }
+
+    async fn spawn_tool_operation_inner(
         &mut self,
         call: ToolCall,
         op_tx: &mpsc::Sender<OperationCompletion>,
@@ -768,6 +776,37 @@ impl RuntimeActor {
                 .map(|task| task.anchor.validation_checks.as_slice())
                 .unwrap_or_default(),
         );
+        let is_project_memory_write = call.name == agent_contracts::PROJECT_MEMORY_TOOL
+            && matches!(
+                agent_contracts::ProjectMemoryRequest::from_tool_arguments(&call.arguments),
+                Ok(request) if !matches!(request, agent_contracts::ProjectMemoryRequest::Search(_))
+            );
+        // Project-memory writes hold a shared OS `writer.lock` from prepare
+        // until effect commit. Take the autonomous pre-effect checkpoint
+        // BEFORE acquiring that lock so sibling sessions are never blocked
+        // across checkpoint I/O.
+        let pre_effect_checkpoint_seq =
+            if is_project_memory_write && self.state.autonomous_budget_journal.is_some() {
+                match Box::pin(self.checkpoint_before_autonomous_effect()).await {
+                    Ok(()) => self.state.durable_sequence,
+                    Err(error) => {
+                        let message = crate::output::bound_error_message(format!(
+                            "checkpoint before effect commit failed: {error}"
+                        ));
+                        let _ = self
+                            .core
+                            .emit_event(RuntimeEvent::Error {
+                                message: message.clone(),
+                            })
+                            .await;
+                        self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
+                            .await;
+                        return ToolDispatchNext::NoContinuation;
+                    }
+                }
+            } else {
+                None
+            };
 
         // The tool scope opens when the tool starts — it is an execution
         // frame, not a batch artifact of turn-end persistence.
@@ -858,6 +897,9 @@ impl RuntimeActor {
             }
         };
         let admitted_permit = admission;
+        let Some(turn) = self.state.turn.as_mut() else {
+            return ToolDispatchNext::NoContinuation;
+        };
         turn.op = Some(InFlightOp {
             operation_id,
             turn_id,
@@ -868,6 +910,7 @@ impl RuntimeActor {
             cancel: cancel.clone(),
             abort: None,
         });
+        self.state.pre_effect_checkpoint = pre_effect_checkpoint_seq.map(|seq| (operation_id, seq));
         let permit = match self
             .core
             .publish_tool_operation(admitted_permit, &call)
@@ -1520,6 +1563,10 @@ impl RuntimeActor {
             return;
         }
 
+        let pre_effect_checkpoint = self
+            .state
+            .pre_effect_checkpoint
+            .take_if(|(op_id, _)| *op_id == completion.operation.operation_id);
         if let Some(effect) = completion.effect.take() {
             let request = EffectCommitRequest {
                 run_id: completion.operation.run_id,
@@ -1537,9 +1584,16 @@ impl RuntimeActor {
                     .tasks
                     .active()
                     .is_some_and(|t| self.state.inbox.paused(t));
+            let checkpoint_already_covered = pre_effect_checkpoint.is_some_and(|(_, seq)| {
+                self.state.durable_sequence == Some(seq)
+                    && self.state.checkpoint_debt.is_empty()
+                    && self.state.checkpoint_prepare.is_none()
+                    && self.state.checkpoint_write.is_none()
+            });
             let rollback_reason = if superseded {
                 Some("superseded by a task input before effect commit".to_owned())
             } else if self.state.autonomous_budget_journal.is_some()
+                && !checkpoint_already_covered
                 && let Err(error) = Box::pin(self.checkpoint_before_autonomous_effect()).await
             {
                 Some(format!("checkpoint before effect commit failed: {error}"))
@@ -1878,11 +1932,15 @@ impl RuntimeActor {
                     self.advance_turn(op_tx).await;
                     self.drain_queued_user_input(op_tx).await;
                 } else if tool_calls.is_empty() {
-                    if self.autonomous_enabled()
-                        && self
+                    if self.autonomous_enabled() {
+                        if self
                             .review_autonomous_final(&content, response_state.as_ref(), op_tx)
                             .await
-                    {
+                        {
+                            self.drain_queued_user_input(op_tx).await;
+                            return;
+                        }
+                    } else if self.review_non_autonomous_reply_evidence(op_tx).await {
                         self.drain_queued_user_input(op_tx).await;
                         return;
                     }
@@ -2460,26 +2518,15 @@ impl RuntimeActor {
                 usage,
                 ..
             } => {
-                if self.is_evidence_review_operation(completion.operation.operation_id)
-                    && let Some(usage) = usage.as_ref().filter(|usage| usage.covers_dispatch())
-                {
-                    if !self
-                        .settle_model_round_usage(
-                            completion.operation.operation_id,
-                            model_role,
-                            usage,
-                        )
-                        .await
-                    {
-                        return;
-                    }
-                    let _ = self.core.emit_warning(
-                        "Independent evidence review could not produce a report. The parent still has the original verification receipt.".into()
-                    ).await;
-                    if !self.yield_to_steering(0, op_tx).await {
-                        self.advance_turn(op_tx).await;
-                        self.drain_queued_user_input(op_tx).await;
-                    }
+                if self.is_evidence_review_operation(completion.operation.operation_id) {
+                    self.settle_failed_evidence_review(
+                        completion.operation.operation_id,
+                        model_role,
+                        message,
+                        usage,
+                        op_tx,
+                    )
+                    .await;
                     return;
                 }
                 use crate::execution::ModelOutputRejection;
@@ -2737,6 +2784,50 @@ impl RuntimeActor {
         let task_id = self.state.task_id?;
         let task = self.state.tasks.get(task_id)?;
         task.resume.fact_for(path).cloned()
+    }
+
+    fn settle_failed_evidence_review<'a>(
+        &'a mut self,
+        operation_id: OperationId,
+        model_role: agent_contracts::ModelCallRole,
+        message: String,
+        usage: Option<agent_contracts::ModelUsage>,
+        op_tx: &'a mpsc::Sender<OperationCompletion>,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>> {
+        Box::pin(async move {
+            if let Some(usage) = usage.as_ref().filter(|usage| usage.covers_dispatch()) {
+                if !self
+                    .settle_model_round_usage(operation_id, model_role, usage)
+                    .await
+                {
+                    return;
+                }
+            } else {
+                let filtered_usage = usage
+                    .filter(|usage| usage.has_any_reported() || usage.attempt_accounting.is_some())
+                    .unwrap_or_default();
+                let settled = filtered_usage.has_any_reported()
+                    || filtered_usage.attempt_accounting.is_some();
+                if let Err(error) = self
+                    .record_model_usage(operation_id, model_role, &filtered_usage, settled)
+                    .await
+                {
+                    self.fail_round_preparation("model_usage_settled_event", error)
+                        .await;
+                    return;
+                }
+            }
+            let _ = self
+                .core
+                .emit_warning(format!(
+                    "Independent evidence review could not produce a report ({message}). The parent still has the original verification receipt."
+                ))
+                .await;
+            if !self.yield_to_steering(0, op_tx).await {
+                self.advance_turn(op_tx).await;
+                self.drain_queued_user_input(op_tx).await;
+            }
+        })
     }
 
     pub(super) fn observe_persistable_tool(

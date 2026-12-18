@@ -820,3 +820,174 @@ async fn retry_sends_identical_wire_and_unknown_attempt_stops_future_writes() {
     assert!(!points(&serde_json::from_slice(&bodies[0]).unwrap()).is_empty());
     assert!(points(&serde_json::from_slice(&bodies[2]).unwrap()).is_empty());
 }
+
+#[tokio::test]
+async fn high_retry_attempt_limit_preserves_explicit_cache_and_falls_back_after_cap() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        let mut bodies = Vec::new();
+        for number in 0..5 {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            bodies.push(read_wire_body(&mut socket).await);
+            let reply = if number < 4 {
+                "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    .to_string()
+            } else {
+                let event = json!({"type":"response.completed","response":{"output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"recovered-on-5"}]}],
+                    "usage":{"input_tokens":4000,"output_tokens":10,"input_tokens_details":{"cached_tokens":0,"cache_write_tokens":0,"cache_write_tokens_details":{"ttl_30m_tokens":0,"ttl_12h_tokens":0}}}}});
+                format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\ndata: {event}\n\n"
+                )
+            };
+            socket.write_all(reply.as_bytes()).await.unwrap();
+            socket.shutdown().await.unwrap();
+        }
+        bodies
+    });
+    let mut p = provider(&format!("http://{address}/v1"));
+    // Budget fits 4 cached retry attempts (4 * 20_000 * 250_000 = 20B) but
+    // would be immediately excluded if multiplied by max_attempts = 460.
+    p.adaptive_cache
+        .as_mut()
+        .unwrap()
+        .policy
+        .task_premium_budget_microunits = 20_000_000_000;
+    let transport = RetryingTransport::new(p, 460, Duration::ZERO);
+    let session = PromptCacheSession::default();
+    let output = transport
+        .complete_stream(request(1, &session), &crate::NoopSink)
+        .await
+        .unwrap();
+    assert_eq!(output.content, "recovered-on-5");
+    assert_eq!(output.usage.attempts, 5);
+    assert!(session.ledger().suspended);
+    assert_eq!(
+        session.ledger().premium_committed_or_reserved,
+        20_000 * 250_000 * 4
+    );
+    let bodies = server.await.unwrap();
+    assert_eq!(bodies.len(), 5);
+    for attempt in 0..4 {
+        assert_eq!(bodies[attempt], bodies[0]);
+        assert!(!points(&serde_json::from_slice(&bodies[attempt]).unwrap()).is_empty());
+    }
+    let fifth: Value = serde_json::from_slice(&bodies[4]).unwrap();
+    assert!(
+        points(&fifth).is_empty(),
+        "attempt 5+ past bounded cache retry cap must fall back to zero-breakpoint explicit payload"
+    );
+    assert_eq!(fifth["prompt_cache_options"]["mode"], "explicit");
+}
+
+#[tokio::test]
+async fn trusted_relay_quota_wait_does_not_suspend_explicit_cache_session() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let token = "a".repeat(64);
+    let deadline_ms = now_ms() + 30_000;
+    let server = tokio::spawn(async move {
+        let mut wire_posts = Vec::new();
+        for step in 0..4 {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut raw = Vec::new();
+            let headers_end = loop {
+                let mut chunk = [0; 8192];
+                let n = socket.read(&mut chunk).await.unwrap();
+                assert!(n > 0);
+                raw.extend_from_slice(&chunk[..n]);
+                if let Some(pos) = raw.windows(4).position(|w| w == b"\r\n\r\n") {
+                    break pos;
+                }
+            };
+            let head = String::from_utf8_lossy(&raw[..headers_end]).to_string();
+            let content_len: usize = head
+                .lines()
+                .find_map(|line| {
+                    let (k, v) = line.split_once(':')?;
+                    k.eq_ignore_ascii_case("content-length")
+                        .then(|| v.trim().parse().unwrap())
+                })
+                .unwrap_or(0);
+            while raw.len() < headers_end + 4 + content_len {
+                let mut chunk = [0; 8192];
+                let n = socket.read(&mut chunk).await.unwrap();
+                assert!(n > 0);
+                raw.extend_from_slice(&chunk[..n]);
+            }
+            if step == 1 {
+                assert!(head.starts_with("GET /v1/quota-status?token="));
+                let body = json!({
+                    "schema": "buffered_function_quota_v1",
+                    "token": token,
+                    "deadline_ms": deadline_ms,
+                    "phase": "ready",
+                    "retry_authorized": true,
+                    "retry_after_seconds": 0
+                })
+                .to_string();
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                socket.write_all(resp.as_bytes()).await.unwrap();
+            } else {
+                wire_posts.push(
+                    serde_json::from_slice::<Value>(
+                        &raw[headers_end + 4..headers_end + 4 + content_len],
+                    )
+                    .unwrap(),
+                );
+                let reply = if step == 0 {
+                    format!(
+                        "HTTP/1.1 423 Locked\r\nx-relay-quota-wait: buffered_function_quota_v1\r\nx-relay-quota-token: {token}\r\nx-relay-quota-deadline-ms: {deadline_ms}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    )
+                } else {
+                    let (read, write) = if step == 2 { (0, 2000) } else { (2000, 300) };
+                    let event = json!({"type":"response.completed","response":{
+                        "output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}],
+                        "usage":{"input_tokens":4000,"output_tokens":10,"input_tokens_details":{
+                            "cached_tokens":read,"cache_write_tokens":write,
+                            "cache_write_tokens_details":{"ttl_30m_tokens":write,"ttl_12h_tokens":0}}}}});
+                    format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\ndata: {event}\n\n"
+                    )
+                };
+                socket.write_all(reply.as_bytes()).await.unwrap();
+            }
+            socket.shutdown().await.unwrap();
+        }
+        wire_posts
+    });
+    let p = provider(&format!("http://{address}/v1")).with_relay_retry_authorization(true);
+    let transport = RetryingTransport::new(p, 3, Duration::ZERO);
+    let session = PromptCacheSession::default();
+    let out1 = transport
+        .complete_stream(request(1, &session), &crate::NoopSink)
+        .await
+        .unwrap();
+    assert_eq!(out1.content, "ok");
+    assert!(
+        !session.ledger().suspended,
+        "unforwarded trusted relay 423 quota wait must not suspend explicit cache session"
+    );
+    assert_eq!(
+        session.ledger().premium_committed_or_reserved,
+        2000 * 250_000
+    );
+    let out2 = transport
+        .complete_stream(request(2, &session), &crate::NoopSink)
+        .await
+        .unwrap();
+    assert_eq!(out2.content, "ok");
+    assert!(!session.ledger().suspended);
+    assert_eq!(
+        session.ledger().premium_committed_or_reserved,
+        2300 * 250_000
+    );
+    let posts = server.await.unwrap();
+    assert_eq!(posts.len(), 3);
+    assert_eq!(points(&posts[0]), [4]);
+    assert_eq!(points(&posts[1]), [4]);
+    assert_eq!(points(&posts[2]), [4]);
+}

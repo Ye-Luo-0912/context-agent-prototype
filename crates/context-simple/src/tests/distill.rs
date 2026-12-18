@@ -1128,3 +1128,136 @@ async fn restore_keeps_provenance_stable() {
         before_targets
     );
 }
+
+#[tokio::test]
+async fn episode_derived_summary_is_task_scoped_and_does_not_leak_across_suspended_tasks() {
+    struct EchoCard;
+    #[async_trait::async_trait]
+    impl BoundedCompactor for EchoCard {
+        async fn compact(&self, request: CompactionRequest) -> AgentResult<CompactionOutput> {
+            Ok(CompactionOutput {
+                text: format!("[episode-card] Cargo.toml {}", request.source),
+                input_tokens: 12,
+                output_tokens: 6,
+                usage_identity: agent_contracts::UsageIdentity::Observed,
+                ..CompactionOutput::default()
+            })
+        }
+    }
+
+    let engine = distill_engine(EchoCard, 1);
+    let task_a = agent_contracts::TaskId::new();
+    let task_b = agent_contracts::TaskId::new();
+
+    engine
+        .ingest(ContextIngress::FocusChanged {
+            focus: agent_contracts::FocusState {
+                task_id: task_a,
+                goal: "investigate Cargo.toml in task A".into(),
+                current_query: "investigate Cargo.toml in task A".into(),
+                phase: "active".into(),
+                active_entities: vec!["Cargo.toml".into(), "src/auth.rs".into()],
+                generation: 0,
+            },
+        })
+        .await
+        .unwrap();
+    engine
+        .ingest(ContextIngress::UserMessage {
+            content: "Task A secret finding in Cargo.toml and src/auth.rs".into(),
+        })
+        .await
+        .unwrap();
+    engine
+        .ingest(ContextIngress::UserMessage {
+            content: "rotate Task A episode for Cargo.toml".into(),
+        })
+        .await
+        .unwrap();
+
+    let card_id = {
+        let state = engine.state.lock().await;
+        let card = episode_card(&state);
+        assert_eq!(
+            card.scope,
+            agent_contracts::ContextScope::Task,
+            "episode-derived summaries belong to their task scope, not global session scope"
+        );
+        assert_eq!(card.task_id, Some(task_a));
+        card.id
+    };
+
+    // Switch focus to Task B while Task A remains suspended (not completed),
+    // with an overlapping hot entity (`Cargo.toml`).
+    engine
+        .ingest(ContextIngress::FocusChanged {
+            focus: agent_contracts::FocusState {
+                task_id: task_b,
+                goal: "audit Cargo.toml in task B".into(),
+                current_query: "audit Cargo.toml in task B".into(),
+                phase: "active".into(),
+                active_entities: vec!["Cargo.toml".into()],
+                generation: 0,
+            },
+        })
+        .await
+        .unwrap();
+    engine
+        .ingest(ContextIngress::UserMessage {
+            content: "check Cargo.toml for task B".into(),
+        })
+        .await
+        .unwrap();
+    let task_b_frame = engine
+        .materialize(agent_contracts::ContextQuery {
+            current_input: "check Cargo.toml for task B".into(),
+            budget_tokens: 10_000,
+            hints: agent_contracts::ContextHints::default(),
+        })
+        .await
+        .unwrap();
+    assert!(
+        !task_b_frame
+            .items
+            .iter()
+            .any(|item| item.item_id == card_id),
+        "suspended Task A's episode summary must not materialize into Task B on overlapping hot entity"
+    );
+    assert!(
+        !task_b_frame
+            .external
+            .iter()
+            .any(|entry| entry.item_id == card_id),
+        "suspended Task A's episode summary must not leak into Task B's external map"
+    );
+
+    // Returning focus to Task A makes Task A's episode summary visible again.
+    engine
+        .ingest(ContextIngress::FocusChanged {
+            focus: agent_contracts::FocusState {
+                task_id: task_a,
+                goal: "resume Cargo.toml in task A".into(),
+                current_query: "resume Cargo.toml in task A".into(),
+                phase: "active".into(),
+                active_entities: vec!["Cargo.toml".into()],
+                generation: 0,
+            },
+        })
+        .await
+        .unwrap();
+    let task_a_frame = engine
+        .materialize(agent_contracts::ContextQuery {
+            current_input: "continue Cargo.toml work".into(),
+            budget_tokens: 10_000,
+            hints: agent_contracts::ContextHints::default(),
+        })
+        .await
+        .unwrap();
+    assert!(
+        task_a_frame
+            .items
+            .iter()
+            .any(|item| item.item_id == card_id),
+        "returning to Task A must materialize Task A's task-scoped episode summary"
+    );
+}

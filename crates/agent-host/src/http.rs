@@ -19,7 +19,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use agent_contracts::{TaskId, TurnId};
+use agent_contracts::{CancellationToken, TaskId, TurnId};
 use agent_platform_protocol::{
     ApprovalRespondRequest, Causality, EnvelopeKind, MessageId, NegotiatedContractProfile,
     PlatformEnvelope, PlatformResponse, ProtocolIdentity, RequestId, Route, WorkActivateRequest,
@@ -34,15 +34,21 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{Semaphore, broadcast};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, broadcast};
 
-use crate::daemon::{BackendDaemon, OpenSessionRequest};
+use crate::daemon::{BackendDaemon, CloseSessionError, OpenSessionRequest, SessionLookupError};
 use crate::{MAX_FRAME_BYTES, forward_against_watermark, open_connection_plane};
 
 const MAX_HEADER_BYTES: usize = 16 * 1024;
 const MAX_HEADERS: usize = 64;
 const MAX_HTTP_CONNECTIONS: usize = 64;
+const MAX_SSE_CONNECTIONS: usize = 32;
+const MAX_REJECT_WRITERS: usize = 16;
 const HTTP_READ_TIMEOUT: Duration = Duration::from_secs(15);
+const HTTP_WRITE_TIMEOUT: Duration = Duration::from_secs(10);
+const HTTP_REJECT_WRITE_TIMEOUT: Duration = Duration::from_secs(1);
+const SSE_WRITE_TIMEOUT: Duration = Duration::from_secs(5);
+const SSE_CLOSE_NOTICE_TIMEOUT: Duration = Duration::from_millis(250);
 const SSE_KEEPALIVE_INTERVAL: Duration = Duration::from_secs(15);
 const ACCEPT_POLL_INTERVAL: Duration = Duration::from_millis(100);
 
@@ -121,30 +127,52 @@ impl BoundHttpGateway {
     }
 
     pub async fn serve(self) -> anyhow::Result<()> {
-        let permits = Arc::new(Semaphore::new(MAX_HTTP_CONNECTIONS));
+        let request_permits = Arc::new(Semaphore::new(MAX_HTTP_CONNECTIONS));
+        let sse_permits = Arc::new(Semaphore::new(MAX_SSE_CONNECTIONS));
+        let reject_permits = Arc::new(Semaphore::new(MAX_REJECT_WRITERS));
+        let gateway_cancel = CancellationToken::new();
         loop {
             if self.stop.load(Ordering::Relaxed) {
                 break;
             }
             match tokio::time::timeout(ACCEPT_POLL_INTERVAL, self.listener.accept()).await {
                 Ok(Ok((stream, _peer))) => {
-                    let Ok(permit) = Arc::clone(&permits).try_acquire_owned() else {
-                        let mut stream = stream;
-                        let _ = write_json_response(
-                            &mut stream,
-                            503,
-                            "Service Unavailable",
-                            &json!({"error": "too_many_connections"}),
-                        )
-                        .await;
+                    let Ok(request_permit) = Arc::clone(&request_permits).try_acquire_owned()
+                    else {
+                        // Never write synchronously inside the accept loop: a
+                        // stalled peer would freeze accept() for the whole
+                        // daemon. Offload 503 replies to a small bounded pool
+                        // with a tight write timeout, or drop immediately.
+                        if let Ok(reject_permit) = Arc::clone(&reject_permits).try_acquire_owned() {
+                            tokio::spawn(async move {
+                                let _permit = reject_permit;
+                                let mut stream = stream;
+                                let _ = write_json_response_with_timeout(
+                                    &mut stream,
+                                    503,
+                                    "Service Unavailable",
+                                    &json!({"error": "too_many_connections"}),
+                                    HTTP_REJECT_WRITE_TIMEOUT,
+                                )
+                                .await;
+                            });
+                        }
                         continue;
                     };
                     let daemon = Arc::clone(&self.daemon);
                     let token = Arc::clone(&self.bearer_token);
-                    let stop = Arc::clone(&self.stop);
+                    let sse_permits = Arc::clone(&sse_permits);
+                    let gateway_cancel = gateway_cancel.clone();
                     tokio::spawn(async move {
-                        let _permit = permit;
-                        let _ = handle_connection(stream, daemon, token, stop).await;
+                        let _ = handle_connection(
+                            stream,
+                            daemon,
+                            token,
+                            request_permit,
+                            sse_permits,
+                            gateway_cancel,
+                        )
+                        .await;
                     });
                 }
                 Ok(Err(error)) => {
@@ -157,6 +185,7 @@ impl BoundHttpGateway {
                 Err(_) => continue,
             }
         }
+        gateway_cancel.cancel();
         Ok(())
     }
 }
@@ -364,11 +393,55 @@ fn authorized(headers: &BTreeMap<String, String>, expected_token: &str) -> bool 
     constant_time_eq(token.as_bytes(), expected_token.as_bytes())
 }
 
+async fn write_bytes_bounded(
+    stream: &mut TcpStream,
+    bytes: &[u8],
+    timeout: Duration,
+) -> std::io::Result<()> {
+    tokio::time::timeout(timeout, async {
+        stream.write_all(bytes).await?;
+        stream.flush().await
+    })
+    .await
+    .map_err(|_| std::io::Error::new(std::io::ErrorKind::TimedOut, "HTTP write timed out"))?
+}
+
+async fn write_sse_bytes_cancellable(
+    stream: &mut TcpStream,
+    bytes: &[u8],
+    timeout: Duration,
+    session_cancel: &CancellationToken,
+    gateway_cancel: &CancellationToken,
+) -> std::io::Result<()> {
+    tokio::select! {
+        biased;
+        _ = session_cancel.cancelled() => Err(std::io::Error::new(
+            std::io::ErrorKind::ConnectionAborted,
+            "session closed",
+        )),
+        _ = gateway_cancel.cancelled() => Err(std::io::Error::new(
+            std::io::ErrorKind::ConnectionAborted,
+            "gateway shutting down",
+        )),
+        result = write_bytes_bounded(stream, bytes, timeout) => result,
+    }
+}
+
 async fn write_json_response(
     stream: &mut TcpStream,
     status: u16,
     reason: &str,
     body: &Value,
+) -> std::io::Result<()> {
+    write_json_response_with_timeout(stream, status, reason, body, HTTP_WRITE_TIMEOUT).await
+}
+
+async fn write_json_response_with_timeout(
+    stream: &mut TcpStream,
+    status: u16,
+    reason: &str,
+    body: &Value,
+    timeout: Duration,
 ) -> std::io::Result<()> {
     let payload = serde_json::to_vec(body).unwrap_or_else(|_| b"{}".to_vec());
     let header = format!(
@@ -379,10 +452,10 @@ async fn write_json_response(
          Connection: close\r\n\r\n",
         payload.len()
     );
-    stream.write_all(header.as_bytes()).await?;
-    stream.write_all(&payload).await?;
-    stream.flush().await?;
-    let _ = stream.shutdown().await;
+    let mut wire = header.into_bytes();
+    wire.extend_from_slice(&payload);
+    write_bytes_bounded(stream, &wire, timeout).await?;
+    let _ = tokio::time::timeout(Duration::from_millis(500), stream.shutdown()).await;
     Ok(())
 }
 
@@ -397,10 +470,10 @@ async fn write_unauthorized(stream: &mut TcpStream) -> std::io::Result<()> {
          Connection: close\r\n\r\n",
         payload.len()
     );
-    stream.write_all(header.as_bytes()).await?;
-    stream.write_all(payload).await?;
-    stream.flush().await?;
-    let _ = stream.shutdown().await;
+    let mut wire = header.into_bytes();
+    wire.extend_from_slice(payload);
+    write_bytes_bounded(stream, &wire, HTTP_WRITE_TIMEOUT).await?;
+    let _ = tokio::time::timeout(Duration::from_millis(500), stream.shutdown()).await;
     Ok(())
 }
 
@@ -550,7 +623,9 @@ async fn handle_connection(
     mut stream: TcpStream,
     daemon: Arc<BackendDaemon>,
     bearer_token: Arc<str>,
-    stop: Arc<AtomicBool>,
+    request_permit: OwnedSemaphorePermit,
+    sse_permits: Arc<Semaphore>,
+    gateway_cancel: CancellationToken,
 ) -> std::io::Result<()> {
     let request = match read_http_request(&mut stream).await {
         Ok(req) => req,
@@ -614,14 +689,36 @@ async fn handle_connection(
     };
     let seg_refs: Vec<&str> = segments.iter().map(String::as_str).collect();
 
-    // Streaming SSE endpoint handled directly on the TCP stream.
+    // Streaming SSE endpoint uses its own dedicated permit pool and releases
+    // the control-plane `request_permit` immediately so long-lived event
+    // streams can never starve control-plane HTTP RPCs (health/cancel/delete).
     if request.method == "GET" && matches!(seg_refs.as_slice(), ["v1", "sessions", _, "events"]) {
+        let Ok(sse_permit) = sse_permits.try_acquire_owned() else {
+            return write_json_response(
+                &mut stream,
+                503,
+                "Service Unavailable",
+                &json!({"error": "too_many_sse_connections"}),
+            )
+            .await;
+        };
+        drop(request_permit);
         let session_name = seg_refs[2];
-        return handle_sse_events(&mut stream, &daemon, session_name, &request.query, stop).await;
+        let _sse_permit = sse_permit;
+        return handle_sse_events(
+            &mut stream,
+            &daemon,
+            session_name,
+            &request.query,
+            gateway_cancel,
+        )
+        .await;
     }
 
     let (status, reason, payload) = dispatch_json(&daemon, &request, &seg_refs).await;
-    write_json_response(&mut stream, status, reason, &payload).await
+    let res = write_json_response(&mut stream, status, reason, &payload).await;
+    drop(request_permit);
+    res
 }
 
 async fn handle_sse_events(
@@ -629,9 +726,34 @@ async fn handle_sse_events(
     daemon: &BackendDaemon,
     session_name: &str,
     query: &BTreeMap<String, String>,
-    stop: Arc<AtomicBool>,
+    gateway_cancel: CancellationToken,
 ) -> std::io::Result<()> {
-    let Some((plane, read_only)) = daemon.session_plane(session_name).await else {
+    let query_workspace = query.get("workspace").map(PathBuf::from);
+    let (plane, read_only, session_cancel) = match daemon
+        .session_plane_checked(session_name, query_workspace.as_deref())
+        .await
+    {
+        Ok(triple) => triple,
+        Err(SessionLookupError::NotOpen) => {
+            return write_json_response(
+                stream,
+                404,
+                "Not Found",
+                &json!({"error": "session_not_open", "session": session_name}),
+            )
+            .await;
+        }
+        Err(SessionLookupError::WorkspaceConflict(message)) => {
+            return write_json_response(
+                stream,
+                409,
+                "Conflict",
+                &json!({"error": "session_workspace_conflict", "session": session_name, "message": message}),
+            )
+            .await;
+        }
+    };
+    if session_cancel.is_cancelled() || gateway_cancel.is_cancelled() {
         return write_json_response(
             stream,
             404,
@@ -639,7 +761,7 @@ async fn handle_sse_events(
             &json!({"error": "session_not_open", "session": session_name}),
         )
         .await;
-    };
+    }
     let (router, _guard) = match open_connection_plane(&plane, read_only) {
         Ok(pair) => pair,
         Err(error) => {
@@ -685,53 +807,96 @@ async fn handle_sse_events(
         }
     };
 
-    let headers = "HTTP/1.1 200 OK\r\n\
-                   Content-Type: text/event-stream; charset=utf-8\r\n\
-                   Cache-Control: no-cache\r\n\
-                   Connection: close\r\n\r\n";
-    stream.write_all(headers.as_bytes()).await?;
     let subscribed_json = serde_json::to_string(&response.payload).unwrap_or_else(|_| "{}".into());
-    stream
-        .write_all(format!("event: subscribed\ndata: {subscribed_json}\n\n").as_bytes())
-        .await?;
-    stream.flush().await?;
+    let initial = format!(
+        "HTTP/1.1 200 OK\r\n\
+         Content-Type: text/event-stream; charset=utf-8\r\n\
+         Cache-Control: no-cache\r\n\
+         Connection: close\r\n\r\n\
+         event: subscribed\ndata: {subscribed_json}\n\n"
+    );
+    if write_sse_bytes_cancellable(
+        stream,
+        initial.as_bytes(),
+        SSE_WRITE_TIMEOUT,
+        &session_cancel,
+        &gateway_cancel,
+    )
+    .await
+    .is_err()
+    {
+        let _ = tokio::time::timeout(Duration::from_millis(250), stream.shutdown()).await;
+        return Ok(());
+    }
 
     loop {
-        if stop.load(Ordering::Relaxed) {
-            break;
-        }
-        match tokio::time::timeout(SSE_KEEPALIVE_INTERVAL, receiver.recv()).await {
-            Ok(Ok(envelope)) => {
-                if !forward_against_watermark(&envelope, watermark) {
-                    continue;
-                }
-                let seq = envelope.seq;
-                let data = serde_json::to_string(&envelope).unwrap_or_else(|_| "{}".into());
-                let frame = format!("event: runtime_event\nid: {seq}\ndata: {data}\n\n");
-                if stream.write_all(frame.as_bytes()).await.is_err()
-                    || stream.flush().await.is_err()
-                {
-                    break;
-                }
-            }
-            Ok(Err(broadcast::error::RecvError::Lagged(skipped))) => {
-                let data = json!({"skipped": skipped, "resync_required": true}).to_string();
-                let _ = stream
-                    .write_all(format!("event: resync_required\ndata: {data}\n\n").as_bytes())
-                    .await;
-                let _ = stream.flush().await;
+        tokio::select! {
+            biased;
+            _ = session_cancel.cancelled() => {
+                let _ = write_bytes_bounded(
+                    stream,
+                    b"event: session_closed\ndata: {\"closed\":true}\n\n",
+                    SSE_CLOSE_NOTICE_TIMEOUT,
+                )
+                .await;
                 break;
             }
-            Ok(Err(broadcast::error::RecvError::Closed)) => break,
-            Err(_) => {
-                if stream.write_all(b": keepalive\n\n").await.is_err()
-                    || stream.flush().await.is_err()
-                {
-                    break;
+            _ = gateway_cancel.cancelled() => break,
+            received = tokio::time::timeout(SSE_KEEPALIVE_INTERVAL, receiver.recv()) => {
+                match received {
+                    Ok(Ok(envelope)) => {
+                        if !forward_against_watermark(&envelope, watermark) {
+                            continue;
+                        }
+                        let seq = envelope.seq;
+                        let data = serde_json::to_string(&envelope).unwrap_or_else(|_| "{}".into());
+                        let frame = format!("event: runtime_event\nid: {seq}\ndata: {data}\n\n");
+                        if write_sse_bytes_cancellable(
+                            stream,
+                            frame.as_bytes(),
+                            SSE_WRITE_TIMEOUT,
+                            &session_cancel,
+                            &gateway_cancel,
+                        )
+                        .await
+                        .is_err()
+                        {
+                            break;
+                        }
+                    }
+                    Ok(Err(broadcast::error::RecvError::Lagged(skipped))) => {
+                        let data = json!({"skipped": skipped, "resync_required": true}).to_string();
+                        let frame = format!("event: resync_required\ndata: {data}\n\n");
+                        let _ = write_sse_bytes_cancellable(
+                            stream,
+                            frame.as_bytes(),
+                            SSE_CLOSE_NOTICE_TIMEOUT,
+                            &session_cancel,
+                            &gateway_cancel,
+                        )
+                        .await;
+                        break;
+                    }
+                    Ok(Err(broadcast::error::RecvError::Closed)) => break,
+                    Err(_) => {
+                        if write_sse_bytes_cancellable(
+                            stream,
+                            b": keepalive\n\n",
+                            SSE_WRITE_TIMEOUT,
+                            &session_cancel,
+                            &gateway_cancel,
+                        )
+                        .await
+                        .is_err()
+                        {
+                            break;
+                        }
+                    }
                 }
             }
         }
     }
+    let _ = tokio::time::timeout(Duration::from_millis(250), stream.shutdown()).await;
     Ok(())
 }
 
@@ -808,19 +973,38 @@ async fn dispatch_json(
                 ),
             }
         }
-        ("DELETE", ["v1", "sessions", name]) => match daemon.close_session(name).await {
-            Ok(true) => (200, "OK", json!({"closed": true, "session": name})),
-            Ok(false) => (
-                404,
-                "Not Found",
-                json!({"error": "session_not_open", "session": name}),
-            ),
-            Err(error) => (
-                500,
-                "Internal Server Error",
-                json!({"error": "session_close_failed", "message": error.to_string()}),
-            ),
-        },
+        ("DELETE", ["v1", "sessions", name]) => {
+            match daemon
+                .close_session_checked(name, query_workspace.as_deref())
+                .await
+            {
+                Ok(true) => (200, "OK", json!({"closed": true, "session": name})),
+                Ok(false) => (
+                    404,
+                    "Not Found",
+                    json!({"error": "session_not_open", "session": name}),
+                ),
+                Err(CloseSessionError::WorkspaceConflict(message)) => (
+                    409,
+                    "Conflict",
+                    json!({"error": "session_workspace_conflict", "session": name, "message": message}),
+                ),
+                Err(CloseSessionError::AttachedPrimary) => (
+                    409,
+                    "Conflict",
+                    json!({
+                        "error": "session_attached",
+                        "session": name,
+                        "message": "cannot close host-attached primary session over HTTP"
+                    }),
+                ),
+                Err(CloseSessionError::ShutdownFailed(error)) => (
+                    500,
+                    "Internal Server Error",
+                    json!({"error": "session_close_failed", "message": error.to_string()}),
+                ),
+            }
+        }
         // Offline/live unified review, failures, and delivery routes
         ("GET", ["v1", "sessions", name, "review"]) => {
             match daemon
@@ -1038,12 +1222,26 @@ async fn dispatch_live_session_route(
     rest: &[&str],
     request: &ParsedHttpRequest,
 ) -> (u16, &'static str, Value) {
-    let Some((plane, read_only)) = daemon.session_plane(name).await else {
-        return (
-            404,
-            "Not Found",
-            json!({"error": "session_not_open", "session": name}),
-        );
+    let query_workspace = request.query.get("workspace").map(PathBuf::from);
+    let (plane, read_only, _cancel) = match daemon
+        .session_plane_checked(name, query_workspace.as_deref())
+        .await
+    {
+        Ok(triple) => triple,
+        Err(SessionLookupError::NotOpen) => {
+            return (
+                404,
+                "Not Found",
+                json!({"error": "session_not_open", "session": name}),
+            );
+        }
+        Err(SessionLookupError::WorkspaceConflict(message)) => {
+            return (
+                409,
+                "Conflict",
+                json!({"error": "session_workspace_conflict", "session": name, "message": message}),
+            );
+        }
     };
     let (router, _guard) = match open_connection_plane(&plane, read_only) {
         Ok(pair) => pair,
@@ -1533,6 +1731,465 @@ mod tests {
         .await;
         assert_eq!(status, 200, "{reopened}");
         assert_eq!(reopened["resumed_from_checkpoint"], true);
+
+        stop.store(true, Ordering::Relaxed);
+        server.await.unwrap();
+        daemon.shutdown_all().await.unwrap();
+    }
+
+    async fn connect_sse_and_wait_subscribed(
+        addr: SocketAddr,
+        path: &str,
+        token: &str,
+    ) -> TcpStream {
+        let mut sse = TcpStream::connect(addr).await.unwrap();
+        let req = format!(
+            "GET {path} HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {token}\r\nConnection: close\r\n\r\n"
+        );
+        sse.write_all(req.as_bytes()).await.unwrap();
+        sse.flush().await.unwrap();
+        let mut buf = Vec::new();
+        let mut chunk = [0u8; 2048];
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+        while tokio::time::Instant::now() < deadline {
+            let n = tokio::time::timeout(Duration::from_secs(3), sse.read(&mut chunk))
+                .await
+                .unwrap()
+                .unwrap();
+            assert!(n > 0, "SSE closed before subscribed");
+            buf.extend_from_slice(&chunk[..n]);
+            if String::from_utf8_lossy(&buf).contains("event: subscribed") {
+                return sse;
+            }
+        }
+        panic!(
+            "timed out waiting for SSE subscribed: {}",
+            String::from_utf8_lossy(&buf)
+        );
+    }
+
+    fn percent_encode_path(path: &Path) -> String {
+        path.to_str()
+            .unwrap()
+            .bytes()
+            .map(|b| format!("%{b:02X}"))
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn delete_session_closes_active_sse_immediately_and_sse_pool_never_starves_control_plane()
+    {
+        let dir = tempfile::tempdir().unwrap();
+        let workspace = dir.path().join("project");
+        let sessions_root = dir.path().join("sessions");
+        std::fs::create_dir_all(&workspace).unwrap();
+        std::fs::create_dir_all(&sessions_root).unwrap();
+
+        let daemon = Arc::new(
+            BackendDaemon::new(DaemonConfig {
+                default_workspace: workspace,
+                sessions_root,
+                default_settings: None,
+                context_policy: ContextPolicy::Rolling,
+                system_policy_file: None,
+                max_rounds: Some(4),
+                read_only: false,
+                cargo_test_targets: Vec::new(),
+                ipc_endpoint: None,
+                http_bind: Some("127.0.0.1:0".into()),
+            })
+            .with_model_override(Arc::new(agent_compose::MockModelTransport)),
+        );
+        let token = generate_bearer_token();
+        let stop = Arc::new(AtomicBool::new(false));
+        let gateway = BoundHttpGateway::bind(
+            HttpGatewayConfig {
+                bind_addr: "127.0.0.1:0".parse().unwrap(),
+                bearer_token: token.clone(),
+            },
+            Arc::clone(&daemon),
+            Arc::clone(&stop),
+        )
+        .await
+        .unwrap();
+        let addr = gateway.local_addr();
+        let server = tokio::spawn(async move { gateway.serve().await.unwrap() });
+
+        let (status, opened) = http_exchange(
+            addr,
+            "POST",
+            "/v1/sessions",
+            Some(&token),
+            Some(r#"{"name":"alpha"}"#),
+        )
+        .await;
+        assert_eq!(status, 200, "{opened}");
+
+        // Fill the entire dedicated SSE pool (MAX_SSE_CONNECTIONS = 32).
+        let mut streams = Vec::with_capacity(MAX_SSE_CONNECTIONS);
+        for _ in 0..MAX_SSE_CONNECTIONS {
+            streams.push(
+                connect_sse_and_wait_subscribed(addr, "/v1/sessions/alpha/events", &token).await,
+            );
+        }
+
+        // The 33rd SSE connection must fail fast with 503 too_many_sse_connections.
+        let (status, overflow) =
+            http_exchange(addr, "GET", "/v1/sessions/alpha/events", Some(&token), None).await;
+        assert_eq!(status, 503, "{overflow}");
+        assert_eq!(overflow["error"], "too_many_sse_connections");
+
+        // Control-plane RPCs must remain completely responsive even when the SSE pool is 100% full.
+        let (status, health) = http_exchange(addr, "GET", "/v1/health", Some(&token), None).await;
+        assert_eq!(status, 200, "{health}");
+        let (status, snap) = http_exchange(
+            addr,
+            "GET",
+            "/v1/sessions/alpha/snapshot",
+            Some(&token),
+            None,
+        )
+        .await;
+        assert_eq!(status, 200, "{snap}");
+
+        // MA-4: DELETE must close all 32 active SSE streams promptly (well below the 15s keepalive).
+        let (status, closed) =
+            http_exchange(addr, "DELETE", "/v1/sessions/alpha", Some(&token), None).await;
+        assert_eq!(status, 200, "{closed}");
+        assert_eq!(closed["closed"], true);
+
+        for mut sse in streams {
+            let mut rest = Vec::new();
+            let read_res =
+                tokio::time::timeout(Duration::from_secs(3), sse.read_to_end(&mut rest)).await;
+            assert!(
+                read_res.is_ok(),
+                "DELETE /v1/sessions/alpha must terminate active SSE streams immediately"
+            );
+            let text = String::from_utf8_lossy(&rest);
+            assert!(
+                text.contains("event: session_closed") || rest.is_empty(),
+                "unexpected SSE tail on close: {text}"
+            );
+        }
+
+        stop.store(true, Ordering::Relaxed);
+        server.await.unwrap();
+        daemon.shutdown_all().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn daemon_verified_completion_conflicts_attached_protection_and_failed_boot_cleanup() {
+        let dir = tempfile::tempdir().unwrap();
+        let workspace = dir.path().join("project");
+        let other_workspace = dir.path().join("other-project");
+        let sessions_root = dir.path().join("sessions");
+        let verified_state = dir.path().join("verified-state");
+        std::fs::create_dir_all(&workspace).unwrap();
+        std::fs::create_dir_all(&other_workspace).unwrap();
+        std::fs::create_dir_all(&sessions_root).unwrap();
+        std::fs::create_dir_all(&verified_state).unwrap();
+        std::fs::write(workspace.join("report.md"), "HEADER\nTAIL\n").unwrap();
+
+        let daemon = Arc::new(
+            BackendDaemon::new(DaemonConfig {
+                default_workspace: workspace.clone(),
+                sessions_root: sessions_root.clone(),
+                default_settings: None,
+                context_policy: ContextPolicy::Rolling,
+                system_policy_file: None,
+                max_rounds: Some(4),
+                read_only: false,
+                cargo_test_targets: Vec::new(),
+                ipc_endpoint: None,
+                http_bind: Some("127.0.0.1:0".into()),
+            })
+            .with_model_override(Arc::new(agent_compose::MockModelTransport)),
+        );
+        let token = generate_bearer_token();
+        let stop = Arc::new(AtomicBool::new(false));
+        let gateway = BoundHttpGateway::bind(
+            HttpGatewayConfig {
+                bind_addr: "127.0.0.1:0".parse().unwrap(),
+                bearer_token: token.clone(),
+            },
+            Arc::clone(&daemon),
+            Arc::clone(&stop),
+        )
+        .await
+        .unwrap();
+        let addr = gateway.local_addr();
+        let server = tokio::spawn(async move { gateway.serve().await.unwrap() });
+
+        // 1. LONG-3: operator profile with require_verified_completion=true configures
+        // EvidenceRequired + criteria + required_tools on tasks created via POST /turns.
+        let settings_file = dir.path().join("verified-profile.json");
+        let argv: Vec<String> = if cfg!(windows) {
+            vec!["cmd.exe".into(), "/C".into(), "echo".into(), "ok".into()]
+        } else {
+            vec!["/bin/echo".into(), "ok".into()]
+        };
+        let profile_json = json!({
+            "schema": "agent.session.v1",
+            "workspace": workspace,
+            "state_dir": verified_state,
+            "max_decisions": 4,
+            "timeout_secs": 30,
+            "final_reviews": 1,
+            "require_verified_completion": true,
+            "criteria": [
+                {"description": "Report matches expected content", "domain": "direct-goal"}
+            ],
+            "recipes": [
+                {
+                    "id": "direct.exact",
+                    "description": "Check report",
+                    "revision": "v1",
+                    "reuse": "exact_current_world",
+                    "source_read_only": true,
+                    "exact_inputs": ["report.md"],
+                    "coverage_domain": "direct-goal",
+                    "argv": argv,
+                    "timeout_ms": 5000
+                }
+            ],
+            "domains": [
+                {"domain_id": "direct-goal", "declaration_revision": 1, "members": ["direct.exact"]}
+            ],
+            "required_tools": ["verify.run"],
+            "environment": {"AGENT_DEMO": "1"}
+        });
+        std::fs::write(&settings_file, profile_json.to_string()).unwrap();
+
+        let open_verified = json!({"name": "verified", "settings": settings_file}).to_string();
+        let (status, opened) = http_exchange(
+            addr,
+            "POST",
+            "/v1/sessions",
+            Some(&token),
+            Some(&open_verified),
+        )
+        .await;
+        assert_eq!(status, 200, "{opened}");
+        assert_eq!(opened["require_verified_completion"], true);
+
+        // MA-8a: an unqualified open without settings must NOT hijack a profile-bound session.
+        let (status, hijack) = http_exchange(
+            addr,
+            "POST",
+            "/v1/sessions",
+            Some(&token),
+            Some(r#"{"name":"verified"}"#),
+        )
+        .await;
+        assert_eq!(status, 400, "{hijack}");
+        assert_eq!(hijack["error"], "session_open_failed");
+
+        // Submit a turn and verify the created TaskAnchor has EvidenceRequired + criteria.
+        let (status, submitted) = http_exchange(
+            addr,
+            "POST",
+            "/v1/sessions/verified/turns",
+            Some(&token),
+            Some(r#"{"goal":"Verify report.md"}"#),
+        )
+        .await;
+        assert_eq!(status, 200, "{submitted}");
+        let task_id = submitted["task_id"].as_str().unwrap();
+        let (status, detail) = http_exchange(
+            addr,
+            "GET",
+            &format!("/v1/sessions/verified/tasks/{task_id}"),
+            Some(&token),
+            None,
+        )
+        .await;
+        assert_eq!(status, 200, "{detail}");
+        let criteria = detail["anchor"]["acceptance_criteria"]
+            .as_array()
+            .expect("acceptance_criteria array");
+        assert!(
+            criteria.iter().any(|c| c
+                .as_str()
+                .is_some_and(|s| s.contains("Report matches expected content"))),
+            "daemon verified-completion session must attach operator criteria, got: {detail}"
+        );
+        let (status, ver) = http_exchange(
+            addr,
+            "GET",
+            &format!("/v1/sessions/verified/tasks/{task_id}/verification"),
+            Some(&token),
+            None,
+        )
+        .await;
+        assert_eq!(status, 200, "{ver}");
+        assert_eq!(
+            ver["criteria"][0]["domain"], "direct-goal",
+            "daemon verified-completion session must bind operator criterion domain: {ver}"
+        );
+        // Wait for the mock turn to settle (or cancel it) and inspect the
+        // checkpointed TaskAnchor + tool requirements directly.
+        let _ = http_exchange(
+            addr,
+            "POST",
+            "/v1/sessions/verified/cancel",
+            Some(&token),
+            Some("{}"),
+        )
+        .await;
+        let (verified_plane, _) = daemon.session_plane("verified").await.unwrap();
+        let mut checkpoint = None;
+        let settle_deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+        while tokio::time::Instant::now() < settle_deadline {
+            if let Ok(cp) = verified_plane.checkpoints.as_ref().unwrap().capture().await {
+                checkpoint = Some(cp);
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        let cp = checkpoint.expect("verified session should reach idle for checkpoint capture");
+        let saved_task = cp
+            .tasks
+            .tasks
+            .iter()
+            .find(|t| t.id.to_string() == task_id)
+            .expect("created task must exist in checkpoint");
+        assert_eq!(
+            saved_task.anchor.completion_policy,
+            agent_runtime::TaskCompletionPolicy::EvidenceRequired,
+            "daemon verified-completion session must switch task policy to EvidenceRequired"
+        );
+        assert!(
+            saved_task
+                .tool_requirements
+                .entries
+                .iter()
+                .any(|req| req.tool_name == "verify.run"),
+            "daemon verified-completion session must install operator required_tools"
+        );
+        let (status, _) =
+            http_exchange(addr, "DELETE", "/v1/sessions/verified", Some(&token), None).await;
+        assert_eq!(status, 200);
+
+        // 2. MA-8b: workspace-bound session rejects unqualified open & mismatched ?workspace= routes.
+        let open_other = json!({"name": "other-ws", "workspace": other_workspace}).to_string();
+        let (status, opened_other) = http_exchange(
+            addr,
+            "POST",
+            "/v1/sessions",
+            Some(&token),
+            Some(&open_other),
+        )
+        .await;
+        assert_eq!(status, 200, "{opened_other}");
+
+        let (status, unqualified) = http_exchange(
+            addr,
+            "POST",
+            "/v1/sessions",
+            Some(&token),
+            Some(r#"{"name":"other-ws"}"#),
+        )
+        .await;
+        assert_eq!(status, 400, "{unqualified}");
+        assert_eq!(unqualified["error"], "session_open_failed");
+
+        let default_ws_q = percent_encode_path(&workspace);
+        let other_ws_q = percent_encode_path(&other_workspace);
+        let (status, wrong_snap) = http_exchange(
+            addr,
+            "GET",
+            &format!("/v1/sessions/other-ws/snapshot?workspace={default_ws_q}"),
+            Some(&token),
+            None,
+        )
+        .await;
+        assert_eq!(status, 409, "{wrong_snap}");
+        assert_eq!(wrong_snap["error"], "session_workspace_conflict");
+
+        let (status, wrong_del) = http_exchange(
+            addr,
+            "DELETE",
+            &format!("/v1/sessions/other-ws?workspace={default_ws_q}"),
+            Some(&token),
+            None,
+        )
+        .await;
+        assert_eq!(status, 409, "{wrong_del}");
+        assert_eq!(wrong_del["error"], "session_workspace_conflict");
+
+        let (status, right_del) = http_exchange(
+            addr,
+            "DELETE",
+            &format!("/v1/sessions/other-ws?workspace={other_ws_q}"),
+            Some(&token),
+            None,
+        )
+        .await;
+        assert_eq!(status, 200, "{right_del}");
+        assert_eq!(right_del["closed"], true);
+
+        // 3. MA-9: attached primary session cannot be orphaned via HTTP DELETE.
+        let (status, _) = http_exchange(
+            addr,
+            "POST",
+            "/v1/sessions",
+            Some(&token),
+            Some(r#"{"name":"donor"}"#),
+        )
+        .await;
+        assert_eq!(status, 200);
+        let (donor_plane, _) = daemon.session_plane("donor").await.unwrap();
+        daemon
+            .register_attached_session(
+                "primary".into(),
+                workspace.clone(),
+                sessions_root.join("primary"),
+                false,
+                false,
+                false,
+                "attached-test".into(),
+                None,
+                agent_workspace::TaskWorkspaceScope::default(),
+                donor_plane,
+            )
+            .await
+            .unwrap();
+        let (status, refused_del) =
+            http_exchange(addr, "DELETE", "/v1/sessions/primary", Some(&token), None).await;
+        assert_eq!(status, 409, "{refused_del}");
+        assert_eq!(refused_del["error"], "session_attached");
+        let (status, still_live) = http_exchange(
+            addr,
+            "GET",
+            "/v1/sessions/primary/snapshot",
+            Some(&token),
+            None,
+        )
+        .await;
+        assert_eq!(status, 200, "{still_live}");
+        let (status, _) =
+            http_exchange(addr, "DELETE", "/v1/sessions/donor", Some(&token), None).await;
+        assert_eq!(status, 200);
+
+        // 4. MA-7: startup boot failure cleanly shuts down the runtime and releases session.lock.
+        let bad_session =
+            agent_compose::sessions::NamedSession::open(&workspace, &sessions_root, "corrupt-boot")
+                .await
+                .unwrap();
+        let cp_dir = bad_session.state_dir().join("checkpoints");
+        std::fs::create_dir_all(&cp_dir).unwrap();
+        std::fs::write(cp_dir.join("checkpoint-corrupt.json"), b"{not valid").unwrap();
+        let failed = daemon
+            .open_session(OpenSessionRequest {
+                name: "corrupt-boot".into(),
+                ..Default::default()
+            })
+            .await;
+        assert!(failed.is_err(), "corrupt checkpoint must fail session open");
+        let _lock = bad_session
+            .acquire()
+            .expect("failed session open must cleanly release session.lock");
 
         stop.store(true, Ordering::Relaxed);
         server.await.unwrap();

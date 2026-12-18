@@ -98,6 +98,8 @@ pub use needs::{
 pub(crate) use snapshot::RecipeFailureFollowUp;
 pub use snapshot::RoundExecutionSnapshot;
 pub use snapshot::VerificationProjection;
+#[cfg(test)]
+pub(crate) use state::VerificationRecipeObservation;
 pub use state::{
     CompletionRepairPotential, CompletionRepairRecord, ExecutionState, FrontierObservation,
     NegativeExecutionFact, NegativeFactTransition, ResourceFact, ResourceFactKind,

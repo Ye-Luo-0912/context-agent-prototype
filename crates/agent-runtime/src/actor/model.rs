@@ -1099,10 +1099,14 @@ impl RuntimeActor {
     /// Prepare + spawn one model round: close the consumed tool frames,
     /// maintenance, materialize, assemble, then the model call as an
     /// operation.
-    pub(super) async fn spawn_model_operation(
-        &mut self,
-        op_tx: &mpsc::Sender<OperationCompletion>,
-    ) {
+    pub(super) fn spawn_model_operation<'a>(
+        &'a mut self,
+        op_tx: &'a mpsc::Sender<OperationCompletion>,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>> {
+        Box::pin(self.spawn_model_operation_inner(op_tx))
+    }
+
+    async fn spawn_model_operation_inner(&mut self, op_tx: &mpsc::Sender<OperationCompletion>) {
         // EXEC-7 (R2-08): a deferred explicit collect parks here — the round
         // assembles after the pass lands, so the eviction the model asked
         // for is in place before the next decision. This is the one funnel
@@ -1198,7 +1202,17 @@ impl RuntimeActor {
             .await;
     }
 
-    pub(super) async fn continue_model_operation_after_revalidation(
+    pub(super) fn continue_model_operation_after_revalidation<'a>(
+        &'a mut self,
+        op_tx: &'a mpsc::Sender<OperationCompletion>,
+        has_external_context: bool,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>> {
+        Box::pin(
+            self.continue_model_operation_after_revalidation_inner(op_tx, has_external_context),
+        )
+    }
+
+    async fn continue_model_operation_after_revalidation_inner(
         &mut self,
         op_tx: &mpsc::Sender<OperationCompletion>,
         has_external_context: bool,
@@ -2251,7 +2265,22 @@ impl RuntimeActor {
     /// EXEC-1: the round tail after the engine's materialization preview
     /// returned. Every await from here to the provider spawn is a bounded
     /// journal/event emission, so the actor's command lane stays live.
-    pub(super) async fn continue_model_operation_after_materialize(
+    pub(super) fn continue_model_operation_after_materialize<'a>(
+        &'a mut self,
+        plan: ModelRoundPlan,
+        foreground_budget: usize,
+        result: AgentResult<MaterializedContext>,
+        op_tx: &'a mpsc::Sender<OperationCompletion>,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>> {
+        Box::pin(self.continue_model_operation_after_materialize_inner(
+            plan,
+            foreground_budget,
+            result,
+            op_tx,
+        ))
+    }
+
+    async fn continue_model_operation_after_materialize_inner(
         &mut self,
         plan: ModelRoundPlan,
         foreground_budget: usize,
@@ -2886,45 +2915,7 @@ impl RuntimeActor {
         // The local repack target only sizes optional context. Price the
         // handoff against the provider window and the actual remaining wire budget.
         let extra_note_limit = max_input_budget;
-        let compact_review_parent = self.uses_compact_review_parent()
-            && reserve_current_receipt
-            && review_receipt.is_some()
-            && self.report_only_directive().is_some()
-            && !self.unresolved_procedural_verification();
-        if compact_review_parent {
-            for view in final_inputs.views_mut() {
-                if super::evidence_review::compact_review_parent_schema(&mut view.input) {
-                    view.total = view.cost();
-                }
-            }
-        }
         let mut wire = Box::pin(self.closeout_wire_room(&final_inputs.actual.input)).await;
-        // Quote the already packed parent and its minimum advisory before
-        // spending a decision on the child. Materialization stays a preview
-        // until an actual parent request consumes it.
-        if materialized.required_misses.is_empty()
-            && let Some(review) = Box::pin(self.prepare_evidence_review(
-                &final_inputs.actual.input,
-                &final_inputs.actual.body_cache_stats,
-                extra_note_limit,
-                reserve_current_receipt
-                    && self.report_only_directive().is_some()
-                    && !self.unresolved_procedural_verification(),
-            ))
-            .await
-        {
-            if !self.yield_to_steering(0, op_tx).await {
-                self.dispatch_evidence_review(review, op_tx).await;
-            }
-            return;
-        }
-        if let Some(note) = self.file_review_notice() {
-            let priced =
-                final_inputs.price_state_note(note, extra_note_limit, wire.as_ref(), |input| {
-                    self.closeout_body_bytes(input)
-                });
-            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
-        }
         let has_review = evidence_review.is_some();
         let review_source_current = evidence_review
             .as_ref()
@@ -3263,6 +3254,29 @@ impl RuntimeActor {
                 return;
             }
         }
+        // Quote the wire-repacked parent and its minimum advisory only after
+        // bounded wire repacking succeeds, so oversized pre-repack frames never
+        // poison `skipped_call` or bypass cumulative budget admission.
+        if materialized.required_misses.is_empty()
+            && let Some(review) = Box::pin(self.prepare_evidence_review(
+                &final_inputs.actual.input,
+                &final_inputs.actual.body_cache_stats,
+                extra_note_limit,
+            ))
+            .await
+        {
+            if !self.yield_to_steering(0, op_tx).await {
+                self.dispatch_evidence_review(review, op_tx).await;
+            }
+            return;
+        }
+        if let Some(note) = self.file_review_notice() {
+            let priced =
+                final_inputs.price_state_note(note, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+        }
         // COST-3 (D04): the destructured totals ARE the final derivation —
         // no extra message re-serialization for the accounting read, and no
         // branch-local counts that can drift from the published request.
@@ -3448,11 +3462,6 @@ impl RuntimeActor {
                     .current_state_frame
                     .extend_from_slice(&input.current_state_frame[late_state_start..]);
                 baseline_counterfactual.context_frame.extend(restored_notes);
-                if compact_review_parent {
-                    super::evidence_review::compact_review_parent_schema(
-                        &mut baseline_counterfactual,
-                    );
-                }
                 (&baseline_counterfactual, &input)
             } else {
                 let Some(treatment_input) = packing_input.as_ref() else {
@@ -4143,12 +4152,15 @@ impl RuntimeActor {
         } else if let Some(note) = self.model_output_preparation_note(progress) {
             input.current_state_frame.push(note);
         }
+        let indirect_unconfirmed_now =
+            self.indirect_source_unconfirmed_now(&input, history, &stats);
         if let Some(note) = self.state.turn.as_ref().and_then(|turn| {
             turn.reply_evidence.recovery_note(
                 &turn.execution,
                 &stats.file_body_windows,
                 &turn.turn_frame,
                 &input.turn_frame,
+                indirect_unconfirmed_now,
             )
         }) {
             input.current_state_frame.push(note);

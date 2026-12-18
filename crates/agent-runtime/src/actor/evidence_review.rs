@@ -23,10 +23,12 @@ mod pair;
 use explore::Exploration;
 
 const REVIEW_OUTPUT_TOKENS: usize = 512;
+const MAX_EVIDENCE_REVIEWS_PER_TURN: usize = 4;
 
 #[derive(Default)]
 pub(super) struct EvidenceReview {
     started: Option<(OperationId, ReviewBasis)>,
+    reviewed_calls: Vec<String>,
     report: Option<ReviewReport>,
     skipped_call: Option<String>,
     requested_file: Option<(String, FileReviewRequest)>,
@@ -37,7 +39,6 @@ pub(super) struct EvidenceReview {
     file_review_notice: Option<String>,
     included_with: Option<PackedParentReview>,
     complete_parent_reservation: Option<u64>,
-    compact_parent: bool,
     prior_source_revisions: BTreeMap<String, Option<String>>,
 }
 
@@ -62,12 +63,65 @@ impl EvidenceReview {
     }
 }
 
+#[cfg(test)]
+impl EvidenceReview {
+    pub(super) fn set_started_for_test(
+        &mut self,
+        op: OperationId,
+        call_id: &str,
+        recipe_id: &str,
+        receipt: &str,
+    ) {
+        self.set_started_with_digest_for_test(
+            op,
+            call_id,
+            recipe_id,
+            receipt,
+            ContentDigest::sha256_bytes(b"fixture-source"),
+        );
+    }
+
+    pub(super) fn set_started_with_digest_for_test(
+        &mut self,
+        op: OperationId,
+        call_id: &str,
+        recipe_id: &str,
+        receipt: &str,
+        digest: ContentDigest,
+    ) {
+        self.started = Some((
+            op,
+            ReviewBasis {
+                directive_revision: 0,
+                call_id: call_id.to_owned(),
+                recipe_id: recipe_id.to_owned(),
+                receipt: receipt.to_owned(),
+                scope: VerificationSourceScope::Project,
+                digest,
+                observation_window: None,
+                file: None,
+                sources: None,
+                cited_windows: Vec::new(),
+            },
+        ));
+    }
+
+    pub(super) fn has_report_for_test(&self) -> bool {
+        self.report.is_some()
+    }
+
+    pub(super) fn is_limits_for_test(&self) -> bool {
+        matches!(self.report, Some(ReviewReport::Limits { .. }))
+    }
+}
+
 #[derive(Clone)]
 enum ReviewReport {
     Full(ReviewText),
     Limits {
         unverified: String,
         observed: Option<String>,
+        omitted: bool,
     },
 }
 
@@ -80,6 +134,7 @@ struct ReviewText {
 struct ReviewSections<'a> {
     detail: &'a str,
     unverified: Option<&'a str>,
+    complete: bool,
 }
 
 impl ReviewText {
@@ -147,6 +202,7 @@ impl ReviewText {
         Some(ReviewSections {
             detail: observed.unwrap_or(before).trim(),
             unverified: (complete && !limits.is_empty()).then_some(limits),
+            complete,
         })
     }
 
@@ -223,7 +279,29 @@ pub(super) struct ReviewPacket {
     input: ModelInput,
     output_cap: u32,
     basis: ReviewBasis,
-    compact_parent: bool,
+}
+
+#[cfg(test)]
+impl ReviewPacket {
+    pub(super) fn for_test(call_id: &str, recipe_id: &str) -> Self {
+        let digest = ContentDigest::sha256_bytes(b"fixture");
+        Self {
+            input: ModelInput::default(),
+            output_cap: 128,
+            basis: ReviewBasis {
+                directive_revision: 0,
+                call_id: call_id.to_owned(),
+                recipe_id: recipe_id.to_owned(),
+                receipt: format!("artifact://v1/{}/process/{digest}", RunId::new()),
+                scope: VerificationSourceScope::Project,
+                digest,
+                observation_window: None,
+                file: None,
+                sources: None,
+                cited_windows: Vec::new(),
+            },
+        }
+    }
 }
 
 pub(super) struct ParentEvidenceReview {
@@ -426,6 +504,7 @@ impl ParentEvidenceReview {
             ReviewReport::Limits {
                 unverified,
                 observed,
+                omitted: initially_omitted,
             } => {
                 let mut limits = |unverified: &str, omitted, excerpt: Option<&str>| {
                     let mut data =
@@ -440,8 +519,8 @@ impl ParentEvidenceReview {
                 };
                 let complete = observed
                     .as_deref()
-                    .and_then(|text| limits(unverified, false, Some(text)))
-                    .or_else(|| limits(unverified, false, None));
+                    .and_then(|text| limits(unverified, *initially_omitted, Some(text)))
+                    .or_else(|| limits(unverified, *initially_omitted, None));
                 return if allow_partial_limits {
                     complete
                         .or_else(|| {
@@ -573,19 +652,43 @@ impl RuntimeActor {
             .started
             .as_ref()
             .is_some_and(|(_, basis)| !basis.is_file_based())
-            && let Some(ReviewReport::Full(report)) = &review.report
-            && let Some(sections) = report.sections()
-            && let Some(limits) = sections.unverified
+            && let Some(ReviewReport::Full(report)) = review.report.take()
         {
-            review.report = Some(ReviewReport::Limits {
-                unverified: limits.to_owned(),
-                observed: (!sections.detail.is_empty() && sections.detail.len() <= 180)
-                    .then(|| sections.detail.to_owned()),
-            });
+            review.report = match report.sections() {
+                Some(sections) => match sections.unverified {
+                    Some(limits) => Some(ReviewReport::Limits {
+                        unverified: limits.to_owned(),
+                        observed: (!sections.detail.is_empty() && sections.detail.len() <= 180)
+                            .then(|| sections.detail.to_owned()),
+                        omitted: false,
+                    }),
+                    // Explicit empty unverified section (e.g. `unverified: []`)
+                    // means all items were verified; clear the full report once
+                    // the parent has consumed it so later rounds stop repeating it.
+                    None if sections.complete => None,
+                    // Truncated `Still unverified` section: retain a compact
+                    // omission marker instead of repeating the full envelope.
+                    None => Some(ReviewReport::Limits {
+                        unverified: String::new(),
+                        observed: None,
+                        omitted: true,
+                    }),
+                },
+                // Unstructured prose without JSON/headings: compact to a bounded
+                // limitation excerpt so subsequent rounds stay bounded and never
+                // repeat the full review header verbatim.
+                None => {
+                    let trimmed = report.text.trim();
+                    let compact = agent_contracts::bounded_preview(trimmed, 256);
+                    let omitted = compact.len() < report.original_bytes;
+                    (!compact.is_empty()).then_some(ReviewReport::Limits {
+                        unverified: compact,
+                        observed: None,
+                        omitted,
+                    })
+                }
+            };
         }
-        // If a provider returned unstructured prose, keep that bounded
-        // advisory instead of silently treating its scope as known or gone.
-        // Each later projection still checks the same current receipt basis.
         tracing::debug!(%parent, "parent model returned after receiving evidence review");
         if let Some(handoff) = packed.file_review
             && turn.execution.directive_revision == handoff.directive_revision
@@ -620,19 +723,6 @@ impl RuntimeActor {
             && self
                 .current_evidence_review_report()
                 .is_some_and(|review| review.current_receipt().is_some())
-    }
-
-    pub(super) fn uses_compact_review_parent(&self) -> bool {
-        self.state.turn.as_ref().is_some_and(|turn| {
-            turn.evidence_review.compact_parent
-                && turn
-                    .evidence_review
-                    .started
-                    .as_ref()
-                    .is_some_and(|(_, basis)| {
-                        basis.directive_revision == turn.execution.directive_revision
-                    })
-        })
     }
 
     pub(super) fn offer_counterexample_review(&self) -> bool {
@@ -792,7 +882,6 @@ impl RuntimeActor {
         packed_parent: &ModelInput,
         stats: &crate::prompt::ProtocolBodyAssemblyStats,
         parent_context_limit: usize,
-        can_project_report_schema: bool,
     ) -> Option<ReviewPacket> {
         self.state.task_id?;
         let turn = self.state.turn.as_mut()?;
@@ -804,110 +893,121 @@ impl RuntimeActor {
                 Some("Independent review incomplete. The selected read was not confirmed.".into());
             return None;
         }
-        if turn.evidence_review.started.is_some() {
+        if !self.state.usage_audit_failures.is_empty() || self.state.usage_audit_overflow {
             return None;
         }
-        let counterexample = turn.evidence_review.requested_counterexample.take();
-        let requested = turn.evidence_review.requested_file.take();
-        if let Some((call, directive_revision, observation)) = counterexample {
-            return match self
-                .counterexample_packet(
-                    call,
-                    directive_revision,
-                    observation,
-                    packed_parent,
-                    parent_context_limit,
-                )
+        if turn.evidence_review.started.is_none() {
+            let counterexample = turn.evidence_review.requested_counterexample.take();
+            let requested = turn.evidence_review.requested_file.take();
+            if let Some((call, directive_revision, observation)) = counterexample {
+                return match self
+                    .counterexample_packet(
+                        call,
+                        directive_revision,
+                        observation,
+                        packed_parent,
+                        parent_context_limit,
+                    )
+                    .await
+                {
+                    Ok(packet) => Some(packet),
+                    Err(reason) => {
+                        self.state.turn.as_mut()?.evidence_review.file_review_notice = Some(
+                            format!(
+                                "No independent counterexample review was performed. Status: {reason}."
+                            ),
+                        );
+                        None
+                    }
+                };
+            }
+            let turn = self.state.turn.as_ref()?;
+            let selected = match requested.as_ref() {
+                Some((source_call, request)) => {
+                    unique_file_review_source(&turn.turn_frame, source_call)
+                        .map(|(output, facts)| (output, facts, request.question.as_str()))
+                }
+                None => requested_file_review(&turn.turn_frame),
+            };
+            if self.services.file_review
+                && let Some((output, facts, question)) = selected
+                && turn.evidence_review.skipped_call.as_ref() != Some(&output.call_id)
+            {
+                let review = self
+                    .file_review_packet(
+                        output,
+                        facts,
+                        question,
+                        packed_parent,
+                        parent_context_limit,
+                    )
+                    .await;
+                return match review {
+                    Ok(packet) => Some(packet),
+                    Err(reason) => {
+                        let call = output.call_id.clone();
+                        let review = &mut self.state.turn.as_mut()?.evidence_review;
+                        review.skipped_call = Some(call.clone());
+                        if requested.is_some() {
+                            review.file_review_notice = Some(format!(
+                                "No independent file review was performed. Status: {reason}."
+                            ));
+                        }
+                        let _ = self
+                            .core
+                            .emit_warning(format!("File review skipped for {call}: {reason}"))
+                            .await;
+                        None
+                    }
+                };
+            }
+            if let Some(outcome) = self
+                .decision_packet(turn, packed_parent, stats, parent_context_limit)
                 .await
             {
-                Ok(packet) => Some(packet),
-                Err(reason) => {
-                    self.state.turn.as_mut()?.evidence_review.file_review_notice = Some(format!(
-                        "No independent counterexample review was performed. Status: {reason}."
-                    ));
-                    None
-                }
-            };
-        }
-        let turn = self.state.turn.as_ref()?;
-        let selected = match requested.as_ref() {
-            Some((source_call, request)) => {
-                unique_file_review_source(&turn.turn_frame, source_call)
-                    .map(|(output, facts)| (output, facts, request.question.as_str()))
+                let review = &mut self.state.turn.as_mut()?.evidence_review;
+                return match outcome {
+                    Ok((packet, draft)) => {
+                        review.decision_draft = Some(draft);
+                        Some(packet)
+                    }
+                    Err(reason) => {
+                        review.file_review_notice =
+                            Some(format!("Decision review unavailable: {reason}."));
+                        None
+                    }
+                };
             }
-            None => requested_file_review(&turn.turn_frame),
-        };
-        if self.services.file_review
-            && let Some((output, facts, question)) = selected
-            && turn.evidence_review.skipped_call.as_ref() != Some(&output.call_id)
-        {
-            let review = self
-                .file_review_packet(output, facts, question, packed_parent, parent_context_limit)
-                .await;
-            return match review {
-                Ok(packet) => Some(packet),
-                Err(reason) => {
-                    let call = output.call_id.clone();
-                    let review = &mut self.state.turn.as_mut()?.evidence_review;
-                    review.skipped_call = Some(call.clone());
-                    if requested.is_some() {
-                        review.file_review_notice = Some(format!(
-                            "No independent file review was performed. Status: {reason}."
-                        ));
+            if self.services.independent_handoff
+                && self.services.handoff_reserve
+                && (self.services.decision_review != crate::DecisionReview::Choice
+                    || self.services.handoff_choice)
+                && let Some(result) = self
+                    .independent_packet(packed_parent, stats, parent_context_limit)
+                    .await
+            {
+                return match result {
+                    Ok(packet) => Some(packet),
+                    Err(reason) => {
+                        self.state.turn.as_mut()?.evidence_review.skipped_call =
+                            Some(INDEPENDENT_HANDOFF.into());
+                        if self.services.handoff_choice {
+                            self.state.turn.as_mut()?.evidence_review.file_review_notice =
+                                Some(format!("Requested handoff review not performed: {reason}."));
+                        }
+                        let _ = self
+                            .core
+                            .emit_warning(format!("Independent handoff review skipped: {reason}"))
+                            .await;
+                        None
                     }
-                    let _ = self
-                        .core
-                        .emit_warning(format!("File review skipped for {call}: {reason}"))
-                        .await;
-                    None
-                }
-            };
-        }
-        if let Some(outcome) = self
-            .decision_packet(turn, packed_parent, stats, parent_context_limit)
-            .await
-        {
-            let review = &mut self.state.turn.as_mut()?.evidence_review;
-            return match outcome {
-                Ok((packet, draft)) => {
-                    review.decision_draft = Some(draft);
-                    Some(packet)
-                }
-                Err(reason) => {
-                    review.file_review_notice =
-                        Some(format!("Decision review unavailable: {reason}."));
-                    None
-                }
-            };
-        }
-        if self.services.independent_handoff
-            && self.services.handoff_reserve
-            && (self.services.decision_review != crate::DecisionReview::Choice
-                || self.services.handoff_choice)
-            && let Some(result) = self
-                .independent_packet(packed_parent, stats, parent_context_limit)
-                .await
-        {
-            return match result {
-                Ok(packet) => Some(packet),
-                Err(reason) => {
-                    self.state.turn.as_mut()?.evidence_review.skipped_call =
-                        Some(INDEPENDENT_HANDOFF.into());
-                    if self.services.handoff_choice {
-                        self.state.turn.as_mut()?.evidence_review.file_review_notice =
-                            Some(format!("Requested handoff review not performed: {reason}."));
-                    }
-                    let _ = self
-                        .core
-                        .emit_warning(format!("Independent handoff review skipped: {reason}"))
-                        .await;
-                    None
-                }
-            };
+                };
+            }
         }
         if !self.services.evidence_review() {
             return None;
         }
+        let turn = self.state.turn.as_ref()?;
         let mut later_source_uncertain = false;
         let (output, facts) = turn
             .turn_frame
@@ -927,6 +1027,19 @@ impl RuntimeActor {
                     .is_some_and(|f| f.may_mutate_workspace() == Some(false));
                 None
             })?;
+        if turn
+            .evidence_review
+            .reviewed_calls
+            .contains(&output.call_id)
+            || turn
+                .evidence_review
+                .started
+                .as_ref()
+                .is_some_and(|(_, basis)| basis.is_file_based() || basis.call_id == output.call_id)
+            || turn.evidence_review.reviewed_calls.len() >= MAX_EVIDENCE_REVIEWS_PER_TURN
+        {
+            return None;
+        }
         if turn.evidence_review.skipped_call.as_ref() == Some(&output.call_id) {
             return None;
         }
@@ -939,14 +1052,8 @@ impl RuntimeActor {
         } else if later_source_uncertain {
             Err("later_workspace_effect")
         } else {
-            self.review_packet(
-                output,
-                facts,
-                packed_parent,
-                parent_context_limit,
-                can_project_report_schema,
-            )
-            .await
+            self.review_packet(output, facts, packed_parent, parent_context_limit)
+                .await
         };
         match packet {
             Ok(packet) => Some(packet),
@@ -1197,7 +1304,6 @@ impl RuntimeActor {
             input,
             output_cap: output_cap as u32,
             basis,
-            compact_parent: false,
         })
     }
 
@@ -1207,7 +1313,6 @@ impl RuntimeActor {
         facts: Option<&ToolExecutionFacts>,
         packed_parent: &ModelInput,
         parent_context_limit: usize,
-        can_project_report_schema: bool,
     ) -> Result<ReviewPacket, &'static str> {
         let turn = self.state.turn.as_ref().ok_or("turn_unavailable")?;
         let facts = facts.ok_or("native_facts_unavailable")?;
@@ -1343,28 +1448,14 @@ impl RuntimeActor {
                 Ok(None)
             }
         };
+        // Price the parent's existing tool surface unmodified. Never mutate
+        // tool schemas mid-turn, which invalidates KV cache from byte 0 and
+        // hides fields needed to act on reviewer caveats.
         let mut parent = packed_parent.clone();
         parent
             .current_state_frame
             .push(ParentEvidenceReview::minimum_note(&basis));
-        let ordinary_price = price_parent(&parent);
-        let report_price = if can_project_report_schema
-            && parent_dispatches == 1
-            && snapshot
-                .as_ref()
-                .is_some_and(|snapshot| snapshot.input_limit.is_some())
-            && compact_review_parent_schema(&mut parent)
-        {
-            Some(price_parent(&parent))
-        } else {
-            None
-        };
-        if let Err(reason) = ordinary_price
-            && !(reason == "parent_input_reserved"
-                && report_price.is_some_and(|price| price.is_ok()))
-        {
-            return Err(reason);
-        }
+        let ordinary_price = price_parent(&parent)?;
 
         let (prefix, capture_bytes) = tokio::time::timeout(
             Duration::from_millis(250),
@@ -1390,58 +1481,62 @@ impl RuntimeActor {
         if body.is_none() {
             source["excerpt_omitted"] = serde_json::json!("non_text_capture");
         }
-        let fit = |ledger: Option<(u64, u64)>| {
-            fit_review_input(source.clone(), body, capture_bytes, |input| {
-                let estimated = crate::budget::model_message_tokens(&input.into_messages());
-                if estimated > input_window {
-                    return Err("review_context_budget");
+        let input = fit_review_input(source, body, capture_bytes, |input| {
+            let estimated = crate::budget::model_message_tokens(&input.into_messages());
+            if estimated > input_window {
+                return Err("review_context_budget");
+            }
+            if let Some((room, overhead)) = ordinary_price {
+                let mut request = input
+                    .clone()
+                    .into_request(Default::default(), CancellationToken::new());
+                request.max_output_tokens = Some(output_cap as u32);
+                if let (Some(routing), Some(task)) =
+                    (self.services.cache_routing(), self.state.task_id)
+                {
+                    request.prompt_cache_key =
+                        Some(routing.key_for(&task.to_string(), "evidence-review"));
                 }
-                if let Some((room, overhead)) = ledger {
-                    let mut request = input
-                        .clone()
-                        .into_request(Default::default(), CancellationToken::new());
-                    request.max_output_tokens = Some(output_cap as u32);
-                    if let (Some(routing), Some(task)) =
-                        (self.services.cache_routing(), self.state.task_id)
-                    {
-                        request.prompt_cache_key =
-                            Some(routing.key_for(&task.to_string(), "evidence-review"));
-                    }
-                    let cost = (transport
-                        .closeout_request_body_bytes(&request)
-                        .ok_or("shared_budget_unconfirmed")?
-                        as u64)
-                        .saturating_add(overhead);
-                    if cost > room {
-                        return Err("parent_input_reserved");
-                    }
+                let cost = (transport
+                    .closeout_request_body_bytes(&request)
+                    .ok_or("shared_budget_unconfirmed")? as u64)
+                    .saturating_add(overhead);
+                if cost > room {
+                    return Err("parent_input_reserved");
                 }
-                Ok(())
-            })
-        };
-        let (input, compact_parent) = match ordinary_price.and_then(fit) {
-            Ok(input) => (input, false),
-            Err("parent_input_reserved") if report_price.is_some() => (
-                report_price
-                    .expect("report price was checked")
-                    .and_then(fit)?,
-                true,
-            ),
-            Err(reason) => return Err(reason),
-        };
+            }
+            Ok(())
+        })?;
         Ok(ReviewPacket {
             input,
             output_cap: output_cap as u32,
             basis,
-            compact_parent,
         })
     }
 
-    pub(super) async fn dispatch_evidence_review(
+    pub(super) fn dispatch_evidence_review<'a>(
+        &'a mut self,
+        review: ReviewPacket,
+        op_tx: &'a mpsc::Sender<OperationCompletion>,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>> {
+        Box::pin(self.dispatch_evidence_review_inner(review, op_tx))
+    }
+
+    async fn dispatch_evidence_review_inner(
         &mut self,
         review: ReviewPacket,
         op_tx: &mpsc::Sender<OperationCompletion>,
     ) {
+        if !self.state.usage_audit_failures.is_empty() || self.state.usage_audit_overflow {
+            self.fail_round_preparation(
+                "usage_audit_evidence_review_dispatch",
+                AgentError::RecoveryRequired(
+                    "evidence review dispatch waits for unresolved usage audit writes".into(),
+                ),
+            )
+            .await;
+            return;
+        }
         let Some(turn) = self.state.turn.as_ref() else {
             return;
         };
@@ -1465,7 +1560,12 @@ impl RuntimeActor {
             return;
         };
         let receipt = review.basis.receipt.clone();
-        turn.evidence_review.compact_parent = review.compact_parent;
+        turn.evidence_review.report = None;
+        turn.evidence_review.included_with = None;
+        turn.evidence_review.skipped_call = None;
+        turn.evidence_review
+            .reviewed_calls
+            .push(review.basis.call_id.clone());
         turn.evidence_review.started = Some((operation_id, review.basis));
         turn.op = Some(InFlightOp {
             operation_id,
@@ -1711,7 +1811,7 @@ impl RuntimeActor {
         Some(report)
     }
 
-    fn current_evidence_review_report(&self) -> Option<ParentEvidenceReview> {
+    pub(super) fn current_evidence_review_report(&self) -> Option<ParentEvidenceReview> {
         let turn = self.state.turn.as_ref()?;
         let review = &turn.evidence_review;
         let report = review.report.as_ref()?;
@@ -1735,6 +1835,14 @@ impl RuntimeActor {
             && execution.verification_fact_basis_is_current(fact);
         if matches_source {
             Some(ParentEvidenceReview::from_current_report(basis, report))
+        } else if fact.evidence_ref.as_deref() != Some(&receipt)
+            && fact.ok
+            && execution.verification_fact_basis_is_current(fact)
+        {
+            // A newer valid verification run superseded the previously
+            // reviewed receipt. Do not hold back the fresh closeout with a
+            // stale withholding notice from the older receipt.
+            None
         } else {
             let status = if observation.source_changed {
                 "source_changed"
@@ -2104,46 +2212,6 @@ fn historical_review_message(
     })
 }
 
-/// The final-report action uses these existing fields and their original
-/// constraints. This changes only the advertised schema for a priced parent
-/// request. Core still validates any invocation against the native tool.
-pub(super) fn compact_review_parent_schema(input: &mut ModelInput) -> bool {
-    let Some(spec) = input
-        .tool_schemas
-        .iter_mut()
-        .find(|spec| spec.name == "task.manage")
-    else {
-        return false;
-    };
-    let schema = &mut spec.input_schema;
-    let Some(required) = schema["required"].as_array() else {
-        return false;
-    };
-    if required.len() != 1 || required[0].as_str() != Some("base_anchor_revision") {
-        return false;
-    }
-    let Some(properties) = schema
-        .get_mut("properties")
-        .and_then(serde_json::Value::as_object_mut)
-    else {
-        return false;
-    };
-    let fields = [
-        "base_anchor_revision",
-        "execution_disposition",
-        "final_answer",
-    ];
-    if properties.len() <= fields.len() || !fields.iter().all(|name| properties.contains_key(*name))
-    {
-        return false;
-    }
-    properties.retain(|name, _| fields.contains(&name.as_str()));
-    schema["description"] = serde_json::json!(
-        "Report the outcome using the current anchor revision and evidence from this turn."
-    );
-    true
-}
-
 // Select the operator's test question, without copying dialogue, unrelated
 // paragraphs, or model-supplied task state into a second inference.
 fn review_focus(directive: &str, recipe: &str) -> Option<String> {
@@ -2182,7 +2250,6 @@ fn review_focus(directive: &str, recipe: &str) -> Option<String> {
         .join(" ");
     (!relevant.is_empty()).then(|| agent_contracts::bounded_preview(&relevant, 280))
 }
-
 fn parent_review_room(
     snapshot: &agent_contracts::CumulativeBudgetSnapshot,
     parent_dispatches: u64,
@@ -2540,6 +2607,7 @@ mod tests {
         let report = ReviewReport::Limits {
             unverified: limits.to_owned(),
             observed: Some(sections.detail.to_owned()),
+            omitted: false,
         };
         let packet = ParentEvidenceReview::from_current_report(&review_basis(), &report)
             .fit_preserving_limits(|message| (message.content.len() <= 220).then_some(message))
@@ -2770,54 +2838,23 @@ mod tests {
     }
 
     #[test]
-    fn compressed_parent_schema_preserves_report_fields_and_other_tools() {
-        let check = json!({"type":"object","additionalProperties":false});
-        let mut input = ModelInput {
-            tool_schemas: vec![
-                ToolSpec {
-                    name: "task.manage".into(),
-                    input_schema: json!({
-                        "type":"object","additionalProperties":false,"required":["base_anchor_revision"],
-                        "properties":{
-                           "base_anchor_revision":{"type":"integer"},
-                           "execution_disposition":check,
-                           "final_answer":{"type":"string"},
-                           "validation_checks":{"type":"array"}
-                        }
-                    }),
-                    ..Default::default()
-                },
-                ToolSpec {
-                    name: "fs.read".into(),
-                    input_schema: check.clone(),
-                    ..Default::default()
-                },
-            ],
-            ..Default::default()
-        };
-        assert!(compact_review_parent_schema(&mut input));
-        let schema = &input.tool_schemas[0].input_schema;
-        assert_eq!(schema["required"], json!(["base_anchor_revision"]));
-        assert_eq!(schema["properties"]["execution_disposition"], check);
-        assert_eq!(
-            schema["properties"]["final_answer"],
-            json!({"type":"string"})
-        );
-        assert!(schema["properties"].get("validation_checks").is_none());
-        assert_eq!(input.tool_schemas[1].input_schema, check);
-    }
-
-    #[test]
     fn structured_reviewer_report_keeps_each_unverified_case() {
         let report = ReviewText::from_model(
             r#"{"observed":"One test rejected -4.","unverified":["Zero was not tested.","Positive inputs were not tested."]}"#,
         );
         let sections = report.sections().unwrap();
+        assert!(sections.complete);
         assert_eq!(sections.detail, "One test rejected -4.");
         assert_eq!(
             sections.unverified,
             Some("- Zero was not tested.\n- Positive inputs were not tested.")
         );
+        let all_verified =
+            ReviewText::from_model(r#"{"observed":"All 5 cases passed.","unverified":[]}"#);
+        let empty_sections = all_verified.sections().unwrap();
+        assert!(empty_sections.complete);
+        assert_eq!(empty_sections.detail, "All 5 cases passed.");
+        assert_eq!(empty_sections.unverified, None);
         let plain = ReviewText::from_model("The receipt says nothing about input 0.");
         assert!(plain.sections().is_none());
         assert_eq!(plain.text, "The receipt says nothing about input 0.");
@@ -2844,6 +2881,7 @@ mod tests {
                 ReviewReport::Limits {
                     unverified,
                     observed: None,
+                    omitted: false,
                 },
                 180,
             ),

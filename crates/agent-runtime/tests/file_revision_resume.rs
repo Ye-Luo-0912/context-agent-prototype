@@ -26,6 +26,8 @@ const RESTORED_BODIES: &str = "RESTORED TURN BODIES (verified windows included i
 struct CapturedModel {
     cold: bool,
     requests: Mutex<Vec<Vec<ModelMessage>>>,
+    oracle: Mutex<Option<Arc<StalledOracle>>>,
+    completed_at_round0: Mutex<Option<Vec<String>>>,
 }
 
 impl CapturedModel {
@@ -33,7 +35,13 @@ impl CapturedModel {
         Self {
             cold,
             requests: Mutex::new(Vec::new()),
+            oracle: Mutex::new(None),
+            completed_at_round0: Mutex::new(None),
         }
+    }
+
+    fn observe_oracle(&self, oracle: Arc<StalledOracle>) {
+        *self.oracle.lock().unwrap() = Some(oracle);
     }
 }
 
@@ -50,6 +58,12 @@ impl ModelTransport for CapturedModel {
     async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
         let mut requests = self.requests.lock().unwrap();
         let round = requests.len();
+        if round == 0
+            && let Some(oracle) = self.oracle.lock().unwrap().as_ref()
+        {
+            *self.completed_at_round0.lock().unwrap() =
+                Some(oracle.completed.lock().unwrap().clone());
+        }
         requests.push(request.messages);
         assert!(
             round < 3,
@@ -272,47 +286,19 @@ async fn stalled_revision_does_not_force_a_cold_reread_of_an_unchanged_sibling()
 
     std::fs::write(directory.path().join(NEW_CHANGED.0), NEW_CHANGED.1).unwrap();
     let cold_model = Arc::new(CapturedModel::new(true));
-    let (cold, oracle) = runtime(directory.path(), cold_model.clone(), VersionDelay::Always).await;
+    let (cold, oracle) = runtime(directory.path(), cold_model.clone(), VersionDelay::First).await;
+    cold_model.observe_oracle(oracle.clone());
     cold.restore(serde_json::from_slice(&checkpoint).unwrap())
         .await
         .unwrap();
     let mut events = cold.handle().subscribe();
     assert_eq!(cold.handle().continue_active_task().await.unwrap(), task);
-    let mut reads = Vec::new();
-    let mut source_unconfirmed = false;
-    tokio::time::timeout(Duration::from_secs(30), async {
-        loop {
-            match events.recv().await.unwrap().event {
-                RuntimeEvent::ToolFinished { output, .. } if output.tool_name == "fs.read" => {
-                    assert!(output.ok);
-                    reads.push(output.metadata["path"].as_str().unwrap().to_owned());
-                }
-                RuntimeEvent::Failure { message, .. } => {
-                    source_unconfirmed |=
-                        message.contains("unconfirmed") && message.contains(BLOCKED.0);
-                }
-                RuntimeEvent::TurnFailed {
-                    class: agent_contracts::RuntimeFailureClass::Runtime,
-                    ..
-                } => break,
-                RuntimeEvent::AssistantMessage { .. } | RuntimeEvent::TurnCompleted => {
-                    panic!("a source still timed out at publication cannot be reported as current");
-                }
-                _ => {}
-            }
-        }
-    })
-    .await
-    .unwrap();
+    let reads = read_paths(&mut events).await;
     let saved = cold.checkpoint().await.unwrap();
     cold.shutdown().await.unwrap();
     assert_eq!(saved.current_task_id, Some(task));
 
     let requests = cold_model.requests.lock().unwrap();
-    assert!(
-        source_unconfirmed,
-        "the terminal must name the stalled source"
-    );
     let restored = requests[0]
         .iter()
         .find(|message| message.content.starts_with(RESTORED_BODIES));
@@ -333,19 +319,33 @@ async fn stalled_revision_does_not_force_a_cold_reread_of_an_unchanged_sibling()
     });
     let ready_restored = restored.is_some_and(|message| message.content.contains(READY.1));
     let started = oracle.started.lock().unwrap();
+    let completed_before_reads = cold_model
+        .completed_at_round0
+        .lock()
+        .unwrap()
+        .clone()
+        .expect("round 0 must observe cold-resume oracle completion state");
     let completed = oracle.completed.lock().unwrap();
     println!(
         "COLD_VERSION_QUERY_NATIVE={}",
         json!({"same_task":true,"warm_reads":warm_reads,"cold_reads":reads,"cold_requests":requests.len(),
                "ready_restored":ready_restored,"changed_checked":changed_checked,
                "blocked_checked":blocked_checked,"version_queries_started":*started,
+               "version_queries_completed_before_reads":completed_before_reads,
                "version_queries_completed":*completed,"external_requests":0})
     );
 
     assert!(started.iter().any(|path| path == BLOCKED.0));
-    assert!(!completed.iter().any(|path| path == BLOCKED.0));
+    assert!(
+        !completed_before_reads.iter().any(|path| path == BLOCKED.0),
+        "cold-resume version lookup for blocked.txt must stall before native reads"
+    );
     assert!(completed.iter().any(|path| path == READY.0));
     assert!(completed.iter().any(|path| path == NEW_CHANGED.0));
+    assert!(
+        completed.iter().any(|path| path == BLOCKED.0),
+        "turn-end reply freshness recheck confirms blocked.txt before publishing"
+    );
     assert!(
         !blocked_checked,
         "the timed-out file cannot appear checked before a native read"
@@ -570,6 +570,115 @@ impl ModelTransport for ArtifactReturnModel {
             response_state: None,
         })
     }
+}
+
+#[tokio::test]
+async fn permanently_stalled_oracle_fails_closed_before_publishing_current_evidence() {
+    struct FailClosedModel {
+        requests: Mutex<Vec<Vec<ModelMessage>>>,
+    }
+
+    #[async_trait::async_trait]
+    impl ModelTransport for FailClosedModel {
+        fn capabilities(&self) -> ModelCapabilities {
+            ModelCapabilities {
+                context_window: Some(32_000),
+                max_output_tokens: 128,
+                ..Default::default()
+            }
+        }
+
+        async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
+            let mut requests = self.requests.lock().unwrap();
+            let round = requests.len();
+            requests.push(request.messages);
+            if round == 0 {
+                return Ok(ModelOutput {
+                    content: String::new(),
+                    tool_calls: vec![
+                        ToolCall {
+                            id: "fc-read-0".into(),
+                            name: "fs.read".into(),
+                            arguments: json!({"path": NEW_CHANGED.0}),
+                        },
+                        ToolCall {
+                            id: "fc-read-1".into(),
+                            name: "fs.read".into(),
+                            arguments: json!({"path": BLOCKED.0}),
+                        },
+                    ],
+                    usage: Default::default(),
+                    response_state: None,
+                });
+            }
+            Ok(ModelOutput {
+                content: "Current file evidence is ready for operator review.".into(),
+                tool_calls: Vec::new(),
+                usage: Default::default(),
+                response_state: None,
+            })
+        }
+    }
+
+    let directory = tempfile::tempdir().unwrap();
+    let (checkpoint, task, _) = seed_checkpoint(directory.path()).await;
+    std::fs::write(directory.path().join(NEW_CHANGED.0), NEW_CHANGED.1).unwrap();
+    let model = Arc::new(FailClosedModel {
+        requests: Mutex::new(Vec::new()),
+    });
+    let (cold, oracle) = runtime(directory.path(), model.clone(), VersionDelay::Always).await;
+    cold.restore(serde_json::from_slice(&checkpoint).unwrap())
+        .await
+        .unwrap();
+    let mut events = cold.handle().subscribe();
+    assert_eq!(cold.handle().continue_active_task().await.unwrap(), task);
+
+    let (failed, failure_message) = tokio::time::timeout(Duration::from_secs(30), async {
+        let mut failure_message = None;
+        loop {
+            match events.recv().await.unwrap().event {
+                RuntimeEvent::Failure { message, .. } => failure_message = Some(message),
+                RuntimeEvent::TurnFailed { .. } => return (true, failure_message),
+                RuntimeEvent::TurnCompleted => return (false, failure_message),
+                _ => {}
+            }
+        }
+    })
+    .await
+    .expect("turn with permanently stalled oracle must settle fail-closed");
+
+    cold.shutdown().await.unwrap();
+    assert!(
+        failed,
+        "a permanently stalled oracle must fail closed instead of publishing unconfirmed current evidence"
+    );
+    assert!(
+        failure_message
+            .as_deref()
+            .is_some_and(|message| message.contains("blocked.txt")),
+        "failure message must identify the unconfirmed path: {failure_message:?}"
+    );
+    assert!(
+        !oracle
+            .completed
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|path| path == BLOCKED.0)
+    );
+    let requests = model.requests.lock().unwrap();
+    assert_eq!(
+        requests.len(),
+        3,
+        "round 0 reads, round 1 unconfirmed final triggers 1 bounded replan with recovery note, round 2 repeat stops fail-closed"
+    );
+    assert!(
+        requests[2].iter().any(|message| message
+            .content
+            .contains("Before reporting a current result")
+            && message.content.contains("blocked.txt")),
+        "the replan round must surface the blocked.txt recovery note"
+    );
 }
 
 #[tokio::test]

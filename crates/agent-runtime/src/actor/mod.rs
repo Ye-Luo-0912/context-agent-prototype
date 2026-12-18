@@ -1509,6 +1509,7 @@ struct ActorState {
     autonomous_require_verified_completion: bool,
     autonomous_transport_recovery_limit: u8,
     retain_settled_probe_failures: bool,
+    work_task_defaults: Option<crate::WorkTaskDefaults>,
     autonomous_budgets: HashMap<TaskId, crate::autonomy::AutonomousRunBudget>,
     autonomous_recovery_blocks: HashMap<TaskId, crate::autonomy::AutonomousRecoveryView>,
     /// Immutable journal identity cached once, avoiding a state digest on
@@ -1680,6 +1681,11 @@ struct ActorState {
     /// Last background write ended in `CheckpointWriteFailed` and has not
     /// been followed by a durable one yet.
     checkpoint_write_failed: bool,
+    /// When `checkpoint_before_autonomous_effect` already completed before a
+    /// `project.memory` write prepared (and acquired the shared OS writer
+    /// lock), record `(operation_id, durable_sequence)` so effect commit does
+    /// not re-run checkpoint I/O while holding `writer.lock`.
+    pre_effect_checkpoint: Option<(OperationId, u64)>,
     /// Actor-owned monotonic allocator for safe-point snapshots. Independent
     /// of task-anchor revisions so same-anchor distinct snapshots and
     /// cross-task switches stay ordered; persisted through the checkpoint
