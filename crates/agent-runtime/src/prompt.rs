@@ -1619,7 +1619,9 @@ pub(crate) fn task_notes_message(
     earlier: &[&crate::execution::task_notes::EarlierTaskNote],
     history: Option<(&crate::execution::task_notes::TaskNotes, u64)>,
 ) -> Option<TaskNotesMessage> {
-    use crate::execution::task_notes::{TaskNotePriority, TaskNoteQuery, task_note_priority};
+    use crate::execution::task_notes::{
+        TaskNotePriority, TaskNoteQuery, hypotheses, task_note_priority,
+    };
     use agent_contracts::TaskNoteValidity;
 
     let notes = &progress?.task_notes;
@@ -1643,10 +1645,14 @@ pub(crate) fn task_notes_message(
                 .find(|note| note.id == head.id),
         );
     }
-    let focused = !named.is_empty();
+    let group = history
+        .and_then(|(ledger, _)| ledger.hypotheses.as_ref())
+        .filter(|group| group.applies(directive, notes));
+    let together = |note: &agent_contracts::TaskNote| group.is_some_and(|g| g.includes(note));
+    let focused = !named.is_empty() || group.is_some();
     let mut ranked = notes
         .iter()
-        .map(|row| (row, task_note_priority(&row.note, &named)))
+        .map(|row| (row, hypotheses::priority(group, &row.note, &named)))
         .filter(|(_, priority)| !exact || *priority != TaskNotePriority::Background)
         .collect::<Vec<_>>();
     ranked.sort_by_cached_key(|(row, priority)| {
@@ -1664,6 +1670,9 @@ pub(crate) fn task_notes_message(
         std::cmp::Reverse((*priority, changed, current, query.relevance(&row.note)))
     });
     const NOTE_SLOTS: usize = 4;
+    if let Some(group) = group {
+        group.diversify(&mut ranked, NOTE_SLOTS);
+    }
     // If all named claims fit, never evict one for an indirect match.
     // Otherwise keep the changed judgments and one current observation
     // linked to those judgments ahead of unchanged background details.
@@ -1699,7 +1708,18 @@ pub(crate) fn task_notes_message(
             let prior = named
                 .then(|| earlier.iter().find(|prior| prior.id == note.id).copied())
                 .flatten();
-            rows.push(focused_task_note(row, named, prior));
+            let mut value = focused_task_note(row, named, prior);
+            // A condition often sits at the end of a claim. Preserve it
+            // intact when this row fits rather than truncating its meaning.
+            if together(note) && !named {
+                value["claim"] = serde_json::json!(&note.text);
+                // A superseded hypothesis is addressable, never an active
+                // alternative or a new coverage claim.
+                if let Some(revision) = group.and_then(|g| g.prior_hypothesis(note)) {
+                    value["superseded_hypothesis_revision"] = serde_json::json!(revision);
+                }
+            }
+            rows.push(value);
             continue;
         }
         let sources = note.evidence.iter().map(|source| serde_json::json!({
@@ -1746,7 +1766,8 @@ pub(crate) fn task_notes_message(
                 .next()
                 .is_some()
         {
-            let matched = !exact && selected.is_some_and(|(head, _)| head.id == note.id);
+            let matched =
+                together(note) || !exact && selected.is_some_and(|(head, _)| head.id == note.id);
             projected_revisions.push(ProjectedNoteRevision::head(note, matched));
         }
     }

@@ -160,6 +160,7 @@ pub struct RuntimeServices {
     pub(crate) investigation_views: bool,
     view_evidence: bool,
     question_context: bool,
+    pub(crate) hypothesis_context: bool,
     pub(crate) delivery_state: bool,
     pub(crate) search_scope: bool,
     pub(crate) rejected_note_history: RejectedNoteHistory,
@@ -389,6 +390,7 @@ impl RuntimeServices {
             investigation_views: false,
             view_evidence: false,
             question_context: false,
+            hypothesis_context: false,
             delivery_state: false,
             search_scope: false,
             rejected_note_history: RejectedNoteHistory::Full,
@@ -913,6 +915,12 @@ impl RuntimeServices {
     /// Let a new question reprioritize verified intervals of an implicit view.
     pub fn with_question_context(mut self, enabled: bool) -> Self {
         self.question_context = enabled;
+        self
+    }
+
+    /// Consider co-relevant, public task hypotheses in the existing note budget.
+    pub fn with_hypothesis_context(mut self, enabled: bool) -> Self {
+        self.hypothesis_context = enabled;
         self
     }
 

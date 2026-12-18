@@ -721,6 +721,9 @@ impl RuntimeActor {
             .iter()
             .map(|read| read.window.path.as_str());
         let directive = &turn.turn_frame.user_message;
+        turn.execution
+            .task_notes
+            .prepare_hypotheses(directive, self.services.hypothesis_context);
         let entering = std::mem::take(&mut turn.revalidate_entry);
         // Names are not read permissions. Reuse only an exact, already
         // sealed window. The normal worker rechecks it within its existing

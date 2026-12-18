@@ -19,6 +19,8 @@ use tokio::time::Instant;
 use super::freshness::{ResourceRevisionChecks, check_resource_revisions_until};
 use super::state::path_mentioned_in_query;
 
+pub(crate) mod hypotheses;
+
 const MAX_SOURCE_SUMMARY: usize = 200;
 // Enough to check every source of a single explicit note lookup.
 const MAX_NOTE_SOURCE_CHECKS: usize = MAX_TASK_NOTE_SOURCES * MAX_RESOURCE_TOUCHES;
@@ -296,6 +298,10 @@ pub struct TaskNotes {
     previous_revisions: VecDeque<TaskNote>,
     #[serde(skip)]
     source_checks: HashMap<String, Option<String>>,
+    // Rebuilt from public task records at the start of each decision.
+    // This is neither retained state nor an authorization or validity flag.
+    #[serde(skip)]
+    pub(crate) hypotheses: Option<hypotheses::Group>,
 }
 
 impl TaskNotes {
@@ -427,7 +433,7 @@ impl TaskNotes {
         let mut candidates = self.entries.iter().rev().collect::<Vec<_>>();
         candidates.sort_by_cached_key(|note| {
             Reverse((
-                task_note_priority(note, &named),
+                hypotheses::priority(self.hypotheses.as_ref(), note, &named),
                 note_applicability(note, directive_revision)
                     != TaskNoteApplicability::InstructionChanged,
                 query.relevance(note),
@@ -613,6 +619,7 @@ impl TaskNotes {
     }
 
     pub(crate) fn install(&mut self, note: TaskNote) {
+        self.hypotheses = None;
         if let Some(index) = self.entries.iter().position(|old| old.id == note.id) {
             let old = self.entries.remove(index);
             if old.task_id == note.task_id && old.revision.checked_add(1) == Some(note.revision) {
