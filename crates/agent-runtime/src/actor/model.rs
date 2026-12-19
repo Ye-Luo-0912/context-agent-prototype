@@ -1321,6 +1321,19 @@ impl RuntimeActor {
                 Some(key)
             })
         });
+        if self.services.pair_workspace_reply
+            && prior_reply_to.is_some()
+            && self
+                .state
+                .turn
+                .as_ref()
+                .and_then(|turn| turn.workspace_observation.as_ref())
+                .is_some_and(|observation| observation.for_round(model_round))
+        {
+            // The paired projection supplies a status fact. Keep the body
+            // address-only until the model explicitly fetches it.
+            prior_reply_mode = Some(agent_contracts::PriorReplyMode::Reference);
+        }
         let need_evidence = snapshot
             .as_ref()
             .map(|snap| snap.needs.evidence_needed || snap.needs.open_loop_needs_evidence)
