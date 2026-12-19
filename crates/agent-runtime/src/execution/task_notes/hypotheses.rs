@@ -60,7 +60,8 @@ fn question_subjects(current: &str, key: &str) -> BTreeSet<String> {
 }
 
 /// A short follow-up may identify an earlier exchange without identifying
-/// its topic. Only the address is eligible, never the text or its preview.
+/// its topic. The default on-demand projection provides an address only.
+/// Explicit workspace pairing can request the bounded historical body.
 pub(crate) fn reply_locator(
     history: &crate::TaskDirectiveHistory,
     prior: &[agent_contracts::UserDirectiveView],
