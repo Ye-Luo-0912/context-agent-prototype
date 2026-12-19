@@ -131,6 +131,9 @@ async def session(root,binary,kind,mode,live=None,dirs=None):
     folder.mkdir()
     project=folder/"p"
     project.mkdir()
+    if mode=="on":
+        for directory in DIRS:
+            (project/directory).mkdir(parents=True,exist_ok=True)
     actions=[*SETUP,(ASK,[])]
     limit=sum(len(s) for _,s in actions)+LIMIT
     count=0
