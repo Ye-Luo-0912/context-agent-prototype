@@ -1405,6 +1405,12 @@ async fn compose_runtime(
     services =
         services.with_context_pressure_policy(agent_runtime::ContextPressurePolicy::default())?;
     services = services.with_project_task_progress(project_task_progress);
+    if let Some(value) = env.var_os("FOCUS_AGENT_WORKSPACE_CHANGES") {
+        let scopes=value.to_str().filter(|s|s.len()<=2048)
+            .and_then(|s|serde_json::from_str::<Vec<String>>(s).ok())
+            .ok_or_else(||anyhow::anyhow!("FOCUS_AGENT_WORKSPACE_CHANGES expects a bounded JSON array of relative directories"))?;
+        services = services.with_workspace_watch(scopes)?;
+    }
     services = services
         .with_prompt_layout(prompt_layout)
         .with_handoff_reserve(

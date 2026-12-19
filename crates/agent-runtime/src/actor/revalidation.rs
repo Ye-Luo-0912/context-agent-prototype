@@ -189,6 +189,7 @@ struct RevalidatedResources {
 }
 
 struct RevalidatedRound {
+    workspace_observation: Option<Box<crate::workspace_changes::Observation>>,
     resources: AgentResult<RevalidatedResources>,
     recipe_sources: Vec<(
         agent_contracts::VerificationSourceScope,
@@ -880,7 +881,9 @@ impl RuntimeActor {
                 || !candidates.is_empty()
                 || !prior_review_paths.is_empty());
         let scopes = turn.execution.recipe_source_scopes(entering);
-        if !check_resources && scopes.is_empty() {
+        let observe =
+            entering && self.services.workspace_watch.is_some() && self.state.task_id.is_some();
+        if !check_resources && scopes.is_empty() && !observe {
             turn.protocol_bodies.carried_read_retries.clear();
             self.continue_model_operation_after_revalidation(op_tx, has_external_context)
                 .await;
@@ -888,6 +891,13 @@ impl RuntimeActor {
         }
         debug_assert!(turn.op.is_none() && self.state.revalidation.is_none());
         let mut execution = turn.execution.clone();
+        let observation = observe.then(|| {
+            (
+                execution.workspace_baseline.clone(),
+                turn.model_round,
+                turn.turn_frame.user_message.clone(),
+            )
+        });
         for &index in &candidates {
             let read = &execution.carried_reads[index];
             // A file can change between the initial failed body open and
@@ -1019,8 +1029,27 @@ impl RuntimeActor {
                 deadline,
                 RecipeScanWait::ReturnPending,
             );
-            let (resources, recipe_sources) = tokio::join!(resources, sources);
+            let watch = async {
+                if let (Some((prior, round, directive)), Some(owner)) = (observation, task_id) {
+                    Some(Box::new(
+                        crate::workspace_changes::observe(
+                            &services,
+                            owner,
+                            round,
+                            prior.as_deref(),
+                            &directive,
+                            &cancel,
+                        )
+                        .await,
+                    ))
+                } else {
+                    None
+                }
+            };
+            let (resources, recipe_sources, workspace_observation) =
+                tokio::join!(resources, sources, watch);
             *task_result.lock().await = Some(RevalidatedRound {
+                workspace_observation,
                 resources,
                 recipe_sources,
             });
@@ -1056,6 +1085,7 @@ impl RuntimeActor {
             return;
         };
         let RevalidatedRound {
+            workspace_observation,
             resources,
             recipe_sources,
         } = pending
@@ -1106,6 +1136,9 @@ impl RuntimeActor {
             }
         }
         if let Some(turn) = self.state.turn.as_mut() {
+            if workspace_observation.is_some() {
+                turn.workspace_observation = workspace_observation;
+            }
             for (scope, current) in recipe_sources {
                 turn.execution.revalidate_recipe_sources(scope, current);
             }

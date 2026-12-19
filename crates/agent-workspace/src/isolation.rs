@@ -442,11 +442,15 @@ fn read_file_into(file: &mut File, limit: u64, output: &mut impl Write) -> Agent
 }
 
 fn file_identity(file: &File) -> AgentResult<String> {
+    file_identity_and_links(file).map(|(id, _)| id)
+}
+
+pub(crate) fn file_identity_and_links(file: &File) -> AgentResult<(String, u64)> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
         let m = file.metadata().map_err(|e| io_error("file identity", e))?;
-        Ok(format!("{}:{}", m.dev(), m.ino()))
+        Ok((format!("{}:{}", m.dev(), m.ino()), m.nlink()))
     }
     #[cfg(windows)]
     {
@@ -459,9 +463,12 @@ fn file_identity(file: &File) -> AgentResult<String> {
             return Err(io_error("file identity", std::io::Error::last_os_error()));
         }
         let info = unsafe { info.assume_init() };
-        Ok(format!(
-            "{}:{}:{}",
-            info.dwVolumeSerialNumber, info.nFileIndexHigh, info.nFileIndexLow
+        Ok((
+            format!(
+                "{}:{}:{}",
+                info.dwVolumeSerialNumber, info.nFileIndexHigh, info.nFileIndexLow
+            ),
+            u64::from(info.nNumberOfLinks),
         ))
     }
     #[cfg(not(any(unix, windows)))]

@@ -110,6 +110,7 @@ pub struct RuntimeServices {
     project_memory_workspace: Option<Arc<Workspace>>,
     /// Host workspace for source revalidation and optional isolated-task binding.
     task_workspace: Option<Arc<Workspace>>,
+    pub(crate) workspace_watch: Option<crate::workspace_changes::Watch>,
     task_runtime_lease: Option<Arc<agent_workspace::TaskRuntimeLease>>,
     context_pressure_policy: Option<ContextPressurePolicy>,
     system_policy_pin: Option<agent_contracts::ContentDigest>,
@@ -369,6 +370,7 @@ impl RuntimeServices {
             resource_version_oracle: None,
             project_memory_workspace: None,
             task_workspace: None,
+            workspace_watch: None,
             task_runtime_lease: None,
             context_pressure_policy: None,
             system_policy_pin: None,
@@ -673,6 +675,33 @@ impl RuntimeServices {
 
     pub(crate) fn task_workspace_binding(&self) -> Option<&agent_workspace::TaskWorkspaceBinding> {
         self.task_workspace.as_ref()?.task_binding()
+    }
+
+    /// Host-only, explicitly bounded scopes. Enabling this never grants
+    /// file access. The live read policies and Core still have to allow it.
+    pub fn with_workspace_watch(mut self, directories: Vec<String>) -> AgentResult<Self> {
+        self.workspace_watch = Some(crate::workspace_changes::Watch::new(directories)?);
+        Ok(self)
+    }
+
+    pub(crate) fn watch_workspace(&self) -> Option<Arc<Workspace>> {
+        self.task_workspace.clone()
+    }
+
+    pub(crate) fn watch_read_spec(&self, name: &str) -> Option<agent_contracts::ToolSpec> {
+        let policy = self
+            .kernel_config
+            .host_policies
+            .as_ref()?
+            .policy_for(name)?;
+        if policy.tool_name != name
+            || !matches!(policy.binding, agent_contracts::HostEffectBinding::ReadOnly)
+        {
+            return None;
+        }
+        self.tools
+            .inspect_tool(name)
+            .filter(|s| s.name == name && s.risk == agent_contracts::ToolRisk::ReadOnly)
     }
 
     pub(crate) fn project_memory_workspace(&self) -> Option<&Workspace> {

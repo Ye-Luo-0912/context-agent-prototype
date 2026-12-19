@@ -745,6 +745,7 @@ impl RuntimeActor {
             protocol_bodies: crate::execution::body_cache::ProtocolBodyCache::default(),
             project_recall: Default::default(),
             revalidate_entry: true,
+            workspace_observation: None,
             round_snapshot: None,
             pending_completion: None,
             opportunity_lease: None,
@@ -3664,6 +3665,12 @@ impl RuntimeActor {
         }
         if let Some(turn) = self.state.turn.as_mut() {
             turn.turn_state = TurnState::Committed;
+            // Compare entry-to-entry samples. A failed/cancelled turn never
+            // advances the cursor, even if its evidence was checkpointed.
+            turn.execution.workspace_baseline = turn
+                .workspace_observation
+                .take()
+                .and_then(|observation| observation.next);
             if self.services.committed_reply_history
                 && turn.nonempty_reply_emitted
                 && let Some(task_id) = self.state.task_id

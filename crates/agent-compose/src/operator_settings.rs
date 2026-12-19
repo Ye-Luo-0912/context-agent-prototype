@@ -182,6 +182,7 @@ fn provider_key(name: &str) -> bool {
                 | "FOCUS_AGENT_GOAL_OUTCOMES"
                 | "FOCUS_AGENT_PROJECT_BASIS"
                 | "FOCUS_AGENT_DIRECTION_HISTORY"
+                | "FOCUS_AGENT_WORKSPACE_CHANGES"
                 | "FOCUS_AGENT_CONTEXT_BLOCKS"
                 | "FOCUS_AGENT_CONTEXT_CHOICES"
                 | "FOCUS_AGENT_DENSE_INPUT"
