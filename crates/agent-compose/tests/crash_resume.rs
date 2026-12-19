@@ -130,10 +130,12 @@ async fn compose_config(root: &std::path::Path) -> anyhow::Result<ComposeConfig>
 /// Spawn the crash child over `root` and wait for it to die at the armed
 /// failpoint (exit code 9, like a hard kill).
 async fn run_crashing_child(root: &std::path::Path, failpoint: &str) {
+    std::fs::create_dir_all(root.join("dispatch")).unwrap();
     let child = tokio::process::Command::new(env!("CARGO_BIN_EXE_crash_child"))
         .arg(root)
         .arg(PROMPT)
         .env("FOCUS_AGENT_FAILPOINTS", failpoint)
+        .env("FOCUS_AGENT_WORKSPACE_CHANGES", r#"["dispatch"]"#)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -353,4 +355,26 @@ async fn crash_before_commit_barrier_never_resurrects_the_turn() {
     let checkpoint: agent_runtime::RuntimeCheckpoint = serde_json::from_slice(&payload).unwrap();
     checkpoint.validate().unwrap();
     composed.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn crash_after_turn_barrier_does_not_publish_workspace_observation_cursor() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().to_path_buf();
+    run_crashing_child(&root, "turn-after-commit-before-observation-checkpoint").await;
+
+    let checkpoints = root.join(".focus-agent").join("checkpoints");
+    let store = CheckpointStore::new(&checkpoints);
+    for listed in store.list(32).await.unwrap() {
+        let bytes = tokio::fs::read(checkpoints.join(&listed.artifact)).await.unwrap();
+        let payload = bytes.splitn(2, |b| *b == b'\n').nth(1).unwrap();
+        let checkpoint: agent_runtime::RuntimeCheckpoint =
+            serde_json::from_slice(payload).unwrap();
+        for task in checkpoint.tasks.tasks {
+            assert!(
+                task.resume.workspace_baseline.is_none(),
+                "the post-barrier cursor must wait for the checkpoint write"
+            );
+        }
+    }
 }

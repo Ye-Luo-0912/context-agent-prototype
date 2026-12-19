@@ -3714,6 +3714,7 @@ impl RuntimeActor {
                 self.accrue_checkpoint_debt(
                     crate::checkpoint::CheckpointDebtReason::WorkspaceObservationChanged,
                 );
+                crate::crash::failpoint("turn-after-commit-before-observation-checkpoint");
                 self.safe_point_resume_commit().await;
             }
         }
