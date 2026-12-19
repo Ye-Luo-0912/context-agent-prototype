@@ -3734,6 +3734,11 @@ impl RuntimeActor {
                 .commit_failed(TurnCommitPhase::TurnCompletedEvent, error)
                 .await;
         }
+        let workspace_observation_changed = self
+            .state
+            .turn
+            .as_ref()
+            .is_some_and(|turn| turn.workspace_observation.is_some());
         if let Some(turn) = self.state.turn.as_mut() {
             turn.turn_state = TurnState::Committed;
             // Compare entry-to-entry samples. A failed/cancelled turn never
@@ -3776,6 +3781,12 @@ impl RuntimeActor {
             self.state
                 .tasks
                 .install_resume(task_id, turn.execution.clone());
+            if workspace_observation_changed && self.checkpoint_store().is_some() {
+                self.accrue_checkpoint_debt(
+                    crate::checkpoint::CheckpointDebtReason::WorkspaceObservationChanged,
+                );
+                self.safe_point_resume_commit().await;
+            }
         }
         // Publish the evidence locator only after the same durable barrier as
         // the turn. A failed commit must not leave a later `/done` pointing

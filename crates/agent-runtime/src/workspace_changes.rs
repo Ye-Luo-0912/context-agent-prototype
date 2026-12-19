@@ -24,6 +24,10 @@ const MAX_VISIBLE: usize = 4;
 const MAX_NOTE_BYTES: usize = 1280;
 const PER_DIRECTORY: Duration = Duration::from_millis(200);
 
+fn scope_identity(scope: &str) -> ContentDigest {
+    ContentDigest::sha256_bytes(format!("workspace-scope/v1\0{scope}").as_bytes())
+}
+
 #[derive(Clone)]
 pub(crate) struct Watch {
     directories: Vec<String>,
@@ -76,6 +80,8 @@ struct Folder {
     // Domain-separated workspace + configured directory identity. There
     // are no recoverable paths, file texts or permissions in the cursor.
     identity: ContentDigest,
+    #[serde(default)]
+    scope: Option<ContentDigest>,
     files: Vec<(ContentDigest, ContentDigest)>,
 }
 
@@ -94,10 +100,10 @@ impl WorkspaceBaseline {
             || self.observed_ms == 0
             || !(1..=MAX_DIRECTORIES).contains(&self.folders.len())
             || self.folders.iter().enumerate().any(|(i, f)| {
-                self.folders[..i]
-                    .iter()
-                    .any(|prev| prev.identity == f.identity)
-                    || f.files.len() > MAX_FILES
+                self.folders[..i].iter().any(|prev| {
+                    (prev.scope.is_some() && prev.scope == f.scope)
+                        || (prev.scope.is_none() && prev.identity == f.identity)
+                }) || f.files.len() > MAX_FILES
                     || f.files
                         .iter()
                         .enumerate()
@@ -282,21 +288,30 @@ fn project_with_pair(
     paired_reply: bool,
     now: u64,
 ) -> Observation {
-    let earlier = previous.filter(|v| v.validate(Some(task)).is_ok() && v.observed_ms <= now);
-    let mut folders = Vec::new();
+    let earlier = previous
+        .filter(|v| v.validate(Some(task)).is_ok() && v.observed_ms <= now)
+        .filter(|v| v.folders.iter().all(|folder| folder.scope.is_some()));
+    let mut folders = earlier.map(|v| v.folders.clone()).unwrap_or_default();
     let mut compared = Vec::new();
     let mut changes = Vec::new();
     let mut unchanged = 0usize;
     let mut removed = 0usize;
     let mut initial = 0;
+    let sampled = !samples.is_empty();
     for (directory, sample) in samples {
         let start = changes.len();
-        let old = earlier.and_then(|v| v.folders.iter().find(|f| f.identity == sample.identity));
+        let scope_id = scope_identity(directory);
+        let old = earlier.and_then(|v| {
+            v.folders.iter().find(|f| {
+                f.scope == Some(scope_id) || (f.scope.is_none() && f.identity == sample.identity)
+            })
+        });
+        let comparable = old.filter(|f| f.identity == sample.identity);
         let mut files = Vec::with_capacity(sample.files.len());
         for (path, revision) in sample.files {
             let key = ContentDigest::sha256_bytes(path.as_bytes());
             files.push((key, revision));
-            let Some(before) = old else { continue };
+            let Some(before) = comparable else { continue };
             let change = match before.files.iter().find(|v| v.0 == key) {
                 Some(v) if v.1 == revision => {
                     unchanged += 1;
@@ -320,7 +335,7 @@ fn project_with_pair(
                 *rank = index + 1;
             }
         }
-        if let Some(before) = old {
+        if let Some(before) = comparable {
             compared.push(directory);
             // No current file permission can be assumed for vanished names.
             removed += before
@@ -331,14 +346,20 @@ fn project_with_pair(
         } else {
             initial += 1;
         }
+        folders.retain(|f| {
+            f.scope != Some(scope_id) && !(f.scope.is_none() && f.identity == sample.identity)
+        });
         folders.push(Folder {
             identity: sample.identity,
+            scope: Some(scope_id),
             files,
         });
     }
     changes.sort();
     let coverage = if compared.is_empty() {
-        if unavailable > 0 {
+        if earlier.is_some() && (sampled || initial > 0) {
+            "partial"
+        } else if unavailable > 0 {
             "unavailable"
         } else {
             "no_baseline"

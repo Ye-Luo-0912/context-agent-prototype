@@ -79,6 +79,8 @@ pub enum CheckpointDebtReason {
     CommittedAutonomousTurn,
     /// Anchor the settled budget before a prepared effect can change the workspace.
     BeforeAutonomousEffect,
+    /// A workspace observation cursor changed after a committed turn.
+    WorkspaceObservationChanged,
 }
 
 impl CheckpointDebtReason {
@@ -99,6 +101,7 @@ impl CheckpointDebtReason {
             Self::FailedTurnYield => "failed_turn_yield",
             Self::CommittedAutonomousTurn => "committed_autonomous_turn",
             Self::BeforeAutonomousEffect => "before_autonomous_effect",
+            Self::WorkspaceObservationChanged => "workspace_observation_changed",
         }
     }
 }
