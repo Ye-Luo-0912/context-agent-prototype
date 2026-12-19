@@ -1317,7 +1317,21 @@ impl RuntimeActor {
                     &turn.prior_user_directives,
                     &current_input,
                 )?;
-                prior_reply_mode = Some(agent_contracts::PriorReplyMode::Reference);
+                // Only an explicitly paired first request may show this
+                // historical body. The case ID and the committed source
+                // match above, never the file name, select the exchange.
+                prior_reply_mode = Some(
+                    if self.services.pair_workspace_reply
+                        && turn
+                            .workspace_observation
+                            .as_ref()
+                            .is_some_and(|v| v.for_round(model_round))
+                    {
+                        agent_contracts::PriorReplyMode::Full
+                    } else {
+                        agent_contracts::PriorReplyMode::Reference
+                    },
+                );
                 Some(key)
             })
         });
