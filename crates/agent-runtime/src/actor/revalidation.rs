@@ -1024,13 +1024,20 @@ impl RuntimeActor {
             );
             let watch = async {
                 if let (Some((prior, round, directive)), Some(owner)) = (observation, task_id) {
+                    let paired_reply = services.committed_reply_history
+                        && services.pair_workspace_reply
+                        && services.workspace_watch.is_some()
+                        && services.hypothesis_context
+                        && services.prior_reply_mode
+                            == Some(agent_contracts::PriorReplyMode::OnDemand);
                     Some(Box::new(
-                        crate::workspace_changes::observe(
+                        crate::workspace_changes::observe_with_pair(
                             &services,
                             owner,
                             round,
                             prior.as_deref(),
                             &directive,
+                            paired_reply,
                             &cancel,
                         )
                         .await,
