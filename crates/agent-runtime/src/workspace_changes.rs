@@ -193,6 +193,7 @@ async fn sample(
 
 /// Optional observations use the existing cancellation/generation-fenced
 /// revalidation lane. A failure here must not short-circuit mandatory checks.
+#[cfg(test)]
 pub(crate) async fn observe(
     services: &RuntimeServices,
     task: TaskId,
@@ -248,6 +249,7 @@ pub(crate) async fn observe_with_pair(
     )
 }
 
+#[cfg(test)]
 fn project(
     task: TaskId,
     round: usize,
@@ -269,6 +271,7 @@ fn project(
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn project_with_pair(
     task: TaskId,
     round: usize,
