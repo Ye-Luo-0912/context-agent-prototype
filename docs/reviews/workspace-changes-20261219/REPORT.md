@@ -33,9 +33,9 @@ Windows 和 Ubuntu 各运行 18 个本地原生会话，结果一致。
 - 权限拒绝、扫描超时、超限和取消不会生成 unchanged。
 - 八份档案同时变化时，点名路径和不同目录轮转，dispatch 新单不会被永久挤掉。
 - 提交前中断不推进基线，恢复后沿用安全保护。
-- 变化正文从来没有直接进入宿主线索。
+- 变化正文从来没有直接进入宿主线索。`turn-after-commit-before-observation-checkpoint` 崩溃点已验证。AssistantMessage 和 TurnCompleted 出现时，workspace baseline 仍未进入检查点，恢复后不会把未落盘游标当成已提交。crash_resume 套件 5/5 通过。
 
-Windows 1,458 项通过，Ubuntu 1,462 项通过，各 5 忽略，零失败。Clippy 通过，格式和文档检查通过。
+本轮受影响的 Windows 定向回归全部通过。Ubuntu `cargo test --workspace --all-targets --no-fail-fast` 完成了整组复跑，除两个与本轮无关的环境或既有夹具问题外，其余目标通过。一个是 `agent-eval` 的 JavaScript 隐藏命令，Ubuntu 镜像没有 `node`，直接返回 127。另一个是 `agent-runtime/tests/execution_repair_actor.rs` 的既有闭包预算夹具，在 Windows 和 Ubuntu 都能复现，首轮 surface 没有达到夹具假设并随后超时。本轮新增相关测试没有失败。Windows 和 Ubuntu 的 clippy 均通过，格式检查通过。
 
 ## 真实模型对照
 
@@ -70,17 +70,19 @@ Windows 1,458 项通过，Ubuntu 1,462 项通过，各 5 忽略，零失败。Cl
 
 ## paired reply status 试跑
 
-我们还把“已提交过历史答复”的事实和工作区变化放进了同一条状态投影，仍不展示旧答复正文，也没有自动取回。此部分只完成本地机制测试，未追加付费组。第一轮付费结果已经表明变化线索单独不足，先验证组合投影的格式和权限边界更安全。
+我们还把“已提交过历史答复”的事实和工作区变化放进了同一条状态投影，仍不展示旧答复正文，也没有自动取回。重建当前分支的 `agent-session` 后，12 个双臂本地冷恢复会话和 18 个三臂 C/H/P 会话全部通过。arrival、other、reuse、unchanged、no_baseline 的 wire 判据都符合预期。`prior_reply_status` 只在第一条能唯一定位到已提交回复的当前追问出现，后续控制轮次不重复附带，无关或无法唯一定位的追问不附带。P 组首包只包含状态线索，不包含旧正文。未追加付费组。第一轮付费结果已经表明变化线索单独不足，先验证组合投影的格式和权限边界更安全。
+
+提交后的 checkpoint 崩溃窗口也已单独验证。`turn-after-commit-before-observation-checkpoint` 触发时，AssistantMessage 和 TurnCompleted 已经出现，但 workspace baseline 仍没有进入检查点。恢复过程不会把尚未写入的观察游标当成已提交，`crash_resume` 5/5 通过。正常路径仍由 `WorkspaceObservationChanged` debt 推进到 safe-point checkpoint，崩溃窗口测试证明了它不会提前发布半成品状态。
 
 ## 结论
 
 这轮验证了第二个 P0 的第一部分，宿主变化可以在保持低权限和低正文暴露的情况下，把模型更快带到当前材料。它还没有解决“当前到底要做什么”的问题。
 
-建议下一步做一个合并投影。
+三臂本地回放已完成。C 关闭历史和工作区观察，H 只启用已提交答复状态，P 同时启用答复状态和工作区变化。P 的首包只包含状态线索，不包含旧正文。该回放是本地原生模型夹具验证，尚未证明真实供应商模型会因此提高最终业务质量。
 
 - 当前用户目标
 - 已提交的历史答复状态
 - 工作区变化 coverage 和路径
 - 当前任务是否已有新材料可核验
 
-然后比较模型是否会在 unchanged、no_baseline 和同名无关情况下选择澄清，而在新增或修改情况下主动读取。仍然保持默认关闭，先做离线对照，再决定是否进行新的付费组。
+然后比较模型是否会在 unchanged、no_baseline 和同名无关情况下选择澄清，而在新增或修改情况下主动读取。现在 wire、权限、崩溃边界和本地三臂对照已经完成，真实付费三臂质量对照仍应单独安排，不能用这组夹具结果代替。
