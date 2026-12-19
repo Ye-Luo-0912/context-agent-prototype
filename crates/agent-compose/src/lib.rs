@@ -1458,9 +1458,6 @@ async fn compose_runtime(
         .with_workspace_reply_pairing(
             env.var("FOCUS_AGENT_HYPOTHESIS_CONTEXT").as_deref() == Ok("paired"),
         )
-        .with_workspace_reply_pairing(
-            env.var("FOCUS_AGENT_HYPOTHESIS_CONTEXT").as_deref() == Ok("paired"),
-        )
         .with_delivery_state(env.var("FOCUS_AGENT_DELIVERY_STATE").as_deref() == Ok("1"))
         .with_search_scope(env.var("FOCUS_AGENT_SEARCH_SCOPE").as_deref() == Ok("1"))
         .with_rejected_note_history(

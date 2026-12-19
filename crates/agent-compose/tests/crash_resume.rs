@@ -366,10 +366,11 @@ async fn crash_after_turn_barrier_does_not_publish_workspace_observation_cursor(
     let checkpoints = root.join(".focus-agent").join("checkpoints");
     let store = CheckpointStore::new(&checkpoints);
     for listed in store.list(32).await.unwrap() {
-        let bytes = tokio::fs::read(checkpoints.join(&listed.artifact)).await.unwrap();
+        let bytes = tokio::fs::read(checkpoints.join(&listed.artifact))
+            .await
+            .unwrap();
         let payload = bytes.splitn(2, |b| *b == b'\n').nth(1).unwrap();
-        let checkpoint: agent_runtime::RuntimeCheckpoint =
-            serde_json::from_slice(payload).unwrap();
+        let checkpoint: agent_runtime::RuntimeCheckpoint = serde_json::from_slice(payload).unwrap();
         for task in checkpoint.tasks.tasks {
             assert!(
                 task.resume.workspace_baseline.is_none(),

@@ -713,6 +713,23 @@ impl RuntimeActor {
                         .saturating_sub(self.handoff_decisions_used(t))
                         == 3
             });
+        // Pairing is a projection of an actual current-question association,
+        // not a feature flag. The workspace note may accompany a revalidation
+        // round only when the task has one unique committed reply that the
+        // current follow-up can address.
+        let pairable_committed_reply = self
+            .state
+            .task_id
+            .and_then(|id| {
+                let task = self.state.tasks.get(id)?;
+                let turn = self.state.turn.as_ref()?;
+                crate::execution::task_notes::hypotheses::reply_locator(
+                    &task.directive_history,
+                    &turn.prior_user_directives,
+                    &turn.turn_frame.user_message,
+                )
+            })
+            .is_some();
         let Some(turn) = self.state.turn.as_mut() else {
             return;
         };
@@ -1031,7 +1048,8 @@ impl RuntimeActor {
             );
             let watch = async {
                 if let (Some((prior, round, directive)), Some(owner)) = (observation, task_id) {
-                    let paired_reply = services.committed_reply_history
+                    let paired_reply = pairable_committed_reply
+                        && services.committed_reply_history
                         && services.pair_workspace_reply
                         && services.workspace_watch.is_some()
                         && services.hypothesis_context
