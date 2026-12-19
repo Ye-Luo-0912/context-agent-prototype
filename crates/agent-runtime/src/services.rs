@@ -164,6 +164,7 @@ pub struct RuntimeServices {
     question_context: bool,
     pub(crate) hypothesis_context: bool,
     pub(crate) prior_reply_mode: Option<agent_contracts::PriorReplyMode>,
+    pub(crate) pair_workspace_reply: bool,
     pub(crate) delivery_state: bool,
     pub(crate) search_scope: bool,
     pub(crate) rejected_note_history: RejectedNoteHistory,
@@ -397,6 +398,7 @@ impl RuntimeServices {
             question_context: false,
             hypothesis_context: false,
             prior_reply_mode: None,
+            pair_workspace_reply: false,
             delivery_state: false,
             search_scope: false,
             rejected_note_history: RejectedNoteHistory::Full,
@@ -960,6 +962,13 @@ impl RuntimeServices {
     /// Match earlier questions during investigation. No extra tool authority.
     pub fn with_prior_reply_mode(mut self, mode: Option<agent_contracts::PriorReplyMode>) -> Self {
         self.prior_reply_mode = mode;
+        self
+    }
+
+    /// Optional comparison of a uniquely bound earlier exchange and a
+    /// workspace observation. Regular on-demand lookup remains unchanged.
+    pub fn with_workspace_reply_pairing(mut self, enabled: bool) -> Self {
+        self.pair_workspace_reply = enabled;
         self
     }
 

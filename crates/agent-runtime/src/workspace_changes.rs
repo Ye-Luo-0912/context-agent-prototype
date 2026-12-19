@@ -117,8 +117,11 @@ pub(crate) struct Observation {
 }
 
 impl Observation {
+    pub(crate) fn for_round(&self, round: usize) -> bool {
+        self.round == round
+    }
     pub(crate) fn message(&self, round: usize) -> Option<ModelMessage> {
-        if self.round != round {
+        if !self.for_round(round) {
             return None;
         }
         let mut message = ModelMessage::user(self.text.clone());
