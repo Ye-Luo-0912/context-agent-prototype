@@ -33,7 +33,7 @@ Windows 和 Ubuntu 各运行 18 个本地原生会话，结果一致。
 - 权限拒绝、扫描超时、超限和取消不会生成 unchanged。
 - 八份档案同时变化时，点名路径和不同目录轮转，dispatch 新单不会被永久挤掉。
 - 提交前中断不推进基线，恢复后沿用安全保护。
-- 变化正文从来没有直接进入宿主线索。
+- 变化正文从来没有直接进入宿主线索。`n- turn-after-commit-before-observation-checkpoint 崩溃点已验证。AssistantMessage 和 TurnCompleted 出现时，workspace baseline 仍未进入检查点，恢复后不会把未落盘游标当成已提交。crash_resume 套件 5/5 通过。
 
 Windows 1,458 项通过，Ubuntu 1,462 项通过，各 5 忽略，零失败。Clippy 通过，格式和文档检查通过。
 
