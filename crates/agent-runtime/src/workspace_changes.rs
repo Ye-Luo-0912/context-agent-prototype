@@ -201,6 +201,18 @@ pub(crate) async fn observe(
     directive: &str,
     cancel: &CancellationToken,
 ) -> Observation {
+    observe_with_pair(services, task, round, previous, directive, false, cancel).await
+}
+
+pub(crate) async fn observe_with_pair(
+    services: &RuntimeServices,
+    task: TaskId,
+    round: usize,
+    previous: Option<&WorkspaceBaseline>,
+    directive: &str,
+    paired_reply: bool,
+    cancel: &CancellationToken,
+) -> Observation {
     let mut samples = Vec::new();
     let mut unavailable = 0;
     if let Some(watch) = services.workspace_watch.as_ref() {
@@ -224,7 +236,16 @@ pub(crate) async fn observe(
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or_default();
-    project(task, round, previous, directive, samples, unavailable, now)
+    project_with_pair(
+        task,
+        round,
+        previous,
+        directive,
+        samples,
+        unavailable,
+        paired_reply,
+        now,
+    )
 }
 
 fn project(
@@ -234,6 +255,28 @@ fn project(
     directive: &str,
     samples: Vec<(&str, Sample)>,
     unavailable: usize,
+    now: u64,
+) -> Observation {
+    project_with_pair(
+        task,
+        round,
+        previous,
+        directive,
+        samples,
+        unavailable,
+        false,
+        now,
+    )
+}
+
+fn project_with_pair(
+    task: TaskId,
+    round: usize,
+    previous: Option<&WorkspaceBaseline>,
+    directive: &str,
+    samples: Vec<(&str, Sample)>,
+    unavailable: usize,
+    paired_reply: bool,
     now: u64,
 ) -> Observation {
     let earlier = previous.filter(|v| v.validate(Some(task)).is_ok() && v.observed_ms <= now);
@@ -306,6 +349,9 @@ fn project(
         "source":"host.workspace_changes/v1","scope":"eligible immediate files",
         "coverage":coverage,"sample_ms":now,
     });
+    if paired_reply {
+        notice["prior_reply_status"] = "committed_reply_available".into();
+    }
     if unavailable > 0 {
         notice["unavailable_dirs"] = unavailable.into();
     }

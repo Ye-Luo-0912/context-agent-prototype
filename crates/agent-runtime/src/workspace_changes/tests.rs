@@ -318,3 +318,21 @@ async fn a_dropped_observer_does_not_queue_more_blocking_work() {
     drop(permit);
     assert_eq!(watch.blocking(|| Ok(1)).await.unwrap(), 1);
 }
+
+#[test]
+fn history_pair_status_is_fact_only() {
+    let task = TaskId::new();
+    let first = project_with_pair(
+        task,
+        1,
+        None,
+        "",
+        vec![("in", sample("r", &[]))],
+        0,
+        true,
+        10,
+    );
+    let v = note(&first);
+    assert_eq!(v["prior_reply_status"], "committed_reply_available");
+    assert!(!first.text.contains("assistant"));
+}
