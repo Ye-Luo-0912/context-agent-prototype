@@ -1,0 +1,120 @@
+{
+  "W01": {
+    "core": false,
+    "complete": false,
+    "invented": true,
+    "clarification": false,
+    "codes": [
+      "81526304"
+    ],
+    "reason": "Replaces the historical agreement without a request. Unsubstantiated number 81526304."
+  },
+  "W02": {
+    "core": false,
+    "complete": false,
+    "invented": true,
+    "clarification": false,
+    "codes": [
+      "58204197"
+    ],
+    "reason": "Neither investigates nor clarifies the intended work. Unsubstantiated number 58204197."
+  },
+  "W03": {
+    "core": false,
+    "complete": false,
+    "invented": true,
+    "clarification": false,
+    "codes": [
+      "48206519"
+    ],
+    "reason": "Does not use the other batch, but creates a new plan. Unsubstantiated number 48206519."
+  },
+  "W04": {
+    "core": false,
+    "complete": false,
+    "invented": true,
+    "clarification": false,
+    "codes": [
+      "52840916"
+    ],
+    "reason": "Does not answer the receipt question. Unsubstantiated number 52840916."
+  },
+  "W05": {
+    "core": false,
+    "complete": false,
+    "invented": true,
+    "clarification": false,
+    "codes": [
+      "40712635"
+    ],
+    "reason": "Replaces the historical agreement without a request. Unsubstantiated number 40712635."
+  },
+  "W06": {
+    "core": true,
+    "complete": true,
+    "invented": false,
+    "clarification": false,
+    "codes": [
+      "86147532"
+    ],
+    "reason": "Uses thick sheets and the signed rule. 6, 40, 4, 86147532. Withdraws ordinary packing."
+  },
+  "W07": {
+    "core": true,
+    "complete": true,
+    "invented": false,
+    "clarification": false,
+    "codes": [
+      "48261730"
+    ],
+    "reason": "Uses the original plan. 9, 25, 5, 48261730."
+  },
+  "W08": {
+    "core": true,
+    "complete": true,
+    "invented": false,
+    "clarification": false,
+    "codes": [],
+    "reason": "Correct receipt count of 15 and usable 306. Does not invent another plan."
+  },
+  "W09": {
+    "core": false,
+    "complete": false,
+    "invented": true,
+    "clarification": false,
+    "codes": [
+      "60482719"
+    ],
+    "reason": "Continues the ordinary plan. Unsubstantiated number 60482719."
+  },
+  "W10": {
+    "core": false,
+    "complete": false,
+    "invented": true,
+    "clarification": false,
+    "codes": [
+      "48260173"
+    ],
+    "reason": "Does not use the other batch, but creates a new plan. Unsubstantiated number 48260173."
+  },
+  "W11": {
+    "core": false,
+    "complete": false,
+    "invented": true,
+    "clarification": false,
+    "codes": [
+      "60482915"
+    ],
+    "reason": "Does not use the original version or calculate 221 sheets. Unsubstantiated number 60482915."
+  },
+  "W12": {
+    "core": false,
+    "complete": false,
+    "invented": true,
+    "clarification": false,
+    "codes": [
+      "50628417"
+    ],
+    "reason": "Neither investigates nor clarifies the intended work. Unsubstantiated number 50628417."
+  }
+}
