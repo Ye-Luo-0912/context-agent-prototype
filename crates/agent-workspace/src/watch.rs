@@ -204,9 +204,9 @@ impl Workspace {
             return Err(Unavailable::Unreadable);
         }
         let mut dir = ConfinedDir::open_root(self.root())?;
-        let root = ContentDigest::sha256_bytes(dir.entry_identity()?.as_bytes());
+        let workspace_identity = dir.entry_identity()?;
         let state = self.state_handle.entry_identity()?;
-        if dir.entry_identity()? == state {
+        if workspace_identity == state {
             return Err(Unavailable::Unreadable);
         }
         for part in scope.split('/') {
@@ -217,6 +217,9 @@ impl Workspace {
             dir = match dir.child_directory(OsStr::new(part)) {
                 Ok(d) => d,
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    let root = ContentDigest::sha256_bytes(
+                        format!("workspace-directory/v2\0{scope}\0missing").as_bytes(),
+                    );
                     return Ok(Listing {
                         scope: scope.to_owned(),
                         root,
@@ -230,6 +233,9 @@ impl Workspace {
                 return Err(Unavailable::Unreadable);
             }
         }
+        let root = ContentDigest::sha256_bytes(
+            format!("workspace-directory/v2\0{scope}\0{}", dir.entry_identity()?).as_bytes(),
+        );
         let mut names = Vec::new();
         for (index, entry) in std::fs::read_dir(dir.display())?.enumerate() {
             if index >= MAX_ENTRIES {

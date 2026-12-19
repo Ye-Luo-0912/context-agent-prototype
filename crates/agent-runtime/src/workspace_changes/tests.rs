@@ -119,6 +119,8 @@ async fn denied_access_partial_scan_and_cancel_cannot_be_reported_as_no_changes(
         );
         assert_eq!(gate.log.lock().unwrap().len(), expected_calls);
     }
+    std::fs::create_dir(dir.path().join("other")).unwrap();
+    std::fs::write(dir.path().join("other/ok.txt"), "initial").unwrap();
     let gate = Arc::new(Gate::default());
     let svc = services(dir.path(), gate.clone(), true, &["drop", "other"]).await;
     let cancelled = CancellationToken::new();
@@ -137,8 +139,7 @@ async fn denied_access_partial_scan_and_cancel_cannot_be_reported_as_no_changes(
             .unwrap()
             .contains("memo.txt")
     );
-    std::fs::create_dir(dir.path().join("other")).unwrap();
-    std::fs::write(dir.path().join("other/ok.txt"), "NEVER_PRINT_THE_BODY").unwrap();
+    std::fs::write(dir.path().join("other/ok.txt"), "changed").unwrap();
     std::fs::write(folder.join("too-large.txt"), vec![0; 65537]).unwrap();
     let next = observe(
         &svc,
@@ -152,6 +153,7 @@ async fn denied_access_partial_scan_and_cancel_cannot_be_reported_as_no_changes(
     let v = note(&next);
     assert_eq!(v["coverage"], "partial");
     assert_eq!(v["changes"][0]["path"], "other/ok.txt");
+    assert_eq!(v["changes"][0]["change"], "modified");
     assert!(!next.text.contains("NEVER_PRINT") && !next.text.contains("drop"));
     assert!(v["no_longer_listed"].is_null());
 }
@@ -203,12 +205,13 @@ fn history_is_task_scope_and_clock_bound_and_never_discloses_vanished_names() {
     assert_eq!(v["changes"][0]["change"], "modified");
     assert_eq!(v["no_longer_listed"], 1);
     assert!(!change.text.contains("gone"));
-    for miss in [
-        compare(TaskId::new(), "root1", 106),
-        compare(task, "other", 106),
-        compare(task, "root1", 99),
-    ] {
-        assert_eq!(note(&miss)["coverage"], "no_baseline");
+    let misses = [
+        (compare(TaskId::new(), "root1", 106), "no_baseline"),
+        (compare(task, "other", 106), "partial"),
+        (compare(task, "root1", 99), "no_baseline"),
+    ];
+    for (miss, expected) in misses {
+        assert_eq!(note(&miss)["coverage"], expected);
         assert!(!miss.text.contains("memo"));
     }
     let mut bad = old.unwrap().clone();
