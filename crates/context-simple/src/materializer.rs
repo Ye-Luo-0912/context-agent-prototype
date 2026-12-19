@@ -344,8 +344,13 @@ pub(crate) fn materialize(
         {
             continue;
         }
-        if query.hints.prior_reply_mode.is_some()
-            && !prompt_required_ids.contains(&id)
+        if matches!(
+            query.hints.prior_reply_mode,
+            Some(
+                agent_contracts::PriorReplyMode::Reference
+                    | agent_contracts::PriorReplyMode::OnDemand
+            )
+        ) && !prompt_required_ids.contains(&id)
             && weak_dialogue_hit(state, item)
         {
             continue;
@@ -463,7 +468,13 @@ pub(crate) fn materialize(
         &state.hot_entities,
         &checked_files,
         &deferred_reads,
-        query.hints.prior_reply_mode.is_some(),
+        matches!(
+            query.hints.prior_reply_mode,
+            Some(
+                agent_contracts::PriorReplyMode::Reference
+                    | agent_contracts::PriorReplyMode::OnDemand
+            )
+        ),
     );
     for entry in external.iter() {
         if let Some(path) = entry.file_path.as_deref() {
@@ -583,7 +594,6 @@ fn defer_prior_read(
 fn weak_dialogue_hit(state: &State, item: &ContextItem) -> bool {
     if item.kind != agent_contracts::ContextKind::AssistantMessage
         || item.source.as_deref() != Some("assistant")
-        || item.scope != ContextScope::Task
         || item.created_turn == 0
         || item.created_turn >= state.turn
         || item.keep_alive
@@ -595,10 +605,6 @@ fn weak_dialogue_hit(state: &State, item: &ContextItem) -> bool {
             .dependencies
             .iter()
             .any(|e| e.kind.requires_prompt_body())
-        || !item
-            .scope_id
-            .and_then(|id| state.scopes.by_id(id))
-            .is_some_and(|s| s.kind == ScopeKind::Focus && s.state == ScopeState::Closed)
     {
         return false;
     }
