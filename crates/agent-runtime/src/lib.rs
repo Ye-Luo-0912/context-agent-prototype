@@ -37,10 +37,12 @@ pub mod task;
 mod turn_result;
 mod verification;
 pub mod work;
+mod workspace_changes;
 pub use autonomy::{
     AutonomousExecutionPolicy, AutonomousRecoveryPhase, AutonomousRecoveryView,
     DEFAULT_AUTONOMOUS_TRANSPORT_RECOVERIES, MAX_AUTONOMOUS_TRANSPORT_RECOVERIES,
 };
+pub use workspace_changes::WorkspaceBaseline;
 
 pub use actor::spawn_runtime;
 pub use budget::{

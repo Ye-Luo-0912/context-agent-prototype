@@ -499,6 +499,7 @@ struct ActiveTurn {
     /// 条件回注；不进 Context、不被 admit、不落盘。
     protocol_bodies: crate::execution::body_cache::ProtocolBodyCache,
     revalidate_entry: bool,
+    workspace_observation: Option<Box<crate::workspace_changes::Observation>>,
     project_recall: project_memory::ProjectRecall,
     /// Captured once per BeforeModel after revalidate. Prompt, ContextHints,
     /// and tool-surface policy all read this — not per-consumer clones.
@@ -1005,6 +1006,7 @@ mod edit_attempt_tests {
             protocol_bodies: crate::execution::body_cache::ProtocolBodyCache::default(),
             project_recall: Default::default(),
             revalidate_entry: false,
+            workspace_observation: None,
             round_snapshot: None,
             pending_completion: None,
             opportunity_lease: None,

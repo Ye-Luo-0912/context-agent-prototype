@@ -30,6 +30,7 @@ mod project_memory;
 mod remote_journal;
 mod runtime_facts;
 mod storage_faults;
+pub mod watch;
 
 pub use agent_contracts::{ArtifactLocator, MAX_ARTIFACT_REFERENCE_BYTES};
 pub use broker::{

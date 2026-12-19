@@ -3210,6 +3210,19 @@ impl RuntimeActor {
                 });
             final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
         }
+        if let Some(message) = self
+            .state
+            .turn
+            .as_ref()
+            .and_then(|turn| turn.workspace_observation.as_deref())
+            .and_then(|observation| observation.message(model_round))
+        {
+            let priced =
+                final_inputs.price_state_note(message, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+        }
         if let Some(message) = self.prior_read_activity().and_then(|a| a.message()) {
             let priced =
                 final_inputs.price_state_note(message, extra_note_limit, wire.as_ref(), |input| {

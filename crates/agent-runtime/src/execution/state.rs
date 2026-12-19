@@ -340,6 +340,10 @@ pub struct ExecutionState {
     #[doc(hidden)]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub answered_reads: Option<Box<AnsweredReads>>,
+    /// Optional host observations, never proof of a model read or an effect.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[doc(hidden)]
+    pub workspace_baseline: Option<Box<crate::WorkspaceBaseline>>,
     /// Bounded scope stamps for tool observations that Context can recall.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[doc(hidden)]
@@ -4271,6 +4275,9 @@ pub(super) fn valid_written_version(key: &ResourceKey) -> bool {
 }
 
 pub(crate) fn validate_execution_state(state: &ExecutionState) -> Result<(), String> {
+    if let Some(baseline) = &state.workspace_baseline {
+        baseline.validate(None)?;
+    }
     super::read_views::validate(&state.investigations, None)?;
     if state.answered_reads.as_deref().is_some_and(|reads| {
         reads.source.input_id.0.is_nil()

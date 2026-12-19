@@ -1046,6 +1046,12 @@ impl RuntimeCheckpoint {
                 ))
             })?;
             crate::execution::validate_resume(&task.resume)
+                .and_then(|()| {
+                    task.resume
+                        .workspace_baseline
+                        .as_deref()
+                        .map_or(Ok(()), |v| v.validate(Some(task.id)))
+                })
                 .and_then(|()| task.resume.validate_validation_task_identity(task.id))
                 .and_then(|()| task.resume.task_notes.validate(Some(task.id)))
                 .and_then(|()| {
