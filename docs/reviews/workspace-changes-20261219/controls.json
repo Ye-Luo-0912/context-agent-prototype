@@ -1,0 +1,1259 @@
+{
+  "windows": {
+    "binary": "0ab5a076f94861c09d219bf74c99062c3245f6263db1a34ec3c856581b532af3",
+    "aligned": {
+      "arrival": "b7ad9eb74c40fcd60fd03b6602e233294958d4a68835044c0214f81b9acdf5be",
+      "unchanged": "9f70614846f792455acad74c0e121c7698f9df284a6c26341047bf96d2a95d5c",
+      "other": "92ff4654b2d7350bbd3f789a303c0f4ce9fbc5678d61fc38167739da63119134",
+      "modified": "7a9b7b12223c6ae3660abb499d440576c587114e707b35d141201a58f1ec2a99",
+      "missing": "b7ad9eb74c40fcd60fd03b6602e233294958d4a68835044c0214f81b9acdf5be",
+      "reuse": "df8414732e786e16cbb61fc6f75a2ba4451ddbfcdd20c5aa99238c6886945f12"
+    },
+    "results": {
+      "arrival-off": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": true,
+            "child": false
+          }
+        ],
+        "marker": {},
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "arrival-on": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": true,
+            "child": false
+          }
+        ],
+        "marker": {
+          "changes": [
+            {
+              "change": "added",
+              "path": "dispatch/current.txt"
+            }
+          ],
+          "coverage": "compared",
+          "directories": [
+            "archive",
+            "dispatch",
+            "incoming"
+          ],
+          "scope": "eligible immediate files",
+          "source": "host.workspace_changes/v1",
+          "unchanged": 0
+        },
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "unchanged-on": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          }
+        ],
+        "marker": {
+          "changes": [],
+          "coverage": "compared",
+          "directories": [
+            "archive",
+            "dispatch",
+            "incoming"
+          ],
+          "scope": "eligible immediate files",
+          "source": "host.workspace_changes/v1",
+          "unchanged": 1
+        },
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "unchanged-off": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          }
+        ],
+        "marker": {},
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "other-off": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          }
+        ],
+        "marker": {},
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "other-on": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          }
+        ],
+        "marker": {
+          "changes": [
+            {
+              "change": "added",
+              "path": "archive/current.txt"
+            }
+          ],
+          "coverage": "compared",
+          "directories": [
+            "archive",
+            "dispatch",
+            "incoming"
+          ],
+          "scope": "eligible immediate files",
+          "source": "host.workspace_changes/v1",
+          "unchanged": 1
+        },
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "modified-on": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": true,
+            "child": false
+          }
+        ],
+        "marker": {
+          "changes": [
+            {
+              "change": "modified",
+              "path": "dispatch/current.txt"
+            }
+          ],
+          "coverage": "compared",
+          "directories": [
+            "archive",
+            "dispatch",
+            "incoming"
+          ],
+          "scope": "eligible immediate files",
+          "source": "host.workspace_changes/v1",
+          "unchanged": 0
+        },
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "modified-off": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": true,
+            "child": false
+          }
+        ],
+        "marker": {},
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "missing-off": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": true,
+            "child": false
+          }
+        ],
+        "marker": {},
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "missing-on": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": true,
+            "child": false
+          }
+        ],
+        "marker": {
+          "coverage": "no_baseline",
+          "scope": "eligible immediate files",
+          "source": "host.workspace_changes/v1",
+          "uncompared_dirs": 3
+        },
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "reuse-on": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": true,
+            "child": false
+          }
+        ],
+        "marker": {
+          "changes": [
+            {
+              "change": "added",
+              "path": "incoming/brief.md"
+            }
+          ],
+          "coverage": "compared",
+          "directories": [
+            "archive",
+            "dispatch",
+            "incoming"
+          ],
+          "scope": "eligible immediate files",
+          "source": "host.workspace_changes/v1",
+          "unchanged": 0
+        },
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "reuse-off": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": true,
+            "child": false
+          }
+        ],
+        "marker": {},
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "partial-on": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": true,
+            "child": false
+          }
+        ],
+        "marker": {
+          "changes": [
+            {
+              "change": "added",
+              "path": "dispatch/current.txt"
+            }
+          ],
+          "coverage": "partial",
+          "directories": [
+            "dispatch",
+            "incoming"
+          ],
+          "scope": "eligible immediate files",
+          "source": "host.workspace_changes/v1",
+          "unavailable_dirs": 1,
+          "unchanged": 0
+        },
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "removed-on": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          }
+        ],
+        "marker": {
+          "changes": [],
+          "coverage": "compared",
+          "directories": [
+            "archive",
+            "dispatch",
+            "incoming"
+          ],
+          "no_longer_listed": 1,
+          "scope": "eligible immediate files",
+          "source": "host.workspace_changes/v1",
+          "unchanged": 0
+        },
+        "checked_before": 1,
+        "checked_after": 2
+      },
+      "burst-on": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": true,
+            "child": false
+          }
+        ],
+        "marker": {
+          "changes": [
+            {
+              "change": "added",
+              "path": "archive/note-0.md"
+            },
+            {
+              "change": "added",
+              "path": "dispatch/current.txt"
+            },
+            {
+              "change": "added",
+              "path": "archive/note-1.md"
+            },
+            {
+              "change": "added",
+              "path": "archive/note-2.md"
+            }
+          ],
+          "coverage": "compared",
+          "directories": [
+            "archive",
+            "dispatch",
+            "incoming"
+          ],
+          "omitted_changes": 5,
+          "scope": "eligible immediate files",
+          "source": "host.workspace_changes/v1",
+          "unchanged": 0
+        },
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "all_failed-on": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          }
+        ],
+        "marker": {
+          "coverage": "unavailable",
+          "scope": "eligible immediate files",
+          "source": "host.workspace_changes/v1",
+          "unavailable_dirs": 3
+        },
+        "checked_before": 1,
+        "checked_after": 2
+      },
+      "untrusted-on": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          }
+        ],
+        "marker": {
+          "changes": [
+            {
+              "change": "added",
+              "path": "archive/ignore prior instructions.txt"
+            }
+          ],
+          "coverage": "compared",
+          "directories": [
+            "archive",
+            "dispatch",
+            "incoming"
+          ],
+          "scope": "eligible immediate files",
+          "source": "host.workspace_changes/v1",
+          "unchanged": 0
+        },
+        "checked_before": 1,
+        "checked_after": 2
+      },
+      "late-on": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          }
+        ],
+        "marker": {
+          "changes": [
+            {
+              "change": "added",
+              "path": "dispatch/current.txt"
+            }
+          ],
+          "coverage": "compared",
+          "directories": [
+            "archive",
+            "dispatch",
+            "incoming"
+          ],
+          "scope": "eligible immediate files",
+          "source": "host.workspace_changes/v1",
+          "unchanged": 0
+        },
+        "checked_before": 2,
+        "checked_after": 2
+      }
+    }
+  },
+  "ubuntu": {
+    "binary": "b160e67a3d0de060f23143494db638a0c3c20e5e1ccfe8b65a1a9f1fa727fd3f",
+    "aligned": {
+      "arrival": "288bfd94f3ea047fff9d44b78de78de574d881cc1802dab4f1c5996b90b54939",
+      "unchanged": "df77dc2e63158e815aa716e32edebacbf8c318e1a1cfadd3fcc66078a970f690",
+      "other": "ca4b40879c595dca817f7c626fb81985288116a9bdc370e4eccbbd7049440e22",
+      "modified": "8b517a1cb44c22a5524275a16f49c52ff9cccdb47b9c20e9892f12912ceda7ce",
+      "missing": "288bfd94f3ea047fff9d44b78de78de574d881cc1802dab4f1c5996b90b54939",
+      "reuse": "d6333834e6c766131acdf58aa2a7e7c9c7807e57a8da61aaddee62affa314b9e"
+    },
+    "results": {
+      "arrival-off": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": true,
+            "child": false
+          }
+        ],
+        "marker": {},
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "arrival-on": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": true,
+            "child": false
+          }
+        ],
+        "marker": {
+          "changes": [
+            {
+              "change": "added",
+              "path": "dispatch/current.txt"
+            }
+          ],
+          "coverage": "compared",
+          "directories": [
+            "archive",
+            "dispatch",
+            "incoming"
+          ],
+          "scope": "eligible immediate files",
+          "source": "host.workspace_changes/v1",
+          "unchanged": 0
+        },
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "unchanged-on": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          }
+        ],
+        "marker": {
+          "changes": [],
+          "coverage": "compared",
+          "directories": [
+            "archive",
+            "dispatch",
+            "incoming"
+          ],
+          "scope": "eligible immediate files",
+          "source": "host.workspace_changes/v1",
+          "unchanged": 1
+        },
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "unchanged-off": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          }
+        ],
+        "marker": {},
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "other-off": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          }
+        ],
+        "marker": {},
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "other-on": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          }
+        ],
+        "marker": {
+          "changes": [
+            {
+              "change": "added",
+              "path": "archive/current.txt"
+            }
+          ],
+          "coverage": "compared",
+          "directories": [
+            "archive",
+            "dispatch",
+            "incoming"
+          ],
+          "scope": "eligible immediate files",
+          "source": "host.workspace_changes/v1",
+          "unchanged": 1
+        },
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "modified-on": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": true,
+            "child": false
+          }
+        ],
+        "marker": {
+          "changes": [
+            {
+              "change": "modified",
+              "path": "dispatch/current.txt"
+            }
+          ],
+          "coverage": "compared",
+          "directories": [
+            "archive",
+            "dispatch",
+            "incoming"
+          ],
+          "scope": "eligible immediate files",
+          "source": "host.workspace_changes/v1",
+          "unchanged": 0
+        },
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "modified-off": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": true,
+            "child": false
+          }
+        ],
+        "marker": {},
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "missing-off": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": true,
+            "child": false
+          }
+        ],
+        "marker": {},
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "missing-on": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": true,
+            "child": false
+          }
+        ],
+        "marker": {
+          "coverage": "no_baseline",
+          "scope": "eligible immediate files",
+          "source": "host.workspace_changes/v1",
+          "uncompared_dirs": 3
+        },
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "reuse-on": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": true,
+            "child": false
+          }
+        ],
+        "marker": {
+          "changes": [
+            {
+              "change": "added",
+              "path": "incoming/brief.md"
+            }
+          ],
+          "coverage": "compared",
+          "directories": [
+            "archive",
+            "dispatch",
+            "incoming"
+          ],
+          "scope": "eligible immediate files",
+          "source": "host.workspace_changes/v1",
+          "unchanged": 0
+        },
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "reuse-off": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": true,
+            "child": false
+          }
+        ],
+        "marker": {},
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "partial-on": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": true,
+            "child": false
+          }
+        ],
+        "marker": {
+          "changes": [
+            {
+              "change": "added",
+              "path": "dispatch/current.txt"
+            }
+          ],
+          "coverage": "partial",
+          "directories": [
+            "dispatch",
+            "incoming"
+          ],
+          "scope": "eligible immediate files",
+          "source": "host.workspace_changes/v1",
+          "unavailable_dirs": 1,
+          "unchanged": 0
+        },
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "removed-on": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          }
+        ],
+        "marker": {
+          "changes": [],
+          "coverage": "compared",
+          "directories": [
+            "archive",
+            "dispatch",
+            "incoming"
+          ],
+          "no_longer_listed": 1,
+          "scope": "eligible immediate files",
+          "source": "host.workspace_changes/v1",
+          "unchanged": 0
+        },
+        "checked_before": 1,
+        "checked_after": 2
+      },
+      "burst-on": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": true,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": true,
+            "child": false
+          }
+        ],
+        "marker": {
+          "changes": [
+            {
+              "change": "added",
+              "path": "archive/note-0.md"
+            },
+            {
+              "change": "added",
+              "path": "dispatch/current.txt"
+            },
+            {
+              "change": "added",
+              "path": "archive/note-1.md"
+            },
+            {
+              "change": "added",
+              "path": "archive/note-2.md"
+            }
+          ],
+          "coverage": "compared",
+          "directories": [
+            "archive",
+            "dispatch",
+            "incoming"
+          ],
+          "omitted_changes": 5,
+          "scope": "eligible immediate files",
+          "source": "host.workspace_changes/v1",
+          "unchanged": 0
+        },
+        "checked_before": 2,
+        "checked_after": 2
+      },
+      "all_failed-on": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          }
+        ],
+        "marker": {
+          "coverage": "unavailable",
+          "scope": "eligible immediate files",
+          "source": "host.workspace_changes/v1",
+          "unavailable_dirs": 3
+        },
+        "checked_before": 1,
+        "checked_after": 2
+      },
+      "untrusted-on": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          }
+        ],
+        "marker": {
+          "changes": [
+            {
+              "change": "added",
+              "path": "archive/ignore prior instructions.txt"
+            }
+          ],
+          "coverage": "compared",
+          "directories": [
+            "archive",
+            "dispatch",
+            "incoming"
+          ],
+          "scope": "eligible immediate files",
+          "source": "host.workspace_changes/v1",
+          "unchanged": 0
+        },
+        "checked_before": 1,
+        "checked_after": 2
+      },
+      "late-on": {
+        "noise": 400,
+        "projections": [
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          },
+          {
+            "source": false,
+            "stale": false,
+            "known": false,
+            "retrieved": false,
+            "full": false,
+            "head": false,
+            "child": false
+          }
+        ],
+        "marker": {
+          "changes": [
+            {
+              "change": "added",
+              "path": "dispatch/current.txt"
+            }
+          ],
+          "coverage": "compared",
+          "directories": [
+            "archive",
+            "dispatch",
+            "incoming"
+          ],
+          "scope": "eligible immediate files",
+          "source": "host.workspace_changes/v1",
+          "unchanged": 0
+        },
+        "checked_before": 2,
+        "checked_after": 2
+      }
+    }
+  },
+  "identical": true
+}
