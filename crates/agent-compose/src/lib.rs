@@ -1424,7 +1424,10 @@ async fn compose_runtime(
             env.var_os("FOCUS_AGENT_HANDOFF_CHOICE").as_deref() == Some(std::ffi::OsStr::new("1")),
         )
         .with_decision_basis(env.var("FOCUS_AGENT_DECISION_BASIS").as_deref() == Ok("1"))
-        .with_delivery_receipts(env.var("FOCUS_AGENT_DELIVERY_RECEIPTS").as_deref() == Ok("1"))
+        .with_delivery_receipts(
+            env.var("FOCUS_AGENT_DELIVERY_RECEIPTS").as_deref() == Ok("1")
+                || env.var("FOCUS_AGENT_MEMORY_AUTONOMY").as_deref() == Ok("1"),
+        )
         .with_verified_file_context(env.var("FOCUS_AGENT_VERIFIED_FILES").as_deref() == Ok("1"))
         .with_decision_checks(env.var("FOCUS_AGENT_DECISION_CHECKS").as_deref() == Ok("1"))
         .with_goal_outcomes(env.var("FOCUS_AGENT_GOAL_OUTCOMES").as_deref() == Ok("1"))
@@ -1504,7 +1507,11 @@ async fn compose_runtime(
             Ok("1" | "explore")
         ))
         .with_project_recall(
-            env.var_os("FOCUS_AGENT_PROJECT_RECALL").as_deref() == Some(std::ffi::OsStr::new("1")),
+            env.var_os("FOCUS_AGENT_PROJECT_RECALL").as_deref() == Some(std::ffi::OsStr::new("1"))
+                || env.var("FOCUS_AGENT_MEMORY_AUTONOMY").as_deref() == Ok("1"),
+        )
+        .with_memory_autonomy(
+            env.var_os("FOCUS_AGENT_MEMORY_AUTONOMY").as_deref() == Some(std::ffi::OsStr::new("1")),
         )
         .with_reply_source_refresh(
             env.var_os("FOCUS_AGENT_REPLY_SOURCE_REFRESH").as_deref()
