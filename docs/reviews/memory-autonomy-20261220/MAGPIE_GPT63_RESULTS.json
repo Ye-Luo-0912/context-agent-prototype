@@ -1,0 +1,50 @@
+{
+  "route": "magpie_loopback",
+  "requested_model": "pinaic/gpt-6.3-astra",
+  "protocol": "responses",
+  "same_fixture": true,
+  "hidden_judge": {
+    "autonomy": true,
+    "off": true
+  },
+  "arms": {
+    "autonomy": {
+      "decisions": 11,
+      "memory_searches": 1,
+      "memory_schema_rounds": 11,
+      "memory_search_status": "source_changed",
+      "stale_page_continuations": 0,
+      "task_note_writes": 0,
+      "project_memory_writes": 0,
+      "input_tokens": 71279,
+      "output_tokens": 2059,
+      "cached_tokens": 16640,
+      "attempts": 11,
+      "complete_usage_rows": 11,
+      "unknown_usage_rows": 0,
+      "budget_unknown": false,
+      "process_exit": 0
+    },
+    "off": {
+      "decisions": 11,
+      "memory_searches": 0,
+      "memory_schema_rounds": 0,
+      "task_note_writes": 0,
+      "project_memory_writes": 0,
+      "input_tokens": 63898,
+      "output_tokens": 1780,
+      "cached_tokens": 13312,
+      "attempts": 11,
+      "complete_usage_rows": 11,
+      "unknown_usage_rows": 0,
+      "budget_unknown": false,
+      "process_exit": 0
+    }
+  },
+  "interpretation": {
+    "quality_comparison": "both hidden judges passed",
+    "memory_discovery": "autonomy searched once and found a source_changed record",
+    "memory_adoption": "not observed",
+    "cost_comparison": "token and cache totals are complete, provider billing remains route-accounted"
+  }
+}

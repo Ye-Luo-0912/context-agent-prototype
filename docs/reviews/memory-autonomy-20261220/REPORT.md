@@ -123,3 +123,21 @@ OpenCode Go 的 provider billing source 明确为 `go`。WorkBuddy 没有返回�
 | project memory 写入 | 0 | 0 |
 
 两臂的最后一个尝试都收到了 HTTP 200 后缺少完整 usage，因而各自保留一行 `budget_unknown`。Runtime 和 relay 都没有自动重发。质量可以确认两边都通过隐藏裁判，成本和缓存的因果比较暂缓。更重要的行为结果是，模型看到了 autonomy arm 的 8 个记忆 schema 回合，但仍然没有查询、写入或采用项目记忆。这个样本证明了 Responses 直连路径可运行，也说明当前记忆入口仍不足以让模型自然维护经验。
+
+## Magpie GPT-6.3 Astra Responses 配对
+
+在用户修正代理后，Magpie 当前可用路由确定为 `pinaic/gpt-6.3-astra`。之前的 `pinai` 路由名已被 gateway 明确拒绝，改用 `pinaic` 后最小探针和完整 Runtime 都通过。完整脱敏结果见 [MAGPIE_GPT63_RESULTS.json](MAGPIE_GPT63_RESULTS.json)。
+
+| 指标 | autonomy | off |
+|---|---:|---:|
+| 隐藏裁判 | pass | pass |
+| 模型决策 | 11 | 11 |
+| 完整 usage 行 | 11/11 | 11/11 |
+| 输入 tokens | 71,279 | 63,898 |
+| 缓存读取 | 16,640 | 13,312 |
+| 输出 tokens | 2,059 | 1,780 |
+| `project.memory` 查询 | 1 | 0 |
+| 发现的状态 | `source_changed` | 无 |
+| 记忆写入 | 0 | 0 |
+
+这组结果首次证明了模型在 Magpie GPT-6.3 Astra 路由上会主动发现项目记忆入口。autonomy arm 自己搜索了一次，并识别出旧记录的来源已经变化。当前页面没有下一游标，所以没有触发续接卡。模型最终没有把经验写入任务笔记或项目记忆，说明发现能力已经出现，经验保存和复用仍需要下一步的低频候选设计。两臂 usage 都完整，缓存和 token 结果可以直接比较。供应商费用继续按 Magpie 的 route 账目单独记录，不从 token 估算替代实际账单。

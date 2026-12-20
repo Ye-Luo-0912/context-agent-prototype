@@ -288,6 +288,7 @@ async fn bounded_live_project_memory_arm() {
             | "workbuddy-ai/deepseek-v4.1-flash"
             | "gpt-6.3-astra"
             | "pinai/gpt-6.3-astra"
+            | "pinaic/gpt-6.3-astra"
             | "pinai/gpt-6.2-sol"
     ));
     let nonce = std::env::var("PROJECT_MEMORY_CACHE_NONCE").unwrap();
