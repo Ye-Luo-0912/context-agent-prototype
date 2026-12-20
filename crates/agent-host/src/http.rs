@@ -1878,8 +1878,25 @@ mod tests {
         daemon.shutdown_all().await.unwrap();
     }
 
-    #[tokio::test]
-    async fn daemon_verified_completion_conflicts_attached_protection_and_failed_boot_cleanup() {
+    #[test]
+    fn daemon_verified_completion_conflicts_attached_protection_and_failed_boot_cleanup() {
+        std::thread::Builder::new()
+            .name("agent-host-http-verified-completion".into())
+            .stack_size(8 * 1024 * 1024)
+            .spawn(|| {
+                tokio::runtime::Builder::new_multi_thread()
+                    .enable_all()
+                    .build()
+                    .expect("test runtime")
+                    .block_on(daemon_verified_completion_conflicts_attached_protection_and_failed_boot_cleanup_inner());
+            })
+            .expect("spawn large-stack host HTTP test")
+            .join()
+            .expect("host HTTP test thread");
+    }
+
+    async fn daemon_verified_completion_conflicts_attached_protection_and_failed_boot_cleanup_inner()
+     {
         let dir = tempfile::tempdir().unwrap();
         let workspace = dir.path().join("project");
         let other_workspace = dir.path().join("other-project");
