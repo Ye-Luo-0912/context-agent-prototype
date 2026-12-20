@@ -1,0 +1,38 @@
+{
+  "route": "magpie_loopback",
+  "requested_model": "pinaic/gpt-6.3-astra",
+  "protocol": "responses",
+  "experiment": "remove_project_memory_must_surface",
+  "same_fixture": true,
+  "hidden_judge": {
+    "autonomy": true,
+    "off": true
+  },
+  "arms": {
+    "autonomy": {
+      "decisions": 13,
+      "memory_searches": 1,
+      "input_tokens": 86383,
+      "output_tokens": 1954,
+      "cached_tokens": 16896,
+      "complete_usage_rows": 13,
+      "unknown_usage_rows": 0,
+      "memory_writes": 0
+    },
+    "off": {
+      "decisions": 11,
+      "memory_searches": 0,
+      "input_tokens": 65380,
+      "output_tokens": 1872,
+      "cached_tokens": 11648,
+      "complete_usage_rows": 11,
+      "unknown_usage_rows": 0,
+      "memory_writes": 0
+    }
+  },
+  "interpretation": {
+    "quality_comparison": "both hidden judges passed",
+    "result": "removing the project.memory MustSurface caused more repeated verification and higher autonomy input",
+    "decision": "reverted and not promoted"
+  }
+}

@@ -169,3 +169,7 @@ OpenCode Go 的 provider billing source 明确为 `go`。WorkBuddy 没有返回�
 | 完整 usage 行 | 12/12 | 10/10 |
 
 模型仍然能自主发现一条 `source_changed` 记录，但没有留下任务笔记或发布项目经验。这个样本里 autonomy 输入高于 off，缓存读取略低，质量保持相同。它证明低频候选已经接线，却没有证明它提高了交付质量或降低了实际消耗。因此该候选继续保持实验开关，下一步先压缩 `reuse_signal` 的 wire 形状，再做新的配对。
+
+## 项目记忆 schema 延迟加载的负结果
+
+随后尝试把 `project.memory` 从 autonomy 机会的 MustSurface 列表中移除，只保留 `capability.manage` 和 `task.notes`。两臂隐藏裁判仍通过，但 autonomy 输入升到 86,383 tokens，决策增加到 13 次，模型重复验证后仍未保存经验。完整脱敏结果见 [MAGPIE_GPT63_SCHEMA_LAZY_NEGATIVE.json](MAGPIE_GPT63_SCHEMA_LAZY_NEGATIVE.json)。这个方向已经撤回，项目记忆 schema 继续在有效记忆机会出现时直接可用。下一步保留低频信号，优先压缩状态卡文本本身。

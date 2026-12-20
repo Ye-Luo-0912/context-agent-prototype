@@ -2,7 +2,7 @@
 
 **2026-12-20 下一步继续验证 Responses 默认协议。** 默认、Compose、eval 和 coding fixture 已统一到 Responses，显式 Chat 与 `auto` 仍保留兼容回归。直连 OpenAI 的 GPT-6.3 Astra 完整 Runtime autonomy/off 配对已经通过隐藏裁判。Magpie 目录仍可见该模型，但当前本机实时调用返回区域 `403 permission_error`。后续可在可信区域恢复后复跑 Magpie，直连 OpenAI 的 Responses 路径保持可用。[协议切换回执](reviews/responses-default-20261220/REPORT.md)
 
-**2026-12-20 下一阶段聚焦长期记忆的模型自主维护。** 低频 `reuse_signal` 候选已经接入并完成一次 Magpie 配对。模型仍能发现 `source_changed` 旧记忆，但没有留下经验，autonomy 输入也高于 off。下一步先压缩信号卡并保留实验开关，再观察反例下的主动撤回和同条件下的经验坚持。[本阶段实现、真实结果与评测设计](reviews/memory-autonomy-20261220/REPORT.md)
+**2026-12-20 下一阶段聚焦长期记忆的模型自主维护。** 低频 `reuse_signal` 候选已经接入并完成一次 Magpie 配对。模型仍能发现 `source_changed` 旧记忆，但没有留下经验，autonomy 输入也高于 off。移除 `project.memory` MustSurface 的尝试导致更多重复验证，已经撤回。下一步保留工具可见性，压缩信号卡并观察反例下的主动撤回和同条件下的经验坚持。[本阶段实现、真实结果与评测设计](reviews/memory-autonomy-20261220/REPORT.md)
 
 **2026-12-19 历史请求和当前工作的第一轮区分已验证，模糊追问仍未解决。** 目前只有明确回忆题出现取回成本下降，不能据此默认打开。下一步建议检查已有权限内、由宿主提供的工作区变化线索。对照有新单、旧材料确实未变、同名但无关及变化信息缺失的情况，验证模型会不会主动核实或在缺少目标时澄清。来源、范围和时间戳需要可追溯，不能把未经核实的线索当作指令或当前证据。未安排自动付费后继。[本轮原始反例](reviews/answered-directions-20261219/REPORT.md)
 
