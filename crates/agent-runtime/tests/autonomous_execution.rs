@@ -3158,8 +3158,26 @@ async fn cancellation_snapshot_preserves_final_reviews_and_original_deadline() {
     runtime.shutdown().await.unwrap();
 }
 
-#[tokio::test]
-async fn autonomous_transport_recovery_keeps_accepted_work_unknown_cost_and_fresh_decision_identity()
+#[test]
+fn autonomous_transport_recovery_keeps_accepted_work_unknown_cost_and_fresh_decision_identity() {
+    std::thread::Builder::new()
+        .name("autonomous-transport-recovery".into())
+        .stack_size(8 * 1024 * 1024)
+        .spawn(|| {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap();
+            runtime.block_on(
+                autonomous_transport_recovery_keeps_accepted_work_unknown_cost_and_fresh_decision_identity_body(),
+            );
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+async fn autonomous_transport_recovery_keeps_accepted_work_unknown_cost_and_fresh_decision_identity_body()
  {
     let dir = tempfile::tempdir().unwrap();
     let model = Arc::new(Script {

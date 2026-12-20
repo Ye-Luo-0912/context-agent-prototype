@@ -989,19 +989,34 @@ async fn failed_revised_code_cannot_close_after_host_policy_changes() {
     }));
     assert_eq!(report["shutdown_ok"], true);
 }
-#[tokio::test]
-async fn operator_held_phase_cannot_close_or_trigger_the_requirement_update() {
-    let directory = tempfile::tempdir().unwrap();
-    let setup = setup(directory.path()).await;
-    let actions = VecDeque::from([call(
-        "task.complete",
-        "premature",
-        json!({"summary":"unsupported completion"}),
-    )]);
-    let report = execute(setup, Arc::new(Scripted(Mutex::new(actions))), None, None).await;
-    assert_eq!(report["verified_completion"], false);
-    assert!(report.get("external_user_edits").is_none());
-    assert_eq!(report["shutdown_ok"], true);
+#[test]
+fn operator_held_phase_cannot_close_or_trigger_the_requirement_update() {
+    std::thread::Builder::new()
+        .name("coding-revision-operator-held".into())
+        .stack_size(8 * 1024 * 1024)
+        .spawn(|| {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap();
+            runtime.block_on(async {
+                let directory = tempfile::tempdir().unwrap();
+                let setup = setup(directory.path()).await;
+                let actions = VecDeque::from([call(
+                    "task.complete",
+                    "premature",
+                    json!({"summary":"unsupported completion"}),
+                )]);
+                let report =
+                    execute(setup, Arc::new(Scripted(Mutex::new(actions))), None, None).await;
+                assert_eq!(report["verified_completion"], false);
+                assert!(report.get("external_user_edits").is_none());
+                assert_eq!(report["shutdown_ok"], true);
+            });
+        })
+        .unwrap()
+        .join()
+        .unwrap();
 }
 #[tokio::test]
 #[ignore = "real provider coding task, only under explicitly bounded relay"]
