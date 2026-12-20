@@ -4097,7 +4097,9 @@ impl RuntimeActor {
             (
                 isolated.lane(),
                 match isolated {
-                    IsolatedModel::EvidenceReview(_) => agent_contracts::ModelCallRole::EvidenceReview,
+                    IsolatedModel::EvidenceReview(_) => {
+                        agent_contracts::ModelCallRole::EvidenceReview
+                    }
                     IsolatedModel::ReadOnlyResearch(_) => agent_contracts::ModelCallRole::Main,
                 },
             )
