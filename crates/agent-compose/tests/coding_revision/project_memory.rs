@@ -1,4 +1,4 @@
-use super::task_notes::{count, finish, open_with_model, output};
+use super::task_notes::{count, finish, open_with_model, open_with_model_features, output};
 use super::*;
 use agent_compose::sessions::NamedSession;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -262,6 +262,30 @@ pub(super) async fn open_named_with_model(
     decision_limit: usize,
     sandbox: tool_runtime::VerificationSandbox,
 ) -> (ComposedRuntime, agent_workspace::ExclusiveFileLock) {
+    open_named_with_model_features(
+        root,
+        home,
+        name,
+        model,
+        memory_enabled,
+        decision_limit,
+        sandbox,
+        &std::collections::BTreeMap::new(),
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn open_named_with_model_features(
+    root: &Path,
+    home: &Path,
+    name: &str,
+    model: Arc<dyn ModelTransport>,
+    memory_enabled: bool,
+    decision_limit: usize,
+    sandbox: tool_runtime::VerificationSandbox,
+    feature_values: &std::collections::BTreeMap<String, String>,
+) -> (ComposedRuntime, agent_workspace::ExclusiveFileLock) {
     let session = NamedSession::open(&root.join("workspace"), home, name)
         .await
         .unwrap();
@@ -286,7 +310,7 @@ pub(super) async fn open_named_with_model(
             .iter()
             .any(|spec| spec.name == PROJECT_MEMORY_TOOL)
     );
-    let runtime = open_with_model(&setup, model, decision_limit).await;
+    let runtime = open_with_model_features(&setup, model, decision_limit, feature_values).await;
     session
         .boot(&runtime.instance, &setup.workspace, plan.checkpoint)
         .await

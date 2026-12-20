@@ -1,6 +1,6 @@
 # 当前事实与工作范围
 
-**2026-12-20 长期记忆自主维护候选已接入，默认关闭。** `FOCUS_AGENT_MEMORY_AUTONOMY=1` 只在验证结果和有界来源事实出现后给模型一次可选的记忆机会，模型仍需通过 `task.notes` 提出带证据的候选，再由 Core 授权 `project.memory` 的发布、修订或撤回。项目记忆继续使用有界 catalog、证据回执、来源新鲜度和 revision 链。Windows/Ubuntu clippy、定向回归、checkpoint 崩溃窗口和文档检查通过。真实模型是否主动保存、复用或撤回经验尚未测量。[设计、实现与限制](reviews/memory-autonomy-20261220/REPORT.md)
+**2026-12-20 长期记忆自主维护候选已接入，默认关闭。** `FOCUS_AGENT_MEMORY_AUTONOMY=1` 只在验证结果和有界来源事实出现后给模型一次可选的 source-linked 记忆机会，卡片携带验证调用、来源路径和 revision，不预填模型结论。模型仍需通过 `task.notes` 提出带证据的候选，再由 Core 授权 `project.memory` 的发布、修订或撤回。项目记忆继续使用有界 catalog、证据回执、来源新鲜度和 revision 链。Windows/Ubuntu clippy、定向回归、checkpoint 崩溃窗口和文档检查通过。PinAI 1214、OpenCode Go 和 WorkBuddy 三条路由的 autonomy 试跑都通过隐藏裁判，WorkBuddy 查询过一次失效旧记忆，OpenCode Go 没有查询，三条路由都没有发布或采用记忆。PinAI GPT-6.3 Astra 的 Chat 请求在模型输出前 400，需单独 Responses harness。[设计、实现、实际结果与限制](reviews/memory-autonomy-20261220/REPORT.md)
 
 **2026-12-19 已接入可选的历史答复状态和唯一历史地址，默认关闭。** 只有非空公开消息和已提交回合才能给对应旧用户输入加答复标记。旧要求保留，未答复和旧检查点不推定已完成。Windows 与 Ubuntu 验证了冷恢复、提交前中断、旧记录和重新提出。DeepSeek 1214 同预算五题，无标记、前置、后置的完整交付依次为 4/5、2/5、4/5。直接问上次答复时，给出历史地址后请求从 5 次降到 2 次。模糊追问仍会重做旧方案。44 次生成的 Magpie 估价合计 0.023549 美元。[测试记录及局限](reviews/answered-directions-20261219/REPORT.md)
 

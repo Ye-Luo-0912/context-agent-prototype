@@ -226,6 +226,21 @@ pub(super) async fn open_with_model(
     model: Arc<dyn ModelTransport>,
     decision_limit: usize,
 ) -> ComposedRuntime {
+    open_with_model_features(
+        setup,
+        model,
+        decision_limit,
+        &std::collections::BTreeMap::new(),
+    )
+    .await
+}
+
+pub(super) async fn open_with_model_features(
+    setup: &Setup,
+    model: Arc<dyn ModelTransport>,
+    decision_limit: usize,
+    feature_values: &std::collections::BTreeMap<String, String>,
+) -> ComposedRuntime {
     let context = Arc::new(SimpleContextEngine::new(SimpleContextConfig {
         context_store_dir: Some(setup.workspace.state_dir().join("context")),
         ..Default::default()
@@ -259,9 +274,13 @@ pub(super) async fn open_with_model(
                 .join("authority/broker-reservations.jsonl"),
         );
     }
-    let runtime = compose_with_prompt_layout(config, PromptLayout::ProtocolBeforeContext)
-        .await
-        .unwrap();
+    let runtime = compose_with_prompt_layout_features(
+        config,
+        PromptLayout::ProtocolBeforeContext,
+        feature_values,
+    )
+    .await
+    .unwrap();
     runtime.instance.start().await.unwrap();
     runtime
 }

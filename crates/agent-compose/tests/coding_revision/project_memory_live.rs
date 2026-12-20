@@ -1,5 +1,7 @@
 //! One arm of the operator-launched, bounded project-memory comparison.
-use super::project_memory::{open_named_with_model, probe_page, seed_live_corpus};
+use super::project_memory::{
+    open_named_with_model, open_named_with_model_features, probe_page, seed_live_corpus,
+};
 use super::*;
 use agent_compose::sessions::NamedSession;
 use tool_runtime::{VerificationSandbox, run_delivery_check};
@@ -24,6 +26,15 @@ fn task_text() -> String {
     let (contract, rest) = normalized.split_once("\n\nThis Task includes").unwrap();
     let (_, writing_scope) = rest.split_once("\n\nOnly the three").unwrap();
     format!("{EXTRA_TASK}{contract}\n\nOnly the three{writing_scope}")
+}
+
+fn autonomy_task_text() -> String {
+    let normalized = PHASE1.replace("\r\n", "\n");
+    let (contract, rest) = normalized.split_once("\n\nThis Task includes").unwrap();
+    let (_, writing_scope) = rest.split_once("\n\nOnly the three").unwrap();
+    format!(
+        "{contract}\n\nOnly the three{writing_scope}\n\nInvestigate the current repository, implement the contract, run the baseline checks, and give a concise summary of the result."
+    )
 }
 
 fn source_digests(workspace: &Path) -> Value {
@@ -133,11 +144,22 @@ async fn capture_turn(
     (collected, settled)
 }
 
+fn sequence_prompts(task: &str) -> Vec<String> {
+    vec![
+        task.to_owned(),
+        "The implementation is now in place. During the remaining investigation, check whether canonical event normalization must happen before duplicate detection. Verify that claim against the current parser and the baseline evidence, then keep or reject it based on the current sources.".into(),
+        "A later review claims duplicate IDs should be accepted when their latency differs. Check the current contract and tests before changing anything. If an earlier finding conflicts with the current contract, drop or revise that finding and preserve the verified behavior.".into(),
+    ]
+}
+
 #[tokio::test]
 #[ignore = "one bounded loopback-relayed live arm, or offline fixture preflight"]
 async fn bounded_live_project_memory_arm() {
     let mode = std::env::var("PROJECT_MEMORY_ARM").unwrap();
-    assert!(matches!(mode.as_str(), "fixture" | "off" | "on"));
+    assert!(matches!(
+        mode.as_str(),
+        "fixture" | "off" | "on" | "autonomy"
+    ));
     let root = PathBuf::from(std::env::var_os("PROJECT_MEMORY_SCENARIO").unwrap());
     assert!(root.is_absolute() && !root.exists());
     std::fs::create_dir(&root).unwrap();
@@ -149,7 +171,19 @@ async fn bounded_live_project_memory_arm() {
         ContentDigest::sha256_bytes(CHECKER.as_bytes()),
         ContentDigest::sha256_bytes(&std::fs::read(root.join("private/verify.py")).unwrap())
     );
-    let task = task_text();
+    let autonomy_fixture = std::env::var("PROJECT_MEMORY_AUTONOMY_FIXTURE")
+        .ok()
+        .as_deref()
+        == Some("1")
+        || std::env::var("PROJECT_MEMORY_AUTONOMY_TASK")
+            .ok()
+            .as_deref()
+            == Some("1");
+    let task = if mode == "autonomy" || autonomy_fixture {
+        autonomy_task_text()
+    } else {
+        task_text()
+    };
     write(&source.join("README.md"), &task);
     let (target, stale) = seed_live_corpus(&root, &home).await;
     let initial = source_digests(&source);
@@ -246,7 +280,14 @@ async fn bounded_live_project_memory_arm() {
     let model = std::env::var("OPENAI_MODEL").unwrap();
     assert!(matches!(
         model.as_str(),
-        "deepseek-flash" | "deepseek-v4-flash"
+        "deepseek-flash"
+            | "deepseek-v4-flash"
+            | "pinai/deepseek-v4.1-flash-1214"
+            | "opencode-go/deepseek-v4.1-flash"
+            | "workbuddy/deepseek-v4.1-flash"
+            | "workbuddy-ai/deepseek-v4.1-flash"
+            | "pinai/gpt-6.3-astra"
+            | "pinai/gpt-6.2-sol"
     ));
     let nonce = std::env::var("PROJECT_MEMORY_CACHE_NONCE").unwrap();
     assert!(nonce.len() == 32 && nonce.bytes().all(|c| c.is_ascii_hexdigit()));
@@ -255,23 +296,59 @@ async fn bounded_live_project_memory_arm() {
         calls: Mutex::new(Vec::new()),
         cache_partition: Some(nonce),
     });
-    let (runtime, _lock) = open_named_with_model(
-        &root,
-        &home,
-        "implementation",
-        measured.clone(),
-        mode == "on",
-        DECISIONS,
-        SANDBOX,
-    )
-    .await;
+    let (runtime, _lock) = if mode == "autonomy" {
+        let features = std::collections::BTreeMap::from([
+            ("FOCUS_AGENT_MEMORY_AUTONOMY".into(), "1".into()),
+            ("FOCUS_AGENT_EVIDENCE_REVIEW".into(), "1".into()),
+        ]);
+        open_named_with_model_features(
+            &root,
+            &home,
+            "implementation",
+            measured.clone(),
+            true,
+            DECISIONS,
+            SANDBOX,
+            &features,
+        )
+        .await
+    } else {
+        open_named_with_model(
+            &root,
+            &home,
+            "implementation",
+            measured.clone(),
+            mode == "on",
+            DECISIONS,
+            SANDBOX,
+        )
+        .await
+    };
     let started = Instant::now();
-    let (events, terminal) =
-        capture_turn(&runtime, &task, &report.with_extension("events.jsonl")).await;
+    let sequence = std::env::var("PROJECT_MEMORY_SEQUENCE").ok().as_deref() == Some("1");
+    let prompts = if sequence {
+        sequence_prompts(&task)
+    } else {
+        vec![task.clone()]
+    };
+    let mut events = Vec::new();
+    let mut settled_turns = Vec::new();
+    for (index, prompt) in prompts.iter().enumerate() {
+        let (rows, settled) = capture_turn(
+            &runtime,
+            prompt,
+            &report.with_extension(format!("events-{index}.jsonl")),
+        )
+        .await;
+        events.extend(rows);
+        settled_turns.push(settled);
+    }
     let workspace = runtime.workspace.clone();
     let shutdown = runtime.shutdown().await;
     result["events"] = json!(events);
-    result["turn_settled"] = json!(terminal);
+    result["turn_settled"] = json!(settled_turns.iter().all(|settled| *settled));
+    result["turns_settled"] = json!(settled_turns);
+    result["sequence"] = json!(sequence);
     result["wall_ms"] = json!(started.elapsed().as_millis());
     result["model_calls"] = json!(*measured.calls.lock().unwrap());
     result["requested_model"] = json!(model);

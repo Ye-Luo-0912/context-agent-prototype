@@ -1182,12 +1182,24 @@ pub async fn compose_with_prompt_layout(
     config: ComposeConfig,
     prompt_layout: agent_contracts::PromptLayout,
 ) -> anyhow::Result<ComposedRuntime> {
+    compose_with_prompt_layout_features(config, prompt_layout, &std::collections::BTreeMap::new())
+        .await
+}
+
+/// Evaluation compositions may supply bounded feature values without
+/// mutating the process environment. Product entry points continue to use
+/// the validated operator environment.
+pub async fn compose_with_prompt_layout_features(
+    config: ComposeConfig,
+    prompt_layout: agent_contracts::PromptLayout,
+    feature_values: &std::collections::BTreeMap<String, String>,
+) -> anyhow::Result<ComposedRuntime> {
     compose_runtime(
         config,
         prompt_layout,
         SystemPolicy::default(),
         false,
-        SessionEnvironment::default(),
+        SessionEnvironment::new(feature_values),
     )
     .await
 }

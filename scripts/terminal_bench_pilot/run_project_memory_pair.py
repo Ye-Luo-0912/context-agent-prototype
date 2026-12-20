@@ -113,6 +113,12 @@ def run_arm(binary, scenarios, out, mode, relay=None):
            if not key.startswith(("OPENAI_", "DEEPSEEK_", "MAINTENANCE_", "PROJECT_MEMORY_"))}
     env.update(PROJECT_MEMORY_ARM=mode, PROJECT_MEMORY_SCENARIO=str(scenarios / mode),
                PROJECT_MEMORY_REPORT=str(out / f"{mode}.json"), TMPDIR=str(scenarios))
+    if mode in {"fixture", "autonomy"}:
+        env["PROJECT_MEMORY_AUTONOMY_FIXTURE"] = "1"
+    if os.environ.get("PROJECT_MEMORY_AUTONOMY_TASK") == "1":
+        env["PROJECT_MEMORY_AUTONOMY_TASK"] = "1"
+    if os.environ.get("PROJECT_MEMORY_SEQUENCE") == "1":
+        env["PROJECT_MEMORY_SEQUENCE"] = "1"
     if relay is not None:
         env.update(OPENAI_BASE_URL=relay.base_url, OPENAI_API_KEY=relay.token,
                    OPENAI_MODEL=relay.model,
@@ -349,6 +355,9 @@ def main():
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--reference-fixture", type=Path,
                         help="Check the prior fixture and its adjacent identity.json before inference.")
+    parser.add_argument("--modes", nargs="+", choices=("off", "on", "autonomy"),
+                        default=["off", "on"],
+                        help="Real arms to run after the fixture preflight.")
     provider = parser.add_mutually_exclusive_group()
     provider.add_argument("--gateway-config", type=Path)
     provider.add_argument("--magpie-go", action="store_true")
@@ -364,7 +373,7 @@ def main():
     )
     identity = dict(binary_sha256=digest(binary), budget=LIMITS, model=model, protocol="chat", route=route,
                     upstream_model=upstream_model, price_source=GO_PRICING_URL if args.magpie_go else PRICING_URL,
-                    order=["off", "on"], scenarios=str(scenarios))
+                    order=args.modes, scenarios=str(scenarios))
     write(out / "identity.json", identity)
     if run_arm(binary, scenarios, out, "fixture") != 0:
         raise SystemExit("offline preparation failed; see fixture.log")

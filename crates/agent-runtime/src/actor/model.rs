@@ -3100,17 +3100,7 @@ impl RuntimeActor {
                 });
             final_inputs.append_priced_state_note(hint, extra_note_limit, wire.as_mut());
         }
-        if self.offer_memory_autonomy() {
-            let mut opportunity = ModelMessage::user(
-                serde_json::json!({
-                    "memory_opportunity": "optional",
-                    "basis": "verified_source_observation",
-                    "task_scope": "local_until_evidence_and_receipt",
-                    "project_scope": "requires_separate_authorized_publication",
-                })
-                .to_string(),
-            );
-            opportunity.name = Some("memory_opportunity".into());
+        if let Some(opportunity) = self.memory_autonomy_opportunity() {
             let opportunity = final_inputs.price_state_note(
                 opportunity,
                 extra_note_limit,

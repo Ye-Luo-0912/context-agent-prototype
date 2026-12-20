@@ -679,6 +679,69 @@ impl RuntimeActor {
             })
     }
 
+    /// Build the bounded, source-linked card shown when the memory autonomy
+    /// opportunity is admitted. The runtime supplies identities and a
+    /// verification receipt only. It never invents the lesson text.
+    pub(in crate::actor) fn memory_autonomy_opportunity(&self) -> Option<ModelMessage> {
+        if !self.offer_memory_autonomy() {
+            return None;
+        }
+        let turn = self.state.turn.as_ref()?;
+        let TurnFrameStep::ToolResult { output, .. } = turn.turn_frame.steps.last()? else {
+            return None;
+        };
+        let mut sources = std::collections::BTreeMap::new();
+        for fact in turn
+            .execution
+            .checked_files
+            .iter()
+            .filter(|fact| fact.freshness == ResourceFreshness::Fresh)
+        {
+            sources.insert(fact.path.clone(), fact.digest.clone());
+        }
+        for key in &turn.execution.task_written_versions {
+            if let Some(revision) = &key.revision {
+                sources
+                    .entry(key.path.clone())
+                    .or_insert_with(|| revision.clone());
+            }
+        }
+        let sources: Vec<_> = sources
+            .into_iter()
+            .take(agent_contracts::MAX_TASK_NOTE_SOURCES)
+            .map(|(path, revision)| serde_json::json!({"path":path,"revision":revision}))
+            .collect();
+        if sources.is_empty() {
+            return None;
+        }
+        let recipe_id = output
+            .metadata
+            .get("recipe_id")
+            .and_then(serde_json::Value::as_str);
+        let mut message = ModelMessage::user(
+            serde_json::json!({
+                "memory_opportunity": "optional",
+                "basis": "verified_source_observation",
+                "verification": {
+                    "tool": "verify.run",
+                    "call_id": output.call_id,
+                    "recipe_id": recipe_id,
+                    "status": "success"
+                },
+                "sources": sources,
+                "task_note_hint": {
+                    "scope": "sources",
+                    "evidence_call_ids": [output.call_id],
+                    "claim": "model must formulate the lesson from the verified sources"
+                },
+                "project_scope": "requires_separate_authorized_publication"
+            })
+            .to_string(),
+        );
+        message.name = Some("memory_opportunity".into());
+        Some(message)
+    }
+
     pub(in crate::actor) async fn unsupported_delivery_claim(
         &self,
         content: &str,
