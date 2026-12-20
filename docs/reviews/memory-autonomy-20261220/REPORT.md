@@ -150,7 +150,7 @@ OpenCode Go 的 provider billing source 明确为 `go`。WorkBuddy 没有返回�
 - 验证身份发生变化，说明旧验证不能直接复用
 - 两个或更多已核验来源共同支持当前判断
 
-卡片会携带 `reuse_signal`，其中包含核验来源数、验证次数、是否重复验证、是否观察到来源变化和触发原因。卡片仍然不生成经验文本，也不代替模型选择 `task.notes` 或 `project.memory`。没有这些信号时，Runtime 不额外消耗一段记忆提示上下文。
+卡片会携带压缩后的 `reuse_signal`，只保留触发原因、核验来源数和验证次数。来源变化和重复验证由触发原因表达。卡片仍然不生成经验文本，也不代替模型选择 `task.notes` 或 `project.memory`。没有这些信号时，Runtime 不额外消耗一段记忆提示上下文。
 
 本地回归新增 5 个信号单元测试。Windows Runtime 全量回归为 918 通过、2 ignored，Ubuntu 为 920 通过、2 ignored，Windows 和 Ubuntu clippy 均通过，Ubuntu live fixture 1/1 通过。这个修订尚未做新的付费模型复测，下一次 Magpie 配对应重点观察模型是否会在 `reuse_signal` 出现后留下任务笔记，并在来源变化时主动放弃旧经验。
 
@@ -168,4 +168,8 @@ OpenCode Go 的 provider billing source 明确为 `go`。WorkBuddy 没有返回�
 | 记忆写入 | 0 | 0 |
 | 完整 usage 行 | 12/12 | 10/10 |
 
-模型仍然能自主发现一条 `source_changed` 记录，但没有留下任务笔记或发布项目经验。这个样本里 autonomy 输入高于 off，缓存读取略低，质量保持相同。它证明低频候选已经接线，却没有证明它提高了交付质量或降低了实际消耗。因此该候选继续保持实验开关，下一步先压缩 `reuse_signal` 的 wire 形状，再做新的配对。
+模型仍然能自主发现一条 `source_changed` 记录，但没有留下任务笔记或发布项目经验。这个样本里 autonomy 输入高于 off，缓存读取略低，质量保持相同。它证明低频候选已经接线，却没有证明它提高了交付质量或降低了实际消耗。因此该候选继续保持实验开关，本次先压缩 `reuse_signal` 的 wire 形状，再进行下一次配对。
+
+## 项目记忆 schema 延迟加载的负结果
+
+随后尝试把 `project.memory` 从 autonomy 机会的 MustSurface 列表中移除，只保留 `capability.manage` 和 `task.notes`。两臂隐藏裁判仍通过，但 autonomy 输入升到 86,383 tokens，决策增加到 13 次，模型重复验证后仍未保存经验。完整脱敏结果见 [MAGPIE_GPT63_SCHEMA_LAZY_NEGATIVE.json](MAGPIE_GPT63_SCHEMA_LAZY_NEGATIVE.json)。这个方向已经撤回，项目记忆 schema 继续在有效记忆机会出现时直接可用。下一步保留低频信号，优先压缩状态卡文本本身。
