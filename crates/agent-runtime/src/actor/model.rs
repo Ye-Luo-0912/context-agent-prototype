@@ -3085,6 +3085,13 @@ impl RuntimeActor {
                 });
             final_inputs.append_priced_state_note(notice, extra_note_limit, wire.as_mut());
         }
+        if let Some(notice) = self.project_memory_continuation_notice(surface_plan.specs()) {
+            let notice =
+                final_inputs.price_state_note(notice, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            final_inputs.append_priced_state_note(notice, extra_note_limit, wire.as_mut());
+        }
         if model_round == 1
             && final_inputs.packed_total() < max_input_budget
             && let Some(hint) = self

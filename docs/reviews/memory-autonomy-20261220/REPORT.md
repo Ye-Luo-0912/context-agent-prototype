@@ -21,6 +21,14 @@
 
 当开关关闭时，默认组合和历史请求体保持不变。开启时同时打开项目记忆发现和交付回执观察，使模型可以自行决定是否保留经验。项目发布、修订和撤回依旧需要 Core 授权、准确 revision、证据来源和提交回执。
 
+## 失效第一页的续接补强
+
+WorkBuddy 试跑暴露了一个长任务边界。模型已经查询过项目记忆，但第一页的记录全部因为来源变化失效，同时结果仍有下一页。原来的模型输入没有把这个导航事实再次带回首包，模型可能把第一页误当成搜索终点。
+
+Runtime 现在只在以下事实同时成立时追加一个有界的 `project_memory_continuation` 用户状态卡。结果必须来自成功的 `project.memory` 搜索，页面必须是 advisory、已截断、可用记录为零，并且存在宿主生成的下一次调用参数。卡片只包含当前页没有可用匹配、失效数量、匹配数量、下一次调用参数和每页都要重新检查来源状态。它没有记忆正文，也没有要求模型必须翻页。模型仍然决定是否继续查询，下一页仍由项目记忆工具重复来源新鲜度和适用性检查。
+
+这项补强接在 Runtime 的最终模型输入组装路径中，未改变关闭记忆自主维护时的默认请求体。新增单元测试覆盖有界卡片和有可用命中时不追加卡片的控制路径。
+
 ## 已执行核验
 
 - `agent-runtime` revalidation 定向测试 25/25 通过。
@@ -30,6 +38,11 @@
 - Ubuntu workspace clippy 通过。
 - Windows 与 Ubuntu formatter 通过。
 - `python -B scripts/doc_consistency.py` 通过。
+- `agent-runtime` 全量回归在本次补强后为 917 通过、0 失败、2 ignored，项目记忆续接单元测试为 3 通过。
+- Ubuntu `agent-runtime` 全量回归为 919 通过、0 失败、2 ignored。
+- Ubuntu live harness 的离线 fixture 预检真实执行 1 个 `project_memory_live::bounded_live_project_memory_arm`，结果通过并写出目标记忆和四条失效记录。
+
+这些新增核验都是本地或 fixture 证据，没有产生新的供应商请求，也不能替代真实模型的经验采用率对照。
 
 ## 仍未证明的部分
 

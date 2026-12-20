@@ -30,4 +30,4 @@ Responses 已经是 provider、缓存、reasoning 和 GPT 系列端点的主要�
 - Ubuntu workspace clippy 通过。
 - formatter 和文档一致性检查通过。
 
-真实 GPT-6.3 Astra 仍需要确认 PinAI gateway 的 Responses endpoint 映射。当前 coding fixture 已按模型选择 Responses，DeepSeek 和 GPT 的 live harness 不再混用 Chat 协议。随后用 Responses 入口探测 PinAI DeepSeek 1214 时，网关 `/models` 没有列出该模型，实验在发出推理前停止，未产生 usage。这个路由发现限制与 Responses 协议切换分开记录。
+真实 GPT-6.3 Astra 的协议核验分成两层。一个最小 Responses 请求带有工具、`stream`、`store=false` 和 reasoning include，在 PinAI gateway 收到 HTTP 200。完整 Runtime 请求仍在模型输出前收到 HTTP 404，因此当前还不能把最小探针通过写成完整 Runtime 供应商通过，未知 usage 也没有重发。coding fixture 已按模型选择 Responses，DeepSeek 和 GPT 的 live harness 不再混用 Chat 协议。随后用 Responses 入口探测 PinAI DeepSeek 1214 时，网关 `/models` 没有列出该模型，实验在发出推理前停止，未产生 usage。这个路由发现限制与 Responses 协议切换分开记录。
