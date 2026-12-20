@@ -89,7 +89,7 @@ pub fn parse_context_window(raw: Option<&str>) -> anyhow::Result<usize> {
 pub fn status_line(path: &Path) -> String {
     let model = get("OPENAI_MODEL").unwrap_or_else(|| "(unset)".into());
     let base = get("OPENAI_BASE_URL").unwrap_or_else(|| "(unset)".into());
-    let protocol = get("OPENAI_API_PROTOCOL").unwrap_or_else(|| "auto".into());
+    let protocol = get("OPENAI_API_PROTOCOL").unwrap_or_else(|| "responses".into());
     let key = if get("OPENAI_API_KEY").is_some() {
         "present"
     } else {
