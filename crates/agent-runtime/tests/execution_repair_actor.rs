@@ -608,8 +608,8 @@ impl ModelTransport for BoundaryModel {
         let round = requests.len();
         if self.closure && round == 0 {
             assert!(
-                !request.tools.iter().any(|tool| tool.name == "task.manage"),
-                "fixture must saturate the pre-refusal surface"
+                request.tools.iter().any(|tool| tool.name == "task.manage"),
+                "closure refusal should reclaim its slot for task.manage"
             );
         }
         if self.closure && round > 0 {
