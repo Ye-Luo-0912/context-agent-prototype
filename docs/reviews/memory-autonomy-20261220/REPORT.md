@@ -173,3 +173,7 @@ OpenCode Go 的 provider billing source 明确为 `go`。WorkBuddy 没有返回�
 ## 项目记忆 schema 延迟加载的负结果
 
 随后尝试把 `project.memory` 从 autonomy 机会的 MustSurface 列表中移除，只保留 `capability.manage` 和 `task.notes`。两臂隐藏裁判仍通过，但 autonomy 输入升到 86,383 tokens，决策增加到 13 次，模型重复验证后仍未保存经验。完整脱敏结果见 [MAGPIE_GPT63_SCHEMA_LAZY_NEGATIVE.json](MAGPIE_GPT63_SCHEMA_LAZY_NEGATIVE.json)。这个方向已经撤回，项目记忆 schema 继续在有效记忆机会出现时直接可用。下一步保留低频信号，优先压缩状态卡文本本身。
+
+## 压缩状态卡的复跑
+
+随后把 `reuse_signal` 压缩成触发原因、来源数量和验证次数三个字段。完整结果见 [MAGPIE_GPT63_COMPACT_SIGNAL_RESULTS.json](MAGPIE_GPT63_COMPACT_SIGNAL_RESULTS.json)。两臂都通过隐藏裁判，autonomy 输入从上一轮的 78,875 降到 76,310，缓存读取从 10,880 升到 19,072。这个样本里模型没有再主动查询项目记忆，也没有写入经验。结果说明压缩确实减少了输入，但可能降低了模型对记忆入口的注意。候选继续保持实验状态，暂不默认启用。

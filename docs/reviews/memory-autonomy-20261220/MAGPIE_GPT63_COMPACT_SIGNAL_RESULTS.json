@@ -1,0 +1,40 @@
+{
+  "route": "magpie_loopback",
+  "requested_model": "pinaic/gpt-6.3-astra",
+  "protocol": "responses",
+  "candidate": "compact_reuse_signal",
+  "same_fixture": true,
+  "hidden_judge": {
+    "autonomy": true,
+    "off": true
+  },
+  "arms": {
+    "autonomy": {
+      "decisions": 12,
+      "memory_searches": 0,
+      "memory_schema_rounds": 12,
+      "input_tokens": 76310,
+      "output_tokens": 1960,
+      "cached_tokens": 19072,
+      "complete_usage_rows": 12,
+      "unknown_usage_rows": 0,
+      "memory_writes": 0
+    },
+    "off": {
+      "decisions": 12,
+      "memory_searches": 0,
+      "memory_schema_rounds": 0,
+      "input_tokens": 68867,
+      "output_tokens": 1812,
+      "cached_tokens": 13312,
+      "complete_usage_rows": 12,
+      "unknown_usage_rows": 0,
+      "memory_writes": 0
+    }
+  },
+  "interpretation": {
+    "quality_comparison": "both hidden judges passed",
+    "candidate_effect": "autonomy input decreased while cached tokens increased, but autonomous memory search was not observed",
+    "promotion": "keep experimental and do not enable by default"
+  }
+}
