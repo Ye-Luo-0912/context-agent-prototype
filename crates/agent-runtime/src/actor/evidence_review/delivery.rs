@@ -604,7 +604,7 @@ impl RuntimeActor {
         let Some(turn) = self.receipt_turn() else {
             return false;
         };
-        if !self.services.project_recall
+        if !(self.services.project_recall || self.services.memory_autonomy)
             || self.services.project_memory_workspace().is_none()
             || self
                 .decision_round_limit()
@@ -622,7 +622,14 @@ impl RuntimeActor {
             return false;
         };
         if !output.ok || !matches!(output.tool_name.as_str(), "fs.read" | "task.notes") {
-            return false;
+            // In the opt-in autonomy arm, expose one optional learning slot
+            // after a source-backed correction has been independently
+            // verified. The model still has to write a task note, attach
+            // evidence and request project publication separately.
+            return self.services.memory_autonomy
+                && output.ok
+                && output.tool_name == "verify.run"
+                && !turn.evidence_review.original_outputs.is_empty();
         }
         turn.evidence_review
             .original_outputs
@@ -635,6 +642,40 @@ impl RuntimeActor {
                                 id == output.call_id || output.tool_name == "task.notes"
                             })
                     })
+            })
+    }
+
+    /// A lower-level opportunity for the opt-in memory-autonomy arm. Unlike
+    /// delivery receipts, this does not require a handoff or an autonomous
+    /// completion turn. It fires at a verified source-observation boundary,
+    /// and only exposes optional tools. The model
+    /// still has to create a task note with evidence before any publication
+    /// can be considered.
+    pub(in crate::actor) fn offer_memory_autonomy(&self) -> bool {
+        if !self.services.memory_autonomy || self.services.project_memory_workspace().is_none() {
+            return false;
+        }
+        let Some(turn) = self.state.turn.as_ref() else {
+            return false;
+        };
+        if turn.execution.task_written_versions.is_empty()
+            && turn.evidence_review.original_outputs.is_empty()
+            && turn.execution.checked_files.is_empty()
+        {
+            return false;
+        }
+        let Some(TurnFrameStep::ToolResult { output, .. }) = turn.turn_frame.steps.last() else {
+            return false;
+        };
+        output.ok
+            && output.tool_name == "verify.run"
+            && !turn.turn_frame.steps.iter().any(|step| {
+                matches!(
+                    step,
+                    TurnFrameStep::ToolResult { output, .. }
+                        if output.tool_name == "task.notes"
+                            || output.tool_name == agent_contracts::PROJECT_MEMORY_TOOL
+                )
             })
     }
 

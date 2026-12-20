@@ -171,6 +171,11 @@ pub struct RuntimeServices {
     pub(crate) file_review: bool,
     pub(crate) counterexample_review: bool,
     pub(crate) project_recall: bool,
+    /// Offer one bounded, optional memory-maintenance opportunity after a
+    /// verified source-backed correction. This exposes task.notes and the
+    /// separately authorized project.memory tool, but never creates or
+    /// publishes a memory entry by itself.
+    pub(crate) memory_autonomy: bool,
     pub(crate) reply_source_refresh: bool,
     pub(crate) reply_search_refresh: bool,
     pub(crate) compact_receipts: bool,
@@ -405,6 +410,7 @@ impl RuntimeServices {
             file_review: false,
             counterexample_review: false,
             project_recall: false,
+            memory_autonomy: false,
             reply_source_refresh: false,
             reply_search_refresh: false,
             compact_receipts: false,
@@ -1037,6 +1043,11 @@ impl RuntimeServices {
 
     pub fn with_project_recall(mut self, enabled: bool) -> Self {
         self.project_recall = enabled;
+        self
+    }
+
+    pub fn with_memory_autonomy(mut self, enabled: bool) -> Self {
+        self.memory_autonomy = enabled;
         self
     }
 

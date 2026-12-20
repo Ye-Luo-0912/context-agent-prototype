@@ -1600,6 +1600,21 @@ impl RuntimeActor {
                 }
             }
         }
+        if self.offer_memory_autonomy() {
+            for name in [
+                "capability.manage",
+                "task.notes",
+                agent_contracts::PROJECT_MEMORY_TOOL,
+            ] {
+                if !requirements.iter().any(|r| r.tool_name == name) {
+                    requirements.push(ToolSurfaceRequirement {
+                        tool_name: name.into(),
+                        demand: ToolSurfaceDemand::MustSurface,
+                        reason: "optional durable lesson after verified source observation".into(),
+                    });
+                }
+            }
+        }
         if self.offer_file_review() {
             requirements.push(ToolSurfaceRequirement {
                 tool_name: agent_contracts::REVIEW_FILE_TOOL.into(),
@@ -3084,6 +3099,25 @@ impl RuntimeActor {
                     self.closeout_body_bytes(input)
                 });
             final_inputs.append_priced_state_note(hint, extra_note_limit, wire.as_mut());
+        }
+        if self.offer_memory_autonomy() {
+            let mut opportunity = ModelMessage::user(
+                serde_json::json!({
+                    "memory_opportunity": "optional",
+                    "basis": "verified_source_observation",
+                    "task_scope": "local_until_evidence_and_receipt",
+                    "project_scope": "requires_separate_authorized_publication",
+                })
+                .to_string(),
+            );
+            opportunity.name = Some("memory_opportunity".into());
+            let opportunity = final_inputs.price_state_note(
+                opportunity,
+                extra_note_limit,
+                wire.as_ref(),
+                |input| self.closeout_body_bytes(input),
+            );
+            final_inputs.append_priced_state_note(opportunity, extra_note_limit, wire.as_mut());
         }
         let mut decision_versions = None;
         if self.services.handoff_reserve
