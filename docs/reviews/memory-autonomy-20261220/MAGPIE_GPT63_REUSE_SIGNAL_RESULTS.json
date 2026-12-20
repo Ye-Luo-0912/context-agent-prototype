@@ -1,0 +1,51 @@
+{
+  "route": "magpie_loopback",
+  "requested_model": "pinaic/gpt-6.3-astra",
+  "protocol": "responses",
+  "candidate": "low_frequency_reuse_signal",
+  "same_fixture": true,
+  "hidden_judge": {
+    "autonomy": true,
+    "off": true
+  },
+  "arms": {
+    "autonomy": {
+      "decisions": 12,
+      "memory_searches": 1,
+      "memory_schema_rounds": 12,
+      "memory_search_status": "source_changed",
+      "task_note_writes": 0,
+      "project_memory_writes": 0,
+      "input_tokens": 78875,
+      "output_tokens": 2056,
+      "cached_tokens": 10880,
+      "attempts": 12,
+      "complete_usage_rows": 12,
+      "unknown_usage_rows": 0,
+      "budget_unknown": false,
+      "process_exit": 0
+    },
+    "off": {
+      "decisions": 10,
+      "memory_searches": 0,
+      "memory_schema_rounds": 0,
+      "task_note_writes": 0,
+      "project_memory_writes": 0,
+      "input_tokens": 55383,
+      "output_tokens": 1663,
+      "cached_tokens": 11648,
+      "attempts": 10,
+      "complete_usage_rows": 10,
+      "unknown_usage_rows": 0,
+      "budget_unknown": false,
+      "process_exit": 0
+    }
+  },
+  "interpretation": {
+    "quality_comparison": "both hidden judges passed",
+    "memory_discovery": "autonomy searched once and found a source_changed record",
+    "memory_adoption": "not observed",
+    "candidate_effect": "autonomy input increased in this sample without a memory write",
+    "promotion": "keep experimental and do not enable by default"
+  }
+}

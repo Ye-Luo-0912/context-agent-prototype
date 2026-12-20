@@ -93,7 +93,7 @@ WorkBuddy 实际查询过一次项目记忆，但得到的页面全部是 `sourc
 
 OpenCode Go 的 provider billing source 明确为 `go`。WorkBuddy 没有返回可归因的 provider billing source，当前费用只保留本地 usage 估价。以上三路由都通过同一个隐藏裁判，不能把单次路由差异解释成质量或成本优势。
 
-另外尝试了 `pinai/gpt-6.3-astra`。PinAI 的模型列表明确列出 GPT-6.3 Astra，Magpie 为它提供 chat、responses 和 anthropic 三种 API。当前 harness 的 provider 固定使用 Chat Completions，该请求在模型输出前收到 HTTP 400，usage 为 unknown，未产生模型决策。Magpie 的 API 选择已恢复为 auto。这个结果说明 PinAI 的 OpenAI 模型需要单独的 Responses 协议 harness，不能把 Chat 400 归因于模型质量。
+另外尝试了 `pinai/gpt-6.3-astra`。PinAI 的模型列表明确列出 GPT-6.3 Astra，Magpie 为它提供 chat、responses 和 anthropic 三种 API。最小 Responses 探针已返回 HTTP 200，完整 Runtime 请求仍在模型输出前收到 HTTP 404，usage 为 unknown，未产生模型决策，也没有重发。这个结果把协议选择和完整 gateway 映射分开了，不能把 404 归因于模型质量。
 
 ## 连续三回合结果
 
@@ -106,3 +106,66 @@ OpenCode Go 的 provider billing source 明确为 `go`。WorkBuddy 没有返回�
 这组结果不能给出 autonomy 与 off 的三回合质量或费用因果比较。它能确认 autonomy arm 的连续任务行为和入口曝光已经真实发生，也能确认模型在三回合内没有主动维护项目记忆。关闭组的供应商速率限制成为当前阻塞，后续需要新的服务窗口后再补完整对照。
 
 需要注意，真实三回合请求发生在 source-linked 记忆卡接入之前，实际验证的是上一版通用 memory opportunity。当前候选卡已经通过编译、clippy 和 Runtime 全量回归，尚未获得新的真实模型采用率数据。
+
+## OpenAI GPT-6.3 Astra Responses 配对
+
+在完成直连模型白名单补充后，又用 OpenAI 直连的 `gpt-6.3-astra` 做了一组新的 autonomy/off 配对。两臂使用同一个 fixture、同一个隐藏裁判、同一个 Responses 协议和同一个请求上限。完整脱敏结果见 [OPENAI_GPT63_RESULTS.json](OPENAI_GPT63_RESULTS.json)。
+
+| 指标 | autonomy | off |
+|---|---:|---:|
+| 隐藏裁判 | pass | pass |
+| 模型决策 | 8 | 10 |
+| 完整 usage 行 | 6/7 | 9/10 |
+| 已知输入 tokens | 34,594 | 54,608 |
+| 已知缓存读取 | 9,742 | 16,368 |
+| 已知输出 tokens | 1,283 | 1,515 |
+| project.memory 查询 | 0 | 0 |
+| project memory 写入 | 0 | 0 |
+
+两臂的最后一个尝试都收到了 HTTP 200 后缺少完整 usage，因而各自保留一行 `budget_unknown`。Runtime 和 relay 都没有自动重发。质量可以确认两边都通过隐藏裁判，成本和缓存的因果比较暂缓。更重要的行为结果是，模型看到了 autonomy arm 的 8 个记忆 schema 回合，但仍然没有查询、写入或采用项目记忆。这个样本证明了 Responses 直连路径可运行，也说明当前记忆入口仍不足以让模型自然维护经验。
+
+## Magpie GPT-6.3 Astra Responses 配对
+
+在用户修正代理后，Magpie 当前可用路由确定为 `pinaic/gpt-6.3-astra`。之前的 `pinai` 路由名已被 gateway 明确拒绝，改用 `pinaic` 后最小探针和完整 Runtime 都通过。完整脱敏结果见 [MAGPIE_GPT63_RESULTS.json](MAGPIE_GPT63_RESULTS.json)。
+
+| 指标 | autonomy | off |
+|---|---:|---:|
+| 隐藏裁判 | pass | pass |
+| 模型决策 | 11 | 11 |
+| 完整 usage 行 | 11/11 | 11/11 |
+| 输入 tokens | 71,279 | 63,898 |
+| 缓存读取 | 16,640 | 13,312 |
+| 输出 tokens | 2,059 | 1,780 |
+| `project.memory` 查询 | 1 | 0 |
+| 发现的状态 | `source_changed` | 无 |
+| 记忆写入 | 0 | 0 |
+
+这组结果首次证明了模型在 Magpie GPT-6.3 Astra 路由上会主动发现项目记忆入口。autonomy arm 自己搜索了一次，并识别出旧记录的来源已经变化。当前页面没有下一游标，所以没有触发续接卡。模型最终没有把经验写入任务笔记或项目记忆，说明发现能力已经出现，经验保存和复用仍需要下一步的低频候选设计。两臂 usage 都完整，缓存和 token 结果可以直接比较。供应商费用继续按 Magpie 的 route 账目单独记录，不从 token 估算替代实际账单。
+
+## 低频记忆候选
+
+根据这组结果，Runtime 的长期记忆机会已经收紧为有复用价值的边界。只有以下信号至少出现一个时，模型才会收到 `memory_opportunity` 状态卡。
+
+- 同一验证配方在本回合重复出现
+- 验证身份发生变化，说明旧验证不能直接复用
+- 两个或更多已核验来源共同支持当前判断
+
+卡片会携带 `reuse_signal`，其中包含核验来源数、验证次数、是否重复验证、是否观察到来源变化和触发原因。卡片仍然不生成经验文本，也不代替模型选择 `task.notes` 或 `project.memory`。没有这些信号时，Runtime 不额外消耗一段记忆提示上下文。
+
+本地回归新增 5 个信号单元测试。Windows Runtime 全量回归为 918 通过、2 ignored，Ubuntu 为 920 通过、2 ignored，Windows 和 Ubuntu clippy 均通过，Ubuntu live fixture 1/1 通过。这个修订尚未做新的付费模型复测，下一次 Magpie 配对应重点观察模型是否会在 `reuse_signal` 出现后留下任务笔记，并在来源变化时主动放弃旧经验。
+
+## 低频候选的第一次真实复跑
+
+脱敏结果见 [MAGPIE_GPT63_REUSE_SIGNAL_RESULTS.json](MAGPIE_GPT63_REUSE_SIGNAL_RESULTS.json)。同一 Magpie 路由、同一 fixture、同一隐藏裁判和同一决策上限下，新的 autonomy/off 配对都通过隐藏裁判，usage 也全部完整。
+
+| 指标 | autonomy | off |
+|---|---:|---:|
+| 模型决策 | 12 | 10 |
+| 输入 tokens | 78,875 | 55,383 |
+| 缓存读取 | 10,880 | 11,648 |
+| 输出 tokens | 2,056 | 1,663 |
+| `project.memory` 查询 | 1 | 0 |
+| 记忆写入 | 0 | 0 |
+| 完整 usage 行 | 12/12 | 10/10 |
+
+模型仍然能自主发现一条 `source_changed` 记录，但没有留下任务笔记或发布项目经验。这个样本里 autonomy 输入高于 off，缓存读取略低，质量保持相同。它证明低频候选已经接线，却没有证明它提高了交付质量或降低了实际消耗。因此该候选继续保持实验开关，下一步先压缩 `reuse_signal` 的 wire 形状，再做新的配对。
