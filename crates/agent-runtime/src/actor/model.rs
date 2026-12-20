@@ -3041,7 +3041,7 @@ impl RuntimeActor {
                 }
             }
         }
-        let research_report = Box::pin(self.current_research_report())
+        let _research_report = Box::pin(self.current_research_report())
             .await
             .filter(|report| {
                 final_inputs.append_message_if_fits(report, max_input_budget, |input| {

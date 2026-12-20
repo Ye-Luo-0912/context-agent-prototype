@@ -1594,7 +1594,6 @@ impl RuntimeActor {
             .await;
             return;
         }
-        let operation_id = OperationId::new();
         let Some(turn) = self.state.turn.as_mut() else {
             return;
         };
