@@ -1,0 +1,48 @@
+{
+  "schema": "memory-autonomy.actual.v1",
+  "measured_at_utc": "2026-12-20T14:04:43.229382+00:00",
+  "model": "pinai/deepseek-v4.1-flash-1214",
+  "route": "configured_loopback_magpie",
+  "task_sha256": "722bc990d12596065699863cadecab5d734961bd7b043bf594ce0cecab0ef51a",
+  "judge_sha256": "3e9af5ea050beede8081f8b20baa9945bb61c299653e725086c4836c11388ad7",
+  "decision_limit": 20,
+  "budget_cost_cap_usd": 0.132,
+  "arms": {
+    "autonomy": {
+      "judge_passed": true,
+      "turn_settled": true,
+      "decisions": 8,
+      "input_tokens": 83886,
+      "cached_input_tokens": 35072,
+      "cache_hit_ratio": 0.4180912190353575,
+      "output_tokens": 5019,
+      "known_usage_rows": 8,
+      "unknown_usage_rows": 0,
+      "known_cost_usd": "0.010438716",
+      "memory_schema_rounds": 8,
+      "memory_searches": 0,
+      "memory_claimed_ids": [],
+      "project_memory_writes": 0,
+      "fs_reads": 8,
+      "verify_requests": 3
+    },
+    "off": {
+      "judge_passed": true,
+      "turn_settled": true,
+      "decisions": 12,
+      "input_tokens": 85914,
+      "cached_input_tokens": 44288,
+      "cache_hit_ratio": 0.515492236422469,
+      "output_tokens": 2840,
+      "known_usage_rows": 9,
+      "unknown_usage_rows": 3,
+      "known_cost_usd": "0.008080764",
+      "memory_schema_rounds": 0,
+      "memory_searches": 0,
+      "memory_claimed_ids": [],
+      "project_memory_writes": 0,
+      "fs_reads": 8,
+      "verify_requests": 3
+    }
+  }
+}

@@ -17,7 +17,7 @@
 
 新增默认关闭的 `FOCUS_AGENT_MEMORY_AUTONOMY=1` 实验开关。
 
-在当前回合已经出现验证结果，并且任务具有检查过的来源或先前写入事实时，Runtime 可以为模型提供一次有界的长期记忆机会。该机会包含一个低权重的 `memory_opportunity` 状态消息，并为 `capability.manage`、`task.notes` 和 `project.memory` 预留一次工具选择机会。它不会自动创建笔记，也不会自动发布项目经验。
+在当前回合已经出现验证结果，并且任务具有检查过的来源或先前写入事实时，Runtime 可以为模型提供一次有界的长期记忆机会。该机会包含一个低权重的 source-linked `memory_opportunity` 状态卡，带有验证调用、当前来源路径和 revision、任务笔记证据提示，但不提供模型结论。Runtime 同时为 `capability.manage`、`task.notes` 和 `project.memory` 预留一次工具选择机会。它不会自动创建笔记，也不会自动发布项目经验。
 
 当开关关闭时，默认组合和历史请求体保持不变。开启时同时打开项目记忆发现和交付回执观察，使模型可以自行决定是否保留经验。项目发布、修订和撤回依旧需要 Core 授权、准确 revision、证据来源和提交回执。
 
@@ -33,7 +33,7 @@
 
 ## 仍未证明的部分
 
-这一阶段只完成了生产接线和边界核验，尚未证明真实模型会主动保存经验、复用经验或在反例出现时主动撤回经验。也没有新的供应商付费组，因此没有新的质量、缓存命中或实际消耗结论。
+这一阶段已完成第一组真实 DeepSeek 1214 autonomy/off 对照，但尚未证明真实模型会主动保存经验、复用经验或在反例出现时主动撤回经验。第一组只覆盖自由调查，质量两边都通过，候选 arm 没有实际查询或发布记忆，关闭 arm 有 3 行 usage 细节不完整，因此还没有完整的长期质量或成本结论。
 
 下一组评测应保持同一模型、同一决策预算和同一开放任务，至少包含三种情况。详细的来源、回执、缓存和消耗口径见 [PROTOCOL.md](PROTOCOL.md)。
 
@@ -42,3 +42,54 @@
 3. 反转原经验的关键条件，观察模型是否主动降级或撤回，而旧条件仍成立时是否坚持原经验。
 
 评测要分别记录最终交付质量、经验实际写入或撤回、重复取证、上下文输入、缓存读取、请求数和供应商实际用量。工具入口出现不能算作模型采用，发布回执存在也不能替代下一任务中的正确复用。
+
+## 真实第一轮结果
+
+已完成一组真实 DeepSeek 1214 autonomy arm 和一组关闭 arm。两组使用同一任务 fixture、同一隐藏裁判、同一决策上限 20 和同一 Magpie loopback 路由。候选 arm 的记忆入口出现在 8 个实际模型回合中，模型没有查询 `project.memory`，没有留下 project publication，也没有在最终答复中声明采用记忆。两组隐藏裁判都通过。
+
+完整的脱敏汇总保存在 [ACTUAL_RESULTS.json](ACTUAL_RESULTS.json)。关键结果如下。
+
+| 指标 | autonomy | off |
+|---|---:|---:|
+| 隐藏裁判 | pass | pass |
+| 模型决策 | 8 | 12 |
+| 输入 tokens | 83,886 | 85,914 |
+| 缓存读取 | 35,072 | 44,288 |
+| 输出 tokens | 5,019 | 2,840 |
+| 已知 usage 行 | 8 | 9 |
+| 未完整 usage 行 | 0 | 3 |
+| 已知估价 | $0.010438716 | $0.008080764 |
+| project.memory 查询 | 0 | 0 |
+| project memory 写入 | 0 | 0 |
+
+这个样本证明了两个事实。Runtime 可以在真实请求中提供记忆相关入口，模型仍然可能完全不使用它。候选 arm 的决策轮数更少，但已知估价更高，关闭 arm 还有 3 行 usage 细节不完整，因此不能把这组结果解释成降本或质量提升。下一轮要把“模型为什么没有保存”作为行为结果记录下来，并增加真正跨回合的复用和反转题。
+
+## OpenCode Go 与 WorkBuddy 路由试跑
+
+在相同的三回合 autonomy 任务上又试了两个 Magpie 路由。脱敏汇总见 [ROUTE_RESULTS.json](ROUTE_RESULTS.json)。
+
+这两个路由试跑使用了 source-linked 记忆卡版本的当前 binary，因此它们也是该候选卡的第一轮真实观测。
+
+| 路由 | 请求 | input | cached | output | usage | memory search | hidden judge | 已知估价 |
+|---|---:|---:|---:|---:|---:|---:|---|---:|
+| PinAI 1214 | 19 | 175,027 | 81,792 | 4,981 | 15/17 | 0 | pass | $0.017219226 |
+| OpenCode Go | 14 | 116,048 | 51,200 | 3,280 | 14/14 | 0 | pass | $0.0118488 |
+| WorkBuddy | 14 | 157,263 | 64,512 | 12,096 | 14/14 | 1 | pass | $0.021363786 |
+
+WorkBuddy 实际查询过一次项目记忆，但得到的页面全部是 `source_changed` 的旧记录，没有继续翻页找到当前有效经验，最终也没有采用记忆。OpenCode Go 没有查询项目记忆。三条路由的 Magpie 展示名都是 V4.1 Flash，只有 PinAI 路由名明确带 `1214`，所以 OpenCode Go 和 WorkBuddy 不能仅凭展示名认定是 1214。
+
+OpenCode Go 的 provider billing source 明确为 `go`。WorkBuddy 没有返回可归因的 provider billing source，当前费用只保留本地 usage 估价。以上三路由都通过同一个隐藏裁判，不能把单次路由差异解释成质量或成本优势。
+
+另外尝试了 `pinai/gpt-6.3-astra`。PinAI 的模型列表明确列出 GPT-6.3 Astra，Magpie 为它提供 chat、responses 和 anthropic 三种 API。当前 harness 的 provider 固定使用 Chat Completions，该请求在模型输出前收到 HTTP 400，usage 为 unknown，未产生模型决策。Magpie 的 API 选择已恢复为 auto。这个结果说明 PinAI 的 OpenAI 模型需要单独的 Responses 协议 harness，不能把 Chat 400 归因于模型质量。
+
+## 连续三回合结果
+
+脱敏汇总见 [SEQUENCE_RESULTS.json](SEQUENCE_RESULTS.json)。
+
+随后又完成了 autonomy arm 的连续三回合序列，顺序是自由调查、中途线索和条件反转。三回合全部 settled，隐藏裁判通过。19 个模型决策都带有记忆 schema，实际查询、发布、修订、撤回和最终采用仍然为零。完整 usage 行 15，另有 2 行不完整，已知估价 0.017219226 美元。
+
+关闭 arm 的同序列遇到供应商 429。第一次关闭序列执行到第三回合前后，13 行 usage 完整、1 行 unknown，隐藏裁判仍通过。第二次独立重跑在首个模型请求前被 429 拒绝，未发生可归因的模型调用。两次未知请求都保留，Runtime 没有自动重放。
+
+这组结果不能给出 autonomy 与 off 的三回合质量或费用因果比较。它能确认 autonomy arm 的连续任务行为和入口曝光已经真实发生，也能确认模型在三回合内没有主动维护项目记忆。关闭组的供应商速率限制成为当前阻塞，后续需要新的服务窗口后再补完整对照。
+
+需要注意，真实三回合请求发生在 source-linked 记忆卡接入之前，实际验证的是上一版通用 memory opportunity。当前候选卡已经通过编译、clippy 和 Runtime 全量回归，尚未获得新的真实模型采用率数据。

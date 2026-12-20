@@ -1,0 +1,164 @@
+{
+  "schema": "memory-autonomy.route-comparison.v1",
+  "measured_at_utc": "2026-12-20T15:08:51.848875+00:00",
+  "task_fixture": "memory-autonomy autonomy sequence",
+  "routes": {
+    "pinai_1214": {
+      "requested_model": "pinai/deepseek-v4.1-flash-1214",
+      "judge_passed": true,
+      "turn_settled": true,
+      "decisions": 19,
+      "input_tokens": 175027,
+      "cached_input_tokens": 81792,
+      "cache_hit_ratio": 0.4673107577688014,
+      "output_tokens": 4981,
+      "known_usage_rows": 15,
+      "unknown_usage_rows": 2,
+      "known_cost_usd": "0.017219226",
+      "provider_billing": {
+        "balance_usd": {
+          "known_total": null,
+          "rows": 0
+        },
+        "allowance_usd": {
+          "known_total": null,
+          "rows": 0
+        },
+        "list_usd": {
+          "known_total": null,
+          "rows": 0
+        }
+      },
+      "billing_sources": [],
+      "memory_schema_rounds": 19,
+      "memory_searches": 0,
+      "memory_pages": [],
+      "memory_claimed_ids": [],
+      "project_memory_writes": 0,
+      "fs_reads": 20,
+      "verify_requests": 7,
+      "task_sha256": "722bc990d12596065699863cadecab5d734961bd7b043bf594ce0cecab0ef51a",
+      "judge_sha256": "3e9af5ea050beede8081f8b20baa9945bb61c299653e725086c4836c11388ad7"
+    },
+    "opencode_go": {
+      "requested_model": "opencode-go/deepseek-v4.1-flash",
+      "judge_passed": true,
+      "turn_settled": true,
+      "decisions": 14,
+      "input_tokens": 116048,
+      "cached_input_tokens": 51200,
+      "cache_hit_ratio": 0.44119674617399696,
+      "output_tokens": 3280,
+      "known_usage_rows": 14,
+      "unknown_usage_rows": 0,
+      "known_cost_usd": "0.0118488",
+      "provider_billing": {
+        "balance_usd": {
+          "known_total": "0",
+          "rows": 14
+        },
+        "allowance_usd": {
+          "known_total": "0.00710928",
+          "rows": 14
+        },
+        "list_usd": {
+          "known_total": "0.01184882",
+          "rows": 14
+        }
+      },
+      "billing_sources": [
+        "go"
+      ],
+      "memory_schema_rounds": 14,
+      "memory_searches": 0,
+      "memory_pages": [],
+      "memory_claimed_ids": [],
+      "project_memory_writes": 0,
+      "fs_reads": 17,
+      "verify_requests": 5,
+      "task_sha256": "722bc990d12596065699863cadecab5d734961bd7b043bf594ce0cecab0ef51a",
+      "judge_sha256": "3e9af5ea050beede8081f8b20baa9945bb61c299653e725086c4836c11388ad7"
+    },
+    "workbuddy": {
+      "requested_model": "workbuddy/deepseek-v4.1-flash",
+      "judge_passed": true,
+      "turn_settled": true,
+      "decisions": 14,
+      "input_tokens": 157263,
+      "cached_input_tokens": 64512,
+      "cache_hit_ratio": 0.4102172793346178,
+      "output_tokens": 12096,
+      "known_usage_rows": 14,
+      "unknown_usage_rows": 0,
+      "known_cost_usd": "0.021363786",
+      "provider_billing": {
+        "balance_usd": {
+          "known_total": null,
+          "rows": 0
+        },
+        "allowance_usd": {
+          "known_total": null,
+          "rows": 0
+        },
+        "list_usd": {
+          "known_total": null,
+          "rows": 0
+        }
+      },
+      "billing_sources": [],
+      "memory_schema_rounds": 14,
+      "memory_searches": 1,
+      "memory_pages": [
+        {
+          "call_id": "call_f2effb2280f64072bb8d26b5",
+          "query": "duplicate latency canonical event",
+          "matching": 5,
+          "statuses": {
+            "ed40a6c48f4e429126e6358a06a0595c8ecc21d3b3796f070f77072991a7352e": "source_changed",
+            "39d0cbfe502ccb483eb12d858464b92fc8c6919160079a36012485ebbbb6709f": "source_changed",
+            "34069597bf6c21ac8bc38aad93debbbfee16da51617139773eb3d76dcfd56ce5": "source_changed",
+            "b238b2a1780d7a1754e1ebb37494dfb3d9714d28e3a130ddf04edb2430f3dd39": "source_changed"
+          },
+          "lookahead_reviewed": 1,
+          "lookahead_recommendation": null,
+          "target_in_lookahead": false,
+          "continuation_from": null,
+          "continued_after_stale": false,
+          "stale_only": true,
+          "has_next": true,
+          "target_current": false
+        }
+      ],
+      "memory_claimed_ids": [],
+      "project_memory_writes": 0,
+      "fs_reads": 15,
+      "verify_requests": 4,
+      "task_sha256": "722bc990d12596065699863cadecab5d734961bd7b043bf594ce0cecab0ef51a",
+      "judge_sha256": "3e9af5ea050beede8081f8b20baa9945bb61c299653e725086c4836c11388ad7"
+    },
+    "pinai_gpt63": {
+      "requested_model": "pinai/gpt-6.3-astra",
+      "api_attempted": "chat_then_reset_to_auto",
+      "judge_passed": false,
+      "turn_settled": false,
+      "decisions": 0,
+      "input_tokens": 0,
+      "cached_input_tokens": 0,
+      "cache_hit_ratio": null,
+      "output_tokens": 0,
+      "known_usage_rows": 0,
+      "unknown_usage_rows": 1,
+      "known_cost_usd": null,
+      "provider_statuses": [
+        400
+      ],
+      "memory_schema_rounds": 0,
+      "memory_searches": 0,
+      "memory_pages": [],
+      "memory_claimed_ids": [],
+      "project_memory_writes": 0,
+      "failure": "provider_http_400_before_model_output",
+      "version_identity": "displayed_gpt_6.3_astra"
+    }
+  }
+}

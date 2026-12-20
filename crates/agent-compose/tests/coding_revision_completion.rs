@@ -2,6 +2,7 @@
 //! checkpoint restoration and the normal verified-completion transaction.
 use agent_compose::{
     ComposeConfig, ComposedRuntime, HostToolPolicyRegistry, compose_with_prompt_layout,
+    compose_with_prompt_layout_features,
 };
 use agent_contracts::*;
 use agent_core::{PolicyApprovalGate, TaskApprovalGate};
