@@ -1504,6 +1504,7 @@ fn test_active_turn(turn_id: TurnId, msg: &str) -> ActiveTurn {
         turn_id,
         turn_frame: TurnFrame::new(msg),
         prior_user_directives: Vec::new(),
+        nonempty_reply_emitted: false,
         context_ingested_steps: 0,
         model_round: 1,
         exhausted_grant_denials: HashMap::new(),
@@ -1529,6 +1530,7 @@ fn test_active_turn(turn_id: TurnId, msg: &str) -> ActiveTurn {
         launch_failures: Vec::new(),
         protocol_bodies: crate::execution::body_cache::ProtocolBodyCache::default(),
         revalidate_entry: false,
+        workspace_observation: None,
         project_recall: Default::default(),
         round_snapshot: None,
         pending_completion: None,
@@ -1539,6 +1541,7 @@ fn test_active_turn(turn_id: TurnId, msg: &str) -> ActiveTurn {
         structurally_empty_retries: 0,
         pending_scope_closes: VecDeque::new(),
         evidence_review: Default::default(),
+        research: Default::default(),
     }
 }
 

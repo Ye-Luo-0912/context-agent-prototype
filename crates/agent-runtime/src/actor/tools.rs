@@ -2536,7 +2536,11 @@ impl RuntimeActor {
                     self.close_research();
                     if let Some(usage) = usage.as_ref().filter(|usage| usage.covers_dispatch()) {
                         if !self
-                            .settle_model_round_usage(completion.operation.operation_id, usage)
+                            .settle_model_round_usage(
+                                completion.operation.operation_id,
+                                model_role,
+                                usage,
+                            )
                             .await
                         {
                             return;

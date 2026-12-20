@@ -1251,10 +1251,6 @@ impl RuntimeActor {
         if Box::pin(self.maybe_dispatch_research(op_tx)).await {
             return;
         }
-        if let Some(review) = self.prepare_evidence_review().await {
-            self.dispatch_evidence_review(review, op_tx).await;
-            return;
-        }
         if self.services.question_context()
             && let Some(turn) = self.state.turn.as_mut()
         {
@@ -4009,7 +4005,7 @@ impl RuntimeActor {
                 .await;
             return;
         }
-        if self.stop_autonomous_admission_if_needed(op_tx, true).await {
+        if self.stop_autonomous_admission_if_needed(true).await {
             return;
         }
         let cancel = CancellationToken::new();
