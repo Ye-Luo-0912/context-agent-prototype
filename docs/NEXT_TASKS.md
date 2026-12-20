@@ -1,6 +1,6 @@
 # 可执行任务队列
 
-**2026-12-20 下一步继续验证 Responses 默认协议。** 先用 Responses harness 复测 PinAI GPT-6.3 Astra，再核对 DeepSeek Chat 的显式 Chat 路径和 OpenAI-compatible Responses 缓存形状。保留 `auto` 的显式探测回归，不把 Chat fixture 的通过误写成 Responses 真实供应商通过。[协议切换回执](reviews/responses-default-20261220/REPORT.md)
+**2026-12-20 下一步继续验证 Responses 默认协议。** 默认、Compose、eval 和 coding fixture 已统一到 Responses，显式 Chat 与 `auto` 仍保留兼容回归。最小 GPT-6.3 Astra Responses 探针已返回 200，完整 Runtime 请求仍在模型输出前收到 404。下一步先修正并核对 gateway 的完整 Responses 请求映射，再补真实模型对照，不把最小探针通过误写成完整 Runtime 供应商通过。[协议切换回执](reviews/responses-default-20261220/REPORT.md)
 
 **2026-12-20 下一阶段聚焦长期记忆的模型自主维护。** PinAI 1214、OpenCode Go 和 WorkBuddy autonomy 三路由试跑都通过隐藏裁判，OpenCode Go 没有查询记忆，WorkBuddy 查询到的全是失效旧记录，三条路由都没有发布或采用经验。下一步继续补 source-linked 卡片的实际采用率，并保持 provider billing source、未知 usage 和模型展示名分别记录。[本阶段实现、真实结果与评测设计](reviews/memory-autonomy-20261220/REPORT.md)
 

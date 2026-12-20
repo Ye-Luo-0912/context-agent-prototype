@@ -7,8 +7,8 @@ OpenAI-compatible provider 的默认协议从 `auto` 改为 `responses`。
 - `OpenAiProtocol::default()` 现在是 `Responses`。
 - 生产 Compose 在没有设置 `OPENAI_API_PROTOCOL` 时选择 Responses。
 - `OPENAI_API_PROTOCOL=auto` 仍然可显式启用 Responses 探测和明确不支持时的 Chat fallback。
-- `OPENAI_API_PROTOCOL=chat` 继续保留给 DeepSeek Chat 等明确使用 Chat Completions 的端点。
-- eval env、配置文档和 DeepSeek 示例同步到 Responses 默认，示例显式写出 Chat。
+- `OPENAI_API_PROTOCOL=chat` 继续保留给需要显式 Chat Completions 的兼容端点。
+- eval env、配置文档和 DeepSeek 示例同步到 Responses 默认。
 
 ## 原因
 
@@ -30,4 +30,4 @@ Responses 已经是 provider、缓存、reasoning 和 GPT 系列端点的主要�
 - Ubuntu workspace clippy 通过。
 - formatter 和文档一致性检查通过。
 
-真实 GPT-6.3 Astra 还需要用 Responses 版本的 harness 复测。当前 coding fixture 的 provider helper 仍显式使用 Chat，用于兼容 DeepSeek 和历史测试，不代表生产默认。
+真实 GPT-6.3 Astra 的协议核验分成两层。一个最小 Responses 请求带有工具、`stream`、`store=false` 和 reasoning include，在 PinAI gateway 收到 HTTP 200。完整 Runtime 请求仍在模型输出前收到 HTTP 404，因此当前还不能把最小探针通过写成完整 Runtime 供应商通过，未知 usage 也没有重发。coding fixture 已按模型选择 Responses，DeepSeek 和 GPT 的 live harness 不再混用 Chat 协议。随后用 Responses 入口探测 PinAI DeepSeek 1214 时，网关 `/models` 没有列出该模型，实验在发出推理前停止，未产生 usage。这个路由发现限制与 Responses 协议切换分开记录。

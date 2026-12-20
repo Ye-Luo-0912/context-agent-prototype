@@ -116,6 +116,32 @@ fn search_clue_line(line: &str) -> Option<&str> {
     parts.next()
 }
 
+fn project_memory_continuation_message(output: &ToolOutput) -> Option<ModelMessage> {
+    if !output.ok || output.tool_name != PROJECT_MEMORY_TOOL {
+        return None;
+    }
+    let page: ProjectMemorySearch = serde_json::from_str(&output.model_content).ok()?;
+    let page_summary = page.page.as_ref()?;
+    let continuation = page.suggested_next_call.as_ref()?;
+    if !page.advisory_only || page_summary.usable > 0 || !page.truncated {
+        return None;
+    }
+    let mut message = ModelMessage::user(
+        serde_json::json!({
+            "project_memory_continuation": {
+                "current_page": "no_usable_match",
+                "invalidated": page_summary.invalidated,
+                "matching": page.matching,
+                "next_call": continuation.arguments,
+                "source_status_must_be_rechecked": true
+            }
+        })
+        .to_string(),
+    );
+    message.name = Some("project_memory_continuation".into());
+    Some(message)
+}
+
 impl RuntimeActor {
     async fn project_memory_index_match(&self, directive: &str) -> bool {
         self.project_memory_match(vec![directive.to_owned()])
@@ -213,6 +239,24 @@ impl RuntimeActor {
         );
         message.name = Some("project_memory_observations".into());
         Some(message)
+    }
+
+    /// Keep a stale first page from becoming a dead end. This is a typed
+    /// navigation fact, not a recommendation to trust the next page. The
+    /// model still chooses whether to continue and the search worker repeats
+    /// source/applicability checks on every page.
+    pub(super) fn project_memory_continuation_notice(
+        &self,
+        specs: &[ToolSpec],
+    ) -> Option<ModelMessage> {
+        if !specs.iter().any(|spec| spec.name == PROJECT_MEMORY_TOOL) {
+            return None;
+        }
+        let turn = self.state.turn.as_ref()?;
+        let TurnFrameStep::ToolResult { output, .. } = turn.turn_frame.steps.last()? else {
+            return None;
+        };
+        project_memory_continuation_message(output)
     }
 
     pub(super) async fn project_memory_discovery_hint(
@@ -1085,5 +1129,66 @@ mod tests {
         require_tool(&output, Some(&admitted)).unwrap();
         admitted.call_id = "other-call".into();
         assert!(require_tool(&output, Some(&admitted)).is_err());
+    }
+
+    #[test]
+    fn stale_empty_memory_page_exposes_only_bounded_continuation_fact() {
+        let output = ToolOutput {
+            call_id: "memory-search".into(),
+            tool_name: PROJECT_MEMORY_TOOL.into(),
+            ok: true,
+            summary: "page".into(),
+            model_content: serde_json::json!({
+                "page": {
+                    "shown": 2,
+                    "matching": 4,
+                    "source_current": 0,
+                    "usable": 0,
+                    "invalidated": 2,
+                    "has_more": true
+                },
+                "suggested_next_call": {
+                    "name": PROJECT_MEMORY_TOOL,
+                    "arguments": {
+                        "op": "search",
+                        "query": "normalization",
+                        "limit": 3,
+                        "cursor": "opaque-cursor"
+                    }
+                },
+                "view": "full",
+                "matches": [],
+                "matching": 4,
+                "truncated": true,
+                "next_cursor": "opaque-cursor",
+                "advisory_only": true
+            })
+            .to_string(),
+            artifact_ref: None,
+            metadata: serde_json::Value::Null,
+        };
+
+        let message = project_memory_continuation_message(&output).expect("continuation notice");
+        assert_eq!(message.name.as_deref(), Some("project_memory_continuation"));
+        let body: serde_json::Value = serde_json::from_str(&message.content).unwrap();
+        assert_eq!(
+            body["project_memory_continuation"]["current_page"],
+            "no_usable_match"
+        );
+        assert_eq!(body["project_memory_continuation"]["invalidated"], 2);
+        assert_eq!(
+            body["project_memory_continuation"]["next_call"]["cursor"],
+            "opaque-cursor"
+        );
+        assert_eq!(
+            body["project_memory_continuation"]["source_status_must_be_rechecked"],
+            true
+        );
+
+        let mut usable = output;
+        let mut page: serde_json::Value = serde_json::from_str(&usable.model_content).unwrap();
+        page["page"]["usable"] = serde_json::json!(1);
+        usable.model_content = page.to_string();
+        assert!(project_memory_continuation_message(&usable).is_none());
     }
 }
