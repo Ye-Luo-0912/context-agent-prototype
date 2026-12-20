@@ -93,7 +93,7 @@ WorkBuddy 实际查询过一次项目记忆，但得到的页面全部是 `sourc
 
 OpenCode Go 的 provider billing source 明确为 `go`。WorkBuddy 没有返回可归因的 provider billing source，当前费用只保留本地 usage 估价。以上三路由都通过同一个隐藏裁判，不能把单次路由差异解释成质量或成本优势。
 
-另外尝试了 `pinai/gpt-6.3-astra`。PinAI 的模型列表明确列出 GPT-6.3 Astra，Magpie 为它提供 chat、responses 和 anthropic 三种 API。当前 harness 的 provider 固定使用 Chat Completions，该请求在模型输出前收到 HTTP 400，usage 为 unknown，未产生模型决策。Magpie 的 API 选择已恢复为 auto。这个结果说明 PinAI 的 OpenAI 模型需要单独的 Responses 协议 harness，不能把 Chat 400 归因于模型质量。
+另外尝试了 `pinai/gpt-6.3-astra`。PinAI 的模型列表明确列出 GPT-6.3 Astra，Magpie 为它提供 chat、responses 和 anthropic 三种 API。最小 Responses 探针已返回 HTTP 200，完整 Runtime 请求仍在模型输出前收到 HTTP 404，usage 为 unknown，未产生模型决策，也没有重发。这个结果把协议选择和完整 gateway 映射分开了，不能把 404 归因于模型质量。
 
 ## 连续三回合结果
 
