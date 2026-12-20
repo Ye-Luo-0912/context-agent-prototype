@@ -520,7 +520,7 @@ JSONL 客户端发送 `start` 后，收到 `approval_requested` 会看到工具�
 
 ## 供应商缓存和维护边界
 
-支持标准 Responses 路由键的端点可以用 `OPENAI_API_PROTOCOL=responses` 和 `OPENAI_PROMPT_CACHE_MODE=responses_keyed`。它给自动前缀缓存提供稳定的短键，保持请求原有的消息、工具和顺序，不发送显式断点。默认兼容模式不发送扩展字段；原有 `chat_keyed` 和 `responses_explicit` 仍是独立能力选项。
+支持标准 Responses 路由键的端点可以用 `OPENAI_API_PROTOCOL=responses` 和 `OPENAI_PROMPT_CACHE_MODE=responses_keyed`。它给自动前缀缓存提供稳定的短键，保持请求原有的消息、工具和顺序，不发送显式断点。Responses 现在是默认协议，`auto` 需要显式选择。原有 `chat_keyed` 和 `responses_explicit` 仍是独立能力选项。
 
 默认提示词布局 `protocol_before_context` 下，单独启用 `responses_explicit` 会发送显式模式和零断点。需要滚动写入前缀时，还要配置 `OPENAI_ADAPTIVE_CACHE_CONFIG`，并确认所选端点支持断点、有效期和用量报告。
 

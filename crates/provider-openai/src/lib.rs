@@ -1,6 +1,7 @@
 //! OpenAI-compatible streaming model provider.
 //!
-//! Speaks both the Responses and Chat Completions SSE protocols. `Auto` probes
+//! Speaks both the Responses and Chat Completions SSE protocols. Responses is
+//! the default. `Auto` remains an explicit compatibility mode that probes
 //! Responses once and falls back only when the endpoint explicitly reports it
 //! unsupported; the negotiated result is cached for the life of the provider.
 //!
@@ -72,8 +73,8 @@ const PROTOCOL_RESPONSES: u8 = 2;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum OpenAiProtocol {
     ChatCompletions,
-    Responses,
     #[default]
+    Responses,
     Auto,
 }
 
@@ -97,8 +98,9 @@ pub struct OpenAiConfig {
     pub base_url: String,
     /// e.g. `gpt-4o-mini`, `deepseek-chat`, `qwen-plus`, ...
     pub model: String,
-    /// Wire endpoint selection. `Auto` prefers `/responses` and caches an
-    /// explicit unsupported-endpoint fallback to `/chat/completions`.
+    /// Wire endpoint selection. `Responses` is the product default. `Auto`
+    /// prefers `/responses` and caches an explicit unsupported-endpoint
+    /// fallback to `/chat/completions`.
     pub protocol: OpenAiProtocol,
     pub max_output_tokens: usize,
     pub timeout: Duration,

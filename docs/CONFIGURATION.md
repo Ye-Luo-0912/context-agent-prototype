@@ -52,7 +52,7 @@ remains opt-in and the default does not send caching extensions.
 
 | Variable | Default | Range |
 | --- | --- | --- |
-| `OPENAI_API_PROTOCOL` | `auto` | `auto` / `responses` / `chat` |
+| `OPENAI_API_PROTOCOL` | `responses` | `responses` / `auto` / `chat` |
 | `OPENAI_PROMPT_CACHE_MODE` | `provider_default` | `provider_default` / `chat_keyed` / `responses_keyed` / `responses_explicit`. Use `OPENAI_API_PROTOCOL=chat` for `chat_keyed` and `responses` for both Responses modes. |
 | `OPENAI_ADAPTIVE_CACHE_CONFIG` | unset = off | Strict JSON policy described below; requires confirmed `responses_explicit` |
 | `AGENT_PROMPT_LAYOUT` | `current_state_last` | `legacy` / `current_state_last` / `protocol_before_context` / `protocol_before_context_data`; used by `compose` |

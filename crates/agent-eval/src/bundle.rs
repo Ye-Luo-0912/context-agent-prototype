@@ -313,7 +313,7 @@ pub(crate) fn write_cell_parts(
                 .unwrap_or_else(|| "https://api.openai.com/v1".into()),
         ),
         openai_protocol: Some(
-            crate::envfile::get("OPENAI_API_PROTOCOL").unwrap_or_else(|| "auto".into()),
+            crate::envfile::get("OPENAI_API_PROTOCOL").unwrap_or_else(|| "responses".into()),
         ),
         openai_context_window: Some(crate::envfile::context_window()?.to_string()),
     };

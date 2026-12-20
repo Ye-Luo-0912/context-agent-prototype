@@ -197,7 +197,7 @@ pub async fn build_context_engine(
 /// - `OPENAI_BASE_URL` (default `https://api.openai.com/v1`) — point at
 ///   DeepSeek (`https://api.deepseek.com/v1`), Qwen, Moonshot, GLM, ...
 /// - `OPENAI_MODEL` (default `gpt-4o-mini`)
-/// - `OPENAI_API_PROTOCOL` (`auto` by default; also `responses` or `chat`)
+/// - `OPENAI_API_PROTOCOL` (`responses` by default; also explicit `auto` or `chat`)
 /// - `OPENAI_SERVICE_TIER` (absent / `provider_default` omits the wire field;
 ///   `fast` or `priority` explicitly requests Fast mode on supported endpoints)
 /// - `OPENAI_CONTEXT_WINDOW` (default 128000 declared send window)
@@ -738,7 +738,7 @@ fn provider_for_environment(
         .unwrap_or_else(|| "gpt-4o-mini".to_string());
     let protocol = env
         .checked("OPENAI_API_PROTOCOL", OpenAiProtocol::parse)?
-        .unwrap_or_default();
+        .unwrap_or(OpenAiProtocol::Responses);
     let service_tier = env
         .checked("OPENAI_SERVICE_TIER", OpenAiServiceTier::parse)?
         .unwrap_or_default();
@@ -2367,12 +2367,12 @@ mod model_selection_tests {
     #[test]
     fn a_present_key_selects_the_provider_transport() {
         let _env = ENV_LOCK.lock().unwrap();
-        let _guard = EnvGuard::new(&["OPENAI_API_KEY", "AGENT_DEMO"]);
+        let _guard = EnvGuard::new(&["OPENAI_API_KEY", "AGENT_DEMO", "OPENAI_API_PROTOCOL"]);
         unsafe { std::env::set_var("OPENAI_API_KEY", "sk-test") };
-        assert!(matches!(
-            try_model_from_env().unwrap(),
-            ModelSelection::Provider(_, _)
-        ));
+        let ModelSelection::Provider(_, profile) = try_model_from_env().unwrap() else {
+            panic!("provider expected");
+        };
+        assert_eq!(profile.protocol, "responses");
     }
 
     #[test]
@@ -2589,12 +2589,6 @@ mod model_selection_tests {
                 .contains("OPENAI_RESPONSES_REASONING_EFFORT")
         );
         unsafe { std::env::set_var("OPENAI_RESPONSES_REASONING_EFFORT", "none") };
-        assert!(
-            try_model_from_env()
-                .unwrap_err()
-                .to_string()
-                .contains("requires OPENAI_API_PROTOCOL=responses")
-        );
         unsafe { std::env::set_var("OPENAI_API_PROTOCOL", "responses") };
         let ModelSelection::Provider(_, profile) = try_model_from_env().unwrap() else {
             panic!("provider expected");
