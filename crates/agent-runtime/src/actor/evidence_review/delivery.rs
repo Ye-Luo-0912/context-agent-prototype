@@ -30,6 +30,33 @@ impl EvidenceReview {
     }
 }
 
+fn memory_autonomy_reuse_signal(
+    verified_source_count: usize,
+    verification_runs: usize,
+    same_recipe_runs: usize,
+    source_change_observed: bool,
+) -> Option<serde_json::Value> {
+    let repeated_verification = same_recipe_runs >= 2;
+    let multiple_verified_sources = verified_source_count >= 2;
+    if !source_change_observed && !repeated_verification && !multiple_verified_sources {
+        return None;
+    }
+    let reason = if source_change_observed {
+        "verification_identity_changed"
+    } else if repeated_verification {
+        "repeated_verification"
+    } else {
+        "multiple_verified_sources"
+    };
+    Some(json!({
+        "verified_source_count": verified_source_count,
+        "verification_runs": verification_runs,
+        "repeated_verification": repeated_verification,
+        "source_change_observed": source_change_observed,
+        "reason": reason
+    }))
+}
+
 struct Receipt<'a> {
     path: &'a str,
     previous: &'a str,
@@ -667,29 +694,63 @@ impl RuntimeActor {
         let Some(TurnFrameStep::ToolResult { output, .. }) = turn.turn_frame.steps.last() else {
             return false;
         };
-        output.ok
-            && output.tool_name == "verify.run"
-            && !turn.turn_frame.steps.iter().any(|step| {
-                matches!(
-                    step,
-                    TurnFrameStep::ToolResult { output, .. }
-                        if output.tool_name == "task.notes"
-                            || output.tool_name == agent_contracts::PROJECT_MEMORY_TOOL
-                )
-            })
+        if !output.ok || output.tool_name != "verify.run" {
+            return false;
+        }
+        if turn.turn_frame.steps.iter().any(|step| {
+            matches!(
+                step,
+                TurnFrameStep::ToolResult { output, .. }
+                    if output.tool_name == "task.notes"
+                        || output.tool_name == agent_contracts::PROJECT_MEMORY_TOOL
+            )
+        }) {
+            return false;
+        }
+        let sources = self.memory_autonomy_sources(turn);
+        let recipe_id = output
+            .metadata
+            .get("recipe_id")
+            .and_then(serde_json::Value::as_str);
+        let mut verification_runs = 0;
+        let mut same_recipe_runs = 0;
+        let mut source_change_observed = false;
+        for step in &turn.turn_frame.steps {
+            let TurnFrameStep::ToolResult { output, .. } = step else {
+                continue;
+            };
+            if output.tool_name != "verify.run" || !output.ok {
+                continue;
+            }
+            verification_runs += 1;
+            if recipe_id.is_some_and(|recipe| {
+                output
+                    .metadata
+                    .get("recipe_id")
+                    .and_then(serde_json::Value::as_str)
+                    == Some(recipe)
+            }) {
+                same_recipe_runs += 1;
+            }
+            source_change_observed |= output
+                .metadata
+                .get("verification_identity_stable")
+                .and_then(serde_json::Value::as_bool)
+                == Some(false);
+        }
+        memory_autonomy_reuse_signal(
+            sources.len(),
+            verification_runs,
+            same_recipe_runs,
+            source_change_observed,
+        )
+        .is_some()
     }
 
-    /// Build the bounded, source-linked card shown when the memory autonomy
-    /// opportunity is admitted. The runtime supplies identities and a
-    /// verification receipt only. It never invents the lesson text.
-    pub(in crate::actor) fn memory_autonomy_opportunity(&self) -> Option<ModelMessage> {
-        if !self.offer_memory_autonomy() {
-            return None;
-        }
-        let turn = self.state.turn.as_ref()?;
-        let TurnFrameStep::ToolResult { output, .. } = turn.turn_frame.steps.last()? else {
-            return None;
-        };
+    fn memory_autonomy_sources(
+        &self,
+        turn: &ActiveTurn,
+    ) -> std::collections::BTreeMap<String, String> {
         let mut sources = std::collections::BTreeMap::new();
         for fact in turn
             .execution
@@ -706,6 +767,21 @@ impl RuntimeActor {
                     .or_insert_with(|| revision.clone());
             }
         }
+        sources
+    }
+
+    /// Build the bounded, source-linked card shown when the memory autonomy
+    /// opportunity is admitted. The runtime supplies identities and a
+    /// verification receipt only. It never invents the lesson text.
+    pub(in crate::actor) fn memory_autonomy_opportunity(&self) -> Option<ModelMessage> {
+        if !self.offer_memory_autonomy() {
+            return None;
+        }
+        let turn = self.state.turn.as_ref()?;
+        let TurnFrameStep::ToolResult { output, .. } = turn.turn_frame.steps.last()? else {
+            return None;
+        };
+        let sources = self.memory_autonomy_sources(turn);
         let sources: Vec<_> = sources
             .into_iter()
             .take(agent_contracts::MAX_TASK_NOTE_SOURCES)
@@ -718,10 +794,57 @@ impl RuntimeActor {
             .metadata
             .get("recipe_id")
             .and_then(serde_json::Value::as_str);
+        let verification_runs = turn
+            .turn_frame
+            .steps
+            .iter()
+            .filter(|step| {
+                matches!(
+                    step,
+                    TurnFrameStep::ToolResult { output, .. }
+                        if output.tool_name == "verify.run" && output.ok
+                )
+            })
+            .count();
+        let same_recipe_runs = recipe_id.map_or(0, |recipe| {
+            turn.turn_frame
+                .steps
+                .iter()
+                .filter(|step| {
+                    matches!(
+                        step,
+                        TurnFrameStep::ToolResult { output, .. }
+                            if output.tool_name == "verify.run"
+                                && output.ok
+                                && output
+                                    .metadata
+                                    .get("recipe_id")
+                                    .and_then(serde_json::Value::as_str)
+                                    == Some(recipe)
+                    )
+                })
+                .count()
+        });
+        let source_change_observed = turn.turn_frame.steps.iter().any(|step| {
+            matches!(
+                step,
+                TurnFrameStep::ToolResult { output, .. }
+                    if output.tool_name == "verify.run"
+                        && output.metadata.get("verification_identity_stable")
+                            == Some(&serde_json::Value::Bool(false))
+            )
+        });
+        let reuse_signal = memory_autonomy_reuse_signal(
+            sources.len(),
+            verification_runs,
+            same_recipe_runs,
+            source_change_observed,
+        )?;
         let mut message = ModelMessage::user(
             serde_json::json!({
                 "memory_opportunity": "optional",
                 "basis": "verified_source_observation",
+                "reuse_signal": reuse_signal,
                 "verification": {
                     "tool": "verify.run",
                     "call_id": output.call_id,
@@ -836,6 +959,24 @@ impl RuntimeActor {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn memory_opportunity_needs_a_reuse_or_change_signal() {
+        assert!(memory_autonomy_reuse_signal(1, 1, 1, false).is_none());
+
+        let repeated = memory_autonomy_reuse_signal(1, 2, 2, false).unwrap();
+        assert_eq!(repeated["reason"], "repeated_verification");
+        assert_eq!(repeated["repeated_verification"], true);
+
+        let changed = memory_autonomy_reuse_signal(1, 1, 1, true).unwrap();
+        assert_eq!(changed["reason"], "verification_identity_changed");
+        assert_eq!(changed["source_change_observed"], true);
+
+        let multiple = memory_autonomy_reuse_signal(2, 1, 1, false).unwrap();
+        assert_eq!(multiple["reason"], "multiple_verified_sources");
+        assert_eq!(multiple["verified_source_count"], 2);
+    }
+
     #[test]
     fn distinguish_update_assignments_from_proposals() {
         let test = |claim| mismatched_field(claim, "plan.md", "Decision: defer.\n");
