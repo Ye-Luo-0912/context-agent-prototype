@@ -1,6 +1,6 @@
 # 可执行任务队列
 
-**2026-12-20 下一步继续验证 Responses 默认协议。** 默认、Compose、eval 和 coding fixture 已统一到 Responses，显式 Chat 与 `auto` 仍保留兼容回归。直连 OpenAI 的 GPT-6.3 Astra 完整 Runtime autonomy/off 配对已经通过隐藏裁判。Magpie 的同模型完整请求仍在 gateway 层返回 404，后续若继续使用该路由再单独修正映射，不影响直连 OpenAI 的 Responses 可用性。[协议切换回执](reviews/responses-default-20261220/REPORT.md)
+**2026-12-20 下一步继续验证 Responses 默认协议。** 默认、Compose、eval 和 coding fixture 已统一到 Responses，显式 Chat 与 `auto` 仍保留兼容回归。直连 OpenAI 的 GPT-6.3 Astra 完整 Runtime autonomy/off 配对已经通过隐藏裁判。Magpie 目录仍可见该模型，但当前本机实时调用返回区域 `403 permission_error`。后续可在可信区域恢复后复跑 Magpie，直连 OpenAI 的 Responses 路径保持可用。[协议切换回执](reviews/responses-default-20261220/REPORT.md)
 
 **2026-12-20 下一阶段聚焦长期记忆的模型自主维护。** PinAI 1214、OpenCode Go、WorkBuddy 和 OpenAI GPT-6.3 Astra autonomy 试跑都通过隐藏裁判，但没有观察到模型查询、发布或采用经验。OpenAI 配对的两臂各有一行 unknown usage，成本结论暂缓。下一步优先把记忆机会从静态入口改成基于可复用性和反例的低频候选，并继续保持 provider billing source、未知 usage 和模型展示名分别记录。[本阶段实现、真实结果与评测设计](reviews/memory-autonomy-20261220/REPORT.md)
 
