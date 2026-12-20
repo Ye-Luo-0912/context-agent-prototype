@@ -1554,6 +1554,83 @@ fn asks_for_unnamed_current_source(directive: &str, paths: &BTreeSet<&str>) -> b
         })
 }
 
+/// Detect a request for a current value that points back to a file without
+/// spelling its path. Historical-only clauses never create a new dependency.
+/// Used for `indirect_unconfirmed` gating so generic current-status prompts
+/// or filenames containing words like `current` do not trigger replans.
+fn asks_for_indirect_current_file(directive: &str) -> bool {
+    let prose = directive.to_ascii_lowercase();
+    let prose = prose
+        .replace(" together with ", "\n")
+        .replace(" along with ", "\n")
+        .replace(" and ", "\n")
+        .replace("以及", "\n");
+    prose
+        .split(['\n', ';', '；', '。', '!', '！', '?', '？'])
+        .any(|raw_clause| {
+            let filtered = raw_clause
+                .split([',', '，'])
+                .filter(|segment| {
+                    !(historical_qualifier(segment) && !has_current_qualifier(segment))
+                })
+                .collect::<Vec<_>>()
+                .join(" ");
+            let clause = filtered.as_str();
+            if !has_current_qualifier(clause) {
+                return false;
+            }
+            if [
+                "同一文件",
+                "那个文件",
+                "这个文件",
+                "该文件",
+                "刚才看",
+                "刚才读",
+                "刚才查",
+                "刚刚看",
+                "刚刚读",
+                "刚改的",
+                "刚编辑",
+                "上次查过",
+                "上次读过",
+                "上次看过",
+                "之前看过",
+                "之前读过",
+                "之前查过",
+            ]
+            .iter()
+            .any(|reference| clause.contains(reference))
+            {
+                return true;
+            }
+            let file_word = clause
+                .split(|c: char| !c.is_ascii_alphanumeric())
+                .any(|word| matches!(word, "file" | "source" | "module" | "script" | "config"));
+            let reference = [
+                "this file",
+                "that file",
+                "same file",
+                "this source",
+                "that source",
+                "same source",
+                "you inspected",
+                "we inspected",
+                "you read",
+                "we read",
+                "you opened",
+                "we opened",
+                "previously inspected",
+                "just read",
+                "just edited",
+                "you just changed",
+                "we just changed",
+            ]
+            .iter()
+            .any(|cue| clause.contains(cue));
+            file_word && reference
+        })
+}
+
 pub(super) fn uses_prior_file(prose: &str) -> bool {
     [
         "you inspected",
@@ -1854,10 +1931,7 @@ impl RuntimeActor {
         let directive = task.map_or(turn.turn_frame.user_message.as_str(), |task| {
             turn.verification_directives(task).0
         });
-        let prose = directive.to_ascii_lowercase();
-        if !asks_for_unnamed_current_source(directive, &BTreeSet::new())
-            && !(has_current_qualifier(&prose) && uses_prior_file(&prose))
-        {
+        if !asks_for_indirect_current_file(directive) {
             return false;
         }
         self.current_reply_sources(input, context, stats)
@@ -2398,7 +2472,7 @@ impl RuntimeActor {
         if !history_only || !note_paths.is_empty() {
             sources.observed_absences.extend(observed_absences);
         }
-        if indirect
+        if asks_for_indirect_current_file(directive)
             && !retrospective
             && !history_only
             && sources.files.is_empty()
@@ -3262,5 +3336,34 @@ mod tests {
             "Explain the earlier recorded value in reports/old.txt.",
             "reports/old.txt"
         ));
+    }
+
+    #[test]
+    fn indirect_unconfirmed_requires_an_anaphoric_back_reference() {
+        for directive in [
+            "Report the current handler in the routing source you inspected.",
+            "Report the current handler in the routing source you inspected, together with the recorded incident in reports/previous.txt.",
+            "In the file you inspected, what is the current handler?",
+            "报告刚才查过的路由源码里当前的处理函数，以及旧事件记录。",
+            "刚才查过的文件，当前处理函数是什么？",
+        ] {
+            assert!(
+                super::asks_for_indirect_current_file(directive),
+                "{directive}"
+            );
+        }
+        for directive in [
+            "report current source state",
+            "`fixtures/current.jsonl` is a starting example. The host will continue this same Task with those requirements.",
+            "Report the recorded value in the source you inspected.",
+            "Report the recorded value in the source you inspected, current status too.",
+            "报告刚才查过的历史记录，当前系统状态如何？",
+            "Inspect src/router.rs and report the exact current evidence.",
+        ] {
+            assert!(
+                !super::asks_for_indirect_current_file(directive),
+                "{directive}"
+            );
+        }
     }
 }
