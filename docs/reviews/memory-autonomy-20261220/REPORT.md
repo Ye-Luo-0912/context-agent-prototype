@@ -106,3 +106,20 @@ OpenCode Go 的 provider billing source 明确为 `go`。WorkBuddy 没有返回�
 这组结果不能给出 autonomy 与 off 的三回合质量或费用因果比较。它能确认 autonomy arm 的连续任务行为和入口曝光已经真实发生，也能确认模型在三回合内没有主动维护项目记忆。关闭组的供应商速率限制成为当前阻塞，后续需要新的服务窗口后再补完整对照。
 
 需要注意，真实三回合请求发生在 source-linked 记忆卡接入之前，实际验证的是上一版通用 memory opportunity。当前候选卡已经通过编译、clippy 和 Runtime 全量回归，尚未获得新的真实模型采用率数据。
+
+## OpenAI GPT-6.3 Astra Responses 配对
+
+在完成直连模型白名单补充后，又用 OpenAI 直连的 `gpt-6.3-astra` 做了一组新的 autonomy/off 配对。两臂使用同一个 fixture、同一个隐藏裁判、同一个 Responses 协议和同一个请求上限。完整脱敏结果见 [OPENAI_GPT63_RESULTS.json](OPENAI_GPT63_RESULTS.json)。
+
+| 指标 | autonomy | off |
+|---|---:|---:|
+| 隐藏裁判 | pass | pass |
+| 模型决策 | 8 | 10 |
+| 完整 usage 行 | 6/7 | 9/10 |
+| 已知输入 tokens | 34,594 | 54,608 |
+| 已知缓存读取 | 9,742 | 16,368 |
+| 已知输出 tokens | 1,283 | 1,515 |
+| project.memory 查询 | 0 | 0 |
+| project memory 写入 | 0 | 0 |
+
+两臂的最后一个尝试都收到了 HTTP 200 后缺少完整 usage，因而各自保留一行 `budget_unknown`。Runtime 和 relay 都没有自动重发。质量可以确认两边都通过隐藏裁判，成本和缓存的因果比较暂缓。更重要的行为结果是，模型看到了 autonomy arm 的 8 个记忆 schema 回合，但仍然没有查询、写入或采用项目记忆。这个样本证明了 Responses 直连路径可运行，也说明当前记忆入口仍不足以让模型自然维护经验。

@@ -1,0 +1,48 @@
+{
+  "route": "openai_direct",
+  "requested_model": "gpt-6.3-astra",
+  "protocol": "responses",
+  "same_fixture": true,
+  "hidden_judge": {
+    "autonomy": true,
+    "off": true
+  },
+  "arms": {
+    "autonomy": {
+      "decisions": 8,
+      "memory_searches": 0,
+      "memory_schema_rounds": 8,
+      "task_note_writes": 0,
+      "project_memory_writes": 0,
+      "input_tokens_complete": 34594,
+      "output_tokens_complete": 1283,
+      "cached_tokens_complete": 9742,
+      "attempts": 7,
+      "complete_usage_rows": 6,
+      "unknown_usage_rows": 1,
+      "budget_unknown": true,
+      "process_exit": 0
+    },
+    "off": {
+      "decisions": 10,
+      "memory_searches": 0,
+      "memory_schema_rounds": 0,
+      "task_note_writes": 0,
+      "project_memory_writes": 0,
+      "input_tokens_complete": 54608,
+      "output_tokens_complete": 1515,
+      "cached_tokens_complete": 16368,
+      "attempts": 10,
+      "complete_usage_rows": 9,
+      "unknown_usage_rows": 1,
+      "budget_unknown": true,
+      "process_exit": 0
+    }
+  },
+  "interpretation": {
+    "quality_comparison": "both hidden judges passed",
+    "cost_comparison": "withheld because each arm has one unknown usage row",
+    "replay": "none",
+    "memory_adoption": "not observed"
+  }
+}

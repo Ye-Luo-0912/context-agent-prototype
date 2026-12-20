@@ -286,6 +286,7 @@ async fn bounded_live_project_memory_arm() {
             | "opencode-go/deepseek-v4.1-flash"
             | "workbuddy/deepseek-v4.1-flash"
             | "workbuddy-ai/deepseek-v4.1-flash"
+            | "gpt-6.3-astra"
             | "pinai/gpt-6.3-astra"
             | "pinai/gpt-6.2-sol"
     ));
