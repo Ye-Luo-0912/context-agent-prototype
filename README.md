@@ -109,7 +109,7 @@ run is a demo, never real Agent evidence. To use a real model, set
 $env:OPENAI_API_KEY = "sk-..."
 $env:OPENAI_BASE_URL = "https://api.deepseek.com/v1"
 $env:OPENAI_MODEL = "deepseek-chat"
-$env:OPENAI_API_PROTOCOL = "chat"
+$env:OPENAI_API_PROTOCOL = "responses"
 cargo run -p agent-tui -- .
 ```
 

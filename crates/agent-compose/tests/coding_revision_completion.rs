@@ -10,8 +10,8 @@ use agent_runtime::{AnchorPatch, AutonomousExecutionPolicy};
 use agent_workspace::{Workspace, WorkspaceOutputBroker};
 use context_simple::{SimpleContextConfig, SimpleContextEngine};
 use provider_openai::{
-    ChatThinkingMode, OpenAiCallObserver, OpenAiConfig, OpenAiProtocol, OpenAiProvider,
-    SamplingPolicy, WireRequestObservation, WireResponseObservation,
+    OpenAiCallObserver, OpenAiConfig, OpenAiProtocol, OpenAiProvider, SamplingPolicy,
+    WireRequestObservation, WireResponseObservation,
 };
 use serde_json::{Value, json};
 use std::{
@@ -262,12 +262,12 @@ impl ModelEventSink for NullSink {
     }
 }
 fn provider(endpoint: String, credential: String, model: String) -> OpenAiProvider {
-    OpenAiProvider::with_client(
+    let provider = OpenAiProvider::with_client(
         OpenAiConfig {
             api_key: credential,
             base_url: endpoint,
             model,
-            protocol: OpenAiProtocol::ChatCompletions,
+            protocol: OpenAiProtocol::Responses,
             max_output_tokens: 4096,
             context_window: Some(65536),
             timeout: Duration::from_secs(90),
@@ -282,16 +282,15 @@ fn provider(endpoint: String, credential: String, model: String) -> OpenAiProvid
             .retry(reqwest::retry::never())
             .build()
             .unwrap(),
-    )
-    .with_chat_thinking(ChatThinkingMode::Disabled)
-    .unwrap()
-    .with_cache_capabilities(Some(ModelCacheCapabilities {
-        mechanism: CacheMechanism::AutomaticPrefix,
-        usage_reporting: CacheUsageReporting::Read,
-    }))
-    .unwrap()
-    .with_cumulative_budget_feedback(true)
-    .unwrap()
+    );
+    provider
+        .with_cache_capabilities(Some(ModelCacheCapabilities {
+            mechanism: CacheMechanism::AutomaticPrefix,
+            usage_reporting: CacheUsageReporting::Read,
+        }))
+        .unwrap()
+        .with_cumulative_budget_feedback(true)
+        .unwrap()
 }
 
 struct Setup {
