@@ -1824,7 +1824,7 @@ async fn cancel_pending_maintenance_records_unknown_usage_when_engine_work_start
         .as_ref()
         .unwrap()
         .abort();
-    actor.cancel_pending_maintenance().await.unwrap();
+    actor.cancel_pending_maintenance(None).await.unwrap();
 
     assert!(actor.usage_already_accounted(op_id));
     let mut saw_unknown_maintenance = false;

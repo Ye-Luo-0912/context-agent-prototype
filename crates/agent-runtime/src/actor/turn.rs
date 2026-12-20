@@ -4423,7 +4423,11 @@ impl RuntimeActor {
         let usage_audit = self
             .emit_cancelled_usage_row(cleanup_kind, operation_id)
             .await;
-        self.cancel_pending_maintenance().await?;
+        let attempted_maintenance_usage_op = (cleanup_kind == Some(OpKind::Maintenance))
+            .then_some(operation_id)
+            .flatten();
+        self.cancel_pending_maintenance(attempted_maintenance_usage_op)
+            .await?;
         // EXEC-7 (R2-08): turn-scoped boundary work (the turn-final GC, an
         // explicit collect) joins under the same bounded cleanup cap;
         // idle boundary work is untouched — it has no turn to revoke, and

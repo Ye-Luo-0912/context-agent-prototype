@@ -880,7 +880,15 @@ impl RuntimeActor {
 
     /// Called after the Core generation fence and abort are installed.
     /// Joining proves the old engine call cannot mutate a restored/new turn.
-    pub(super) async fn cancel_pending_maintenance(&mut self) -> AgentResult<()> {
+    /// `attempted_usage_op` names a maintenance operation for which
+    /// `emit_cancelled_usage_row` already attempted usage accounting during the
+    /// same cancellation so a failing usage journal is not hit twice (which
+    /// would turn the cancelled `user_message` reply into `RecoveryRequired`
+    /// while the caller still gets fenced by `usage_audit?`).
+    pub(super) async fn cancel_pending_maintenance(
+        &mut self,
+        attempted_usage_op: Option<OperationId>,
+    ) -> AgentResult<()> {
         let Some(pending) = self.state.maintenance.take() else {
             return Ok(());
         };
@@ -907,6 +915,7 @@ impl RuntimeActor {
         if (panic_usage_unknown.load(Ordering::SeqCst)
             || engine_work_started.load(Ordering::SeqCst)
             || !stopped)
+            && attempted_usage_op != Some(operation_id)
             && !self.usage_already_accounted(operation_id)
             && let Err(error) = self
                 .record_model_usage(
