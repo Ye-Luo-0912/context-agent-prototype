@@ -45,10 +45,23 @@ impl ModelBackedCompactor {
     }
 }
 
+struct CancelOnDrop(CancellationToken);
+
+impl Drop for CancelOnDrop {
+    fn drop(&mut self) {
+        self.0.cancel();
+    }
+}
+
 #[async_trait]
 impl BoundedCompactor for ModelBackedCompactor {
     async fn compact(&self, request: CompactionRequest) -> AgentResult<CompactionOutput> {
         let source = bound_compaction_source(&request.source);
+        // Dropping an in-flight compaction future (e.g. turn cancellation or
+        // execution deadline aborting maintenance) must signal the transport's
+        // cooperative cancellation token so HTTP/retry work stops promptly.
+        let cancel = CancellationToken::new();
+        let _cancel_on_drop = CancelOnDrop(cancel.clone());
         let output = self
             .model
             .complete(ModelRequest {
@@ -76,7 +89,7 @@ impl BoundedCompactor for ModelBackedCompactor {
                 prompt_cache_key: self.cache_key.clone(),
                 cache_write_policy: Some(CacheWritePolicy::ExplicitOnly),
                 cache_breakpoints: Vec::new(),
-                cancel: CancellationToken::new(),
+                cancel,
                 ..Default::default()
             })
             .await?;
@@ -512,6 +525,62 @@ mod engine_source_retention {
         assert!(
             !records.iter().any(|item| item["kind"] == "Summary"),
             "no summary may be minted from a failed model call"
+        );
+    }
+
+    #[tokio::test]
+    async fn dropping_compact_future_cancels_underlying_model_request_token() {
+        let entered = Arc::new(tokio::sync::Notify::new());
+        let captured = Arc::new(std::sync::Mutex::new(None::<CancellationToken>));
+
+        struct HangingModel {
+            entered: Arc<tokio::sync::Notify>,
+            captured: Arc<std::sync::Mutex<Option<CancellationToken>>>,
+        }
+
+        #[async_trait::async_trait]
+        impl ModelTransport for HangingModel {
+            fn capabilities(&self) -> ModelCapabilities {
+                ModelCapabilities {
+                    context_window: Some(8_000),
+                    max_output_tokens: 256,
+                    ..Default::default()
+                }
+            }
+
+            async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
+                *self.captured.lock().unwrap() = Some(request.cancel.clone());
+                self.entered.notify_one();
+                std::future::pending::<()>().await;
+                unreachable!()
+            }
+        }
+
+        let compactor = ModelBackedCompactor::new(Arc::new(HangingModel {
+            entered: entered.clone(),
+            captured: captured.clone(),
+        }));
+        let handle = tokio::spawn(async move {
+            let _ = compactor
+                .compact(CompactionRequest {
+                    folded_items: 2,
+                    source: "turn 1\nturn 2".into(),
+                })
+                .await;
+        });
+        entered.notified().await;
+        let token = captured
+            .lock()
+            .unwrap()
+            .clone()
+            .expect("model request must capture cancellation token");
+        assert!(!token.is_cancelled());
+
+        handle.abort();
+        let _ = handle.await;
+        assert!(
+            token.is_cancelled(),
+            "dropping an in-flight compact() future must cancel ModelRequest.cancel"
         );
     }
 }

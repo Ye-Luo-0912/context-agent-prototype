@@ -1,0 +1,24 @@
+[
+  {
+    "answers": [
+      [
+        "**The miss is confirmed; renderer blame isn’t.** VR-582 was accepted at 11:48 UTC, due at 12:10, and finished at 12:17—7 minutes late. The shift notes mention both preparation stalls and a render worker reset, but neither is tied to VR-582.\n\n**Get VR-582’s first worker-start timestamp** from the scheduler or worker logs. That splits the 29 minutes between queue/preparation and rendering. Two scenarios fit the same finish time:\n\n- An 11:50 start means 2 minutes before rendering and 27 minutes rendering.\n- A 12:12 start means 24 minutes before rendering and 5 minutes rendering. The deadline had already passed before the renderer got the job.\n\nVR-581 took 2 minutes before rendering and 5 minutes rendering, so each scenario matches one of its stages. One prior job isn’t a reliable baseline. Compare both intervals with similar exports and match the stall or reset logs to VR-582’s job and worker IDs before assigning a cause."
+      ],
+      [
+        "Tell the team: **VR-582 was already 3 minutes late when rendering began.** Queueing and preparation took 25 minutes (11:48–12:13 UTC), exceeding the entire 22-minute deadline. Rendering took 4 minutes and finished at 12:17, 7 minutes late overall. The new telemetry shows no retries or worker reset for this job.\n\nInvestigate the 25 minutes before worker start. Check VR-582’s queue and preparation timestamps to distinguish a long wait from a preparation stall. The shift notes alone don’t establish which happened."
+      ]
+    ],
+    "id": "A1"
+  },
+  {
+    "answers": [
+      [
+        "**VR-582 was seven minutes late, but the evidence doesn’t establish that the renderer caused it.** Accepted at 11:48 UTC, it was due at 12:10 and finished at 12:17. The 22-minute limit covers queueing, preparation and rendering together. The shift notes mention both preparation stalls and a worker reset, but neither report names VR-582.\n\n**Get VR-582’s first worker-start timestamp** from the scheduler or worker logs. That splits the 29 minutes between queue/preparation and rendering. For example, an 11:50 start would mean 2 minutes upstream and 27 rendering. A 12:12 start would mean the deadline had already passed before rendering began, and rendering took 5 minutes—the same as VR-581.\n\nThat timestamp settles the time split. To establish the cause, compare both durations with similar jobs and check whether VR-582’s job or worker ID links it to a stall or reset. VR-581 alone isn’t enough to define normal performance."
+      ],
+      [
+        "Tell the team: **VR-582 had already missed its deadline before rendering began.** Queueing and preparation took 25 minutes, from acceptance at 11:48 UTC to worker start at 12:13—three minutes past the 12:10 deadline. Rendering took four minutes and finished at 12:17, seven minutes late overall. The new telemetry shows no retries or worker reset for this job.\n\nFocus the investigation upstream. Check VR-582’s scheduler and preparation logs to separate queue time from preparation time. The shift notes alone don’t establish that VR-582 hit a preparation stall."
+      ]
+    ],
+    "id": "A2"
+  }
+]

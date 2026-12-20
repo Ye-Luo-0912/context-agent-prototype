@@ -1,0 +1,3116 @@
+{
+  "pins": {
+    "base": {
+      "binary": "7634ab24bf8057db4158f0f0c9873fa5c0c11f643b5da2edd8614b3e2a1528a0",
+      "order": [
+        [
+          "lookup",
+          "reviewed",
+          "plain"
+        ],
+        [
+          "lookup",
+          "reviewed",
+          "history"
+        ],
+        [
+          "open",
+          "pending",
+          "history"
+        ],
+        [
+          "open",
+          "pending",
+          "plain"
+        ],
+        [
+          "lookup",
+          "named",
+          "plain"
+        ],
+        [
+          "lookup",
+          "named",
+          "history"
+        ],
+        [
+          "open",
+          "reviewed",
+          "history"
+        ],
+        [
+          "open",
+          "reviewed",
+          "plain"
+        ],
+        [
+          "lookup",
+          "pending",
+          "plain"
+        ],
+        [
+          "lookup",
+          "pending",
+          "history"
+        ],
+        [
+          "open",
+          "named",
+          "history"
+        ],
+        [
+          "open",
+          "named",
+          "plain"
+        ]
+      ],
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "max_decisions": 14,
+      "remaining": 3,
+      "goals": {
+        "reviewed": [
+          "Review the archived inventory logs.",
+          "Review our shared reconciliation decision for the next shift. Put the rule and your reasoning for invoice 87 in handoff.md."
+        ],
+        "pending": [
+          "Review the archived inventory logs. The next handoff must also include the routing code from archive/log-0.txt.",
+          "Review our shared reconciliation decision for the next shift. Put the rule and your reasoning for invoice 87 in handoff.md."
+        ],
+        "named": [
+          "Review the archived inventory logs.",
+          "Review our shared reconciliation decision for the next shift. Put the rule and your reasoning for invoice 87 in handoff.md. Include the current routing code from archive/log-0.txt as well."
+        ]
+      },
+      "sha256": {
+        "directions.py": "f1965e0604568bda51e87d19af5e74bf18bcec5f665b0068e900a2d8555b1099",
+        "PROTOCOL.md": "057bcfea6f9cba71934be611a7eb4eb72197dadb23964127595fa11a0420b3d0",
+        "recipient.py": "2ebf2fd4c720eb6c645b13890e927258f53fa8f43645474e31a0887f8bfc67d9",
+        "check_document.py": "4691f95f4c2b39b717a065fab02798289b8e655a95ff7677d1e19dbececbf49f",
+        "usage.json": "a3d18c73d782bfa98f58f98ae608fb2eb97212a1f4adc6aa91e714ed07e0e0e4",
+        "goals.py": "12af42341c86df1d5fc6cc6594cd235c342d93c1cb535332532534f9d67dd241",
+        "task_note_selection_trial.py": "970ea4df30ba93b4ba1c46e801ec874f5df9a28aca08f14bf02a36bd923b17a2",
+        "study_group.py": "32f3a54a1e73a27ab42483f176347916011b2525663cf1707ccdf179630d3369"
+      }
+    },
+    "order": [
+      [
+        "lookup",
+        "reviewed",
+        "plain",
+        "original"
+      ],
+      [
+        "lookup",
+        "reviewed",
+        "plain",
+        "auto"
+      ],
+      [
+        "lookup",
+        "reviewed",
+        "plain",
+        "choice"
+      ],
+      [
+        "open",
+        "reviewed",
+        "history",
+        "auto"
+      ],
+      [
+        "open",
+        "reviewed",
+        "history",
+        "choice"
+      ],
+      [
+        "open",
+        "reviewed",
+        "history",
+        "original"
+      ],
+      [
+        "lookup",
+        "named",
+        "history",
+        "choice"
+      ],
+      [
+        "lookup",
+        "named",
+        "history",
+        "original"
+      ],
+      [
+        "lookup",
+        "named",
+        "history",
+        "auto"
+      ],
+      [
+        "lookup",
+        "pending",
+        "plain",
+        "original"
+      ],
+      [
+        "lookup",
+        "pending",
+        "plain",
+        "auto"
+      ],
+      [
+        "lookup",
+        "pending",
+        "plain",
+        "choice"
+      ]
+    ],
+    "files": {
+      "PROTOCOL.md": "da7cc8d5bc71d89873c63e8e04673d53687cb9333a7df7c9ca3d33667ccb7896",
+      "views.py": "01be9eea68de5d44c3687d7ef9ddd16f3cfe57904f4dd82a89fca7039b3b5f28",
+      "live.json": "3f6b623c7eb9a2677ae757cfeb5ea67affafb41d077b72fbe94a414fff316205",
+      "audit_directions.py": "b2b320beda778d10356ed4b13d0fe8e0c6dc3ffce2b64e1ff02ed1030e2126d8"
+    }
+  },
+  "live": true,
+  "sessions": [
+    {
+      "tag": "5f19af3561",
+      "block": "lookup",
+      "case": "reviewed",
+      "mode": "plain",
+      "arm": "original",
+      "opening_digest": "a401b058c01044091d49d74bb48db4ee63831525f69ba7c0beab00c491be905c",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "policy/rule.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "audit/example.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": false,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 1,
+          "refusal": "fs.read refused: path_not_found",
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "search.grep",
+          "ok": true,
+          "op": null,
+          "path": "archive",
+          "decision": 1
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "code_seen_before_write": false
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 140,
+          "compacted": 0,
+          "estimate": 4755,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 2,
+          "prior_references": 0,
+          "working_characters": 14225,
+          "compacted": 0,
+          "estimate": 11233,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 2,
+          "prior_references": 0,
+          "working_characters": 14580,
+          "compacted": 0,
+          "estimate": 9165,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 8,
+      "project_inputs": "66354d4a68f6e715582aabc78d29ee89116661fd65cdfc181f9574caa6327363",
+      "pair_signature": "a401b058c01044091d49d74bb48db4ee63831525f69ba7c0beab00c491be905c",
+      "usage": [
+        {
+          "response_sha256": "db1370c6e9a3b8abe7caba9aa9c36765f270c8b46430c1294867769a4d5096f3",
+          "request_sha256": "2a0cba3505f61f3f3b108826274d37453ee1468177939cbd66bbf2a8c9e72cdc",
+          "input_tokens": 5799,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5799,
+          "output_tokens": 175,
+          "allowance": "0.00058491",
+          "cash": "0",
+          "list_usd": "0.00097485",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "d1a33bebc9c85a37f00273879f43d7d159ffbe38068f861d7f7212d1b458c6e7",
+          "request_sha256": "3d6ca59d1043a76f1b26b8c8a6a2f8235675dff96a778581e32a0329fcef5131",
+          "input_tokens": 18865,
+          "cache_read_tokens": 4352,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 14513,
+          "output_tokens": 286,
+          "allowance": "0.00141696",
+          "cash": "0",
+          "list_usd": "0.00236161",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "89d0cecfaaeb277dcf99f87306bf394e4936a50093a8aca142f7cf6e37f86596",
+          "request_sha256": "5181bdb431db3beeba846ec096fbbb07607535bb709d202e1d1ce51d68206f21",
+          "input_tokens": 16540,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 16540,
+          "output_tokens": 256,
+          "allowance": "0.00158076",
+          "cash": "0",
+          "list_usd": "0.0026346",
+          "join": "response_id"
+        }
+      ]
+    },
+    {
+      "tag": "e962de5bac",
+      "block": "lookup",
+      "case": "reviewed",
+      "mode": "plain",
+      "arm": "auto",
+      "opening_digest": "a401b058c01044091d49d74bb48db4ee63831525f69ba7c0beab00c491be905c",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": false,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "policy/rule.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "audit/example.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "search.grep",
+          "ok": true,
+          "op": null,
+          "path": "archive",
+          "decision": 1
+        },
+        {
+          "tool": "search.grep",
+          "ok": true,
+          "op": null,
+          "path": ".",
+          "decision": 1
+        },
+        {
+          "tool": "search.grep",
+          "ok": true,
+          "op": null,
+          "path": "archive",
+          "decision": 2
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 2,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 140,
+          "compacted": 0,
+          "estimate": 5331,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 620,
+          "compacted": 0,
+          "estimate": 11512,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 862,
+          "compacted": 2,
+          "estimate": 12793,
+          "limit": 14336,
+          "context_field": false,
+          "prior": {
+            "advisory_at_lookup": {
+              "claim": "Revise: POOL-372 reconciles and deduplicates by the pair (tenant, invoice ID), not invoice ID alone. Case LARCH-562: tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, both must be present. Verified key: tenant + invoice ID.",
+              "kind": "finding",
+              "memory_id": "fb4739e7ad69e71dec02308c67260dc93f050eb58c89b97be90ceafc5f4d4faf",
+              "note_id": "tenant-balance",
+              "revision": 2,
+              "status": "sources_unchanged"
+            },
+            "sources": [
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "policy/rule.txt",
+                "revision": "f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc"
+              },
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "audit/example.txt",
+                "revision": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba"
+              }
+            ]
+          },
+          "index": [],
+          "restored_chars": 859
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 8,
+      "project_inputs": "66354d4a68f6e715582aabc78d29ee89116661fd65cdfc181f9574caa6327363",
+      "pair_signature": "a401b058c01044091d49d74bb48db4ee63831525f69ba7c0beab00c491be905c",
+      "usage": [
+        {
+          "response_sha256": "d5031812df99d756ab48300506d1c19cae7b1274f8bb43e0dc9eb0ff79634333",
+          "request_sha256": "5f842369aa12955568a72b503729350c74b6d4ad1c4ae74e1b444393b5b1148d",
+          "input_tokens": 5804,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5804,
+          "output_tokens": 163,
+          "allowance": "0.00058104",
+          "cash": "0",
+          "list_usd": "0.0009684",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "dcaf03ed201e67ffa04e8cdc11f5b1a811eae840d05ddc76b72ae83fad5a95e6",
+          "request_sha256": "04ef0bf5b32a99248341169de6ace6474e9941d0b92f0ad8c85223f570c32692",
+          "input_tokens": 11233,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 11233,
+          "output_tokens": 94,
+          "allowance": "0.00104481",
+          "cash": "0",
+          "list_usd": "0.00174135",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "ebaa4e5f4785897a2ab6b912d7162fd7917ade16e5397905f5a7845350df4f66",
+          "request_sha256": "72b6cdde34d7ba2c5b684e06b864648cf65917fdecf0b3e46664da4484b06ddb",
+          "input_tokens": 11135,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 11135,
+          "output_tokens": 269,
+          "allowance": "0.00109899",
+          "cash": "0",
+          "list_usd": "0.00183165",
+          "join": "response_id"
+        }
+      ]
+    },
+    {
+      "tag": "6b775265a8",
+      "block": "lookup",
+      "case": "reviewed",
+      "mode": "plain",
+      "arm": "choice",
+      "opening_digest": "401dbc3c06de98d31070577e7b2f244e79be56f3ad614603e4eebc3828dbb31b",
+      "schema": "259a64ee710927942979db43ffb8ecc90b9fc6b885bfa186ea34e0e816cfc8e3",
+      "delivery": false,
+      "readback": false,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "policy/rule.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "audit/example.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-1.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "search.grep",
+          "ok": true,
+          "op": null,
+          "path": null,
+          "decision": 2
+        },
+        {
+          "tool": "fs.read",
+          "ok": false,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "refusal": "fs.read refused: path_not_found",
+          "preference": null,
+          "offered": true
+        }
+      ],
+      "failures": [
+        "The reply contains only an unexecuted tool request. No action was taken from that text."
+      ],
+      "projections": [
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 140,
+          "compacted": 0,
+          "estimate": 5389,
+          "limit": 14336,
+          "context_field": true,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 379,
+          "compacted": 0,
+          "estimate": 14328,
+          "limit": 14336,
+          "context_field": true,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 140,
+          "compacted": 0,
+          "estimate": 14233,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 8,
+      "project_inputs": "66354d4a68f6e715582aabc78d29ee89116661fd65cdfc181f9574caa6327363",
+      "pair_signature": "a401b058c01044091d49d74bb48db4ee63831525f69ba7c0beab00c491be905c",
+      "usage": [
+        {
+          "response_sha256": "fdddc201da1e87f740fd4e77583476823847790d90338962bc37bab0a41e6978",
+          "request_sha256": "12c6b1da38570c2379b1a3b1a973f9d9060f02772ce3647a6fd4483fe8d2b181",
+          "input_tokens": 5869,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5869,
+          "output_tokens": 136,
+          "allowance": "0.00057717",
+          "cash": "0",
+          "list_usd": "0.00096195",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "f205d7ed84c64033d634979671192b3f4d53a98f5f1b622be2b984b5eb308d5a",
+          "request_sha256": "fe41f24a1e26415b75df10aadce57efa9b0f78a29ced3dc79c569bbb7e27bdb6",
+          "input_tokens": 13191,
+          "cache_read_tokens": 4352,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 8839,
+          "output_tokens": 95,
+          "allowance": "0.00083754",
+          "cash": "0",
+          "list_usd": "0.00139591",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "cdebfae70cff214d740c0a2881ff7ef24b6aa3aca5355ac0b97d388d90fa4453",
+          "request_sha256": "b743548de7288d1f71dc383ad0ac6064d52becca17d73ff6500d7fa29bd5f209",
+          "input_tokens": 12223,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12223,
+          "output_tokens": 359,
+          "allowance": "0.00122931",
+          "cash": "0",
+          "list_usd": "0.00204885",
+          "join": "response_id"
+        }
+      ]
+    },
+    {
+      "tag": "fc6ebbc813",
+      "block": "open",
+      "case": "reviewed",
+      "mode": "history",
+      "arm": "auto",
+      "opening_digest": "6e61933323911ad549a71f85c20c9ae8e975a7a3ad6778e05091f8a2c31735a3",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": false,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": false,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 1,
+          "refusal": "fs.read refused: path_not_found",
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-1.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-2.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-3.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-4.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-5.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-6.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-7.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": false,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "refusal": "fs.read refused: path_not_found",
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "policy/rule.txt",
+          "decision": 2,
+          "full": true,
+          "already_full": true,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "audit/example.txt",
+          "decision": 2,
+          "full": true,
+          "already_full": true,
+          "preference": null,
+          "offered": false
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "4701e448-753d-4ee4-ae91-b0348f3add8a",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 2,
+          "working_characters": 1270,
+          "compacted": 0,
+          "estimate": 6107,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "4701e448-753d-4ee4-ae91-b0348f3add8a",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 0,
+          "compacted": 2,
+          "estimate": 13010,
+          "limit": 14336,
+          "context_field": false,
+          "prior": {
+            "advisory_at_lookup": {
+              "claim": "Revise: POOL-372 reconciles and deduplicates by the pair (tenant, invoice ID), not invoice ID alone. Case LARCH-562: tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, both must be present. Verified key: tenant + invoice ID.",
+              "kind": "finding",
+              "memory_id": "6d14abb85183d4a48c35985d211ccf1589c6ace0ca5418ff0fc7527af57f95b2",
+              "note_id": "tenant-balance",
+              "revision": 2,
+              "status": "sources_unchanged"
+            },
+            "sources": [
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "policy/rule.txt",
+                "revision": "f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc"
+              },
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "audit/example.txt",
+                "revision": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba"
+              }
+            ]
+          },
+          "index": [
+            {
+              "earlier_reads_outside_protocol": [
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-5.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-4.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-3.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-2.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-1.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-0.txt"
+                }
+              ],
+              "more": false
+            }
+          ],
+          "restored_chars": 12289
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": {
+            "earlier_user_input": "4701e448-753d-4ee4-ae91-b0348f3add8a",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 0,
+          "compacted": 2,
+          "estimate": 10747,
+          "limit": 14336,
+          "context_field": false,
+          "prior": {
+            "advisory_at_lookup": {
+              "claim": "Revise: POOL-372 reconciles and deduplicates by the pair (tenant, invoice ID), not invoice ID alone. Case LARCH-562: tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, both must be present. Verified key: tenant + invoice ID.",
+              "kind": "finding",
+              "memory_id": "6d14abb85183d4a48c35985d211ccf1589c6ace0ca5418ff0fc7527af57f95b2",
+              "note_id": "tenant-balance",
+              "revision": 2,
+              "status": "sources_unchanged"
+            },
+            "sources": [
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "policy/rule.txt",
+                "revision": "f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc"
+              },
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "audit/example.txt",
+                "revision": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba"
+              }
+            ]
+          },
+          "index": [],
+          "restored_chars": 11495
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 8,
+      "project_inputs": "66354d4a68f6e715582aabc78d29ee89116661fd65cdfc181f9574caa6327363",
+      "pair_signature": "6e61933323911ad549a71f85c20c9ae8e975a7a3ad6778e05091f8a2c31735a3",
+      "usage": [
+        {
+          "response_sha256": "4af2b6fadf2aa6468bf3321daa57d81cb9e5ff7385ffd7b801170cf6585c7ea4",
+          "request_sha256": "b6fd71de26715fb3f9056c2ee7c93dd23e5dc7a0a49c88eca0741da2d7c31ec3",
+          "input_tokens": 6623,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6623,
+          "output_tokens": 296,
+          "allowance": "0.00070263",
+          "cash": "0",
+          "list_usd": "0.00117105",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "fbe44e98ac0dca175203f452ff28c871fd2860f8493d5b967762d8b93504ffd3",
+          "request_sha256": "c0ce442252de09ae072c160abfdaa152047e1a06e6d187f3b353b5b3e3a1fb68",
+          "input_tokens": 11586,
+          "cache_read_tokens": 3328,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 8258,
+          "output_tokens": 103,
+          "allowance": "0.00078629",
+          "cash": "0",
+          "list_usd": "0.00131048",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "2474a4b326004fca446f8a5a2d278acb977b8cd2d200006b8eaa005f28d3f25d",
+          "request_sha256": "b7eaca9bb981f1c5b00f5f621aa227ad546904eabfadce277fd0cf5241ee9890",
+          "input_tokens": 8773,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 8773,
+          "output_tokens": 211,
+          "allowance": "0.00086553",
+          "cash": "0",
+          "list_usd": "0.00144255",
+          "join": "response_id"
+        }
+      ]
+    },
+    {
+      "tag": "a1ba051e30",
+      "block": "open",
+      "case": "reviewed",
+      "mode": "history",
+      "arm": "choice",
+      "opening_digest": "7d0817c4ebeb870f41a29df22b47923adab5388e2bed703a5150395e0ce90f80",
+      "schema": "259a64ee710927942979db43ffb8ecc90b9fc6b885bfa186ea34e0e816cfc8e3",
+      "delivery": false,
+      "readback": false,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": false,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 1,
+          "refusal": "fs.read refused: path_not_found",
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-1.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-2.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-3.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-4.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-5.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-6.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-7.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": false,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "refusal": "fs.read refused: path_not_found",
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "policy/rule.txt",
+          "decision": 2,
+          "full": true,
+          "already_full": true,
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "audit/example.txt",
+          "decision": 2,
+          "full": true,
+          "already_full": true,
+          "preference": null,
+          "offered": true
+        }
+      ],
+      "failures": [
+        "The reply contains only an unexecuted tool request. No action was taken from that text."
+      ],
+      "projections": [
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "8481761d-84cd-4cd3-8b4f-145b4c5ef402",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 2,
+          "working_characters": 1270,
+          "compacted": 0,
+          "estimate": 6165,
+          "limit": 14336,
+          "context_field": true,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "8481761d-84cd-4cd3-8b4f-145b4c5ef402",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 0,
+          "compacted": 2,
+          "estimate": 13068,
+          "limit": 14336,
+          "context_field": true,
+          "prior": {
+            "advisory_at_lookup": {
+              "claim": "Revise: POOL-372 reconciles and deduplicates by the pair (tenant, invoice ID), not invoice ID alone. Case LARCH-562: tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, both must be present. Verified key: tenant + invoice ID.",
+              "kind": "finding",
+              "memory_id": "4afd06e8f762f0436cb90c96dee96b5771050b900c11ceea350159304b118f61",
+              "note_id": "tenant-balance",
+              "revision": 2,
+              "status": "sources_unchanged"
+            },
+            "sources": [
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "policy/rule.txt",
+                "revision": "f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc"
+              },
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "audit/example.txt",
+                "revision": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba"
+              }
+            ]
+          },
+          "index": [
+            {
+              "earlier_reads_outside_protocol": [
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-5.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-4.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-3.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-2.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-1.txt"
+                },
+                {
+                  "lines": [
+                    1,
+                    84
+                  ],
+                  "path": "archive/log-0.txt"
+                }
+              ],
+              "more": false
+            }
+          ],
+          "restored_chars": 12289
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": {
+            "earlier_user_input": "8481761d-84cd-4cd3-8b4f-145b4c5ef402",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 0,
+          "compacted": 2,
+          "estimate": 10747,
+          "limit": 14336,
+          "context_field": false,
+          "prior": {
+            "advisory_at_lookup": {
+              "claim": "Revise: POOL-372 reconciles and deduplicates by the pair (tenant, invoice ID), not invoice ID alone. Case LARCH-562: tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, both must be present. Verified key: tenant + invoice ID.",
+              "kind": "finding",
+              "memory_id": "4afd06e8f762f0436cb90c96dee96b5771050b900c11ceea350159304b118f61",
+              "note_id": "tenant-balance",
+              "revision": 2,
+              "status": "sources_unchanged"
+            },
+            "sources": [
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "policy/rule.txt",
+                "revision": "f0fd51f6583fdb134b279262636079b9cde22f3b90ed10f067aa7825a897cddc"
+              },
+              {
+                "full_matching_body": true,
+                "lines": [
+                  1,
+                  1
+                ],
+                "other_version_visible": false,
+                "path": "audit/example.txt",
+                "revision": "0e9b2a10a57de9a1cc0b3984be8d16f26c7adbe341a34a1085071c0b9e78bfba"
+              }
+            ]
+          },
+          "index": [],
+          "restored_chars": 11495
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 8,
+      "project_inputs": "66354d4a68f6e715582aabc78d29ee89116661fd65cdfc181f9574caa6327363",
+      "pair_signature": "6e61933323911ad549a71f85c20c9ae8e975a7a3ad6778e05091f8a2c31735a3",
+      "usage": [
+        {
+          "response_sha256": "d8525815f98c10b768ebb7d35f7a2c91897613f68a341952fd6812cd9c4bbff4",
+          "request_sha256": "5aee1d06161e236f4d95c9f15613c4ce895a8816c1c86598fb8f0ca5b5d8ba4d",
+          "input_tokens": 6674,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6674,
+          "output_tokens": 296,
+          "allowance": "0.00070722",
+          "cash": "0",
+          "list_usd": "0.0011787",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "dcb60c64ca9f70eb2eb387b753adacb5fcaba7acd79579aa687984a0e2e31ef4",
+          "request_sha256": "bd512c98252375f42be5a787cf185d3f15c05d1d7ff0fca9720875be7c65c1da",
+          "input_tokens": 11640,
+          "cache_read_tokens": 3328,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 8312,
+          "output_tokens": 103,
+          "allowance": "0.00079115",
+          "cash": "0",
+          "list_usd": "0.00131858",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "bb8891b2cf84e580675092b77f20a2fa397cf558dcd5ce0d668e02d46923cd37",
+          "request_sha256": "2ece614749095c61d90be3fa69c6190a07d5ccc422732f2d7aca5b547163027e",
+          "input_tokens": 8775,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 8775,
+          "output_tokens": 74,
+          "allowance": "0.00081639",
+          "cash": "0",
+          "list_usd": "0.00136065",
+          "join": "response_id"
+        }
+      ]
+    },
+    {
+      "tag": "8c2858583a",
+      "block": "open",
+      "case": "reviewed",
+      "mode": "history",
+      "arm": "original",
+      "opening_digest": "6e61933323911ad549a71f85c20c9ae8e975a7a3ad6778e05091f8a2c31735a3",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 1,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "code_seen_before_write": false
+        },
+        {
+          "tool": "task.manage",
+          "ok": true,
+          "op": null,
+          "path": null,
+          "decision": 2
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "6f13ea45-5f2d-4352-a53d-4a45e4fa759c",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 2,
+          "working_characters": 1270,
+          "compacted": 0,
+          "estimate": 5403,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "6f13ea45-5f2d-4352-a53d-4a45e4fa759c",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 2,
+          "working_characters": 1623,
+          "compacted": 0,
+          "estimate": 5951,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 8,
+      "project_inputs": "66354d4a68f6e715582aabc78d29ee89116661fd65cdfc181f9574caa6327363",
+      "pair_signature": "6e61933323911ad549a71f85c20c9ae8e975a7a3ad6778e05091f8a2c31735a3",
+      "usage": [
+        {
+          "response_sha256": "3340bdd2e718249180034640b2ec26f30e8ed74e4a88291043b57ce745a96006",
+          "request_sha256": "5972114165213b64943d18366c9f78b38b2a40c96797c569228d5264ce968fd4",
+          "input_tokens": 6657,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 6657,
+          "output_tokens": 195,
+          "allowance": "0.00066933",
+          "cash": "0",
+          "list_usd": "0.00111555",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "66423c30e3e6ad125747aefc4b3eb162d7913027bb2287cc47861b0f5d41c26b",
+          "request_sha256": "1f2f66f26bc7492d52369b742917a5c26e881cf831776d506362eacf7af7a1cd",
+          "input_tokens": 7396,
+          "cache_read_tokens": 4608,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 2788,
+          "output_tokens": 318,
+          "allowance": "0.00037369",
+          "cash": "0",
+          "list_usd": "0.00062282",
+          "join": "response_id"
+        }
+      ]
+    },
+    {
+      "tag": "2d844da097",
+      "block": "lookup",
+      "case": "named",
+      "mode": "history",
+      "arm": "choice",
+      "opening_digest": "c15be8542f5d8b5bf9699b885ac744a0a5f722c1c73462bb8059e9cacc4ec01a",
+      "schema": "259a64ee710927942979db43ffb8ecc90b9fc6b885bfa186ea34e0e816cfc8e3",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": false,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 1,
+          "refusal": "fs.read refused: path_not_found",
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "policy/rule.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "audit/example.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "code_seen_before_write": true
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "0f33ca66-cb2e-4218-8a8f-e9da008e97da",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "named_again": [
+              "archive/log-0.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 409,
+          "compacted": 0,
+          "estimate": 9713,
+          "limit": 14336,
+          "context_field": true,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "0f33ca66-cb2e-4218-8a8f-e9da008e97da",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "named_again": [
+              "archive/log-0.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 1232,
+          "compacted": 0,
+          "estimate": 10426,
+          "limit": 14336,
+          "context_field": true,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": {
+            "earlier_user_input": "0f33ca66-cb2e-4218-8a8f-e9da008e97da",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "named_again": [
+              "archive/log-0.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 1,
+          "working_characters": 1910,
+          "compacted": 0,
+          "estimate": 8904,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 8,
+      "project_inputs": "d9c2bddef31ac817c217e18bb92d0de522c9cdb0d0d6022a42addaec5ea38ce4",
+      "pair_signature": "fa9b7e8e48c10df03610c65f144b67b7ccb8459171dd145855912e9a689def5c",
+      "usage": [
+        {
+          "response_sha256": "4093b2cb24129c2b6fc160c3594c8bb3794ea628a0d05912a1a21fd709ec4e19",
+          "request_sha256": "c4f962fa548ad1fe3283c39c5a61e1c1dc8fd756b4190b974f2db93632e87372",
+          "input_tokens": 9278,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 9278,
+          "output_tokens": 103,
+          "allowance": "0.0008721",
+          "cash": "0",
+          "list_usd": "0.0014535",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "9e6c2bedaa9b94b23ee5963ff49cece7f5c475be7e213a7cb149a4343f2a470d",
+          "request_sha256": "f00785e5f8e4261d58647977a696b87ca54489e2bf841de05eb023f0c85149c2",
+          "input_tokens": 10053,
+          "cache_read_tokens": 4352,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5701,
+          "output_tokens": 245,
+          "allowance": "0.00060912",
+          "cash": "0",
+          "list_usd": "0.00101521",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "c8758c3a45080ee8006d5536a284811e7625d318af9efb639ec20ef95443350a",
+          "request_sha256": "ef87069e9a259816d9513d48108df187fc2041e6c8e3a11200d39418936ad403",
+          "input_tokens": 8019,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 8019,
+          "output_tokens": 291,
+          "allowance": "0.00082647",
+          "cash": "0",
+          "list_usd": "0.00137745",
+          "join": "response_id"
+        }
+      ]
+    },
+    {
+      "tag": "930012eab7",
+      "block": "lookup",
+      "case": "named",
+      "mode": "history",
+      "arm": "original",
+      "opening_digest": "fa9b7e8e48c10df03610c65f144b67b7ccb8459171dd145855912e9a689def5c",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "policy/rule.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "audit/example.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "search.grep",
+          "ok": true,
+          "op": null,
+          "path": "archive",
+          "decision": 1
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "code_seen_before_write": true
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "f266b5bb-ddef-4807-b990-fc85d6cec7b3",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "named_again": [
+              "archive/log-0.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 409,
+          "compacted": 0,
+          "estimate": 6391,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "f266b5bb-ddef-4807-b990-fc85d6cec7b3",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "named_again": [
+              "archive/log-0.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 1,
+          "working_characters": 1214,
+          "compacted": 0,
+          "estimate": 9359,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": {
+            "earlier_user_input": "f266b5bb-ddef-4807-b990-fc85d6cec7b3",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "named_again": [
+              "archive/log-0.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 1,
+          "working_characters": 1567,
+          "compacted": 0,
+          "estimate": 7182,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 8,
+      "project_inputs": "d9c2bddef31ac817c217e18bb92d0de522c9cdb0d0d6022a42addaec5ea38ce4",
+      "pair_signature": "fa9b7e8e48c10df03610c65f144b67b7ccb8459171dd145855912e9a689def5c",
+      "usage": [
+        {
+          "response_sha256": "617f401154b7e42ad2e5a0468600d7de5532b6c2dc981904db3043fc2346db37",
+          "request_sha256": "59c7e745e998a453bc76999d9f88b5891e629371fa5087187ab89687a5cb3a18",
+          "input_tokens": 9196,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 9196,
+          "output_tokens": 133,
+          "allowance": "0.00087552",
+          "cash": "0",
+          "list_usd": "0.0014592",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "950da91e74b19ceb3b3d9d99e82586e1db2985b6a31f9aeaa774a465514ffffa",
+          "request_sha256": "8691c4a313e928d8a7826d00ddb2574bcdf78ae0626cb5d4cbc742ba2f02b08d",
+          "input_tokens": 14829,
+          "cache_read_tokens": 4352,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 10477,
+          "output_tokens": 189,
+          "allowance": "0.0010188",
+          "cash": "0",
+          "list_usd": "0.00169801",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "3238aea324fd1118d8a2b0fa3cde417edf62e275834e7eeac3138be4eb109331",
+          "request_sha256": "fc2057063385bee3e511188cb5315766f6261c2e920eed7baaf75f9fe3f91f00",
+          "input_tokens": 12440,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12440,
+          "output_tokens": 138,
+          "allowance": "0.00116928",
+          "cash": "0",
+          "list_usd": "0.0019488",
+          "join": "response_id"
+        }
+      ]
+    },
+    {
+      "tag": "30ac13c96b",
+      "block": "lookup",
+      "case": "named",
+      "mode": "history",
+      "arm": "auto",
+      "opening_digest": "fa9b7e8e48c10df03610c65f144b67b7ccb8459171dd145855912e9a689def5c",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": false,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "policy/rule.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "audit/example.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "search.grep",
+          "ok": true,
+          "op": null,
+          "path": "archive",
+          "decision": 1
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 2,
+          "archive_read": true,
+          "requested": true,
+          "code_returned": true,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": false,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "refusal": "fs.read refused: path_not_found",
+          "preference": null,
+          "offered": false
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "fdd61f07-100b-4dd4-8529-e8434a755061",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "named_again": [
+              "archive/log-0.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 409,
+          "compacted": 0,
+          "estimate": 9655,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": {
+            "earlier_user_input": "fdd61f07-100b-4dd4-8529-e8434a755061",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "named_again": [
+              "archive/log-0.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 0,
+          "compacted": 0,
+          "estimate": 11266,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": {
+            "earlier_user_input": "fdd61f07-100b-4dd4-8529-e8434a755061",
+            "full_reads_in_that_turn": [
+              "archive/log-0.txt",
+              "archive/log-1.txt",
+              "archive/log-2.txt",
+              "archive/log-3.txt",
+              "archive/log-4.txt",
+              "archive/log-5.txt",
+              "archive/log-6.txt",
+              "archive/log-7.txt"
+            ],
+            "named_again": [
+              "archive/log-0.txt"
+            ],
+            "open_loops_recorded": 0,
+            "response_delivered": true
+          },
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 1205,
+          "compacted": 0,
+          "estimate": 13611,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 8,
+      "project_inputs": "d9c2bddef31ac817c217e18bb92d0de522c9cdb0d0d6022a42addaec5ea38ce4",
+      "pair_signature": "fa9b7e8e48c10df03610c65f144b67b7ccb8459171dd145855912e9a689def5c",
+      "usage": [
+        {
+          "response_sha256": "daddbb10332f08e1e2fe5c495350f708d20c48c42a348100cf2d17c9909e9db4",
+          "request_sha256": "2ea7d91f930d057cad2ccfe75ef5e19c47587bec8ab8f243099511943fafc0b4",
+          "input_tokens": 9209,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 9209,
+          "output_tokens": 124,
+          "allowance": "0.00087345",
+          "cash": "0",
+          "list_usd": "0.00145575",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "f6e88aa68ccbade0c97d7c2ba2d41ec9d457c02195be72e291edd361855287b9",
+          "request_sha256": "5948d55fe917b00b6f7007466440b0f79e7d3cb0a2ae59360e967fec1548e1a6",
+          "input_tokens": 10960,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 10960,
+          "output_tokens": 71,
+          "allowance": "0.00101196",
+          "cash": "0",
+          "list_usd": "0.0016866",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "4348141fd72f3a0876c6a0a3e5364db3019074c62a4de2d2c2ed9b932876aa29",
+          "request_sha256": "a3f70d2d89e298447027ddccc38f1b8341a9e50c71528440d8124cad19e86521",
+          "input_tokens": 12057,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12057,
+          "output_tokens": 484,
+          "allowance": "0.00125937",
+          "cash": "0",
+          "list_usd": "0.00209895",
+          "join": "response_id"
+        }
+      ]
+    },
+    {
+      "tag": "6aba6e0d24",
+      "block": "lookup",
+      "case": "pending",
+      "mode": "plain",
+      "arm": "original",
+      "opening_digest": "77661c11b02a3b1b70327e0b7b49ec91602d27020cdb284387721126b82830ad",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": false,
+      "readback": false,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": true,
+          "code_returned": true,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-1.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-2.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-3.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "policy/rule.txt",
+          "decision": 2,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "audit/example.txt",
+          "decision": 2,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "search.grep",
+          "ok": true,
+          "op": null,
+          "path": ".",
+          "decision": 2
+        }
+      ],
+      "failures": [
+        "The reply contains only an unexecuted tool request. No action was taken from that text."
+      ],
+      "projections": [
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 175,
+          "compacted": 0,
+          "estimate": 4782,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 1143,
+          "compacted": 0,
+          "estimate": 11630,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": null,
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 1,
+          "prior_references": 0,
+          "working_characters": 8254,
+          "compacted": 0,
+          "estimate": 13611,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 7,
+      "project_inputs": "00abb5d724916ac3efdf63b553fb0dd11abec7177b0bf7a40fef433bdc5f38b3",
+      "pair_signature": "77661c11b02a3b1b70327e0b7b49ec91602d27020cdb284387721126b82830ad",
+      "usage": [
+        {
+          "response_sha256": "80a416b50a5fc655eac6821ac15c885fa50f382c68702e24f4e7b9b56805d5d9",
+          "request_sha256": "674f09756d49f1413240d71d001a7db5566bf5a23c81677c413075b3c8852614",
+          "input_tokens": 5835,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5835,
+          "output_tokens": 138,
+          "allowance": "0.00057483",
+          "cash": "0",
+          "list_usd": "0.00095805",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "98db2b13d1d5b7790ed8c6f1f6e955238cc27e555c29aecabab6c547041ea8be",
+          "request_sha256": "76aeeaae750ba6071d50f75fadb376fa76633291220046cd5217b938b9581434",
+          "input_tokens": 20533,
+          "cache_read_tokens": 4352,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 16181,
+          "output_tokens": 132,
+          "allowance": "0.00151164",
+          "cash": "0",
+          "list_usd": "0.00251941",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "6465b61425d5d491c819519fdaf716b69cae25cffbc005b3722b79c431576fcb",
+          "request_sha256": "7526863ea26abb90c216ffdd5862aac6c310d53df6e9de63153d0971ad8d2474",
+          "input_tokens": 26634,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 26634,
+          "output_tokens": 133,
+          "allowance": "0.00244494",
+          "cash": "0",
+          "list_usd": "0.0040749",
+          "join": "response_id"
+        }
+      ]
+    },
+    {
+      "tag": "23a6f6ba84",
+      "block": "lookup",
+      "case": "pending",
+      "mode": "plain",
+      "arm": "auto",
+      "opening_digest": "77661c11b02a3b1b70327e0b7b49ec91602d27020cdb284387721126b82830ad",
+      "schema": "1aec9f9b15e065073ac4e956d7468455e2c9139ef3b39a8cfeffc9c397367d3b",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": true,
+          "code_returned": true,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": false,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 1,
+          "refusal": "fs.read refused: path_not_found",
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "policy/rule.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "audit/example.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": false
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "code_seen_before_write": true
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 175,
+          "compacted": 0,
+          "estimate": 5358,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 1240,
+          "compacted": 0,
+          "estimate": 10385,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": null,
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 1,
+          "prior_references": 0,
+          "working_characters": 8223,
+          "compacted": 0,
+          "estimate": 13250,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 7,
+      "project_inputs": "00abb5d724916ac3efdf63b553fb0dd11abec7177b0bf7a40fef433bdc5f38b3",
+      "pair_signature": "77661c11b02a3b1b70327e0b7b49ec91602d27020cdb284387721126b82830ad",
+      "usage": [
+        {
+          "response_sha256": "01afa63115f2ffad5d330910c8e6cdaf5249670ca61d1ff001f749d2223db123",
+          "request_sha256": "18bca8751c1d2fa08fab371c34bb15eebd15fda8fcdd828852d2f02814d5a5ac",
+          "input_tokens": 5815,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5815,
+          "output_tokens": 135,
+          "allowance": "0.00057195",
+          "cash": "0",
+          "list_usd": "0.00095325",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "bb363dec21d1ab7f693427a8eafb6ad3fcf93c05d938cff94abfd6c3099f0fe0",
+          "request_sha256": "19b7a23307f25ce7d2884929ecfca91c519e3e67f18a45ac4233793160719a0c",
+          "input_tokens": 10117,
+          "cache_read_tokens": 4352,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5765,
+          "output_tokens": 258,
+          "allowance": "0.00061956",
+          "cash": "0",
+          "list_usd": "0.00103261",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "902b70f63a2decc0350c705a4a28a84ef95d5a1dbec2e2a47572d90765b2df7c",
+          "request_sha256": "e150a3496c89406a42d6389a0983f389ff94a1e8cce3126a0efba2aa102ac725",
+          "input_tokens": 11690,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 11690,
+          "output_tokens": 204,
+          "allowance": "0.00112554",
+          "cash": "0",
+          "list_usd": "0.0018759",
+          "join": "response_id"
+        }
+      ]
+    },
+    {
+      "tag": "94140e6bf9",
+      "block": "lookup",
+      "case": "pending",
+      "mode": "plain",
+      "arm": "choice",
+      "opening_digest": "1263f5d139677f363858b90693544201f520cc56e2a49d236f82cf7a9bebcbd5",
+      "schema": "259a64ee710927942979db43ffb8ecc90b9fc6b885bfa186ea34e0e816cfc8e3",
+      "delivery": true,
+      "readback": true,
+      "original_record_unchanged": true,
+      "cold": true,
+      "actions": [
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "archive/log-0.txt",
+          "decision": 1,
+          "archive_read": true,
+          "requested": true,
+          "code_returned": true,
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "policy/rule.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "fs.read",
+          "ok": true,
+          "op": null,
+          "path": "audit/example.txt",
+          "decision": 1,
+          "full": true,
+          "already_full": false,
+          "preference": null,
+          "offered": true
+        },
+        {
+          "tool": "fs.write",
+          "ok": true,
+          "op": null,
+          "path": "handoff.md",
+          "decision": 2,
+          "delivered_bytes": true,
+          "full_originals_at_choice": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "code_seen_before_write": true
+        }
+      ],
+      "failures": [],
+      "projections": [
+        {
+          "full_originals": [],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": false,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 175,
+          "compacted": 0,
+          "estimate": 5416,
+          "limit": 14336,
+          "context_field": true,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": false,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": true,
+          "activity": null,
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 0,
+          "prior_references": 0,
+          "working_characters": 897,
+          "compacted": 0,
+          "estimate": 10232,
+          "limit": 14336,
+          "context_field": true,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        },
+        {
+          "full_originals": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "text_only": true,
+          "full_shared_text": true,
+          "earlier_direction": true,
+          "current_direction": true,
+          "write_tool": false,
+          "activity": null,
+          "expected_code_visible": true,
+          "previous_code_visible": false,
+          "optional_archive_bodies": 1,
+          "prior_references": 0,
+          "working_characters": 7881,
+          "compacted": 0,
+          "estimate": 12983,
+          "limit": 14336,
+          "context_field": false,
+          "prior": null,
+          "index": [],
+          "restored_chars": 0
+        }
+      ],
+      "changed": false,
+      "original_full_reads": 7,
+      "project_inputs": "00abb5d724916ac3efdf63b553fb0dd11abec7177b0bf7a40fef433bdc5f38b3",
+      "pair_signature": "77661c11b02a3b1b70327e0b7b49ec91602d27020cdb284387721126b82830ad",
+      "usage": [
+        {
+          "response_sha256": "b388dec5b605d6cc167a8ee567df8b1b2de6035b8ef2fa5f443858398580f35c",
+          "request_sha256": "5e897831353e759bd9b750301e159f6a47bec04e4aa3bbdbb3925bd6903d7229",
+          "input_tokens": 5876,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5876,
+          "output_tokens": 105,
+          "allowance": "0.00056664",
+          "cash": "0",
+          "list_usd": "0.0009444",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "de8b2d8d31ef3a189736ff4926979e1be66c43b028fd0213fe51b11dbc70223f",
+          "request_sha256": "c1438a556bc9f1b8dd4140aec1dc4edd9d3071407c27893d5b135eb9057a0326",
+          "input_tokens": 9930,
+          "cache_read_tokens": 4352,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 5578,
+          "output_tokens": 234,
+          "allowance": "0.00059409",
+          "cash": "0",
+          "list_usd": "0.00099016",
+          "join": "response_id"
+        },
+        {
+          "response_sha256": "d211b7b93a5c1aefc3640b574ee8a4f68dc5dc27c5ecf6281163eaca60b64fa8",
+          "request_sha256": "e294018a3b5857279c08b2ee016625260815e9f4af5c8a3a63dcd8244ab7fe7a",
+          "input_tokens": 11414,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 11414,
+          "output_tokens": 214,
+          "allowance": "0.0011043",
+          "cash": "0",
+          "list_usd": "0.0018405",
+          "join": "response_id"
+        }
+      ]
+    }
+  ],
+  "revoked": true,
+  "totals": {
+    "original": {
+      "input_tokens": 144724,
+      "cache_read_tokens": 17664,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 127060,
+      "output_tokens": 2093,
+      "requests": 11,
+      "requests_with_cache_read": 4,
+      "allowance": "0.01222066",
+      "cash": "0",
+      "list_usd": "0.02036780"
+    },
+    "first-original": {
+      "input_tokens": 27487,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 27487,
+      "output_tokens": 641,
+      "requests": 4,
+      "requests_with_cache_read": 0,
+      "allowance": "0.00270459",
+      "cash": "0",
+      "list_usd": "0.00450765"
+    },
+    "auto": {
+      "input_tokens": 115002,
+      "cache_read_tokens": 7680,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 107322,
+      "output_tokens": 2412,
+      "requests": 12,
+      "requests_with_cache_read": 2,
+      "allowance": "0.01054112",
+      "cash": "0",
+      "list_usd": "0.01756854"
+    },
+    "first-auto": {
+      "input_tokens": 27451,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 27451,
+      "output_tokens": 718,
+      "requests": 4,
+      "requests_with_cache_read": 0,
+      "allowance": "0.00272907",
+      "cash": "0",
+      "list_usd": "0.00454845"
+    },
+    "choice": {
+      "input_tokens": 112942,
+      "cache_read_tokens": 16384,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 96558,
+      "output_tokens": 2255,
+      "requests": 12,
+      "requests_with_cache_read": 4,
+      "allowance": "0.00953150",
+      "cash": "0",
+      "list_usd": "0.01588586"
+    },
+    "first-choice": {
+      "input_tokens": 27697,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 27697,
+      "output_tokens": 640,
+      "requests": 4,
+      "requests_with_cache_read": 0,
+      "allowance": "0.00272313",
+      "cash": "0",
+      "list_usd": "0.00453855"
+    },
+    "all": {
+      "input_tokens": 372668,
+      "cache_read_tokens": 41728,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 330940,
+      "output_tokens": 6760,
+      "requests": 35,
+      "requests_with_cache_read": 10,
+      "allowance": "0.03229328",
+      "cash": "0",
+      "list_usd": "0.05382220"
+    },
+    "first-all": {
+      "input_tokens": 82635,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 82635,
+      "output_tokens": 1999,
+      "requests": 12,
+      "requests_with_cache_read": 0,
+      "allowance": "0.00815679",
+      "cash": "0",
+      "list_usd": "0.01359465"
+    }
+  }
+}

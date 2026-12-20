@@ -298,10 +298,42 @@ pub fn retained_turn_exchanges_for_layout(
     }
 }
 
+/// Try to keep the start of the current four-exchange segment when there
+/// is spare space after Context has selected its bodies. No retained
+/// exchange is removed. Opaque continuation keeps its original projection.
+pub(crate) fn extend_protocol_segment(
+    frame: &TurnFrame,
+    keep: usize,
+    layout: agent_contracts::PromptLayout,
+) -> Option<usize> {
+    if !layout.protocol_first()
+        || keep < TURN_FRAME_KEEP_EXCHANGES
+        || frame.steps.iter().any(|step| matches!(step,
+            TurnFrameStep::AssistantToolCalls { response_state: Some(state), .. } if !state.items.is_empty()))
+    {
+        return None;
+    }
+    let exchanges = frame
+        .steps
+        .iter()
+        .filter(|step| matches!(step, TurnFrameStep::AssistantToolCalls { .. }))
+        .count();
+    let extra = exchanges.saturating_sub(keep) % 4;
+    (extra > 0).then_some(keep + extra)
+}
+
 /// Align an already established retention cap. This proposes a projection,
 /// not a budget decision: callers must price it in their actual envelope.
 /// The fixed-request guard can tighten the initial headroom cap, so it must
 /// retain segmentation at that later boundary as well.
+fn has_opaque_response_state(state: &agent_contracts::ModelResponseState) -> bool {
+    state.items.iter().any(|item| {
+        !matches!(item["type"].as_str(), Some("message" | "function_call"))
+            || item.get("encrypted").is_some()
+            || item.get("encrypted_content").is_some()
+    })
+}
+
 pub(crate) fn segmented_turn_exchanges_with_cap(
     frame: &TurnFrame,
     affordable: usize,
@@ -310,8 +342,11 @@ pub(crate) fn segmented_turn_exchanges_with_cap(
     let floor = TURN_FRAME_KEEP_EXCHANGES;
     if !layout.protocol_first()
         || affordable <= floor
-        || frame.steps.iter().any(|step| matches!(step,
-            TurnFrameStep::AssistantToolCalls { response_state:Some(state), .. } if !state.items.is_empty()))
+        || frame.steps.iter().any(|step| {
+            matches!(step,
+            TurnFrameStep::AssistantToolCalls { response_state: Some(state), .. }
+                if has_opaque_response_state(state))
+        })
     {
         return affordable;
     }
@@ -573,6 +608,66 @@ mod tests {
                 agent_contracts::PromptLayout::ProtocolBeforeContext
             ),
             retained_turn_exchanges(&frame, 1200)
+        );
+    }
+
+    #[test]
+    fn segmented_history_applies_to_public_responses_replay_items() {
+        use agent_contracts::PromptLayout;
+        let mut boundaries = [Vec::new(), Vec::new()];
+        for groups in 9..=24 {
+            let mut frame = history(groups, false);
+            for (index, step) in frame.steps.iter_mut().enumerate() {
+                if let TurnFrameStep::AssistantToolCalls {
+                    calls,
+                    response_state,
+                    ..
+                } = step
+                {
+                    *response_state = Some(agent_contracts::ModelResponseState {
+                        protocol: "openai.responses.v1".into(),
+                        provider_key: "scope".into(),
+                        items: vec![
+                            serde_json::json!({
+                                "id": format!("msg-{index}"),
+                                "type": "message",
+                                "role": "assistant",
+                                "phase": "commentary",
+                                "content": [{"type": "output_text", "text": "reading"}]
+                            }),
+                            serde_json::json!({
+                                "id": format!("fc-{index}"),
+                                "type": "function_call",
+                                "call_id": calls[0].id,
+                                "name": "fixture_read",
+                                "arguments": calls[0].arguments.to_string(),
+                            }),
+                        ],
+                        estimated_input_tokens: None,
+                        phase: Some("commentary".into()),
+                        omitted_reason: None,
+                    });
+                }
+            }
+            for (arm, keep) in [
+                retained_turn_exchanges(&frame, 1200),
+                retained_turn_exchanges_for_layout(
+                    &frame,
+                    1200,
+                    PromptLayout::ProtocolBeforeContext,
+                ),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                boundaries[arm].push(groups.saturating_sub(keep));
+            }
+        }
+        let changes =
+            |values: &[usize]| values.windows(2).filter(|pair| pair[0] != pair[1]).count();
+        assert!(
+            changes(&boundaries[1]) < changes(&boundaries[0]),
+            "public Responses replay should retain segmented append-only prefix stability: {boundaries:?}"
         );
     }
 

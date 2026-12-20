@@ -103,15 +103,22 @@ struct SessionState {
     ledger: PromptCacheLedger,
     retained_premium_floor: u64,
     anchors: VecDeque<Anchor>,
-    survival: VecDeque<bool>,
-    static_survival: VecDeque<bool>,
-    previous: Option<CachePrefix>,
-    previous_static: Option<CachePrefix>,
-    previous_profile: Option<ContentDigest>,
+    history: PrefixHistory,
     costs: VecDeque<(u64, u64)>,
     write_misses: u8,
     active: bool,
     restored: bool,
+}
+
+#[derive(Debug, Clone, Default)]
+struct PrefixHistory {
+    survival: VecDeque<bool>,
+    static_survival: VecDeque<bool>,
+    previous: Option<CachePrefix>,
+    previous_static: Option<CachePrefix>,
+    growth_probes: VecDeque<CachePrefix>,
+    growth_cooldown: u8,
+    profile: Option<ContentDigest>,
 }
 
 /// Owned by one existing Runtime Task. Clones share the live controller;
@@ -125,7 +132,9 @@ pub struct CacheDecision {
     pub reserved_premium: u64,
     pub reason: &'static str,
     profile: ContentDigest,
+    planned_at_ms: u64,
     active: bool,
+    history: Option<PrefixHistory>,
 }
 
 fn push_bounded<T>(queue: &mut VecDeque<T>, value: T, cap: usize) {
@@ -203,7 +212,9 @@ impl PromptCacheSession {
             reserved_premium: 0,
             reason,
             profile: view.profile,
+            planned_at_ms: now_ms,
             active: false,
+            history: None,
         };
         let Ok(mut state) = self.0.lock() else {
             return empty("state_unavailable");
@@ -240,16 +251,19 @@ impl PromptCacheSession {
         // them when both the profile and the exact prefix match this wire.
         state.anchors.retain(|a| a.expires_ms > now_ms);
         let matches_anchor = |a: &Anchor| a.profile == view.profile && matches(&a.prefix);
-        if state.previous_profile != Some(view.profile) {
-            state.survival.clear();
-            state.static_survival.clear();
+        // Plan against the settled history and the proposed transition.
+        // A candidate rejected during local admission must not become part
+        // of the provider prefix history or erase the last confirmed shape.
+        let mut history = if state.history.profile == Some(view.profile) {
+            state.history.clone()
         } else {
-            if let Some(old) = state.previous.clone() {
-                push_bounded(&mut state.survival, matches(&old), HISTORY);
-            }
-            if let Some(old) = state.previous_static.clone() {
-                push_bounded(&mut state.static_survival, matches(&old), HISTORY);
-            }
+            PrefixHistory::default()
+        };
+        if let Some(old) = &history.previous {
+            push_bounded(&mut history.survival, matches(old), HISTORY);
+        }
+        if let Some(old) = &history.previous_static {
+            push_bounded(&mut history.static_survival, matches(old), HISTORY);
         }
         let static_prefix = view
             .eligible
@@ -290,17 +304,67 @@ impl PromptCacheSession {
         });
         if static_known && read_worthwhile
             || bootstrap
-            || view.growth_allowed && policy.worthwhile(wilson(&state.static_survival))
+            || view.growth_allowed && policy.worthwhile(wilson(&history.static_survival))
         {
             add(static_prefix.clone());
         }
         if read_worthwhile {
             add(old);
         }
-        if bootstrap || view.growth_allowed && policy.worthwhile(wilson(&state.survival)) {
+        if bootstrap || view.growth_allowed && policy.worthwhile(wilson(&history.survival)) {
             add(new_prefix.clone());
         }
         points.sort_by_key(|p| p.end);
+        // Reuse a confirmed prefix while the intended new point is moving.
+        // Some backends only look up the points offered on this request.
+        // Once the frontier settles, try a new point in isolation so an
+        // aggregate pure write can confirm precisely that point.
+        let confirmed = |point: &CachePrefix| {
+            state
+                .anchors
+                .iter()
+                .any(|anchor| matches_anchor(anchor) && &anchor.prefix == point)
+        };
+        history.growth_cooldown = history.growth_cooldown.saturating_sub(1);
+        let mut tried_growth = None;
+        if points.last().is_some_and(|point| !confirmed(point)) {
+            let deepest = points.pop().expect("one unconfirmed point");
+            points.retain(confirmed);
+            if let Some(anchor) = points.last() {
+                let previously_sent = history.previous.as_ref();
+                let settled_growth = previously_sent == Some(&deepest);
+                // During steady append, try the previous complete boundary
+                // once its exact bytes have survived continued growth and
+                // it materially deepens the current anchor. The probe uses
+                // one marker, so even mixed feedback cannot renew two points.
+                let long_growth = history.growth_cooldown == 0
+                    && history
+                        .survival
+                        .iter()
+                        .rev()
+                        .take(5)
+                        .filter(|same| **same)
+                        .count()
+                        == 5;
+                let probe = previously_sent.filter(|candidate| {
+                    candidate.end > anchor.end
+                        && matches(candidate)
+                        && !history.growth_probes.contains(candidate)
+                        && (settled_growth
+                            || long_growth
+                                && candidate.bytes >= anchor.bytes.saturating_add(anchor.bytes / 2))
+                });
+                if let Some(probe) = probe {
+                    tried_growth = Some(probe.clone());
+                    points.clear();
+                    points.push(probe.clone());
+                }
+            } else {
+                points.push(deepest);
+            }
+        } else {
+            points.retain(confirmed);
+        }
         let reserve = if points.is_empty() {
             Some(0)
         } else {
@@ -337,17 +401,23 @@ impl PromptCacheSession {
             state.ledger.bootstrap_requests += 1;
             reason = "bounded_bootstrap";
         }
+        if let Some(probe) = tried_growth.filter(|probe| points.contains(probe)) {
+            push_bounded(&mut history.growth_probes, probe, ANCHORS);
+            history.growth_cooldown = 5;
+        }
         state.ledger.premium_committed_or_reserved += reserve;
         state.active = true;
-        state.previous = new_prefix;
-        state.previous_static = static_prefix;
-        state.previous_profile = Some(view.profile);
+        history.previous = new_prefix;
+        history.previous_static = static_prefix;
+        history.profile = Some(view.profile);
         CacheDecision {
             endpoints: points,
             reserved_premium: reserve,
             reason,
             profile: view.profile,
+            planned_at_ms: now_ms,
             active: true,
+            history: Some(history),
         }
     }
 
@@ -436,22 +506,37 @@ impl PromptCacheSession {
         {
             state.ledger.suspended = true;
         }
-        if success && !state.ledger.suspended {
-            for point in &decision.endpoints {
-                state
-                    .anchors
-                    .retain(|a| a.profile != decision.profile || a.prefix != *point);
-                push_bounded(
-                    &mut state.anchors,
-                    Anchor {
-                        profile: decision.profile,
-                        prefix: point.clone(),
-                        expires_ms: now_ms.saturating_add(1_800_000),
-                    },
-                    ANCHORS,
-                );
-            }
+        if !success || state.ledger.suspended {
+            return;
         }
+        if let Some(history) = &decision.history {
+            state.history.clone_from(history);
+        }
+        // Only a pure write on one explicit breakpoint identifies the written
+        // prefix and its expiry. Mixed aggregate feedback leaves earlier
+        // anchors untouched without inferring confirmation of a new point.
+        let ([point], Some(started_at)) = (
+            decision.endpoints.as_slice(),
+            feedback.last_write_only_started_ms,
+        ) else {
+            return;
+        };
+        let expires_ms = started_at.saturating_add(1_800_000);
+        if started_at > now_ms || expires_ms <= now_ms {
+            return;
+        }
+        state
+            .anchors
+            .retain(|a| a.profile != decision.profile || a.prefix != *point);
+        push_bounded(
+            &mut state.anchors,
+            Anchor {
+                profile: decision.profile,
+                prefix: point.clone(),
+                expires_ms,
+            },
+            ANCHORS,
+        );
     }
 }
 
@@ -459,6 +544,8 @@ impl PromptCacheSession {
 struct AttemptFeedback {
     attempts: u32,
     observed: u32,
+    outstanding_since_ms: u64,
+    last_write_only_started_ms: Option<u64>,
     complete: bool,
     input: u64,
     read: u64,
@@ -472,6 +559,8 @@ impl Default for AttemptFeedback {
         Self {
             attempts: 0,
             observed: 0,
+            outstanding_since_ms: 0,
+            last_write_only_started_ms: None,
             complete: true,
             input: 0,
             read: 0,
@@ -538,15 +627,41 @@ impl PreparedPromptCache {
             && self.request_seal == request.cache_binding_digest()
     }
     pub fn begin_attempt(&self) -> bool {
+        self.begin_attempt_at(self.decision.planned_at_ms)
+    }
+
+    /// Record dispatch in the planner's clock domain. Callers without an
+    /// attempt clock use the earlier preparation time via `begin_attempt`.
+    pub fn begin_attempt_at(&self, now_ms: u64) -> bool {
         let Ok(mut f) = self.feedback.lock() else {
             return false;
         };
         if f.finished || f.attempts >= self.attempt_limit {
             return false;
         }
+        // Retry transports ordinarily settle each attempt before the next.
+        // Unpaired callbacks share the earliest possible start of the group.
+        f.outstanding_since_ms = if f.attempts == f.observed {
+            now_ms
+        } else {
+            f.outstanding_since_ms.min(now_ms)
+        };
         f.attempts += 1;
         true
     }
+    /// Release an attempt slot that was confirmed never forwarded upstream
+    /// (for example, a trusted local relay quota-wait pause). Must never be
+    /// used for any attempt whose upstream dispatch or billing is uncertain.
+    pub fn rollback_unforwarded_attempt(&self) {
+        let Ok(mut f) = self.feedback.lock() else {
+            return;
+        };
+        if f.finished || f.attempts <= f.observed {
+            return;
+        }
+        f.attempts -= 1;
+    }
+
     pub fn observe_attempt(&self, usage: Option<&ModelUsage>) {
         let Ok(mut f) = self.feedback.lock() else {
             return;
@@ -578,6 +693,9 @@ impl PreparedPromptCache {
             f.write = w;
             f.weighted = c;
             f.premium = p;
+            if write > 0 && read == 0 {
+                f.last_write_only_started_ms = Some(f.outstanding_since_ms);
+            }
         } else {
             f.complete = false;
         }

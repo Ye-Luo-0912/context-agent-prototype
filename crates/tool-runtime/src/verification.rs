@@ -619,6 +619,8 @@ pub struct VerificationRecipes {
     recipes: Vec<VerificationRecipe>,
     domains: Vec<VerificationCoverageDomain>,
     declarations: Vec<VerificationCoverageDeclaration>,
+    offline_python_review: bool,
+    offline_python_override: Option<String>,
 }
 
 /// Discovery can fail before any model-visible recipe is published. In
@@ -684,7 +686,13 @@ impl VerificationRecipes {
             })?;
             added.push(target.recipe(base)?);
         }
-        Self::new(self.recipes.into_iter().chain(added).collect())?.with_domains(self.domains)
+        let offline_python_review = self.offline_python_review;
+        let offline_python_override = self.offline_python_override;
+        let mut rebuilt = Self::new(self.recipes.into_iter().chain(added).collect())?
+            .with_domains(self.domains)?;
+        rebuilt.offline_python_review = offline_python_review;
+        rebuilt.offline_python_override = offline_python_override;
+        Ok(rebuilt)
     }
 
     pub fn inventory(&self) -> serde_json::Value {
@@ -723,6 +731,8 @@ impl VerificationRecipes {
             recipes,
             domains: Vec::new(),
             declarations: Vec::new(),
+            offline_python_review: false,
+            offline_python_override: None,
         })
     }
 
@@ -897,9 +907,104 @@ impl VerificationRecipes {
 
     /// Rebuild the managed profile's file-derived definitions without
     /// starting interpreter probes. Dynamic definitions can still be pinned
-    /// by the caller.
+    /// by the caller, and offline review can later verify observed Python
+    /// recipes against the project layout without spawning subprocesses.
     pub fn discover_without_processes(root: &Path) -> Result<Self, VerificationDiscoveryError> {
-        Self::discover_project(root, false, true, || Ok(None))
+        Ok(Self::discover_project(root, false, true, || Ok(None))?
+            .with_offline_python_review(true, None))
+    }
+
+    /// Control whether offline session review may verify observed Python
+    /// recipes (`python.unittest` / `python.pytest`) from project files and a
+    /// verified-on-disk executable without spawning any interpreter subprocess.
+    pub fn with_offline_python_review(
+        mut self,
+        enabled: bool,
+        python_override: Option<String>,
+    ) -> Self {
+        self.offline_python_review = enabled;
+        self.offline_python_override = python_override.filter(|value| !value.trim().is_empty());
+        self
+    }
+
+    pub fn offline_python_review_enabled(&self) -> bool {
+        self.offline_python_review
+    }
+
+    /// Reconstruct a project-discovered Python recipe (`python.unittest` or
+    /// `python.pytest`) purely from filesystem layout and an existing absolute
+    /// executable path — never spawning a subprocess.
+    ///
+    /// An explicit `AGENT_PYTHON` override (from profile or environment) is
+    /// authoritative and never falls back to `observed_executable`.
+    pub fn with_discovered_python_for_review(
+        self,
+        root: &Path,
+        recipe_id: &str,
+        observed_executable: Option<&str>,
+    ) -> Result<Self, VerificationDiscoveryError> {
+        if !self.offline_python_review
+            || !matches!(recipe_id, "python.unittest" | "python.pytest")
+            || self.get(recipe_id).is_some()
+        {
+            return Ok(self);
+        }
+        let env_override = std::env::var(PYTHON_EXECUTABLE_ENV)
+            .ok()
+            .filter(|value| !value.trim().is_empty());
+        let candidate = match self
+            .offline_python_override
+            .as_deref()
+            .or(env_override.as_deref())
+        {
+            Some(explicit) => explicit,
+            None => match observed_executable {
+                Some(observed) => observed,
+                None => return Ok(self),
+            },
+        };
+        let Ok(python) = crate::PythonInterpreter::from_probed_executable(candidate.to_owned())
+        else {
+            return Ok(self);
+        };
+        let rebuilt_recipe = match recipe_id {
+            "python.pytest" => {
+                let pytest = root.join("pyproject.toml").is_file()
+                    || root.join("pytest.ini").is_file()
+                    || root.join("setup.cfg").is_file();
+                if pytest {
+                    pytest_recipe(python.executable())
+                } else {
+                    None
+                }
+            }
+            "python.unittest" => {
+                let unittest = python_unittest::discover_suite(root);
+                if unittest.found {
+                    python_unittest::recipe(&python)
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        };
+        let Some(recipe) = rebuilt_recipe else {
+            return Ok(self);
+        };
+        if self.recipes.len() >= MAX_VERIFICATION_RECIPES {
+            return Ok(self);
+        }
+        let domains = self.domains;
+        let offline_python_review = self.offline_python_review;
+        let offline_python_override = self.offline_python_override;
+        let mut merged = self.recipes;
+        merged.push(recipe);
+        let mut table = Self::new(merged)
+            .and_then(|catalog| catalog.with_domains(domains))
+            .map_err(VerificationDiscoveryError::InvalidCatalog)?;
+        table.offline_python_review = offline_python_review;
+        table.offline_python_override = offline_python_override;
+        Ok(table)
     }
 
     /// Caller-configured discovery without weakening the probe. This exists
@@ -2122,5 +2227,82 @@ mod tests {
             VerificationRecipe::new("plain", "desc", "r", vec!["cargo".into(), "test".into()])
                 .unwrap();
         assert!(plain.with_coverage_domain("d").is_err());
+    }
+
+    #[test]
+    fn offline_python_review_reconstructs_unittest_and_pytest_without_spawning() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = dir.path().join("project");
+        std::fs::create_dir(&project).unwrap();
+        std::fs::write(
+            project.join("test_sample.py"),
+            "import unittest\nclass T(unittest.TestCase):\n    def test_ok(self): pass\n",
+        )
+        .unwrap();
+        std::fs::write(
+            project.join("pyproject.toml"),
+            "[tool.pytest.ini_options]\n",
+        )
+        .unwrap();
+        // A non-executable dummy runtime layout proves reconstruction never spawns Python.
+        let fake_py_dir = dir.path().join("fake-py");
+        std::fs::create_dir_all(fake_py_dir.join("Lib").join("encodings")).unwrap();
+        std::fs::create_dir_all(fake_py_dir.join("Lib").join("unittest")).unwrap();
+        std::fs::write(fake_py_dir.join("python312.dll"), b"dll").unwrap();
+        let fake_python = fake_py_dir.join("fake-python.exe");
+        std::fs::write(&fake_python, b"not-a-real-binary").unwrap();
+        let fake_str = fake_python.to_string_lossy().to_string();
+
+        let base = VerificationRecipes::discover_without_processes(&project).unwrap();
+        assert!(base.offline_python_review_enabled());
+        assert!(base.get("python.unittest").is_none());
+
+        // Pin the fixture explicitly because the host may set AGENT_PYTHON.
+        let with_unittest = base
+            .clone()
+            .with_offline_python_review(true, Some(fake_str.clone()))
+            .with_discovered_python_for_review(&project, "python.unittest", None)
+            .unwrap();
+        let unittest = with_unittest
+            .get("python.unittest")
+            .expect("python.unittest reconstructed");
+        assert_eq!(unittest.argv[0], fake_str);
+
+        let with_pytest = with_unittest
+            .with_discovered_python_for_review(&project, "python.pytest", None)
+            .unwrap();
+        let pytest = with_pytest
+            .get("python.pytest")
+            .expect("python.pytest reconstructed");
+        assert_eq!(
+            pytest.argv,
+            vec![fake_str.clone(), "-m".into(), "pytest".into()]
+        );
+
+        // An explicit missing override must be authoritative and never fall back.
+        let missing_override = base
+            .clone()
+            .with_offline_python_review(
+                true,
+                Some(dir.path().join("missing-py").to_string_lossy().to_string()),
+            )
+            .with_discovered_python_for_review(&project, "python.unittest", Some(&fake_str))
+            .unwrap();
+        assert!(missing_override.get("python.unittest").is_none());
+
+        // When offline review discovery is disabled (pinned-only profile), nothing is added.
+        let disabled = base
+            .clone()
+            .with_offline_python_review(false, None)
+            .with_discovered_python_for_review(&project, "python.unittest", Some(&fake_str))
+            .unwrap();
+        assert!(disabled.get("python.unittest").is_none());
+
+        // Removing the test file stops python.unittest from matching.
+        std::fs::remove_file(project.join("test_sample.py")).unwrap();
+        let removed = base
+            .with_discovered_python_for_review(&project, "python.unittest", Some(&fake_str))
+            .unwrap();
+        assert!(removed.get("python.unittest").is_none());
     }
 }

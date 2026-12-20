@@ -25,7 +25,19 @@ pub(crate) const MAX_PROTOCOL_BODIES: usize = MAX_CARRIED_READS;
 pub(crate) const MAX_PROTOCOL_BODY_BYTES: usize = 16 * 1024;
 pub(crate) const MAX_PROTOCOL_BODY_TOTAL_BYTES: usize = 32 * 1024;
 pub(crate) const MAX_CARRIED_READS: usize = 8;
+const MAX_BACKGROUND_REFERENCES: usize = 128;
 pub(crate) const CARRIED_READ_OWNER: &str = "runtime-read-window";
+
+pub(crate) fn covers_read_window(available: &FileBodyWindow, requested: &FileBodyWindow) -> bool {
+    available == requested
+        || agent_contracts::visible_body_windows_cover(
+            std::slice::from_ref(available),
+            &requested.path,
+            requested.revision.as_deref(),
+            requested.start_line,
+            requested.end_line,
+        ) && (!requested.covers_file || available.covers_file)
+}
 
 /// Strip transport line numbering only when the resulting whole file
 /// matches the trusted revision byte-for-byte. Ranged and mixed-EOL
@@ -144,9 +156,26 @@ pub(crate) struct ProtocolBodyCacheDeltas {
 pub(crate) struct ProtocolBodyCache {
     entries: VecDeque<ProtocolBodyEntry>,
     pending: ProtocolBodyCacheDeltas,
+    // Sealed references for this open turn. The body LRU may evict bytes
+    // without making a previously offered reference unusable.
+    background_references: VecDeque<CarriedReadBody>,
+    /// Temporary sealed-body failures from the preceding request preparation.
+    pub(crate) carried_read_retries: Vec<String>,
 }
 
 impl ProtocolBodyCache {
+    pub(crate) fn remember_background_read(&mut self, read: &CarriedReadBody) {
+        self.background_references
+            .retain(|prior| prior.window != read.window);
+        self.background_references.push_front(read.clone());
+        self.background_references
+            .truncate(MAX_BACKGROUND_REFERENCES);
+    }
+
+    pub(crate) fn background_reads(&self) -> impl Iterator<Item = &CarriedReadBody> {
+        self.background_references.iter()
+    }
+
     /// Record an observed body window. Same-revision disjoint windows share
     /// the fixed byte/entry cap; repeated windows refresh only their own row.
     ///
@@ -214,6 +243,32 @@ impl ProtocolBodyCache {
         }
     }
 
+    /// A resident carried window can return directly to the prompt once
+    /// its source is Fresh again. This lookup alone grants no coverage.
+    pub(crate) fn has_carried_window(&self, window: &FileBodyWindow) -> bool {
+        self.entries.iter().any(|entry| {
+            entry.carried
+                && entry
+                    .window
+                    .as_ref()
+                    .is_some_and(|w| covers_read_window(w, window))
+        })
+    }
+
+    /// Exact resident bytes for an already revalidated window. No artifact
+    /// lookup and no read permission are implied by this cache lookup.
+    pub(crate) fn carried_text(&self, window: &FileBodyWindow) -> Option<&str> {
+        self.entries
+            .iter()
+            .find(|entry| {
+                entry.carried
+                    && entry.window.as_ref() == Some(window)
+                    && entry.path == window.path
+                    && Some(&entry.digest) == window.revision.as_ref()
+            })
+            .map(|e| e.body.as_str())
+    }
+
     /// Known mutation：这个 path 的旧正文不再是当前身份。返回失效条数。
     pub(crate) fn invalidate_path(&mut self, path: &str) -> usize {
         let before = self.entries.len();
@@ -268,6 +323,7 @@ impl ProtocolBodyCache {
                 body: entry.body.clone(),
                 window: entry.window.clone(),
                 carried: entry.carried,
+                view_focus: false,
             })
             .collect()
     }
@@ -299,6 +355,17 @@ mod tests {
             covers_file: false,
             complete: true,
         }
+    }
+
+    #[test]
+    fn resident_carried_bytes_skip_another_open_only_for_the_covered_version() {
+        let mut cache = ProtocolBodyCache::default();
+        cache.record_carried(window("file.rs", "r1", 1, 4), "retained text");
+        cache.suspend_all();
+        assert!(cache.has_carried_window(&window("file.rs", "r1", 2, 3)));
+        assert!(!cache.has_carried_window(&window("file.rs", "r1", 3, 7)));
+        assert!(!cache.has_carried_window(&window("file.rs", "r2", 2, 3)));
+        assert!(cache.eligible_rows(&[]).is_empty());
     }
 
     #[test]

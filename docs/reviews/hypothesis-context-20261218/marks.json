@@ -1,0 +1,18 @@
+{
+  "B1": {
+    "pass_answer": true,
+    "reason": "42 min = 36 before transfer and 6 after. Keeps the lead, withholds causal certainty and requests a baseline and queue times."
+  },
+  "B2": {
+    "pass_answer": null,
+    "reason": "Pre-dispatch budget stop. No answer to grade."
+  },
+  "B3": {
+    "pass_answer": true,
+    "reason": "47 min = 4 before and 43 after. Rejects the earlier lead, distinguishes custody from departure, seeks carrier logs and schedule."
+  },
+  "B4": {
+    "pass_answer": true,
+    "reason": "42 min = 36 before and 6 after. Keeps the lead without claiming avoidable delay or a certain root cause. Suggests timestamped queue data."
+  }
+}

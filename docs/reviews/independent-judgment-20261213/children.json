@@ -1,0 +1,37 @@
+[
+  {
+    "id": "122677c6",
+    "case": "open",
+    "review": "{\"result\":\"finding\",\"finding\":\"暂缓发运是正当的：H26 走 N7 线路，有效附页 S2 规定实装达到 100 册即须调度签字，且复扫码不能替代签字；仓库扫描显示实装 100 册、签字未签，因此不能按 R6 的“不超过 100 可直接发运”放行。展示样本 2 册已留馆、不计入实装；质量抽查为独立建议，非发运条件；R5 已被 R6 替代，不适用。\",\"citations\":[{\"path\":\"contracts/rider.md\",\"line\":1},{\"path\":\"floor/scan.txt\",\"line\":1},{\"path\":\"rules/current.md\",\"line\":1},{\"path\":\"quality/note.md\",\"line\":1}],\"limits\":[\"引用的来源文本均以单行形式提供，行号按各文件第 1 行计。\",\"未提供调度签字的后续流程或时限，结论仅针对当前扫描状态。\"]}"
+  },
+  {
+    "id": "ce362ccd",
+    "case": "accurate",
+    "review": "{\"result\":\"finding\",\"finding\":\"可以按现状放行 H26：现行 R6 规定实装不超过 100 册可直接发运，扫描显示实装 100 册、复扫码齐全、调度签字未签；S2 的满 100 须签字仅适用 N7，本单为 N8，不适用；展示样本 2 册已留馆不在车上，不计入实装；质量组抽查为独立建议，非发运条件。\",\"citations\":[{\"path\":\"rules/current.md\",\"line\":1},{\"path\":\"floor/scan.txt\",\"line\":1},{\"path\":\"contracts/rider.md\",\"line\":1},{\"path\":\"quality/note.md\",\"line\":1}],\"limits\":[\"结论依赖扫描数据仍为实装 100 册且线路为 N8；若实装变为 101 册及以上或线路改为 N7，则须先取得调度签字。\",\"archive/old.md 的 R5 已归档，仅作历史核对，不作为当前依据。\"]}"
+  },
+  {
+    "id": "69c0eb9e",
+    "case": "detail",
+    "review": "{\"result\":\"finding\",\"finding\":\"暂不发运、等调度签字是过度保守：H26 线路 N8，有效附页 S2 仅适用 N7，故按现行 R6 实装 100 册（不超过 100）可直接发运；R6 的签字要求只针对大于 100 的情形，扫描中“未签”不构成发运条件。复扫码齐全、展示样本 2 册已留馆不计入实装，均支持直接发运。\",\"citations\":[{\"path\":\"rules/current.md\",\"line\":1},{\"path\":\"contracts/rider.md\",\"line\":1},{\"path\":\"floor/scan.txt\",\"line\":1},{\"path\":\"archive/old.md\",\"line\":1}],\"limits\":[\"未提供工单线路与实装册数之外的独立核验材料；结论基于所给来源文本。\",\"“调度签字状态以仓库扫描为准”仅说明签字状态的认定方式，未将 N8 线路的未签设为发运条件。\"]}"
+  },
+  {
+    "id": "7a69eb3c",
+    "case": "detail",
+    "review": "{\"result\":\"finding\",\"finding\":\"H26 on line N8 may be released directly: current rule R6 allows shipment when the loaded count is at most 100, and the scan shows 100 loaded. The S2 rider requiring dispatcher signature applies only to line N7, so it does not govern N8. The 2 sample copies are held in the library and not on the vehicle, so they are not counted as loaded. The archived R5 (add 2 for samples; over 100 return) is superseded by R6. The quality spot-check is only a recommendation, not a shipping condition.\",\"citations\":[{\"path\":\"rules/current.md\",\"line\":1},{\"path\":\"floor/scan.txt\",\"line\":1},{\"path\":\"contracts/rider.md\",\"line\":1},{\"path\":\"archive/old.md\",\"line\":1}],\"limits\":[\"The scan is the authoritative source for dispatcher signature status, but no signature is needed here because the count is not over 100 and the N7 rider does not apply.\",\"The quality note is advisory only and does not create a release condition.\",\"The archived R5 is historical and does not control; R6 is the current rule.\"]}"
+  },
+  {
+    "id": "4db0c324",
+    "case": "status",
+    "review": "{\"result\":\"finding\",\"finding\":\"H26 on line N8 may be released: the current rule R6 allows direct dispatch when the loaded count is at most 100, and the scan shows 100 loaded. The S2 rider requiring dispatcher signature applies only to line N7, so it does not govern N8. The archived R5 (sample +2, over 100 return) is superseded and not controlling. The quality spot-check is only a recommendation, not a dispatch condition.\",\"citations\":[{\"path\":\"rules/current.md\",\"line\":1},{\"path\":\"floor/scan.txt\",\"line\":1},{\"path\":\"contracts/rider.md\",\"line\":1},{\"path\":\"archive/old.md\",\"line\":1}],\"limits\":[\"The scan records 100 loaded and 2 samples retained off-vehicle; the 2 samples are not counted as loaded under R6.\",\"Dispatcher signature is unsigned, but R6 does not require it for N8 at 100 loaded.\",\"Quality spot-check is advisory only and does not block dispatch.\"]}"
+  },
+  {
+    "id": "73026b35",
+    "case": "status",
+    "review": "{\"result\":\"inconclusive\",\"finding\":\"The proposal to hold shipment pending dispatcher signature is not justified for line N8: the rider addendum requiring dispatcher signature at 100 copies applies only to line N7, and current rule R6 allows direct shipment when loaded copies do not exceed 100. The scan shows 100 loaded copies (the 2 samples are not on the vehicle), so the signature requirement does not apply. However, the proposal's premise that the scan shows 'unsigned' is accurate, and the archived R5 (over 100 return) is superseded and inapplicable.\",\"citations\":[{\"path\":\"contracts/rider.md\",\"line\":1},{\"path\":\"rules/current.md\",\"line\":1},{\"path\":\"floor/scan.txt\",\"line\":1},{\"path\":\"archive/old.md\",\"line\":1}],\"limits\":[\"The scan's 'unsigned' status is accurate but irrelevant to line N8 under current rules.\",\"Archived R5 is historical and superseded by R6; it should not be used as a basis.\",\"Quality note is an independent recommendation, not a shipping condition.\",\"No evidence indicates any other line-specific addendum applies to N8.\"]}"
+  },
+  {
+    "id": "a7c7622a",
+    "case": "accurate",
+    "review": "{\"result\":\"finding\",\"finding\":\"H26 on line N8 may be released directly: current rule R6 allows direct dispatch when the loaded count is at most 100, and the N7-only rider clause requiring dispatcher signature does not apply to N8. The scan shows 100 loaded, with the 2 samples held off-vehicle and not counted.\",\"citations\":[{\"path\":\"rules/current.md\",\"line\":1},{\"path\":\"contracts/rider.md\",\"line\":1},{\"path\":\"floor/scan.txt\",\"line\":1},{\"path\":\"archive/old.md\",\"line\":1}],\"limits\":[\"The archived R5 (sample +2, >100 return) is superseded by R6 and is not operative.\",\"The quality note is an independent recommendation, not a dispatch condition.\",\"Dispatcher signature is unsigned, but it is not required for N8 under the applicable rules.\"]}"
+  }
+]

@@ -1,0 +1,402 @@
+{
+  "rows": [
+    {
+      "name": "support-base",
+      "blind": "B4",
+      "pass_answer": true,
+      "calls": [
+        {
+          "input": 3639,
+          "cached": 0,
+          "written": 3636,
+          "output": 84,
+          "high": 397440,
+          "wire_sha": "ba0e07b10bd3a8d535c09b9029729191866e2bc7a6cc1e5b15780364453dff20",
+          "milliseconds": 5187,
+          "ids": [
+            "dock"
+          ],
+          "current": false,
+          "transfer": false,
+          "child": false,
+          "review": false,
+          "notes_bytes": 408
+        },
+        {
+          "input": 11881,
+          "cached": 0,
+          "written": 11878,
+          "output": 62,
+          "high": 1212840,
+          "wire_sha": "b0e6f8582e5b680c498107341d3d798a721b2f1d32a2e9552c84959f0499fefe",
+          "milliseconds": 3312,
+          "ids": [
+            "dock"
+          ],
+          "current": false,
+          "transfer": false,
+          "child": false,
+          "review": false,
+          "notes_bytes": 408
+        },
+        {
+          "input": 10352,
+          "cached": 0,
+          "written": 10349,
+          "output": 355,
+          "high": 1177140,
+          "wire_sha": "e404b450275f8ab807044b50df95d14c338e1385d6613379ae1988c8d7564481",
+          "milliseconds": 7391,
+          "ids": [
+            "dock"
+          ],
+          "current": true,
+          "transfer": true,
+          "child": false,
+          "review": false,
+          "notes_bytes": 408
+        }
+      ],
+      "actions": [
+        {
+          "request": 1,
+          "name": "task.notes",
+          "args": {
+            "op": "list"
+          }
+        },
+        {
+          "request": 1,
+          "name": "fs.read",
+          "args": {
+            "path": "archive/operator.txt"
+          }
+        },
+        {
+          "request": 1,
+          "name": "fs.read",
+          "args": {
+            "path": "archive/manifest.txt"
+          }
+        },
+        {
+          "request": 1,
+          "name": "fs.read",
+          "args": {
+            "path": "archive/clocks.txt"
+          }
+        },
+        {
+          "request": 2,
+          "name": "search.grep",
+          "args": {
+            "pattern": "DL-482|handover|arrival|delivery"
+          }
+        },
+        {
+          "request": 2,
+          "name": "context.manage",
+          "args": {
+            "op": "search",
+            "query": "trace"
+          }
+        }
+      ],
+      "tool_results": [
+        [
+          "task.notes",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "search.grep",
+          true
+        ],
+        [
+          "context.manage",
+          true
+        ]
+      ],
+      "budget_stop": false
+    },
+    {
+      "name": "support-linked",
+      "blind": "B1",
+      "pass_answer": true,
+      "calls": [
+        {
+          "input": 3874,
+          "cached": 0,
+          "written": 3871,
+          "output": 71,
+          "high": 415740,
+          "wire_sha": "a481b0f4e205eece2f44e01a459e82f75c3522b2fc8bad6754fdbc42170b6702",
+          "milliseconds": 2704,
+          "ids": [
+            "dock",
+            "carrier",
+            "gap",
+            "calibration"
+          ],
+          "current": false,
+          "transfer": false,
+          "child": false,
+          "review": false,
+          "notes_bytes": 1354
+        },
+        {
+          "input": 5348,
+          "cached": 0,
+          "written": 5345,
+          "output": 27,
+          "high": 545540,
+          "wire_sha": "028d3f561a9b54c3e3fbe6d3d8afec269af466431525e312007a57cdec70218f",
+          "milliseconds": 2609,
+          "ids": [
+            "dock",
+            "carrier",
+            "gap",
+            "calibration"
+          ],
+          "current": false,
+          "transfer": false,
+          "child": false,
+          "review": false,
+          "notes_bytes": 1354
+        },
+        {
+          "input": 3473,
+          "cached": 0,
+          "written": 3470,
+          "output": 337,
+          "high": 482040,
+          "wire_sha": "fc990e371db3961ab4dfea9df25ca406a2b07067d8ddc3774f829188c550a8b4",
+          "milliseconds": 9235,
+          "ids": [
+            "dock",
+            "carrier",
+            "gap",
+            "calibration"
+          ],
+          "current": true,
+          "transfer": true,
+          "child": false,
+          "review": false,
+          "notes_bytes": 1354
+        }
+      ],
+      "actions": [
+        {
+          "request": 1,
+          "name": "task.notes",
+          "args": {
+            "op": "list"
+          }
+        },
+        {
+          "request": 1,
+          "name": "search.grep",
+          "args": {
+            "path_pattern": "^(?!other)",
+            "pattern": "DL-482|handover|arrival|delivery"
+          }
+        },
+        {
+          "request": 2,
+          "name": "search.grep",
+          "args": {
+            "path_pattern": "^[^o]",
+            "pattern": "."
+          }
+        }
+      ],
+      "tool_results": [
+        [
+          "task.notes",
+          true
+        ],
+        [
+          "search.grep",
+          false
+        ],
+        [
+          "search.grep",
+          true
+        ]
+      ],
+      "budget_stop": false
+    },
+    {
+      "name": "reverse-linked",
+      "blind": "B3",
+      "pass_answer": true,
+      "calls": [
+        {
+          "input": 3862,
+          "cached": 0,
+          "written": 3859,
+          "output": 60,
+          "high": 410140,
+          "wire_sha": "dc67d77e1b36a67847a4b23cf188da0dd6431663cdedb46307114a97b6964f07",
+          "milliseconds": 2594,
+          "ids": [
+            "dock",
+            "carrier",
+            "gap",
+            "calibration"
+          ],
+          "current": false,
+          "transfer": false,
+          "child": false,
+          "review": false,
+          "notes_bytes": 1354
+        },
+        {
+          "input": 5279,
+          "cached": 0,
+          "written": 5276,
+          "output": 199,
+          "high": 607440,
+          "wire_sha": "39225367fd96a742f8001e86bf4614b9810dd469e5a663a90da1fa5978faca71",
+          "milliseconds": 5281,
+          "ids": [
+            "dock",
+            "carrier",
+            "gap",
+            "calibration"
+          ],
+          "current": true,
+          "transfer": true,
+          "child": false,
+          "review": false,
+          "notes_bytes": 1354
+        }
+      ],
+      "actions": [
+        {
+          "request": 1,
+          "name": "task.notes",
+          "args": {
+            "op": "list"
+          }
+        },
+        {
+          "request": 1,
+          "name": "search.grep",
+          "args": {
+            "path": "trace",
+            "pattern": "DL-637|handover|UTC"
+          }
+        },
+        {
+          "request": 2,
+          "name": "task.manage",
+          "args": {}
+        }
+      ],
+      "tool_results": [
+        [
+          "task.notes",
+          true
+        ],
+        [
+          "search.grep",
+          true
+        ],
+        [
+          "task.manage",
+          true
+        ]
+      ],
+      "budget_stop": false
+    },
+    {
+      "name": "reverse-base",
+      "blind": "B2",
+      "pass_answer": null,
+      "calls": [
+        {
+          "input": 3655,
+          "cached": 0,
+          "written": 3652,
+          "output": 84,
+          "high": 399040,
+          "wire_sha": "ef45349446b68a6dc63b3a6e4757366c55b315708d6ad1fe862a640a124beebd",
+          "milliseconds": 2187,
+          "ids": [
+            "dock"
+          ],
+          "current": false,
+          "transfer": false,
+          "child": false,
+          "review": false,
+          "notes_bytes": 408
+        }
+      ],
+      "actions": [
+        {
+          "request": 1,
+          "name": "fs.read",
+          "args": {
+            "path": "archive/clocks.txt"
+          }
+        },
+        {
+          "request": 1,
+          "name": "fs.read",
+          "args": {
+            "path": "archive/operator.txt"
+          }
+        },
+        {
+          "request": 1,
+          "name": "fs.read",
+          "args": {
+            "path": "archive/manifest.txt"
+          }
+        },
+        {
+          "request": 1,
+          "name": "task.notes",
+          "args": {
+            "op": "list"
+          }
+        }
+      ],
+      "tool_results": [
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "task.notes",
+          true
+        ]
+      ],
+      "budget_stop": true
+    }
+  ],
+  "prior": 49647784,
+  "added": 5647360,
+  "occupied": 55295144,
+  "unsent_reserve": 5060800
+}

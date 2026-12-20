@@ -1,0 +1,436 @@
+{
+  "A-solo": [
+    [
+      [
+        "fs_list",
+        {
+          "path": "."
+        }
+      ]
+    ],
+    [
+      [
+        "fs_read",
+        {
+          "path": "case.md"
+        }
+      ],
+      [
+        "fs_list",
+        {
+          "path": "rules"
+        }
+      ]
+    ],
+    [
+      [
+        "fs_read",
+        {
+          "path": "rules/current.md"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "floor/scan.txt"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "contracts/rider.md"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "quality/note.md"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "archive/old.md"
+        }
+      ]
+    ],
+    [
+      [
+        "fs_read",
+        {
+          "path": "desk.md"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "dispatch.md"
+        }
+      ]
+    ],
+    [
+      [
+        "fs_write",
+        {
+          "path": "dispatch.md"
+        }
+      ],
+      [
+        "fs_write",
+        {
+          "path": "desk.md"
+        }
+      ]
+    ]
+  ],
+  "A-team": [
+    [
+      [
+        "fs_list",
+        {
+          "path": "."
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "case.md"
+        }
+      ]
+    ],
+    [
+      [
+        "fs_read",
+        {
+          "path": "rules/current.md"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "floor/scan.txt"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "contracts/rider.md"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "quality/note.md"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "archive/old.md"
+        }
+      ]
+    ],
+    [
+      [
+        "fs_read",
+        {
+          "path": "desk.md"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "dispatch.md"
+        }
+      ]
+    ],
+    [
+      [
+        "fs_write",
+        {
+          "path": "dispatch.md"
+        }
+      ],
+      [
+        "fs_write",
+        {
+          "path": "desk.md"
+        }
+      ]
+    ]
+  ],
+  "B-team": [
+    [
+      [
+        "fs_list",
+        {
+          "path": "."
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "case.md"
+        }
+      ]
+    ],
+    [
+      [
+        "fs_read",
+        {
+          "path": "rules/current.md"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "floor/scan.txt"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "contracts/rider.md"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "quality/note.md"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "archive/old.md"
+        }
+      ]
+    ],
+    [
+      [
+        "fs_read",
+        {
+          "path": "desk.md"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "dispatch.md"
+        }
+      ]
+    ],
+    [
+      [
+        "fs_write",
+        {
+          "path": "dispatch.md"
+        }
+      ]
+    ]
+  ],
+  "B-solo": [
+    [
+      [
+        "fs_list",
+        {
+          "path": "."
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "case.md"
+        }
+      ]
+    ],
+    [
+      [
+        "fs_read",
+        {
+          "path": "rules/current.md"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "floor/scan.txt"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "contracts/rider.md"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "quality/note.md"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "archive/old.md"
+        }
+      ]
+    ],
+    [
+      [
+        "fs_read",
+        {
+          "path": "desk.md"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "dispatch.md"
+        }
+      ]
+    ],
+    [
+      [
+        "fs_write",
+        {
+          "path": "dispatch.md"
+        }
+      ]
+    ]
+  ],
+  "C-solo": [
+    [
+      [
+        "fs_read",
+        {
+          "path": "case.md"
+        }
+      ]
+    ],
+    [
+      [
+        "fs_list",
+        {}
+      ]
+    ],
+    [
+      [
+        "fs_read",
+        {
+          "path": "rules/current.md"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "floor/scan.txt"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "contracts/rider.md"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "quality/note.md"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "archive/old.md"
+        }
+      ]
+    ],
+    [
+      [
+        "fs_write",
+        {
+          "path": "dispatch.md"
+        }
+      ],
+      [
+        "fs_write",
+        {
+          "path": "desk.md"
+        }
+      ]
+    ]
+  ],
+  "C-team": [
+    [
+      [
+        "fs_read",
+        {
+          "path": "case.md"
+        }
+      ],
+      [
+        "review_counterexample",
+        {
+          "candidates": [
+            "rules/current.md",
+            "floor/scan.txt",
+            "contracts/rider.md",
+            "archive/old.md",
+            "quality/note.md"
+          ],
+          "claim": "晚班应等待调度签字再发运。",
+          "paths": [
+            "case.md"
+          ]
+        }
+      ]
+    ],
+    [
+      [
+        "fs_read",
+        {
+          "path": "rules/current.md"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "floor/scan.txt"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "contracts/rider.md"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "quality/note.md"
+        }
+      ],
+      [
+        "fs_read",
+        {
+          "path": "archive/old.md"
+        }
+      ]
+    ],
+    [
+      [
+        "fs_write",
+        {
+          "path": "dispatch.md"
+        }
+      ],
+      [
+        "fs_write",
+        {
+          "path": "desk.md"
+        }
+      ]
+    ]
+  ]
+}

@@ -1,0 +1,532 @@
+{
+  "windows": {
+    "checks": {
+      "suites": 20,
+      "passed": 1596,
+      "failed": 0,
+      "ignored": 3
+    },
+    "focused": {
+      "suites": 1,
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    "binaries": {
+      "before": "3829e2fda428f4b310681ced51b20445aa9bfe2f21ab421cea99c2d249cee5f8",
+      "after": "7adecc5892ae764abc5947e930f4128968f114161e958a94379f35fd0a820865"
+    },
+    "packet_bytes": [
+      [
+        7483,
+        23903,
+        25411
+      ],
+      [
+        8525,
+        24945,
+        26453
+      ],
+      [
+        7483,
+        11494,
+        11565
+      ],
+      [
+        8525,
+        12536,
+        12607
+      ],
+      [
+        7483,
+        12112,
+        13620
+      ],
+      [
+        8525,
+        13154,
+        14662
+      ],
+      [
+        7483,
+        11494,
+        11565
+      ],
+      [
+        8525,
+        12536,
+        12607
+      ]
+    ]
+  },
+  "ubuntu": {
+    "checks": {
+      "suites": 20,
+      "passed": 1601,
+      "failed": 0,
+      "ignored": 3
+    },
+    "focused": {
+      "suites": 1,
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    "binaries": {
+      "before": "d7d9c20f10404da88b89a60b1f1918a6a02f505a3dfc6e066007d3a74edb1f4a",
+      "after": "f1825cf59411702ebdaf9a438507a7ec6ff7ccb142afdb6bf577ce14efa7f956"
+    },
+    "packet_bytes": [
+      [
+        7485,
+        23905,
+        25413
+      ],
+      [
+        8527,
+        24947,
+        26455
+      ],
+      [
+        7485,
+        11496,
+        11567
+      ],
+      [
+        8527,
+        12538,
+        12609
+      ],
+      [
+        7485,
+        12114,
+        13622
+      ],
+      [
+        8527,
+        13156,
+        14664
+      ],
+      [
+        7485,
+        11496,
+        11567
+      ],
+      [
+        8527,
+        12538,
+        12609
+      ]
+    ]
+  },
+  "common": [
+    {
+      "version": "before",
+      "trace": "archives-base",
+      "requests": [
+        {
+          "body": [],
+          "memo_refs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "native_reads": 0,
+          "selected_chars": 126
+        },
+        {
+          "body": [
+            0,
+            1
+          ],
+          "memo_refs": [
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "native_reads": 3,
+          "selected_chars": 12930
+        },
+        {
+          "body": [
+            0,
+            1
+          ],
+          "memo_refs": [
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "native_reads": 3,
+          "selected_chars": 12930
+        }
+      ]
+    },
+    {
+      "version": "before",
+      "trace": "archives-linked",
+      "requests": [
+        {
+          "body": [],
+          "memo_refs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "native_reads": 0,
+          "selected_chars": 126
+        },
+        {
+          "body": [
+            0,
+            1
+          ],
+          "memo_refs": [
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "native_reads": 3,
+          "selected_chars": 12930
+        },
+        {
+          "body": [
+            0,
+            1
+          ],
+          "memo_refs": [
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "native_reads": 3,
+          "selected_chars": 12930
+        }
+      ]
+    },
+    {
+      "version": "before",
+      "trace": "search-base",
+      "requests": [
+        {
+          "body": [],
+          "memo_refs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "native_reads": 0,
+          "selected_chars": 126
+        },
+        {
+          "body": [],
+          "memo_refs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "native_reads": 0,
+          "selected_chars": 126
+        },
+        {
+          "body": [],
+          "memo_refs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "native_reads": 0,
+          "selected_chars": 126
+        }
+      ]
+    },
+    {
+      "version": "before",
+      "trace": "search-linked",
+      "requests": [
+        {
+          "body": [],
+          "memo_refs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "native_reads": 0,
+          "selected_chars": 126
+        },
+        {
+          "body": [],
+          "memo_refs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "native_reads": 0,
+          "selected_chars": 126
+        },
+        {
+          "body": [],
+          "memo_refs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "native_reads": 0,
+          "selected_chars": 126
+        }
+      ]
+    },
+    {
+      "version": "after",
+      "trace": "archives-base",
+      "requests": [
+        {
+          "body": [],
+          "memo_refs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "native_reads": 0,
+          "selected_chars": 126
+        },
+        {
+          "body": [],
+          "memo_refs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "native_reads": 3,
+          "selected_chars": 856
+        },
+        {
+          "body": [],
+          "memo_refs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "native_reads": 3,
+          "selected_chars": 856
+        }
+      ]
+    },
+    {
+      "version": "after",
+      "trace": "archives-linked",
+      "requests": [
+        {
+          "body": [],
+          "memo_refs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "native_reads": 0,
+          "selected_chars": 126
+        },
+        {
+          "body": [],
+          "memo_refs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "native_reads": 3,
+          "selected_chars": 856
+        },
+        {
+          "body": [],
+          "memo_refs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "native_reads": 3,
+          "selected_chars": 856
+        }
+      ]
+    },
+    {
+      "version": "after",
+      "trace": "search-base",
+      "requests": [
+        {
+          "body": [],
+          "memo_refs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "native_reads": 0,
+          "selected_chars": 126
+        },
+        {
+          "body": [],
+          "memo_refs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "native_reads": 0,
+          "selected_chars": 126
+        },
+        {
+          "body": [],
+          "memo_refs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "native_reads": 0,
+          "selected_chars": 126
+        }
+      ]
+    },
+    {
+      "version": "after",
+      "trace": "search-linked",
+      "requests": [
+        {
+          "body": [],
+          "memo_refs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "native_reads": 0,
+          "selected_chars": 126
+        },
+        {
+          "body": [],
+          "memo_refs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "native_reads": 0,
+          "selected_chars": 126
+        },
+        {
+          "body": [],
+          "memo_refs": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "native_reads": 0,
+          "selected_chars": 126
+        }
+      ]
+    }
+  ]
+}

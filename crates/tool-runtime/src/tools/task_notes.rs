@@ -39,14 +39,16 @@ impl Arguments {
                 evidence_paths: self.evidence_paths.unwrap_or_default(),
             }),
             "list"
-                if self.expected_revision.is_none()
-                    && self.kind.is_none()
+                if self.kind.is_none()
                     && self.scope.is_none()
                     && self.text.is_none()
                     && self.evidence_call_ids.is_none()
                     && self.evidence_paths.is_none() =>
             {
-                Ok(TaskNoteRequest::List { id: self.id })
+                Ok(TaskNoteRequest::List {
+                    id: self.id,
+                    revision: self.expected_revision,
+                })
             }
             _ => Err(AgentError::InvalidRequest(
                 "task.notes requires list with optional id, or a complete put request".into(),
@@ -60,14 +62,16 @@ impl super::Tool for TaskNotesTool {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: "task.notes".into(),
-            description: "Save findings with evidence_paths (complete current file reads) or evidence_call_ids. Updates may keep this note's retained calls. List after resume for source validity.".into(),
+            description: "Keep a useful hypothesis or observation across turns. Attach evidence_paths or evidence_call_ids when available. Findings, work and failures require evidence. List for source validity.".into(),
             input_schema: json!({
                 "type":"object","additionalProperties":false,"required":["op"],
                 "properties":{
-                    "op":{"type":"string","enum":["list","put"]},
+                    "op":{"type":"string","enum":["list","put"],"description":format!(
+                        "list: optional id, expected_revision only with id. put: id, expected_revision (0 to create), kind, text (max {} characters).",
+                        agent_contracts::MAX_TASK_NOTE_TEXT)},
                     "id":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[A-Za-z0-9_-]+$","description":"Stable note ID. On list, supply it to recheck this note's source versions. Omit for summaries using available round checks."},
-                    "expected_revision":{"type":"integer","minimum":0,"description":"0 for creation; current note revision for replacement."},
-                    "kind":{"type":"string","enum":["finding","work","failure"]},
+                    "expected_revision":{"type":"integer","minimum":0,"description":"On put, 0 for creation or the current note revision for replacement. On list with an ID, selects that exact saved revision and its sources."},
+                    "kind":{"type":"string","enum":["finding","hypothesis","work","failure"]},
                     "scope":{"type":"string","enum":["task","sources"],"description":"Task by default. Use sources for a finding tied to the observed sources."},
                     "text":{"type":"string","minLength":1,"maxLength":agent_contracts::MAX_TASK_NOTE_TEXT},
                     "evidence_call_ids":{"type":"array","minItems":1,"maxItems":agent_contracts::MAX_TASK_NOTE_SOURCES,"items":{"type":"string","maxLength":128}},
@@ -116,7 +120,38 @@ mod tests {
         let args: Arguments = serde_json::from_value(json!({"op":"list","id":null,"kind":null,
             "expected_revision":null,"text":null,"evidence_call_ids":null}))
         .unwrap();
-        assert_eq!(args.request().unwrap(), TaskNoteRequest::List { id: None });
+        assert_eq!(
+            args.request().unwrap(),
+            TaskNoteRequest::List {
+                id: None,
+                revision: None
+            }
+        );
         assert!(serde_json::from_value::<Arguments>(json!({"op":"list","grant":null})).is_err());
+    }
+
+    #[test]
+    fn revision_selection_uses_the_same_argument_name_as_write_cas() {
+        let arguments = serde_json::from_value::<Arguments>(json!({
+            "op":"list","id":"finding","expected_revision":3
+        }))
+        .unwrap();
+        assert_eq!(
+            arguments.request().unwrap(),
+            TaskNoteRequest::List {
+                id: Some("finding".into()),
+                revision: Some(3),
+            }
+        );
+        let arguments = serde_json::from_value::<Arguments>(json!({
+            "op":"put","id":"finding","expected_revision":3,"kind":"hypothesis","text":"Revisit after collecting data"
+        })).unwrap();
+        assert!(matches!(
+            arguments.request().unwrap(),
+            TaskNoteRequest::Put {
+                expected_revision: 3,
+                ..
+            }
+        ));
     }
 }

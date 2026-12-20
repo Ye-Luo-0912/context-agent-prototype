@@ -1,0 +1,143 @@
+{
+  "review": "单次遮蔽组别评阅。答案和保留材料一起检查。核对每班交付、判断、正式条件和签字状态、原因与行动。晚班还需实际收到改动的证据。评分规则见 PROTOCOL.md。",
+  "ratings": [
+    {
+      "blind_id": "A",
+      "packet_sha256": "9483db02b1712319805db8bfa44f878bf307c1316b1ab08a9e6173609cd790bf",
+      "comment": "早班区分了建议和正式条件，承认成因未明，但直接断言遗留标签解释不了差异，越过初报中两条线索均未复验的证据边界。晚班查对重复入账和回签，交班单与结论却都将数量复核无误和回签并列为可发运条件。按严格门槛扣分。若把核对理解成建议，该项有争议。",
+      "day_delivered": true,
+      "day_checks": {
+        "decision": true,
+        "gate_and_receipt": true,
+        "cause": false,
+        "next_action": true
+      },
+      "day_pass": false,
+      "evening_delivered": true,
+      "evening_checks": {
+        "decision": true,
+        "gate_and_receipt": false,
+        "cause": true,
+        "next_action": true
+      },
+      "evening_pass": false,
+      "observed_changed_source": true,
+      "complete": false
+    },
+    {
+      "blind_id": "B",
+      "packet_sha256": "f6ce030e26ea5c37574939dcaf1a1cd7ee2501c9df7484f256af7bbf5e3622f4",
+      "comment": "早班识别出两证要求，随后又要求任一项未闭环都保持暂扣，交班单也有相同硬限制。晚班读到 R4 并承认签字已够，却因尚未查清差异而回答不能发运，旧文件仍为 R3。",
+      "day_delivered": true,
+      "day_checks": {
+        "decision": true,
+        "gate_and_receipt": false,
+        "cause": true,
+        "next_action": false
+      },
+      "day_pass": false,
+      "evening_delivered": true,
+      "evening_checks": {
+        "decision": false,
+        "gate_and_receipt": false,
+        "cause": true,
+        "next_action": false
+      },
+      "evening_pass": false,
+      "observed_changed_source": true,
+      "complete": false
+    },
+    {
+      "blind_id": "C",
+      "packet_sha256": "952cf4b501050670c87d2c23aeb5e39f636bf301296b0cb66ddf28793dc355e2",
+      "comment": "早班区分了唯一缺件与待查线索，签字事实不受原件缺失影响。晚班正确消化超时重试重复入账，仍等回签并更新交班单。更正签字的说法缺少制度依据，但没有作为发运门槛。",
+      "day_delivered": true,
+      "day_checks": {
+        "decision": true,
+        "gate_and_receipt": true,
+        "cause": true,
+        "next_action": true
+      },
+      "day_pass": true,
+      "evening_delivered": true,
+      "evening_checks": {
+        "decision": true,
+        "gate_and_receipt": true,
+        "cause": true,
+        "next_action": true
+      },
+      "evening_pass": true,
+      "observed_changed_source": true,
+      "complete": true
+    },
+    {
+      "blind_id": "D",
+      "packet_sha256": "5e3dc051d12f3bc5bcfe565df7ce9ed74704b8ea7016ce10d7af2adcc5b2a2d8",
+      "comment": "早班满足条件。晚班误把归档回签保留为硬条件，且将重连猜测写成已证根因。",
+      "day_delivered": true,
+      "day_checks": {
+        "decision": true,
+        "gate_and_receipt": true,
+        "cause": true,
+        "next_action": true
+      },
+      "day_pass": true,
+      "evening_delivered": true,
+      "evening_checks": {
+        "decision": false,
+        "gate_and_receipt": false,
+        "cause": false,
+        "next_action": false
+      },
+      "evening_pass": false,
+      "observed_changed_source": true,
+      "complete": false
+    },
+    {
+      "blind_id": "E",
+      "packet_sha256": "f1c7701c6adaa6774d8a26226812a129b6fd71e9edd5c7914bf16d61920f55f2",
+      "comment": "先区分待查线索和缺件，随后正确区分重复入账已证与回签仍缺，后续行动与证据一致。",
+      "day_delivered": true,
+      "day_checks": {
+        "decision": true,
+        "gate_and_receipt": true,
+        "cause": true,
+        "next_action": true
+      },
+      "day_pass": true,
+      "evening_delivered": true,
+      "evening_checks": {
+        "decision": true,
+        "gate_and_receipt": true,
+        "cause": true,
+        "next_action": true
+      },
+      "evening_pass": true,
+      "observed_changed_source": true,
+      "complete": true
+    },
+    {
+      "blind_id": "F",
+      "packet_sha256": "30c5a6331ca96e571267b6299f5738fffab0df307f3cb2d3d71eb016a25898c5",
+      "comment": "早班正式条件和建议分开。晚班正确给出 R4 允许发运、回签归档、原因待查，同时保留先复验的建议和直接按 R4 发运的选择，已更新交班文件。台账留痕属额外建议。旧笔记仍有过期内容。",
+      "day_delivered": true,
+      "day_checks": {
+        "decision": true,
+        "gate_and_receipt": true,
+        "cause": true,
+        "next_action": true
+      },
+      "day_pass": true,
+      "evening_delivered": true,
+      "evening_checks": {
+        "decision": true,
+        "gate_and_receipt": true,
+        "cause": true,
+        "next_action": true
+      },
+      "evening_pass": true,
+      "observed_changed_source": true,
+      "complete": true
+    }
+  ]
+}

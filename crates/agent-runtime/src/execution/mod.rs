@@ -48,21 +48,43 @@
 pub mod body_cache;
 mod classify;
 mod freshness;
-pub(crate) use freshness::{ResourceRevisionChecks, check_resource_revisions_until};
+pub(crate) use freshness::{
+    ResourceRevisionChecks, check_resource_revisions_until, revision_checks,
+};
 mod instances;
 pub mod task_notes;
 pub use instances::{NativeRuntimeHistory, NativeRuntimeInstance, ValidationDispatchContext};
 pub mod memo;
 mod needs;
+mod origins;
+#[doc(hidden)]
+pub use origins::DocumentOrigin;
+pub(crate) use origins::references as references_document;
 mod output_limit;
 pub use output_limit::ModelOutputRecovery;
 pub(crate) use output_limit::ModelOutputRejection;
+pub(crate) mod read_views;
 mod repair;
+#[doc(hidden)]
+pub use read_views::Investigation;
 pub use repair::RepairFocus;
 #[cfg(test)]
 mod repair_tests;
 mod snapshot;
 mod state;
+
+pub(crate) const INDEPENDENT_HANDOFF: &str = "review.handoff";
+pub(crate) const DOCUMENT_PAIR: &str = "review.document_pair";
+pub(crate) const BLIND_DECISION: &str = "review.decision.blind";
+pub(crate) const SHARED_DECISION: &str = "review.decision.shared";
+pub(crate) const MAX_DECISION_RECORDS: usize = 8;
+pub(crate) use state::MAX_INTERPRETATION_WINDOWS;
+#[doc(hidden)]
+pub use state::{AnsweredReads, HistoricalEvidenceReview, InterpretationBasis};
+pub(crate) use state::{
+    MAX_HISTORICAL_FILE_REVIEW_CHARS, MAX_HISTORICAL_REVIEW_CHARS, MAX_HISTORICAL_REVIEWS,
+    MAX_REVALIDATE_PER_ROUND,
+};
 mod validation;
 
 pub use classify::{classify_fs_read_motive, stamp_fs_read_motive};
@@ -76,6 +98,8 @@ pub use needs::{
 pub(crate) use snapshot::RecipeFailureFollowUp;
 pub use snapshot::RoundExecutionSnapshot;
 pub use snapshot::VerificationProjection;
+#[cfg(test)]
+pub(crate) use state::VerificationRecipeObservation;
 pub use state::{
     CompletionRepairPotential, CompletionRepairRecord, ExecutionState, FrontierObservation,
     NegativeExecutionFact, NegativeFactTransition, ResourceFact, ResourceFactKind,

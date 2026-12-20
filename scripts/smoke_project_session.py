@@ -20,7 +20,7 @@ RECIPE = "node.test.npm"
 
 @contextmanager
 def local_model(plans=None, *, on_request=None, inspect_request=None, usage_for_request=None,
-                additional_calls_for_request=None):
+                additional_calls_for_request=None, tool_call_id=None, forward_request=None):
     state = {"mode": "repair", "round": 0, "calls": 0}
 
     class Handler(BaseHTTPRequestHandler):
@@ -39,6 +39,16 @@ def local_model(plans=None, *, on_request=None, inspect_request=None, usage_for_
                 on_request(turn)
             if inspect_request is not None:
                 inspect_request(state["mode"], turn, request)
+            if forward_request is not None:
+                forwarded = forward_request(state["mode"], request)
+                if forwarded is not None:
+                    body, status, content_type = forwarded
+                    self.send_response(status)
+                    self.send_header("Content-Type", content_type)
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
             default_actions = {
                 "repair": [("verify_run", {"recipe_id": RECIPE}), ("fs_read", {"path": "sum.cjs"}),
                            ("fs_write", {"path": "sum.cjs", "content": SUM}), ("verify_run", {"recipe_id": RECIPE})],
@@ -64,7 +74,8 @@ def local_model(plans=None, *, on_request=None, inspect_request=None, usage_for_
                     return
                 call_id = f"call-{state['mode']}-{turn}"
                 delta = {"tool_calls": [
-                    {"index": index, "id": f"{call_id}-{index}" if index else call_id,
+                    {"index": index, "id": (tool_call_id(turn, index) if tool_call_id is not None
+                                            else f"{call_id}-{index}" if index else call_id),
                      "type": "function", "function": {"name": name, "arguments": json.dumps(arguments)}}
                     for index, (name, arguments) in enumerate(selected)
                 ]}

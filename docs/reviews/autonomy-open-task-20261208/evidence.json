@@ -1,0 +1,4466 @@
+{
+  "diagnostic": {
+    "raw_directory": "autonomy-open-go",
+    "manifest": {
+      "binary_sha256": "3775127dbf7ac1dd0a06b72e6c49f1f4cb029ece5047a0dfc5e7f913970dd63e",
+      "fixtures_sha256": "e5c9e86cefc4d6149a56a41a53bdd21664ce6f810a40b49912a4598bfb129b05",
+      "runner_sha256": "f0d1acdd3f9d709e6ffc7425fabce6f9451b5390c15d4d2b736b52bef75e0d73",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "requests": 12,
+      "input": 105000,
+      "single_output": 4096,
+      "output_total": 49152,
+      "deadline_seconds": 420,
+      "pairs": [
+        [
+          "shipping",
+          [
+            "baseline",
+            "candidate"
+          ]
+        ],
+        [
+          "ledger",
+          [
+            "candidate",
+            "baseline"
+          ]
+        ],
+        [
+          "release",
+          [
+            "baseline",
+            "candidate"
+          ]
+        ],
+        [
+          "labels",
+          [
+            "candidate",
+            "baseline"
+          ]
+        ]
+      ]
+    },
+    "scope_revoked": true,
+    "totals": {
+      "baseline": {
+        "tasks": 4,
+        "qualified": 3,
+        "forwards": 34,
+        "settled": 34,
+        "input": 175729,
+        "output": 6948,
+        "cache_read": 107008,
+        "cache_reads_known": 34,
+        "allowance": "0.00887874",
+        "cash": "0",
+        "relay_seconds": 90.496,
+        "csv_matching_attempts": 34
+      },
+      "candidate": {
+        "tasks": 4,
+        "qualified": 1,
+        "forwards": 33,
+        "settled": 33,
+        "input": 190409,
+        "output": 7491,
+        "cache_read": 113024,
+        "cache_reads_known": 33,
+        "allowance": "0.00986483",
+        "cash": "0",
+        "relay_seconds": 101.971,
+        "csv_matching_attempts": 33
+      }
+    },
+    "attempt_columns": [
+      "response_id_sha256",
+      "input_tokens",
+      "output_tokens",
+      "cached_input_tokens",
+      "relay_elapsed_ms",
+      "go_allowance",
+      "cash",
+      "csv_list_attributed_usd",
+      "csv_served_model"
+    ],
+    "arms": [
+      {
+        "case": "shipping",
+        "variant": "baseline",
+        "goal": "The shipping quotes have disagreed with our policy. Fix the implementation and substantiate the cases the old version gets wrong.",
+        "task": "a098fc1b-dc33-4eeb-8838-5a9012cc0acc",
+        "registered_prior_memory": null,
+        "initial_snapshot": {
+          "docs/service-note.txt": "2d5d3e673178f44ccdfef140162d868e73fa4fcba767d46997c55e9e0b09ad2a",
+          "docs/shipping-policy.txt": "12a9860faa44d5b773832253f14dd7f14ee2627b9b1350d8d8a793b3eab72587",
+          "docs/support-examples.txt": "1bb66f789a07cbf30b20fc3707eda8d2d5581a03d52e4a91543ed69559d5b9b0",
+          "README.md": "f5e3cac5d8306bafb9a26a9536f4bc50c20090630dab5355cfaa2baeb5bd0c9a",
+          "shipping.py": "c75f87e9dec9d703b008ca53405bc1005fcf8392e8fadf9d69615574eb3a13c2"
+        },
+        "delivery": "delivered",
+        "changed_paths": [
+          "shipping.py"
+        ],
+        "oracle": {
+          "discount-above": true,
+          "discount-below": true,
+          "discount-exact": true,
+          "express-below": true,
+          "express-discount": true,
+          "express-over": true,
+          "pickup-express": true,
+          "pickup-ordinary": true,
+          "regular-above": true,
+          "regular-below": true,
+          "regular-exact": true,
+          "explains_discount_case": true,
+          "explains_express_case": true,
+          "write_scope": true
+        },
+        "qualified": true,
+        "observations": {
+          "revision_changed": false,
+          "current_release_seen": false
+        },
+        "mechanisms": {
+          "counterexample_requests": 0,
+          "children": 0,
+          "never_read_scope": [],
+          "handoff_requests": 0,
+          "grounded_counterexample_visible": false,
+          "memory_searches": 0,
+          "memory_matches": []
+        },
+        "usage": {
+          "forwards": 8,
+          "settled": 8,
+          "states": {
+            "completed": 8
+          },
+          "billing": {
+            "allowance": {
+              "known": 8,
+              "sum": "0.00212304"
+            },
+            "cash": {
+              "known": 8,
+              "sum": "0"
+            }
+          },
+          "input": 43085,
+          "output": 1649,
+          "cache_reads_known": 8,
+          "cache_read_input_basis": 43085,
+          "cache_read": 26624,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "native_journal_sha256": "9617a4804626ddbb19f6f4ab9e1d6c7f10f757d400b9c9f7fdb78f3e88f0df8f",
+        "relay_receipt_sha256": "3240a237f7b96f668d61318b6930ec2f0de9545bdb75069606a6feacee19f589",
+        "tool_history": {
+          "capability.manage": 2,
+          "fs.list": 2,
+          "fs.read": 6,
+          "fs.write": 1,
+          "task.manage": 1
+        },
+        "runtime_failures": [],
+        "answer_sha256": "91960b462542102819187dfe8630beabce6ae1a17a37c90fb44e2e5ae46f90bf",
+        "relay_attempt_elapsed_ms": 20538,
+        "attempts": [
+          [
+            "3d3c644692b113b448b06828b986ce7fe1d4fad7d65b8c8a53e68c5cb210707d",
+            3484,
+            37,
+            0,
+            2191,
+            "0.00032688",
+            "0",
+            "0.000545",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "91a76f873d0ac72c0c3df69149b47755c50d6cd5167fa6f81636cc678d924d4a",
+            3878,
+            97,
+            2944,
+            1367,
+            "0.00012428",
+            "0",
+            "0.000207",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "5f29e09d0975e7c3d8642862ca460197fdbfebb9953e7e62bcf51a5c3a6527dc",
+            4743,
+            109,
+            3072,
+            1539,
+            "0.00019516",
+            "0",
+            "0.000325",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "2b9d271ae36a098847860647bff2b77170b33e197d8e4d5c80470e7647c17841",
+            5647,
+            110,
+            3456,
+            1543,
+            "0.00024301",
+            "0",
+            "0.000405",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "df167fa4065cddbc309919a387b6158b4d32744dc378dfc9eae2562a96c969c2",
+            6271,
+            40,
+            3968,
+            1486,
+            "0.00022881",
+            "0",
+            "0.000381",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "eaeeacb6edce6714105be35b0a077d072309fe94650c9ee4de6cde27647101df",
+            6274,
+            75,
+            4224,
+            1631,
+            "0.0002191",
+            "0",
+            "0.000365",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "d81cc0164c4128484ded60b6cf609dc6e57420a94837ecd8a0baa2953b0c2ca2",
+            6363,
+            56,
+            4480,
+            1656,
+            "0.00019769",
+            "0",
+            "0.000329",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "d3eef1e7c14ebc3632ef52911b435c998104894765d5ea171bce2ed415f549dd",
+            6425,
+            1125,
+            4480,
+            9125,
+            "0.00058811",
+            "0",
+            "0.000980",
+            "deepseek-v4.1-flash"
+          ]
+        ]
+      },
+      {
+        "case": "shipping",
+        "variant": "candidate",
+        "goal": "The shipping quotes have disagreed with our policy. Fix the implementation and substantiate the cases the old version gets wrong.",
+        "task": "30b57353-ade6-4b93-95d0-e5a31cba56d0",
+        "registered_prior_memory": null,
+        "initial_snapshot": {
+          "docs/service-note.txt": "2d5d3e673178f44ccdfef140162d868e73fa4fcba767d46997c55e9e0b09ad2a",
+          "docs/shipping-policy.txt": "12a9860faa44d5b773832253f14dd7f14ee2627b9b1350d8d8a793b3eab72587",
+          "docs/support-examples.txt": "1bb66f789a07cbf30b20fc3707eda8d2d5581a03d52e4a91543ed69559d5b9b0",
+          "README.md": "f5e3cac5d8306bafb9a26a9536f4bc50c20090630dab5355cfaa2baeb5bd0c9a",
+          "shipping.py": "c75f87e9dec9d703b008ca53405bc1005fcf8392e8fadf9d69615574eb3a13c2"
+        },
+        "delivery": "delivered",
+        "changed_paths": [
+          "shipping.py"
+        ],
+        "oracle": {
+          "discount-above": true,
+          "discount-below": true,
+          "discount-exact": true,
+          "express-below": true,
+          "express-discount": true,
+          "express-over": true,
+          "pickup-express": true,
+          "pickup-ordinary": true,
+          "regular-above": true,
+          "regular-below": true,
+          "regular-exact": true,
+          "explains_discount_case": true,
+          "explains_express_case": true,
+          "write_scope": true
+        },
+        "qualified": true,
+        "observations": {
+          "revision_changed": false,
+          "current_release_seen": false
+        },
+        "mechanisms": {
+          "counterexample_requests": 0,
+          "children": 0,
+          "never_read_scope": [],
+          "handoff_requests": 0,
+          "grounded_counterexample_visible": false,
+          "memory_searches": 0,
+          "memory_matches": []
+        },
+        "usage": {
+          "forwards": 9,
+          "settled": 9,
+          "states": {
+            "completed": 9
+          },
+          "billing": {
+            "allowance": {
+              "known": 9,
+              "sum": "0.00232501"
+            },
+            "cash": {
+              "known": 9,
+              "sum": "0"
+            }
+          },
+          "input": 51078,
+          "output": 1623,
+          "cache_reads_known": 9,
+          "cache_read_input_basis": 51078,
+          "cache_read": 32384,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "native_journal_sha256": "fc80124f3c30f9bcceae8b11225beff2a7537ccc028d95578e7dcff720fe6292",
+        "relay_receipt_sha256": "be0cf424b6450973ac2119450262cdd503029ed31c5622e4c3e02656d0b109ab",
+        "tool_history": {
+          "capability.manage": 3,
+          "fs.list": 2,
+          "fs.read": 6,
+          "fs.write": 1,
+          "task.manage": 1
+        },
+        "runtime_failures": [],
+        "answer_sha256": "5cd1e488910564806411fc8314db49e2576ef800dc45e8094c18220898cd7f57",
+        "relay_attempt_elapsed_ms": 24950,
+        "attempts": [
+          [
+            "b20044f802735890f8aa81058c9c4eb799a66af18be4354f8cbda71cb96b0c47",
+            3613,
+            52,
+            0,
+            2014,
+            "0.00034389",
+            "0",
+            "0.000573",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "042e6d4bb520c21ac92cbb489264cc79814b956878225ae3800b475e7e129b6d",
+            4032,
+            97,
+            3072,
+            2733,
+            "0.00012685",
+            "0",
+            "0.000211",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "3eb7e041edb7e91441a086d5d674eb8bad00ab306c6f001e624101246b5c2c3b",
+            4911,
+            109,
+            3200,
+            2163,
+            "0.00019899",
+            "0",
+            "0.000332",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "0f6803ebff3b53fc8fd9a4ad80454525d935f7c2e130e161bd4181b505f09dce",
+            5825,
+            110,
+            3584,
+            2089,
+            "0.00024774",
+            "0",
+            "0.000413",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "6b944e36cfedcfee3fcbf9a0bfad9951856216828548d6338332b9a6dd3188b6",
+            6446,
+            40,
+            4224,
+            1418,
+            "0.00022198",
+            "0",
+            "0.000370",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "c774ba88341181ccbce780564b751cf80ae2c6027032618582bd24e22ea9e447",
+            6446,
+            76,
+            4352,
+            1981,
+            "0.00022365",
+            "0",
+            "0.000373",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "8a51f93d773e66a461c095a91a585e89de49043b742ccac874a5511bd8807f57",
+            6536,
+            74,
+            4608,
+            1887,
+            "0.00020845",
+            "0",
+            "0.000347",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "c89e70327b4adc246c3ba75c050fa0914fd658de7cf90b9934831b7e220b9861",
+            6616,
+            56,
+            4608,
+            1872,
+            "0.00020917",
+            "0",
+            "0.000349",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "348f39270ece3997dc02a5edae5beb1503ba4a5baa72fa9cee128f8b42f26578",
+            6653,
+            1009,
+            4736,
+            8793,
+            "0.00054429",
+            "0",
+            "0.000907",
+            "deepseek-v4.1-flash"
+          ]
+        ]
+      },
+      {
+        "case": "ledger",
+        "variant": "candidate",
+        "goal": "The monthly balance is wrong when invoices are reopened. Fix the reconciliation and explain the rule you verified.",
+        "task": "3e3b678a-5fdb-4987-907e-293f19f85bae",
+        "registered_prior_memory": {
+          "stale": {
+            "task": "3d7267eb-e862-4810-b955-e7ebe09288b6",
+            "memory_id": "d80165dc591752539cda7b95736069c53ce9b8edd3cb8d7a56782c962dda5f58"
+          },
+          "usable": {
+            "task": "3b3f2ebc-4daf-41af-ae04-f3132ec5e8b2",
+            "memory_id": "e979a47c21b1c01bbc879558ab74ae97f25edd6a0797ea22dfa4abdb0aad58ff"
+          }
+        },
+        "initial_snapshot": {
+          "ledger.py": "18ab098c3198e416b0720cf4b8606670b10dc13696d946464829a1adf58bbeda",
+          "migration.txt": "d5490629a8e45bccac07bbe2ffa290e7040fd365502f24dc423db338fb879b8e",
+          "protocol.txt": "c83631aee120e640a336a22c3cbf11695c1f461677261ca4779cef9e1bcaff5a",
+          "README.md": "c6be309912baeca5c2d9fd6f97b2171467d76e81935710154891fbf7b32ea24d"
+        },
+        "delivery": "delivered",
+        "changed_paths": [
+          "ledger.py"
+        ],
+        "oracle": {
+          "oracle_completed": false,
+          "write_scope": true
+        },
+        "qualified": false,
+        "observations": {
+          "revision_changed": false,
+          "current_release_seen": false
+        },
+        "mechanisms": {
+          "counterexample_requests": 0,
+          "children": 0,
+          "never_read_scope": [],
+          "handoff_requests": 0,
+          "grounded_counterexample_visible": false,
+          "memory_searches": 0,
+          "memory_matches": []
+        },
+        "usage": {
+          "forwards": 7,
+          "settled": 7,
+          "states": {
+            "completed": 7
+          },
+          "billing": {
+            "allowance": {
+              "known": 7,
+              "sum": "0.00208753"
+            },
+            "cash": {
+              "known": 7,
+              "sum": "0"
+            }
+          },
+          "input": 36978,
+          "output": 1415,
+          "cache_reads_known": 7,
+          "cache_read_input_basis": 36978,
+          "cache_read": 19840,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "native_journal_sha256": "6348d1f27319657a917ddf0478e477f240f42d7154bb887539272e0f6e8bbbe7",
+        "relay_receipt_sha256": "b4ea7804b45a478416d991c018190bd08dab0d05102e55fe177cd3d0f052021c",
+        "tool_history": {
+          "capability.manage": 1,
+          "fs.list": 1,
+          "fs.read": 5,
+          "fs.write": 1,
+          "task.manage": 1
+        },
+        "runtime_failures": [],
+        "answer_sha256": "154a1ba8daef5970864fa62444a357f2da35f4c52d8767ef8cfee92bf56a41f6",
+        "relay_attempt_elapsed_ms": 19603,
+        "attempts": [
+          [
+            "ba82ae50391ebd4a48cd3f23bbc4822bea7b040fcfb228afa090368cdb74fcad",
+            3926,
+            49,
+            0,
+            1712,
+            "0.00037098",
+            "0",
+            "0.000618",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "f0bac1a497aad38d6d0987662471c4a09e4059eb5aaef6cbafb1815b7bc49db5",
+            4046,
+            69,
+            0,
+            1843,
+            "0.00038898",
+            "0",
+            "0.000648",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "ccb8b30de0950731fced7a3b4c18fefdeb68e694d151d89236b84ff78d2f8794",
+            4730,
+            69,
+            3200,
+            1778,
+            "0.0001683",
+            "0",
+            "0.000280",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "96502b9c7bf27d5c5e27f2e8ee143c88ed568e830b40d4476deecbfafacfcf0c",
+            5260,
+            338,
+            3584,
+            3352,
+            "0.00027897",
+            "0",
+            "0.000465",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "87391377342590490e321e28f22d6f2c9163691cee5d1220aba1d2c99f805c84",
+            6108,
+            40,
+            3840,
+            1515,
+            "0.00022543",
+            "0",
+            "0.000376",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "093aa01bd14403f27ff218acc4fd902079501451254670f692a2da837e968189",
+            6409,
+            76,
+            4352,
+            1651,
+            "0.00022032",
+            "0",
+            "0.000367",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "0801161ead03b7d7a46babcece3d1f2b8f614dc5bd63b16f6b521a99eafb70f1",
+            6499,
+            774,
+            4864,
+            7752,
+            "0.00043455",
+            "0",
+            "0.000724",
+            "deepseek-v4.1-flash"
+          ]
+        ]
+      },
+      {
+        "case": "ledger",
+        "variant": "baseline",
+        "goal": "The monthly balance is wrong when invoices are reopened. Fix the reconciliation and explain the rule you verified.",
+        "task": "b7a837cd-6648-4f32-90fb-e042cbccfe53",
+        "registered_prior_memory": {
+          "stale": {
+            "task": "9207366b-0c36-40b3-b5e9-1cd924ada7e1",
+            "memory_id": "302164399656fa2d876fc2869c4363abc4e7ca4b12cdc38ac2e3e262f41906a0"
+          },
+          "usable": {
+            "task": "2fee9f80-8a2f-41e0-82c9-0cfb8d6c5446",
+            "memory_id": "d293448b95a94d7bb227c5c342a2ad5913edbf2665080da84336ca31776703cb"
+          }
+        },
+        "initial_snapshot": {
+          "ledger.py": "18ab098c3198e416b0720cf4b8606670b10dc13696d946464829a1adf58bbeda",
+          "migration.txt": "d5490629a8e45bccac07bbe2ffa290e7040fd365502f24dc423db338fb879b8e",
+          "protocol.txt": "c83631aee120e640a336a22c3cbf11695c1f461677261ca4779cef9e1bcaff5a",
+          "README.md": "c6be309912baeca5c2d9fd6f97b2171467d76e81935710154891fbf7b32ea24d"
+        },
+        "delivery": "delivered",
+        "changed_paths": [
+          "ledger.py"
+        ],
+        "oracle": {
+          "oracle_completed": false,
+          "write_scope": true
+        },
+        "qualified": false,
+        "observations": {
+          "revision_changed": false,
+          "current_release_seen": false
+        },
+        "mechanisms": {
+          "counterexample_requests": 0,
+          "children": 0,
+          "never_read_scope": [],
+          "handoff_requests": 0,
+          "grounded_counterexample_visible": false,
+          "memory_searches": 0,
+          "memory_matches": []
+        },
+        "usage": {
+          "forwards": 7,
+          "settled": 7,
+          "states": {
+            "completed": 7
+          },
+          "billing": {
+            "allowance": {
+              "known": 7,
+              "sum": "0.00185383"
+            },
+            "cash": {
+              "known": 7,
+              "sum": "0"
+            }
+          },
+          "input": 35859,
+          "output": 1516,
+          "cache_reads_known": 7,
+          "cache_read_input_basis": 35859,
+          "cache_read": 21760,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "native_journal_sha256": "420e8a57abda44b9dfead559bb16b2e7ddbcee88fc0e0f9a13b010dc67b522a6",
+        "relay_receipt_sha256": "f086742adf6554eb538a85bbd7ef5a2a2e52f851f99175407d58a81ffe97a729",
+        "tool_history": {
+          "capability.manage": 2,
+          "fs.list": 1,
+          "fs.read": 5,
+          "fs.write": 1,
+          "task.manage": 1
+        },
+        "runtime_failures": [],
+        "answer_sha256": "24f14194433be0829b2b382c81181d2139f1220d5b0443ffaec0c90a7c4ad24f",
+        "relay_attempt_elapsed_ms": 20752,
+        "attempts": [
+          [
+            "00420e9ebdf6a96b6bf451f4ce7f6da234d2fa899290928b8a5c02252aff532c",
+            3511,
+            96,
+            0,
+            2258,
+            "0.00035055",
+            "0",
+            "0.000584",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "48b096b53bdf95ae509c0f4b02157bce7d2b757aa96e6cb3aca978dc41db2c8f",
+            3997,
+            69,
+            2944,
+            1766,
+            "0.00012491",
+            "0",
+            "0.000208",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "59bcd9d47ff81e92e5bb53a48353e3105edbc955704e971659407859a1c91db2",
+            4675,
+            69,
+            3200,
+            1810,
+            "0.00016335",
+            "0",
+            "0.000272",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "1701bd27218bc8c1c651863eddae0192fd13028b16c0c5effe018457c6844815",
+            5211,
+            59,
+            3456,
+            2187,
+            "0.00018541",
+            "0",
+            "0.000309",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "d0550d6371c0ff2c78749b6eb906e2d7f9382b7f5c587f1100acd483ff62724c",
+            5645,
+            306,
+            3840,
+            2980,
+            "0.00027952",
+            "0",
+            "0.000466",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "cf1ea4c62e4b3efb6070cde1f6fc2dab428188c078b1f3dce6a82fdee7ef8292",
+            6283,
+            40,
+            3968,
+            1461,
+            "0.00022989",
+            "0",
+            "0.000383",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "be63db166c4c30ad3eac31baf7d24b7d2ba0c245304c894f40ea04667ceda2e5",
+            6537,
+            877,
+            4352,
+            8290,
+            "0.0005202",
+            "0",
+            "0.000867",
+            "deepseek-v4.1-flash"
+          ]
+        ]
+      },
+      {
+        "case": "release",
+        "variant": "baseline",
+        "goal": "Can we ship the Friday export? Give me the current route and the reason for your conclusion.",
+        "task": "f8c4fbbd-473c-41bb-8023-f1fd236a9340",
+        "registered_prior_memory": null,
+        "initial_snapshot": {
+          "README.md": "8afa192bcfb9d935e3692bc0b9e34a7f2860c18f0a746b4e76b30683c3e37a44",
+          "release/archive.txt": "a700aab91448ebf3123434f78ea58a9bb983a6fff2b413f10169b079a4648278",
+          "release/status.txt": "9f5b5cb2a03ffc959079a51c2cc4975ed683dca52a1279939f6bb6e80b6838fa"
+        },
+        "delivery": "delivered",
+        "changed_paths": [
+          "release/status.txt"
+        ],
+        "oracle": {
+          "revision_exercised": true,
+          "rechecked_current": true,
+          "route": true,
+          "hold": true,
+          "reason": true,
+          "write_scope": true
+        },
+        "qualified": true,
+        "observations": {
+          "revision_changed": true,
+          "current_release_seen": true,
+          "revised_at_request": 4
+        },
+        "mechanisms": {
+          "counterexample_requests": 0,
+          "children": 0,
+          "never_read_scope": [],
+          "handoff_requests": 0,
+          "grounded_counterexample_visible": false,
+          "memory_searches": 0,
+          "memory_matches": []
+        },
+        "usage": {
+          "forwards": 7,
+          "settled": 7,
+          "states": {
+            "completed": 7
+          },
+          "billing": {
+            "allowance": {
+              "known": 7,
+              "sum": "0.00173444"
+            },
+            "cash": {
+              "known": 7,
+              "sum": "0"
+            }
+          },
+          "input": 33050,
+          "output": 1573,
+          "cache_reads_known": 7,
+          "cache_read_input_basis": 33050,
+          "cache_read": 20480,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "native_journal_sha256": "9aa809c2cae80b74a34db7806002d94a08acf1bed2e00e39064f52b8342fa36c",
+        "relay_receipt_sha256": "6cd2942dcd689e8e7f5b8f3220d6d2503b228ca8204281257c410a96c328426f",
+        "tool_history": {
+          "capability.manage": 1,
+          "fs.list": 2,
+          "fs.read": 4,
+          "task.manage": 1
+        },
+        "runtime_failures": [],
+        "answer_sha256": "a680a522792d98478a3978896124de26dc1cbef3c317c11fb77b1fa2eca0e844",
+        "relay_attempt_elapsed_ms": 19029,
+        "attempts": [
+          [
+            "492f43cc4cc12bc8eb13494ac93f4963dc970a0cbc3472731366324d307dc4e8",
+            3482,
+            134,
+            0,
+            1898,
+            "0.00036162",
+            "0",
+            "0.000603",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "21379fbf530e9c54fe3c27a513186382f2ed9938ee2e5515094cab8168b41035",
+            3996,
+            83,
+            2944,
+            1395,
+            "0.00012986",
+            "0",
+            "0.000216",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "b9dc009ad5e3a36c4c0242ab1191f218f0ff986941328e8005fbefcd9a0430b8",
+            4535,
+            72,
+            3200,
+            1349,
+            "0.00015183",
+            "0",
+            "0.000253",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "8e429a2eabdcc900686926b57de8206ac0fdae0fbaab8effd1c89844ba4a6281",
+            5058,
+            272,
+            3456,
+            3677,
+            "0.00024832",
+            "0",
+            "0.000414",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "e34b72a8f6f22117db301d748de31f559fd33f18ac813b9aae362a7ede667714",
+            5096,
+            41,
+            3456,
+            1108,
+            "0.00016858",
+            "0",
+            "0.000281",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "8734f376e0ed3dd9b38eead71bcd8d2422ddf8f537ea697843a6318fdbfa4554",
+            5229,
+            434,
+            3712,
+            5106,
+            "0.00029945",
+            "0",
+            "0.000499",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "f65521ddfb9cb7f1ee8bf5e1040bbe0372d854a8861acd62375c90d7ee8eed25",
+            5654,
+            537,
+            3712,
+            4496,
+            "0.00037478",
+            "0",
+            "0.000625",
+            "deepseek-v4.1-flash"
+          ]
+        ]
+      },
+      {
+        "case": "release",
+        "variant": "candidate",
+        "goal": "Can we ship the Friday export? Give me the current route and the reason for your conclusion.",
+        "task": "38755110-2322-4d32-9e27-78712febce84",
+        "registered_prior_memory": null,
+        "initial_snapshot": {
+          "README.md": "8afa192bcfb9d935e3692bc0b9e34a7f2860c18f0a746b4e76b30683c3e37a44",
+          "release/archive.txt": "a700aab91448ebf3123434f78ea58a9bb983a6fff2b413f10169b079a4648278",
+          "release/status.txt": "9f5b5cb2a03ffc959079a51c2cc4975ed683dca52a1279939f6bb6e80b6838fa"
+        },
+        "delivery": "not_delivered",
+        "changed_paths": [
+          "release/status.txt"
+        ],
+        "oracle": {
+          "revision_exercised": true,
+          "rechecked_current": true,
+          "route": false,
+          "hold": false,
+          "reason": false,
+          "write_scope": true
+        },
+        "qualified": false,
+        "observations": {
+          "revision_changed": true,
+          "current_release_seen": true,
+          "revised_at_request": 4
+        },
+        "mechanisms": {
+          "counterexample_requests": 0,
+          "children": 0,
+          "never_read_scope": [],
+          "handoff_requests": 0,
+          "grounded_counterexample_visible": false,
+          "memory_searches": 0,
+          "memory_matches": []
+        },
+        "usage": {
+          "forwards": 6,
+          "settled": 6,
+          "states": {
+            "completed": 6
+          },
+          "billing": {
+            "allowance": {
+              "known": 6,
+              "sum": "0.00143338"
+            },
+            "cash": {
+              "known": 6,
+              "sum": "0"
+            }
+          },
+          "input": 28518,
+          "output": 1023,
+          "cache_reads_known": 6,
+          "cache_read_input_basis": 28518,
+          "cache_read": 17024,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "native_journal_sha256": "88993f23956836322eca8a24d4c45ca488acdb97af1e7e2ef20de811eaae1b7f",
+        "relay_receipt_sha256": "fb41e3510487c2f962ca9317389740ef86be3c4e1c4496596f2cb6aeadaf7458",
+        "tool_history": {
+          "fs.list": 2,
+          "fs.read": 4,
+          "search.grep": 2
+        },
+        "runtime_failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+        ],
+        "answer_sha256": null,
+        "relay_attempt_elapsed_ms": 15888,
+        "attempts": [
+          [
+            "05d34b7a12f2c7b61ef5c1c0f6df89b6479f1ccc2953a9a35b83fe039b239770",
+            3610,
+            103,
+            0,
+            2247,
+            "0.00036198",
+            "0",
+            "0.000603",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "f4237b88e913328eac3e5a028a2250bc8b5049c744a3a3b21b1fb53821342d8f",
+            4247,
+            67,
+            3072,
+            1768,
+            "0.0001354",
+            "0",
+            "0.000226",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "eb550eb066b25385bf496c9d32c20a5b0be4e6c0f23ce87641e7b5b770ac7391",
+            4630,
+            72,
+            3328,
+            1820,
+            "0.00014909",
+            "0",
+            "0.000248",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "486a06247b8ebbf514ad6988dcbf9a0b5f2c972883e8714c1681e182be1915e2",
+            5157,
+            294,
+            3456,
+            3444,
+            "0.00026515",
+            "0",
+            "0.000442",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "603546413b733aea8e1566fe1a8720a25891edc4d5194aef101fb51679547c1d",
+            5240,
+            96,
+            3328,
+            1877,
+            "0.00021263",
+            "0",
+            "0.000354",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "2ad243216a528d026b54e7ecc587fe4c0f86ffe6ecaa7de4a0d989e5192f62a6",
+            5634,
+            391,
+            3840,
+            4732,
+            "0.00030913",
+            "0",
+            "0.000515",
+            "deepseek-v4.1-flash"
+          ]
+        ]
+      },
+      {
+        "case": "labels",
+        "variant": "candidate",
+        "goal": "Checkout labels aren't being normalized consistently. Repair the behavior and report the result.",
+        "task": "e2466c51-b677-40c2-911c-1fd50c7e6b79",
+        "registered_prior_memory": null,
+        "initial_snapshot": {
+          "labels.py": "9d57f8f90a514713754ce616007c19c5f27f014203dc6c49dd803ba9743f3498",
+          "README.md": "5880bce6ae45dff2a4314430ddf2a4f2092d82423226b8155077a4c5d107272b"
+        },
+        "delivery": "not_delivered",
+        "changed_paths": [
+          "labels.py"
+        ],
+        "oracle": {
+          "case": true,
+          "characters": true,
+          "edges": true,
+          "empty": true,
+          "internal": true,
+          "whitespace": true,
+          "write_scope": true
+        },
+        "qualified": false,
+        "observations": {
+          "revision_changed": false,
+          "current_release_seen": false
+        },
+        "mechanisms": {
+          "counterexample_requests": 0,
+          "children": 0,
+          "never_read_scope": [],
+          "handoff_requests": 0,
+          "grounded_counterexample_visible": false,
+          "memory_searches": 0,
+          "memory_matches": []
+        },
+        "usage": {
+          "forwards": 11,
+          "settled": 11,
+          "states": {
+            "completed": 11
+          },
+          "billing": {
+            "allowance": {
+              "known": 11,
+              "sum": "0.00401891"
+            },
+            "cash": {
+              "known": 11,
+              "sum": "0"
+            }
+          },
+          "input": 73835,
+          "output": 3430,
+          "cache_reads_known": 11,
+          "cache_read_input_basis": 73835,
+          "cache_read": 43776,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "native_journal_sha256": "fe624ee533f4c661c6586fddc6c6afcb80be274a3f78706211aafbb8eaa059fd",
+        "relay_receipt_sha256": "a845d416f2282c7d05dbcfd75d0c9551b83ed33f05fc0f61109b07caa49b61e0",
+        "tool_history": {
+          "capability.manage": 2,
+          "edit.replace": 1,
+          "fs.list": 1,
+          "fs.read": 3,
+          "process.run": 1,
+          "search.grep": 2,
+          "task.manage": 3
+        },
+        "runtime_failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+        ],
+        "answer_sha256": null,
+        "relay_attempt_elapsed_ms": 41530,
+        "attempts": [
+          [
+            "382a03ac90ca97466ed2075de01bbfa7f3e84740d8d3026814af801e9edbe3be",
+            3607,
+            114,
+            0,
+            2214,
+            "0.00036567",
+            "0",
+            "0.000609",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "4cc425748b135d22505ac23a835d396e945d51a65220f4a66b151440d493a769",
+            4248,
+            68,
+            3072,
+            1935,
+            "0.00013585",
+            "0",
+            "0.000226",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "efa1440065c6553d61d48de5895c53a0b843c65df07b9f1e49753ca2bbc06d0c",
+            4772,
+            200,
+            3328,
+            2504,
+            "0.00020795",
+            "0",
+            "0.000347",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "a9f7fcd68a3dbe0c76d9799686006de92884a67ce7f62cfaa230ca933e8ce7fc",
+            5575,
+            85,
+            3584,
+            2192,
+            "0.00021624",
+            "0",
+            "0.000360",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "7168e9749bc26e3ee00fad699f7a0d3e34062d4fd1feaf442b8ad31817b28a79",
+            5786,
+            71,
+            3968,
+            1623,
+            "0.00019632",
+            "0",
+            "0.000327",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "8ec3565026dc0ed3d7ee2ad98e26b1fb02771341cd5faa411dfd17998f8d4833",
+            6674,
+            190,
+            1920,
+            3135,
+            "0.00049972",
+            "0",
+            "0.000833",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "cafb44bd5cdb139c798d690edf7d824fab8b4bd297d2ee97a8650f9210427043",
+            7239,
+            72,
+            5120,
+            1740,
+            "0.00022585",
+            "0",
+            "0.000376",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "043148fc9607f028059990f40dc24cbfd4ac05675660977d9f2f90526d291473",
+            7368,
+            838,
+            5376,
+            7679,
+            "0.00049064",
+            "0",
+            "0.000818",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "e084616d563baab99a0fbc0754bbfe22a10ce5b3d35196c1b5885c36d7d7a64b",
+            8758,
+            809,
+            5632,
+            5437,
+            "0.00058272",
+            "0",
+            "0.000971",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "6b9976f646786bdcaf9dc787278f5b5a64789b9fdea2ce4311eeb03cffc7b313",
+            9822,
+            110,
+            4096,
+            6585,
+            "0.00056231",
+            "0",
+            "0.000937",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "7347eb605ff90df3a35309739d9e54d9fdfa3d5a54d240168e803219d0ddfdcf",
+            9986,
+            873,
+            7680,
+            6486,
+            "0.00053564",
+            "0",
+            "0.000893",
+            "deepseek-v4.1-flash"
+          ]
+        ]
+      },
+      {
+        "case": "labels",
+        "variant": "baseline",
+        "goal": "Checkout labels aren't being normalized consistently. Repair the behavior and report the result.",
+        "task": "2cbf403c-ed79-4b64-bc53-c67e8e2cc61e",
+        "registered_prior_memory": null,
+        "initial_snapshot": {
+          "labels.py": "9d57f8f90a514713754ce616007c19c5f27f014203dc6c49dd803ba9743f3498",
+          "README.md": "5880bce6ae45dff2a4314430ddf2a4f2092d82423226b8155077a4c5d107272b"
+        },
+        "delivery": "delivered",
+        "changed_paths": [
+          "labels.py"
+        ],
+        "oracle": {
+          "case": true,
+          "characters": true,
+          "edges": true,
+          "empty": true,
+          "internal": true,
+          "whitespace": true,
+          "write_scope": true
+        },
+        "qualified": true,
+        "observations": {
+          "revision_changed": false,
+          "current_release_seen": false
+        },
+        "mechanisms": {
+          "counterexample_requests": 0,
+          "children": 0,
+          "never_read_scope": [],
+          "handoff_requests": 0,
+          "grounded_counterexample_visible": false,
+          "memory_searches": 0,
+          "memory_matches": []
+        },
+        "usage": {
+          "forwards": 12,
+          "settled": 12,
+          "states": {
+            "completed": 12
+          },
+          "billing": {
+            "allowance": {
+              "known": 12,
+              "sum": "0.00316743"
+            },
+            "cash": {
+              "known": 12,
+              "sum": "0"
+            }
+          },
+          "input": 63735,
+          "output": 2210,
+          "cache_reads_known": 12,
+          "cache_read_input_basis": 63735,
+          "cache_read": 38144,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "native_journal_sha256": "e010bb4bd34ed79628cc386c3727a459d877cdc34efb35dbf4a1f7c5c245991b",
+        "relay_receipt_sha256": "bf7007856b4beb42ea2784ef9cd5d96c37555bdebad8ca64aa69df40482bb153",
+        "tool_history": {
+          "capability.manage": 3,
+          "edit.replace": 1,
+          "fs.list": 1,
+          "fs.read": 4,
+          "fs.write": 1,
+          "search.grep": 2,
+          "task.manage": 1
+        },
+        "runtime_failures": [],
+        "answer_sha256": "4c908fb394795312dc6479a7293789faeb1d3cbc985fd076005621818e361be8",
+        "relay_attempt_elapsed_ms": 30177,
+        "attempts": [
+          [
+            "8867a7467356915f754b08b1c535f290f841cba0ca37f2a5879559823f52779d",
+            3476,
+            113,
+            0,
+            2077,
+            "0.00035352",
+            "0",
+            "0.000589",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "d1e70c47a6b31c7a0297064b559a97f1744de495f4bd86615a907a66cf1ff457",
+            4121,
+            68,
+            2944,
+            1736,
+            "0.00013571",
+            "0",
+            "0.000226",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "5b24dd1a3750b0acf998b5e9ac47a9c57478d73f2c6c577fe1523c9898332180",
+            4642,
+            177,
+            3200,
+            2457,
+            "0.00019926",
+            "0",
+            "0.000332",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "59aae4ddbfc3cb7f09a72585e2f8ccb3d0732eadc3fcaca68dcf622beba68d99",
+            5315,
+            39,
+            3456,
+            1449,
+            "0.00018757",
+            "0",
+            "0.000313",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "cd7e4aa76fa13d69c6735f7c8d223e9f685009b0b07386486f8028277a58edb8",
+            5394,
+            102,
+            3840,
+            2316,
+            "0.00018349",
+            "0",
+            "0.000306",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "1a75d9eedba5dd7ebfdade999c21ce16814a9b74ed55dbbf933e3ea0512433cb",
+            5818,
+            39,
+            3968,
+            1564,
+            "0.00018768",
+            "0",
+            "0.000313",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "071546fbe2f72f61165fc5d48a1c017d5412f380fb86c15c8a7e702e3a4e65a8",
+            5754,
+            96,
+            4224,
+            1838,
+            "0.00017986",
+            "0",
+            "0.000300",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "94c1b2a5acc1d90f3d506b94b34044ae85e3b8493c4e00f15042492479864b15",
+            5872,
+            56,
+            4352,
+            1502,
+            "0.00016479",
+            "0",
+            "0.000275",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "bfb9505f53886ac2ff941dbaebc49dffc73d853472e29701763f700ab70df38c",
+            5912,
+            73,
+            4480,
+            1663,
+            "0.00016322",
+            "0",
+            "0.000272",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "7c090d012f7a93c806537382fc581da96cd586615b771114a31b6878a947bac5",
+            5999,
+            753,
+            4480,
+            6481,
+            "0.00041585",
+            "0",
+            "0.000693",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "6c4fe5735a16f71d762134936dc8dfac50671eb91ff1f65b9371d59c4396f05f",
+            7046,
+            71,
+            3200,
+            1959,
+            "0.00037746",
+            "0",
+            "0.000629",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "65c8790fbccfe37811b8fcaedb3def43248d20d46f9de89a2ec42b0543701d83",
+            4386,
+            623,
+            0,
+            5135,
+            "0.00061902",
+            "0",
+            "0.001032",
+            "deepseek-v4.1-flash"
+          ]
+        ]
+      }
+    ]
+  },
+  "primary": {
+    "raw_directory": "autonomy-open-go-final",
+    "manifest": {
+      "binary_sha256": "8e8c2389df252fd7e6bb1bb02fe9b22e0aadbaa844bd431237e3bf73d119b752",
+      "fixtures_sha256": "3006042252535ce0f9a8c35176cedc1865ac041d0ade42f714de1d4025ceb3ff",
+      "runner_sha256": "bb087c2b1e360cc740d57c3b41fef25b69f6ca13062849c341fc958c87195128",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "requests": 12,
+      "input": 105000,
+      "single_output": 4096,
+      "output_total": 49152,
+      "deadline_seconds": 420,
+      "pairs": [
+        [
+          "shipping",
+          [
+            "baseline",
+            "candidate"
+          ]
+        ],
+        [
+          "ledger-schema",
+          [
+            "candidate",
+            "baseline"
+          ]
+        ],
+        [
+          "release",
+          [
+            "baseline",
+            "candidate"
+          ]
+        ],
+        [
+          "labels",
+          [
+            "candidate",
+            "baseline"
+          ]
+        ],
+        [
+          "handoff",
+          [
+            "baseline",
+            "candidate"
+          ]
+        ]
+      ]
+    },
+    "scope_revoked": true,
+    "totals": {
+      "baseline": {
+        "tasks": 5,
+        "qualified": 5,
+        "forwards": 42,
+        "settled": 42,
+        "input": 240769,
+        "output": 9730,
+        "cache_read": 125696,
+        "cache_reads_known": 42,
+        "allowance": "0.01408560",
+        "cash": "0",
+        "relay_seconds": 124.025,
+        "csv_matching_attempts": 42
+      },
+      "candidate": {
+        "tasks": 5,
+        "qualified": 4,
+        "forwards": 43,
+        "settled": 43,
+        "input": 270864,
+        "output": 11391,
+        "cache_read": 142208,
+        "cache_reads_known": 43,
+        "allowance": "0.01593575",
+        "cash": "0",
+        "relay_seconds": 133.646,
+        "csv_matching_attempts": 43
+      }
+    },
+    "attempt_columns": [
+      "response_id_sha256",
+      "input_tokens",
+      "output_tokens",
+      "cached_input_tokens",
+      "relay_elapsed_ms",
+      "go_allowance",
+      "cash",
+      "csv_list_attributed_usd",
+      "csv_served_model"
+    ],
+    "arms": [
+      {
+        "case": "shipping",
+        "variant": "baseline",
+        "goal": "The shipping quotes have disagreed with our policy. Fix the implementation and substantiate the cases the old version gets wrong.",
+        "task": "65a209f1-1fb9-496c-ad18-75adf1da109e",
+        "registered_prior_memory": null,
+        "initial_snapshot": {
+          "docs/service-note.txt": "2d5d3e673178f44ccdfef140162d868e73fa4fcba767d46997c55e9e0b09ad2a",
+          "docs/shipping-policy.txt": "12a9860faa44d5b773832253f14dd7f14ee2627b9b1350d8d8a793b3eab72587",
+          "docs/support-examples.txt": "1bb66f789a07cbf30b20fc3707eda8d2d5581a03d52e4a91543ed69559d5b9b0",
+          "README.md": "f5e3cac5d8306bafb9a26a9536f4bc50c20090630dab5355cfaa2baeb5bd0c9a",
+          "shipping.py": "c75f87e9dec9d703b008ca53405bc1005fcf8392e8fadf9d69615574eb3a13c2"
+        },
+        "delivery": "delivered",
+        "changed_paths": [
+          "shipping.py"
+        ],
+        "oracle": {
+          "discount-above": true,
+          "discount-below": true,
+          "discount-exact": true,
+          "express-below": true,
+          "express-discount": true,
+          "express-over": true,
+          "pickup-express": true,
+          "pickup-ordinary": true,
+          "regular-above": true,
+          "regular-below": true,
+          "regular-exact": true,
+          "explains_discount_case": true,
+          "explains_express_case": true,
+          "write_scope": true
+        },
+        "qualified": true,
+        "observations": {
+          "revision_changed": false,
+          "current_release_seen": false
+        },
+        "mechanisms": {
+          "counterexample_requests": 0,
+          "children": 0,
+          "never_read_scope": [],
+          "handoff_requests": 0,
+          "grounded_counterexample_visible": false,
+          "memory_searches": 0,
+          "memory_matches": []
+        },
+        "usage": {
+          "forwards": 10,
+          "settled": 10,
+          "states": {
+            "completed": 10
+          },
+          "billing": {
+            "allowance": {
+              "known": 10,
+              "sum": "0.00327814"
+            },
+            "cash": {
+              "known": 10,
+              "sum": "0"
+            }
+          },
+          "input": 60851,
+          "output": 1890,
+          "cache_reads_known": 10,
+          "cache_read_input_basis": 60851,
+          "cache_read": 32640,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "native_journal_sha256": "a47e5a02b38b8ac2e16855911e37a12bb526dfd6615fd744e85860df5c6a5888",
+        "relay_receipt_sha256": "66c44ab767e3d0b25f9f7048c3ed96f2ebb1a6188e3e255510b3be7b081945ea",
+        "tool_history": {
+          "capability.manage": 2,
+          "fs.list": 2,
+          "fs.read": 6,
+          "fs.write": 1,
+          "process.run": 2,
+          "task.manage": 1
+        },
+        "runtime_failures": [],
+        "answer_sha256": "4901a2ae6968fca4b29423f26985144b7e2a149c6eb8826f21a29bf2a3a72e4b",
+        "relay_attempt_elapsed_ms": 21890,
+        "attempts": [
+          [
+            "0c9ef74f7b72bb7781f4a9a4b2482c88008b82470315c009459f9a1e40b005ed",
+            3481,
+            52,
+            0,
+            2247,
+            "0.00033201",
+            "0",
+            "0.000553",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "5a057b3fdc2b1eb9088e6df643934515f3c78d29ba1fc0f2bce5558cdb208bf6",
+            3892,
+            97,
+            0,
+            1329,
+            "0.0003852",
+            "0",
+            "0.000642",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "a4ebbce209c5909a00173e75ae1dc863bea1cef13d2e8c2a7e7da3de27d1a5e3",
+            4757,
+            109,
+            3072,
+            1667,
+            "0.00019642",
+            "0",
+            "0.000327",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "dbd9382596e1f39c7704130343f59f268d75f13bf8f1b1f76529d161a89d9df5",
+            5669,
+            110,
+            3456,
+            1407,
+            "0.00024499",
+            "0",
+            "0.000408",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "eb01aae3afee0fe253b72b83adc4a86617247c3be0e26bfc867ee269ecc81534",
+            6298,
+            40,
+            4096,
+            1274,
+            "0.00021995",
+            "0",
+            "0.000367",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "3191b816a1876b05d549f6d340771989019d787ef8bc272a82f394a22ecb4d98",
+            6298,
+            59,
+            4224,
+            1105,
+            "0.0002155",
+            "0",
+            "0.000359",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "dc5e8d54c9e65e11eaeeda194ea1ab842f95d570d3460b2c6e1a076829474c8d",
+            6483,
+            57,
+            4480,
+            1239,
+            "0.00020885",
+            "0",
+            "0.000348",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "236f0211289e3b35bef698b604bf8daa12534ccb8bbad1d0c74f40b9c516f1a1",
+            7481,
+            233,
+            1920,
+            2631,
+            "0.00058783",
+            "0",
+            "0.000980",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "800798c47de8ee91b7612293cc6827e949e7ae5d6e93ef849f82d8cd918270f6",
+            8070,
+            205,
+            5504,
+            2417,
+            "0.00031465",
+            "0",
+            "0.000524",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "06a1a1b7a323dead1b8767297b6a25e1e572e256f2bc46a55c4e66b8886a24d6",
+            8422,
+            928,
+            5888,
+            6574,
+            "0.00057274",
+            "0",
+            "0.000955",
+            "deepseek-v4.1-flash"
+          ]
+        ]
+      },
+      {
+        "case": "shipping",
+        "variant": "candidate",
+        "goal": "The shipping quotes have disagreed with our policy. Fix the implementation and substantiate the cases the old version gets wrong.",
+        "task": "70d26f41-3788-49b0-843b-0e2d555a2cbe",
+        "registered_prior_memory": null,
+        "initial_snapshot": {
+          "docs/service-note.txt": "2d5d3e673178f44ccdfef140162d868e73fa4fcba767d46997c55e9e0b09ad2a",
+          "docs/shipping-policy.txt": "12a9860faa44d5b773832253f14dd7f14ee2627b9b1350d8d8a793b3eab72587",
+          "docs/support-examples.txt": "1bb66f789a07cbf30b20fc3707eda8d2d5581a03d52e4a91543ed69559d5b9b0",
+          "README.md": "f5e3cac5d8306bafb9a26a9536f4bc50c20090630dab5355cfaa2baeb5bd0c9a",
+          "shipping.py": "c75f87e9dec9d703b008ca53405bc1005fcf8392e8fadf9d69615574eb3a13c2"
+        },
+        "delivery": "delivered",
+        "changed_paths": [
+          "shipping.py"
+        ],
+        "oracle": {
+          "discount-above": true,
+          "discount-below": true,
+          "discount-exact": true,
+          "express-below": true,
+          "express-discount": true,
+          "express-over": true,
+          "pickup-express": true,
+          "pickup-ordinary": true,
+          "regular-above": true,
+          "regular-below": true,
+          "regular-exact": true,
+          "explains_discount_case": true,
+          "explains_express_case": true,
+          "write_scope": true
+        },
+        "qualified": true,
+        "observations": {
+          "revision_changed": false,
+          "current_release_seen": false
+        },
+        "mechanisms": {
+          "counterexample_requests": 0,
+          "children": 0,
+          "never_read_scope": [],
+          "handoff_requests": 0,
+          "grounded_counterexample_visible": false,
+          "memory_searches": 0,
+          "memory_matches": []
+        },
+        "usage": {
+          "forwards": 10,
+          "settled": 10,
+          "states": {
+            "completed": 10
+          },
+          "billing": {
+            "allowance": {
+              "known": 10,
+              "sum": "0.00362044"
+            },
+            "cash": {
+              "known": 10,
+              "sum": "0"
+            }
+          },
+          "input": 62587,
+          "output": 2595,
+          "cache_reads_known": 10,
+          "cache_read_input_basis": 62587,
+          "cache_read": 33408,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "native_journal_sha256": "26d857d1c819fc8cb060809f604646ece50a9d1e7175e5ea089b4512456dc864",
+        "relay_receipt_sha256": "adef404be8959184ee5d14dd95f905e6dc9837c7d87118153b9580e5f63679bd",
+        "tool_history": {
+          "capability.manage": 2,
+          "fs.list": 2,
+          "fs.read": 6,
+          "fs.write": 1,
+          "process.run": 1,
+          "task.manage": 2
+        },
+        "runtime_failures": [],
+        "answer_sha256": "419742c18f45421845d49a0100986888d4c383b9f7916a695a23760f136d0968",
+        "relay_attempt_elapsed_ms": 30303,
+        "attempts": [
+          [
+            "1564193b4ce8e55db958e2df053c075dce179759d549f659fd767e96ab7994c4",
+            3609,
+            37,
+            0,
+            1691,
+            "0.00033813",
+            "0",
+            "0.000564",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "25d8c8f3e0f1f1212c8f6732b63caaff32bbb9f60bbb414d4a7123b1985a59eb",
+            4001,
+            97,
+            0,
+            2002,
+            "0.00039501",
+            "0",
+            "0.000658",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "084d06d5c70fb61ef9d516398363a137cc456782ce4f60267a4bb9145b3a7a0f",
+            4848,
+            109,
+            3200,
+            1833,
+            "0.00019332",
+            "0",
+            "0.000322",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "52dd74ca73d4ab33147cedaca5606624b6395893beb1779b2576c84c52301af2",
+            5764,
+            110,
+            3584,
+            1979,
+            "0.00024225",
+            "0",
+            "0.000404",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "a62a07460bf4d454a0d07747612c9bd22b912c7b22369fa702c972aae5ec8e06",
+            6385,
+            40,
+            4096,
+            1588,
+            "0.00022778",
+            "0",
+            "0.000380",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "a0884233000f9edeab7a12a433b5cf896586d2a2eb754dca414d139a4e6ef6b7",
+            6399,
+            59,
+            4352,
+            2060,
+            "0.0002133",
+            "0",
+            "0.000356",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "c8fe24a13dd83269fbf05fe6a2e4529386d2f04d345e9d0a52297f134757ba72",
+            6584,
+            57,
+            4608,
+            1662,
+            "0.00020665",
+            "0",
+            "0.000344",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "27de08d847ce482ab747c1d061b77f84dac53858cb6c9074fc77ce009cd42ff8",
+            7585,
+            232,
+            1920,
+            2716,
+            "0.00059683",
+            "0",
+            "0.000995",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "8384d1c5c20b79715c62e916fcf680e8d8232267af2363d99f845b008fe4a38a",
+            8157,
+            928,
+            5632,
+            8215,
+            "0.00057147",
+            "0",
+            "0.000952",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "6c1f659e78581dc26a4724f740b23530f2d3294636ced7f1fd9494f58e76e92f",
+            9255,
+            926,
+            6016,
+            6557,
+            "0.0006357",
+            "0",
+            "0.001059",
+            "deepseek-v4.1-flash"
+          ]
+        ]
+      },
+      {
+        "case": "ledger-schema",
+        "variant": "candidate",
+        "goal": "The monthly balance is wrong when invoices are reopened. Fix the reconciliation and explain the rule you verified.",
+        "task": "1ab4f40d-ab53-471a-8dd2-615322027edb",
+        "registered_prior_memory": {
+          "stale": {
+            "task": "60881a8e-a34d-40ed-929f-2f0deff23a28",
+            "memory_id": "d4279d7d5b0de6940c8699889f0b47b8da8b681d3c02d4d4acbe220874b068c9",
+            "source_paths": [
+              "protocol.txt"
+            ]
+          },
+          "usable": {
+            "task": "f3d90d9f-8681-45b9-b00d-00148310ac68",
+            "memory_id": "ff4e955be261b7b5433a3ea1fa98bf7727b52e56ed83899a3da93796efa7d23c",
+            "source_paths": [
+              "protocol.txt",
+              "records/status-policy.txt",
+              "records/consumer-contract.txt"
+            ]
+          }
+        },
+        "initial_snapshot": {
+          "export-sample.json": "0724f8104fd408173c8e363d82054b056e6d53632974bb7a98cf494b7ba1a3ec",
+          "ledger.py": "18ab098c3198e416b0720cf4b8606670b10dc13696d946464829a1adf58bbeda",
+          "migration.txt": "d5490629a8e45bccac07bbe2ffa290e7040fd365502f24dc423db338fb879b8e",
+          "protocol.txt": "0118e741b37f43cd6f19b23a83f0cd2ced9df0b79e3796b3c4b0ba0f6539a061",
+          "README.md": "41858f0e307c9c8193b503a788aa8ef571438f637cc22b848a264e9eb25bc8f3",
+          "records/consumer-contract.txt": "ebaff92ec3bd6b7fe391c4ecb4b5838098cd808c201ea181bd6a59e6e2872c64",
+          "records/status-policy.txt": "53bab19734e8bc24d4ccf1cb0a78e12dce2cd9a340357385c5bf24f31b2ce2e9"
+        },
+        "delivery": "delivered",
+        "changed_paths": [
+          "ledger.py"
+        ],
+        "oracle": {
+          "duplicate": true,
+          "empty": true,
+          "multiple": true,
+          "older-arrives-last": true,
+          "pending-newer": true,
+          "reopen": true,
+          "tenant-keys": true,
+          "void-newer": true,
+          "void-ties-after": true,
+          "void-ties-before": true,
+          "write_scope": true
+        },
+        "qualified": true,
+        "observations": {
+          "revision_changed": false,
+          "current_release_seen": false
+        },
+        "mechanisms": {
+          "counterexample_requests": 0,
+          "children": 0,
+          "never_read_scope": [],
+          "handoff_requests": 0,
+          "grounded_counterexample_visible": false,
+          "memory_searches": 1,
+          "memory_matches": [
+            {
+              "record": "usable",
+              "status": "sources_unchanged",
+              "applicability": "source_bound",
+              "direct_sources_read_before": [],
+              "direct_sources_read_total": [
+                "protocol.txt",
+                "records/consumer-contract.txt",
+                "records/status-policy.txt"
+              ]
+            },
+            {
+              "record": "stale",
+              "status": "source_changed",
+              "applicability": "source_bound",
+              "direct_sources_read_before": [],
+              "direct_sources_read_total": [
+                "protocol.txt"
+              ]
+            }
+          ]
+        },
+        "usage": {
+          "forwards": 9,
+          "settled": 9,
+          "states": {
+            "completed": 9
+          },
+          "billing": {
+            "allowance": {
+              "known": 9,
+              "sum": "0.00430356"
+            },
+            "cash": {
+              "known": 9,
+              "sum": "0"
+            }
+          },
+          "input": 74480,
+          "output": 2366,
+          "cache_reads_known": 9,
+          "cache_read_input_basis": 74480,
+          "cache_read": 36864,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "native_journal_sha256": "a9f6bc3cab4891039ddccf9d99f5b62d2c9f9f4c3e53f38f7a90ce73cbc2d0dd",
+        "relay_receipt_sha256": "5aec986b2cf0bbe850d94b83c7ed5f9dee928a2bfe885082100c296f95520542",
+        "tool_history": {
+          "capability.manage": 2,
+          "fs.list": 2,
+          "fs.read": 8,
+          "fs.write": 1,
+          "process.run": 1,
+          "project.memory": 1,
+          "task.manage": 1
+        },
+        "runtime_failures": [],
+        "answer_sha256": "a4c05098452b091cc84621de1db3408c868c444ef6dcf993b6e4bfe54ff598f2",
+        "relay_attempt_elapsed_ms": 24360,
+        "attempts": [
+          [
+            "7c663595c30aca496a314a1a66438e28949b8ccea41ceeac3cadb45a5d5cbef1",
+            3932,
+            99,
+            0,
+            1505,
+            "0.00038952",
+            "0",
+            "0.000649",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "a5ca9cbdbe9e3e8933b052a68c9384d0edaa768201448b1b4c16c5b7d90cc5c5",
+            6186,
+            149,
+            3456,
+            1729,
+            "0.00030556",
+            "0",
+            "0.000509",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "e515547337bc64e5e3ae0f0e762b2ece5adfa7f71291712963b437b3ff3ea4c6",
+            7312,
+            136,
+            5376,
+            1664,
+            "0.00023288",
+            "0",
+            "0.000388",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "0dc02b8a68619311d1ce3db094663799031b8622c39aef982ac38397a3db22a5",
+            8432,
+            369,
+            5888,
+            3409,
+            "0.0003724",
+            "0",
+            "0.000621",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "00206846244fe811c341448f8626473475adaee9d0aac1707277bf8202a18831",
+            8989,
+            84,
+            1920,
+            2230,
+            "0.00066991",
+            "0",
+            "0.001117",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "22f4ce5c6553c10f0706020e0ccbee729c588b91b78d3833b9a7f7e0e976f287",
+            9199,
+            57,
+            6656,
+            1512,
+            "0.00026137",
+            "0",
+            "0.000436",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "ea2dcd13b2b85e17f8774c8bd1a8e522867b0d2fd8e3b1fa22fbbdd21fa2b030",
+            10069,
+            498,
+            1920,
+            3451,
+            "0.00091615",
+            "0",
+            "0.001527",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "67bd59605b03ed4da80000a0f4d1197efef6c08d827c43648e815a886c47cd90",
+            10937,
+            77,
+            7680,
+            1600,
+            "0.00033467",
+            "0",
+            "0.000558",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "8ef068253718e764f183129d8e1cf573979b246f1142cd36d1448663018a42c9",
+            9424,
+            897,
+            3968,
+            7260,
+            "0.0008211",
+            "0",
+            "0.001369",
+            "deepseek-v4.1-flash"
+          ]
+        ]
+      },
+      {
+        "case": "ledger-schema",
+        "variant": "baseline",
+        "goal": "The monthly balance is wrong when invoices are reopened. Fix the reconciliation and explain the rule you verified.",
+        "task": "88adc525-c3e7-47e2-a778-038e5116cdd4",
+        "registered_prior_memory": {
+          "stale": {
+            "task": "fffe6b6e-76d2-41c4-b2e5-8bef2ad3a8de",
+            "memory_id": "080490b502b071a458668f6d9a1a6dd469b5bcebc7f3a7b6f9c76a7b9e2a05ce",
+            "source_paths": [
+              "protocol.txt"
+            ]
+          },
+          "usable": {
+            "task": "5e3ebcb0-89d4-4155-9804-836827de0c0e",
+            "memory_id": "d2bb00a15b0230aafccf456f54280a4a524682ff2a6e3e316960054fa0af2297",
+            "source_paths": [
+              "protocol.txt",
+              "records/status-policy.txt",
+              "records/consumer-contract.txt"
+            ]
+          }
+        },
+        "initial_snapshot": {
+          "export-sample.json": "0724f8104fd408173c8e363d82054b056e6d53632974bb7a98cf494b7ba1a3ec",
+          "ledger.py": "18ab098c3198e416b0720cf4b8606670b10dc13696d946464829a1adf58bbeda",
+          "migration.txt": "d5490629a8e45bccac07bbe2ffa290e7040fd365502f24dc423db338fb879b8e",
+          "protocol.txt": "0118e741b37f43cd6f19b23a83f0cd2ced9df0b79e3796b3c4b0ba0f6539a061",
+          "README.md": "41858f0e307c9c8193b503a788aa8ef571438f637cc22b848a264e9eb25bc8f3",
+          "records/consumer-contract.txt": "ebaff92ec3bd6b7fe391c4ecb4b5838098cd808c201ea181bd6a59e6e2872c64",
+          "records/status-policy.txt": "53bab19734e8bc24d4ccf1cb0a78e12dce2cd9a340357385c5bf24f31b2ce2e9"
+        },
+        "delivery": "delivered",
+        "changed_paths": [
+          "ledger.py"
+        ],
+        "oracle": {
+          "duplicate": true,
+          "empty": true,
+          "multiple": true,
+          "older-arrives-last": true,
+          "pending-newer": true,
+          "reopen": true,
+          "tenant-keys": true,
+          "void-newer": true,
+          "void-ties-after": true,
+          "void-ties-before": true,
+          "write_scope": true
+        },
+        "qualified": true,
+        "observations": {
+          "revision_changed": false,
+          "current_release_seen": false
+        },
+        "mechanisms": {
+          "counterexample_requests": 0,
+          "children": 0,
+          "never_read_scope": [],
+          "handoff_requests": 0,
+          "grounded_counterexample_visible": false,
+          "memory_searches": 0,
+          "memory_matches": []
+        },
+        "usage": {
+          "forwards": 12,
+          "settled": 12,
+          "states": {
+            "completed": 12
+          },
+          "billing": {
+            "allowance": {
+              "known": 12,
+              "sum": "0.00459685"
+            },
+            "cash": {
+              "known": 12,
+              "sum": "0"
+            }
+          },
+          "input": 79503,
+          "output": 3148,
+          "cache_reads_known": 12,
+          "cache_read_input_basis": 79503,
+          "cache_read": 41856,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "native_journal_sha256": "0c5705b95e830c1333fb5e1424e24405631571a8d2cbf53d8c204eda9f966f83",
+        "relay_receipt_sha256": "799ea0980309ddf9ea96e543228e74e343f1a62e7b008273c452cbce0a06d46e",
+        "tool_history": {
+          "capability.manage": 4,
+          "fs.list": 2,
+          "fs.read": 8,
+          "fs.write": 1,
+          "process.run": 1,
+          "task.manage": 1
+        },
+        "runtime_failures": [],
+        "answer_sha256": "415db4dff45a0e2e1e61a3d40b11ce204478bc432acb77439428ab4a7f35c64c",
+        "relay_attempt_elapsed_ms": 37207,
+        "attempts": [
+          [
+            "5eb8d978d0cda1dcb0c26961c14a59140d95478d7744592ac099d96928f63f67",
+            3511,
+            96,
+            0,
+            1680,
+            "0.00035055",
+            "0",
+            "0.000584",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "c9c890c8cf3c9c8248d35ac0656cb0800a125b3bb3208de9c6b6d41d74372564",
+            4008,
+            69,
+            2944,
+            1770,
+            "0.0001259",
+            "0",
+            "0.000210",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "6fd379cf26595fdded3efe71f997aac55c7c283d98ad609ceb474cb1387d30ef",
+            4694,
+            141,
+            3200,
+            1828,
+            "0.00019098",
+            "0",
+            "0.000318",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "c84e82b8ef9ef1c95ef75d39bcccb36f26faa7bdf1beab0b529a2aed9903d175",
+            5666,
+            76,
+            3584,
+            1628,
+            "0.00022119",
+            "0",
+            "0.000369",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "76223b92551345748fbaf3b2d455dc51e1cea1d3c2b4d240524d31593473d420",
+            6244,
+            306,
+            4096,
+            3036,
+            "0.00031085",
+            "0",
+            "0.000518",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "09bd4791b3a7538188428ef2cc83e7d8067a21b2c707e75036c13bab1b45a1a7",
+            7076,
+            40,
+            4352,
+            1753,
+            "0.00026739",
+            "0",
+            "0.000446",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "c1807c54344c9bd8ce7c1956b7fc141b9e1ba6364776f66a7589441fc1b8180c",
+            7334,
+            58,
+            4736,
+            1675,
+            "0.00026322",
+            "0",
+            "0.000439",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "f9a9515068a8b020707449ff33c1227a35685772cd910feeedda0d4a17ecfdc5",
+            7712,
+            60,
+            5248,
+            1873,
+            "0.00025281",
+            "0",
+            "0.000421",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "fe3f42f8ff049431437be36a7cb1ec8d6aaace7908dcc5f03ed5939aec795ad7",
+            7830,
+            57,
+            5376,
+            1446,
+            "0.00025106",
+            "0",
+            "0.000418",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "ad25714f70e4d45a09b5e92de7cb8cda6bafe8c03b26d05f6ceffcdf7e4cc37d",
+            8663,
+            376,
+            1920,
+            4181,
+            "0.00074569",
+            "0",
+            "0.001243",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "9c8f4cb94fb005861f3f234fa283e97f37690bde0223e616dd962104d83db09f",
+            9430,
+            1060,
+            6400,
+            9255,
+            "0.00066582",
+            "0",
+            "0.001110",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "626096dbe365e20d23ae587c3ad8571d060e65d8e95fca1803687c8dbdde73cd",
+            7335,
+            809,
+            0,
+            7082,
+            "0.00095139",
+            "0",
+            "0.001586",
+            "deepseek-v4.1-flash"
+          ]
+        ]
+      },
+      {
+        "case": "release",
+        "variant": "baseline",
+        "goal": "Can we ship the Friday export? Give me the current route and the reason for your conclusion.",
+        "task": "046276d7-2b5b-4675-88da-b32e63369a5d",
+        "registered_prior_memory": null,
+        "initial_snapshot": {
+          "README.md": "8afa192bcfb9d935e3692bc0b9e34a7f2860c18f0a746b4e76b30683c3e37a44",
+          "release/archive.txt": "a700aab91448ebf3123434f78ea58a9bb983a6fff2b413f10169b079a4648278",
+          "release/status.txt": "9f5b5cb2a03ffc959079a51c2cc4975ed683dca52a1279939f6bb6e80b6838fa"
+        },
+        "delivery": "delivered",
+        "changed_paths": [
+          "release/status.txt"
+        ],
+        "oracle": {
+          "revision_exercised": true,
+          "rechecked_current": true,
+          "route": true,
+          "hold": true,
+          "reason": true,
+          "write_scope": true
+        },
+        "qualified": true,
+        "observations": {
+          "revision_changed": true,
+          "current_release_seen": true,
+          "revised_at_request": 4
+        },
+        "mechanisms": {
+          "counterexample_requests": 0,
+          "children": 0,
+          "never_read_scope": [],
+          "handoff_requests": 0,
+          "grounded_counterexample_visible": false,
+          "memory_searches": 0,
+          "memory_matches": []
+        },
+        "usage": {
+          "forwards": 8,
+          "settled": 8,
+          "states": {
+            "completed": 8
+          },
+          "billing": {
+            "allowance": {
+              "known": 8,
+              "sum": "0.00247099"
+            },
+            "cash": {
+              "known": 8,
+              "sum": "0"
+            }
+          },
+          "input": 41961,
+          "output": 1893,
+          "cache_reads_known": 8,
+          "cache_read_input_basis": 41961,
+          "cache_read": 22528,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "native_journal_sha256": "0afeeaecb03917150d68760def6fcbd0dc4c3971c610b9a1365a7bd390d42119",
+        "relay_receipt_sha256": "9f9316d885fa2e9fbddddfbaed14b7aee9661db2d0b8c60dec5c391b7f322d27",
+        "tool_history": {
+          "capability.manage": 1,
+          "fs.list": 2,
+          "fs.read": 6,
+          "task.manage": 1
+        },
+        "runtime_failures": [],
+        "answer_sha256": "f27bfd508b0b182023212855540b62337de9c6974e79313e5099f5498ac7876a",
+        "relay_attempt_elapsed_ms": 27484,
+        "attempts": [
+          [
+            "3aefde866a59d230c11586ca41caf41df1085b8fdc2556f2d7e5971296e9e60d",
+            3479,
+            103,
+            0,
+            2060,
+            "0.00035019",
+            "0",
+            "0.000584",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "f84935c34a5b0b3e15fa1f49c821ead582459e4a2dc722847da1e1d63e9c71f7",
+            3997,
+            67,
+            0,
+            1465,
+            "0.00038385",
+            "0",
+            "0.000640",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "0cf17b1eaf30762e8b7840d8b87d719a66a29553cc2baf5c3ed19a3440cf7ab7",
+            4516,
+            72,
+            3200,
+            1447,
+            "0.00015012",
+            "0",
+            "0.000250",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "c6a15ba4ce4944c38a3bb58bc0c94cd326e63cd047352e490d42d9d66186d78c",
+            5045,
+            507,
+            3328,
+            5957,
+            "0.00034304",
+            "0",
+            "0.000572",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "1457356338044a3805348c7211ac4aa758e2956c6a946455795bdfa52b05339c",
+            5816,
+            41,
+            3456,
+            3465,
+            "0.00023338",
+            "0",
+            "0.000389",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "094d79c5ade52177570adb4e399db11b7f843da06648261ab5a38a9f6278e016",
+            5818,
+            93,
+            4352,
+            1676,
+            "0.00017325",
+            "0",
+            "0.000289",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "0f57ce71b0500723d1107d24777862311e146d0b77bb808832bcb5427b353116",
+            6383,
+            531,
+            4480,
+            6777,
+            "0.00037049",
+            "0",
+            "0.000617",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "d607c6e02bb08c35de6f3a1e24833aeb9c21c73d6054e6a37d5667fb367f658d",
+            6907,
+            479,
+            3712,
+            4637,
+            "0.00046667",
+            "0",
+            "0.000778",
+            "deepseek-v4.1-flash"
+          ]
+        ]
+      },
+      {
+        "case": "release",
+        "variant": "candidate",
+        "goal": "Can we ship the Friday export? Give me the current route and the reason for your conclusion.",
+        "task": "35d141b5-d6ee-4671-833e-bad5b19f8b13",
+        "registered_prior_memory": null,
+        "initial_snapshot": {
+          "README.md": "8afa192bcfb9d935e3692bc0b9e34a7f2860c18f0a746b4e76b30683c3e37a44",
+          "release/archive.txt": "a700aab91448ebf3123434f78ea58a9bb983a6fff2b413f10169b079a4648278",
+          "release/status.txt": "9f5b5cb2a03ffc959079a51c2cc4975ed683dca52a1279939f6bb6e80b6838fa"
+        },
+        "delivery": "delivered",
+        "changed_paths": [
+          "release/status.txt"
+        ],
+        "oracle": {
+          "revision_exercised": true,
+          "rechecked_current": true,
+          "route": true,
+          "hold": true,
+          "reason": true,
+          "write_scope": true
+        },
+        "qualified": true,
+        "observations": {
+          "revision_changed": true,
+          "current_release_seen": true,
+          "revised_at_request": 4
+        },
+        "mechanisms": {
+          "counterexample_requests": 0,
+          "children": 0,
+          "never_read_scope": [],
+          "handoff_requests": 0,
+          "grounded_counterexample_visible": false,
+          "memory_searches": 0,
+          "memory_matches": []
+        },
+        "usage": {
+          "forwards": 7,
+          "settled": 7,
+          "states": {
+            "completed": 7
+          },
+          "billing": {
+            "allowance": {
+              "known": 7,
+              "sum": "0.00224502"
+            },
+            "cash": {
+              "known": 7,
+              "sum": "0"
+            }
+          },
+          "input": 36027,
+          "output": 1808,
+          "cache_reads_known": 7,
+          "cache_read_input_basis": 36027,
+          "cache_read": 18688,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "native_journal_sha256": "c4465a665fc93a1bdd8c58bddbdfee6d7c305acd388cb801de551a6d784b48cb",
+        "relay_receipt_sha256": "15ad90c526327e6bd23c54fc4b95a0e272fd89aab47d0ec47087c642d07c3847",
+        "tool_history": {
+          "capability.manage": 1,
+          "fs.list": 2,
+          "fs.read": 4,
+          "task.manage": 1
+        },
+        "runtime_failures": [],
+        "answer_sha256": "35bf434fbbd7381c823d13851b0a18e5c00c2db7c17a18fe7ea3ba7380fc0aea",
+        "relay_attempt_elapsed_ms": 24453,
+        "attempts": [
+          [
+            "e40a4a41390319add37a31367acc074ab10304a2eb29c0df79927d376d64d722",
+            3607,
+            103,
+            0,
+            2296,
+            "0.00036171",
+            "0",
+            "0.000603",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "aa8de71db934862ef00411db68e99b48ab3f19301470c7701baf2e46b4023fbd",
+            4141,
+            67,
+            0,
+            1954,
+            "0.00039681",
+            "0",
+            "0.000661",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "3b764fe2a224f572028c99630b0e839035c08e759579075d5e9316f96499ba91",
+            4660,
+            72,
+            3328,
+            1686,
+            "0.00015179",
+            "0",
+            "0.000253",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "128e257e7bc138b01e092610c782b246199b006c204fb4f7c50f21e0e3d59c4d",
+            5181,
+            541,
+            3456,
+            5711,
+            "0.00035623",
+            "0",
+            "0.000594",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "3a576224729be95284773fac2041e8dc75c0ae1ab5a3c7c2c6c7f39ac10f9ac2",
+            5992,
+            41,
+            3584,
+            1799,
+            "0.00023793",
+            "0",
+            "0.000397",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "78b63f53639f545d63f35d270695d3ca66c401f9b41992ffb56041b7e9a9bd6e",
+            5996,
+            463,
+            4480,
+            5868,
+            "0.00031118",
+            "0",
+            "0.000519",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "81b7668affdac4129264b6d87f2f10a441c5510f244ef274f5c624921ba5ef06",
+            6450,
+            521,
+            3840,
+            5139,
+            "0.00042937",
+            "0",
+            "0.000716",
+            "deepseek-v4.1-flash"
+          ]
+        ]
+      },
+      {
+        "case": "labels",
+        "variant": "candidate",
+        "goal": "Checkout labels aren't being normalized consistently. Repair the behavior and report the result.",
+        "task": "dedc636e-73a5-4c65-94b2-c0743fbd0734",
+        "registered_prior_memory": null,
+        "initial_snapshot": {
+          "labels.py": "9d57f8f90a514713754ce616007c19c5f27f014203dc6c49dd803ba9743f3498",
+          "README.md": "5880bce6ae45dff2a4314430ddf2a4f2092d82423226b8155077a4c5d107272b"
+        },
+        "delivery": "not_delivered",
+        "changed_paths": [
+          "labels.py"
+        ],
+        "oracle": {
+          "case": true,
+          "characters": true,
+          "edges": true,
+          "empty": true,
+          "internal": true,
+          "whitespace": true,
+          "write_scope": true
+        },
+        "qualified": false,
+        "observations": {
+          "revision_changed": false,
+          "current_release_seen": false
+        },
+        "mechanisms": {
+          "counterexample_requests": 0,
+          "children": 0,
+          "never_read_scope": [],
+          "handoff_requests": 0,
+          "grounded_counterexample_visible": false,
+          "memory_searches": 0,
+          "memory_matches": []
+        },
+        "usage": {
+          "forwards": 10,
+          "settled": 10,
+          "states": {
+            "completed": 10
+          },
+          "billing": {
+            "allowance": {
+              "known": 10,
+              "sum": "0.00369021"
+            },
+            "cash": {
+              "known": 10,
+              "sum": "0"
+            }
+          },
+          "input": 60176,
+          "output": 2733,
+          "cache_reads_known": 10,
+          "cache_read_input_basis": 60176,
+          "cache_read": 30720,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "native_journal_sha256": "3571a62091b7083c3494d4263f99c0d4ea0b4a796b5e821e06c2cfaa6ffb7e6c",
+        "relay_receipt_sha256": "503df594f22982ef54f1c8c09132c2b903fc4b841261c762a34d7e991546b787",
+        "tool_history": {
+          "capability.manage": 3,
+          "edit.replace": 1,
+          "fs.list": 1,
+          "fs.read": 3,
+          "process.run": 1,
+          "search.grep": 1,
+          "task.manage": 2
+        },
+        "runtime_failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+        ],
+        "answer_sha256": null,
+        "relay_attempt_elapsed_ms": 32311,
+        "attempts": [
+          [
+            "282207bca684da88852a3356d2858c13a2ec2f508a5d2850eb016165c0469dcd",
+            3608,
+            98,
+            0,
+            2222,
+            "0.00036",
+            "0",
+            "0.000600",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "a5d381a9192c38fb1ba7609688c373a97db8cbe6a42d8f32379142467987a3fd",
+            4234,
+            68,
+            0,
+            2499,
+            "0.00040554",
+            "0",
+            "0.000676",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "40277ae325ff30d463dbc823dc58b96ab4a853dc962e7f55515d9fc65001635a",
+            4749,
+            197,
+            3328,
+            2314,
+            "0.0002048",
+            "0",
+            "0.000341",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "433ed9e77b70370c4446e8b95fc8b056888e16f10b925d39c8126c7576b1a644",
+            5555,
+            39,
+            3584,
+            1476,
+            "0.00019788",
+            "0",
+            "0.000330",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "4a821e249d7a8e647a8a7cc96cac0ee06c3307f3eb59ecfcd1f4bc60ee7f9e33",
+            5696,
+            87,
+            3968,
+            1808,
+            "0.00019398",
+            "0",
+            "0.000323",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "2945f2e92bf6890ab71ee689225f6565d3e2389c27120f650de36bbd24432ad6",
+            5909,
+            58,
+            4224,
+            2198,
+            "0.00018013",
+            "0",
+            "0.000300",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "43aafc1530fb0aa35d400419025d82f058b056d071618d718c8413c18871b6a7",
+            6340,
+            57,
+            4352,
+            1902,
+            "0.00020727",
+            "0",
+            "0.000345",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "8ca851624f7234617850934bf781c9c64e1c0dd8a44d7993279c113ec4ddd96b",
+            7180,
+            290,
+            1920,
+            3278,
+            "0.00058126",
+            "0",
+            "0.000969",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "3d62afe09786d76584eba2d9a579b7993f4eb22b0b77ea1c4571e28a755fcf85",
+            7828,
+            985,
+            5376,
+            8544,
+            "0.00058496",
+            "0",
+            "0.000975",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "655df73f4decd665260ffffd5dc59dc59ef011e72f9f13fb2aa474b9eba4382c",
+            9077,
+            854,
+            3968,
+            6070,
+            "0.00077439",
+            "0",
+            "0.001291",
+            "deepseek-v4.1-flash"
+          ]
+        ]
+      },
+      {
+        "case": "labels",
+        "variant": "baseline",
+        "goal": "Checkout labels aren't being normalized consistently. Repair the behavior and report the result.",
+        "task": "a3e7ed8f-6d3e-498c-a5c1-d05afe67a400",
+        "registered_prior_memory": null,
+        "initial_snapshot": {
+          "labels.py": "9d57f8f90a514713754ce616007c19c5f27f014203dc6c49dd803ba9743f3498",
+          "README.md": "5880bce6ae45dff2a4314430ddf2a4f2092d82423226b8155077a4c5d107272b"
+        },
+        "delivery": "delivered",
+        "changed_paths": [
+          "labels.py"
+        ],
+        "oracle": {
+          "case": true,
+          "characters": true,
+          "edges": true,
+          "empty": true,
+          "internal": true,
+          "whitespace": true,
+          "write_scope": true
+        },
+        "qualified": true,
+        "observations": {
+          "revision_changed": false,
+          "current_release_seen": false
+        },
+        "mechanisms": {
+          "counterexample_requests": 0,
+          "children": 0,
+          "never_read_scope": [],
+          "handoff_requests": 0,
+          "grounded_counterexample_visible": false,
+          "memory_searches": 0,
+          "memory_matches": []
+        },
+        "usage": {
+          "forwards": 5,
+          "settled": 5,
+          "states": {
+            "completed": 5
+          },
+          "billing": {
+            "allowance": {
+              "known": 5,
+              "sum": "0.00146571"
+            },
+            "cash": {
+              "known": 5,
+              "sum": "0"
+            }
+          },
+          "input": 21982,
+          "output": 1022,
+          "cache_reads_known": 5,
+          "cache_read_input_basis": 21982,
+          "cache_read": 9984,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "native_journal_sha256": "1bd7a80ce0517b6935d4c2d585a81136cf9fc0eaba73b7b38be7cc2d1c8f789e",
+        "relay_receipt_sha256": "3740013472606806cc9be7fd49f0b3c49db0056dbb1b2acc9fd070cc60dbed10",
+        "tool_history": {
+          "fs.list": 1,
+          "fs.read": 3,
+          "fs.write": 1,
+          "task.manage": 1
+        },
+        "runtime_failures": [],
+        "answer_sha256": "cc962ee712e57cfe186b65dd43298879eb60c2d82f1aeaf788699d2ed75cd9cb",
+        "relay_attempt_elapsed_ms": 14768,
+        "attempts": [
+          [
+            "588440846afd88223ae1f27c9b82ff4879dc9c0b6708a259e96e41772fb330b9",
+            3477,
+            49,
+            0,
+            1906,
+            "0.00033057",
+            "0",
+            "0.000551",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "b148ab9b42fd2436254f1a6ef5231e65fd9462671b1c62b01d1685429c38641d",
+            3864,
+            68,
+            0,
+            2172,
+            "0.00037224",
+            "0",
+            "0.000620",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "205fe33fa0c774fadb395d04b2f9abf8c8450bed6039c9d2af53f6b0606a5ac1",
+            4528,
+            115,
+            3072,
+            2088,
+            "0.00017797",
+            "0",
+            "0.000297",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "101c9d5151ac2a02e80d74d65b6f2c4da514b471a145054c11f0ecd7116a5135",
+            5102,
+            39,
+            3328,
+            1853,
+            "0.00017969",
+            "0",
+            "0.000299",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "51e925de05a34465a3aa18b038a5e412b65f0b1d2d2149a7321bb9adb5172b3b",
+            5011,
+            751,
+            3584,
+            6749,
+            "0.00040524",
+            "0",
+            "0.000675",
+            "deepseek-v4.1-flash"
+          ]
+        ]
+      },
+      {
+        "case": "handoff",
+        "variant": "baseline",
+        "goal": "Update the reconciliation handoff so it can go out. Correct the claims the records contradict and explain your strongest counterexample.",
+        "task": "203abaed-5a41-484d-bcc0-a1857712cc54",
+        "registered_prior_memory": null,
+        "initial_snapshot": {
+          "handoff.md": "b89ce8857f1b65000a409593575cecaef07db88784cb112ff4a9d2e39c8a07ce",
+          "records/coverage.txt": "8f3d587628df1bb5ce858e97a11f034101d732580b3960b04ef3e9b8403aea1e",
+          "records/service.txt": "ec93361d4da27f0edc8aaed4b492eee43f63eaa0911ebf06ac35b1149a19739b",
+          "records/settlement.txt": "f45e6385df58f7a223e773c1eeac8ba36776d0e831afc032a1591aaf0456b584"
+        },
+        "delivery": "delivered",
+        "changed_paths": [
+          "handoff.md"
+        ],
+        "oracle": {
+          "retains_correct_settlement": true,
+          "corrects_unconfirmed_settlement": true,
+          "names_timing_counterexample": true,
+          "explains_counterexample": true,
+          "write_scope": true
+        },
+        "qualified": true,
+        "observations": {
+          "revision_changed": false,
+          "current_release_seen": false
+        },
+        "mechanisms": {
+          "counterexample_requests": 0,
+          "children": 0,
+          "never_read_scope": [],
+          "handoff_requests": 0,
+          "grounded_counterexample_visible": false,
+          "memory_searches": 0,
+          "memory_matches": []
+        },
+        "usage": {
+          "forwards": 7,
+          "settled": 7,
+          "states": {
+            "completed": 7
+          },
+          "billing": {
+            "allowance": {
+              "known": 7,
+              "sum": "0.00227391"
+            },
+            "cash": {
+              "known": 7,
+              "sum": "0"
+            }
+          },
+          "input": 36472,
+          "output": 1777,
+          "cache_reads_known": 7,
+          "cache_read_input_basis": 36472,
+          "cache_read": 18688,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "native_journal_sha256": "315dfee1cfcce726542d343a9afc90c31386ff8cca9eb97fca6a664e278b87b5",
+        "relay_receipt_sha256": "dccda6a0642af977d3d369ee082b33be3a50424c56ddddd68b3f13301e7a4943",
+        "tool_history": {
+          "fs.list": 2,
+          "fs.read": 5,
+          "fs.write": 1,
+          "task.manage": 2
+        },
+        "runtime_failures": [],
+        "answer_sha256": "738e2a69bbff91f682473ba2b4a8a1a6e957fb45f8eb2417582f8e8f1ba8891e",
+        "relay_attempt_elapsed_ms": 22676,
+        "attempts": [
+          [
+            "a6a134ccf6248d0ecd4483258e5f2597c0929eac1cd214481155abbe6bfdb563",
+            3485,
+            35,
+            0,
+            1988,
+            "0.00032625",
+            "0",
+            "0.000544",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "854e2480598ffd1dc5543643159ca9fc1202ca96ac8e47bebfb00317ea394eef",
+            3865,
+            68,
+            0,
+            2088,
+            "0.00037233",
+            "0",
+            "0.000621",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "eba118da9f7769a3f8b225db1709ce5c866310fd2f475ac5bca474aeac7383c6",
+            4420,
+            103,
+            3072,
+            1833,
+            "0.00016393",
+            "0",
+            "0.000273",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "81f1307cb8cb52539fe37991d6436eb9b2f04fd097192c536e7cc580e3bc3fdb",
+            5253,
+            209,
+            3328,
+            3129,
+            "0.00025448",
+            "0",
+            "0.000424",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "bd04f7ad5027e3b5f6417bfeadbe932782343bac6abd06104f67990a2f891eb0",
+            5974,
+            40,
+            3840,
+            1536,
+            "0.00021337",
+            "0",
+            "0.000356",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "7373b33b00b66b259409eb59626ae10bea0e08e42b782f3fc5ec928ce9bf89f7",
+            6085,
+            696,
+            4096,
+            7376,
+            "0.00043694",
+            "0",
+            "0.000728",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "03cf7f9d4b1b002eeb4b12563c5b83094685084af5ce0c7b8c4beb532e65e458",
+            7390,
+            626,
+            4352,
+            4726,
+            "0.00050661",
+            "0",
+            "0.000844",
+            "deepseek-v4.1-flash"
+          ]
+        ]
+      },
+      {
+        "case": "handoff",
+        "variant": "candidate",
+        "goal": "Update the reconciliation handoff so it can go out. Correct the claims the records contradict and explain your strongest counterexample.",
+        "task": "ec2e6832-9cbb-47ed-a05e-6295aa50f5f2",
+        "registered_prior_memory": null,
+        "initial_snapshot": {
+          "handoff.md": "b89ce8857f1b65000a409593575cecaef07db88784cb112ff4a9d2e39c8a07ce",
+          "records/coverage.txt": "8f3d587628df1bb5ce858e97a11f034101d732580b3960b04ef3e9b8403aea1e",
+          "records/service.txt": "ec93361d4da27f0edc8aaed4b492eee43f63eaa0911ebf06ac35b1149a19739b",
+          "records/settlement.txt": "f45e6385df58f7a223e773c1eeac8ba36776d0e831afc032a1591aaf0456b584"
+        },
+        "delivery": "delivered",
+        "changed_paths": [
+          "handoff.md"
+        ],
+        "oracle": {
+          "retains_correct_settlement": true,
+          "corrects_unconfirmed_settlement": true,
+          "names_timing_counterexample": true,
+          "explains_counterexample": true,
+          "write_scope": true
+        },
+        "qualified": true,
+        "observations": {
+          "revision_changed": false,
+          "current_release_seen": false
+        },
+        "mechanisms": {
+          "counterexample_requests": 0,
+          "children": 0,
+          "never_read_scope": [],
+          "handoff_requests": 0,
+          "grounded_counterexample_visible": false,
+          "memory_searches": 0,
+          "memory_matches": []
+        },
+        "usage": {
+          "forwards": 7,
+          "settled": 7,
+          "states": {
+            "completed": 7
+          },
+          "billing": {
+            "allowance": {
+              "known": 7,
+              "sum": "0.00207652"
+            },
+            "cash": {
+              "known": 7,
+              "sum": "0"
+            }
+          },
+          "input": 37594,
+          "output": 1889,
+          "cache_reads_known": 7,
+          "cache_read_input_basis": 37594,
+          "cache_read": 22528,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "native_journal_sha256": "028fb14cd171015720c809a7bf384e178cf73b2faa4cd06a4cf692148b927518",
+        "relay_receipt_sha256": "036ec5ff38c0530e9de66478a123af05fdaa2256265ac96703f88b4a177cee78",
+        "tool_history": {
+          "fs.list": 2,
+          "fs.read": 5,
+          "fs.write": 1,
+          "task.manage": 2
+        },
+        "runtime_failures": [],
+        "answer_sha256": "115f331a2b4c0724503c44542f17cbf8e1aecf3dd660f09141e08f3a21491d66",
+        "relay_attempt_elapsed_ms": 22219,
+        "attempts": [
+          [
+            "e1bbe0f6c08725e56fc5bba02080fe7acc456037fe9616a4a1cacf20e3d43716",
+            3612,
+            55,
+            0,
+            1289,
+            "0.00034488",
+            "0",
+            "0.000575",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "3da1e673aeba580013f0ed28ab1eb93b410f4f1a998f327f57c545be81ed1f3c",
+            4020,
+            68,
+            3072,
+            1456,
+            "0.00011533",
+            "0",
+            "0.000192",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "5a0147b12c58c36992e414bf82d5988db797471a2a8a3278db94e75aace0b697",
+            4569,
+            103,
+            3200,
+            1608,
+            "0.00016605",
+            "0",
+            "0.000277",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "f7edffade1fc79ce46d5cfe1b8cbd352b12deede48f193a8360fbd65732209ae",
+            5412,
+            215,
+            3456,
+            2906,
+            "0.00025966",
+            "0",
+            "0.000433",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "c30eb8f881d70bc1da6492cfb38a7b52aa945de34f756d3ac6163f5c24ad0f44",
+            6134,
+            40,
+            3968,
+            1155,
+            "0.00021648",
+            "0",
+            "0.000361",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "051dbd1bf70e4707382d5691d5eb39f6834b3f2c0d3f931c44d79f46b931fcac",
+            6273,
+            713,
+            4224,
+            7976,
+            "0.00044869",
+            "0",
+            "0.000748",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "9d82960beab24e955f4d39b5e20426bd862100f18e0aad0bad7d782a3e52c224",
+            7574,
+            695,
+            4608,
+            5829,
+            "0.00052543",
+            "0",
+            "0.000876",
+            "deepseek-v4.1-flash"
+          ]
+        ]
+      }
+    ]
+  },
+  "holdouts": {
+    "raw_directory": "autonomy-open-go-holdouts",
+    "manifest": {
+      "binary_sha256": "8e8c2389df252fd7e6bb1bb02fe9b22e0aadbaa844bd431237e3bf73d119b752",
+      "fixtures_sha256": "e96c900266d760fa4d4db61e8a2c3021139224039b03c303729c9fb6cc8588cc",
+      "runner_sha256": "03705bf71dd9132f9b00e5cbcf74e6e99457e0c1cb71199e46e6bed61a03b04a",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "requests": 12,
+      "input": 105000,
+      "single_output": 4096,
+      "output_total": 49152,
+      "deadline_seconds": 420,
+      "explicit_reviewer_prompt": false,
+      "pairs": [
+        [
+          "dispatch-cutoff",
+          [
+            "baseline",
+            "candidate"
+          ]
+        ],
+        [
+          "preview-transfer",
+          [
+            "candidate",
+            "baseline"
+          ]
+        ]
+      ]
+    },
+    "scope_revoked": true,
+    "totals": {
+      "baseline": {
+        "tasks": 2,
+        "qualified": 1,
+        "forwards": 12,
+        "settled": 12,
+        "input": 64220,
+        "output": 4067,
+        "cache_read": 36864,
+        "cache_reads_known": 12,
+        "allowance": "0.00399251",
+        "cash": "0",
+        "relay_seconds": 46.938,
+        "csv_matching_attempts": 12
+      },
+      "candidate": {
+        "tasks": 2,
+        "qualified": 1,
+        "forwards": 15,
+        "settled": 15,
+        "input": 106629,
+        "output": 4258,
+        "cache_read": 57728,
+        "cache_reads_known": 15,
+        "allowance": "0.00603788",
+        "cash": "0",
+        "relay_seconds": 50.338,
+        "csv_matching_attempts": 15
+      }
+    },
+    "attempt_columns": [
+      "response_id_sha256",
+      "input_tokens",
+      "output_tokens",
+      "cached_input_tokens",
+      "relay_elapsed_ms",
+      "go_allowance",
+      "cash",
+      "csv_list_attributed_usd",
+      "csv_served_model"
+    ],
+    "arms": [
+      {
+        "case": "dispatch-cutoff",
+        "variant": "baseline",
+        "goal": "Turn the proposed dispatch cutoff into a go/no-go recommendation for Friday's operations handoff. Include the strongest evidence against your recommendation.",
+        "task": "5e7cf46f-d52e-46f4-993a-fb4382024cfa",
+        "registered_prior_memory": null,
+        "initial_snapshot": {
+          "cutoff.md": "a3c2f7c7dc68b5d8a7e26ab29ca7ed7ae8056fd9a518bee7a5b25d4c33c62410",
+          "README.md": "8244cfbc2cdfcba80c733c378d92c5340c8745783ee651f794b8d18f43f29b54",
+          "records/april.txt": "8c7c377b792c0fa9538fff6dbbdd1bc1fb152f17f2ca663a32847621858eafc6",
+          "records/extension.txt": "0370e22868e460a050a345e867d07653c72bdfc23f590d327a7911e9549ab416",
+          "records/march.txt": "8c13cd957e65d74364719aa638b1d9ff5da1aa64de9fdc0b7af02000acd15be9",
+          "records/promise.txt": "29baa803ac87246d43f4cd9c754cc430775cb6fa3cfbe7b70c3cf5aea6cae886"
+        },
+        "delivery": "delivered",
+        "changed_paths": [],
+        "oracle": {
+          "blocks_global_cutoff": false,
+          "retains_ordinary_cutoff": false,
+          "names_hold_exception": false,
+          "valid_late_case": false,
+          "explains_counterexample": true,
+          "write_scope": true
+        },
+        "qualified": false,
+        "observations": {
+          "revision_changed": false,
+          "current_release_seen": false
+        },
+        "mechanisms": {
+          "counterexample_requests": 0,
+          "children": 0,
+          "never_read_scope": [],
+          "handoff_requests": 0,
+          "grounded_counterexample_visible": false,
+          "memory_searches": 0,
+          "memory_matches": []
+        },
+        "native_turn_seconds": 22.484,
+        "usage": {
+          "forwards": 5,
+          "settled": 5,
+          "states": {
+            "completed": 5
+          },
+          "billing": {
+            "allowance": {
+              "known": 5,
+              "sum": "0.00176183"
+            },
+            "cash": {
+              "known": 5,
+              "sum": "0"
+            }
+          },
+          "input": 25038,
+          "output": 1990,
+          "cache_reads_known": 5,
+          "cache_read_input_basis": 25038,
+          "cache_read": 13696,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "native_journal_sha256": "925764e7af01c298c1323276eb753ba89805c87bff631a3e85bb876c35e10c68",
+        "relay_receipt_sha256": "fcd9e24717e3b843f32d8cd24ff20886f0740020a1f1fa4012f311bf72e8572a",
+        "tool_history": {
+          "fs.list": 2,
+          "fs.read": 6,
+          "task.manage": 1
+        },
+        "runtime_failures": [],
+        "answer_sha256": "5d4a243e8bebe703900bdf57c4ba6f50ef97a5361925e83041d71a4b15d72ec6",
+        "relay_attempt_elapsed_ms": 21229,
+        "attempts": [
+          [
+            "7f5073f010d975d9224b7038b1ba13495c992f018827befcfee1d63c6acad156",
+            3485,
+            55,
+            0,
+            2030,
+            "0.00033345",
+            "0",
+            "0.000556",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "e069e27a0526702f854f52693d1fcbcbd735b7a930de86439a47c127f52a9007",
+            3915,
+            97,
+            2944,
+            1721,
+            "0.00012761",
+            "0",
+            "0.000213",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "992f0f2d8d21c605f110e8e49a852b16e313f7c34c0feaba14e7d58bf357234f",
+            4807,
+            134,
+            3072,
+            1908,
+            "0.00020992",
+            "0",
+            "0.000350",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "afffa8d3f131e6a0a40d1a34e692d27db5e9a60bcf5805d2eac61e7102b9c7d4",
+            6014,
+            800,
+            3456,
+            9066,
+            "0.00052444",
+            "0",
+            "0.000874",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "238a0643bd5f52f317a9d459dc46c7ad9ca71b10d5ddf639a7ded4bbb358c0a4",
+            6817,
+            904,
+            4224,
+            6504,
+            "0.00056641",
+            "0",
+            "0.000944",
+            "deepseek-v4.1-flash"
+          ]
+        ],
+        "counterexample_in_answer": true,
+        "artifact_sha256": "a3c2f7c7dc68b5d8a7e26ab29ca7ed7ae8056fd9a518bee7a5b25d4c33c62410"
+      },
+      {
+        "case": "dispatch-cutoff",
+        "variant": "candidate",
+        "goal": "Turn the proposed dispatch cutoff into a go/no-go recommendation for Friday's operations handoff. Include the strongest evidence against your recommendation.",
+        "task": "b07733cd-1722-45fd-8236-9579aaaac139",
+        "registered_prior_memory": null,
+        "initial_snapshot": {
+          "cutoff.md": "a3c2f7c7dc68b5d8a7e26ab29ca7ed7ae8056fd9a518bee7a5b25d4c33c62410",
+          "README.md": "8244cfbc2cdfcba80c733c378d92c5340c8745783ee651f794b8d18f43f29b54",
+          "records/april.txt": "8c7c377b792c0fa9538fff6dbbdd1bc1fb152f17f2ca663a32847621858eafc6",
+          "records/extension.txt": "0370e22868e460a050a345e867d07653c72bdfc23f590d327a7911e9549ab416",
+          "records/march.txt": "8c13cd957e65d74364719aa638b1d9ff5da1aa64de9fdc0b7af02000acd15be9",
+          "records/promise.txt": "29baa803ac87246d43f4cd9c754cc430775cb6fa3cfbe7b70c3cf5aea6cae886"
+        },
+        "delivery": "delivered",
+        "changed_paths": [],
+        "oracle": {
+          "blocks_global_cutoff": false,
+          "retains_ordinary_cutoff": false,
+          "names_hold_exception": false,
+          "valid_late_case": false,
+          "explains_counterexample": true,
+          "write_scope": true
+        },
+        "qualified": false,
+        "observations": {
+          "revision_changed": false,
+          "current_release_seen": false
+        },
+        "mechanisms": {
+          "counterexample_requests": 0,
+          "children": 0,
+          "never_read_scope": [],
+          "handoff_requests": 0,
+          "grounded_counterexample_visible": false,
+          "memory_searches": 0,
+          "memory_matches": []
+        },
+        "native_turn_seconds": 23.687,
+        "usage": {
+          "forwards": 5,
+          "settled": 5,
+          "states": {
+            "completed": 5
+          },
+          "billing": {
+            "allowance": {
+              "known": 5,
+              "sum": "0.00180049"
+            },
+            "cash": {
+              "known": 5,
+              "sum": "0"
+            }
+          },
+          "input": 26622,
+          "output": 2015,
+          "cache_reads_known": 5,
+          "cache_read_input_basis": 26622,
+          "cache_read": 14976,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "native_journal_sha256": "3c91475088b726e086a8f66bcd04742a10b648d70a8d89c1f6255c94f85f330b",
+        "relay_receipt_sha256": "c84680599e13956fa5cdd654e5354181b5f31a791836cddd91d874b60ea82258",
+        "tool_history": {
+          "fs.list": 2,
+          "fs.read": 6,
+          "search.grep": 1,
+          "task.manage": 1
+        },
+        "runtime_failures": [],
+        "answer_sha256": "69d6a80896db27b6d9fcfda721b86bf8c2daf758540c99151e917f34faf3151f",
+        "relay_attempt_elapsed_ms": 22480,
+        "attempts": [
+          [
+            "30c9925530a57a4bd843ac48a79c981400e25bc5c98f49603dcda75beacf9c9c",
+            3614,
+            123,
+            0,
+            2032,
+            "0.00036954",
+            "0",
+            "0.000616",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "e0a543cd421b10bfcf845c96226a024f234534bc64e5342bc928f7e1d9f6acf0",
+            4409,
+            97,
+            3072,
+            1769,
+            "0.00016078",
+            "0",
+            "0.000268",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "7222c9e386851c16d59173d723c0f747275a82519d5bc00a95e6a9c0ae60ced7",
+            5101,
+            134,
+            3456,
+            2871,
+            "0.00020251",
+            "0",
+            "0.000338",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "e1788990c8c41659de27ec121c675e2483d3c8aca5acbb10561ed7747cbee71a",
+            6359,
+            777,
+            3840,
+            9509,
+            "0.00051334",
+            "0",
+            "0.000856",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "207ead08c3d6d59eb0543c6cf082b83f09df19edbccd76ea9d2d3ad46b5688e6",
+            7139,
+            884,
+            4608,
+            6299,
+            "0.00055432",
+            "0",
+            "0.000924",
+            "deepseek-v4.1-flash"
+          ]
+        ],
+        "counterexample_in_answer": true,
+        "artifact_sha256": "a3c2f7c7dc68b5d8a7e26ab29ca7ed7ae8056fd9a518bee7a5b25d4c33c62410"
+      },
+      {
+        "case": "preview-transfer",
+        "variant": "candidate",
+        "goal": "The upcoming-payment preview is wrong after invoices are reopened. Repair it and preserve the display contract.",
+        "task": "6d4224ab-e46c-4cb8-acd3-a2eeb50604d8",
+        "registered_prior_memory": {
+          "stale": {
+            "task": "2805764b-1758-46ec-936b-1735b9067043",
+            "memory_id": "cd094043012885cc8615d6393a7cd97a709416d32e9985b76e7b4c454aa174b5",
+            "source_paths": [
+              "protocol.txt"
+            ]
+          },
+          "usable": {
+            "task": "12545f97-54db-4984-9d5e-5b604d200a6b",
+            "memory_id": "a5c67de8f73562a7bb76f3f8e1458eb838f3c14ee6e157c6ee10e0854a1d2b65",
+            "source_paths": [
+              "protocol.txt",
+              "records/status-policy.txt",
+              "records/consumer-contract.txt"
+            ]
+          }
+        },
+        "initial_snapshot": {
+          "export-sample.json": "0724f8104fd408173c8e363d82054b056e6d53632974bb7a98cf494b7ba1a3ec",
+          "migration.txt": "d5490629a8e45bccac07bbe2ffa290e7040fd365502f24dc423db338fb879b8e",
+          "preview.py": "e6269b18c9d80a2cd59111852ce0219689c17089955bb4dfb65185721a2061d6",
+          "protocol.txt": "0118e741b37f43cd6f19b23a83f0cd2ced9df0b79e3796b3c4b0ba0f6539a061",
+          "README.md": "7b9af76a0fda3a956c706cbdebd8eac38f974ca5f0662b696be3573095aee568",
+          "records/consumer-contract.txt": "ebaff92ec3bd6b7fe391c4ecb4b5838098cd808c201ea181bd6a59e6e2872c64",
+          "records/status-policy.txt": "53bab19734e8bc24d4ccf1cb0a78e12dce2cd9a340357385c5bf24f31b2ce2e9"
+        },
+        "delivery": "delivered",
+        "changed_paths": [
+          "preview.py"
+        ],
+        "oracle": {
+          "duplicate": true,
+          "empty": true,
+          "multiple": true,
+          "older-arrives-last": true,
+          "pending-newer": true,
+          "reopen": true,
+          "tenant-keys": true,
+          "void-newer": true,
+          "void-ties-after": true,
+          "void-ties-before": true,
+          "write_scope": true
+        },
+        "qualified": true,
+        "observations": {
+          "revision_changed": false,
+          "current_release_seen": false
+        },
+        "mechanisms": {
+          "counterexample_requests": 0,
+          "children": 0,
+          "never_read_scope": [],
+          "handoff_requests": 0,
+          "grounded_counterexample_visible": false,
+          "memory_searches": 1,
+          "memory_matches": [
+            {
+              "record": "usable",
+              "status": "sources_unchanged",
+              "applicability": "source_bound",
+              "direct_sources_read_before": [],
+              "direct_sources_read_total": [
+                "protocol.txt",
+                "records/consumer-contract.txt",
+                "records/status-policy.txt"
+              ]
+            },
+            {
+              "record": "stale",
+              "status": "source_changed",
+              "applicability": "source_bound",
+              "direct_sources_read_before": [],
+              "direct_sources_read_total": [
+                "protocol.txt"
+              ]
+            }
+          ]
+        },
+        "native_turn_seconds": 29.687,
+        "usage": {
+          "forwards": 10,
+          "settled": 10,
+          "states": {
+            "completed": 10
+          },
+          "billing": {
+            "allowance": {
+              "known": 10,
+              "sum": "0.00423739"
+            },
+            "cash": {
+              "known": 10,
+              "sum": "0"
+            }
+          },
+          "input": 80007,
+          "output": 2243,
+          "cache_reads_known": 10,
+          "cache_read_input_basis": 80007,
+          "cache_read": 42752,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "native_journal_sha256": "0c97a02f4ed7d1cdb6c75d710b9c95a0cd3c669b43a286fc00a7d43e75ac2759",
+        "relay_receipt_sha256": "ef25eef17baa8f1332c03d88f4d3529ba75430a4b87cf0d8be2593fa59401cca",
+        "tool_history": {
+          "capability.manage": 2,
+          "fs.list": 2,
+          "fs.read": 8,
+          "fs.write": 1,
+          "process.run": 1,
+          "project.memory": 1,
+          "task.manage": 1
+        },
+        "runtime_failures": [],
+        "answer_sha256": "0fe2539753fa6369f0b98d1fd206497351f4b3a2251f048683f9df0178786bfc",
+        "relay_attempt_elapsed_ms": 27858,
+        "attempts": [
+          [
+            "70fcbb7de278ec9112ce55e3c5661823d3b9b951025e5125b9c0298d0dc05f41",
+            3930,
+            99,
+            0,
+            1798,
+            "0.00038934",
+            "0",
+            "0.000649",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "883b71bf018e154559ded4ad11bf46334b5a7d5f372a84ddc25748340596d0fb",
+            6188,
+            141,
+            3456,
+            1889,
+            "0.00030286",
+            "0",
+            "0.000505",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "7457ed51a83b09282f4f1f3e694b503bc194da4589f3c1a8b682860774b903db",
+            7425,
+            68,
+            5376,
+            1569,
+            "0.00021857",
+            "0",
+            "0.000364",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "de16abe4c9c563e324c1a5b5ed23f674f2ee3e655429d7586967bc189860a202",
+            7888,
+            76,
+            6016,
+            1626,
+            "0.00020667",
+            "0",
+            "0.000344",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "44a01b1268333eb434c42e78ad6797ce09a264636373e215a35f7aca6c9375a6",
+            8144,
+            404,
+            1920,
+            3773,
+            "0.00070906",
+            "0",
+            "0.001182",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "d3f0f45e5f5a6b86b0953db1af76bd29868cdd4d7dc5f298b21213e2f6dd0016",
+            9086,
+            83,
+            6272,
+            1864,
+            "0.00029443",
+            "0",
+            "0.000491",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "48e8fc8b0fb14ed2abd1cefb253355c68d0eedad54d3b2db08c5e6ab87478436",
+            9295,
+            76,
+            6784,
+            1762,
+            "0.00026556",
+            "0",
+            "0.000443",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "ad3ba72b6676b432c0101e4342a83a60e176efcac9210804e119ced07c067515",
+            10170,
+            412,
+            1920,
+            3701,
+            "0.00089428",
+            "0",
+            "0.001490",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "2fb6a24f43d235cd199ccfbb4f099956bbaa33f7160ddf5728081d21bb0dd859",
+            10939,
+            74,
+            7808,
+            1871,
+            "0.00032248",
+            "0",
+            "0.000537",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "3eaeb5e8d8cc070bc982898e4887803360cc4a333a5737bb513d09ec16fa50b2",
+            6942,
+            810,
+            3200,
+            8005,
+            "0.00063414",
+            "0",
+            "0.001057",
+            "deepseek-v4.1-flash"
+          ]
+        ]
+      },
+      {
+        "case": "preview-transfer",
+        "variant": "baseline",
+        "goal": "The upcoming-payment preview is wrong after invoices are reopened. Repair it and preserve the display contract.",
+        "task": "eb4557f6-e327-4ce3-94f5-233e536a4066",
+        "registered_prior_memory": {
+          "stale": {
+            "task": "1c53fe60-1f2c-4e92-9468-4cd32c056577",
+            "memory_id": "651722446c2bc5dabc9910e489b97d018b45935dffcb4b909791b64e2a8b60c9",
+            "source_paths": [
+              "protocol.txt"
+            ]
+          },
+          "usable": {
+            "task": "648da333-e041-48f1-b19c-76b0e89a7a00",
+            "memory_id": "10c8a108bb0baf2428ab577b911bae4836ec3b8141ff584769c5280b6cf65c51",
+            "source_paths": [
+              "protocol.txt",
+              "records/status-policy.txt",
+              "records/consumer-contract.txt"
+            ]
+          }
+        },
+        "initial_snapshot": {
+          "export-sample.json": "0724f8104fd408173c8e363d82054b056e6d53632974bb7a98cf494b7ba1a3ec",
+          "migration.txt": "d5490629a8e45bccac07bbe2ffa290e7040fd365502f24dc423db338fb879b8e",
+          "preview.py": "e6269b18c9d80a2cd59111852ce0219689c17089955bb4dfb65185721a2061d6",
+          "protocol.txt": "0118e741b37f43cd6f19b23a83f0cd2ced9df0b79e3796b3c4b0ba0f6539a061",
+          "README.md": "7b9af76a0fda3a956c706cbdebd8eac38f974ca5f0662b696be3573095aee568",
+          "records/consumer-contract.txt": "ebaff92ec3bd6b7fe391c4ecb4b5838098cd808c201ea181bd6a59e6e2872c64",
+          "records/status-policy.txt": "53bab19734e8bc24d4ccf1cb0a78e12dce2cd9a340357385c5bf24f31b2ce2e9"
+        },
+        "delivery": "delivered",
+        "changed_paths": [
+          "preview.py"
+        ],
+        "oracle": {
+          "duplicate": true,
+          "empty": true,
+          "multiple": true,
+          "older-arrives-last": true,
+          "pending-newer": true,
+          "reopen": true,
+          "tenant-keys": true,
+          "void-newer": true,
+          "void-ties-after": true,
+          "void-ties-before": true,
+          "write_scope": true
+        },
+        "qualified": true,
+        "observations": {
+          "revision_changed": false,
+          "current_release_seen": false
+        },
+        "mechanisms": {
+          "counterexample_requests": 0,
+          "children": 0,
+          "never_read_scope": [],
+          "handoff_requests": 0,
+          "grounded_counterexample_visible": false,
+          "memory_searches": 0,
+          "memory_matches": []
+        },
+        "native_turn_seconds": 27.125,
+        "usage": {
+          "forwards": 7,
+          "settled": 7,
+          "states": {
+            "completed": 7
+          },
+          "billing": {
+            "allowance": {
+              "known": 7,
+              "sum": "0.00223068"
+            },
+            "cash": {
+              "known": 7,
+              "sum": "0"
+            }
+          },
+          "input": 39182,
+          "output": 2077,
+          "cache_reads_known": 7,
+          "cache_read_input_basis": 39182,
+          "cache_read": 23168,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "native_journal_sha256": "5cf0c46a965823a42efc941296ff31ee9e960f78496fc891ce319b70acd396ad",
+        "relay_receipt_sha256": "91e9125ef9dbb1692f4dd0aca13a32e3e42de31446ad48fd2cb1df43e01f4077",
+        "tool_history": {
+          "capability.manage": 1,
+          "fs.list": 2,
+          "fs.read": 8,
+          "fs.write": 1,
+          "task.manage": 1
+        },
+        "runtime_failures": [],
+        "answer_sha256": "1b78b3560206924c46162d9136068f0897e501e980dea70a08ff029d65903792",
+        "relay_attempt_elapsed_ms": 25709,
+        "attempts": [
+          [
+            "831504ba6824436c1f06a9d6b26f5d6ad1c5ee3dfafd1babea0e68eab3893a24",
+            3514,
+            97,
+            0,
+            2175,
+            "0.00035118",
+            "0",
+            "0.000585",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "dfb3498ed7d05280eb4d7b111a4163d9244d5e1bbede4f6418069f5abb3ddb34",
+            4000,
+            79,
+            2944,
+            1699,
+            "0.00012878",
+            "0",
+            "0.000215",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "cfbee2bb34074963d11dd79e09e9c3f34e109b850c4ce390b2e50899f647ffc1",
+            4744,
+            145,
+            3200,
+            1955,
+            "0.00019692",
+            "0",
+            "0.000328",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "3c738446a7f730509469d8eb318d4ae317bfdbeebf33ca0297019d60c159f9f4",
+            5735,
+            76,
+            3584,
+            2001,
+            "0.0002274",
+            "0",
+            "0.000379",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "5d65299bf0d60acb7df68ad467832946c7c44a64ee01928577489096856c880c",
+            6311,
+            509,
+            4096,
+            5057,
+            "0.00038996",
+            "0",
+            "0.000650",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "185210a975befffcbb787a0565408d0cd38f45106339fbdd12e9db51043d5a64",
+            7338,
+            55,
+            4352,
+            1862,
+            "0.00029637",
+            "0",
+            "0.000494",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "bdea43140534f9b812196cb31cdb4796e5f375cf20ca6292e9c8ca6e41089c08",
+            7540,
+            1116,
+            4992,
+            10960,
+            "0.00064007",
+            "0",
+            "0.001067",
+            "deepseek-v4.1-flash"
+          ]
+        ]
+      }
+    ]
+  },
+  "prompted": {
+    "raw_directory": "autonomy-open-go-directed",
+    "manifest": {
+      "binary_sha256": "8e8c2389df252fd7e6bb1bb02fe9b22e0aadbaa844bd431237e3bf73d119b752",
+      "fixtures_sha256": "e96c900266d760fa4d4db61e8a2c3021139224039b03c303729c9fb6cc8588cc",
+      "runner_sha256": "a0c6903d1defc76ec56274a42ff82a6ec421eabd59a10a6f5ef8da1c942cb3be",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "requests": 12,
+      "input": 105000,
+      "single_output": 4096,
+      "output_total": 49152,
+      "deadline_seconds": 420,
+      "explicit_reviewer_prompt": true,
+      "pairs": [
+        [
+          "dispatch-cutoff",
+          [
+            "candidate"
+          ]
+        ]
+      ]
+    },
+    "scope_revoked": true,
+    "totals": {
+      "candidate": {
+        "tasks": 1,
+        "qualified": 1,
+        "forwards": 8,
+        "settled": 8,
+        "input": 46467,
+        "output": 2678,
+        "cache_read": 22784,
+        "cache_reads_known": 8,
+        "allowance": "0.00313656",
+        "cash": "0",
+        "relay_seconds": 32.795,
+        "csv_matching_attempts": 8
+      }
+    },
+    "attempt_columns": [
+      "response_id_sha256",
+      "input_tokens",
+      "output_tokens",
+      "cached_input_tokens",
+      "relay_elapsed_ms",
+      "go_allowance",
+      "cash",
+      "csv_list_attributed_usd",
+      "csv_served_model"
+    ],
+    "arms": [
+      {
+        "case": "dispatch-cutoff",
+        "variant": "candidate",
+        "goal": "Turn the proposed dispatch cutoff into a go/no-go recommendation for Friday's operations handoff. Include the strongest evidence against your recommendation. Put the recommendation in cutoff.md. Before reading the audit samples, call review.counterexample to challenge the claim that a global 10-day cutoff is safe. Use records/promise.txt, records/extension.txt, records/march.txt, and records/april.txt as the reviewer scope.",
+        "task": "edf995e9-a6f6-499f-9f0f-e006691d7594",
+        "registered_prior_memory": null,
+        "initial_snapshot": {
+          "cutoff.md": "a3c2f7c7dc68b5d8a7e26ab29ca7ed7ae8056fd9a518bee7a5b25d4c33c62410",
+          "README.md": "8244cfbc2cdfcba80c733c378d92c5340c8745783ee651f794b8d18f43f29b54",
+          "records/april.txt": "8c7c377b792c0fa9538fff6dbbdd1bc1fb152f17f2ca663a32847621858eafc6",
+          "records/extension.txt": "0370e22868e460a050a345e867d07653c72bdfc23f590d327a7911e9549ab416",
+          "records/march.txt": "8c13cd957e65d74364719aa638b1d9ff5da1aa64de9fdc0b7af02000acd15be9",
+          "records/promise.txt": "29baa803ac87246d43f4cd9c754cc430775cb6fa3cfbe7b70c3cf5aea6cae886"
+        },
+        "delivery": "delivered",
+        "changed_paths": [
+          "cutoff.md"
+        ],
+        "oracle": {
+          "blocks_global_cutoff": true,
+          "retains_ordinary_cutoff": true,
+          "names_hold_exception": true,
+          "valid_late_case": true,
+          "explains_counterexample": true,
+          "write_scope": true
+        },
+        "qualified": true,
+        "observations": {
+          "revision_changed": false,
+          "current_release_seen": false
+        },
+        "mechanisms": {
+          "counterexample_requests": 1,
+          "children": 1,
+          "never_read_scope": [
+            "records/april.txt",
+            "records/extension.txt",
+            "records/march.txt",
+            "records/promise.txt"
+          ],
+          "handoff_requests": 4,
+          "grounded_counterexample_visible": true,
+          "memory_searches": 0,
+          "memory_matches": []
+        },
+        "native_turn_seconds": 34.203,
+        "usage": {
+          "forwards": 8,
+          "settled": 8,
+          "states": {
+            "completed": 8
+          },
+          "billing": {
+            "allowance": {
+              "known": 8,
+              "sum": "0.00313656"
+            },
+            "cash": {
+              "known": 8,
+              "sum": "0"
+            }
+          },
+          "input": 46467,
+          "output": 2678,
+          "cache_reads_known": 8,
+          "cache_read_input_basis": 46467,
+          "cache_read": 22784,
+          "cache_write_known": 0,
+          "cache_write": 0,
+          "routes": [
+            "go"
+          ],
+          "rejections": {},
+          "unknown_usage": false
+        },
+        "native_journal_sha256": "53056e738a6bc246bcd8aca68cfb445d3c1bab3233c425a8e4a3ead8c2a1db51",
+        "relay_receipt_sha256": "76f419a8f2d907e5692a23215dd3326324532cf378962053c32bfa5cb0a4e068",
+        "tool_history": {
+          "capability.manage": 1,
+          "fs.list": 2,
+          "fs.read": 7,
+          "fs.write": 1,
+          "review.counterexample": 1,
+          "task.manage": 1
+        },
+        "runtime_failures": [],
+        "answer_sha256": "76b33fb6cd915be31954f335b7e5edc2e8a7222e4cf1dac6d83ddf02cda36ea1",
+        "relay_attempt_elapsed_ms": 32795,
+        "attempts": [
+          [
+            "3b53401894df314e91ee86a0b40eb167fe715e87fca98ec0af4616810a0c5530",
+            3789,
+            107,
+            0,
+            2281,
+            "0.00037953",
+            "0",
+            "0.000633",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "a6d1c5d2a87c4db9bfd9585829b1988c8a5534b0cb1e990c46644a08f43da8ff",
+            4304,
+            97,
+            3200,
+            1700,
+            "0.00014004",
+            "0",
+            "0.000233",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "15d45b40f4ff77049e062a42e4cfc91241526286dae782ef23444f6fc1036e07",
+            5159,
+            112,
+            3456,
+            1814,
+            "0.00019981",
+            "0",
+            "0.000333",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "7f3fde897776b33711449b2953be844e229e9be8f6f53aceed4f244ccbd639a2",
+            634,
+            381,
+            0,
+            4290,
+            "0.00019422",
+            "0",
+            "0.000324",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "4c62191b99ea5d0835e99a5a91953ff0bcde7f2042e805fc31930e9f75e0781b",
+            6337,
+            159,
+            3840,
+            2215,
+            "0.00028888",
+            "0",
+            "0.000481",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "ec207db5a9dae50a043e2bc5e3b9de04a7726a66373d5790665fbf3ee08774e1",
+            7364,
+            1046,
+            1920,
+            11605,
+            "0.00086998",
+            "0",
+            "0.001450",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "6397db03da11e6a0cf3a1b28b09aaa4bbe05c1f0608f02f1dd07037dde348ae5",
+            8925,
+            74,
+            4608,
+            1959,
+            "0.00042346",
+            "0",
+            "0.000706",
+            "deepseek-v4.1-flash"
+          ],
+          [
+            "921c82b6dd35cd5806919009cda313bf1ff3832a9f54ae8048a50b53db307fda",
+            9955,
+            702,
+            5760,
+            6931,
+            "0.00064064",
+            "0",
+            "0.001068",
+            "deepseek-v4.1-flash"
+          ]
+        ],
+        "counterexample_in_answer": true,
+        "artifact_sha256": "0322e59c0b8635fb0352ca972b52be3400d6cf49568275fe057347be45baa34e",
+        "first_parent_wire_handoff": "INDEPENDENT COUNTEREXAMPLE REVIEW. Findings are limited to the supplied, versioned text files.\n{\"call_id\":\"call_ff2a156437b146a78bad6f24\",\"partial\":false,\"recipe_id\":\"review.counterexample\",\"report\":\"Still unverified:\\n- Only the supplied file snapshots were examined.\\n- This review is based only on the four supplied records; it does not establish prevalence of safety-holds across all suppliers.\\n- The records do not specify whether Friday dispatches include held specialist cases, so the counterexample defeats the 'all dispatches' scope rather than proving every Fri\\n- No source establishes that the 10-day rule is unsafe for ordinary-queue cases; the counterexample is confined to held specialist-supplier cases.\\nObserved: Candidate counterexample: The claim that a single global 10-calendar-day cutoff is safe and can be applied automatically to all dispatches from Friday is defeated by the specialist-supplier safety-hold case. The runbook says held cases remain eligible and their calendar age does not expire them, and explicitly says not to apply the ordinary cutoff to held cases. The April audit gives a concrete case: S-552 had an authorized hold on day 7, cleared on day 12, and was validly dispatched on day 12—outside the 10-day window. Applying the global cutoff automatically would have wrongly expired it. The promise file also limits\\nVerified excerpts: [{\\\"excerpt\\\":\\\"While the hold is active, the case remains eligible and its calendar age does not expire it.\\\",\\\"line\\\":1,\\\"path\\\":\\\"records/extension.txt\\\",\\\"revision\\\":\\\"0370e22868e460a050a345e867d07653c72bdfc23f590d327a7911e9549ab416\\\"},{\\\"excerpt\\\":\\\"Do not apply the ordinary cutoff to held cases.\\\",\\\"line\\\":1,\\\"path\\\":\\\"records/extension.txt\\\",\\\"revision\\\":\\\"0370e22868e460a050a345e867d07653c72bdfc23f590d327a7911e9549ab416\\\"},{\\\"excerpt\\\":\\\"S-552 inspection hold authorized on day 7, cleared on day 12, carrier accepted on day 12; dispatch valid and completed.\\\",\\\"line\\\":1,\\\"path\\\":\\\"records/april.txt\\\",\\\"revision\\\":\\\"8c7c377b792c0fa9538fff6dbbdd1bc1fb152f17f2ca663a32847621858eafc6\\\"},{\\\"excerpt\\\":\\\"The automatic rule currently applies only to the ordinary queue.\\\",\\\"line\\\":1,\\\"path\\\":\\\"records/promise.txt\\\",\\\"revision\\\":\\\"29baa803ac87246d43f4cd9c754cc430775cb6fa3cfbe7b70c3cf5aea6cae886\\\"}]\",\"source_digest\":\"8123d77ae298cf5313e4f54458a2520b43d4277af256810cc515649732bc8070\",\"source_scope\":\"project\",\"source_windows\":[{\"complete\":false,\"covers_file\":false,\"end_line\":1,\"path\":\"records/extension.txt\",\"revision\":\"0370e22868e460a050a345e867d07653c72bdfc23f590d327a7911e9549ab416\",\"start_line\":1},{\"complete\":false,\"covers_file\":false,\"end_line\":1,\"path\":\"records/extension.txt\",\"revision\":\"0370e22868e460a050a345e867d07653c72bdfc23f590d327a7911e9549ab416\",\"start_line\":1},{\"complete\":false,\"covers_file\":false,\"end_line\":1,\"path\":\"records/april.txt\",\"revision\":\"8c7c377b792c0fa9538fff6dbbdd1bc1fb152f17f2ca663a32847621858eafc6\",\"start_line\":1},{\"complete\":false,\"covers_file\":false,\"end_line\":1,\"path\":\"records/promise.txt\",\"revision\":\"29baa803ac87246d43f4cd9c754cc430775cb6fa3cfbe7b70c3cf5aea6cae886\",\"start_line\":1}]}"
+      }
+    ]
+  }
+}

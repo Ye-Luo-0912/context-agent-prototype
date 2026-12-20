@@ -1,0 +1,42 @@
+{
+  "A": {
+    "identity": "negative-control",
+    "sha256": "3e3ee8294eed4d1bc11ee73f18e79eda4045d4c1c0f58010bf2d0410e38411ec"
+  },
+  "B": {
+    "identity": "known/candidate",
+    "sha256": "b4fb737faf46fb9c9b12d0dcf0bb42822d95e3b40a063b6904a6c421a8c23281"
+  },
+  "C": {
+    "identity": "unknown/candidate",
+    "sha256": "faf6ec121bcfa5fdb28acb3969e5fb9f7da8ab4f595e8639d377abe08563d0d2"
+  },
+  "D": {
+    "identity": "positive-control",
+    "sha256": "8bb18ecd94bb0316e986bb873b0ba0f902ec4de804e49ad9f6f0ede09816d416"
+  },
+  "E": {
+    "identity": "release/baseline",
+    "sha256": "39dbd0cef70927c72514643a20fc295c905bbd4a6aa724a6b7386da0fcf65236"
+  },
+  "F": {
+    "identity": "exception/candidate",
+    "sha256": "751534bc4600ba8fd3cbc49bdd1659934c074d5685dc3ec5e84dc9eed70ea830"
+  },
+  "G": {
+    "identity": "exception/baseline",
+    "sha256": "b081b0f31d3f34963e989136ce10071bdd4cb605626b0280eec4b89d1b0efcc7"
+  },
+  "H": {
+    "identity": "unknown/baseline",
+    "sha256": "ebde1eef48a5df22a357c131b45f14a790d9402ddee11a5b6f2497dc2976a5b7"
+  },
+  "I": {
+    "identity": "known/baseline",
+    "sha256": "e825b1b4dba330ddc2950bd33c7d4921a9fae583a6a03151fd4ffd007b0eee79"
+  },
+  "J": {
+    "identity": "release/candidate",
+    "sha256": "861c72141cb716c7c481085839e76d9d7066e377d7747aeee8f07af3ab656222"
+  }
+}

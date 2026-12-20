@@ -13,9 +13,9 @@ use tool_runtime::{BuiltinToolDispatcher, ToolLifecycleConfig, VerificationRecip
 use crate::operator_settings::{RecipeCatalog, RecipeDiscovery, Settings};
 use crate::sessions::SessionPlan;
 use crate::{
-    ComposeConfig, ComposedRuntime, ContextPolicy, HostToolPolicyRegistry, ModelSelection,
-    SystemPolicy, build_context_engine, maintenance_budget_from_env,
-    try_maintenance_transport_from_env, try_model_from_env,
+    ComposeConfig, ComposedRuntime, ContextPolicy, HostToolPolicyRegistry, MaintenanceBudget,
+    ModelSelection, SessionEnvironment, SystemPolicy, build_context_engine, maintenance_budget,
+    maintenance_timeout_secs, maintenance_transport, model_for_environment,
 };
 
 pub struct OperatorRuntime {
@@ -29,6 +29,8 @@ pub struct OperatorRuntime {
     /// 模型身份与窗口上限：Mock 组合为 None（不猜）。
     pub model_id: Option<String>,
     pub model_context_window: Option<u64>,
+    pub maintenance_budget: MaintenanceBudget,
+    pub maintenance_timeout_secs: Option<u64>,
 }
 
 pub async fn compose_operator_session(
@@ -37,22 +39,53 @@ pub async fn compose_operator_session(
     session_plan: Option<&SessionPlan<'_>>,
     system_policy: SystemPolicy,
 ) -> anyhow::Result<OperatorRuntime> {
+    let environment = settings.environment_plan()?;
+    compose_operator_session_with_environment(
+        settings,
+        base_approval,
+        session_plan,
+        system_policy,
+        &environment,
+    )
+    .await
+}
+
+/// Compose from the same validated environment that the caller bound to the session.
+pub async fn compose_operator_session_with_environment(
+    settings: &Settings,
+    base_approval: Arc<dyn agent_contracts::ApprovalGate>,
+    session_plan: Option<&SessionPlan<'_>>,
+    system_policy: SystemPolicy,
+    values: &std::collections::BTreeMap<String, String>,
+) -> anyhow::Result<OperatorRuntime> {
+    let env = SessionEnvironment::new(values);
     // Validate pinned settings first. Auto-discovery uses the actual opened
     // workspace, including a new or resumed isolated snapshot.
     settings.recipe_table()?;
-    let (model, profile) = match try_model_from_env()? {
+    let (model, profile) = match model_for_environment(env)? {
         ModelSelection::Provider(model, profile) => (model, Some(profile)),
         ModelSelection::Mock(model) => (model, None),
     };
     let policy = ContextPolicy::from_str_checked(&settings.context)?;
+    let evolve = env.var("FOCUS_AGENT_PROJECT_EVOLUTION").as_deref() == Ok("1");
     let workspace = match session_plan {
         Some(plan) => plan.open_workspace().await?,
         None => Workspace::open_with_state_dir(&settings.workspace, &settings.state_dir).await?,
     };
+    let revise = env.var("FOCUS_AGENT_PROJECT_REVISION").as_deref() == Ok("1");
+    if revise && (!evolve || !workspace.has_project_memory()) {
+        anyhow::bail!(
+            "FOCUS_AGENT_PROJECT_REVISION requires a named project with FOCUS_AGENT_PROJECT_EVOLUTION enabled"
+        );
+    }
+    let workspace = workspace
+        .with_project_revision_history(evolve)
+        .with_project_revision(revise);
+    let python = env.var(tool_runtime::PYTHON_EXECUTABLE_ENV).ok();
     let RecipeCatalog {
         recipes,
         discovery: recipe_discovery,
-    } = settings.recipe_catalog(workspace.root(), None)?;
+    } = settings.recipe_catalog(workspace.root(), python.as_deref())?;
     let recipes = Arc::new(recipes);
     let provider_profile_digest = profile.as_ref().map(|p| p.digest());
     let prompt_cache_mode = profile
@@ -62,21 +95,24 @@ pub async fn compose_operator_session(
     let model_context_window = profile
         .as_ref()
         .map(|p| u64::try_from(p.context_window).unwrap_or(u64::MAX));
-    let cache_routing = crate::runtime_cache_routing(
+    let cache_routing = crate::cache_routing::runtime_cache_routing_for_environment(
         "session",
         session_plan.is_some(),
         &workspace,
         profile.as_ref(),
+        env,
     )?;
     let maintenance_cache_key = cache_routing
         .as_ref()
         .map(|routing| routing.key_for("compaction", "maintenance"));
+    let maintenance_budget = maintenance_budget(env)?;
+    let maintenance_timeout_secs = maintenance_timeout_secs(env)?;
     let context = build_context_engine(
         policy,
         workspace.state_dir(),
         Some(model.clone()),
-        try_maintenance_transport_from_env()?,
-        &maintenance_budget_from_env()?,
+        maintenance_transport(env)?,
+        &maintenance_budget,
         maintenance_cache_key,
     )
     .await?;
@@ -85,7 +121,9 @@ pub async fn compose_operator_session(
             .map_err(anyhow::Error::msg)?
             .bind_project_memory(&workspace),
     );
-    let mut gate = TaskApprovalGate::new(base_approval).with_host_policies(policies.clone());
+    let mut gate = TaskApprovalGate::new(base_approval)
+        .with_host_policies(policies.clone())
+        .with_separate_project_withdrawal(evolve);
     let resumed = session_plan.is_some_and(|plan| plan.checkpoint.is_some());
     if session_plan.is_some() {
         gate = gate.with_durable_grant_uses(
@@ -140,13 +178,14 @@ pub async fn compose_operator_session(
             ..Default::default()
         }
     };
-    let mut tools = crate::native_services::install_from_env(
+    let mut tools = crate::native_services::install_from_environment(
         BuiltinToolDispatcher::with_config_recipes_and_host_death_watchdog(
             workspace.clone(),
             lifecycle,
             (*recipes).clone(),
             true,
         ),
+        env,
     )?;
     let mut disabled: std::collections::BTreeSet<_> =
         settings.disabled_tools.iter().map(String::as_str).collect();
@@ -189,11 +228,13 @@ pub async fn compose_operator_session(
     );
     config.verification_recipes = Some(recipes.clone());
     config.project_proof_refresh = !recipes.is_empty();
-    let runtime = crate::compose_session_with_receipt_projection(
+    let runtime = crate::compose_runtime(
         config,
+        crate::prompt_layout(env)?,
         system_policy,
         settings.compact_live_verification_receipts
             || (resumed && settings.compact_restored_verification_receipts),
+        env,
     )
     .await?;
     let banner = profile
@@ -209,6 +250,8 @@ pub async fn compose_operator_session(
         prompt_cache_mode,
         model_id,
         model_context_window,
+        maintenance_budget,
+        maintenance_timeout_secs,
     })
 }
 
@@ -224,6 +267,7 @@ pub async fn configure_operator_autonomy(
     settings: &Settings,
     named: bool,
     resume_with_unknown_usage: Option<TaskId>,
+    resume_with_model_change: Option<TaskId>,
 ) -> anyhow::Result<()> {
     let handle = runtime.handle();
     let policy = AutonomousExecutionPolicy {
@@ -243,8 +287,16 @@ pub async fn configure_operator_autonomy(
     handle
         .configure_settled_probe_completion(settings.retain_settled_probe_failures)
         .await?;
+    anyhow::ensure!(
+        resume_with_unknown_usage.is_none() || resume_with_model_change.is_none(),
+        "choose either usage-gap recovery or a model change"
+    );
     if named {
-        if let Some(task_id) = resume_with_unknown_usage {
+        if let Some(task_id) = resume_with_model_change {
+            handle
+                .enable_durable_autonomous_budget_with_model_change(task_id)
+                .await?;
+        } else if let Some(task_id) = resume_with_unknown_usage {
             handle
                 .enable_durable_autonomous_budget_with_unknown_usage(task_id)
                 .await?;
@@ -252,5 +304,69 @@ pub async fn configure_operator_autonomy(
             handle.enable_durable_autonomous_budget().await?;
         }
     }
+    Ok(())
+}
+
+/// Install host-owned defaults for newly created `StartWork` tasks (used by
+/// `BackendDaemon` and dual-transport `agent-host` so `require_verified_completion`,
+/// `criteria`, `required_tools`, and project baseline capture match the CLI
+/// operator session instead of leaving `TaskAnchor` on `OperatorClosureOnly`).
+pub async fn configure_operator_work_task_defaults(
+    runtime: &ComposedRuntime,
+    settings: &Settings,
+    recipes: &VerificationRecipes,
+) -> anyhow::Result<()> {
+    let capture_project_baseline = recipes
+        .as_slice()
+        .iter()
+        .any(|recipe| recipe.uses_project_baseline());
+    let (completion_policy, acceptance_criteria) = if settings.require_verified_completion {
+        let mut criteria = Vec::with_capacity(settings.criteria.len());
+        for criterion in &settings.criteria {
+            let coverage = recipes
+                .coverage_declaration(&criterion.domain)
+                .with_context(|| {
+                    format!(
+                        "operator criterion domain {:?} is not covered by the session's verification recipes",
+                        criterion.domain
+                    )
+                })?;
+            criteria.push(agent_runtime::AcceptanceCriterion::declared(
+                &criterion.description,
+                coverage,
+            ));
+        }
+        (
+            Some(agent_runtime::TaskCompletionPolicy::EvidenceRequired),
+            criteria,
+        )
+    } else {
+        (None, Vec::new())
+    };
+    let required_tools = settings
+        .required_tools
+        .iter()
+        .map(|name| agent_contracts::ToolSurfaceRequirement {
+            tool_name: name.clone(),
+            demand: agent_contracts::ToolSurfaceDemand::MustSurface,
+            reason: "operator session requirement".into(),
+        })
+        .collect::<Vec<_>>();
+    if completion_policy.is_none()
+        && acceptance_criteria.is_empty()
+        && required_tools.is_empty()
+        && !capture_project_baseline
+    {
+        return Ok(());
+    }
+    runtime
+        .handle()
+        .configure_work_task_defaults(agent_runtime::WorkTaskDefaults {
+            completion_policy,
+            acceptance_criteria,
+            required_tools,
+            capture_project_baseline,
+        })
+        .await?;
     Ok(())
 }

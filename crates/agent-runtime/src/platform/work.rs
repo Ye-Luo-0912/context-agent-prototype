@@ -438,6 +438,21 @@ impl WorkControlRouter {
         &self,
         request: PlatformEnvelope<WorkSubmitRequest>,
     ) -> AgentResult<PlatformEnvelope<PlatformResponse<WorkSubmitResponse>>> {
+        self.submit_inner(request, false).await
+    }
+
+    pub async fn submit_with_turn(
+        &self,
+        request: PlatformEnvelope<WorkSubmitRequest>,
+    ) -> AgentResult<PlatformEnvelope<PlatformResponse<WorkSubmitResponse>>> {
+        self.submit_inner(request, true).await
+    }
+
+    async fn submit_inner(
+        &self,
+        request: PlatformEnvelope<WorkSubmitRequest>,
+        include_turn: bool,
+    ) -> AgentResult<PlatformEnvelope<PlatformResponse<WorkSubmitResponse>>> {
         validate_work_submit_request(&self.profile, &request)
             .map_err(|error| AgentError::InvalidRequest(error.to_string()))?;
         let started = Instant::now();
@@ -469,6 +484,7 @@ impl WorkControlRouter {
                 let value = WorkSubmitResponse {
                     disposition,
                     task_id: submission.task_id,
+                    turn_id: include_turn.then_some(submission.turn_id),
                 };
                 self.submit_response(&request, started, PlatformResponse::Success { value })
             }
@@ -488,6 +504,21 @@ impl WorkControlRouter {
     pub async fn continue_work(
         &self,
         request: PlatformEnvelope<WorkContinueRequest>,
+    ) -> AgentResult<PlatformEnvelope<PlatformResponse<WorkContinueResponse>>> {
+        self.continue_work_inner(request, false).await
+    }
+
+    pub async fn continue_work_with_turn(
+        &self,
+        request: PlatformEnvelope<WorkContinueRequest>,
+    ) -> AgentResult<PlatformEnvelope<PlatformResponse<WorkContinueResponse>>> {
+        self.continue_work_inner(request, true).await
+    }
+
+    async fn continue_work_inner(
+        &self,
+        request: PlatformEnvelope<WorkContinueRequest>,
+        include_turn: bool,
     ) -> AgentResult<PlatformEnvelope<PlatformResponse<WorkContinueResponse>>> {
         validate_work_continue_request(&self.profile, &request)
             .map_err(|error| AgentError::InvalidRequest(error.to_string()))?;
@@ -512,7 +543,7 @@ impl WorkControlRouter {
             })
             .await;
         match continued {
-            Ok(crate::ContinueOutcome::Continued { task_id }) => self.continue_response(
+            Ok(crate::ContinueOutcome::Continued { task_id, turn_id }) => self.continue_response(
                 &request,
                 started,
                 PlatformResponse::Success {
@@ -520,6 +551,7 @@ impl WorkControlRouter {
                         task_id: Some(task_id),
                         disposition: WorkContinueDisposition::Continued,
                         active_task_id: None,
+                        turn_id: include_turn.then_some(turn_id),
                     },
                 },
             ),
@@ -532,6 +564,7 @@ impl WorkControlRouter {
                             task_id: None,
                             disposition: WorkContinueDisposition::ExpectedTaskMismatch,
                             active_task_id,
+                            turn_id: None,
                         },
                     },
                 ),
@@ -1049,6 +1082,21 @@ impl WorkControlRouter {
         &self,
         request: PlatformEnvelope<WorkSnapshotRequest>,
     ) -> AgentResult<PlatformEnvelope<PlatformResponse<WorkSnapshotResponse>>> {
+        self.snapshot_inner(request, false).await
+    }
+
+    pub async fn snapshot_with_active_turn(
+        &self,
+        request: PlatformEnvelope<WorkSnapshotRequest>,
+    ) -> AgentResult<PlatformEnvelope<PlatformResponse<WorkSnapshotResponse>>> {
+        self.snapshot_inner(request, true).await
+    }
+
+    async fn snapshot_inner(
+        &self,
+        request: PlatformEnvelope<WorkSnapshotRequest>,
+        include_active_turn: bool,
+    ) -> AgentResult<PlatformEnvelope<PlatformResponse<WorkSnapshotResponse>>> {
         validate_work_snapshot_request(&self.profile, &request)
             .map_err(|error| AgentError::InvalidRequest(error.to_string()))?;
         let started = Instant::now();
@@ -1206,6 +1254,9 @@ impl WorkControlRouter {
                 },
             }),
             last_turn_result: status.last_turn_result,
+            active_turn_id: include_active_turn
+                .then_some(status.active_turn_id)
+                .flatten(),
         };
         self.snapshot_response(&request, started, PlatformResponse::Success { value })
     }

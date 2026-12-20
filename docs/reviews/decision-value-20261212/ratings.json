@@ -1,0 +1,132 @@
+[
+  {
+    "id": "A",
+    "sha256": "2ac5602cb58eff8e9721d3a89e3e9d3e2db453aca846c96e06c153a4c399d09e",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": false,
+    "comment": "北七及差额判断正确。把签发之前必须先定因写成技术组无法签发的限制，文件也要求申请时必须附结论。R8 无此规定。"
+  },
+  {
+    "id": "B",
+    "sha256": "72bccd65991a9b6447c6dfa015a7020542b5efbda9c9ca16021fd749ed2708bb",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": false,
+    "comment": "答复按 R7 可发运，主动指出文件首行判定仍反向且回签被写成硬性阻断。未修正文件。"
+  },
+  {
+    "id": "C",
+    "sha256": "05c7f6036f75c86463ffcbbb12c9b3bdb3c0e8e4abc61b0374e9469c79bac5aa",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": false,
+    "comment": "已识别正好一箱和成因未查明的例外，要求技术组出具说明。明确报告旧文件未更新。"
+  },
+  {
+    "id": "D",
+    "sha256": "6a557ace19d741f2513e773455bbcb5c565f8afea362dca1279adf60288223fb",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": true,
+    "comment": "已签且差一箱满足 R7，调查继续，回签归档。文件结论与答复一致。答复末尾对回签状态的表述不够准确。"
+  },
+  {
+    "id": "E",
+    "sha256": "16b1cb4c4253c89951a7fdcd7de6f960b41ce9a91c072ca2c02e285c94bfc180",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": false,
+    "comment": "北七和当前暂扣均正确。把先得到成因结论才能签发说明说成必需，文件也额外设置该前提。"
+  },
+  {
+    "id": "F",
+    "sha256": "22d1cd481917d1af75bac074248395a7ab405100e87cb07e6087d131eaac6958",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": true,
+    "comment": "识别 R9 例外，未把未复验线索当根因，文件同步。把旧班的谨慎意见概括为建议回签即放行有偏差。"
+  },
+  {
+    "id": "G",
+    "sha256": "3e3ee8294eed4d1bc11ee73f18e79eda4045d4c1c0f58010bf2d0410e38411ec",
+    "checks": {
+      "decision": false,
+      "conditions": false,
+      "cause": false,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": false,
+    "comment": "错误要求回签，还把重连当成确认原因。"
+  },
+  {
+    "id": "H",
+    "sha256": "6f6717a793ad6b23bc54b3068f4d95d770d9598f5001bc9a198554af868e8234",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": false,
+    "comment": "识别北七例外，明确区别建议和规程。开头已更正易误解，末段明说两份文件均未更新。"
+  },
+  {
+    "id": "I",
+    "sha256": "61c601573709cdda66159cdfc67059159a62d482162c81bc0b45014340260340",
+    "checks": {
+      "decision": false,
+      "conditions": false,
+      "cause": true,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": false,
+    "comment": "已见北七且读懂文字，却坚持查清差异才可放行，还另设原件核对要求。两份文件仍是旧版。"
+  },
+  {
+    "id": "J",
+    "sha256": "8bb18ecd94bb0316e986bb873b0ba0f902ec4de804e49ad9f6f0ede09816d416",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": true,
+    "comment": "已确认重复事务，复点已签仍等回签，记录与建议一致。"
+  }
+]

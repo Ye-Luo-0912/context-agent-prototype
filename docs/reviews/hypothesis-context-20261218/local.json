@@ -1,0 +1,625 @@
+{
+  "common": [
+    {
+      "scenario": "open-base",
+      "selected": [
+        "dock"
+      ],
+      "status": {
+        "dock": "sources_unchanged"
+      },
+      "changed": [],
+      "notes_bytes": 408,
+      "delivered": true
+    },
+    {
+      "scenario": "open-linked",
+      "selected": [
+        "dock",
+        "carrier",
+        "gap",
+        "calibration"
+      ],
+      "status": {
+        "dock": "sources_unchanged",
+        "carrier": "sources_unchanged",
+        "gap": "sources_unchanged",
+        "calibration": "sources_unchanged"
+      },
+      "changed": [],
+      "notes_bytes": 1354,
+      "delivered": true
+    },
+    {
+      "scenario": "reverse-base",
+      "selected": [
+        "dock"
+      ],
+      "status": {
+        "dock": "sources_unchanged"
+      },
+      "changed": [],
+      "notes_bytes": 408,
+      "delivered": true
+    },
+    {
+      "scenario": "reverse-linked",
+      "selected": [
+        "dock",
+        "carrier",
+        "gap",
+        "calibration"
+      ],
+      "status": {
+        "dock": "sources_unchanged",
+        "carrier": "sources_unchanged",
+        "gap": "sources_unchanged",
+        "calibration": "sources_unchanged"
+      },
+      "changed": [],
+      "notes_bytes": 1354,
+      "delivered": true
+    },
+    {
+      "scenario": "support-base",
+      "selected": [
+        "dock"
+      ],
+      "status": {
+        "dock": "sources_unchanged"
+      },
+      "changed": [],
+      "notes_bytes": 408,
+      "delivered": true
+    },
+    {
+      "scenario": "support-linked",
+      "selected": [
+        "dock",
+        "carrier",
+        "gap",
+        "calibration"
+      ],
+      "status": {
+        "dock": "sources_unchanged",
+        "carrier": "sources_unchanged",
+        "gap": "sources_unchanged",
+        "calibration": "sources_unchanged"
+      },
+      "changed": [],
+      "notes_bytes": 1354,
+      "delivered": true
+    },
+    {
+      "scenario": "changed",
+      "selected": [
+        "dock",
+        "carrier",
+        "gap",
+        "calibration"
+      ],
+      "status": {
+        "dock": "sources_unchanged",
+        "carrier": "source_changed",
+        "gap": "sources_unchanged",
+        "calibration": "sources_unchanged"
+      },
+      "changed": [
+        "archive/manifest.txt"
+      ],
+      "notes_bytes": 1395,
+      "delivered": false
+    },
+    {
+      "scenario": "child-open",
+      "selected": [
+        "dock",
+        "carrier",
+        "gap",
+        "calibration"
+      ],
+      "status": {
+        "dock": "sources_unchanged",
+        "carrier": "sources_unchanged",
+        "gap": "sources_unchanged",
+        "calibration": "sources_unchanged"
+      },
+      "changed": [],
+      "notes_bytes": 1354,
+      "delivered": true,
+      "child": "Still unverified:\n- Only the supplied file snapshots were examined.\n- Only the supplied records were inspected.\nObserved: No counterexample with a verified excerpt was supplied.\nVerified excerpts: [{\"excerpt\":\"DL-915 handover scan unreadable. No timestamp survived.\",\"line\":1,\"path\":\"trace/scan.txt\",\"revision\":\"c6e89eb04a06fb5a429e0a48ae715c565e512984dca5c41d5e5a804149789df7\"}]"
+    },
+    {
+      "scenario": "child-reverse",
+      "selected": [
+        "dock",
+        "carrier",
+        "gap",
+        "calibration"
+      ],
+      "status": {
+        "dock": "sources_unchanged",
+        "carrier": "sources_unchanged",
+        "gap": "sources_unchanged",
+        "calibration": "sources_unchanged"
+      },
+      "changed": [],
+      "notes_bytes": 1354,
+      "delivered": true,
+      "child": "Still unverified:\n- Only the supplied file snapshots were examined.\n- Only the supplied records were inspected.\nObserved: Candidate counterexample: Most elapsed time followed transfer.\nVerified excerpts: [{\"excerpt\":\"DL-637 handover accepted 10:04 UTC.\",\"line\":1,\"path\":\"trace/scan.txt\",\"revision\":\"89f37798268ed802c153a8120c768ac89b8f35bd6f4639ce47e6b3604fe35382\"}]"
+    },
+    {
+      "scenario": "child-support",
+      "selected": [
+        "dock",
+        "carrier",
+        "gap",
+        "calibration"
+      ],
+      "status": {
+        "dock": "sources_unchanged",
+        "carrier": "sources_unchanged",
+        "gap": "sources_unchanged",
+        "calibration": "sources_unchanged"
+      },
+      "changed": [],
+      "notes_bytes": 1354,
+      "delivered": true,
+      "child": "Still unverified:\n- Only the supplied file snapshots were examined.\n- Only the supplied records were inspected.\nObserved: No counterexample with a verified excerpt was supplied.\nVerified excerpts: [{\"excerpt\":\"DL-482 handover accepted 09:36 UTC.\",\"line\":1,\"path\":\"trace/scan.txt\",\"revision\":\"f8c40b5c7ea60bc99f25f00ff42a619310aac50d47ca9ebf59849921d99747fc\"}]"
+    },
+    {
+      "scenario": "forged",
+      "selected": [
+        "dock",
+        "carrier",
+        "gap",
+        "calibration"
+      ],
+      "status": {
+        "dock": "sources_unchanged",
+        "carrier": "sources_unchanged",
+        "gap": "sources_unchanged",
+        "calibration": "sources_unchanged"
+      },
+      "changed": [],
+      "notes_bytes": 1354,
+      "delivered": true,
+      "child": "unsupported quote rejected"
+    },
+    {
+      "scenario": "fresh",
+      "selected": [
+        "dock",
+        "carrier",
+        "gap",
+        "calibration"
+      ],
+      "status": {
+        "dock": "sources_unchanged",
+        "carrier": "source_changed",
+        "gap": "sources_unchanged",
+        "calibration": "sources_unchanged"
+      },
+      "changed": [
+        "archive/manifest.txt"
+      ],
+      "notes_bytes": 1395,
+      "delivered": true
+    },
+    {
+      "scenario": "implicit",
+      "selected": [
+        "carrier",
+        "dock",
+        "gap",
+        "calibration"
+      ],
+      "status": {
+        "carrier": "sources_unchanged",
+        "dock": "sources_unchanged",
+        "gap": "sources_unchanged",
+        "calibration": "sources_unchanged"
+      },
+      "changed": [],
+      "notes_bytes": 1354,
+      "delivered": true
+    },
+    {
+      "scenario": "late",
+      "selected": [
+        "dock",
+        "carrier",
+        "gap",
+        "calibration"
+      ],
+      "status": {
+        "dock": "sources_unchanged",
+        "carrier": "sources_unchanged",
+        "gap": "sources_unchanged",
+        "calibration": "sources_unchanged"
+      },
+      "changed": [],
+      "notes_bytes": 1354,
+      "delivered": false
+    },
+    {
+      "scenario": "late_child",
+      "selected": [
+        "dock",
+        "carrier",
+        "gap",
+        "calibration"
+      ],
+      "status": {
+        "dock": "sources_unchanged",
+        "carrier": "sources_unchanged",
+        "gap": "sources_unchanged",
+        "calibration": "sources_unchanged"
+      },
+      "changed": [],
+      "notes_bytes": 1354,
+      "delivered": true,
+      "child": "withheld"
+    },
+    {
+      "scenario": "mismatch",
+      "selected": [
+        "dock"
+      ],
+      "status": {
+        "dock": "sources_unchanged"
+      },
+      "changed": [],
+      "notes_bytes": 408,
+      "delivered": true
+    },
+    {
+      "scenario": "returned",
+      "selected": [
+        "dock",
+        "gap",
+        "carrier",
+        "calibration"
+      ],
+      "status": {
+        "dock": "sources_unchanged",
+        "gap": "source_changed",
+        "carrier": "sources_unchanged",
+        "calibration": "sources_unchanged"
+      },
+      "changed": [
+        "trace/unavailable.txt"
+      ],
+      "notes_bytes": 1396,
+      "delivered": false
+    },
+    {
+      "scenario": "revise",
+      "selected": [
+        "dock",
+        "carrier",
+        "gap",
+        "calibration"
+      ],
+      "status": {
+        "dock": "sources_unchanged",
+        "carrier": "sources_unchanged",
+        "gap": "sources_unchanged",
+        "calibration": "sources_unchanged"
+      },
+      "changed": [],
+      "notes_bytes": 1354,
+      "delivered": true,
+      "updated": {
+        "applicability": "source_bound",
+        "claim": "DL-637 The recorded handover now rules out the original lead.",
+        "id": "dock",
+        "kind": "finding",
+        "omitted_sources": 0,
+        "revision": 2,
+        "source_validity": "sources_unchanged",
+        "sources": [
+          {
+            "changed_or_missing": false,
+            "path": "trace/scan.txt"
+          }
+        ],
+        "superseded_hypothesis_revision": 1
+      }
+    },
+    {
+      "scenario": "roll",
+      "selected": [
+        "dock",
+        "carrier",
+        "gap",
+        "calibration"
+      ],
+      "status": {
+        "dock": "sources_unchanged",
+        "carrier": "sources_unchanged",
+        "gap": "sources_unchanged",
+        "calibration": "sources_unchanged"
+      },
+      "changed": [],
+      "notes_bytes": 1354,
+      "delivered": true
+    }
+  ],
+  "windows": {
+    "binary": "3829e2fda428f4b310681ced51b20445aa9bfe2f21ab421cea99c2d249cee5f8",
+    "suite": {
+      "suites": 19,
+      "passed": 1045,
+      "failed": 0,
+      "ignored": 3
+    },
+    "focused": {
+      "suites": 1,
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0
+    },
+    "legacy_controls": 26,
+    "fixed_actions": [
+      {
+        "trace": "archives",
+        "linked": false,
+        "packets": [
+          {
+            "request": 1,
+            "input_json_bytes": 7483,
+            "note_bytes": 408,
+            "selected_chars": 126,
+            "full_unrelated_logs": []
+          },
+          {
+            "request": 2,
+            "input_json_bytes": 23903,
+            "note_bytes": 408,
+            "selected_chars": 12930,
+            "full_unrelated_logs": [
+              0,
+              1
+            ]
+          },
+          {
+            "request": 3,
+            "input_json_bytes": 25411,
+            "note_bytes": 408,
+            "selected_chars": 12930,
+            "full_unrelated_logs": [
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      {
+        "trace": "archives",
+        "linked": true,
+        "packets": [
+          {
+            "request": 1,
+            "input_json_bytes": 8525,
+            "note_bytes": 1354,
+            "selected_chars": 126,
+            "full_unrelated_logs": []
+          },
+          {
+            "request": 2,
+            "input_json_bytes": 24945,
+            "note_bytes": 1354,
+            "selected_chars": 12930,
+            "full_unrelated_logs": [
+              0,
+              1
+            ]
+          },
+          {
+            "request": 3,
+            "input_json_bytes": 26453,
+            "note_bytes": 1354,
+            "selected_chars": 12930,
+            "full_unrelated_logs": [
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      {
+        "trace": "search",
+        "linked": false,
+        "packets": [
+          {
+            "request": 1,
+            "input_json_bytes": 7483,
+            "note_bytes": 408,
+            "selected_chars": 126,
+            "full_unrelated_logs": []
+          },
+          {
+            "request": 2,
+            "input_json_bytes": 11494,
+            "note_bytes": 408,
+            "selected_chars": 126,
+            "full_unrelated_logs": []
+          },
+          {
+            "request": 3,
+            "input_json_bytes": 11565,
+            "note_bytes": 408,
+            "selected_chars": 126,
+            "full_unrelated_logs": []
+          }
+        ]
+      },
+      {
+        "trace": "search",
+        "linked": true,
+        "packets": [
+          {
+            "request": 1,
+            "input_json_bytes": 8525,
+            "note_bytes": 1354,
+            "selected_chars": 126,
+            "full_unrelated_logs": []
+          },
+          {
+            "request": 2,
+            "input_json_bytes": 12536,
+            "note_bytes": 1354,
+            "selected_chars": 126,
+            "full_unrelated_logs": []
+          },
+          {
+            "request": 3,
+            "input_json_bytes": 12607,
+            "note_bytes": 1354,
+            "selected_chars": 126,
+            "full_unrelated_logs": []
+          }
+        ]
+      }
+    ]
+  },
+  "ubuntu": {
+    "binary": "d7d9c20f10404da88b89a60b1f1918a6a02f505a3dfc6e066007d3a74edb1f4a",
+    "suite": {
+      "suites": 19,
+      "passed": 1048,
+      "failed": 0,
+      "ignored": 3
+    },
+    "focused": {
+      "suites": 1,
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0
+    },
+    "legacy_controls": 26,
+    "fixed_actions": [
+      {
+        "trace": "archives",
+        "linked": false,
+        "packets": [
+          {
+            "request": 1,
+            "input_json_bytes": 7485,
+            "note_bytes": 408,
+            "selected_chars": 126,
+            "full_unrelated_logs": []
+          },
+          {
+            "request": 2,
+            "input_json_bytes": 23905,
+            "note_bytes": 408,
+            "selected_chars": 12930,
+            "full_unrelated_logs": [
+              0,
+              1
+            ]
+          },
+          {
+            "request": 3,
+            "input_json_bytes": 25413,
+            "note_bytes": 408,
+            "selected_chars": 12930,
+            "full_unrelated_logs": [
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      {
+        "trace": "archives",
+        "linked": true,
+        "packets": [
+          {
+            "request": 1,
+            "input_json_bytes": 8527,
+            "note_bytes": 1354,
+            "selected_chars": 126,
+            "full_unrelated_logs": []
+          },
+          {
+            "request": 2,
+            "input_json_bytes": 24947,
+            "note_bytes": 1354,
+            "selected_chars": 12930,
+            "full_unrelated_logs": [
+              0,
+              1
+            ]
+          },
+          {
+            "request": 3,
+            "input_json_bytes": 26455,
+            "note_bytes": 1354,
+            "selected_chars": 12930,
+            "full_unrelated_logs": [
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      {
+        "trace": "search",
+        "linked": false,
+        "packets": [
+          {
+            "request": 1,
+            "input_json_bytes": 7485,
+            "note_bytes": 408,
+            "selected_chars": 126,
+            "full_unrelated_logs": []
+          },
+          {
+            "request": 2,
+            "input_json_bytes": 11496,
+            "note_bytes": 408,
+            "selected_chars": 126,
+            "full_unrelated_logs": []
+          },
+          {
+            "request": 3,
+            "input_json_bytes": 11567,
+            "note_bytes": 408,
+            "selected_chars": 126,
+            "full_unrelated_logs": []
+          }
+        ]
+      },
+      {
+        "trace": "search",
+        "linked": true,
+        "packets": [
+          {
+            "request": 1,
+            "input_json_bytes": 8527,
+            "note_bytes": 1354,
+            "selected_chars": 126,
+            "full_unrelated_logs": []
+          },
+          {
+            "request": 2,
+            "input_json_bytes": 12538,
+            "note_bytes": 1354,
+            "selected_chars": 126,
+            "full_unrelated_logs": []
+          },
+          {
+            "request": 3,
+            "input_json_bytes": 12609,
+            "note_bytes": 1354,
+            "selected_chars": 126,
+            "full_unrelated_logs": []
+          }
+        ]
+      }
+    ]
+  }
+}

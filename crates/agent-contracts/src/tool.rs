@@ -2214,6 +2214,131 @@ pub struct CompletionProposal {
     pub artifacts: Vec<String>,
 }
 
+pub const REVIEW_FILE_TOOL: &str = "review.file";
+pub const COUNTEREXAMPLE_TOOL: &str = "review.counterexample";
+pub const MAX_COUNTEREXAMPLE_PATHS: usize = 4;
+pub const MAX_COUNTEREXAMPLE_CANDIDATES: usize = 12;
+pub const MAX_COUNTEREXAMPLE_SOURCE_BYTES: usize = 2048;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CounterexampleRequest {
+    pub claim: String,
+    pub paths: Vec<String>,
+    /// Names only. Selecting a file still needs a separate admitted read.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub candidates: Vec<String>,
+}
+
+impl CounterexampleRequest {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.claim.trim().is_empty() || self.claim.chars().count() > 400 {
+            return Err("claim must contain 1..=400 characters".into());
+        }
+        if self.paths.is_empty()
+            || self.paths.len() > MAX_COUNTEREXAMPLE_PATHS
+            || self.paths.iter().enumerate().any(|(index, path)| {
+                !crate::resource_path_has_exact_identity(path)
+                    || crate::canonical_workspace_relative_path(path).as_deref()
+                        != Some(path.as_str())
+                    || self.paths[..index].contains(path)
+            })
+        {
+            return Err(
+                "supply one to four distinct, canonical workspace-relative file paths".into(),
+            );
+        }
+        if self.candidates.len() > MAX_COUNTEREXAMPLE_CANDIDATES
+            || (!self.candidates.is_empty() && self.paths.len() >= MAX_COUNTEREXAMPLE_PATHS)
+            || self.candidates.iter().enumerate().any(|(index, path)| {
+                !crate::resource_path_has_exact_identity(path)
+                    || crate::canonical_workspace_relative_path(path).as_deref()
+                        != Some(path.as_str())
+                    || self.paths.contains(path)
+                    || self.candidates[..index].contains(path)
+            })
+        {
+            return Err(
+                "use up to twelve distinct candidate paths and leave at least one review slot"
+                    .into(),
+            );
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CounterexampleSource {
+    pub path: String,
+    pub revision: crate::ContentDigest,
+    pub text: String,
+}
+
+impl CounterexampleSource {
+    pub fn window(&self) -> crate::FileBodyWindow {
+        crate::FileBodyWindow {
+            path: self.path.clone(),
+            revision: Some(self.revision.to_string()),
+            start_line: Some(1),
+            end_line: Some(self.text.lines().count().max(1) as u32),
+            covers_file: true,
+            complete: true,
+        }
+    }
+}
+
+/// Native observations available to the scoped reviewer, separate from the
+/// parent's tool result. Exact bytes are checked again before dispatch.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CounterexampleObservation {
+    pub request: CounterexampleRequest,
+    pub sources: Vec<CounterexampleSource>,
+}
+
+impl CounterexampleObservation {
+    pub fn validate(&self) -> Result<(), String> {
+        self.request.validate()?;
+        if self.sources.is_empty()
+            || self.sources.len() > self.request.paths.len()
+            || self.sources.iter().enumerate().any(|(index, source)| {
+                !self.request.paths.contains(&source.path)
+                    || self.sources[..index]
+                        .iter()
+                        .any(|prior| prior.path == source.path)
+                    || source.text.len() > MAX_COUNTEREXAMPLE_SOURCE_BYTES
+                    || crate::ContentDigest::sha256_bytes(source.text.as_bytes()) != source.revision
+            })
+        {
+            return Err("counterexample source observations are incomplete or invalid".into());
+        }
+        Ok(())
+    }
+}
+
+/// Request an independent reading of an existing observation in this turn.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FileReviewRequest {
+    pub path: String,
+    pub question: String,
+}
+
+impl FileReviewRequest {
+    pub fn validate(&self) -> Result<(), String> {
+        if !crate::resource_path_has_exact_identity(&self.path)
+            || crate::canonical_workspace_relative_path(&self.path).as_deref() != Some(&self.path)
+        {
+            return Err("review.file needs an exact workspace-relative path".into());
+        }
+        if self.question.trim().is_empty() || self.question.chars().count() > 400 {
+            return Err("review.file question must contain 1..=400 characters".into());
+        }
+        Ok(())
+    }
+}
+
 /// A directive a tool attaches to its output asking the runtime to change
 /// runtime-owned state (a context `gc_hint` / `tag` / `lease` / `collect`,
 /// or a structured task completion). Unlike a plain `ToolOutput` field —
@@ -2224,6 +2349,9 @@ pub struct CompletionProposal {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RuntimeDirective {
     Context(ContextAction),
+    /// Bind the admitted context.manage view arguments to earlier native
+    /// reads in this turn. No context-store change or resource access.
+    AdjustReadView,
     /// The model proposes completing the active task with a typed outcome.
     /// Executed at the turn's safe point (after the turn commits), so the
     /// completion never races an in-flight operation.
@@ -2233,6 +2361,8 @@ pub enum RuntimeDirective {
     /// goal/constraints 字段，用户权威边界不可能被此指令触碰。
     UpdateTaskProgress(TaskProgressProposal),
     TaskNotes(crate::TaskNoteRequest),
+    ReviewFile(FileReviewRequest),
+    CounterexampleReview(CounterexampleObservation),
     ProjectMemory(crate::ProjectMemoryRequest),
     /// Model-reported continuation/yield intent. Runtime validates its exact
     /// active task/anchor and evidence references; it grants no authority.

@@ -77,6 +77,76 @@ fn explicit_mode_maps_only_the_valid_boundary_and_preserves_all_roles_and_text()
 }
 
 #[test]
+fn protocol_before_context_explicit_mode_maps_static_and_stable_boundaries() {
+    let mut turn = TurnFrame::new("full user directive");
+    turn.push_tool_calls(vec![agent_contracts::ToolCall {
+        id: "call-1".into(),
+        name: "fs.read".into(),
+        arguments: json!({"path":"src/lib.rs"}),
+    }]);
+    turn.push_tool_result(
+        agent_contracts::ToolOutput {
+            call_id: "call-1".into(),
+            tool_name: "fs.read".into(),
+            ok: true,
+            summary: "read".into(),
+            model_content: "fn main() {}".into(),
+            artifact_ref: None,
+            metadata: json!({}),
+        },
+        None,
+        agent_contracts::ToolExecutionFacts::empty(),
+    );
+    let request = ModelInput {
+        layout: PromptLayout::ProtocolBeforeContext,
+        system_policy: vec![ModelMessage::system("policy")],
+        turn_frame: turn,
+        context_frame: vec![ModelMessage::user("dynamic evidence")],
+        focus_frame: Some("current focus".into()),
+        ..Default::default()
+    }
+    .into_request(json!({}), Default::default());
+    assert!(request.prompt_reuse_boundary().is_none());
+    assert!(request.protocol_reuse_boundary().is_some());
+
+    let cached = wire(&request, OpenAiPromptCacheMode::ResponsesExplicit);
+    assert_eq!(cached["prompt_cache_options"], json!({"mode":"explicit"}));
+    let items = cached["input"].as_array().unwrap();
+    // Static policy boundary (index 0) and stable exchange boundary on
+    // function_call_output (index 3) both carry explicit breakpoints.
+    assert_eq!(
+        items[0]["content"][0]["prompt_cache_breakpoint"],
+        json!({"mode":"explicit"})
+    );
+    assert_eq!(
+        items[3]["output"][0]["prompt_cache_breakpoint"],
+        json!({"mode":"explicit"})
+    );
+    // Dynamic tail remains unmarked.
+    assert!(items[4]["content"].is_string());
+    assert!(items[5]["content"].is_string());
+
+    // Tampering with the prefix invalidates the protocol proof -> under
+    // ExplicitOnly policy, falls back to the zero-breakpoint explicit shape.
+    let mut stale = request.clone();
+    stale.messages[1].content = "tampered directive".into();
+    let stale_wire = wire(&stale, OpenAiPromptCacheMode::ResponsesExplicit);
+    assert_eq!(
+        stale_wire["prompt_cache_options"],
+        json!({"mode":"explicit"})
+    );
+    for item in stale_wire["input"].as_array().unwrap() {
+        for field in ["content", "output"] {
+            if let Some(blocks) = item[field].as_array() {
+                for block in blocks {
+                    assert!(block.get("prompt_cache_breakpoint").is_none());
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn default_unknown_and_stale_hints_keep_historical_wire_bytes() {
     let request = request();
     let mut no_hint = request.clone();

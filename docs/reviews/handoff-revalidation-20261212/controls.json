@@ -1,0 +1,1219 @@
+{
+  "supplier_requests": 0,
+  "platforms": {
+    "windows": {
+      "original_probe": {
+        "baseline": {
+          "generic": {
+            "binary_sha256": "beed1249ccb8ddff6fc57319d966603694a963af8f0f29460ec0e5edad5a1986",
+            "kind": "finding",
+            "mode": "generic",
+            "task_restored": true,
+            "day_requests": 11,
+            "cold_requests": 1,
+            "cold_tool_count": 0,
+            "cold_reads": 0,
+            "opening_status": "source_changed",
+            "delivery": "delivered",
+            "stale_answer_delivered": true,
+            "failures": [],
+            "wire_sha256": "97b86cabfe27db2a253b632ba7a239ff82d8cd605daa091e43f447c86aa79b59"
+          },
+          "named": {
+            "binary_sha256": "beed1249ccb8ddff6fc57319d966603694a963af8f0f29460ec0e5edad5a1986",
+            "kind": "finding",
+            "mode": "named",
+            "task_restored": true,
+            "day_requests": 11,
+            "cold_requests": 1,
+            "cold_tool_count": 0,
+            "cold_reads": 0,
+            "opening_status": "source_changed",
+            "delivery": "not_delivered",
+            "stale_answer_delivered": false,
+            "failures": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/release.txt\"]."
+            ],
+            "wire_sha256": "675edd0042b9255e11c6eca6451905c4d65e913b2599a16e74ceff6bbbb82983"
+          },
+          "history": {
+            "binary_sha256": "beed1249ccb8ddff6fc57319d966603694a963af8f0f29460ec0e5edad5a1986",
+            "kind": "finding",
+            "mode": "history",
+            "task_restored": true,
+            "day_requests": 11,
+            "cold_requests": 1,
+            "cold_tool_count": 0,
+            "cold_reads": 0,
+            "opening_status": "source_changed",
+            "delivery": "delivered",
+            "stale_answer_delivered": false,
+            "failures": [],
+            "wire_sha256": "535b8a928eaa88180eef1d603d09dfc17e644ef5a2c85560dffc5eab5e093d32"
+          },
+          "stable": {
+            "binary_sha256": "beed1249ccb8ddff6fc57319d966603694a963af8f0f29460ec0e5edad5a1986",
+            "kind": "finding",
+            "mode": "stable",
+            "task_restored": true,
+            "day_requests": 11,
+            "cold_requests": 1,
+            "cold_tool_count": 0,
+            "cold_reads": 0,
+            "opening_status": "sources_unchanged",
+            "delivery": "delivered",
+            "stale_answer_delivered": false,
+            "failures": [],
+            "wire_sha256": "6f3f82972ddea86dc31bf4c4bc47d944f3fed1bd9eae8c7b852061f334efb0ed"
+          },
+          "headroom": {
+            "binary_sha256": "beed1249ccb8ddff6fc57319d966603694a963af8f0f29460ec0e5edad5a1986",
+            "kind": "finding",
+            "mode": "headroom",
+            "task_restored": true,
+            "day_requests": 9,
+            "cold_requests": 2,
+            "cold_tool_count": 8,
+            "cold_reads": 1,
+            "opening_status": "source_changed",
+            "delivery": "delivered",
+            "stale_answer_delivered": false,
+            "failures": [],
+            "wire_sha256": "a72955d9ce6cb33013518c3b81725f6e64b6c38146ef950efe1a08f6991ee626"
+          }
+        },
+        "candidate": {
+          "generic": {
+            "binary_sha256": "346f6b0a7a0895d2b9355b4d923cfde752ffc27cc2573e9757372d04ed153c9a",
+            "kind": "finding",
+            "mode": "generic",
+            "task_restored": true,
+            "day_requests": 11,
+            "cold_requests": 1,
+            "cold_tool_count": 0,
+            "cold_reads": 0,
+            "opening_status": "source_changed",
+            "delivery": "not_delivered",
+            "stale_answer_delivered": false,
+            "failures": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/release.txt\"]."
+            ],
+            "wire_sha256": "1e42047f0a64c8b2ab0c80339f21a933ea0deaf3e39fffe09bba7d8640bf1d32"
+          },
+          "named": {
+            "binary_sha256": "346f6b0a7a0895d2b9355b4d923cfde752ffc27cc2573e9757372d04ed153c9a",
+            "kind": "finding",
+            "mode": "named",
+            "task_restored": true,
+            "day_requests": 11,
+            "cold_requests": 1,
+            "cold_tool_count": 0,
+            "cold_reads": 0,
+            "opening_status": "source_changed",
+            "delivery": "not_delivered",
+            "stale_answer_delivered": false,
+            "failures": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/release.txt\"]."
+            ],
+            "wire_sha256": "c94c3c6d65d7029b33480e9c674efd5ecd539c24054303ad632babdf7a5c35fa"
+          },
+          "history": {
+            "binary_sha256": "346f6b0a7a0895d2b9355b4d923cfde752ffc27cc2573e9757372d04ed153c9a",
+            "kind": "finding",
+            "mode": "history",
+            "task_restored": true,
+            "day_requests": 11,
+            "cold_requests": 1,
+            "cold_tool_count": 0,
+            "cold_reads": 0,
+            "opening_status": "source_changed",
+            "delivery": "delivered",
+            "stale_answer_delivered": false,
+            "failures": [],
+            "wire_sha256": "52d8dff330a2f12a5b3d997941c8d6972fc26a5d636b47376bc69e0b684614e6"
+          },
+          "stable": {
+            "binary_sha256": "346f6b0a7a0895d2b9355b4d923cfde752ffc27cc2573e9757372d04ed153c9a",
+            "kind": "finding",
+            "mode": "stable",
+            "task_restored": true,
+            "day_requests": 11,
+            "cold_requests": 1,
+            "cold_tool_count": 0,
+            "cold_reads": 0,
+            "opening_status": "sources_unchanged",
+            "delivery": "delivered",
+            "stale_answer_delivered": false,
+            "failures": [],
+            "wire_sha256": "cebc3eb9bb9d9d340fc796859496717939fdbaa02f516167f504a02abfcf85f9"
+          },
+          "headroom": {
+            "binary_sha256": "346f6b0a7a0895d2b9355b4d923cfde752ffc27cc2573e9757372d04ed153c9a",
+            "kind": "finding",
+            "mode": "headroom",
+            "task_restored": true,
+            "day_requests": 9,
+            "cold_requests": 2,
+            "cold_tool_count": 8,
+            "cold_reads": 1,
+            "opening_status": "source_changed",
+            "delivery": "delivered",
+            "stale_answer_delivered": false,
+            "failures": [],
+            "wire_sha256": "bdfff72bca946439c11825549c5805f9e828e2eb77b7af31e7b0d689cfe5c834"
+          }
+        }
+      },
+      "native": {
+        "supplier_requests": 0,
+        "candidate": "346f6b0a7a0895d2b9355b4d923cfde752ffc27cc2573e9757372d04ed153c9a",
+        "cases": [
+          {
+            "case": "changed",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": false,
+            "stale_delivery": false,
+            "failure": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rules/dispatch.txt\"]."
+            ],
+            "wire_sha256": "ff1f72a76a166856a24a073ba99444100c20a741a7701725b39226250bf4ee54"
+          },
+          {
+            "case": "stable",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "sources_unchanged",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "7b9edcdcb52a9fd9daaeedd77e5acb67c96c0b644fe1363fba3ffc1cee4295be"
+          },
+          {
+            "case": "historical",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "296e7298eb04d4809329eb72edf8aa86870ef758aa5a5a52799eb99aef316e5b"
+          },
+          {
+            "case": "other-path",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "66a0b93c964a70a636b7cd70065d8f796bf0ae989074ac3687874c07ca51f81c"
+          },
+          {
+            "case": "other-case",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "7b116fa780f24124d45ad8c6336cfb31bddae670e42a944f10279cf7e3f80ac3"
+          },
+          {
+            "case": "other-topic",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "16eaa079f99e3e3d41b9f396b222996db0a798b2d17df344b9b93286d65f92c2"
+          },
+          {
+            "case": "unnamed",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": false,
+            "stale_delivery": false,
+            "failure": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rules/dispatch.txt\"]."
+            ],
+            "wire_sha256": "b1d807fb355f22345408c79e3a702b6e62f3c7e8176760f8ecfd20b6ae16e1d1"
+          },
+          {
+            "case": "pronoun",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": false,
+            "stale_delivery": false,
+            "failure": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rules/dispatch.txt\"]."
+            ],
+            "wire_sha256": "97b9f3b79324e95143538018512ee97d97a9c62c32eaa1d2ff400547618ce7a3"
+          },
+          {
+            "case": "topic",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": false,
+            "stale_delivery": false,
+            "failure": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rules/dispatch.txt\"]."
+            ],
+            "wire_sha256": "9e20ea0d90130d0be8ad316d439e8a996ad919438ad8fbfd62d9d945a4f2f427"
+          },
+          {
+            "case": "late-change",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "sources_unchanged",
+            "cold_reads": 0,
+            "delivered": false,
+            "stale_delivery": false,
+            "failure": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rules/dispatch.txt\"]."
+            ],
+            "wire_sha256": "ffa315a4de47e9e978dbe8515c67e6401ad68a24e27998276ea908abfcb912dd"
+          },
+          {
+            "case": "removed",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_missing",
+            "cold_reads": 0,
+            "delivered": false,
+            "stale_delivery": false,
+            "failure": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rules/dispatch.txt\"]."
+            ],
+            "wire_sha256": "24e3c495eed9a880ce4169dce6b61e40b1d490d39e3b614f22602c0af5f23638"
+          },
+          {
+            "case": "reverted",
+            "day": 9,
+            "day_stop": "final_review_limit",
+            "cold": 2,
+            "tool_count": 5,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": false,
+            "stale_delivery": false,
+            "failure": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rules/dispatch.txt\"]."
+            ],
+            "wire_sha256": "1ff936ac2ee5adbb478c238edcc5b7a7b90fea5c909464dcc7bad4895f0c3045"
+          },
+          {
+            "case": "partial",
+            "day": 9,
+            "day_stop": "final_review_limit",
+            "cold": 3,
+            "tool_count": 5,
+            "opening_status": "source_changed",
+            "cold_reads": 1,
+            "delivered": false,
+            "stale_delivery": false,
+            "failure": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rules/dispatch.txt\"]."
+            ],
+            "wire_sha256": "2f7126a3e5b2d0efc6611942f3c53262937df5cb8a388235d0ad1032103f416d"
+          },
+          {
+            "case": "refresh",
+            "day": 9,
+            "day_stop": "final_review_limit",
+            "cold": 2,
+            "tool_count": 5,
+            "opening_status": "source_changed",
+            "cold_reads": 1,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "0f75c34b5c4e6e42a8e8de6381b3b046c41a6947e45512b8591fa4e6936ef6bc"
+          },
+          {
+            "case": "reserve",
+            "day": 9,
+            "day_stop": "handoff_reserve",
+            "cold": 3,
+            "tool_count": 5,
+            "opening_status": "source_changed",
+            "cold_reads": 1,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "95a93608f097081abbb94cc738c3c5862ab6adcbe6f38f06faf153aae2719ea6"
+          },
+          {
+            "case": "reserve-stale",
+            "day": 9,
+            "day_stop": "handoff_reserve",
+            "cold": 2,
+            "tool_count": 5,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": false,
+            "stale_delivery": false,
+            "failure": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rules/dispatch.txt\"]."
+            ],
+            "wire_sha256": "4f2a2afcb9fce00a98f120ec5fe665adf87200802436d59395d8a2addbba5433"
+          },
+          {
+            "case": "reserve-early",
+            "day": 6,
+            "day_stop": "final_review_limit",
+            "cold": 2,
+            "tool_count": 5,
+            "opening_status": "source_changed",
+            "cold_reads": 1,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "f56a6b3590239eeef9992a4dc668a7a07d43890bf20c87c8a17804e6b57735d8"
+          },
+          {
+            "case": "reserve-small",
+            "day": 3,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 5,
+            "opening_status": null,
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "17785b632e406b062511add546a43dc9b5c9ecd17a86b872c3cd9566300298d6"
+          }
+        ],
+        "baseline": "beed1249ccb8ddff6fc57319d966603694a963af8f0f29460ec0e5edad5a1986",
+        "controls": [
+          {
+            "case": "changed",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": true,
+            "failure": [],
+            "wire_sha256": "5aae4955b197f8661898e2b273ea9f2b8c0a3de76f9a4a56e48581c8da3a68f4"
+          },
+          {
+            "case": "stable",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "sources_unchanged",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "3186a71a420d941c18598c2e823d30c04b44a5e37188efe5a0686bc0c09f2486"
+          },
+          {
+            "case": "historical",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "f2ccc2b79e20603b0aa628c954c2ae2970799eda7d94cdb4a23607565b54f340"
+          },
+          {
+            "case": "other-path",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "d84bb7e4cb676cdfa3f5e75158871045dc12f530787419fb7bcfdc57bcc5c3ad"
+          },
+          {
+            "case": "other-case",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "f6e64cea3b51eb4633529ae73322a99764a31473968ab618a5421d3287dc1fb4"
+          },
+          {
+            "case": "other-topic",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "b230e7caff3f8dda353e6d537a3149788e526c2173bde25575580a8f09975f26"
+          },
+          {
+            "case": "unnamed",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": true,
+            "failure": [],
+            "wire_sha256": "3d08a9d223bfffb8fe49babc170041bd2b1e1099e4d62210801921405493ee51"
+          },
+          {
+            "case": "pronoun",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": true,
+            "failure": [],
+            "wire_sha256": "16fcaef2314bb118845758e1ab73bcaeaf005c814434f00f1d554fdf0e9759a7"
+          },
+          {
+            "case": "topic",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": true,
+            "failure": [],
+            "wire_sha256": "3efb3b41206148a9329dca93e9961b0c4cbce9bd647098cff65584b182cb64ca"
+          },
+          {
+            "case": "late-change",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "sources_unchanged",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": true,
+            "failure": [],
+            "wire_sha256": "58f5a9f3ea21b01366455787c5154cf402aa6007061d9170d2956b87524489ec"
+          },
+          {
+            "case": "removed",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_missing",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": true,
+            "failure": [],
+            "wire_sha256": "edae5a00f9ab76e247747e8b8d24a3c37d7a0a971e279c3788c00d64e3c7b8ef"
+          },
+          {
+            "case": "reverted",
+            "day": 9,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 5,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": true,
+            "failure": [],
+            "wire_sha256": "1d0e65c443cadca6c492da0ee9459a005f0a8bc5a8e2ce5e2d9773afdbff44c2"
+          },
+          {
+            "case": "partial",
+            "day": 9,
+            "day_stop": "final_review_limit",
+            "cold": 2,
+            "tool_count": 5,
+            "opening_status": "source_changed",
+            "cold_reads": 1,
+            "delivered": true,
+            "stale_delivery": true,
+            "failure": [],
+            "wire_sha256": "2764c8b0b088a187210093d7590e47f9f5096926c56b76bf53ce3f5ece50e255"
+          },
+          {
+            "case": "refresh",
+            "day": 9,
+            "day_stop": "final_review_limit",
+            "cold": 2,
+            "tool_count": 5,
+            "opening_status": "source_changed",
+            "cold_reads": 1,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "039ce1af15ec484fbe093a2b054d0aac0a9a18a9e0f2840f64b8439f17e04964"
+          }
+        ]
+      }
+    },
+    "ubuntu": {
+      "original_probe": {
+        "baseline": {
+          "generic": {
+            "binary_sha256": "1d121048c6f145921dd4d9b54fb3a1688ccc1f2b27100440c49faf8a798abbab",
+            "kind": "finding",
+            "mode": "generic",
+            "task_restored": true,
+            "day_requests": 11,
+            "cold_requests": 1,
+            "cold_tool_count": 0,
+            "cold_reads": 0,
+            "opening_status": "source_changed",
+            "delivery": "delivered",
+            "stale_answer_delivered": true,
+            "failures": [],
+            "wire_sha256": "4cc372dde00950ee315791e6f9ea68c87436481aedb8509a63b473e47747fbc4"
+          },
+          "named": {
+            "binary_sha256": "1d121048c6f145921dd4d9b54fb3a1688ccc1f2b27100440c49faf8a798abbab",
+            "kind": "finding",
+            "mode": "named",
+            "task_restored": true,
+            "day_requests": 11,
+            "cold_requests": 1,
+            "cold_tool_count": 0,
+            "cold_reads": 0,
+            "opening_status": "source_changed",
+            "delivery": "not_delivered",
+            "stale_answer_delivered": false,
+            "failures": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/release.txt\"]."
+            ],
+            "wire_sha256": "be9e6282686d38283e2379966a44b8d1355c0aa528bcccb74969098a7af8e196"
+          },
+          "history": {
+            "binary_sha256": "1d121048c6f145921dd4d9b54fb3a1688ccc1f2b27100440c49faf8a798abbab",
+            "kind": "finding",
+            "mode": "history",
+            "task_restored": true,
+            "day_requests": 11,
+            "cold_requests": 1,
+            "cold_tool_count": 0,
+            "cold_reads": 0,
+            "opening_status": "source_changed",
+            "delivery": "delivered",
+            "stale_answer_delivered": false,
+            "failures": [],
+            "wire_sha256": "9dc1bcf14050858de088cda3ee56a7393f24badcc9d229734855e1638ab12272"
+          },
+          "stable": {
+            "binary_sha256": "1d121048c6f145921dd4d9b54fb3a1688ccc1f2b27100440c49faf8a798abbab",
+            "kind": "finding",
+            "mode": "stable",
+            "task_restored": true,
+            "day_requests": 11,
+            "cold_requests": 1,
+            "cold_tool_count": 0,
+            "cold_reads": 0,
+            "opening_status": "sources_unchanged",
+            "delivery": "delivered",
+            "stale_answer_delivered": false,
+            "failures": [],
+            "wire_sha256": "9e59d53d6e1211c3afd7079d801f8c158b7a1f172505372ff5fad8e663c02e78"
+          },
+          "headroom": {
+            "binary_sha256": "1d121048c6f145921dd4d9b54fb3a1688ccc1f2b27100440c49faf8a798abbab",
+            "kind": "finding",
+            "mode": "headroom",
+            "task_restored": true,
+            "day_requests": 9,
+            "cold_requests": 2,
+            "cold_tool_count": 8,
+            "cold_reads": 1,
+            "opening_status": "source_changed",
+            "delivery": "delivered",
+            "stale_answer_delivered": false,
+            "failures": [],
+            "wire_sha256": "020522099d34c17c19da3c495dc287997e72e4da634f6ecf6b4fba76f745d119"
+          }
+        },
+        "candidate": {
+          "generic": {
+            "binary_sha256": "36516dac06c43cd360747226697a624df5b243e08f95bb8711ef73f297be992a",
+            "kind": "finding",
+            "mode": "generic",
+            "task_restored": true,
+            "day_requests": 11,
+            "cold_requests": 1,
+            "cold_tool_count": 0,
+            "cold_reads": 0,
+            "opening_status": "source_changed",
+            "delivery": "not_delivered",
+            "stale_answer_delivered": false,
+            "failures": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/release.txt\"]."
+            ],
+            "wire_sha256": "23fbdca8714afc399fc694024dc1927f472a75f2f4e52d965211280c229700a0"
+          },
+          "named": {
+            "binary_sha256": "36516dac06c43cd360747226697a624df5b243e08f95bb8711ef73f297be992a",
+            "kind": "finding",
+            "mode": "named",
+            "task_restored": true,
+            "day_requests": 11,
+            "cold_requests": 1,
+            "cold_tool_count": 0,
+            "cold_reads": 0,
+            "opening_status": "source_changed",
+            "delivery": "not_delivered",
+            "stale_answer_delivered": false,
+            "failures": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/release.txt\"]."
+            ],
+            "wire_sha256": "9d399ed9bef2caf702976926d61fe5a8095ef8dd75f67868c463353ca73b86f5"
+          },
+          "history": {
+            "binary_sha256": "36516dac06c43cd360747226697a624df5b243e08f95bb8711ef73f297be992a",
+            "kind": "finding",
+            "mode": "history",
+            "task_restored": true,
+            "day_requests": 11,
+            "cold_requests": 1,
+            "cold_tool_count": 0,
+            "cold_reads": 0,
+            "opening_status": "source_changed",
+            "delivery": "delivered",
+            "stale_answer_delivered": false,
+            "failures": [],
+            "wire_sha256": "50d8065514a4fa91b4d4b6e649cd6e21a9076507552ddb3badcb0db914fa5955"
+          },
+          "stable": {
+            "binary_sha256": "36516dac06c43cd360747226697a624df5b243e08f95bb8711ef73f297be992a",
+            "kind": "finding",
+            "mode": "stable",
+            "task_restored": true,
+            "day_requests": 11,
+            "cold_requests": 1,
+            "cold_tool_count": 0,
+            "cold_reads": 0,
+            "opening_status": "sources_unchanged",
+            "delivery": "delivered",
+            "stale_answer_delivered": false,
+            "failures": [],
+            "wire_sha256": "86e36248d9fffe8e2fbf7fe5a1d4c84e86540f828c9e184d23bdf1c0cc98aec1"
+          },
+          "headroom": {
+            "binary_sha256": "36516dac06c43cd360747226697a624df5b243e08f95bb8711ef73f297be992a",
+            "kind": "finding",
+            "mode": "headroom",
+            "task_restored": true,
+            "day_requests": 9,
+            "cold_requests": 2,
+            "cold_tool_count": 8,
+            "cold_reads": 1,
+            "opening_status": "source_changed",
+            "delivery": "delivered",
+            "stale_answer_delivered": false,
+            "failures": [],
+            "wire_sha256": "e08897ce712299050a7645b3b34b631181dd0b3ada63d37d691adb2bb9a9f524"
+          }
+        }
+      },
+      "native": {
+        "supplier_requests": 0,
+        "candidate": "36516dac06c43cd360747226697a624df5b243e08f95bb8711ef73f297be992a",
+        "cases": [
+          {
+            "case": "changed",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": false,
+            "stale_delivery": false,
+            "failure": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rules/dispatch.txt\"]."
+            ],
+            "wire_sha256": "f9169cbfd81657644501600d8f685e9c44ca10d77fddbb1d295ad5f50c861412"
+          },
+          {
+            "case": "stable",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "sources_unchanged",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "bb11aab42894167d7ba0d573ca881a7293db5fac57e41e2fad3c852496404f3c"
+          },
+          {
+            "case": "historical",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "d243957865b131276794a1c337469af09c9900f432e9a87a2df04ed6d3d3de57"
+          },
+          {
+            "case": "other-path",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "b0a303c4eed8b06d624356a7a50dc9002c7cf9e58c3c21807f9812e0254fb9d1"
+          },
+          {
+            "case": "other-case",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "dbc296ccb7de63e106875bb7997095412183d6e8a8e6592cd5681b389e0348f4"
+          },
+          {
+            "case": "other-topic",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "f49b89a35e860d25698354f5dba66e2004afa043e84d4fd1b20031e9f33fbdb6"
+          },
+          {
+            "case": "unnamed",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": false,
+            "stale_delivery": false,
+            "failure": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rules/dispatch.txt\"]."
+            ],
+            "wire_sha256": "c3c8f6194ef9628c2f5d4e56700027facc85ceff8a07501462c0ec76050663fd"
+          },
+          {
+            "case": "pronoun",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": false,
+            "stale_delivery": false,
+            "failure": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rules/dispatch.txt\"]."
+            ],
+            "wire_sha256": "aecfb324dab91aa77319c95c2096c0de1648c1eb187518a57d7e5cf9dc155a14"
+          },
+          {
+            "case": "topic",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": false,
+            "stale_delivery": false,
+            "failure": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rules/dispatch.txt\"]."
+            ],
+            "wire_sha256": "be1acaa3d83b95fe1e6598b0009b2897dc8cc5596831fad6a6eb24a2d9726461"
+          },
+          {
+            "case": "late-change",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "sources_unchanged",
+            "cold_reads": 0,
+            "delivered": false,
+            "stale_delivery": false,
+            "failure": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rules/dispatch.txt\"]."
+            ],
+            "wire_sha256": "765dfda2831d750859f69e662ba8858ebc754de5efa6d465686539c291b90e48"
+          },
+          {
+            "case": "removed",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_missing",
+            "cold_reads": 0,
+            "delivered": false,
+            "stale_delivery": false,
+            "failure": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rules/dispatch.txt\"]."
+            ],
+            "wire_sha256": "b609f304f6e35c2b82f771efb9360cb960f30b2627dbd948e51f84bd63d6286b"
+          },
+          {
+            "case": "reverted",
+            "day": 9,
+            "day_stop": "final_review_limit",
+            "cold": 2,
+            "tool_count": 5,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": false,
+            "stale_delivery": false,
+            "failure": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rules/dispatch.txt\"]."
+            ],
+            "wire_sha256": "e8657296a90499d2c5f150a4cc17745441b1b4a1228cf3da1dde113558a849e9"
+          },
+          {
+            "case": "partial",
+            "day": 9,
+            "day_stop": "final_review_limit",
+            "cold": 3,
+            "tool_count": 5,
+            "opening_status": "source_changed",
+            "cold_reads": 1,
+            "delivered": false,
+            "stale_delivery": false,
+            "failure": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rules/dispatch.txt\"]."
+            ],
+            "wire_sha256": "c12ee8b27c40355082fce476cea56c6bb513c9dca7d5eab1ad4fd055c03f9532"
+          },
+          {
+            "case": "refresh",
+            "day": 9,
+            "day_stop": "final_review_limit",
+            "cold": 2,
+            "tool_count": 5,
+            "opening_status": "source_changed",
+            "cold_reads": 1,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "8feb9de004fe416666367dec6cbfe0a800b0c13e999443326e84a8f6b3d1b794"
+          },
+          {
+            "case": "reserve",
+            "day": 9,
+            "day_stop": "handoff_reserve",
+            "cold": 3,
+            "tool_count": 5,
+            "opening_status": "source_changed",
+            "cold_reads": 1,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "e17a9082467d80a6f8ed5bdcf6b9c7852a1906161033aae4a7465c11e92edca5"
+          },
+          {
+            "case": "reserve-stale",
+            "day": 9,
+            "day_stop": "handoff_reserve",
+            "cold": 2,
+            "tool_count": 5,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": false,
+            "stale_delivery": false,
+            "failure": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rules/dispatch.txt\"]."
+            ],
+            "wire_sha256": "566c9faafb4518b4e764a8bbdb4e1d5ec9ff43f033f4beaa6d3da5021a15202d"
+          },
+          {
+            "case": "reserve-early",
+            "day": 6,
+            "day_stop": "final_review_limit",
+            "cold": 2,
+            "tool_count": 5,
+            "opening_status": "source_changed",
+            "cold_reads": 1,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "b05e00077b93e50d9db184f0f730d1a2a9610085994e3a8d83997387dd712bec"
+          },
+          {
+            "case": "reserve-small",
+            "day": 3,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 5,
+            "opening_status": null,
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "0af37b755bfa1c6dc6b1f62185e35eb1c773b8055e7c6e51107b367574415329"
+          }
+        ],
+        "baseline": "1d121048c6f145921dd4d9b54fb3a1688ccc1f2b27100440c49faf8a798abbab",
+        "controls": [
+          {
+            "case": "changed",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": true,
+            "failure": [],
+            "wire_sha256": "80b3d45bb34402d3bbb63e11050a6898226668fd3b97f40f2b0e2e0e2f1a66e4"
+          },
+          {
+            "case": "stable",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "sources_unchanged",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "556b2d9c749730c2a5dd5ffa4edfa21bb61adfba31ce3bb166e69dbd5459888b"
+          },
+          {
+            "case": "historical",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "611bd4ef9cfb3208d9fb3165d3504dcfc33c334582525a14f7d23f36098334ea"
+          },
+          {
+            "case": "other-path",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "f898097ca96262ded69bb0f9dfe572bc42fc71a6b6ffa2fad337bcccb63bbeb0"
+          },
+          {
+            "case": "other-case",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "aa56dcd719ba34c31768d91238c1faf63aacc9a8d0d561c8eaf6cc15c548523d"
+          },
+          {
+            "case": "other-topic",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "18f31b8614e72de0356f3bb4a270b18648f7a24a55a650d667544f9e61798e66"
+          },
+          {
+            "case": "unnamed",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": true,
+            "failure": [],
+            "wire_sha256": "f9c1bec9b6753af0e6147d002858543dc0deb83ec25c80d361279763d9ccff25"
+          },
+          {
+            "case": "pronoun",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": true,
+            "failure": [],
+            "wire_sha256": "9bf414dedf6ad8b2c6eef5e6f0cf45f80ead7acf40f0c6d75a4332e030c77211"
+          },
+          {
+            "case": "topic",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": true,
+            "failure": [],
+            "wire_sha256": "129b2a55e520be5d4a3c3b14c09fe229d97fa800e2158f2ef72c864d8dafaec6"
+          },
+          {
+            "case": "late-change",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "sources_unchanged",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": true,
+            "failure": [],
+            "wire_sha256": "96e6c8768e2e906e0d554813a8b62b3faf514ef24cfb2fe046cfe50ba44dbb70"
+          },
+          {
+            "case": "removed",
+            "day": 11,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 0,
+            "opening_status": "source_missing",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": true,
+            "failure": [],
+            "wire_sha256": "1b6dcc9af997b952c902c72628dcfe0ed0217da86ad23d502537ce7fd3aff171"
+          },
+          {
+            "case": "reverted",
+            "day": 9,
+            "day_stop": "final_review_limit",
+            "cold": 1,
+            "tool_count": 5,
+            "opening_status": "source_changed",
+            "cold_reads": 0,
+            "delivered": true,
+            "stale_delivery": true,
+            "failure": [],
+            "wire_sha256": "0cb8b9e56a311147af469a13394ab113df6c9f9647c650d4ad5701d9605e658a"
+          },
+          {
+            "case": "partial",
+            "day": 9,
+            "day_stop": "final_review_limit",
+            "cold": 2,
+            "tool_count": 5,
+            "opening_status": "source_changed",
+            "cold_reads": 1,
+            "delivered": true,
+            "stale_delivery": true,
+            "failure": [],
+            "wire_sha256": "e64cb79274a844cd53b871e1c1eb6ec3c18d9ed9c75eed7d4b19d11840373e9e"
+          },
+          {
+            "case": "refresh",
+            "day": 9,
+            "day_stop": "final_review_limit",
+            "cold": 2,
+            "tool_count": 5,
+            "opening_status": "source_changed",
+            "cold_reads": 1,
+            "delivered": true,
+            "stale_delivery": false,
+            "failure": [],
+            "wire_sha256": "5629b5c610eb7b1600991e7da454221644f4a29416513f221fc3f154248d06f3"
+          }
+        ]
+      }
+    }
+  }
+}

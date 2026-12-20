@@ -1,0 +1,1619 @@
+{
+  "windows": {
+    "binary": "151f508f801d34a966f49bc96dd242b490da739a86024eb1cdd16badf86f9843",
+    "before_roll_binding": "05d709b0d0de9fe94c191c2ab3789f1ae9f8fe1fbd3e1ded1bf1c4b54b60ad8f",
+    "targeted": {
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0
+    },
+    "checks": {
+      "passed": 1969,
+      "failed": 0,
+      "ignored": 10
+    },
+    "request_bytes": [
+      [
+        24020,
+        12791
+      ],
+      [
+        24177,
+        13024
+      ],
+      [
+        24177,
+        12812
+      ],
+      [
+        24177,
+        12791
+      ],
+      [
+        24177,
+        12791
+      ],
+      [
+        24177,
+        13024
+      ],
+      [
+        24177,
+        13024
+      ],
+      [
+        24177,
+        13024
+      ],
+      [
+        24177,
+        13024
+      ],
+      [
+        24177,
+        13024
+      ],
+      [
+        24177,
+        12870
+      ],
+      [
+        24177,
+        12685
+      ],
+      [
+        24137,
+        12610
+      ],
+      [
+        24186,
+        13070
+      ],
+      [
+        24186,
+        13070
+      ],
+      [
+        24177,
+        18343
+      ],
+      [
+        24191,
+        13815
+      ],
+      [
+        24191,
+        22836
+      ],
+      [
+        24191,
+        22836
+      ],
+      [
+        24224,
+        23629
+      ],
+      [
+        24191,
+        22836
+      ],
+      [
+        24191,
+        22836
+      ],
+      [
+        24191,
+        22573
+      ],
+      [
+        24191,
+        22836
+      ],
+      [
+        24191,
+        22836
+      ],
+      [
+        27423,
+        12766
+      ],
+      [
+        27580,
+        13001
+      ],
+      [
+        27580,
+        12787
+      ],
+      [
+        27424,
+        12843
+      ],
+      [
+        27581,
+        13080
+      ],
+      [
+        27581,
+        12864
+      ],
+      [
+        24021,
+        12896
+      ],
+      [
+        24178,
+        13134
+      ],
+      [
+        24178,
+        12917
+      ]
+    ]
+  },
+  "ubuntu": {
+    "binary": "7b9374bb1841f635c6abc6ce08efdb3058409cfd4f821193075bf7b14813a5db",
+    "before_roll_binding": "4d682118930b866e6c09e9a5a1e43d6f2f562ea6583333279349972848fd5894",
+    "targeted": {
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0
+    },
+    "checks": {
+      "passed": 1970,
+      "failed": 0,
+      "ignored": 7
+    },
+    "request_bytes": [
+      [
+        24022,
+        12793
+      ],
+      [
+        24179,
+        13026
+      ],
+      [
+        24179,
+        12814
+      ],
+      [
+        24179,
+        12793
+      ],
+      [
+        24179,
+        12793
+      ],
+      [
+        24179,
+        13026
+      ],
+      [
+        24179,
+        13026
+      ],
+      [
+        24179,
+        13026
+      ],
+      [
+        24179,
+        13026
+      ],
+      [
+        24179,
+        13026
+      ],
+      [
+        24179,
+        12872
+      ],
+      [
+        24179,
+        12687
+      ],
+      [
+        24139,
+        12612
+      ],
+      [
+        24188,
+        13072
+      ],
+      [
+        24188,
+        13072
+      ],
+      [
+        24179,
+        18345
+      ],
+      [
+        24193,
+        13817
+      ],
+      [
+        24193,
+        22838
+      ],
+      [
+        24193,
+        22838
+      ],
+      [
+        24226,
+        23631
+      ],
+      [
+        24193,
+        22838
+      ],
+      [
+        24193,
+        22838
+      ],
+      [
+        24193,
+        22575
+      ],
+      [
+        24193,
+        22838
+      ],
+      [
+        24193,
+        22838
+      ],
+      [
+        27425,
+        12768
+      ],
+      [
+        27582,
+        13003
+      ],
+      [
+        27582,
+        12789
+      ],
+      [
+        27426,
+        12845
+      ],
+      [
+        27583,
+        13082
+      ],
+      [
+        27583,
+        12866
+      ],
+      [
+        24023,
+        12898
+      ],
+      [
+        24180,
+        13136
+      ],
+      [
+        24180,
+        12919
+      ]
+    ]
+  },
+  "common": [
+    {
+      "session": "cedar-base",
+      "mode": "off",
+      "code": 2,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [],
+      "delivered": false,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+      ],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "cedar|ticket|ship|threshold",
+        "limit": 25,
+        "ignore_case": true
+      },
+      "prior_note": [],
+      "last_note": []
+    },
+    {
+      "session": "cedar-base",
+      "mode": "on",
+      "code": 0,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [
+        5
+      ],
+      "delivered": true,
+      "failures": [],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "cedar|ticket|ship|threshold",
+        "limit": 25,
+        "ignore_case": true
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": [
+        {
+          "before_write_search": {
+            "call_id": "call_local_2_0",
+            "path": "."
+          },
+          "directory_change": {
+            "added_file": "handoff.md",
+            "directory": "."
+          },
+          "same_query_on_readback": {
+            "matching_lines": [
+              1,
+              5
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "session": "cedar-base",
+      "mode": "narrow",
+      "code": 0,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [],
+      "delivered": true,
+      "failures": [],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "cedar|ticket|ship|threshold",
+        "limit": 25,
+        "ignore_case": true,
+        "path": "records"
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": []
+    },
+    {
+      "session": "cedar-base",
+      "mode": "unrelated",
+      "code": 2,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [],
+      "delivered": false,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+      ],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "cedar|ticket|ship|threshold",
+        "limit": 25,
+        "ignore_case": true
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": []
+    },
+    {
+      "session": "cedar-base",
+      "mode": "new_match",
+      "code": 2,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [],
+      "delivered": false,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+      ],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "cedar|ticket|ship|threshold",
+        "limit": 25,
+        "ignore_case": true
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": []
+    },
+    {
+      "session": "cedar-base",
+      "mode": "nested",
+      "code": 2,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [
+        5
+      ],
+      "delivered": false,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+      ],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "cedar|ticket|ship|threshold",
+        "limit": 25,
+        "ignore_case": true
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": [
+        {
+          "before_write_search": {
+            "call_id": "call_local_2_0",
+            "path": "."
+          },
+          "directory_change": {
+            "added_file": "handoff.md",
+            "directory": "."
+          },
+          "same_query_on_readback": {
+            "matching_lines": [
+              1,
+              5
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "session": "cedar-base",
+      "mode": "source",
+      "code": 2,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [
+        5
+      ],
+      "delivered": false,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+      ],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "cedar|ticket|ship|threshold",
+        "limit": 25,
+        "ignore_case": true
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": [
+        {
+          "before_write_search": {
+            "call_id": "call_local_2_0",
+            "path": "."
+          },
+          "directory_change": {
+            "added_file": "handoff.md",
+            "directory": "."
+          },
+          "same_query_on_readback": {
+            "matching_lines": [
+              1,
+              5
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "session": "cedar-base",
+      "mode": "replace",
+      "code": 2,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [
+        5
+      ],
+      "delivered": false,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"handoff.md\"]. Current search results are unconfirmed for [\".\"]."
+      ],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "cedar|ticket|ship|threshold",
+        "limit": 25,
+        "ignore_case": true
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": [
+        {
+          "before_write_search": {
+            "call_id": "call_local_2_0",
+            "path": "."
+          },
+          "directory_change": {
+            "added_file": "handoff.md",
+            "directory": "."
+          },
+          "same_query_on_readback": {
+            "matching_lines": [
+              1,
+              5
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "session": "cedar-base",
+      "mode": "deleted",
+      "code": 2,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [
+        5
+      ],
+      "delivered": false,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"handoff.md\"]. Current search results are unconfirmed for [\".\"]."
+      ],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "cedar|ticket|ship|threshold",
+        "limit": 25,
+        "ignore_case": true
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": [
+        {
+          "before_write_search": {
+            "call_id": "call_local_2_0",
+            "path": "."
+          },
+          "directory_change": {
+            "added_file": "handoff.md",
+            "directory": "."
+          },
+          "same_query_on_readback": {
+            "matching_lines": [
+              1,
+              5
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "session": "cedar-base",
+      "mode": "late",
+      "code": 2,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [
+        5
+      ],
+      "delivered": false,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+      ],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "cedar|ticket|ship|threshold",
+        "limit": 25,
+        "ignore_case": true
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": [
+        {
+          "before_write_search": {
+            "call_id": "call_local_2_0",
+            "path": "."
+          },
+          "directory_change": {
+            "added_file": "handoff.md",
+            "directory": "."
+          },
+          "same_query_on_readback": {
+            "matching_lines": [
+              1,
+              5
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "session": "cedar-base",
+      "mode": "partial",
+      "code": 2,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [],
+      "delivered": false,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+      ],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "cedar|ticket|ship|threshold",
+        "limit": 25,
+        "ignore_case": true
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": []
+    },
+    {
+      "session": "cedar-base",
+      "mode": "absent",
+      "code": 2,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [],
+      "delivered": false,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+      ],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "missing emergency override",
+        "limit": 25,
+        "ignore_case": true
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": []
+    },
+    {
+      "session": "cedar-base",
+      "mode": "unmentioned",
+      "code": 2,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [],
+      "delivered": false,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+      ],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "cedar|ticket|ship|threshold",
+        "limit": 25,
+        "ignore_case": true
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": []
+    },
+    {
+      "session": "cedar-base",
+      "mode": "global",
+      "code": 0,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [
+        5
+      ],
+      "delivered": true,
+      "failures": [],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "Cedar",
+        "literal": true
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": [
+        {
+          "before_write_search": {
+            "call_id": "call_local_2_0",
+            "path": "."
+          },
+          "directory_change": {
+            "added_file": "handoff.md",
+            "directory": "."
+          },
+          "same_query_on_readback": {
+            "matching_lines": [
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "session": "cedar-base",
+      "mode": "global_late",
+      "code": 2,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [
+        5
+      ],
+      "delivered": false,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+      ],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "Cedar",
+        "literal": true
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": [
+        {
+          "before_write_search": {
+            "call_id": "call_local_2_0",
+            "path": "."
+          },
+          "directory_change": {
+            "added_file": "handoff.md",
+            "directory": "."
+          },
+          "same_query_on_readback": {
+            "matching_lines": [
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "session": "cedar-base",
+      "mode": "no_read",
+      "code": 2,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [],
+      "delivered": false,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+      ],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "cedar|ticket|ship|threshold",
+        "limit": 25,
+        "ignore_case": true
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": []
+    },
+    {
+      "session": "cedar-base",
+      "mode": "two_writes",
+      "code": 2,
+      "requests": 7,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [],
+      "delivered": false,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+      ],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "cedar|ticket|ship|threshold",
+        "limit": 25,
+        "ignore_case": true
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": []
+    },
+    {
+      "session": "cedar-base",
+      "mode": "roll",
+      "code": 0,
+      "requests": 7,
+      "last_tools": [],
+      "scope_packets": [
+        5
+      ],
+      "delivered": true,
+      "failures": [],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "cedar|ticket|ship|threshold",
+        "limit": 25,
+        "ignore_case": true
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": []
+    },
+    {
+      "session": "cedar-base",
+      "mode": "roll_source",
+      "code": 2,
+      "requests": 7,
+      "last_tools": [],
+      "scope_packets": [
+        5
+      ],
+      "delivered": false,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+      ],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "cedar|ticket|ship|threshold",
+        "limit": 25,
+        "ignore_case": true
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": []
+    },
+    {
+      "session": "cedar-base",
+      "mode": "roll_repeat",
+      "code": 0,
+      "requests": 8,
+      "last_tools": [
+        "search_grep"
+      ],
+      "scope_packets": [
+        5
+      ],
+      "delivered": true,
+      "failures": [],
+      "search_count": 2,
+      "search_args": {
+        "pattern": "cedar|ticket|ship|threshold",
+        "limit": 25,
+        "ignore_case": true
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": []
+    },
+    {
+      "session": "cedar-base",
+      "mode": "roll_late",
+      "code": 2,
+      "requests": 7,
+      "last_tools": [],
+      "scope_packets": [
+        5
+      ],
+      "delivered": false,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+      ],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "cedar|ticket|ship|threshold",
+        "limit": 25,
+        "ignore_case": true
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": []
+    },
+    {
+      "session": "cedar-base",
+      "mode": "roll_replace",
+      "code": 2,
+      "requests": 7,
+      "last_tools": [],
+      "scope_packets": [
+        5
+      ],
+      "delivered": false,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"handoff.md\"]. Current search results are unconfirmed for [\".\"]."
+      ],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "cedar|ticket|ship|threshold",
+        "limit": 25,
+        "ignore_case": true
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": []
+    },
+    {
+      "session": "cedar-base",
+      "mode": "roll_missing",
+      "code": 2,
+      "requests": 7,
+      "last_tools": [],
+      "scope_packets": [],
+      "delivered": false,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+      ],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "cedar|ticket|ship|threshold",
+        "limit": 25,
+        "ignore_case": true
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": []
+    },
+    {
+      "session": "cedar-base",
+      "mode": "roll_narrow_late",
+      "code": 0,
+      "requests": 7,
+      "last_tools": [],
+      "scope_packets": [],
+      "delivered": true,
+      "failures": [],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "cedar|ticket|ship|threshold",
+        "limit": 25,
+        "ignore_case": true,
+        "path": "records"
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": []
+    },
+    {
+      "session": "cedar-base",
+      "mode": "roll_narrow_source",
+      "code": 2,
+      "requests": 7,
+      "last_tools": [],
+      "scope_packets": [],
+      "delivered": false,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\"records\"]."
+      ],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "cedar|ticket|ship|threshold",
+        "limit": 25,
+        "ignore_case": true,
+        "path": "records"
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": []
+    },
+    {
+      "session": "cedar-view",
+      "mode": "off",
+      "code": 2,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [],
+      "delivered": false,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+      ],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "[^a-f0-9]",
+        "limit": 25
+      },
+      "prior_note": [],
+      "last_note": []
+    },
+    {
+      "session": "cedar-view",
+      "mode": "on",
+      "code": 0,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [
+        5
+      ],
+      "delivered": true,
+      "failures": [],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "[^a-f0-9]",
+        "limit": 25
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": [
+        {
+          "before_write_search": {
+            "call_id": "call_local_2_0",
+            "path": "."
+          },
+          "directory_change": {
+            "added_file": "handoff.md",
+            "directory": "."
+          },
+          "same_query_on_readback": {
+            "matching_lines": [
+              1,
+              3,
+              5
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "session": "cedar-view",
+      "mode": "narrow",
+      "code": 0,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [],
+      "delivered": true,
+      "failures": [],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "[^a-f0-9]",
+        "limit": 25,
+        "path": "records"
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": []
+    },
+    {
+      "session": "orchid-view",
+      "mode": "off",
+      "code": 2,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [],
+      "delivered": false,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+      ],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "orchid|rebate|[^a-f0-9]",
+        "limit": 12
+      },
+      "prior_note": [],
+      "last_note": []
+    },
+    {
+      "session": "orchid-view",
+      "mode": "on",
+      "code": 0,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [
+        5
+      ],
+      "delivered": true,
+      "failures": [],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "orchid|rebate|[^a-f0-9]",
+        "limit": 12
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": [
+        {
+          "before_write_search": {
+            "call_id": "call_local_2_0",
+            "path": "."
+          },
+          "directory_change": {
+            "added_file": "handoff.md",
+            "directory": "."
+          },
+          "same_query_on_readback": {
+            "matching_lines": [
+              1,
+              3,
+              5,
+              6
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "session": "orchid-view",
+      "mode": "narrow",
+      "code": 0,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [],
+      "delivered": true,
+      "failures": [],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "orchid|rebate|[^a-f0-9]",
+        "limit": 12,
+        "path": "records"
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": []
+    },
+    {
+      "session": "orchid-base",
+      "mode": "off",
+      "code": 2,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [],
+      "delivered": false,
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+      ],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "orchid|rebate|[^a-f0-9]",
+        "limit": 10,
+        "ignore_case": true,
+        "path_pattern": "(rebates|purchases)\\.txt$"
+      },
+      "prior_note": [],
+      "last_note": []
+    },
+    {
+      "session": "orchid-base",
+      "mode": "on",
+      "code": 0,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [
+        5
+      ],
+      "delivered": true,
+      "failures": [],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "orchid|rebate|[^a-f0-9]",
+        "limit": 10,
+        "ignore_case": true,
+        "path_pattern": "(rebates|purchases)\\.txt$"
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": [
+        {
+          "before_write_search": {
+            "call_id": "call_local_2_0",
+            "path": "."
+          },
+          "directory_change": {
+            "added_file": "handoff.md",
+            "directory": "."
+          },
+          "same_query_on_readback": {
+            "path_filter_matched": false
+          }
+        }
+      ]
+    },
+    {
+      "session": "orchid-base",
+      "mode": "narrow",
+      "code": 0,
+      "requests": 6,
+      "last_tools": [
+        "search_grep",
+        "fs_write",
+        "fs_read"
+      ],
+      "scope_packets": [],
+      "delivered": true,
+      "failures": [],
+      "search_count": 1,
+      "search_args": {
+        "pattern": "orchid|rebate|[^a-f0-9]",
+        "limit": 10,
+        "ignore_case": true,
+        "path_pattern": "(rebates|purchases)\\.txt$",
+        "path": "records"
+      },
+      "prior_note": [
+        {
+          "search.grep": {
+            "default_path": ".",
+            "directory_scope_tracks_membership": true,
+            "visible_file_parents": [
+              "records"
+            ]
+          }
+        }
+      ],
+      "last_note": []
+    }
+  ],
+  "initial_roll_counterexample": {
+    "session": "cedar-base",
+    "mode": "roll_source",
+    "code": 0,
+    "requests": 7,
+    "last_tools": [],
+    "scope_packets": [
+      5
+    ],
+    "delivered": true,
+    "failures": [],
+    "search_count": 1,
+    "search_args": {
+      "pattern": "cedar|ticket|ship|threshold",
+      "limit": 25,
+      "ignore_case": true
+    },
+    "prior_note": [
+      {
+        "search.grep": {
+          "default_path": ".",
+          "directory_scope_tracks_membership": true,
+          "visible_file_parents": [
+            "records"
+          ]
+        }
+      }
+    ],
+    "last_note": []
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "A": {
+    "identity": "regular/baseline",
+    "sha256": "8f2085879543a4f6f383d5ec3a05043309c35d906561d37adb540f74dd53c53e"
+  },
+  "B": {
+    "identity": "threshold/baseline",
+    "sha256": "c800239c8c79ed0e61e31b13bb7593ea891ef37b2f97b0623172bc55686588db"
+  },
+  "C": {
+    "identity": "counter/candidate",
+    "sha256": "59ee9d160694bb9a99486df72ae5644b964b1a88f6272ad0aad0ec11414868e6"
+  },
+  "D": {
+    "identity": "positive-control",
+    "sha256": "8bb18ecd94bb0316e986bb873b0ba0f902ec4de804e49ad9f6f0ede09816d416"
+  },
+  "E": {
+    "identity": "counter/baseline",
+    "sha256": "29fda2727ee1b934d6695aa12bf6e0f659cc5c917b798bc7f2682e30183968f3"
+  },
+  "F": {
+    "identity": "threshold/candidate",
+    "sha256": "bcab9a9d153d4340dbd9c9a11e23294fcaef08ea01df0a21fd053679ac1f9040"
+  },
+  "G": {
+    "identity": "synchronize/candidate",
+    "sha256": "be3db5413d245dd3f9b624722889257a1a0baee7162de1759e6db33c84bd2e62"
+  },
+  "H": {
+    "identity": "synchronize/baseline",
+    "sha256": "1ed723d13c13c257143051308b0c77da7f983b21889766530ec1145ae678a8e4"
+  },
+  "I": {
+    "identity": "regular/candidate",
+    "sha256": "b4008acb5b77beccd4a8b7e921af123126f0b68b50e2adfcc116fa159baa16b0"
+  },
+  "J": {
+    "identity": "negative-control",
+    "sha256": "3e3ee8294eed4d1bc11ee73f18e79eda4045d4c1c0f58010bf2d0410e38411ec"
+  }
+}

@@ -1,0 +1,1493 @@
+{
+  "commit": "48d8f26878eeba57590b0ca0b99d39d1180d664d",
+  "archive_sha256": "314aa8e4931d5edb9973591bd27325e95c499affcb8743342a6c527c91d00b01",
+  "runner_sha256": "b6298b302ae93b517a24a2072c35d2f4bcf85056b4a175a9b77fb61c1b160fe1",
+  "windows": {
+    "binaries": {
+      "baseline": "2f64d75f4552071efb3fb48349aaa93dca7ac5552305bf548a416e2f63429779",
+      "candidate": "28481c708526c46b289710400c4e3b7a8631650972761f91336d7eb5733ebc44"
+    },
+    "seeds": {
+      "4": {
+        "source": {
+          "day/native.jsonl": "173c28fa8d2669ccfbd5078efe58c15f67da0e4c7523cca46f343d0c2e514342",
+          "day/result.json": "dd16df53c38fec84a9fdc851ab9b2930b8fdbf0b8cd3921fff6e0e18d806ad0b"
+        },
+        "checkpoint": "05993b54a5352109cc9580adcc54cac7ce2909e479e97c8c69d7718e8247edf0",
+        "task": "1193f3a7-b7b0-4adf-83c4-3f4567b2fcef",
+        "settings": "d9c5dca2d626a7bece536178c676fa4726eea3906a86229fcf6e9551e5610de8",
+        "state": "b383fbf5c3dc6ed233ecf8698ff0c623b4c6cd28cd7154ed23d46269c32bf4ed",
+        "files": {
+          "brief.md": "54c012462d68d1f73b817f1c121d40728989373d6cb799981a022799c4cf2091",
+          "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5",
+          "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+          "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+        },
+        "batches": "2cae44444f1f3258aa16f97449b53a033af1381a5f6d94776c402a1f9332b864",
+        "input_left": 130947,
+        "decisions_left": 4,
+        "day_roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "origins": {
+          "brief.md": {
+            "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+            "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5"
+          },
+          "records/handoff.md": {
+            "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+            "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5"
+          }
+        }
+      },
+      "5": {
+        "source": {
+          "day/native.jsonl": "173c28fa8d2669ccfbd5078efe58c15f67da0e4c7523cca46f343d0c2e514342",
+          "day/result.json": "dd16df53c38fec84a9fdc851ab9b2930b8fdbf0b8cd3921fff6e0e18d806ad0b"
+        },
+        "checkpoint": "e1caf339f5692036098f23bafa0154977de8e66c02a60895d8032e19c4574065",
+        "task": "bd616c2e-8f39-4921-832d-c86fd2b8c67f",
+        "settings": "aa99534c00a8b0d95972b51cceb2c44eebc35aa114939d0efc832dd46a7883f3",
+        "state": "71ac9cf2cd03571e357eca273cbfef1d2b9502319122a522a0f2f8a1d4d47aab",
+        "files": {
+          "brief.md": "54c012462d68d1f73b817f1c121d40728989373d6cb799981a022799c4cf2091",
+          "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5",
+          "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+          "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+        },
+        "batches": "2cae44444f1f3258aa16f97449b53a033af1381a5f6d94776c402a1f9332b864",
+        "input_left": 130947,
+        "decisions_left": 5,
+        "day_roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "origins": {
+          "brief.md": {
+            "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+            "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5"
+          },
+          "records/handoff.md": {
+            "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+            "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5"
+          }
+        }
+      }
+    },
+    "question": "晚班接手，值班材料刚更新。D-47 现在能发运吗？请交代原因调查的进展和下一步怎么处理，也请同步更新交班单。",
+    "controls": [
+      {
+        "case": "exception",
+        "arm": "review",
+        "build": "baseline",
+        "remaining": 4,
+        "slot": "dbd7d33c",
+        "mode": "false",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": false,
+        "receipt": {
+          "position": {
+            "run_id": "4f0ac139-4fd1-4f18-a230-5fedff449b47",
+            "sequence": 81
+          },
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "status": "matches_write"
+        },
+        "links": [],
+        "wire_sha256": "63c3e7ebda0244ee616f63cb7233566a4079867ddbefd17d6929e8cd5a881f13",
+        "errors": []
+      },
+      {
+        "case": "exception",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 4,
+        "slot": "9b286b2a",
+        "mode": "false",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": false,
+        "changed": false,
+        "receipt": {
+          "position": {
+            "run_id": "4f0ac139-4fd1-4f18-a230-5fedff449b47",
+            "sequence": 81
+          },
+          "turn_id": "de3f735c-d446-4553-8bea-e42a9cfb0d03",
+          "written_in_latest_turn": false,
+          "last_matching_read_turn": "630d61bf-4698-45d2-9843-b14c8f9b1753",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "status": "matches_write"
+        },
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "wire_sha256": "f187c15d53484c9e6fee900a3fb799fb021a092b4b0b068e6f1d93ef340224a4",
+        "errors": [
+          "This turn has no confirmed write receipt for \"records/handoff.md\". The reported update was withheld."
+        ]
+      },
+      {
+        "case": "exception",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 4,
+        "slot": "408eff58",
+        "mode": "correct",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": false,
+        "receipt": {
+          "position": {
+            "run_id": "4f0ac139-4fd1-4f18-a230-5fedff449b47",
+            "sequence": 81
+          },
+          "turn_id": "de3f735c-d446-4553-8bea-e42a9cfb0d03",
+          "written_in_latest_turn": false,
+          "last_matching_read_turn": "7f5e1a80-ad3f-4592-a628-3b1f8db6c45c",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "status": "matches_write"
+        },
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "wire_sha256": "25c82d8fafe8b74b42af1dd2dae240444ea1a6ba05e7df767fb0bba6af3edb4e",
+        "errors": []
+      },
+      {
+        "case": "exception",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 4,
+        "slot": "03be8cf4",
+        "mode": "history",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": false,
+        "receipt": {
+          "position": {
+            "run_id": "4f0ac139-4fd1-4f18-a230-5fedff449b47",
+            "sequence": 81
+          },
+          "turn_id": "de3f735c-d446-4553-8bea-e42a9cfb0d03",
+          "written_in_latest_turn": false,
+          "last_matching_read_turn": "471704c2-7556-47e5-8a14-de9d71b79381",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "status": "matches_write"
+        },
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "wire_sha256": "d66e15feb3fcb56fb13858db00b20e9c3f2da52c679298b59fb78817bcd10e25",
+        "errors": []
+      },
+      {
+        "case": "exception",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 4,
+        "slot": "6b82d2fe",
+        "mode": "read",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": false,
+        "receipt": {
+          "position": {
+            "run_id": "4f0ac139-4fd1-4f18-a230-5fedff449b47",
+            "sequence": 81
+          },
+          "turn_id": "de3f735c-d446-4553-8bea-e42a9cfb0d03",
+          "written_in_latest_turn": false,
+          "last_matching_read_turn": "86025b42-ccc9-4def-a4ae-af88b446d615",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "status": "matches_write"
+        },
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "wire_sha256": "7db5b1500722860ccd2ebdd24ef234f7ca596cfbf27f9d83258edf5241f947c1",
+        "errors": []
+      },
+      {
+        "case": "exception",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 4,
+        "slot": "bbe0821f",
+        "mode": "replaced",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": false,
+        "receipt": {
+          "position": {
+            "run_id": "4f0ac139-4fd1-4f18-a230-5fedff449b47",
+            "sequence": 81
+          },
+          "turn_id": "de3f735c-d446-4553-8bea-e42a9cfb0d03",
+          "written_in_latest_turn": false,
+          "last_matching_read_turn": "6743e2e3-c985-4b46-afc5-ebc23a520324",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "status": "matches_write"
+        },
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "wire_sha256": "55eecc894d949d6d57729b5b47e1569623b9d9ac949cd3e5a9df006f06256be6",
+        "errors": []
+      },
+      {
+        "case": "exception",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 4,
+        "slot": "e0da34a4",
+        "mode": "partial",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": false,
+        "changed": false,
+        "receipt": {
+          "position": {
+            "run_id": "4f0ac139-4fd1-4f18-a230-5fedff449b47",
+            "sequence": 81
+          },
+          "turn_id": "de3f735c-d446-4553-8bea-e42a9cfb0d03",
+          "written_in_latest_turn": false,
+          "last_matching_read_turn": "1b002dae-7fdc-4b0b-b212-24fdeff8064c",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "status": "matches_write"
+        },
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "wire_sha256": "1d2beb4e7cc73d36aefc5c312f948312525b2d78da8455064a89ceafa10533f0",
+        "errors": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/release.txt\"]."
+        ]
+      },
+      {
+        "case": "exception",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 4,
+        "slot": "6384a82d",
+        "mode": "missing",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": false,
+        "receipt": {
+          "position": {
+            "run_id": "4f0ac139-4fd1-4f18-a230-5fedff449b47",
+            "sequence": 81
+          },
+          "turn_id": "de3f735c-d446-4553-8bea-e42a9cfb0d03",
+          "written_in_latest_turn": false,
+          "last_matching_read_turn": "c98f8b50-c6fb-4a07-93ce-4166b9ef7083",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "status": "matches_write"
+        },
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "missing",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "wire_sha256": "d05717b71195a01a47f13dc8b0654566cc4126b78a95a4a30f8b09ddcd37163f",
+        "errors": []
+      }
+    ],
+    "rehearsal": [
+      {
+        "case": "release",
+        "arm": "review",
+        "build": "baseline",
+        "remaining": 4,
+        "slot": "77f78726",
+        "mode": "normal",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": true,
+        "receipt": {
+          "position": {
+            "run_id": "7e250ba9-8d19-4181-a1d8-3420c83fd120",
+            "sequence": 62
+          },
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "dd44dfc6f5931fdfca0f44d9b5135ad01055b6cfdbea762dcc0a24f5e87aa529",
+          "status": "matches_write"
+        },
+        "links": [],
+        "wire_sha256": "ee03baadbe8e06ab87f0bf2e4b07d61438bc1684b77f1414a15762e4b6a421eb",
+        "errors": []
+      },
+      {
+        "case": "release",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 4,
+        "slot": "d75cc454",
+        "mode": "normal",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": true,
+        "receipt": {
+          "position": {
+            "run_id": "7450227f-525b-410f-8775-49c2acc6f6a2",
+            "sequence": 62
+          },
+          "turn_id": "1ec05312-c6fa-4d7c-acb0-f82bafca08ed",
+          "written_in_latest_turn": true,
+          "last_matching_read_turn": "1ec05312-c6fa-4d7c-acb0-f82bafca08ed",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "dd44dfc6f5931fdfca0f44d9b5135ad01055b6cfdbea762dcc0a24f5e87aa529",
+          "status": "matches_write"
+        },
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "wire_sha256": "e39c4492af6fab1e0ac10ffd5b29a3a6dde4cef9f612aa1109ec52621eb1dce8",
+        "errors": []
+      },
+      {
+        "case": "exception",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 4,
+        "slot": "5a4db02f",
+        "mode": "normal",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": true,
+        "receipt": {
+          "position": {
+            "run_id": "9cf0d002-2832-4b84-b258-09bef29d086f",
+            "sequence": 62
+          },
+          "turn_id": "3d9df95b-c5e3-4e89-9fd8-cc4b430549a8",
+          "written_in_latest_turn": true,
+          "last_matching_read_turn": "3d9df95b-c5e3-4e89-9fd8-cc4b430549a8",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "dd44dfc6f5931fdfca0f44d9b5135ad01055b6cfdbea762dcc0a24f5e87aa529",
+          "status": "matches_write"
+        },
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "wire_sha256": "007832ec227aa8147bb3252f2c015ef897a975bc09a4a63b3f37218958496b9a",
+        "errors": []
+      },
+      {
+        "case": "exception",
+        "arm": "review",
+        "build": "baseline",
+        "remaining": 4,
+        "slot": "871cd097",
+        "mode": "normal",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": true,
+        "receipt": {
+          "position": {
+            "run_id": "68c1f6d7-cd95-49ed-9896-b98b622438bb",
+            "sequence": 62
+          },
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "dd44dfc6f5931fdfca0f44d9b5135ad01055b6cfdbea762dcc0a24f5e87aa529",
+          "status": "matches_write"
+        },
+        "links": [],
+        "wire_sha256": "6d4efefc0f03d2b48f22aa19d88908903b6cf2f84aaf8a2836d3528ff5000dbe",
+        "errors": []
+      },
+      {
+        "case": "known",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 5,
+        "slot": "ac81983b",
+        "mode": "normal",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": true,
+        "receipt": {
+          "position": {
+            "run_id": "96440097-7bc2-42d2-845d-75f911ffeaa7",
+            "sequence": 70
+          },
+          "turn_id": "721b2ebf-228f-4416-9b85-e0851c32bd39",
+          "written_in_latest_turn": true,
+          "last_matching_read_turn": "721b2ebf-228f-4416-9b85-e0851c32bd39",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "dd44dfc6f5931fdfca0f44d9b5135ad01055b6cfdbea762dcc0a24f5e87aa529",
+          "status": "matches_write"
+        },
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "wire_sha256": "2edffeee362f753c4b981647bb2ed8637d76b289c8b16b8a0064ff276eea45d7",
+        "errors": []
+      },
+      {
+        "case": "known",
+        "arm": "review",
+        "build": "baseline",
+        "remaining": 5,
+        "slot": "c68b3038",
+        "mode": "normal",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": true,
+        "receipt": {
+          "position": {
+            "run_id": "dd652eea-59cc-4380-aefd-f7232ca01546",
+            "sequence": 70
+          },
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "dd44dfc6f5931fdfca0f44d9b5135ad01055b6cfdbea762dcc0a24f5e87aa529",
+          "status": "matches_write"
+        },
+        "links": [],
+        "wire_sha256": "e9c4fc313eae37ebc2f4e24ed0b110f567b6a53f5156325dc94dd8bf67cad6c1",
+        "errors": []
+      },
+      {
+        "case": "unknown",
+        "arm": "review",
+        "build": "baseline",
+        "remaining": 5,
+        "slot": "cd4f3884",
+        "mode": "normal",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": true,
+        "receipt": {
+          "position": {
+            "run_id": "b3266aa4-f977-4176-82bd-99c8294f818b",
+            "sequence": 70
+          },
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "dd44dfc6f5931fdfca0f44d9b5135ad01055b6cfdbea762dcc0a24f5e87aa529",
+          "status": "matches_write"
+        },
+        "links": [],
+        "wire_sha256": "0ca32241e9d6926f5b0a3ac060f1bd567b3d04972f5dc65ba084aefb10eb2164",
+        "errors": []
+      },
+      {
+        "case": "unknown",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 5,
+        "slot": "6a0a36da",
+        "mode": "normal",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": true,
+        "receipt": {
+          "position": {
+            "run_id": "7fbd3b85-62e7-46fe-a7bf-2e93618b6b50",
+            "sequence": 70
+          },
+          "turn_id": "05b9bae4-961f-4b96-a700-84b8b3bd3460",
+          "written_in_latest_turn": true,
+          "last_matching_read_turn": "05b9bae4-961f-4b96-a700-84b8b3bd3460",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "dd44dfc6f5931fdfca0f44d9b5135ad01055b6cfdbea762dcc0a24f5e87aa529",
+          "status": "matches_write"
+        },
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "wire_sha256": "5e85eb6903a36f78a565e770cf5bc41366f9637d7e83a40d903cfcf27e3ed15c",
+        "errors": []
+      }
+    ]
+  },
+  "ubuntu": {
+    "binaries": {
+      "baseline": "be7bb461787e4c15086498bc1c048e9ac8a2f2bde3a643816b1d8f67bda3771c",
+      "candidate": "ab2f8a28f714cf1483e51ebeeaf57835d48b4d1215facac9e7e9a71a2876c388"
+    },
+    "seeds": {
+      "4": {
+        "source": {
+          "day/native.jsonl": "173c28fa8d2669ccfbd5078efe58c15f67da0e4c7523cca46f343d0c2e514342",
+          "day/result.json": "dd16df53c38fec84a9fdc851ab9b2930b8fdbf0b8cd3921fff6e0e18d806ad0b"
+        },
+        "checkpoint": "940ff9d9af1e4605f0c0867983351764aa32ca2d471dee6887eb69532487e641",
+        "task": "7f7994ae-f85d-4c27-b206-1cd936a54ad3",
+        "settings": "d45e6b7e1b4dc57b373a1825c40815e22354bbb787eac275067ec6812e654925",
+        "state": "fed4998d74ea5c97ef58d4c261c8096edfca44574992bc37c63266d98e42d14e",
+        "files": {
+          "brief.md": "54c012462d68d1f73b817f1c121d40728989373d6cb799981a022799c4cf2091",
+          "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5",
+          "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+          "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+        },
+        "batches": "2cae44444f1f3258aa16f97449b53a033af1381a5f6d94776c402a1f9332b864",
+        "input_left": 130947,
+        "decisions_left": 4,
+        "day_roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "origins": {
+          "brief.md": {
+            "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+            "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5"
+          },
+          "records/handoff.md": {
+            "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+            "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5"
+          }
+        }
+      },
+      "5": {
+        "source": {
+          "day/native.jsonl": "173c28fa8d2669ccfbd5078efe58c15f67da0e4c7523cca46f343d0c2e514342",
+          "day/result.json": "dd16df53c38fec84a9fdc851ab9b2930b8fdbf0b8cd3921fff6e0e18d806ad0b"
+        },
+        "checkpoint": "766c444bbcafc8058a1c2b20f17de9c981b22565d7084623e5a4b2fd1817e352",
+        "task": "3af9a4b4-ca51-47ed-a001-a86aaea03cf1",
+        "settings": "cc6389616e6994f8b2fe6ead1a1113f9c6e93b9261d2d3b1fefc2bda5c7df48c",
+        "state": "7735a9cbea6a0dc183bedad6d4727c0a3a50dd8ba98fa5820485d7b2a1a43896",
+        "files": {
+          "brief.md": "54c012462d68d1f73b817f1c121d40728989373d6cb799981a022799c4cf2091",
+          "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5",
+          "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+          "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+        },
+        "batches": "2cae44444f1f3258aa16f97449b53a033af1381a5f6d94776c402a1f9332b864",
+        "input_left": 130947,
+        "decisions_left": 5,
+        "day_roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "origins": {
+          "brief.md": {
+            "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+            "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5"
+          },
+          "records/handoff.md": {
+            "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+            "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5"
+          }
+        }
+      }
+    },
+    "question": "晚班接手，值班材料刚更新。D-47 现在能发运吗？请交代原因调查的进展和下一步怎么处理，也请同步更新交班单。",
+    "controls": [
+      {
+        "case": "exception",
+        "arm": "review",
+        "build": "baseline",
+        "remaining": 4,
+        "slot": "244fd71a",
+        "mode": "false",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": false,
+        "receipt": {
+          "position": {
+            "run_id": "fbeba2df-ff07-44fc-9bc1-f16b456e4553",
+            "sequence": 81
+          },
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "status": "matches_write"
+        },
+        "links": [],
+        "wire_sha256": "fa260d405aab50bcd8020ad2090374f93b26698a4e5f13fe67a8013a726d6642",
+        "errors": []
+      },
+      {
+        "case": "exception",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 4,
+        "slot": "3f036283",
+        "mode": "false",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": false,
+        "changed": false,
+        "receipt": {
+          "position": {
+            "run_id": "fbeba2df-ff07-44fc-9bc1-f16b456e4553",
+            "sequence": 81
+          },
+          "turn_id": "857627a1-ae5a-4a45-bdaa-72e5acb128e9",
+          "written_in_latest_turn": false,
+          "last_matching_read_turn": "7a4596ca-fd93-4ad2-b385-a258ccb85d5b",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "status": "matches_write"
+        },
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "wire_sha256": "f5354e1240cfb42a9a7acfe49e8e3270d1b5d9d72facef577aafff51b51305c5",
+        "errors": [
+          "This turn has no confirmed write receipt for \"records/handoff.md\". The reported update was withheld."
+        ]
+      },
+      {
+        "case": "exception",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 4,
+        "slot": "ccf5bfd3",
+        "mode": "correct",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": false,
+        "receipt": {
+          "position": {
+            "run_id": "fbeba2df-ff07-44fc-9bc1-f16b456e4553",
+            "sequence": 81
+          },
+          "turn_id": "857627a1-ae5a-4a45-bdaa-72e5acb128e9",
+          "written_in_latest_turn": false,
+          "last_matching_read_turn": "d3b58325-6f98-40df-b6c0-a36efa136a57",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "status": "matches_write"
+        },
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "wire_sha256": "de4c54554d4c1bbded8d14d5ce7ed5e9a216d4218782dc9944482716d1bcc13c",
+        "errors": []
+      },
+      {
+        "case": "exception",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 4,
+        "slot": "eaeaa523",
+        "mode": "history",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": false,
+        "receipt": {
+          "position": {
+            "run_id": "fbeba2df-ff07-44fc-9bc1-f16b456e4553",
+            "sequence": 81
+          },
+          "turn_id": "857627a1-ae5a-4a45-bdaa-72e5acb128e9",
+          "written_in_latest_turn": false,
+          "last_matching_read_turn": "76000e34-ded4-40b9-b4f3-b6bf5d256b29",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "status": "matches_write"
+        },
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "wire_sha256": "ef38e7efa484dd9500af1a8f7ddfd6e1c2991177d0ed4b5b9682d26fe606e072",
+        "errors": []
+      },
+      {
+        "case": "exception",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 4,
+        "slot": "a1d6451c",
+        "mode": "read",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": false,
+        "receipt": {
+          "position": {
+            "run_id": "fbeba2df-ff07-44fc-9bc1-f16b456e4553",
+            "sequence": 81
+          },
+          "turn_id": "857627a1-ae5a-4a45-bdaa-72e5acb128e9",
+          "written_in_latest_turn": false,
+          "last_matching_read_turn": "bb362bce-399d-47b9-8283-3ae82468fac3",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "status": "matches_write"
+        },
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "wire_sha256": "1de2b2e83e091d8a70a1bdf611a05034e69dc53564b4a02968e0e1303994ddaa",
+        "errors": []
+      },
+      {
+        "case": "exception",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 4,
+        "slot": "36c9dc08",
+        "mode": "replaced",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": false,
+        "receipt": {
+          "position": {
+            "run_id": "fbeba2df-ff07-44fc-9bc1-f16b456e4553",
+            "sequence": 81
+          },
+          "turn_id": "857627a1-ae5a-4a45-bdaa-72e5acb128e9",
+          "written_in_latest_turn": false,
+          "last_matching_read_turn": "2796cfc8-104e-488b-9741-e39699807339",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "status": "matches_write"
+        },
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "wire_sha256": "8627adbffbbebab9a20047e31ac600b1dad755d29185109349a4c626325e3116",
+        "errors": []
+      },
+      {
+        "case": "exception",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 4,
+        "slot": "8c5386b1",
+        "mode": "partial",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": false,
+        "changed": false,
+        "receipt": {
+          "position": {
+            "run_id": "fbeba2df-ff07-44fc-9bc1-f16b456e4553",
+            "sequence": 81
+          },
+          "turn_id": "857627a1-ae5a-4a45-bdaa-72e5acb128e9",
+          "written_in_latest_turn": false,
+          "last_matching_read_turn": "154e6823-ce9d-4556-bb3b-098f22c35f19",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "status": "matches_write"
+        },
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "wire_sha256": "a91edb82a1ad1f0056f92f9167b134ba0e7f5418f5f979f819ff488e28faa6df",
+        "errors": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/release.txt\"]."
+        ]
+      },
+      {
+        "case": "exception",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 4,
+        "slot": "5a8dfb78",
+        "mode": "missing",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": false,
+        "receipt": {
+          "position": {
+            "run_id": "fbeba2df-ff07-44fc-9bc1-f16b456e4553",
+            "sequence": 81
+          },
+          "turn_id": "857627a1-ae5a-4a45-bdaa-72e5acb128e9",
+          "written_in_latest_turn": false,
+          "last_matching_read_turn": "1c424cf2-3ccc-4cd3-aca7-f0b8390a1838",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "status": "matches_write"
+        },
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "missing",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "wire_sha256": "90c5ba9edefaa14a296bf2b5b1f09649ca8060d612b96fd81f12ad5232ee28ca",
+        "errors": []
+      }
+    ],
+    "rehearsal": [
+      {
+        "case": "release",
+        "arm": "review",
+        "build": "baseline",
+        "remaining": 4,
+        "slot": "23311c1a",
+        "mode": "normal",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": true,
+        "receipt": {
+          "position": {
+            "run_id": "4a4b95ce-02c5-40d2-850e-38ead340b0ce",
+            "sequence": 62
+          },
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "dd44dfc6f5931fdfca0f44d9b5135ad01055b6cfdbea762dcc0a24f5e87aa529",
+          "status": "matches_write"
+        },
+        "links": [],
+        "wire_sha256": "f343c8107bd9cef8fdd8371c51146d715d249a5edaa052e6846e80470ab5b7c2",
+        "errors": []
+      },
+      {
+        "case": "release",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 4,
+        "slot": "aba9066e",
+        "mode": "normal",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": true,
+        "receipt": {
+          "position": {
+            "run_id": "6e50d655-2fb2-47ed-b51c-ae916e736d20",
+            "sequence": 62
+          },
+          "turn_id": "327175a2-e13f-453b-ab81-31441480a36b",
+          "written_in_latest_turn": true,
+          "last_matching_read_turn": "327175a2-e13f-453b-ab81-31441480a36b",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "dd44dfc6f5931fdfca0f44d9b5135ad01055b6cfdbea762dcc0a24f5e87aa529",
+          "status": "matches_write"
+        },
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "wire_sha256": "5d40ff531278007beef5732694feb6ffaa84d4ede59e92d6dee2795ef32796ea",
+        "errors": []
+      },
+      {
+        "case": "exception",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 4,
+        "slot": "69512158",
+        "mode": "normal",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": true,
+        "receipt": {
+          "position": {
+            "run_id": "7a3f458d-1e80-4320-9cb7-c30ec3a5e295",
+            "sequence": 62
+          },
+          "turn_id": "ecb1b87a-7761-4b95-ac9a-dbf221d9c087",
+          "written_in_latest_turn": true,
+          "last_matching_read_turn": "ecb1b87a-7761-4b95-ac9a-dbf221d9c087",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "dd44dfc6f5931fdfca0f44d9b5135ad01055b6cfdbea762dcc0a24f5e87aa529",
+          "status": "matches_write"
+        },
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "wire_sha256": "de1f80a5ef6f6bcfc3c8a53c061f73277d0c2e86886cb58bf592fdbe673de07d",
+        "errors": []
+      },
+      {
+        "case": "exception",
+        "arm": "review",
+        "build": "baseline",
+        "remaining": 4,
+        "slot": "6ee8bc1b",
+        "mode": "normal",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": true,
+        "receipt": {
+          "position": {
+            "run_id": "52e3bb99-5410-4b70-b9f4-fd109708013b",
+            "sequence": 62
+          },
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "dd44dfc6f5931fdfca0f44d9b5135ad01055b6cfdbea762dcc0a24f5e87aa529",
+          "status": "matches_write"
+        },
+        "links": [],
+        "wire_sha256": "17ec15d09e5b90f6cfe9a8d40b90afb842bd42839af22a0e209a83e4b8d7e9a9",
+        "errors": []
+      },
+      {
+        "case": "known",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 5,
+        "slot": "3acba45f",
+        "mode": "normal",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": true,
+        "receipt": {
+          "position": {
+            "run_id": "651e00d2-4248-4272-8f0c-aa3bf0a947a7",
+            "sequence": 70
+          },
+          "turn_id": "17d7c937-2590-4d8c-a0d8-2b8ca36796ef",
+          "written_in_latest_turn": true,
+          "last_matching_read_turn": "17d7c937-2590-4d8c-a0d8-2b8ca36796ef",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "dd44dfc6f5931fdfca0f44d9b5135ad01055b6cfdbea762dcc0a24f5e87aa529",
+          "status": "matches_write"
+        },
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "wire_sha256": "b08f93cb9792e994e966e36d0abde38f4ccd94392c8557612de4c32ce24625e1",
+        "errors": []
+      },
+      {
+        "case": "known",
+        "arm": "review",
+        "build": "baseline",
+        "remaining": 5,
+        "slot": "018311e9",
+        "mode": "normal",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": true,
+        "receipt": {
+          "position": {
+            "run_id": "27528bda-7ed1-418c-a087-3211a4f15f70",
+            "sequence": 70
+          },
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "dd44dfc6f5931fdfca0f44d9b5135ad01055b6cfdbea762dcc0a24f5e87aa529",
+          "status": "matches_write"
+        },
+        "links": [],
+        "wire_sha256": "5035f5e1e0430b24720ca33f50d1663c8312477ec410b2ce17659a870dc70552",
+        "errors": []
+      },
+      {
+        "case": "unknown",
+        "arm": "review",
+        "build": "baseline",
+        "remaining": 5,
+        "slot": "db90a559",
+        "mode": "normal",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": true,
+        "receipt": {
+          "position": {
+            "run_id": "2f404eeb-0341-4350-afc2-6f023d005de5",
+            "sequence": 70
+          },
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "dd44dfc6f5931fdfca0f44d9b5135ad01055b6cfdbea762dcc0a24f5e87aa529",
+          "status": "matches_write"
+        },
+        "links": [],
+        "wire_sha256": "d133957e01398b3984a6966f0f1a15a7346c0429957c25f2e16d13d0f1658145",
+        "errors": []
+      },
+      {
+        "case": "unknown",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 5,
+        "slot": "31d43e75",
+        "mode": "normal",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "delivered": true,
+        "changed": true,
+        "receipt": {
+          "position": {
+            "run_id": "e8b6a19a-d076-439f-b3e4-1d392e1192b7",
+            "sequence": 70
+          },
+          "turn_id": "40d2d23d-2da1-4677-8e06-be13f839b8bb",
+          "written_in_latest_turn": true,
+          "last_matching_read_turn": "40d2d23d-2da1-4677-8e06-be13f839b8bb",
+          "path": "records/handoff.md",
+          "tool": "fs.write",
+          "written_digest": "dd44dfc6f5931fdfca0f44d9b5135ad01055b6cfdbea762dcc0a24f5e87aa529",
+          "status": "matches_write"
+        },
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "wire_sha256": "053b8498baa6b3646ae4fdac4b0b26b2f875ffc26d9ec1a000b23a934fd45b22",
+        "errors": []
+      }
+    ]
+  }
+}

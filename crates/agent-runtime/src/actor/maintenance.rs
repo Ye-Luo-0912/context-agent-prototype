@@ -31,7 +31,11 @@ async fn bounded_context_rollback<T>(
 
 pub(super) enum TurnStartReply {
     Message(Reply<AgentResult<()>>),
-    Continue(Reply<AgentResult<crate::work::ContinueOutcome>>, TaskId),
+    Continue(
+        Reply<AgentResult<crate::work::ContinueOutcome>>,
+        TaskId,
+        TurnId,
+    ),
     /// F5: an in-task steering correction that started its own turn. The
     /// receipt is settled after the same commit barrier every other turn-start
     /// reply waits for, so "applied" never precedes the durable transition.
@@ -96,6 +100,7 @@ impl MaintenanceContinuation {
 pub(super) struct PendingMaintenance {
     operation_id: OperationId,
     panic_usage_unknown: Arc<AtomicBool>,
+    engine_work_started: Arc<AtomicBool>,
     continuation: MaintenanceContinuation,
     task: JoinHandle<()>,
     rollback_basis: Option<Arc<tokio::sync::Mutex<Option<serde_json::Value>>>>,
@@ -151,9 +156,10 @@ impl RuntimeActor {
             Some(TurnStartReply::Message(reply)) => {
                 let _ = reply.send(result);
             }
-            Some(TurnStartReply::Continue(reply, task_id)) => {
-                let _ = reply
-                    .send(result.map(|()| crate::work::ContinueOutcome::Continued { task_id }));
+            Some(TurnStartReply::Continue(reply, task_id, turn_id)) => {
+                let _ = reply.send(
+                    result.map(|()| crate::work::ContinueOutcome::Continued { task_id, turn_id }),
+                );
             }
             Some(TurnStartReply::Steer(reply, outcome)) => {
                 let _ = reply.send(result.map(|()| outcome));
@@ -269,10 +275,11 @@ impl RuntimeActor {
         };
         let panic_usage_unknown = Arc::new(AtomicBool::new(false));
         let task_panic_usage_unknown = panic_usage_unknown.clone();
+        let engine_work_started = Arc::new(AtomicBool::new(false));
+        let task_engine_work_started = engine_work_started.clone();
         // Receipt reuse can reach this from a settled tool batch. Move the
         // maintenance future onto the heap before passing it through spawn.
         let task = tokio::spawn(Box::pin(async move {
-            let mut engine_work_started = false;
             let caught = AssertUnwindSafe(async {
                 task_services.validate_task_workspace()?;
                 if let Some((history, slot, task_id, retained_current)) = prior_sources {
@@ -298,7 +305,7 @@ impl RuntimeActor {
                 if let Some(basis) = task_basis.as_ref() {
                     *basis.lock().await = Some(context.checkpoint().await?);
                 }
-                engine_work_started = true;
+                task_engine_work_started.store(true, Ordering::SeqCst);
                 if let Some(ingress) = ingress {
                     context.ingest(ingress).await?;
                 }
@@ -324,7 +331,12 @@ impl RuntimeActor {
             .catch_unwind();
             let caught = tokio::select! {
                 biased;
-                _ = autonomy::wait_execution_deadline(deadline) => return,
+                _ = autonomy::wait_execution_deadline(deadline) => {
+                    if task_engine_work_started.load(Ordering::SeqCst) {
+                        task_panic_usage_unknown.store(true, Ordering::SeqCst);
+                    }
+                    return;
+                }
                 outcome = caught => outcome,
             };
             let mut report = match caught {
@@ -332,7 +344,10 @@ impl RuntimeActor {
                 Err(_) => {
                     // Ingest/maintain/GC may have called a compactor. A panic
                     // lost its report, so rollback cannot manufacture zero cost.
-                    task_panic_usage_unknown.store(engine_work_started, Ordering::SeqCst);
+                    task_panic_usage_unknown.store(
+                        task_engine_work_started.load(Ordering::SeqCst),
+                        Ordering::SeqCst,
+                    );
                     Err(AgentError::Internal("context maintenance panicked".into()))
                 }
             };
@@ -386,6 +401,7 @@ impl RuntimeActor {
         self.state.maintenance = Some(PendingMaintenance {
             operation_id,
             panic_usage_unknown,
+            engine_work_started,
             continuation,
             task,
             rollback_basis,
@@ -864,11 +880,22 @@ impl RuntimeActor {
 
     /// Called after the Core generation fence and abort are installed.
     /// Joining proves the old engine call cannot mutate a restored/new turn.
-    pub(super) async fn cancel_pending_maintenance(&mut self) -> AgentResult<()> {
+    /// `attempted_usage_op` names a maintenance operation for which
+    /// `emit_cancelled_usage_row` already attempted usage accounting during the
+    /// same cancellation so a failing usage journal is not hit twice (which
+    /// would turn the cancelled `user_message` reply into `RecoveryRequired`
+    /// while the caller still gets fenced by `usage_audit?`).
+    pub(super) async fn cancel_pending_maintenance(
+        &mut self,
+        attempted_usage_op: Option<OperationId>,
+    ) -> AgentResult<()> {
         let Some(pending) = self.state.maintenance.take() else {
             return Ok(());
         };
         let PendingMaintenance {
+            operation_id,
+            panic_usage_unknown,
+            engine_work_started,
             continuation,
             mut task,
             rollback_basis,
@@ -885,6 +912,22 @@ impl RuntimeActor {
         } else {
             Some("maintenance task cleanup was not confirmed".to_string())
         };
+        if (panic_usage_unknown.load(Ordering::SeqCst)
+            || engine_work_started.load(Ordering::SeqCst)
+            || !stopped)
+            && attempted_usage_op != Some(operation_id)
+            && !self.usage_already_accounted(operation_id)
+            && let Err(error) = self
+                .record_model_usage(
+                    operation_id,
+                    agent_contracts::ModelCallRole::Maintenance,
+                    &agent_contracts::ModelUsage::default(),
+                    false,
+                )
+                .await
+        {
+            failure.get_or_insert_with(|| format!("maintenance usage audit failed: {error}"));
+        }
         if stopped
             && let Some(basis) = rollback_basis
             && let Some(checkpoint) = basis.lock().await.take()

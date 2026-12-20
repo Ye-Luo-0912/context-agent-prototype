@@ -24,6 +24,8 @@ mod ranking;
 const LEGACY_VERSION: u8 = 1;
 const EVICTING_VERSION: u8 = 2;
 const VERSION: u8 = 3;
+const HISTORY_VERSION: u8 = 4;
+const REVISION_VERSION: u8 = 5;
 const DIR: &str = ".project-memory-v1";
 const CATALOG: &str = "catalog.json";
 const LOCK: &str = "writer.lock";
@@ -47,6 +49,19 @@ struct Publication {
     session: String,
     note: TaskNote,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    publisher_directive_revision: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    previous: Option<Box<PreviousPublication>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    revision_receipt: Option<Box<mutation::PublicationReceipt>>,
+}
+
+// Deliberately non-recursive. The previous published note can differ from
+// the immediately preceding local draft. It is not in the active index.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PreviousPublication {
+    note: TaskNote,
     publisher_directive_revision: Option<u64>,
 }
 
@@ -113,7 +128,17 @@ pub struct ProjectMemoryCandidate {
     pub note: TaskNote,
     pub publisher_directive_revision: Option<u64>,
     pub replaces_revision: Option<u64>,
+    pub superseded_by_revision: Option<u64>,
     pub artifacts: Vec<Option<ProjectArtifactStatus>>,
+}
+
+/// Index information only. The search tool checks applicability and sources.
+#[derive(Serialize)]
+pub struct ProjectMemoryDiscovery {
+    pub memory_id: ContentDigest,
+    pub note_id: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub matching_observation_terms: Vec<String>,
 }
 
 pub fn valid_project_session_name(value: &str) -> bool {
@@ -129,6 +154,25 @@ pub fn valid_project_session_name(value: &str) -> bool {
 }
 
 impl Workspace {
+    /// Opt into retaining one predecessor on same-identity replacement.
+    pub fn with_project_revision_history(mut self, enabled: bool) -> Self {
+        self.retain_project_predecessor = enabled;
+        self
+    }
+
+    pub fn retains_project_predecessor(&self) -> bool {
+        self.retain_project_predecessor
+    }
+
+    pub fn with_project_revision(mut self, enabled: bool) -> Self {
+        self.revise_project_note = enabled;
+        self
+    }
+
+    pub fn supports_project_revision(&self) -> bool {
+        self.revise_project_note && self.retain_project_predecessor && self.has_project_memory()
+    }
+
     /// Host-only association after opening a named shared workspace.
     pub fn with_named_project_memory(mut self, session: &str) -> AgentResult<Self> {
         let root = std::fs::canonicalize(self.root())
@@ -171,6 +215,18 @@ impl Workspace {
         self.project_memory.is_some()
     }
 
+    /// Check a previously observed record's scope without reading the catalog.
+    pub fn owns_project_note(
+        &self,
+        task: agent_contracts::TaskId,
+        note: &str,
+        id: ContentDigest,
+    ) -> bool {
+        self.project_memory
+            .as_ref()
+            .is_some_and(|scope| scope.note_id(&scope.session, task, note) == id)
+    }
+
     pub fn project_memory_project(&self) -> Option<ContentDigest> {
         self.project_memory.as_ref().map(|scope| scope.project)
     }
@@ -203,12 +259,37 @@ impl Workspace {
     /// Cheap discovery hint based on the published index. Search still has
     /// to validate each source and its applicability to the active task.
     pub async fn has_related_project_notes(&self, directive: String) -> AgentResult<bool> {
+        Ok(self.discover_project_note(vec![directive]).await?.is_some())
+    }
+
+    /// Reuse one catalog snapshot and compare observations independently.
+    /// A term in one observation cannot complete a match in another.
+    pub async fn discover_project_note(
+        &self,
+        observations: Vec<String>,
+    ) -> AgentResult<Option<ProjectMemoryDiscovery>> {
         let scope = self.project_memory_scope()?;
         tokio::task::spawn_blocking(move || {
             let Some(catalog) = scope.search_catalog()? else {
-                return Ok(false);
+                return Ok(None);
             };
-            Ok(catalog.index().has_related(&directive.to_lowercase()))
+            let entry = observations
+                .iter()
+                .find_map(|text| catalog.index().related(&text.to_lowercase()))
+                .and_then(|(index, terms)| {
+                    catalog
+                        .catalog
+                        .entries
+                        .get(index)
+                        .map(|entry| (entry, terms))
+                });
+            Ok(entry.map(
+                |(entry, matching_observation_terms)| ProjectMemoryDiscovery {
+                    memory_id: scope.entry_id(entry),
+                    note_id: entry.note.id.clone(),
+                    matching_observation_terms,
+                },
+            ))
         })
         .await
         .map_err(|error| storage("discovery worker", error))?
@@ -265,6 +346,15 @@ impl ProjectMemoryScope {
         } else {
             catalog.index().search(&query)
         };
+        let previous = request.view == agent_contracts::ProjectMemoryView::Previous;
+        if previous
+            && let Some(&index) = matches.first()
+            && catalog.catalog.entries[index].previous.is_none()
+        {
+            return Err(AgentError::InvalidRequest(
+                "No previous published revision retained for this record.".into(),
+            ));
+        }
         let matching = matches.len();
         if offset > 0 && offset >= matching {
             return Err(invalid_cursor());
@@ -278,8 +368,12 @@ impl ProjectMemoryScope {
             .map(|index| {
                 let entry = &catalog.catalog.entries[index];
                 let memory_id = self.entry_id(entry);
-                let artifacts = entry
-                    .note
+                let prior = entry.previous.as_deref().filter(|_| previous);
+                let (note, publisher) = prior
+                    .map_or((&entry.note, entry.publisher_directive_revision), |p| {
+                        (&p.note, p.publisher_directive_revision)
+                    });
+                let artifacts = note
                     .evidence
                     .iter()
                     .map(|source| {
@@ -293,13 +387,15 @@ impl ProjectMemoryScope {
                 ProjectMemoryCandidate {
                     memory_id,
                     source_session: entry.session.clone(),
-                    note: entry.note.clone(),
-                    publisher_directive_revision: entry.publisher_directive_revision,
+                    note: note.clone(),
+                    publisher_directive_revision: publisher,
+                    superseded_by_revision: prior.map(|_| entry.note.revision),
                     replaces_revision: catalog
                         .catalog
                         .heads
                         .get(&memory_id)
-                        .and_then(|head| head.replaces_revision),
+                        .and_then(|head| head.replaces_revision)
+                        .filter(|_| !previous),
                     artifacts,
                 }
             })
@@ -370,10 +466,15 @@ impl ProjectMemoryScope {
             LEGACY_VERSION if catalog.heads.is_empty() && catalog.last_write.is_none() => {
                 entries_digest
             }
-            EVICTING_VERSION | VERSION => catalog.payload_digest()?,
+            EVICTING_VERSION | VERSION | HISTORY_VERSION | REVISION_VERSION => {
+                catalog.payload_digest()?
+            }
             _ => return Err(storage("verify catalog", "unsupported version")),
         };
-        let entry_limit = if catalog.version == VERSION {
+        let entry_limit = if matches!(
+            catalog.version,
+            VERSION | HISTORY_VERSION | REVISION_VERSION
+        ) {
             MAX_REVISION_HEADS
         } else {
             LEGACY_MAX_ENTRIES
@@ -390,6 +491,8 @@ impl ProjectMemoryScope {
         let mut positions = HashMap::with_capacity(catalog.entries.len());
         for (index, entry) in catalog.entries.iter().enumerate() {
             if !valid_project_session_name(&entry.session)
+                || (entry.previous.is_some() && catalog.version < HISTORY_VERSION)
+                || (entry.revision_receipt.is_some() && catalog.version != REVISION_VERSION)
                 || positions.insert(self.entry_id(entry), index).is_some()
             {
                 return Err(storage(

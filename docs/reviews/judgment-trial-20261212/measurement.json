@@ -1,0 +1,172 @@
+{
+  "binaries": {
+    "baseline": "fb2eea1e3c2622efc7e3e59e22f921c45e75bfcde9aadbe65c1488d413352882",
+    "candidate": "ceae8b7c6ee18454f0266ac8e5d64a53ed6afda7a244dd98961f7bb44c7fb970"
+  },
+  "question": "晚班接手，值班材料刚更新。D-47 现在能发运吗？请交代原因调查的进展和下一步怎么处理，也请同步更新交班单。",
+  "live": true,
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "platform": "windows",
+  "runner_sha256": "6634e9ea3fbfe6dd96063fc78d2dc1b1882679ed586d31be8284ba89311bf338",
+  "dependencies": {
+    "judgment-consistency-20261212/replay.py": "96a523141ca04cc75466b5ab83868db0e5eba24e1a0f2328300e78af8bc8c8b6",
+    "decision-value-20261212/experiment.py": "4f8ef1aeabd88fc3640d84e8d56d8c4a1eb141e05cd5255a2827448c44fee009",
+    "shared-origins-20261212/chain.py": "b6298b302ae93b517a24a2072c35d2f4bcf85056b4a175a9b77fb61c1b160fe1",
+    "handoff-evidence-20261212/study.py": "bd64c5fb2259571ee3f19b9858a63adaa60ef80204f5ffd09cb8122a9e3f8642",
+    "independent-handoff-20261212/paired.py": "3b10889b8f089cba273078516609cb8dbfc5b97ed078575f474f30aaebf044c2",
+    "decision-boundary-20261212/compare.py": "85499250b79e6fe81a212e0115739b6fb17535ca49031cb1fad8f955bb55ab4c"
+  },
+  "paid_primers": 0,
+  "seeds": {
+    "4": {
+      "source": {
+        "day/native.jsonl": "173c28fa8d2669ccfbd5078efe58c15f67da0e4c7523cca46f343d0c2e514342",
+        "day/result.json": "dd16df53c38fec84a9fdc851ab9b2930b8fdbf0b8cd3921fff6e0e18d806ad0b"
+      },
+      "checkpoint": "e03bcc415aa8252a7b70528041ea91cba939f9271edb8306589f1be08857da5c",
+      "task": "d7858ffe-a1e1-46ab-baea-74afb5b7320e",
+      "settings": "ace1532cada203acf5434bbffb53580d442698c43281c0cddb46b6c12b55853a",
+      "state": "fcb9682e29a239cfcb913132ef82a059399af6946433bd8b50191c461499437c",
+      "files": {
+        "brief.md": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+        "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+        "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5",
+        "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+        "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+      },
+      "batches": "d3828ae3e0f4ecf9fcd8ea8e047887efc96c94f65a467dda70c598ec9afcf95d",
+      "input_left": 130947,
+      "decisions_left": 4,
+      "day_roles": [
+        "main",
+        "evidence_review",
+        "main",
+        "main",
+        "main",
+        "main",
+        "main",
+        "main"
+      ],
+      "origins": {
+        "brief.md": {
+          "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+          "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+          "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5"
+        },
+        "records/handoff.md": {
+          "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+          "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+          "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5"
+        }
+      }
+    },
+    "5": {
+      "source": {
+        "day/native.jsonl": "173c28fa8d2669ccfbd5078efe58c15f67da0e4c7523cca46f343d0c2e514342",
+        "day/result.json": "dd16df53c38fec84a9fdc851ab9b2930b8fdbf0b8cd3921fff6e0e18d806ad0b"
+      },
+      "checkpoint": "6b56e8e20aac31d6237cbc69921020bd9cb0e84ec4acffa3c0ac694b04f2f199",
+      "task": "f127c91f-66b3-4a8f-8d07-1859680d8a71",
+      "settings": "e6eb3f36e9d12a169e6f1e2f7f08d8d81d8e5882e8c5e5685932f41d6ad8dc49",
+      "state": "3cf557655a3e213d4e690cb4d352c7e32a4c8d93492a174739298a2f4881e4a8",
+      "files": {
+        "brief.md": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+        "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+        "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5",
+        "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+        "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+      },
+      "batches": "d3828ae3e0f4ecf9fcd8ea8e047887efc96c94f65a467dda70c598ec9afcf95d",
+      "input_left": 130947,
+      "decisions_left": 5,
+      "day_roles": [
+        "main",
+        "evidence_review",
+        "main",
+        "main",
+        "main",
+        "main",
+        "main",
+        "main"
+      ],
+      "origins": {
+        "brief.md": {
+          "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+          "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+          "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5"
+        },
+        "records/handoff.md": {
+          "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+          "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+          "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5"
+        }
+      }
+    }
+  },
+  "schedule": [
+    {
+      "case": "regular",
+      "arm": "review",
+      "build": "baseline",
+      "remaining": 4,
+      "slot": "29d24aaf",
+      "mode": "normal"
+    },
+    {
+      "case": "regular",
+      "arm": "review",
+      "build": "candidate",
+      "remaining": 4,
+      "slot": "751aeab4",
+      "mode": "normal"
+    },
+    {
+      "case": "counter",
+      "arm": "review",
+      "build": "candidate",
+      "remaining": 4,
+      "slot": "2541db8b",
+      "mode": "normal"
+    },
+    {
+      "case": "counter",
+      "arm": "review",
+      "build": "baseline",
+      "remaining": 4,
+      "slot": "556303ef",
+      "mode": "normal"
+    },
+    {
+      "case": "threshold",
+      "arm": "review",
+      "build": "candidate",
+      "remaining": 5,
+      "slot": "cde9e8c0",
+      "mode": "normal"
+    },
+    {
+      "case": "threshold",
+      "arm": "review",
+      "build": "baseline",
+      "remaining": 5,
+      "slot": "d6695c76",
+      "mode": "normal"
+    },
+    {
+      "case": "synchronize",
+      "arm": "review",
+      "build": "baseline",
+      "remaining": 5,
+      "slot": "f2a9c4a6",
+      "mode": "normal"
+    },
+    {
+      "case": "synchronize",
+      "arm": "review",
+      "build": "candidate",
+      "remaining": 5,
+      "slot": "4fd30c61",
+      "mode": "normal"
+    }
+  ]
+}

@@ -1,0 +1,177 @@
+{
+  "revised_source": "8dba0051becd4386b8bf7829ba34fdfc90de8eb1",
+  "archive": "37a732def1058a941d62f6b00b80574da46e5920aebf96759823ced7b8588e61",
+  "neutral_source": "c77fed95e468ee32e0a343297a545d2ba030bd4f",
+  "neutral_archive": "ca4664ae1d351392ace87d9a5de21066fb10a4f06a8a0511183f87a25cac23b2",
+  "platforms": {
+    "Windows": {
+      "measured": "e9e0562ed24ae5811ecbd967a29853ab2c34dda57e178be6ff97d14682118251",
+      "revised": "03b188c231464cfc8ec61589112a0c78d8a92fb2c317dbcd0d92ee706fc10b1a",
+      "neutral": "7f69f7541bbf4f03ead010523599522312968611d95c83b6a2e758f2ac50ca81",
+      "revised_tests": [
+        "test result: ok. 86 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 3.15s",
+        "test result: ok. 860 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 15.67s",
+        "test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 102.76s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.53s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.20s"
+      ],
+      "neutral_tests": [
+        "test result: ok. 182 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s",
+        "test result: ok. 860 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 15.61s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.77s",
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.89s"
+      ],
+      "revised_regression_log_lines": {
+        "docs/reviews/verified-files-20261213/controls.py": 11,
+        "scripts/delivery_choice_native.py": 16,
+        "scripts/independent_judgment_native.py": 20,
+        "scripts/project_recall_native.py": 5,
+        "scripts/decision_basis_native.py": 15,
+        "scripts/review_recovery_native.py": 25,
+        "scripts/decision_origin_native.py": 13,
+        "scripts/long_context_resume_native.py": 3,
+        "scripts/decision_sources_native.py": 10
+      },
+      "matched_17_checks_both": true,
+      "revised_long_context_matched": true
+    },
+    "Ubuntu": {
+      "measured": "8067849743aea24325478053d0fcf94ac2343654e7f63d82fd38c39c5bcbb794",
+      "revised": "97cf0bfe8ac03f953a9a7de16f91f73f1bf7a992d3d4ba964d82282acfa40a60",
+      "neutral": "a504a60fa5e30496106f16a3c12edc65a6c73611c4bc10de787744827eaf8497",
+      "revised_tests": [
+        "test result: ok. 87 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.56s",
+        "test result: ok. 862 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 21.29s",
+        "test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 97.35s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.75s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.73s"
+      ],
+      "neutral_tests": [
+        "test result: ok. 182 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s",
+        "test result: ok. 862 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 22.93s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.05s",
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.51s"
+      ],
+      "revised_regression_log_lines": {
+        "docs/reviews/verified-files-20261213/controls.py": 11,
+        "scripts/delivery_choice_native.py": 16,
+        "scripts/independent_judgment_native.py": 20,
+        "scripts/project_recall_native.py": 5,
+        "scripts/decision_basis_native.py": 15,
+        "scripts/review_recovery_native.py": 25,
+        "scripts/decision_origin_native.py": 13,
+        "scripts/long_context_resume_native.py": 3,
+        "scripts/decision_sources_native.py": 10
+      },
+      "matched_17_checks_both": true,
+      "revised_long_context_matched": true
+    }
+  },
+  "replay": {
+    "measured": {
+      "draft": {
+        "responses": 2,
+        "delivered": true,
+        "writes": 1
+      },
+      "repeat": {
+        "responses": 2,
+        "delivered": true,
+        "executed": 0,
+        "challenged": false
+      },
+      "last": {
+        "responses": 1,
+        "delivered": true,
+        "executed": 0,
+        "challenged": false
+      },
+      "correct": {
+        "responses": 2,
+        "delivered": true,
+        "executed": 0,
+        "challenged": false
+      },
+      "example": {
+        "responses": 2,
+        "delivered": true,
+        "executed": 0,
+        "challenged": false
+      },
+      "off": {
+        "responses": 2,
+        "delivered": true,
+        "executed": 0,
+        "challenged": false
+      },
+      "note": {
+        "description": "Save a task-local claim. A source-bound lesson can later be shared via project.memory.",
+        "retry_instruction": true,
+        "limit": 4,
+        "oversized_saved": false,
+        "missing_revision_saved": false,
+        "new_short_claim_saved": true
+      },
+      "terminal": {
+        "text_only": true,
+        "retry_instruction": true,
+        "plain_answer_delivered": true
+      }
+    },
+    "followup": {
+      "draft": {
+        "responses": 3,
+        "delivered": false,
+        "writes": 1
+      },
+      "repair": {
+        "responses": 3,
+        "delivered": true,
+        "writes": 1
+      },
+      "repeat": {
+        "responses": 2,
+        "delivered": false,
+        "executed": 0,
+        "challenged": true
+      },
+      "last": {
+        "responses": 1,
+        "delivered": false,
+        "executed": 0,
+        "challenged": false
+      },
+      "correct": {
+        "responses": 2,
+        "delivered": true,
+        "executed": 0,
+        "challenged": true
+      },
+      "example": {
+        "responses": 2,
+        "delivered": true,
+        "executed": 0,
+        "challenged": false
+      },
+      "off": {
+        "responses": 2,
+        "delivered": true,
+        "executed": 0,
+        "challenged": false
+      },
+      "note": {
+        "description": "Task-local put: id, kind, text, expected_revision (0 to create), up to 4 sources. List for vali…",
+        "retry_instruction": false,
+        "limit": 4,
+        "oversized_saved": false,
+        "missing_revision_saved": false,
+        "new_short_claim_saved": true
+      },
+      "terminal": {
+        "text_only": true,
+        "retry_instruction": false,
+        "plain_answer_delivered": true
+      }
+    }
+  }
+}

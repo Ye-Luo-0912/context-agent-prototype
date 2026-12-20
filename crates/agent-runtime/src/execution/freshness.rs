@@ -6,12 +6,17 @@
 //! `path@revision` facts and marks them `NeedsRevalidation`.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
+};
 
 use agent_contracts::{
-    AgentResult, FrontierDelta, MutationFootprint, ResourceFreshness, ResourceVersionOracle,
-    ToolOutput,
+    AgentError, AgentResult, FrontierDelta, MutationFootprint, ResourceFreshness,
+    ResourceVersionOracle, ToolOutput,
 };
 use futures_util::StreamExt as _;
+use tokio::time::Instant;
 
 use super::state::{
     ExecutionState, FrontierProgress, MAX_REVALIDATE_PER_ROUND, ObservationEvidence,
@@ -26,35 +31,68 @@ pub(crate) async fn check_resource_revisions(
     oracle: &dyn ResourceVersionOracle,
     paths: Vec<String>,
 ) -> ResourceRevisionChecks {
-    revision_checks(oracle, paths).collect().await
+    revision_checks(oracle, paths, None)
+        .map(|(path, result, _)| (path, result))
+        .collect()
+        .await
 }
 
 pub(crate) async fn check_resource_revisions_until(
     oracle: &dyn ResourceVersionOracle,
     paths: Vec<String>,
-    deadline: tokio::time::Instant,
+    deadline: Instant,
 ) -> ResourceRevisionChecks {
-    let mut checks = std::pin::pin!(revision_checks(oracle, paths));
+    let mut checks = std::pin::pin!(revision_checks(oracle, paths, Some(deadline)));
     let mut completed = HashMap::new();
-    while let Ok(Some((path, result))) = tokio::time::timeout_at(deadline, checks.next()).await {
+    while let Ok(Some((path, result, _))) = tokio::time::timeout_at(deadline, checks.next()).await {
         completed.insert(path, result);
     }
     completed
 }
 
-fn revision_checks(
+pub(crate) fn revision_checks(
     oracle: &dyn ResourceVersionOracle,
     paths: Vec<String>,
-) -> impl futures_util::Stream<Item = (String, AgentResult<Option<String>>)> + '_ {
+    deadline: Option<Instant>,
+) -> impl futures_util::Stream<Item = (String, AgentResult<Option<String>>, bool)> + '_ {
+    const CONCURRENT_CHECKS: usize = 4;
     let mut seen = HashSet::new();
-    let checks = paths
+    let paths: Vec<_> = paths
         .into_iter()
-        .filter(move |path| seen.insert(path.clone()))
-        .map(move |path| async move {
-            let result = oracle.revision(&path).await;
-            (path, result)
-        });
-    futures_util::stream::iter(checks).buffer_unordered(4)
+        .filter(|path| seen.insert(path.clone()))
+        .collect();
+    let waves = paths.len().div_ceil(CONCURRENT_CHECKS);
+    // Give queued paths a turn even if every initial lookup stalls. With a
+    // single wave the caller's deadline is sufficient. The spare slice lets
+    // the last wave settle before that deadline rather than racing it.
+    let shared = deadline.filter(|_| waves > 1).map(|deadline| {
+        let slice = deadline.saturating_duration_since(Instant::now()) / (waves as u32 + 1);
+        (slice, Arc::new(AtomicUsize::new(paths.len())))
+    });
+    let checks = paths.into_iter().map(move |path| {
+        let shared = shared.clone();
+        async move {
+            let (result, timed_out) = if let Some((slice, not_started)) = shared {
+                not_started.fetch_sub(1, Ordering::Relaxed);
+                let mut revision = std::pin::pin!(oracle.revision(&path));
+                match tokio::time::timeout(slice, revision.as_mut()).await {
+                    Ok(result) => (result, false),
+                    // Waiting paths may already have started after a fast
+                    // lookup finished. Keep the remaining round budget in
+                    // that case instead of cancelling a useful slow lookup.
+                    Err(_) if not_started.load(Ordering::Relaxed) == 0 => (revision.await, false),
+                    Err(_) => (
+                        Err(AgentError::Io("file version lookup timed out".into())),
+                        true,
+                    ),
+                }
+            } else {
+                (oracle.revision(&path).await, false)
+            };
+            (path, result, timed_out)
+        }
+    });
+    futures_util::stream::iter(checks).buffer_unordered(CONCURRENT_CHECKS)
 }
 
 /// The host oracle certifies file bytes. A listing digest names a directory
@@ -191,6 +229,25 @@ impl ExecutionState {
         // progress probe: capture the before-state so one
         // deterministic classification can answer "did this round move
         // the world or our knowledge of it?"
+        if output.ok
+            && output.tool_name == "search.grep"
+            && let Some(facts) = output.native_execution_facts()
+            && let Some(observation) = facts.search_observation()
+            && (!observation.files.is_empty() || !observation.directories.is_empty())
+        {
+            let body_digest =
+                agent_contracts::ContentDigest::sha256_bytes(output.model_content.as_bytes());
+            let history = &mut self.retained_searches;
+            history.retain(|row| row.observation.query != observation.query);
+            history.insert(
+                0,
+                super::state::RetainedSearch {
+                    body_digest,
+                    observation: observation.clone(),
+                },
+            );
+            history.truncate(super::state::MAX_RETAINED_SEARCHES);
+        }
         let before_failures = self.unresolved_failed_command_count();
         let before_verifications = self.verifications.len();
         let before_last_evidence = self
@@ -572,6 +629,8 @@ impl ExecutionState {
                         FrontierDelta::EvidenceAdvanced
                     } else if failure_resolved {
                         FrontierDelta::ObligationResolved
+                    } else if read_only_evidence_gained {
+                        FrontierDelta::ExploratoryEvidence
                     } else if facts_reconfirmed
                         || matches!(obs_evidence, ObservationEvidence::Reconfirmed)
                     {
@@ -596,6 +655,7 @@ impl ExecutionState {
                 FrontierProgress::Knowledge
             }
             FrontierDelta::WorldInvalidatedUnknown
+            | FrontierDelta::ExploratoryEvidence
             | FrontierDelta::RedundantEvidence
             | FrontierDelta::NoProgress => FrontierProgress::None,
         };
@@ -714,6 +774,17 @@ impl ExecutionState {
         query: &str,
         priority_body_identities: &[String],
     ) -> ResourceRevisionChecks {
+        let (pending, paths) = self.plan_file_revalidation(query, priority_body_identities);
+        let checks = check_resource_revisions(oracle, paths).await;
+        self.apply_file_revalidation(pending, &checks);
+        checks
+    }
+
+    pub(crate) fn plan_file_revalidation(
+        &self,
+        query: &str,
+        priority_body_identities: &[String],
+    ) -> (Vec<usize>, Vec<String>) {
         let mut pending: Vec<usize> = self
             .checked_files
             .iter()
@@ -744,13 +815,47 @@ impl ExecutionState {
                 index,
             )
         });
+        if pending.len() > MAX_REVALIDATE_PER_ROUND
+            && let Some(previous) = self.file_revalidation_cursor.as_deref()
+            && let Some(index) = pending
+                .iter()
+                .position(|&index| self.checked_files[index].path == previous)
+        {
+            let next = (index + 1) % pending.len();
+            pending.rotate_left(next);
+        }
         pending.truncate(MAX_REVALIDATE_PER_ROUND);
         let paths = pending
             .iter()
             .map(|&index| self.checked_files[index].path.clone())
             .collect();
-        let checks = check_resource_revisions(oracle, paths).await;
-        // Apply in the original priority order after independent reads.
+        (pending, paths)
+    }
+
+    pub(crate) fn apply_file_revalidation(
+        &mut self,
+        pending: Vec<usize>,
+        checks: &ResourceRevisionChecks,
+    ) {
+        // Move past dispatched items, including timeouts. If an item was
+        // never polled, leave it eligible to lead the following batch.
+        self.file_revalidation_cursor = None;
+        if self
+            .checked_files
+            .iter()
+            .filter(|fact| pending_file_revalidation(fact))
+            .count()
+            > MAX_REVALIDATE_PER_ROUND
+        {
+            self.file_revalidation_cursor = pending
+                .iter()
+                .rev()
+                .map(|&index| &self.checked_files[index].path)
+                .find(|path| checks.contains_key(*path))
+                .cloned();
+        }
+        // Apply completed lookups in the selected order. A lookup
+        // missing from the batch, or returning an error, stays pending.
         for index in pending {
             let fact = &self.checked_files[index];
             match checks.get(&fact.path) {
@@ -783,7 +888,6 @@ impl ExecutionState {
             self.verification.unknown_pending = false;
         }
         self.refresh_validity();
-        checks
     }
 }
 
@@ -825,6 +929,59 @@ mod revalidation_eligibility_tests {
             assert_eq!(fact.freshness, ResourceFreshness::Fresh);
             assert_eq!(fact.digest, format!("digest-{}", fact.path));
         }
+    }
+
+    #[test]
+    fn blocked_batches_rotate_past_their_last_attempt_across_checkpoint() {
+        let mut state = ExecutionState {
+            checked_files: (0..MAX_REVALIDATE_PER_ROUND * 2 + 2)
+                .map(|index| ResourceFact {
+                    path: format!("file-{index}.txt"),
+                    digest: "same".into(),
+                    freshness: ResourceFreshness::NeedsRevalidation,
+                    turn: 1,
+                    provenance: ResourceProvenance::Read,
+                    kind: ResourceFactKind::FileBody,
+                })
+                .collect(),
+            ..Default::default()
+        };
+        for start in [0, MAX_REVALIDATE_PER_ROUND] {
+            let (pending, paths) = state.plan_file_revalidation("inspect files", &[]);
+            assert_eq!(
+                pending,
+                (start..start + MAX_REVALIDATE_PER_ROUND).collect::<Vec<_>>()
+            );
+            let results = paths
+                .into_iter()
+                .map(|path| (path, Err(AgentError::Io("lookup timed out".into()))))
+                .collect();
+            state.apply_file_revalidation(pending, &results);
+            state = serde_json::from_slice(&serde_json::to_vec(&state).unwrap()).unwrap();
+        }
+        let (pending, paths) = state.plan_file_revalidation("inspect files", &[]);
+        assert_eq!(
+            pending[..2],
+            [
+                MAX_REVALIDATE_PER_ROUND * 2,
+                MAX_REVALIDATE_PER_ROUND * 2 + 1
+            ]
+        );
+        state.apply_file_revalidation(
+            pending,
+            &HashMap::from([(paths[0].clone(), Ok(Some("same".into())))]),
+        );
+        assert_eq!(
+            state.fact_for(&paths[0]).unwrap().freshness,
+            ResourceFreshness::Fresh
+        );
+        assert!(
+            state
+                .checked_files
+                .iter()
+                .take(MAX_REVALIDATE_PER_ROUND)
+                .all(|fact| fact.freshness == ResourceFreshness::NeedsRevalidation)
+        );
     }
 
     #[test]

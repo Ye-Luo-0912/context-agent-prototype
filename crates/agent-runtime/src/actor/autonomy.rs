@@ -454,6 +454,7 @@ impl RuntimeActor {
     pub(super) fn configure_durable_autonomous_budget(
         &mut self,
         resume_with_unknown_usage: Option<TaskId>,
+        resume_with_model_change: Option<TaskId>,
     ) -> AgentResult<()> {
         self.ensure_idle()?;
         if self.state.autonomous_policy.is_none() || !self.state.tasks.list().is_empty() {
@@ -469,16 +470,26 @@ impl RuntimeActor {
                 "durable autonomous budget requires an event journal".into(),
             ));
         }
-        if resume_with_unknown_usage.is_some()
+        if resume_with_unknown_usage.is_some() && resume_with_model_change.is_some() {
+            return Err(AgentError::InvalidRequest(
+                "choose either usage-gap recovery or a model change".into(),
+            ));
+        }
+        if (resume_with_unknown_usage.is_some() || resume_with_model_change.is_some())
             && self
                 .services
                 .model_transport()
                 .cumulative_budget_feedback()
                 .is_some()
         {
-            return Err(AgentError::InvalidRequest(
-                "resuming with unknown usage requires a decision-and-time budget without a host cumulative usage ledger".into(),
-            ));
+            let action = if resume_with_unknown_usage.is_some() {
+                "resuming with unknown usage"
+            } else {
+                "resuming with a model change"
+            };
+            return Err(AgentError::InvalidRequest(format!(
+                "{action} requires a decision-and-time budget without a host cumulative usage ledger"
+            )));
         }
         self.autonomous_budget_publisher()?;
         let authority = self.core.authority_checkpoint_marker()?.ok_or_else(|| {
@@ -486,6 +497,7 @@ impl RuntimeActor {
         })?;
         self.state.autonomous_budget_journal = Some(authority.journal_id);
         self.state.autonomous_resume_with_unknown_usage = resume_with_unknown_usage;
+        self.state.autonomous_resume_with_model_change = resume_with_model_change;
         Ok(())
     }
 
@@ -539,7 +551,7 @@ impl RuntimeActor {
             })
     }
 
-    fn autonomous_budget_binding(&self) -> AgentResult<BudgetBinding> {
+    pub(super) fn autonomous_budget_binding(&self) -> AgentResult<BudgetBinding> {
         let journal = self.state.autonomous_budget_journal.ok_or_else(|| {
             AgentError::RecoveryRequired("durable autonomous budget requires Core authority".into())
         })?;
@@ -552,6 +564,12 @@ impl RuntimeActor {
                 .into(),
             transport_recovery_limit: self.state.autonomous_transport_recovery_limit,
             verified_completion: self.state.autonomous_require_verified_completion,
+            cumulative_usage_limited: Some(
+                self.services
+                    .model_transport()
+                    .cumulative_budget_feedback()
+                    .is_some(),
+            ),
         })
     }
 
@@ -604,7 +622,8 @@ impl RuntimeActor {
             match autonomous_budget_store::load(path.clone(), task.id).await {
                 Ok(Some(mut record)) => {
                     blocked = record.budget.recovery_view(task.id);
-                    if record.binding != self.autonomous_budget_binding()?
+                    let binding = self.autonomous_budget_binding()?;
+                    if !record.binding.same_budget_scope(&binding)
                         || record.budget.decision_limit != self.services.max_tool_rounds()
                         || record.budget.review_limit != policy.max_final_reviews
                         || record.budget.deadline_ms - record.budget.started_at_ms
@@ -612,6 +631,31 @@ impl RuntimeActor {
                     {
                         blocked.phase = AutonomousRecoveryPhase::PolicyMismatch;
                         recovery.blocked.insert(task.id, blocked);
+                        continue;
+                    }
+                    if record.binding.provider_profile != binding.provider_profile {
+                        if checkpoint.tasks.active == Some(task.id)
+                            && self.state.autonomous_resume_with_model_change == Some(task.id)
+                            && record.allows_model_change(&binding, observed)
+                        {
+                            // Keep the same spent budget. The new provider binding is
+                            // persisted by the normal admission path, after restore.
+                            self.core
+                                .emit_event_durable(RuntimeEvent::AutonomousModelChangeAuthorized {
+                                    task_id: task.id,
+                                    checkpoint_sequence: checkpoint.snapshot_sequence,
+                                    previous_profile: record.binding.provider_profile,
+                                    current_profile: binding.provider_profile,
+                                    decisions_used: record.budget.decisions_used,
+                                    deadline_ms: record.budget.deadline_ms,
+                                })
+                                .await?;
+                            record.budget.stop_reason = observed.stop_reason;
+                            recovery.budgets.insert(task.id, record.budget);
+                        } else {
+                            blocked.phase = AutonomousRecoveryPhase::PolicyMismatch;
+                            recovery.blocked.insert(task.id, blocked);
+                        }
                         continue;
                     }
                     let retained_usage = self
@@ -724,7 +768,7 @@ impl RuntimeActor {
         })
     }
 
-    async fn dispatch_has_terminal_accounting(
+    pub(super) async fn dispatch_has_terminal_accounting(
         &self,
         record: &BudgetRecord,
         observed: &AutonomousRunBudget,
@@ -737,15 +781,45 @@ impl RuntimeActor {
         let Some(journal) = self.services.event_journal() else {
             return false;
         };
-        // A later row can mean the response already affected the task. Only
-        // the exact settlement edge can bridge a checkpoint/receipt gap.
-        match journal.read_tail(origin.run_id, 1).await {
-            Ok(Some((rows, _))) => rows.last().is_some_and(|row| {
-                row.run_id == origin.run_id && matches!(&row.event,
-                    RuntimeEvent::AutonomousDispatchAccounted { task_id, turn_id, operation_id: accounted, decision }
-                    if *task_id == record.task_id && *turn_id == origin.turn_id
-                        && *accounted == operation_id && *decision == origin.decision)
-            }),
+        // A later mutating row can mean the response already affected the task.
+        // Only non-mutating preparation/diagnostic rows may follow the exact
+        // settlement edge before the next dispatch or checkpoint.
+        const SETTLEMENT_TAIL_WINDOW: usize = 64;
+        match journal
+            .read_tail(origin.run_id, SETTLEMENT_TAIL_WINDOW)
+            .await
+        {
+            Ok(Some((rows, _))) => {
+                for row in rows.iter().rev() {
+                    if row.run_id != origin.run_id {
+                        return false;
+                    }
+                    match &row.event {
+                        RuntimeEvent::AutonomousDispatchAccounted {
+                            task_id,
+                            turn_id,
+                            operation_id: accounted,
+                            decision,
+                        } => {
+                            return *task_id == record.task_id
+                                && *turn_id == origin.turn_id
+                                && *accounted == operation_id
+                                && *decision == origin.decision;
+                        }
+                        RuntimeEvent::Warning { .. }
+                        | RuntimeEvent::ContextMaintained { .. }
+                        | RuntimeEvent::ContextPrepared { .. }
+                        | RuntimeEvent::ContextDegraded { .. }
+                        | RuntimeEvent::ContextGc { .. }
+                        | RuntimeEvent::ContextFrameShadow { .. }
+                        | RuntimeEvent::ToolSurfacePlanned { .. }
+                        | RuntimeEvent::ProtocolBodyCacheStats { .. }
+                        | RuntimeEvent::ModelDispatchRecordedV1 { .. } => {}
+                        _ => return false,
+                    }
+                }
+                false
+            }
             Ok(None) => false,
             Err(error) => {
                 tracing::warn!(%operation_id, %error, "cannot reconcile autonomous dispatch accounting");
@@ -768,16 +842,32 @@ impl RuntimeActor {
         let Some(receipt) = budget.durable_receipt.as_mut() else {
             return Ok(());
         };
+        let checkpoint_sequence = self
+            .state
+            .durable_sequence
+            .unwrap_or(self.state.snapshot_sequence);
+        // A settled read-only evidence review does not write an intermediate
+        // checkpoint. Preserve the checkpoint baseline `previous_dispatch` so
+        // the immediately following main dispatch on the same checkpoint can
+        // still reconcile cleanly after a crash.
+        let previous_dispatch = match (&receipt.origin, receipt.pending_usage) {
+            (Some(prev_origin), false)
+                if prev_origin.checkpoint_sequence == checkpoint_sequence
+                    && receipt
+                        .last_dispatch
+                        .is_some_and(|op| self.is_evidence_review_operation(op)) =>
+            {
+                prev_origin.previous_dispatch
+            }
+            _ => receipt.last_dispatch,
+        };
         receipt.earlier_usage_unknown |= receipt.pending_usage;
         receipt.origin = Some(DispatchOrigin {
             run_id: self.core.run_id(),
             turn_id,
             decision: budget.decisions_used,
-            checkpoint_sequence: self
-                .state
-                .durable_sequence
-                .unwrap_or(self.state.snapshot_sequence),
-            previous_dispatch: receipt.last_dispatch,
+            checkpoint_sequence,
+            previous_dispatch,
         });
         receipt.last_dispatch = Some(operation_id);
         receipt.pending_usage = true;
@@ -1148,10 +1238,25 @@ impl RuntimeActor {
         if !self.autonomous_enabled() {
             return configured;
         }
-        self.state
+        let total = self
+            .state
             .task_id
             .and_then(|id| self.state.autonomous_budgets.get(&id))
-            .map_or(configured, |budget| configured.min(budget.decision_limit))
+            .map_or(configured, |budget| configured.min(budget.decision_limit));
+        // Limit the initial turn only. A new directive arriving in flight
+        // can use the remaining allocation, just like a cold continuation.
+        // Small tasks need at least as much room to investigate as to resume.
+        if total >= 6
+            && self
+                .state
+                .turn
+                .as_ref()
+                .is_some_and(|turn| turn.initial_handoff && turn.execution.directive_revision <= 1)
+        {
+            total - 3
+        } else {
+            total
+        }
     }
 
     pub(super) fn sync_autonomous_budget(&mut self) {
@@ -1185,7 +1290,14 @@ impl RuntimeActor {
             .model_transport()
             .cumulative_budget_feedback()
             .map(|feedback| Box::new(feedback.sanitized()));
-        let mut convergence = budget.closeout_reasons(now_ms());
+        let limit = self.decision_round_limit();
+        let mut convergence = if limit < budget.decision_limit {
+            let mut turn_budget = budget.clone();
+            turn_budget.decision_limit = limit;
+            turn_budget.closeout_reasons(now_ms())
+        } else {
+            budget.closeout_reasons(now_ms())
+        };
         use agent_contracts::AutonomousConvergenceReason as Reason;
         if let Some(feedback) = &cumulative_budget {
             match feedback.state {
@@ -1318,7 +1430,7 @@ impl RuntimeActor {
         (task.anchor.validation_checks.len(), gaps)
     }
 
-    fn autonomous_admission_stop_reason(
+    pub(super) fn autonomous_admission_stop_reason(
         &self,
         current_decision_reserved: bool,
     ) -> Option<AutonomousStopReason> {
@@ -1777,6 +1889,19 @@ impl RuntimeActor {
         let Some(task_id) = self.state.task_id else {
             return Ok(());
         };
+        let reason = if reason == AutonomousStopReason::DecisionBudget
+            && self
+                .state
+                .autonomous_budgets
+                .get(&task_id)
+                .is_some_and(|budget| {
+                    budget.decisions_used < budget.decision_limit
+                        && budget.decisions_used >= self.decision_round_limit()
+                }) {
+            AutonomousStopReason::HandoffReserve
+        } else {
+            reason
+        };
         if let Some(b) = self.state.autonomous_budgets.get_mut(&task_id) {
             b.stop_reason = Some(reason);
         }
@@ -1986,6 +2111,7 @@ impl RuntimeActor {
             self.services.verification_source_root(),
             scopes,
             tokio::time::Instant::now() + super::revalidation::REVALIDATION_TIMEOUT,
+            super::RecipeScanWait::UntilDeadline,
         )
         .await;
         if let Some(turn) = self.state.turn.as_mut() {
@@ -2012,17 +2138,83 @@ impl RuntimeActor {
         }
     }
 
+    /// An earlier receipt cannot substantiate a new write. Give the model
+    /// one chance to correct the statement or do permitted work, never
+    /// issue a write here or automatically replay an uncertain operation.
+    pub(super) async fn check_handoff_claim(
+        &mut self,
+        content: &str,
+        retry: Option<&mpsc::Sender<OperationCompletion>>,
+    ) -> bool {
+        if let Some(issue) = self.unsupported_delivery_claim(content).await {
+            if let Some(op_tx) = retry
+                && !self.state.recovery_required
+                && self.autonomous_admission_stop_reason(false).is_none()
+                && self
+                    .state
+                    .turn
+                    .as_ref()
+                    .is_some_and(|t| self.handoff_decisions_used(t) < self.decision_round_limit())
+                && let Some(turn) = self.state.turn.as_mut()
+                && turn.reply_evidence.disputed_receipt.is_none()
+                && turn.reply_evidence.disputed_output.is_none()
+                && turn.pending_tools.is_empty()
+            {
+                turn.reply_evidence.disputed_receipt = Some(issue);
+                self.advance_turn(op_tx).await;
+            } else {
+                self.stop_unconfirmed_reply(issue).await;
+            }
+            return true;
+        }
+        let Some(path) = self.unsupported_handoff_write(content) else {
+            return false;
+        };
+        if let Some(op_tx) = retry
+            && self.autonomous_admission_stop_reason(false).is_none()
+            && self
+                .state
+                .task_id
+                .and_then(|id| self.state.autonomous_budgets.get(&id))
+                .is_some_and(|b| b.reviews_used < b.review_limit)
+            && let Some(turn) = self.state.turn.as_mut()
+            && turn.reply_evidence.disputed_output.is_none()
+            && !turn.turn_frame.steps.iter().any(|step| {
+                matches!(step,
+                TurnFrameStep::ToolResult{output,..} if output.may_mutate_workspace())
+            })
+        {
+            turn.reply_evidence.disputed_output = Some(path);
+            self.advance_turn(op_tx).await;
+        } else {
+            self.stop_unconfirmed_reply(format!(
+                "This turn has no confirmed write receipt for {}. The reported update was withheld.",
+                serde_json::json!(path)
+            )).await;
+        }
+        true
+    }
+
     /// Recheck after the turn-end checkpoint and maintenance barriers, before
     /// issuing an assistant observation or naming its sealed evidence.
     pub(super) async fn stop_publication_if_evidence_unconfirmed(&mut self) -> bool {
-        let suite_scope = self.state.turn.as_ref().and_then(|turn| {
-            turn.suite_reply_basis
-                .as_ref()
-                .map(|basis| basis.source_scope())
-        });
-        if let Some(scope) = suite_scope {
-            self.refresh_reply_recipe_sources([scope].into()).await;
-            self.recheck_suite_reply_basis();
+        if let Some(turn) = self.state.turn.as_ref() {
+            let scopes = turn
+                .reply_evidence
+                .receipt_scopes()
+                .chain(
+                    turn.suite_reply_basis
+                        .as_ref()
+                        .map(model::SuiteReplyBasis::source_scope),
+                )
+                .collect::<std::collections::HashSet<_>>();
+            if !scopes.is_empty() {
+                self.refresh_reply_recipe_sources(scopes).await;
+                self.recheck_suite_reply_basis();
+                if let Some(turn) = self.state.turn.as_mut() {
+                    turn.reply_evidence.recheck_receipts(&turn.execution);
+                }
+            }
         }
         self.recheck_reply_files().await;
         let Some(message) = self.unconfirmed_reply_message() else {
@@ -2030,6 +2222,46 @@ impl RuntimeActor {
         };
         self.stop_unconfirmed_reply(message).await;
         true
+    }
+
+    pub(super) fn review_non_autonomous_reply_evidence<'a>(
+        &'a mut self,
+        op_tx: &'a mpsc::Sender<OperationCompletion>,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = bool> + Send + 'a>> {
+        Box::pin(async move {
+            if self.autonomous_enabled() {
+                return false;
+            }
+            let has_checks = self
+                .state
+                .turn
+                .as_ref()
+                .is_some_and(|turn| turn.reply_evidence.has_reply_checks());
+            if !has_checks {
+                return false;
+            }
+            let files_changed = self.recheck_reply_files().await;
+            let Some(message) = self.unconfirmed_reply_message() else {
+                return false;
+            };
+            let within_rounds = self
+                .state
+                .turn
+                .as_ref()
+                .is_some_and(|turn| turn.model_round < self.decision_round_limit());
+            let indirect_replan = within_rounds
+                && self
+                    .state
+                    .turn
+                    .as_mut()
+                    .is_some_and(|turn| turn.reply_evidence.claim_indirect_replan());
+            if (files_changed || indirect_replan) && within_rounds {
+                self.advance_turn(op_tx).await;
+            } else {
+                self.stop_unconfirmed_reply(message).await;
+            }
+            true
+        })
     }
 
     /// true means this final was consumed by a review/failure; false lets
@@ -2062,19 +2294,37 @@ impl RuntimeActor {
             self.refresh_reply_recipe_sources(turn.execution.recipe_source_scopes(false))
                 .await;
             let suite_changed = self.recheck_suite_reply_basis();
+            let receipts_changed = self
+                .state
+                .turn
+                .as_mut()
+                .is_some_and(|turn| turn.reply_evidence.recheck_receipts(&turn.execution));
             let files_changed = self.recheck_reply_files().await;
             if let Some(message) = self.unconfirmed_reply_message() {
-                if (suite_changed || files_changed)
-                    && self.autonomous_admission_stop_reason(false).is_none()
+                let admission_ok = self.autonomous_admission_stop_reason(false).is_none();
+                let indirect_replan = admission_ok
+                    && self
+                        .state
+                        .turn
+                        .as_mut()
+                        .is_some_and(|turn| turn.reply_evidence.claim_indirect_replan());
+                if (suite_changed || receipts_changed || files_changed || indirect_replan)
+                    && admission_ok
                 {
                     // Offer the model one normal decision with the missing
                     // evidence identified. A second plain final cannot clear
                     // an unresolved obligation or spend the rest of the
                     // budget just by repeating the earlier answer.
+                    if files_changed && !final_answer_taken {
+                        self.queue_reply_source_refresh();
+                    }
                     self.advance_turn(op_tx).await;
                 } else {
                     self.stop_unconfirmed_reply(message).await;
                 }
+                return true;
+            }
+            if self.check_handoff_claim(content, Some(op_tx)).await {
                 return true;
             }
             let Some(turn) = self.state.turn.as_ref() else {
@@ -2146,7 +2396,7 @@ impl RuntimeActor {
                 || matches!(suite, Some(OrdinarySuiteReceipt::OpenRequestedChecks))
                 || self.state.turn.as_ref().is_some_and(|turn| {
                     crate::prompt::latest_reported_suite(&turn.turn_frame, scope)
-                        .is_some_and(|(_, s)| !s.coverage_questions(content).is_empty())
+                        .is_some_and(|suite| !suite.evidence.coverage_questions(content).is_empty())
                         || turn.execution.comparisons.as_ref().is_some_and(|h| {
                             h.rows.iter().any(|r| {
                                 r.directive_revision == turn.execution.directive_revision
@@ -2244,6 +2494,23 @@ impl RuntimeActor {
                     .turn
                     .as_ref()
                     .is_some_and(|turn| turn.autonomous_review_pending);
+            let evidence_already_reviewed_under_budget = !stale_final_answer
+                && !material_gap
+                && report.is_none()
+                && self.report_only_directive().is_some()
+                && self.state.tasks.get(task_id).is_some_and(|task| {
+                    task.anchor.open_loops.is_empty()
+                        && task.anchor.acceptance_criteria.is_empty()
+                        && task.anchor.validation_checks.is_empty()
+                        && task.anchor.completion_policy
+                            == crate::task::TaskCompletionPolicy::OperatorClosureOnly
+                        && !self.state.autonomous_require_verified_completion
+                })
+                && transport
+                    .cumulative_budget_feedback()
+                    .is_some_and(|feedback| {
+                        self.review_parent_has_no_room_for_optional_repeat(&feedback.sanitized())
+                    });
             let requested_continue = report
                 .as_ref()
                 .is_some_and(|report| report.kind == ExecutionDispositionKind::Continue);
@@ -2278,7 +2545,7 @@ impl RuntimeActor {
                 Some(b) if b.decisions_used >= self.decision_round_limit() => {
                     Some(AutonomousStopReason::DecisionBudget)
                 }
-                Some(_) if deliver_reviewed_reply => {
+                Some(_) if deliver_reviewed_reply || evidence_already_reviewed_under_budget => {
                     Some(AutonomousStopReason::ModelReadyForReview)
                 }
                 Some(_) => report.as_ref().and_then(|r| match r.kind {

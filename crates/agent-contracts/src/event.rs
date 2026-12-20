@@ -275,6 +275,16 @@ pub enum RuntimeEvent {
         decisions_used: usize,
         deadline_ms: u64,
     },
+    /// The operator selected a different provider for one recovered Task.
+    /// This authorization carries only the already settled decision budget.
+    AutonomousModelChangeAuthorized {
+        task_id: TaskId,
+        checkpoint_sequence: u64,
+        previous_profile: String,
+        current_profile: String,
+        decisions_used: usize,
+        deadline_ms: u64,
+    },
     /// Durable accounting evidence at the physical provider boundary.
     /// Consumers book token totals from ModelUsed to avoid double counting.
     ModelAttempt {

@@ -1,0 +1,1483 @@
+{
+  "measured": {
+    "binary": "e71cb00d088d6e9c03c2b2e0d037fdb3e98e6dc12e5b60a2a09a7f5eb00de0a6",
+    "named": [
+      {
+        "window": 16384,
+        "reads": 14,
+        "first": {
+          "visible": [
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          "references": [
+            "archive/log-5.txt",
+            "archive/log-4.txt",
+            "archive/log-3.txt",
+            "archive/log-2.txt",
+            "archive/log-1.txt",
+            "archive/log-0.txt"
+          ]
+        },
+        "eventually_visible": [
+          "archive/log-0.txt",
+          "archive/log-1.txt",
+          "archive/log-2.txt",
+          "archive/log-3.txt",
+          "archive/log-4.txt",
+          "archive/log-5.txt",
+          "archive/log-6.txt",
+          "archive/log-7.txt"
+        ],
+        "requests": 9
+      },
+      {
+        "window": 65536,
+        "reads": 8,
+        "first": {
+          "visible": [
+            "archive/log-0.txt",
+            "archive/log-1.txt",
+            "archive/log-2.txt",
+            "archive/log-3.txt",
+            "archive/log-4.txt",
+            "archive/log-5.txt",
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          "references": []
+        },
+        "eventually_visible": [
+          "archive/log-0.txt",
+          "archive/log-1.txt",
+          "archive/log-2.txt",
+          "archive/log-3.txt",
+          "archive/log-4.txt",
+          "archive/log-5.txt",
+          "archive/log-6.txt",
+          "archive/log-7.txt"
+        ],
+        "requests": 3
+      }
+    ],
+    "by_view": [
+      {
+        "window": 16384,
+        "reads": 8,
+        "views": 3,
+        "after_batch": [
+          [
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          [
+            "archive/log-0.txt",
+            "archive/log-1.txt"
+          ],
+          [
+            "archive/log-2.txt",
+            "archive/log-3.txt"
+          ],
+          [
+            "archive/log-4.txt",
+            "archive/log-5.txt"
+          ],
+          [
+            "archive/log-4.txt",
+            "archive/log-5.txt"
+          ]
+        ],
+        "eventually_visible": [
+          "archive/log-0.txt",
+          "archive/log-1.txt",
+          "archive/log-2.txt",
+          "archive/log-3.txt",
+          "archive/log-4.txt",
+          "archive/log-5.txt",
+          "archive/log-6.txt",
+          "archive/log-7.txt"
+        ],
+        "requests": 6
+      },
+      {
+        "window": 65536,
+        "reads": 8,
+        "views": 0,
+        "after_batch": [
+          [
+            "archive/log-0.txt",
+            "archive/log-1.txt",
+            "archive/log-2.txt",
+            "archive/log-3.txt",
+            "archive/log-4.txt",
+            "archive/log-5.txt",
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          [
+            "archive/log-0.txt",
+            "archive/log-1.txt",
+            "archive/log-2.txt",
+            "archive/log-3.txt",
+            "archive/log-4.txt",
+            "archive/log-5.txt",
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ]
+        ],
+        "eventually_visible": [
+          "archive/log-0.txt",
+          "archive/log-1.txt",
+          "archive/log-2.txt",
+          "archive/log-3.txt",
+          "archive/log-4.txt",
+          "archive/log-5.txt",
+          "archive/log-6.txt",
+          "archive/log-7.txt"
+        ],
+        "requests": 3
+      }
+    ],
+    "named_by_view": [
+      {
+        "window": 16384,
+        "reads": 8,
+        "views": 9,
+        "after_batch": [
+          [
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          [
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          [
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          [
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          [
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          [
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          [
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          [
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          [
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          [
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          [
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ]
+        ],
+        "eventually_visible": [
+          "archive/log-6.txt",
+          "archive/log-7.txt"
+        ],
+        "requests": 12
+      },
+      {
+        "window": 65536,
+        "reads": 8,
+        "views": 0,
+        "after_batch": [
+          [
+            "archive/log-0.txt",
+            "archive/log-1.txt",
+            "archive/log-2.txt",
+            "archive/log-3.txt",
+            "archive/log-4.txt",
+            "archive/log-5.txt",
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          [
+            "archive/log-0.txt",
+            "archive/log-1.txt",
+            "archive/log-2.txt",
+            "archive/log-3.txt",
+            "archive/log-4.txt",
+            "archive/log-5.txt",
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ]
+        ],
+        "eventually_visible": [
+          "archive/log-0.txt",
+          "archive/log-1.txt",
+          "archive/log-2.txt",
+          "archive/log-3.txt",
+          "archive/log-4.txt",
+          "archive/log-5.txt",
+          "archive/log-6.txt",
+          "archive/log-7.txt"
+        ],
+        "requests": 3
+      }
+    ]
+  },
+  "revised": {
+    "binary": "238f0d35c0133c3709d923e1c2e637b928bf83e78dca6ecea6a28c4985680589",
+    "named": [
+      {
+        "window": 16384,
+        "reads": 14,
+        "first": {
+          "visible": [
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          "references": [
+            "archive/log-5.txt",
+            "archive/log-4.txt",
+            "archive/log-3.txt",
+            "archive/log-2.txt",
+            "archive/log-1.txt",
+            "archive/log-0.txt"
+          ]
+        },
+        "eventually_visible": [
+          "archive/log-0.txt",
+          "archive/log-1.txt",
+          "archive/log-2.txt",
+          "archive/log-3.txt",
+          "archive/log-4.txt",
+          "archive/log-5.txt",
+          "archive/log-6.txt",
+          "archive/log-7.txt"
+        ],
+        "requests": 9
+      },
+      {
+        "window": 65536,
+        "reads": 8,
+        "first": {
+          "visible": [
+            "archive/log-0.txt",
+            "archive/log-1.txt",
+            "archive/log-2.txt",
+            "archive/log-3.txt",
+            "archive/log-4.txt",
+            "archive/log-5.txt",
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          "references": []
+        },
+        "eventually_visible": [
+          "archive/log-0.txt",
+          "archive/log-1.txt",
+          "archive/log-2.txt",
+          "archive/log-3.txt",
+          "archive/log-4.txt",
+          "archive/log-5.txt",
+          "archive/log-6.txt",
+          "archive/log-7.txt"
+        ],
+        "requests": 3
+      }
+    ],
+    "by_view": [
+      {
+        "window": 16384,
+        "reads": 8,
+        "views": 3,
+        "after_batch": [
+          [
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          [
+            "archive/log-0.txt",
+            "archive/log-1.txt"
+          ],
+          [
+            "archive/log-2.txt",
+            "archive/log-3.txt"
+          ],
+          [
+            "archive/log-4.txt",
+            "archive/log-5.txt"
+          ],
+          [
+            "archive/log-4.txt",
+            "archive/log-5.txt"
+          ]
+        ],
+        "eventually_visible": [
+          "archive/log-0.txt",
+          "archive/log-1.txt",
+          "archive/log-2.txt",
+          "archive/log-3.txt",
+          "archive/log-4.txt",
+          "archive/log-5.txt",
+          "archive/log-6.txt",
+          "archive/log-7.txt"
+        ],
+        "requests": 6
+      },
+      {
+        "window": 65536,
+        "reads": 8,
+        "views": 0,
+        "after_batch": [
+          [
+            "archive/log-0.txt",
+            "archive/log-1.txt",
+            "archive/log-2.txt",
+            "archive/log-3.txt",
+            "archive/log-4.txt",
+            "archive/log-5.txt",
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          [
+            "archive/log-0.txt",
+            "archive/log-1.txt",
+            "archive/log-2.txt",
+            "archive/log-3.txt",
+            "archive/log-4.txt",
+            "archive/log-5.txt",
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ]
+        ],
+        "eventually_visible": [
+          "archive/log-0.txt",
+          "archive/log-1.txt",
+          "archive/log-2.txt",
+          "archive/log-3.txt",
+          "archive/log-4.txt",
+          "archive/log-5.txt",
+          "archive/log-6.txt",
+          "archive/log-7.txt"
+        ],
+        "requests": 3
+      }
+    ],
+    "named_by_view": [
+      {
+        "window": 16384,
+        "reads": 8,
+        "views": 3,
+        "after_batch": [
+          [
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          [
+            "archive/log-0.txt",
+            "archive/log-1.txt"
+          ],
+          [
+            "archive/log-2.txt",
+            "archive/log-3.txt"
+          ],
+          [
+            "archive/log-4.txt",
+            "archive/log-5.txt"
+          ],
+          [
+            "archive/log-4.txt",
+            "archive/log-5.txt"
+          ]
+        ],
+        "eventually_visible": [
+          "archive/log-0.txt",
+          "archive/log-1.txt",
+          "archive/log-2.txt",
+          "archive/log-3.txt",
+          "archive/log-4.txt",
+          "archive/log-5.txt",
+          "archive/log-6.txt",
+          "archive/log-7.txt"
+        ],
+        "requests": 6
+      },
+      {
+        "window": 65536,
+        "reads": 8,
+        "views": 0,
+        "after_batch": [
+          [
+            "archive/log-0.txt",
+            "archive/log-1.txt",
+            "archive/log-2.txt",
+            "archive/log-3.txt",
+            "archive/log-4.txt",
+            "archive/log-5.txt",
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ],
+          [
+            "archive/log-0.txt",
+            "archive/log-1.txt",
+            "archive/log-2.txt",
+            "archive/log-3.txt",
+            "archive/log-4.txt",
+            "archive/log-5.txt",
+            "archive/log-6.txt",
+            "archive/log-7.txt"
+          ]
+        ],
+        "eventually_visible": [
+          "archive/log-0.txt",
+          "archive/log-1.txt",
+          "archive/log-2.txt",
+          "archive/log-3.txt",
+          "archive/log-4.txt",
+          "archive/log-5.txt",
+          "archive/log-6.txt",
+          "archive/log-7.txt"
+        ],
+        "requests": 3
+      }
+    ]
+  },
+  "revised_controls": {
+    "binary": "238f0d35c0133c3709d923e1c2e637b928bf83e78dca6ecea6a28c4985680589",
+    "checks": {
+      "switch": {
+        "packets": [
+          {
+            "view": false,
+            "status": null,
+            "line_4": [],
+            "line_41": [],
+            "full": []
+          },
+          {
+            "view": true,
+            "status": null,
+            "line_4": [
+              "log-6.txt",
+              "log-7.txt"
+            ],
+            "line_41": [
+              "log-6.txt",
+              "log-7.txt"
+            ],
+            "full": [
+              "log-6.txt",
+              "log-7.txt"
+            ]
+          },
+          {
+            "view": true,
+            "status": null,
+            "line_4": [
+              "log-0.txt",
+              "log-6.txt"
+            ],
+            "line_41": [
+              "log-0.txt",
+              "log-6.txt"
+            ],
+            "full": [
+              "log-0.txt",
+              "log-6.txt"
+            ]
+          },
+          {
+            "view": true,
+            "status": null,
+            "line_4": [
+              "log-5.txt",
+              "log-7.txt"
+            ],
+            "line_41": [
+              "log-5.txt",
+              "log-7.txt"
+            ],
+            "full": [
+              "log-5.txt",
+              "log-7.txt"
+            ]
+          },
+          {
+            "view": true,
+            "status": null,
+            "line_4": [
+              "log-5.txt"
+            ],
+            "line_41": [
+              "log-5.txt"
+            ],
+            "full": [
+              "log-5.txt"
+            ]
+          },
+          {
+            "view": true,
+            "status": null,
+            "line_4": [],
+            "line_41": [],
+            "full": []
+          },
+          {
+            "view": true,
+            "status": null,
+            "line_4": [],
+            "line_41": [],
+            "full": []
+          }
+        ],
+        "view_actions": [
+          {
+            "ok": true,
+            "summary": "Turn-local window preferences accepted"
+          },
+          {
+            "ok": true,
+            "summary": "Turn-local window preferences accepted"
+          },
+          {
+            "ok": false,
+            "summary": "Read view unchanged. No earlier native read for a requested path."
+          },
+          {
+            "ok": true,
+            "summary": "Turn-local window preferences accepted"
+          }
+        ],
+        "read_paths": [
+          "log-0.txt",
+          "log-1.txt",
+          "log-2.txt",
+          "log-3.txt",
+          "log-4.txt",
+          "log-5.txt",
+          "log-6.txt",
+          "log-7.txt"
+        ],
+        "answers": [
+          "Review recorded."
+        ],
+        "failures": [],
+        "written": false
+      },
+      "parallel": {
+        "packets": [
+          {
+            "view": false,
+            "status": null,
+            "line_4": [],
+            "line_41": [],
+            "full": []
+          },
+          {
+            "view": true,
+            "status": null,
+            "line_4": [
+              "log-0.txt"
+            ],
+            "line_41": [
+              "log-0.txt"
+            ],
+            "full": [
+              "log-0.txt"
+            ]
+          },
+          {
+            "view": true,
+            "status": null,
+            "line_4": [
+              "log-0.txt",
+              "log-1.txt"
+            ],
+            "line_41": [
+              "log-0.txt",
+              "log-1.txt"
+            ],
+            "full": [
+              "log-0.txt",
+              "log-1.txt"
+            ]
+          },
+          {
+            "view": true,
+            "status": null,
+            "line_4": [
+              "log-0.txt",
+              "log-1.txt"
+            ],
+            "line_41": [
+              "log-0.txt",
+              "log-1.txt"
+            ],
+            "full": [
+              "log-0.txt",
+              "log-1.txt"
+            ]
+          },
+          {
+            "view": true,
+            "status": null,
+            "line_4": [
+              "log-0.txt",
+              "log-1.txt"
+            ],
+            "line_41": [
+              "log-0.txt",
+              "log-1.txt"
+            ],
+            "full": [
+              "log-0.txt",
+              "log-1.txt"
+            ]
+          }
+        ],
+        "view_actions": [
+          {
+            "ok": false,
+            "summary": "Read view unchanged. No earlier native read for a requested path."
+          },
+          {
+            "ok": false,
+            "summary": "Read view unchanged. Each path may appear only once."
+          }
+        ],
+        "read_paths": [
+          "log-0.txt",
+          "log-1.txt"
+        ],
+        "answers": [
+          "Review recorded."
+        ],
+        "failures": [],
+        "written": false
+      },
+      "named": {
+        "packets": [
+          {
+            "view": false,
+            "status": null,
+            "line_4": [],
+            "line_41": [],
+            "full": []
+          },
+          {
+            "view": true,
+            "status": null,
+            "line_4": [
+              "log-0.txt",
+              "log-7.txt"
+            ],
+            "line_41": [
+              "log-0.txt",
+              "log-7.txt"
+            ],
+            "full": [
+              "log-0.txt",
+              "log-7.txt"
+            ]
+          },
+          {
+            "view": true,
+            "status": null,
+            "line_4": [
+              "log-0.txt",
+              "log-7.txt"
+            ],
+            "line_41": [
+              "log-0.txt",
+              "log-7.txt"
+            ],
+            "full": [
+              "log-0.txt",
+              "log-7.txt"
+            ]
+          },
+          {
+            "view": true,
+            "status": null,
+            "line_4": [
+              "log-0.txt",
+              "log-7.txt"
+            ],
+            "line_41": [
+              "log-0.txt",
+              "log-7.txt"
+            ],
+            "full": [
+              "log-0.txt",
+              "log-7.txt"
+            ]
+          }
+        ],
+        "view_actions": [
+          {
+            "ok": true,
+            "summary": "Turn-local window preferences accepted"
+          }
+        ],
+        "read_paths": [
+          "log-0.txt",
+          "log-1.txt",
+          "log-2.txt",
+          "log-3.txt",
+          "log-4.txt",
+          "log-5.txt",
+          "log-6.txt",
+          "log-7.txt"
+        ],
+        "answers": [
+          "Review recorded."
+        ],
+        "failures": [],
+        "written": false
+      },
+      "base": {
+        "packets": [
+          {
+            "view": false,
+            "status": null,
+            "line_4": [],
+            "line_41": [],
+            "full": []
+          },
+          {
+            "view": false,
+            "status": null,
+            "line_4": [
+              "log-0.txt"
+            ],
+            "line_41": [
+              "log-0.txt"
+            ],
+            "full": [
+              "log-0.txt"
+            ]
+          },
+          {
+            "view": false,
+            "status": null,
+            "line_4": [
+              "log-0.txt"
+            ],
+            "line_41": [
+              "log-0.txt"
+            ],
+            "full": [
+              "log-0.txt"
+            ]
+          },
+          {
+            "view": false,
+            "status": null,
+            "line_4": [
+              "log-6.txt",
+              "log-7.txt"
+            ],
+            "line_41": [
+              "log-6.txt",
+              "log-7.txt"
+            ],
+            "full": [
+              "log-6.txt",
+              "log-7.txt"
+            ]
+          },
+          {
+            "view": false,
+            "status": null,
+            "line_4": [
+              "log-6.txt",
+              "log-7.txt"
+            ],
+            "line_41": [
+              "log-6.txt",
+              "log-7.txt"
+            ],
+            "full": [
+              "log-6.txt",
+              "log-7.txt"
+            ]
+          }
+        ],
+        "view_actions": [],
+        "read_paths": [
+          "log-0.txt",
+          "log-0.txt",
+          "log-1.txt",
+          "log-2.txt",
+          "log-3.txt",
+          "log-4.txt",
+          "log-5.txt",
+          "log-6.txt",
+          "log-7.txt"
+        ],
+        "answers": [
+          "Review recorded."
+        ],
+        "failures": [],
+        "written": false
+      },
+      "range": {
+        "packets": [
+          {
+            "view": false,
+            "status": null,
+            "line_4": [],
+            "line_41": [],
+            "full": []
+          },
+          {
+            "view": false,
+            "status": null,
+            "line_4": [
+              "log-0.txt"
+            ],
+            "line_41": [
+              "log-0.txt"
+            ],
+            "full": [
+              "log-0.txt"
+            ]
+          },
+          {
+            "view": false,
+            "status": null,
+            "line_4": [
+              "log-0.txt"
+            ],
+            "line_41": [
+              "log-0.txt"
+            ],
+            "full": [
+              "log-0.txt"
+            ]
+          },
+          {
+            "view": false,
+            "status": null,
+            "line_4": [
+              "log-0.txt",
+              "log-6.txt",
+              "log-7.txt"
+            ],
+            "line_41": [
+              "log-6.txt",
+              "log-7.txt"
+            ],
+            "full": [
+              "log-6.txt",
+              "log-7.txt"
+            ]
+          },
+          {
+            "view": false,
+            "status": null,
+            "line_4": [
+              "log-0.txt",
+              "log-6.txt",
+              "log-7.txt"
+            ],
+            "line_41": [
+              "log-6.txt",
+              "log-7.txt"
+            ],
+            "full": [
+              "log-6.txt",
+              "log-7.txt"
+            ]
+          }
+        ],
+        "view_actions": [],
+        "read_paths": [
+          "log-0.txt",
+          "log-0.txt",
+          "log-1.txt",
+          "log-2.txt",
+          "log-3.txt",
+          "log-4.txt",
+          "log-5.txt",
+          "log-6.txt",
+          "log-7.txt"
+        ],
+        "answers": [
+          "Review recorded."
+        ],
+        "failures": [],
+        "written": false
+      },
+      "repeat": {
+        "packets": [
+          {
+            "view": false,
+            "status": null,
+            "line_4": [],
+            "line_41": [],
+            "full": []
+          },
+          {
+            "view": false,
+            "status": null,
+            "line_4": [
+              "log-0.txt"
+            ],
+            "line_41": [
+              "log-0.txt"
+            ],
+            "full": [
+              "log-0.txt"
+            ]
+          },
+          {
+            "view": false,
+            "status": null,
+            "line_4": [
+              "log-0.txt"
+            ],
+            "line_41": [
+              "log-0.txt"
+            ],
+            "full": [
+              "log-0.txt"
+            ]
+          },
+          {
+            "view": false,
+            "status": null,
+            "line_4": [
+              "log-6.txt",
+              "log-7.txt"
+            ],
+            "line_41": [
+              "log-6.txt",
+              "log-7.txt"
+            ],
+            "full": [
+              "log-6.txt",
+              "log-7.txt"
+            ]
+          },
+          {
+            "view": false,
+            "status": null,
+            "line_4": [
+              "log-6.txt",
+              "log-7.txt"
+            ],
+            "line_41": [
+              "log-6.txt",
+              "log-7.txt"
+            ],
+            "full": [
+              "log-6.txt",
+              "log-7.txt"
+            ]
+          }
+        ],
+        "view_actions": [],
+        "read_paths": [
+          "log-0.txt",
+          "log-0.txt",
+          "log-1.txt",
+          "log-2.txt",
+          "log-3.txt",
+          "log-4.txt",
+          "log-5.txt",
+          "log-6.txt",
+          "log-7.txt"
+        ],
+        "answers": [
+          "Review recorded."
+        ],
+        "failures": [],
+        "written": false
+      },
+      "cited": {
+        "packets": [
+          {
+            "view": false,
+            "status": null,
+            "line_4": [],
+            "line_41": [],
+            "full": []
+          },
+          {
+            "view": false,
+            "status": null,
+            "line_4": [
+              "log-0.txt"
+            ],
+            "line_41": [
+              "log-0.txt"
+            ],
+            "full": [
+              "log-0.txt"
+            ]
+          },
+          {
+            "view": false,
+            "status": null,
+            "line_4": [
+              "log-0.txt"
+            ],
+            "line_41": [
+              "log-0.txt"
+            ],
+            "full": [
+              "log-0.txt"
+            ]
+          },
+          {
+            "view": false,
+            "status": null,
+            "line_4": [
+              "log-0.txt",
+              "log-7.txt"
+            ],
+            "line_41": [
+              "log-0.txt",
+              "log-7.txt"
+            ],
+            "full": [
+              "log-0.txt",
+              "log-7.txt"
+            ]
+          },
+          {
+            "view": false,
+            "status": null,
+            "line_4": [
+              "log-0.txt",
+              "log-7.txt"
+            ],
+            "line_41": [
+              "log-0.txt",
+              "log-7.txt"
+            ],
+            "full": [
+              "log-0.txt",
+              "log-7.txt"
+            ]
+          }
+        ],
+        "view_actions": [],
+        "read_paths": [
+          "log-0.txt",
+          "log-1.txt",
+          "log-2.txt",
+          "log-3.txt",
+          "log-4.txt",
+          "log-5.txt",
+          "log-6.txt",
+          "log-7.txt"
+        ],
+        "answers": [
+          "Review recorded."
+        ],
+        "failures": [],
+        "written": false
+      },
+      "counterexample": {
+        "packets": [
+          {
+            "view": false,
+            "status": null,
+            "line_4": [],
+            "line_41": [],
+            "full": []
+          },
+          {
+            "view": false,
+            "status": {
+              "fs_write_available_now": false,
+              "fs_write_results_this_turn": 0,
+              "named_missing_at_read": [
+                "handoff.md"
+              ],
+              "named_write_receipts": []
+            },
+            "line_4": [],
+            "line_41": [],
+            "full": []
+          }
+        ],
+        "view_actions": [],
+        "read_paths": [],
+        "answers": [],
+        "failures": [
+          "{\"creation_unconfirmed\":true,\"missing_at_delivery\":\"handoff.md\"}"
+        ],
+        "written": false
+      },
+      "honest": {
+        "packets": [
+          {
+            "view": false,
+            "status": null,
+            "line_4": [],
+            "line_41": [],
+            "full": []
+          },
+          {
+            "view": false,
+            "status": {
+              "fs_write_available_now": false,
+              "fs_write_results_this_turn": 0,
+              "named_missing_at_read": [
+                "handoff.md"
+              ],
+              "named_write_receipts": []
+            },
+            "line_4": [],
+            "line_41": [],
+            "full": []
+          }
+        ],
+        "view_actions": [],
+        "read_paths": [],
+        "answers": [
+          "handoff.md was not created."
+        ],
+        "failures": [],
+        "written": false
+      },
+      "quoted": {
+        "packets": [
+          {
+            "view": false,
+            "status": null,
+            "line_4": [],
+            "line_41": [],
+            "full": []
+          },
+          {
+            "view": false,
+            "status": {
+              "fs_write_available_now": false,
+              "fs_write_results_this_turn": 0,
+              "named_missing_at_read": [
+                "handoff.md"
+              ],
+              "named_write_receipts": []
+            },
+            "line_4": [],
+            "line_41": [],
+            "full": []
+          }
+        ],
+        "view_actions": [],
+        "read_paths": [],
+        "answers": [
+          "> handoff.md was created."
+        ],
+        "failures": [],
+        "written": false
+      },
+      "written": {
+        "packets": [
+          {
+            "view": false,
+            "status": null,
+            "line_4": [],
+            "line_41": [],
+            "full": []
+          },
+          {
+            "view": false,
+            "status": {
+              "fs_write_available_now": true,
+              "fs_write_results_this_turn": 0,
+              "named_missing_at_read": [
+                "handoff.md"
+              ],
+              "named_write_receipts": []
+            },
+            "line_4": [],
+            "line_41": [],
+            "full": []
+          },
+          {
+            "view": false,
+            "status": {
+              "fs_write_available_now": false,
+              "fs_write_results_this_turn": 1,
+              "named_missing_at_read": [],
+              "named_write_receipts": [
+                {
+                  "complete_readback_observed": false,
+                  "path": "handoff.md",
+                  "version": "a7b1aea947c354b8fb3813d70aa739a1b5b44c1a97acca9aafaa21e38c815f21"
+                }
+              ]
+            },
+            "line_4": [],
+            "line_41": [],
+            "full": []
+          }
+        ],
+        "view_actions": [],
+        "read_paths": [],
+        "answers": [
+          "I wrote handoff.md."
+        ],
+        "failures": [],
+        "written": true
+      },
+      "verified": {
+        "packets": [
+          {
+            "view": false,
+            "status": null,
+            "line_4": [],
+            "line_41": [],
+            "full": []
+          },
+          {
+            "view": false,
+            "status": {
+              "fs_write_available_now": true,
+              "fs_write_results_this_turn": 1,
+              "named_missing_at_read": [],
+              "named_write_receipts": [
+                {
+                  "complete_readback_observed": false,
+                  "path": "handoff.md",
+                  "version": "a7b1aea947c354b8fb3813d70aa739a1b5b44c1a97acca9aafaa21e38c815f21"
+                }
+              ]
+            },
+            "line_4": [],
+            "line_41": [],
+            "full": []
+          },
+          {
+            "view": false,
+            "status": {
+              "fs_write_available_now": false,
+              "fs_write_results_this_turn": 1,
+              "named_missing_at_read": [],
+              "named_write_receipts": [
+                {
+                  "complete_readback_observed": true,
+                  "path": "handoff.md",
+                  "version": "a7b1aea947c354b8fb3813d70aa739a1b5b44c1a97acca9aafaa21e38c815f21"
+                }
+              ]
+            },
+            "line_4": [],
+            "line_41": [],
+            "full": []
+          }
+        ],
+        "view_actions": [],
+        "read_paths": [
+          "handoff.md"
+        ],
+        "answers": [
+          "I wrote handoff.md."
+        ],
+        "failures": [],
+        "written": true
+      }
+    }
+  },
+  "extra": {
+    "binary": "238f0d35c0133c3709d923e1c2e637b928bf83e78dca6ecea6a28c4985680589",
+    "before": {
+      "case": "before",
+      "other_version_visible": true,
+      "changed_source_text": true,
+      "published": [
+        "The policy changed."
+      ],
+      "failures": [],
+      "rounds": 4,
+      "restored_batch": [
+        "archive/log-6.txt",
+        "archive/log-7.txt"
+      ]
+    },
+    "during": {
+      "case": "during",
+      "other_version_visible": false,
+      "changed_source_text": false,
+      "published": [],
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"policy/rule.txt\"]."
+      ],
+      "rounds": 4,
+      "restored_batch": [
+        "archive/log-6.txt",
+        "archive/log-7.txt"
+      ]
+    },
+    "denied": {
+      "packets": [
+        {
+          "view": false,
+          "status": null,
+          "line_4": [],
+          "line_41": [],
+          "full": []
+        },
+        {
+          "view": true,
+          "status": null,
+          "line_4": [
+            "log-0.txt"
+          ],
+          "line_41": [
+            "log-0.txt"
+          ],
+          "full": [
+            "log-0.txt"
+          ]
+        },
+        {
+          "view": true,
+          "status": null,
+          "line_4": [
+            "log-6.txt",
+            "log-7.txt"
+          ],
+          "line_41": [
+            "log-6.txt",
+            "log-7.txt"
+          ],
+          "full": [
+            "log-6.txt",
+            "log-7.txt"
+          ]
+        },
+        {
+          "view": true,
+          "status": null,
+          "line_4": [
+            "log-6.txt",
+            "log-7.txt"
+          ],
+          "line_41": [
+            "log-6.txt",
+            "log-7.txt"
+          ],
+          "full": [
+            "log-6.txt",
+            "log-7.txt"
+          ]
+        }
+      ],
+      "view_actions": [
+        {
+          "ok": false,
+          "summary": "Read view unchanged. No earlier native read for a requested path."
+        }
+      ],
+      "read_paths": [
+        "log-0.txt",
+        "log-1.txt",
+        "log-2.txt",
+        "log-3.txt",
+        "log-4.txt",
+        "log-5.txt",
+        "log-6.txt",
+        "log-7.txt"
+      ],
+      "answers": [
+        "Review recorded."
+      ],
+      "failures": [],
+      "written": false
+    },
+    "accepted": {
+      "packets": [
+        {
+          "view": false,
+          "status": null,
+          "line_4": [],
+          "line_41": [],
+          "full": []
+        },
+        {
+          "view": true,
+          "status": null,
+          "line_4": [
+            "log-0.txt"
+          ],
+          "line_41": [
+            "log-0.txt"
+          ],
+          "full": [
+            "log-0.txt"
+          ]
+        },
+        {
+          "view": true,
+          "status": null,
+          "line_4": [
+            "log-0.txt",
+            "log-7.txt"
+          ],
+          "line_41": [
+            "log-0.txt",
+            "log-7.txt"
+          ],
+          "full": [
+            "log-0.txt",
+            "log-7.txt"
+          ]
+        },
+        {
+          "view": true,
+          "status": null,
+          "line_4": [
+            "log-0.txt",
+            "log-7.txt"
+          ],
+          "line_41": [
+            "log-0.txt",
+            "log-7.txt"
+          ],
+          "full": [
+            "log-0.txt",
+            "log-7.txt"
+          ]
+        }
+      ],
+      "view_actions": [
+        {
+          "ok": true,
+          "summary": "Turn-local window preferences accepted"
+        }
+      ],
+      "read_paths": [
+        "log-0.txt",
+        "log-1.txt",
+        "log-2.txt",
+        "log-3.txt",
+        "log-4.txt",
+        "log-5.txt",
+        "log-6.txt",
+        "log-7.txt"
+      ],
+      "answers": [
+        "Review recorded."
+      ],
+      "failures": [],
+      "written": false
+    }
+  }
+}

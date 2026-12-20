@@ -10,6 +10,28 @@
 
 use std::{path::Path, sync::Arc};
 
+/// Display policy for rejected, never-dispatched note text in model history.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum RejectedNoteHistory {
+    #[default]
+    Full,
+    Deduplicate,
+    Changes,
+}
+
+/// Operator-selected review of a verified, single-document handoff.
+/// Solo retains the same earlier readback without spending a review decision.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum DecisionReview {
+    #[default]
+    Off,
+    Solo,
+    Shared,
+    Blind,
+    /// Only a request on the actual write can spend the review slot.
+    Choice,
+}
+
 use agent_contracts::{
     AgentError, AgentResult, ApprovalGate, ContextEngine, ContextIngress, ContextItemId,
     ContextItemSummary, ContextMaintenanceReport, ContextMaintenanceTrigger,
@@ -118,6 +140,35 @@ pub struct RuntimeServices {
     /// Product surface choice: message placement only; Context selection
     /// and focus policy are unchanged.
     prompt_layout: PromptLayout,
+    pub(crate) compact_background_reads: bool,
+    pub(crate) handoff_reserve: bool,
+    pub(crate) independent_handoff: bool,
+    pub(crate) handoff_choice: bool,
+    pub(crate) decision_basis: bool,
+    pub(crate) decision_review: DecisionReview,
+    pub(crate) delivery_receipts: bool,
+    pub(crate) verified_file_context: bool,
+    pub(crate) decision_checks: bool,
+    pub(crate) goal_outcomes: bool,
+    pub(crate) project_basis: bool,
+    pub(crate) direction_history: bool,
+    pub(crate) context_blocks: bool,
+    pub(crate) context_choices: bool,
+    pub(crate) dense_input: bool,
+    pub(crate) natural_focus: bool,
+    pub(crate) read_view: bool,
+    pub(crate) investigation_views: bool,
+    view_evidence: bool,
+    question_context: bool,
+    pub(crate) hypothesis_context: bool,
+    pub(crate) delivery_state: bool,
+    pub(crate) search_scope: bool,
+    pub(crate) rejected_note_history: RejectedNoteHistory,
+    pub(crate) file_review: bool,
+    pub(crate) counterexample_review: bool,
+    pub(crate) project_recall: bool,
+    pub(crate) reply_source_refresh: bool,
+    pub(crate) reply_search_refresh: bool,
     pub(crate) compact_receipts: bool,
     /// Product gate (default off, promotion-gated): when false the gate
     /// never runs the proof-refresh transaction even with a verifier
@@ -319,6 +370,35 @@ impl RuntimeServices {
             task_runtime_lease: None,
             context_pressure_policy: None,
             system_policy_pin: None,
+            compact_background_reads: false,
+            handoff_reserve: false,
+            independent_handoff: false,
+            handoff_choice: false,
+            decision_basis: false,
+            decision_review: DecisionReview::Off,
+            delivery_receipts: false,
+            verified_file_context: false,
+            decision_checks: false,
+            goal_outcomes: false,
+            project_basis: false,
+            direction_history: false,
+            context_blocks: false,
+            context_choices: false,
+            dense_input: false,
+            natural_focus: false,
+            read_view: false,
+            investigation_views: false,
+            view_evidence: false,
+            question_context: false,
+            hypothesis_context: false,
+            delivery_state: false,
+            search_scope: false,
+            rejected_note_history: RejectedNoteHistory::Full,
+            file_review: false,
+            counterexample_review: false,
+            project_recall: false,
+            reply_source_refresh: false,
+            reply_search_refresh: false,
             compact_receipts: false,
             provider_profile_digest,
             cache_routing,
@@ -724,6 +804,158 @@ impl RuntimeServices {
         self
     }
 
+    /// Opt-in prompt projection of recoverable background read windows.
+    pub fn with_compact_background_reads(mut self, enabled: bool) -> Self {
+        self.compact_background_reads = enabled;
+        self
+    }
+
+    /// Leave up to three decisions in the original task ledger for the
+    /// next turn of a multi-turn investigation.
+    pub fn with_handoff_reserve(mut self, enabled: bool) -> Self {
+        self.handoff_reserve = enabled;
+        self
+    }
+
+    /// Offer a single read-only second opinion on changed handoff evidence.
+    /// Only effective with the handoff policy and its write receipts enabled.
+    pub fn with_independent_handoff(mut self, enabled: bool) -> Self {
+        self.independent_handoff = enabled;
+        self
+    }
+
+    /// Within independent handoffs only, let the parent explicitly spend
+    /// the review slot on changed records or on a pair of written documents.
+    pub fn with_handoff_choice(mut self, enabled: bool) -> Self {
+        self.handoff_choice = enabled;
+        self
+    }
+
+    /// During independent handoffs, relate an explicitly named record to
+    /// the current inputs it cites while the model can still edit the draft.
+    pub fn with_decision_basis(mut self, enabled: bool) -> Self {
+        self.decision_basis = enabled;
+        self
+    }
+
+    pub fn with_decision_review(mut self, mode: DecisionReview) -> Self {
+        self.decision_review = mode;
+        self
+    }
+
+    /// Surface version-bound write/readback facts during a resumed handoff.
+    pub fn with_delivery_receipts(mut self, enabled: bool) -> Self {
+        self.delivery_receipts = enabled;
+        self
+    }
+
+    /// Distinguish a fully exposed, revalidated file from the absence
+    /// of a new tool invocation. Does not suppress explicit reads.
+    pub fn with_verified_file_context(mut self, enabled: bool) -> Self {
+        self.verified_file_context = enabled;
+        self
+    }
+
+    /// Offer a check before a draft becomes the basis for another decision.
+    pub fn with_decision_checks(mut self, enabled: bool) -> Self {
+        self.decision_checks = enabled;
+        self
+    }
+
+    /// Identify source version checks separately from a shared judgment.
+    pub fn with_project_basis(mut self, enabled: bool) -> Self {
+        self.project_basis = enabled;
+        self
+    }
+
+    /// Reconstruct prior observations and budget their source windows.
+    /// Choices additionally allow a read to express a restoration preference.
+    pub fn with_context_blocks(mut self, enabled: bool, choices: bool) -> Self {
+        self.context_blocks = enabled;
+        self.context_choices = enabled && choices;
+        self
+    }
+
+    /// Permit pricing-only comparisons. Existing block users always retain
+    /// their conservative input reserve.
+    pub fn with_dense_input(mut self, enabled: bool) -> Self {
+        self.dense_input = enabled;
+        self
+    }
+
+    pub(crate) fn price_dense_input(&self) -> bool {
+        self.context_blocks || self.dense_input
+    }
+
+    /// Bounded current-turn restoration choices, independent of read-time hints.
+    pub fn with_read_focus(mut self, natural: bool, explicit: bool) -> Self {
+        self.natural_focus = natural;
+        self.read_view = explicit;
+        self
+    }
+
+    pub fn with_investigation_views(mut self, enabled: bool) -> Self {
+        self.investigation_views = enabled;
+        self
+    }
+
+    pub(crate) fn named_views(&self) -> bool {
+        self.context_blocks && self.read_view && self.investigation_views
+    }
+
+    pub fn with_view_evidence(mut self, enabled: bool) -> Self {
+        self.view_evidence = enabled;
+        self
+    }
+
+    pub(crate) fn view_evidence(&self) -> bool {
+        self.named_views() && self.view_evidence && self.resource_version_oracle().is_some()
+    }
+
+    /// Let a new question reprioritize verified intervals of an implicit view.
+    pub fn with_question_context(mut self, enabled: bool) -> Self {
+        self.question_context = enabled;
+        self
+    }
+
+    /// Consider co-relevant, public task hypotheses in the existing note budget.
+    pub fn with_hypothesis_context(mut self, enabled: bool) -> Self {
+        self.hypothesis_context = enabled;
+        self
+    }
+
+    pub(crate) fn question_context(&self) -> bool {
+        self.question_context && self.view_evidence()
+    }
+
+    /// Explain native search scope and account for a single newly written
+    /// and fully read back deliverable in a current answer.
+    pub fn with_search_scope(mut self, enabled: bool) -> Self {
+        self.search_scope = enabled;
+        self
+    }
+
+    pub fn with_delivery_state(mut self, enabled: bool) -> Self {
+        self.delivery_state = enabled;
+        self
+    }
+
+    /// Associate prior user inputs with committed responses and native reads.
+    pub fn with_direction_history(mut self, enabled: bool) -> Self {
+        self.direction_history = enabled;
+        self
+    }
+
+    pub fn with_goal_outcomes(mut self, enabled: bool) -> Self {
+        self.goal_outcomes = enabled;
+        self
+    }
+
+    pub fn with_rejected_note_history(mut self, policy: RejectedNoteHistory) -> Self {
+        self.rejected_note_history = policy;
+        self
+    }
+
     pub fn with_prompt_layout(mut self, layout: PromptLayout) -> Self {
         self.prompt_layout = layout;
         self
@@ -731,6 +963,31 @@ impl RuntimeServices {
 
     pub fn with_compact_verification_receipts(mut self, enabled: bool) -> Self {
         self.compact_receipts = enabled;
+        self
+    }
+
+    pub fn with_reply_source_refresh(mut self, enabled: bool) -> Self {
+        self.reply_source_refresh = enabled;
+        self
+    }
+
+    pub fn with_reply_search_refresh(mut self, enabled: bool) -> Self {
+        self.reply_search_refresh = enabled;
+        self
+    }
+
+    pub fn with_counterexample_review(mut self, enabled: bool) -> Self {
+        self.counterexample_review = enabled;
+        self
+    }
+
+    pub fn with_project_recall(mut self, enabled: bool) -> Self {
+        self.project_recall = enabled;
+        self
+    }
+
+    pub fn with_file_review(mut self, enabled: bool) -> Self {
+        self.file_review = enabled;
         self
     }
 

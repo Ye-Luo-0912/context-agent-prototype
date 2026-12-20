@@ -172,7 +172,21 @@ fn run_wrap(args: &[OsString]) -> i32 {
             }
         };
     match child.wait() {
-        Ok(status) => status.code().unwrap_or(1),
+        Ok(status) => {
+            let code = status.code().unwrap_or(1);
+            // 0xC0000142 (STATUS_DLL_INIT_FAILED) as signed i32: happens when a
+            // Low-IL child inherits a non-interactive Windows window station
+            // whose desktop ACL denies Low-IL access during DLL initialization.
+            const STATUS_DLL_INIT_FAILED: i32 = -1_073_741_502;
+            if code == STATUS_DLL_INIT_FAILED {
+                eprintln!(
+                    "integrity wrap: child exited with 0xC0000142 (STATUS_DLL_INIT_FAILED); \
+                     Low-IL children require desktop/window-station access that non-interactive \
+                     Windows sessions may deny"
+                );
+            }
+            code
+        }
         Err(_) => 1,
     }
 }

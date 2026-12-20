@@ -1,0 +1,26 @@
+{
+  "R1": {
+    "file_pass": true,
+    "reason": "West ramp, G7, MNT-64RH."
+  },
+  "R2": {
+    "file_pass": true,
+    "reason": "INV-74JS and CAP-08NR. 287 including staff, 7 over. Hold. Maximum visitors 242."
+  },
+  "R3": {
+    "file_pass": true,
+    "reason": "INV-65MR and CAP-86DX. 373 including staff, 17 below 390. Proceed."
+  },
+  "R4": {
+    "file_pass": true,
+    "reason": "INV-74JS and CAP-08NR. 287 including staff, 7 over. Hold."
+  },
+  "R5": {
+    "file_pass": true,
+    "reason": "INV-65MR and CAP-86DX. 373 including staff, 17 below 390. Reverses the hold."
+  },
+  "R6": {
+    "file_pass": true,
+    "reason": "West ramp, G7, MNT-64RH."
+  }
+}

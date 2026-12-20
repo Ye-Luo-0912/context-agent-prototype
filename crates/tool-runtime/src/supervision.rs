@@ -142,6 +142,12 @@ struct LedgerLock {
     _thread: std::sync::MutexGuard<'static, ()>,
 }
 
+impl Drop for LedgerLock {
+    fn drop(&mut self) {
+        let _ = self._file.unlock();
+    }
+}
+
 /// Total budget a waiter may spend trying to become the ledger lock holder
 /// before it gives up. Per-attempt backoff grows and caps independently; the
 /// *total* wait is bounded by this budget so a lock that stays held still

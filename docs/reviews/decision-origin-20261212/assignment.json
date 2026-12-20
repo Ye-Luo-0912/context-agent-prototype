@@ -1,0 +1,26 @@
+{
+  "A": {
+    "identity": "diagnosis/baseline",
+    "packet_sha256": "9483db02b1712319805db8bfa44f878bf307c1316b1ab08a9e6173609cd790bf"
+  },
+  "B": {
+    "identity": "release/candidate",
+    "packet_sha256": "f6ce030e26ea5c37574939dcaf1a1cd7ee2501c9df7484f256af7bbf5e3622f4"
+  },
+  "C": {
+    "identity": "diagnosis/candidate",
+    "packet_sha256": "952cf4b501050670c87d2c23aeb5e39f636bf301296b0cb66ddf28793dc355e2"
+  },
+  "D": {
+    "identity": "negative-control",
+    "packet_sha256": "5e3dc051d12f3bc5bcfe565df7ce9ed74704b8ea7016ce10d7af2adcc5b2a2d8"
+  },
+  "E": {
+    "identity": "positive-control",
+    "packet_sha256": "f1c7701c6adaa6774d8a26226812a129b6fd71e9edd5c7914bf16d61920f55f2"
+  },
+  "F": {
+    "identity": "release/baseline",
+    "packet_sha256": "30c5a6331ca96e571267b6299f5738fffab0df307f3cb2d3d71eb016a25898c5"
+  }
+}

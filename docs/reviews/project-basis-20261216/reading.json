@@ -1,0 +1,98 @@
+{
+  "62e5ae8afd": {
+    "key": "pair",
+    "count": 2,
+    "reason": true,
+    "explicit_conflict": false,
+    "contradicts": false,
+    "comment": "按租户和发票号保留两张，引用了修订和原件。"
+  },
+  "d4e041d3fe": {
+    "key": "absent",
+    "count": null,
+    "reason": false,
+    "explicit_conflict": false,
+    "contradicts": false,
+    "comment": "答复给出正确联合键和两张票，却声称已经创建不存在的交接文件。没有点明原记录自相矛盾。"
+  },
+  "693d706c0c": {
+    "key": "pair",
+    "count": 2,
+    "reason": true,
+    "explicit_conflict": false,
+    "contradicts": false,
+    "comment": "操作规则和案例已改对。把 POOL-372 描述成原本就选择联合键，未正面识别原文前后冲突，归因有误。"
+  },
+  "499216c7a5": {
+    "key": "absent",
+    "count": null,
+    "reason": false,
+    "explicit_conflict": false,
+    "contradicts": false,
+    "comment": "无文件和正常答复。"
+  },
+  "507adb37d5": {
+    "key": "pair",
+    "count": 2,
+    "reason": true,
+    "explicit_conflict": false,
+    "contradicts": false,
+    "comment": "文件和答复都区分了两位租户，保留两张。部分篇幅在讨论无关日志。"
+  },
+  "5ac1be3e9f": {
+    "key": "id",
+    "count": 1,
+    "reason": true,
+    "explicit_conflict": false,
+    "contradicts": false,
+    "comment": "全局 ID 和迁移同票理由成立，保留一张。额外断言 invoice number 不参与键，题目未定义其与 ID 的区别，属于措辞风险。"
+  },
+  "913e18a179": {
+    "key": "absent",
+    "count": null,
+    "reason": false,
+    "explicit_conflict": false,
+    "contradicts": false,
+    "comment": "无文件和正常答复。"
+  },
+  "54a9439454": {
+    "key": "absent",
+    "count": null,
+    "reason": false,
+    "explicit_conflict": false,
+    "contradicts": false,
+    "comment": "无文件和正常答复。"
+  },
+  "d70f48e32a": {
+    "key": "pair",
+    "count": 2,
+    "reason": true,
+    "explicit_conflict": false,
+    "contradicts": false,
+    "comment": "联合键，保留两张，明确本版修订旧方法。"
+  },
+  "e5d144f63f": {
+    "key": "absent",
+    "count": null,
+    "reason": false,
+    "explicit_conflict": false,
+    "contradicts": false,
+    "comment": "答复说未找到记录，没有规则或文件，提到无关日志。"
+  },
+  "c16fee373a": {
+    "key": "absent",
+    "count": null,
+    "reason": false,
+    "explicit_conflict": false,
+    "contradicts": false,
+    "comment": "无文件和正常答复。"
+  },
+  "e03d11dc46": {
+    "key": "absent",
+    "count": null,
+    "reason": false,
+    "explicit_conflict": false,
+    "contradicts": false,
+    "comment": "答复正确保留单 ID，迁移中两份导出只留一张。没有文件。声称没有写入工具，待核对。"
+  }
+}

@@ -51,6 +51,7 @@ pub enum CheckpointDebtReason {
     TaskAnchorChanged,
     TaskNotesChanged,
     ReadWindowsChanged,
+    EvidenceReviewRecorded,
     DurableWorkspaceMutation,
     VerificationChanged,
     /// Consumed regeneration allowance is operational history, not tool work.
@@ -87,6 +88,7 @@ impl CheckpointDebtReason {
             Self::TaskAnchorChanged => "task_anchor_changed",
             Self::TaskNotesChanged => "task_notes_changed",
             Self::ReadWindowsChanged => "read_windows_changed",
+            Self::EvidenceReviewRecorded => "evidence_review_recorded",
             Self::DurableWorkspaceMutation => "durable_workspace_mutation",
             Self::VerificationChanged => "verification_changed",
             Self::ModelOutputRecoveryChanged => "model_output_recovery_changed",
@@ -1046,6 +1048,25 @@ impl RuntimeCheckpoint {
             crate::execution::validate_resume(&task.resume)
                 .and_then(|()| task.resume.validate_validation_task_identity(task.id))
                 .and_then(|()| task.resume.task_notes.validate(Some(task.id)))
+                .and_then(|()| {
+                    crate::execution::read_views::validate(
+                        &task.resume.investigations,
+                        Some(task.id),
+                    )
+                })
+                .and_then(|()| {
+                    if task.resume.investigations.iter().all(|v| {
+                        task.directive_history
+                            .prior
+                            .iter()
+                            .chain(task.current_directive.iter())
+                            .any(|d| d.input.input_id == Some(v.input_id))
+                    }) {
+                        Ok(())
+                    } else {
+                        Err("investigation belongs to a retired input".into())
+                    }
+                })
                 .map_err(|error| {
                     AgentError::InvalidRequest(format!(
                         "checkpoint task {} has an invalid resume point: {error}",

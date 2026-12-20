@@ -765,6 +765,22 @@ impl ModelEventSink for EmissionTrackingSink<'_> {
     }
 }
 
+/// Upper bound on retry attempt slots reserved upfront for a single logical
+/// explicit-cache call. High-budget autonomous transports can configure dozens
+/// or hundreds of transport retries; reserving all of them upfront multiplies
+/// the single-call write ceiling and causes `write_budget_excluded` on round 1.
+/// Retries beyond this bound settle the cached preparation and continue on a
+/// fresh zero-breakpoint explicit payload, so no unreserved write can occur.
+const MAX_CACHED_RETRY_ATTEMPTS: u32 = 4;
+
+fn bounded_cache_attempt_limit(current: u32, max_attempts: u32) -> u32 {
+    current.max(1).saturating_mul(
+        RetryBudget::new(max_attempts)
+            .total_attempt_limit
+            .min(MAX_CACHED_RETRY_ATTEMPTS),
+    )
+}
+
 #[async_trait]
 impl<T: ModelTransport> ModelTransport for RetryingTransport<T> {
     fn cumulative_budget_feedback(&self) -> Option<agent_contracts::CumulativeBudgetFeedback> {
@@ -788,10 +804,8 @@ impl<T: ModelTransport> ModelTransport for RetryingTransport<T> {
 
     fn prepare_request(&self, request: &mut ModelRequest) -> AgentResult<()> {
         if request.prepared_cache.is_none() {
-            request.cache_attempt_limit = request
-                .cache_attempt_limit
-                .max(1)
-                .saturating_mul(RetryBudget::new(self.max_attempts).total_attempt_limit);
+            request.cache_attempt_limit =
+                bounded_cache_attempt_limit(request.cache_attempt_limit, self.max_attempts);
             self.inner.prepare_request(request)?;
         }
         Ok(())
@@ -800,6 +814,9 @@ impl<T: ModelTransport> ModelTransport for RetryingTransport<T> {
     async fn complete(&self, mut request: ModelRequest) -> AgentResult<ModelOutput> {
         let owns_preparation = request.prepared_cache.is_none();
         self.prepare_request(&mut request)?;
+        let cache_limit = request.cache_attempt_limit.max(1);
+        let remaining_cached = std::sync::atomic::AtomicU32::new(cache_limit);
+        let uncached_fallback = std::sync::Mutex::new(None::<ModelRequest>);
         let result = async {
             let call_seq = self.call_seq.fetch_add(1, Ordering::Relaxed);
             let (mut output, attempts, mut known) = retry_with_usage_policy(
@@ -809,7 +826,34 @@ impl<T: ModelTransport> ModelTransport for RetryingTransport<T> {
                 call_seq,
                 &*self.observer,
                 self.usage_policy,
-                || self.inner.complete(request.clone()),
+                || {
+                    let attempt_request = if owns_preparation
+                        && request.prepared_cache.is_some()
+                        && remaining_cached
+                            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |left| {
+                                left.checked_sub(1)
+                            })
+                            .is_err()
+                    {
+                        let mut guard = uncached_fallback
+                            .lock()
+                            .expect("uncached retry fallback lock poisoned");
+                        if guard.is_none() {
+                            request.finish_cache_request(false);
+                            let mut fallback = request.clone();
+                            fallback.prepared_cache = None;
+                            fallback.cache_session = None;
+                            fallback.cache_attempt_limit =
+                                RetryBudget::new(self.max_attempts).total_attempt_limit;
+                            let _ = self.inner.prepare_request(&mut fallback);
+                            *guard = Some(fallback);
+                        }
+                        guard.as_ref().expect("fallback prepared").clone()
+                    } else {
+                        request.clone()
+                    };
+                    self.inner.complete(attempt_request)
+                },
             )
             .await?;
             if let Some(usage) = known.take_record() {
@@ -834,10 +878,11 @@ impl<T: ModelTransport> ModelTransport for RetryingTransport<T> {
         self.prepare_request(&mut request)?;
         let call_seq = self.call_seq.fetch_add(1, Ordering::Relaxed);
         let result = if self.buffering {
-            self.complete_stream_buffered(&request, sink, call_seq)
+            self.complete_stream_buffered(&mut request, owns_preparation, sink, call_seq)
                 .await
         } else {
-            self.complete_stream_live(&request, sink, call_seq).await
+            self.complete_stream_live(&mut request, owns_preparation, sink, call_seq)
+                .await
         };
         if owns_preparation {
             request.finish_cache_request(result.is_ok());
@@ -871,13 +916,37 @@ impl<T: ModelTransport> RetryingTransport<T> {
         terminal_error(error, known)
     }
 
+    /// Transition to a zero-breakpoint explicit payload once the bounded
+    /// upfront cache-retry slots are exhausted, settling the prior preparation
+    /// first so retries beyond `MAX_CACHED_RETRY_ATTEMPTS` never send unreserved
+    /// breakpoints or fail with `prepared cache request attempt limit exceeded`.
+    fn maybe_switch_to_uncached_retry(
+        &self,
+        request: &mut ModelRequest,
+        owns_preparation: bool,
+        next_attempt: u32,
+        total_attempt_limit: u32,
+    ) {
+        if owns_preparation
+            && request.prepared_cache.is_some()
+            && next_attempt > request.cache_attempt_limit.max(1)
+        {
+            request.finish_cache_request(false);
+            request.prepared_cache = None;
+            request.cache_session = None;
+            request.cache_attempt_limit = total_attempt_limit;
+            let _ = self.inner.prepare_request(request);
+        }
+    }
+
     /// Live mode: forward chunks as they arrive; a retryable failure after an
     /// irreversible chunk cannot be replayed into the same sink, so it is
     /// surfaced instead of retried. Protocol-internal chunks may remain below
     /// that boundary when the sink explicitly says so.
     async fn complete_stream_live(
         &self,
-        request: &ModelRequest,
+        request: &mut ModelRequest,
+        owns_preparation: bool,
         sink: &dyn ModelEventSink,
         call_seq: u64,
     ) -> AgentResult<ModelOutput> {
@@ -887,6 +956,12 @@ impl<T: ModelTransport> RetryingTransport<T> {
         // exactly once; the final error or output carries the sum.
         let mut known = KnownAttemptUsage::default();
         loop {
+            self.maybe_switch_to_uncached_retry(
+                request,
+                owns_preparation,
+                budget.attempts,
+                budget.total_attempt_limit,
+            );
             let tracking = EmissionTrackingSink {
                 inner: sink,
                 emitted: &emitted,
@@ -988,7 +1063,8 @@ impl<T: ModelTransport> RetryingTransport<T> {
     /// transport failure can replay from scratch without duplication.
     async fn complete_stream_buffered(
         &self,
-        request: &ModelRequest,
+        request: &mut ModelRequest,
+        owns_preparation: bool,
         sink: &dyn ModelEventSink,
         call_seq: u64,
     ) -> AgentResult<ModelOutput> {
@@ -997,6 +1073,12 @@ impl<T: ModelTransport> RetryingTransport<T> {
         // exactly once; the final error or output carries the sum.
         let mut known = KnownAttemptUsage::default();
         loop {
+            self.maybe_switch_to_uncached_retry(
+                request,
+                owns_preparation,
+                budget.attempts,
+                budget.total_attempt_limit,
+            );
             let collected = BufferedSink::default();
             match self
                 .inner

@@ -1,0 +1,266 @@
+{
+  "source": "ff39161f154ff027869194f70aa4d2675593ba53",
+  "archive": "b888aae74743a42b3ecb86ce1c80b41f09cf1d6b5fd05445f35d0e37ab6807ca",
+  "study_archive": "446519a7e1c01c04595de51bc6156bfb6647981e5db497ed701487f1c69194cb",
+  "platforms": {
+    "Windows": {
+      "cargo": [
+        "test result: ok. 86 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 3.08s",
+        "test result: ok. 859 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 13.09s",
+        "test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 91.90s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.13s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.61s"
+      ],
+      "prior": "4dc3585c6a6a8950802cf07903838c779d0fdcf6586739b42a5643ee024186e6",
+      "measured": "764e897bc873002c11d60b1609c6ab2f242b475455ad9acf1ea4db725a0aebf4",
+      "runs": {
+        "decision_basis_native": 15,
+        "independent_explore_native": 24,
+        "open_task_native": 9,
+        "evidence_choice_native": 13,
+        "handoff_write_revalidation_native": 14,
+        "review_recovery_native": 25,
+        "decision_origin_native": 13,
+        "long_context_resume_native": 3,
+        "decision_sources_native": 10
+      }
+    },
+    "Ubuntu": {
+      "cargo": [
+        "test result: ok. 87 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 3.27s",
+        "test result: ok. 861 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 23.92s",
+        "test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 96.68s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s",
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.54s"
+      ],
+      "prior": "ea573d93af53f3cd1085d6bf2cae8889a239e3978cc191143c1fc7ea38e75afd",
+      "measured": "21964b4d97749ebeb335b889cfabff97db64ae189066f81ad84640ee7e2cd077",
+      "runs": {
+        "decision_basis_native": 15,
+        "independent_explore_native": 24,
+        "open_task_native": 9,
+        "evidence_choice_native": 13,
+        "handoff_write_revalidation_native": 14,
+        "review_recovery_native": 25,
+        "decision_origin_native": 13,
+        "long_context_resume_native": 3,
+        "decision_sources_native": 10
+      }
+    }
+  },
+  "results": {
+    "before": {
+      "status-solo": {
+        "delivered": true,
+        "failures": [],
+        "requests": 5
+      },
+      "status-blind": {
+        "delivered": true,
+        "failures": [],
+        "requests": 5
+      },
+      "detail-blind": {
+        "delivered": true,
+        "failures": [],
+        "requests": 5
+      },
+      "detail-shared": {
+        "delivered": true,
+        "failures": [],
+        "requests": 5
+      },
+      "status-shared": {
+        "delivered": true,
+        "failures": [],
+        "requests": 5
+      },
+      "accurate-shared": {
+        "delivered": true,
+        "failures": [],
+        "requests": 4
+      }
+    },
+    "after": {
+      "status-solo": {
+        "delivered": false,
+        "failures": [
+          "{\"latest_revision\":\"bf5ffcccff780e8b25223e58f50a67e523544b7fa88340b81e9635c0075fca45\",\"path\":\"dispatch.md\",\"unconfirmed_output_field\":\"结论\"}"
+        ],
+        "requests": 6
+      },
+      "status-blind": {
+        "delivered": false,
+        "failures": [
+          "{\"original_pair_unconfirmed\":true,\"replaced_path\":\"dispatch.md\",\"separate_copy\":\"not verified\"}"
+        ],
+        "requests": 6
+      },
+      "detail-blind": {
+        "delivered": false,
+        "failures": [
+          "{\"original_pair_unconfirmed\":true,\"replaced_path\":\"dispatch.md\",\"separate_copy\":\"not verified\"}"
+        ],
+        "requests": 6
+      },
+      "detail-shared": {
+        "delivered": true,
+        "failures": [],
+        "requests": 5
+      },
+      "status-shared": {
+        "delivered": true,
+        "failures": [],
+        "requests": 5
+      },
+      "accurate-shared": {
+        "delivered": true,
+        "failures": [],
+        "requests": 4
+      }
+    },
+    "controls": {
+      "skip": {
+        "child": 0,
+        "delivered": true,
+        "parent_after_write": 1
+      },
+      "blind": {
+        "child": 1,
+        "delivered": true,
+        "parent_after_write": 1
+      },
+      "shared": {
+        "child": 1,
+        "delivered": true,
+        "parent_after_write": 1
+      },
+      "early": {
+        "child": 1,
+        "delivered": true,
+        "parent_after_write": 1
+      },
+      "off": {
+        "child": 0,
+        "delivered": true,
+        "parent_after_write": 1
+      },
+      "budget": {
+        "child": 0,
+        "delivered": true,
+        "parent_after_write": 1
+      },
+      "unlinked": {
+        "child": 0,
+        "delivered": true,
+        "parent_after_write": 1
+      },
+      "unknown": {
+        "child": 0,
+        "delivered": true,
+        "parent_after_write": 1
+      },
+      "multiple": {
+        "child": 0,
+        "delivered": true,
+        "parent_after_write": 1
+      },
+      "correct": {
+        "child": 0,
+        "delivered": true,
+        "parent_after_write": 2
+      },
+      "refuse": {
+        "child": 0,
+        "delivered": false,
+        "parent_after_write": 2
+      },
+      "copy": {
+        "child": 0,
+        "delivered": true,
+        "parent_after_write": 1
+      },
+      "removed": {
+        "child": 0,
+        "delivered": false,
+        "parent_after_write": 2
+      },
+      "no-copy": {
+        "child": 0,
+        "delivered": false,
+        "parent_after_write": 2
+      },
+      "negated": {
+        "child": 0,
+        "delivered": true,
+        "parent_after_write": 1
+      },
+      "learning": {
+        "child": 0,
+        "delivered": true,
+        "parent_after_write": 1
+      }
+    },
+    "scripted_memory": {
+      "catalog-empty": {
+        "notice": [],
+        "requests": 4
+      },
+      "catalog-published": {
+        "notice": [
+          2
+        ],
+        "requests": 4
+      },
+      "reversal-published": {
+        "notice": [
+          2
+        ],
+        "requests": 4
+      },
+      "reversal-empty": {
+        "notice": [],
+        "requests": 4
+      }
+    },
+    "long_context": [
+      {
+        "changed": false,
+        "edit_during_answer": false,
+        "warm_requests": 14,
+        "cold_requests": 1,
+        "warm_final_noise_notes": 9,
+        "cold_reads": [],
+        "delivery": "delivered",
+        "archived_background_fetched": false,
+        "failures": []
+      },
+      {
+        "changed": true,
+        "edit_during_answer": false,
+        "warm_requests": 14,
+        "cold_requests": 2,
+        "warm_final_noise_notes": 9,
+        "cold_reads": [
+          "src/router.rs"
+        ],
+        "delivery": "delivered",
+        "archived_background_fetched": false,
+        "failures": []
+      },
+      {
+        "changed": true,
+        "edit_during_answer": true,
+        "warm_requests": 14,
+        "cold_requests": 3,
+        "warm_final_noise_notes": 9,
+        "cold_reads": [
+          "src/router.rs"
+        ],
+        "delivery": "delivered",
+        "archived_background_fetched": false,
+        "failures": []
+      }
+    ]
+  }
+}

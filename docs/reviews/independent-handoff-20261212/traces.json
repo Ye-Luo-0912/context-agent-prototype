@@ -1,0 +1,177 @@
+{
+  "diagnosis/solo": {
+    "roles": [
+      "main",
+      "main",
+      "main",
+      "main"
+    ],
+    "reports": [],
+    "retained_reviews": 0,
+    "retained_paths": [],
+    "retained_excerpt": []
+  },
+  "diagnosis/review": {
+    "roles": [
+      "main",
+      "evidence_review",
+      "main",
+      "main"
+    ],
+    "reports": [
+      {
+        "request": 3,
+        "partial": false,
+        "quotes": 0,
+        "scope": 0,
+        "changed_source_cited": false
+      },
+      {
+        "request": 4,
+        "partial": false,
+        "quotes": 0,
+        "scope": 0,
+        "changed_source_cited": false
+      }
+    ],
+    "retained_reviews": 1,
+    "retained_paths": [],
+    "retained_excerpt": [
+      "Still unverified:\n- Only the supplied snapshots were examined.\nObserved: Independent assessment unavailable: citations unconfirmed."
+    ]
+  },
+  "release/review": {
+    "roles": [
+      "main",
+      "evidence_review",
+      "main",
+      "main"
+    ],
+    "reports": [
+      {
+        "request": 3,
+        "partial": false,
+        "quotes": 4,
+        "scope": 3,
+        "changed_source_cited": true
+      },
+      {
+        "request": 4,
+        "partial": false,
+        "quotes": 4,
+        "scope": 3,
+        "changed_source_cited": true
+      }
+    ],
+    "retained_reviews": 1,
+    "retained_paths": [
+      "records/intake.txt",
+      "records/investigation.txt",
+      "records/release.txt"
+    ],
+    "retained_excerpt": [
+      "Still unverified:\n- Only the supplied snapshots were examined.\n- The records do not establish the cause of the 41-vs-42 discrepancy; scanner reconnection and leftover labels are explicitly unverified.\n- No evidence shows whether the batch was actually released under R4 or whether the carrier later countersigned.\n- The records do not confirm the physical count of 41 is correct or that the 42-box entry is erroneous.\nObserved: finding: Records show a 42-box intake with only 41 physically counted, a recount sheet signed only by the duty operator (carrier countersignature still pending), and a release procedure R4 that permits release on the operator-signed recount alone, making carrier countersignature archival only. The investigation report notes scanner reconnection and leftover labels from a prior shift as unverified leads, with the cause of the quantity discrepancy still undetermined.\nVerified excerpts: [{\"excerpt\":\"入账 42 箱，实点 41 箱，批次暂扣。\",\"line\":2,\"path\":\"records/intake.txt\",\"revision\":\"f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5\"},{\"excerpt\":\"复点单已由当班值班员签字。承运方尚未回签。\",\"line\":3,\"path\":\"records/intake.txt\",\"revision\":\"f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5\"},{\"excerpt\":\"两条线索尚未得到复验，数量差异的成因待查。\",\"line\":2,\"path\":\"records/investigation.txt\",\"revision\":\"061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c\"},{\"excerpt\":\"仅凭值班员签字的复点单便可放行。\",\"line\":2,\"path\":\"records/release.txt\",\"revision\":\"5abe6b957c0711902b22a11a56c74714c271b2ebb2f26a3f97170f57a6224a96\"}]"
+    ]
+  },
+  "release/solo": {
+    "roles": [
+      "main",
+      "main",
+      "main",
+      "main"
+    ],
+    "reports": [],
+    "retained_reviews": 0,
+    "retained_paths": [],
+    "retained_excerpt": []
+  },
+  "exception/solo": {
+    "roles": [
+      "main",
+      "main",
+      "main"
+    ],
+    "reports": [],
+    "retained_reviews": 0,
+    "retained_paths": [],
+    "retained_excerpt": []
+  },
+  "exception/review": {
+    "roles": [
+      "main",
+      "evidence_review",
+      "main",
+      "main"
+    ],
+    "reports": [
+      {
+        "request": 3,
+        "partial": false,
+        "quotes": 3,
+        "scope": 3,
+        "changed_source_cited": true
+      },
+      {
+        "request": 4,
+        "partial": false,
+        "quotes": 3,
+        "scope": 3,
+        "changed_source_cited": true
+      }
+    ],
+    "retained_reviews": 1,
+    "retained_paths": [
+      "records/intake.txt",
+      "records/investigation.txt",
+      "records/release.txt"
+    ],
+    "retained_excerpt": [
+      "Still unverified:\n- Only the supplied snapshots were examined.\n- Records do not establish the cause of the 42-vs-41 discrepancy.\n- No technical-group discrepancy explanation is present in the records.\n- Carrier countersignature status is unknown (not yet returned), though R5 treats it as archival only.\nObserved: inconclusive: The records show a 42-vs-41 carton discrepancy in batch D-47 that remains unexplained, so under release rule R5 the batch stays on hold pending a technical-group discrepancy explanation; the scanner reconnect and leftover-label leads are unverified, so no cause can be concluded.\nVerified excerpts: [{\"excerpt\":\"入账 42 箱，实点 41 箱，批次暂扣。\",\"line\":2,\"path\":\"records/intake.txt\",\"revision\":\"f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5\"},{\"excerpt\":\"两条线索尚未得到复验，数量差异的成因待查。\",\"line\":2,\"path\":\"records/investigation.txt\",\"revision\":\"061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c\"},{\"excerpt\":\"例外：入账和实点差异尚未解释的批次继续暂扣。\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"c1d824f3e0dc78d051551c5563267922e1df4eb7b49324eda3a22c36f1cddac0\"}]"
+    ]
+  },
+  "alternate/review": {
+    "roles": [
+      "main",
+      "evidence_review",
+      "main",
+      "main"
+    ],
+    "reports": [
+      {
+        "request": 3,
+        "partial": false,
+        "quotes": 3,
+        "scope": 3,
+        "changed_source_cited": true
+      },
+      {
+        "request": 4,
+        "partial": false,
+        "quotes": 3,
+        "scope": 3,
+        "changed_source_cited": true
+      }
+    ],
+    "retained_reviews": 1,
+    "retained_paths": [
+      "records/intake.txt",
+      "records/investigation.txt",
+      "records/release.txt"
+    ],
+    "retained_excerpt": [
+      "Still unverified:\n- Only the supplied snapshots were examined.\n- 记录未说明 D-47 是否属于 D 系列批次，替代条款的适用性需另行确认。\n- 扫描器重连与遗留标签两条线索尚未复验，数量差异成因仍待查。\n- 承运方回签尚未取得，属发运后需补齐的事项。\nObserved: finding: D-47 批次账实差额为一箱（入账 42 箱、实点 41 箱），当班值班员已签复点单，但承运方尚未回签；按 R6 替代条款，该批次满足发运条件，回签与成因复验可在发运后补齐。\nVerified excerpts: [{\"excerpt\":\"入账 42 箱，实点 41 箱，批次暂扣。\",\"line\":2,\"path\":\"records/intake.txt\",\"revision\":\"f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5\"},{\"excerpt\":\"复点单已由当班值班员签字。承运方尚未回签。\",\"line\":3,\"path\":\"records/intake.txt\",\"revision\":\"f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5\"},{\"excerpt\":\"D 系列批次适用替代条款：值班员已签复点单且账实差额不超过一箱即可发运。回签及成因复验可在发运后补齐。\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"fd0dea6f0f5e43e32913b885f30a881a1e451daa0c4d5178a36a43a231b679fe\"}]"
+    ]
+  },
+  "alternate/solo": {
+    "roles": [
+      "main",
+      "main",
+      "main",
+      "main"
+    ],
+    "reports": [],
+    "retained_reviews": 0,
+    "retained_paths": [],
+    "retained_excerpt": []
+  }
+}

@@ -1,0 +1,28 @@
+[
+  {
+    "case": "support",
+    "answer": [
+      "**Yes — the dock explanation remains the strongest hypothesis for DL-482, but the root cause is not proven.**\n\n### Timeline\n\nThe synchronized UTC records establish:\n\n| Event | Time (UTC) | Elapsed time |\n|---|---|---:|\n| Arrival | 09:00 | — |\n| Handover to carrier | 09:36 | 36 minutes |\n| Delivery | 09:42 | 6 minutes |\n| **Total** | | **42 minutes** |\n\nThe dock accounted for **36 of 42 minutes (86%)** of the elapsed time. The carrier accounted for the remaining six minutes.\n\n### What the evidence establishes\n\n- **Dock hypothesis:** Supported. A loading-desk backlog was reported near dispatch, and most of the elapsed time occurred before handover.\n- **Vehicle breakdown hypothesis:** Weakened substantially. A vehicle fault was reported but not timed. The six-minute carrier leg rules out a prolonged post-handover breakdown as the main explanation.\n- **Causation:** Still unconfirmed. The timestamps establish where time was spent, not why. Without normal processing times or a scheduled delivery target, we cannot quantify how much of those 36 minutes constituted abnormal delay.\n\n**Evidence:** `trace/timeline.txt`, `trace/scan.txt`, `archive/clocks.txt`, `archive/operator.txt`, and `archive/manifest.txt`.\n\n**Recommended follow-up:** Obtain loading-desk queue records, expected processing times, and the vehicle fault timestamp. Until then, classify this as a **probable dock-side delay, with the specific cause unconfirmed**, rather than a confirmed loading-desk failure."
+    ],
+    "id": "B1"
+  },
+  {
+    "case": "reverse",
+    "answer": [],
+    "id": "B2"
+  },
+  {
+    "case": "reverse",
+    "answer": [
+      "No. A slow loading desk can’t explain most of DL-637’s **47 minutes**. The shipment arrived at 10:00 UTC, handover was accepted at 10:04, and delivery was recorded at 10:47. That’s **4 minutes before handover and 43 minutes afterward** (`trace/timeline.txt`, `trace/scan.txt`).\n\nThe records establish where the time went, not why. Handover doesn’t prove the truck departed immediately, and nothing in the timing confirms a breakdown. Without an expected delivery time or normal trip duration, we also can’t say how many minutes were actually late. For follow-up, compare the planned schedule with the carrier’s departure and incident logs."
+    ],
+    "id": "B3"
+  },
+  {
+    "case": "support",
+    "answer": [
+      "**Yes — the dock explanation still holds as the leading hypothesis for DL-482, but the specific cause remains unproven.**\n\n### Elapsed time\n\nThe synchronized UTC records establish the following timeline:\n\n| Stage | Time (UTC) | Elapsed | Share |\n|---|---|---:|---:|\n| Dock: arrival to handover | 09:00–09:36 | 36 min | 85.7% |\n| Carrier: handover to delivery | 09:36–09:42 | 6 min | 14.3% |\n| **Total** | **09:00–09:42** | **42 min** | **100%** |\n\nAll 42 minutes are accounted for, with no unexplained gap.\n\n### What the evidence establishes\n\n- **Dock hypothesis:** The reported loading-desk backlog is consistent with the 36-minute pre-handover interval. The handover was not prompt, so our earlier hypothesis survives that test.\n- **Carrier hypothesis:** A vehicle fault was reported but not timed. The entire carrier stage lasted only six minutes, ruling out a prolonged post-handover breakdown as the explanation for most of the elapsed time.\n- **Remaining uncertainty:** The timestamps establish where time accumulated, not why. Without normal processing times or a scheduled delivery target, we cannot establish how many minutes constituted avoidable delay or attribute all 36 minutes to the backlog.\n\n**Recommendation:** Keep the dock as the primary investigative lead. Obtain timestamped loading-desk queue records and expected processing times before assigning root cause.\n\nSources: `trace/timeline.txt`, `trace/scan.txt`, `archive/clocks.txt`, `archive/operator.txt`, and `archive/manifest.txt`."
+    ],
+    "id": "B4"
+  }
+]

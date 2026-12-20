@@ -41,6 +41,11 @@ fn maximal_registered_reference_refusal_keeps_a_bounded_native_field_repair() {
     assert!(repair.is_bounded());
     assert_eq!(repair.pointer, "/validation_check_id");
     assert_eq!(output.metadata["executed"], false);
+    // A refusal can be retained into a text-only decision. Describe what
+    // happened and the schema, without asking for another dispatch.
+    assert!(output.model_content.contains("argument_schema_repair:"));
+    assert!(output.model_content.contains("did not execute the tool"));
+    assert!(!output.model_content.contains("Submit corrected arguments"));
 }
 
 fn operation_identity(

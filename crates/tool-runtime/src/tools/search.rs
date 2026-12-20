@@ -34,6 +34,10 @@ use super::{
     is_not_found_error, missing_path_output, ordinary_view_blocked, with_coverage_footer,
 };
 
+use agent_contracts::grep::{SearchFilter, compile_search_pattern};
+use agent_contracts::{ContentDigest, SearchObservation};
+use std::collections::BTreeMap;
+
 const MAX_FILES_SCANNED: usize = 5_000;
 const MAX_BYTES_PER_FILE: u64 = 2 * 1024 * 1024;
 const MODEL_HITS: usize = 100;
@@ -116,36 +120,6 @@ struct GrepArgs {
     /// matches in a partially scanned file.
     #[serde(default)]
     scan_continuation: Option<String>,
-}
-
-#[derive(Default, PartialEq, Eq, Serialize, Deserialize)]
-struct SearchFilter {
-    #[serde(default)]
-    literal: bool,
-    #[serde(default)]
-    ignore_case: bool,
-    #[serde(default)]
-    path_pattern: Option<String>,
-}
-
-fn compile_search_pattern(pattern: &str, literal: bool, ignore_case: bool) -> AgentResult<Regex> {
-    if pattern.is_empty() || pattern.len() > 4_096 {
-        return Err(AgentError::InvalidRequest(
-            "search pattern must be 1..=4096 bytes".into(),
-        ));
-    }
-    let escaped;
-    let expression = if literal {
-        escaped = regex::escape(pattern);
-        &escaped
-    } else {
-        pattern
-    };
-    regex::RegexBuilder::new(expression)
-        .case_insensitive(ignore_case)
-        .size_limit(2 * 1024 * 1024)
-        .build()
-        .map_err(|error| AgentError::InvalidRequest(format!("invalid search pattern: {error}")))
 }
 
 /// Where an unfinished scan stopped, plus the query it is bound to.
@@ -299,6 +273,7 @@ struct CandidateBatch {
     /// Traversal stopped at a walk resource cap, so parts of the tree were
     /// never listed. Continuation cannot reach those parts.
     enumeration_truncated: bool,
+    directory_stamps: Option<BTreeMap<String, ContentDigest>>,
 }
 
 /// Enumerate the next `budget` candidates in ascending workspace-relative
@@ -328,6 +303,7 @@ async fn enumerate_candidates(
     let mut path_bytes_left = super::MAX_WALK_PATH_BYTES;
     let mut entries_since_yield = 0u32;
     let mut stack: Vec<PathBuf> = vec![root.to_path_buf()];
+    let mut directory_stamps = Some(BTreeMap::new());
 
     'walk: while let Some(dir) = stack.pop() {
         if cancel.is_cancelled() {
@@ -336,6 +312,7 @@ async fn enumerate_candidates(
         let mut reader = fs::read_dir(&dir)
             .await
             .map_err(|e| AgentError::Io(format!("read dir {}: {e}", dir.display())))?;
+        let mut members = Vec::new();
         while let Some(entry) = reader
             .next_entry()
             .await
@@ -366,6 +343,23 @@ async fn enumerate_candidates(
                 .file_type()
                 .await
                 .map_err(|e| AgentError::Io(format!("file type: {e}")))?;
+            if directory_stamps.is_some() {
+                if members.len() == SearchObservation::MAX_DIRECTORY_MEMBERS
+                    || name.len() > 1024
+                    || entry.file_name().to_str().is_none()
+                {
+                    directory_stamps = None;
+                } else {
+                    let kind = if file_type.is_dir() {
+                        1
+                    } else if file_type.is_file() {
+                        2
+                    } else {
+                        0
+                    };
+                    members.push((name.clone(), kind));
+                }
+            }
             if file_type.is_dir() {
                 if super::is_ignored_dir(&name) {
                     continue;
@@ -386,12 +380,26 @@ async fn enumerate_candidates(
                 }
             }
         }
+        if let Some(stamps) = directory_stamps.as_mut() {
+            let path = display_relative(workspace, &dir);
+            if stamps.len() == SearchObservation::MAX_DIRECTORIES
+                || dir.to_str().is_none()
+                || (!path.is_empty() && !agent_contracts::resource_path_has_exact_identity(&path))
+            {
+                directory_stamps = None;
+            } else if let Some(digest) = SearchObservation::membership_digest(members) {
+                stamps.insert(if path.is_empty() { ".".into() } else { path }, digest);
+            } else {
+                directory_stamps = None;
+            }
+        }
     }
 
     Ok(CandidateBatch {
         files: heap.into_sorted_vec(),
         more_candidates,
         enumeration_truncated,
+        directory_stamps,
     })
 }
 
@@ -488,6 +496,12 @@ impl Tool for SearchGrepTool {
                 &path,
             )));
         }
+        if let Some(relative) = super::fs::workspace_relative_path_hint(&self.workspace, &path) {
+            let retry = json!({"pattern": args.pattern, "path": relative});
+            return Ok(ToolOutcome::Value(
+                super::fs::workspace_relative_path_output(call_id, "search.grep", retry, false),
+            ));
+        }
         let root = match self.workspace.resolve_relative(&path).await {
             Ok(root) => root,
             Err(error) if is_not_found_error(&error) => {
@@ -499,6 +513,9 @@ impl Tool for SearchGrepTool {
         };
 
         let after_path = resumed.as_ref().and_then(|state| state.after_path.clone());
+        let scope = display_relative(&self.workspace, &root);
+        let scope = if scope.is_empty() { ".".into() } else { scope };
+        let query = args.filter.query_digest(&scope, &args.pattern);
         // `path` is grep(file-or-directory): a file is searched directly,
         // a directory recursively. (A file handed to the directory walker
         // used to surface as a confusing `directory invalid` failure.)
@@ -519,6 +536,7 @@ impl Tool for SearchGrepTool {
                     },
                     more_candidates: false,
                     enumeration_truncated: false,
+                    directory_stamps: Some(BTreeMap::new()),
                 }
             }
             Ok(_) => {
@@ -569,6 +587,8 @@ impl Tool for SearchGrepTool {
         // too, so a continuation always makes progress.
         let mut handled: Option<String> = after_path.clone();
         let mut stop = BatchStop::Exhausted;
+        let mut checked = BTreeMap::new();
+        let mut hit_sources = BTreeMap::new();
 
         'files: for (relative, _file) in batch.files {
             if cancel.is_cancelled() {
@@ -598,6 +618,12 @@ impl Tool for SearchGrepTool {
                 handled = Some(relative);
                 continue;
             };
+            let mut digest = None;
+            if checked.len() < SearchObservation::MAX_FILES {
+                let stamp = ContentDigest::sha256_bytes(text.as_bytes());
+                checked.insert(relative.clone(), stamp);
+                digest = Some(stamp);
+            }
             // Resuming inside a file requires the same bytes it was scanned
             // at: a changed file invalidates the continuation rather than
             // stitching matches from two revisions into one result.
@@ -649,6 +675,11 @@ impl Tool for SearchGrepTool {
                 if let Some(found) = regex.find(line) {
                     let (excerpt, clipped) = hit_excerpt(line, found.start());
                     clipped_hit_lines += usize::from(clipped);
+                    if hits.len() < MODEL_HITS && hit_sources.len() < SearchObservation::MAX_FILES {
+                        let digest = *digest
+                            .get_or_insert_with(|| ContentDigest::sha256_bytes(text.as_bytes()));
+                        hit_sources.entry(relative.clone()).or_insert(digest);
+                    }
                     hits.push(format!("{relative}:{}: {excerpt}", index + 1));
                     if hits.len() >= limit {
                         // Resume inside this file when it has later lines,
@@ -740,6 +771,24 @@ impl Tool for SearchGrepTool {
         let scan_incomplete =
             limit_reached || batch.more_candidates || skipped_files > 0 || enumeration_truncated;
 
+        let complete_basis = resumed.is_none()
+            && !scan_incomplete
+            && scanned_files == checked.len()
+            && batch
+                .directory_stamps
+                .as_ref()
+                .is_some_and(|dirs| !dirs.is_empty() || checked.contains_key(&scope));
+        let basis = SearchObservation {
+            scope,
+            query,
+            files: if complete_basis { checked } else { hit_sources },
+            directories: if complete_basis {
+                batch.directory_stamps.unwrap_or_default()
+            } else {
+                BTreeMap::new()
+            },
+            complete: complete_basis,
+        };
         let mut metadata = json!({
             "hits": hits.len(),
             "files_scanned": scanned_files,
@@ -840,6 +889,9 @@ impl Tool for SearchGrepTool {
                 "some directories were never listed (walk budget), so continuation cannot reach them — restart with a narrower path".into(),
             );
         }
+        if !complete_basis || !basis.is_bounded() {
+            clauses.push("Observation only. Current absence across the whole scope is unconfirmed. Report the portion actually searched or narrow the search.".into());
+        }
         let coverage = coverage_footer(clauses);
         let batch_note = if batch_number > 1 {
             format!(" (batch {batch_number}, {hits_total} hits total)")
@@ -877,7 +929,9 @@ impl Tool for SearchGrepTool {
                 artifact_ref,
                 metadata,
             }
-            .with_native_execution_facts(super::builtin_bound(false)),
+            .with_native_execution_facts(
+                super::builtin_bound(false).with_search_observation(basis),
+            ),
         ))
     }
 }

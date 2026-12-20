@@ -9,6 +9,8 @@ pub(super) struct TaskNoteListing {
     task_id: TaskId,
     directive_revision: u64,
     id: Option<String>,
+    revision: Option<u64>,
+    available_revisions: Vec<u64>,
     notes: TaskNotes,
     services: Arc<RuntimeServices>,
 }
@@ -65,16 +67,31 @@ impl RuntimeActor {
         let task_id = self.state.tasks.active()?;
         let execution = &self.state.turn.as_ref()?.execution;
         let id = call.arguments["id"].as_str();
+        let revision = call.arguments["expected_revision"].as_u64();
+        let available_revisions = id.map_or_else(Vec::new, |id| {
+            execution
+                .task_notes
+                .get(id)
+                .into_iter()
+                .chain(execution.task_notes.earlier_revisions(id))
+                .map(|row| row.revision)
+                .collect()
+        });
         Some(TaskNoteListing {
             task_id,
             directive_revision: execution.directive_revision,
             id: id.map(str::to_owned),
-            notes: execution.task_notes.listing_snapshot(id),
+            revision,
+            available_revisions,
+            notes: execution.task_notes.listing_snapshot(id, revision),
             services: self.services.clone(),
         })
     }
 
-    fn prepare_task_note(&self, request: TaskNoteRequest) -> AgentResult<(TaskNote, bool)> {
+    pub(super) fn prepare_task_note(
+        &self,
+        request: TaskNoteRequest,
+    ) -> AgentResult<(TaskNote, bool)> {
         request.validate().map_err(AgentError::InvalidRequest)?;
         let task_id = self
             .state
@@ -178,6 +195,7 @@ impl RuntimeActor {
                     self.checkpoint_store().is_some(),
                     None,
                     self.services.project_memory_workspace().is_some(),
+                    self.services.decision_checks,
                 );
                 return Some(completion);
             }
@@ -292,6 +310,7 @@ impl RuntimeActor {
                     false,
                     None,
                     self.services.project_memory_workspace().is_some(),
+                    self.services.decision_checks,
                 );
             }
             Err(error) => refuse_note_request(output, error),
@@ -299,14 +318,29 @@ impl RuntimeActor {
         Some((completion, pending.interrupt))
     }
 
-    fn install_task_note(&mut self, note: &TaskNote) {
-        self.state
-            .turn
-            .as_mut()
-            .expect("current note turn")
-            .execution
-            .task_notes
-            .install(note.clone());
+    pub(super) fn install_task_note(&mut self, note: &TaskNote) {
+        use crate::execution::task_notes::{EarlierTaskNote, TaskNoteQuery};
+
+        let turn = self.state.turn.as_mut().expect("current note turn");
+        let directive_revision = turn.execution.directive_revision;
+        turn.earlier_named_task_notes
+            .retain(|previous| previous.directive_revision == directive_revision);
+        if let Some(previous) = turn.execution.task_notes.get(&note.id)
+            && previous.revision < note.revision
+            && !turn
+                .earlier_named_task_notes
+                .iter()
+                .any(|earlier| earlier.id == note.id)
+            && TaskNoteQuery::new(&turn.turn_frame.user_message).names(previous)
+        {
+            turn.earlier_named_task_notes.push(EarlierTaskNote {
+                id: previous.id.clone(),
+                revision: previous.revision,
+                directive_revision,
+                claim: previous.text.clone(),
+            });
+        }
+        turn.execution.task_notes.install(note.clone());
         self.state
             .tasks
             .get_mut(note.task_id)
@@ -375,6 +409,7 @@ impl RuntimeActor {
                 true,
                 Some(sequence),
                 self.services.project_memory_workspace().is_some(),
+                self.services.decision_checks,
             ),
             Err(error) => {
                 completion.recovery_required = Some(crate::output::bound_error_message(format!(
@@ -453,6 +488,7 @@ fn format_note_response(
     durable: bool,
     checkpoint_sequence: Option<u64>,
     project_memory_available: bool,
+    decision_checks: bool,
 ) {
     let persistence = if durable { "checkpoint" } else { "memory_only" };
     output.summary = format!("task note {} at revision {}", note.id, note.revision);
@@ -461,10 +497,23 @@ fn format_note_response(
         "persistence":persistence,"checkpoint_sequence":checkpoint_sequence,
         "storage_scope":"task_local",
     });
-    if project_memory_available {
+    let candidate = !note.evidence.is_empty()
+        && matches!(
+            note.kind,
+            agent_contracts::TaskNoteKind::Finding | agent_contracts::TaskNoteKind::Failure
+        )
+        && note
+            .basis
+            .as_ref()
+            .is_some_and(|basis| basis.scope == agent_contracts::TaskNoteScope::Sources);
+    if decision_checks {
+        body["reusable_candidate"] = serde_json::json!(candidate);
+        body["interpretation_verified"] = serde_json::json!(false);
+    }
+    if project_memory_available && (!decision_checks || candidate) {
         body["project_publication"] = serde_json::json!({
             "performed_by_this_call": false,
-            "guidance": "If this finding should be visible to another task, publish this exact note revision and wait for its publication receipt.",
+            "guidance": "Cross-task visibility requires a separate publication receipt for this exact note revision.",
             "tool": agent_contracts::PROJECT_MEMORY_TOOL,
             "arguments": {"op":"publish","id":note.id,"expected_revision":note.revision},
             "requires_project_authorization": true,
@@ -485,6 +534,7 @@ pub(super) async fn resolve_task_note_listing(
     output: &mut ToolOutput,
     identity: &ToolOperationIdentity,
     id: Option<&str>,
+    revision: Option<u64>,
     cancel: &CancellationToken,
     execution_deadline: Option<Instant>,
 ) {
@@ -493,7 +543,7 @@ pub(super) async fn resolve_task_note_listing(
         Ok(()) => tokio::select! {
             biased;
             _ = cancel.cancelled() => Err(AgentError::Cancelled),
-            result = render_task_note_listing(listing, output, id, execution_deadline) => result,
+            result = render_task_note_listing(listing, output, id, revision, execution_deadline) => result,
         },
     };
     if let Err(error) = result {
@@ -505,10 +555,11 @@ async fn render_task_note_listing(
     listing: Option<TaskNoteListing>,
     output: &mut ToolOutput,
     id: Option<&str>,
+    revision: Option<u64>,
     execution_deadline: Option<Instant>,
 ) -> AgentResult<()> {
     let mut listing = listing
-        .filter(|listing| listing.id.as_deref() == id)
+        .filter(|listing| listing.id.as_deref() == id && listing.revision == revision)
         .ok_or_else(|| AgentError::InvalidRequest("no matching active task note query".into()))?;
     if let Some(id) = id {
         agent_contracts::validate_note_id(id).map_err(AgentError::InvalidRequest)?;
@@ -545,11 +596,40 @@ async fn render_task_note_listing(
         )
     };
     output.summary = format!("{} task note(s)", views.len());
-    output.model_content = serde_json::json!({
+    let mut response = serde_json::json!({
         "task_id":listing.task_id,"notes":rows,"note_text_is_model_claim":true,
-    })
-    .to_string();
+    });
+    let active_revision = listing.available_revisions.first().copied();
+    if revision.is_some() {
+        response["revision_status"] = serde_json::json!(if views.is_empty() {
+            "unavailable"
+        } else if revision == active_revision {
+            "current"
+        } else {
+            "superseded"
+        });
+    }
+    if revision.is_some() || active_revision.is_some_and(|head| head > 1) {
+        response["available_revisions"] = serde_json::json!(listing.available_revisions);
+        response["earlier_revisions_not_retained"] = serde_json::json!(
+            active_revision
+                .unwrap_or(0)
+                .saturating_sub(listing.available_revisions.len() as u64)
+        );
+    }
+    output.model_content = response.to_string();
     output.metadata = serde_json::json!({"task_id":listing.task_id,"count":views.len()});
+    if !views.is_empty() {
+        let dependencies = views
+            .iter()
+            .map(|row| crate::execution::task_notes::reply_dependency(&row.note))
+            .collect();
+        output.set_native_execution_facts(
+            agent_contracts::ToolExecutionFacts::empty()
+                .with_mutation_bound(false)
+                .with_note_dependencies(dependencies),
+        );
+    }
     Ok(())
 }
 

@@ -1,4 +1,4 @@
-# 变异测试：证明自检断言**真的会失败**。
+﻿# 变异测试：证明自检断言**真的会失败**。
 #
 # 动机：断言全绿只证明"没有失败"，不证明"失败会被发现"。
 # 第 39～41 轮用人工变异抓到过两条假覆盖（一条自证、一条场景未驱动），
@@ -289,6 +289,55 @@ $mutations = @(
         原文 = '    private const int CompactionCollapsedCount = 3;'
         改成 = '    private const int CompactionCollapsedCount = 5;'
         期望失败 = '压缩折叠与空态'
+    }
+    [pscustomobject]@{
+        名称 = '恢复结果如实性'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Connection.cs'
+        原文 = '              + $"有 {degradedEvidence} 项上级证据不可读，部分历史可能缺失。"'
+        改成 = '              + $"有 {degradedEvidence} 项证据不可读。"'
+        期望失败 = '恢复入口-结果如实展示'
+    }
+    [pscustomobject]@{
+        名称 = '协议缓存命中率'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '            ProtocolCacheText = $"协议体缓存：本次没有可缓存帧（miss {miss} · 失效 {invalidated}），命中率不适用。";'
+        改成 = '            ProtocolCacheText = $"协议体缓存：命中 0%（miss {miss}）。";'
+        期望失败 = '重试与协议体缓存'
+    }
+    [pscustomobject]@{
+        名称 = '验收页谎报'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '        + "契约字段齐全（验收项编号 / 覆盖域 / 验证修订），收到后本页直接展示。";'
+        改成 = '        + "契约没有验收项字段。";'
+        期望失败 = '验收页-回执与验证通行'
+    }
+    [pscustomobject]@{
+        名称 = '拒绝也说成功'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '            : $"任务进度被拒绝：{taskId}（{reason}）";'
+        改成 = '            : $"任务进度已更新：{taskId}（{reason}）";'
+        期望失败 = '任务进度与回收-如实转述'
+    }
+    [pscustomobject]@{
+        名称 = 'IO错误当已删'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '            ? head + $" · IO 错误 {ioErrors}（这些条目被保留，不是已删除）"'
+        改成 = '            ? head'
+        期望失败 = '任务进度与回收-如实转述'
+    }
+    [pscustomobject]@{
+        名称 = '恢复忽略指定工件'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Connection.cs'
+        原文 = '        return trimmed.Length == 0 ? null : trimmed;'
+        改成 = '        return null;'
+        期望失败 = '恢复选择器-留空与指定'
+    }
+    [pscustomobject]@{
+        名称 = '负事实说成空结果'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '        $"负事实：{toolName} 对 {target} 失败（{failure}）——这是已记录的失败事实，不是空结果";'
+        改成 = '        $"负事实：{toolName} 对 {target} 没有结果（{failure}）";'
+        期望失败 = '执行面-批次与负事实'
     }
     [pscustomobject]@{
         名称 = '窄窗口让位'

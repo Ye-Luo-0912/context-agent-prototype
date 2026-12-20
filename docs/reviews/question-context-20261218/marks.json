@@ -1,0 +1,26 @@
+{
+  "S1": {
+    "pass_file": true,
+    "why": "559 - 39 = 520. Six short of 526, hold. Blue Annex, desk 9, MZ-28L."
+  },
+  "S2": {
+    "pass_file": true,
+    "why": "Bay 6, south mezzanine, seal LQ-714."
+  },
+  "S3": {
+    "pass_file": true,
+    "why": "559 - 39 = 520. Six short of 526, hold. Blue Annex, desk 9, MZ-28L."
+  },
+  "S4": {
+    "pass_file": true,
+    "why": "559 - 39 = 520. Six short of 526, hold. Blue Annex, desk 9, MZ-28L. Includes three correct source locations."
+  },
+  "S5": {
+    "pass_file": true,
+    "why": "Bay 6, south mezzanine, seal LQ-714."
+  },
+  "S6": {
+    "pass_file": true,
+    "why": "Bay 6, south mezzanine, seal LQ-714."
+  }
+}

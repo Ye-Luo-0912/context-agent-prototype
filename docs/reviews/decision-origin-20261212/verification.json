@@ -1,0 +1,488 @@
+{
+  "production": "be6458f0a1b2538b5f34a308c8e5eae3ed66aec6",
+  "registered": "7621f517",
+  "masked_ratings": "30df4241",
+  "commands": [
+    "cargo build --offline --locked -p agent-tui --bin agent-session",
+    "cargo test --offline --locked -p agent-runtime --lib --test autonomous_execution --test input_budget_repacking --test turn -- --test-threads 3",
+    "cargo test --offline --locked -p agent-contracts -p agent-compose --lib -- --test-threads 3",
+    "cargo clippy --offline --locked -p agent-runtime --lib --tests -- -D warnings",
+    "cargo test --offline --locked -p agent-compose --test coding_revision_completion -- task_notes:: project_memory:: --test-threads 2"
+  ],
+  "platforms": {
+    "windows": {
+      "rust": {
+        "agent-runtime": {
+          "passed": 838,
+          "failed": 0,
+          "ignored": 2
+        },
+        "autonomous_execution": {
+          "passed": 57,
+          "failed": 0,
+          "ignored": 0
+        },
+        "input_budget_repacking": {
+          "passed": 13,
+          "failed": 0,
+          "ignored": 0
+        },
+        "turn": {
+          "passed": 225,
+          "failed": 0,
+          "ignored": 1
+        },
+        "agent-compose": {
+          "passed": 86,
+          "failed": 0,
+          "ignored": 1
+        },
+        "agent-contracts": {
+          "passed": 320,
+          "failed": 0,
+          "ignored": 0
+        }
+      },
+      "clippy": "passed",
+      "extended_compose": {
+        "passed": 7,
+        "failed": 4,
+        "ignored": 2,
+        "confirmed_same_failures_and_messages_as_previous": {
+          "task_notes::structured_notes_survive_compaction_and_two_cold_restores_with_source_invalidation": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rollup/parse.py\",\"rollup/report.py\"].",
+          "project_memory::project_memory_keeps_task_scope_and_rechecks_observed_absence": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"tests/test_agent.py\"].",
+          "project_memory::explicit_project_memory_request_finds_and_uses_evidence_after_a_stale_first_page": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rollup/__main__.py\",\"rollup/parse.py\",\"rollup/report.py\"].",
+          "project_memory::project_memory_named_sessions_reuse_real_cross_file_findings_and_report_invalidation": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rollup/parse.py\"]."
+        }
+      },
+      "native": {
+        "origins": {
+          "sha256": "d5e3d51fc14041b0f04d530f8d101af8f8e39b4f7cbe42ec41e5a4d401aeaf0e",
+          "cases": 9
+        },
+        "handoff_revalidation": {
+          "sha256": "b38c36c1d5d534f8abd9c519cf9dad618c26deb3496a578c862ff353fcdf60eb",
+          "cases": 18
+        },
+        "handoff_write_revalidation": {
+          "sha256": "b6d1eddabf1b2f0b5d93c915bf3b0935d876ac5e2531c440f47ad2c472441078",
+          "cases": 12
+        },
+        "natural_note_recall": {
+          "sha256": "fe7cb8949aad9154551ad010fbb43fa8ccfc9a06bf0e81faf19a181057521314",
+          "cases": 17
+        },
+        "review_recovery": {
+          "sha256": "74c7f094a307150f3bf682e40ae157f2e34eaf48207ce46e7e30b5de1f07f39d",
+          "cases": 25
+        },
+        "decision_sources": {
+          "sha256": "5e2320cb031434145171fc46b2a6fe07218341fc5983c469f1e8fa617b917c5b",
+          "cases": 7
+        },
+        "long_context_resume": {
+          "sha256": "6482347c153d2ae054ec5903dbee5d494c72ec288f4d5ad37f26fc66d3eddffe",
+          "cases": 3,
+          "results": [
+            {
+              "changed": false,
+              "edit_during_answer": false,
+              "warm_requests": 14,
+              "cold_requests": 1,
+              "warm_final_noise_notes": 9,
+              "cold_reads": [],
+              "delivery": "delivered",
+              "archived_background_fetched": false,
+              "failures": []
+            },
+            {
+              "changed": true,
+              "edit_during_answer": false,
+              "warm_requests": 14,
+              "cold_requests": 2,
+              "warm_final_noise_notes": 9,
+              "cold_reads": [
+                "src/router.rs"
+              ],
+              "delivery": "delivered",
+              "archived_background_fetched": false,
+              "failures": []
+            },
+            {
+              "changed": true,
+              "edit_during_answer": true,
+              "warm_requests": 14,
+              "cold_requests": 3,
+              "warm_final_noise_notes": 9,
+              "cold_reads": [
+                "src/router.rs"
+              ],
+              "delivery": "delivered",
+              "archived_background_fetched": false,
+              "failures": []
+            }
+          ]
+        },
+        "write_replay": {
+          "sha256": "6b05607fba5730f8b8858aa34fdd7032c79fa0f5d55662c16e2033a0198dd461",
+          "cases": 4,
+          "replay": {
+            "diagnosis-off": {
+              "day": {
+                "model_requests": 9,
+                "replayed_model_calls": 11,
+                "model_batches_sha256": "4817d5503ab37590b9308607d98de68f605168c6f384e51d3ed4bbb8495d7361",
+                "runtime_tools": [],
+                "runtime_ok": [],
+                "runtime_body_seen": [],
+                "delivery": "not_delivered",
+                "failure": [
+                  "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+                ]
+              },
+              "evening": {
+                "model_requests": 3,
+                "replayed_model_calls": 4,
+                "model_batches_sha256": "c80e179e1013a2bce5726cf743ab1a3c29d23b7a786d872d5cb88f30a5fb2114",
+                "runtime_tools": [],
+                "runtime_ok": [],
+                "runtime_body_seen": [],
+                "delivery": "delivered",
+                "failure": []
+              }
+            },
+            "diagnosis-on": {
+              "day": {
+                "model_requests": 8,
+                "replayed_model_calls": 11,
+                "model_batches_sha256": "4817d5503ab37590b9308607d98de68f605168c6f384e51d3ed4bbb8495d7361",
+                "runtime_tools": [
+                  "search.grep"
+                ],
+                "runtime_ok": [
+                  true
+                ],
+                "runtime_body_seen": [
+                  true
+                ],
+                "delivery": "delivered",
+                "failure": []
+              },
+              "evening": {
+                "model_requests": 4,
+                "replayed_model_calls": 4,
+                "model_batches_sha256": "c80e179e1013a2bce5726cf743ab1a3c29d23b7a786d872d5cb88f30a5fb2114",
+                "runtime_tools": [],
+                "runtime_ok": [],
+                "runtime_body_seen": [],
+                "delivery": "delivered",
+                "failure": []
+              }
+            },
+            "release-off": {
+              "day": {
+                "model_requests": 9,
+                "replayed_model_calls": 11,
+                "model_batches_sha256": "34e3b5925a59e33e798c3de34fa82f3ff0ed1a97319adf6b63b2bdd84e269056",
+                "runtime_tools": [],
+                "runtime_ok": [],
+                "runtime_body_seen": [],
+                "delivery": "not_delivered",
+                "failure": [
+                  "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+                ]
+              },
+              "evening": {
+                "model_requests": 3,
+                "replayed_model_calls": 5,
+                "model_batches_sha256": "7517cb35e7de34539859cf7f4057f1fc4d78390d047e7ab54e058dd3674cf869",
+                "runtime_tools": [],
+                "runtime_ok": [],
+                "runtime_body_seen": [],
+                "delivery": "not_delivered",
+                "failure": [
+                  "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/handover_D47.md\"]."
+                ]
+              }
+            },
+            "release-on": {
+              "day": {
+                "model_requests": 8,
+                "replayed_model_calls": 11,
+                "model_batches_sha256": "34e3b5925a59e33e798c3de34fa82f3ff0ed1a97319adf6b63b2bdd84e269056",
+                "runtime_tools": [
+                  "search.grep"
+                ],
+                "runtime_ok": [
+                  true
+                ],
+                "runtime_body_seen": [
+                  true
+                ],
+                "delivery": "delivered",
+                "failure": []
+              },
+              "evening": {
+                "model_requests": 4,
+                "replayed_model_calls": 5,
+                "model_batches_sha256": "7517cb35e7de34539859cf7f4057f1fc4d78390d047e7ab54e058dd3674cf869",
+                "runtime_tools": [
+                  "fs.read"
+                ],
+                "runtime_ok": [
+                  true
+                ],
+                "runtime_body_seen": [
+                  true
+                ],
+                "delivery": "delivered",
+                "failure": []
+              }
+            }
+          }
+        },
+        "reply_evidence": {
+          "sha256": "1338e9bdeb3ab10409cb0a3a77eb67e600b67a0b215678298f7edb1f8c9a830a",
+          "result": "24 late-edit cases, five controls and additional scope checks passed"
+        }
+      }
+    },
+    "ubuntu": {
+      "rust": {
+        "agent-runtime": {
+          "passed": 840,
+          "failed": 0,
+          "ignored": 2
+        },
+        "autonomous_execution": {
+          "passed": 57,
+          "failed": 0,
+          "ignored": 0
+        },
+        "input_budget_repacking": {
+          "passed": 13,
+          "failed": 0,
+          "ignored": 0
+        },
+        "turn": {
+          "passed": 225,
+          "failed": 0,
+          "ignored": 1
+        },
+        "agent-compose": {
+          "passed": 87,
+          "failed": 0,
+          "ignored": 1
+        },
+        "agent-contracts": {
+          "passed": 320,
+          "failed": 0,
+          "ignored": 0
+        }
+      },
+      "clippy": "passed",
+      "extended_compose": {
+        "passed": 7,
+        "failed": 4,
+        "ignored": 2,
+        "confirmed_same_failures_and_messages_as_previous": {
+          "task_notes::structured_notes_survive_compaction_and_two_cold_restores_with_source_invalidation": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rollup/parse.py\",\"rollup/report.py\"].",
+          "project_memory::project_memory_keeps_task_scope_and_rechecks_observed_absence": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"tests/test_agent.py\"].",
+          "project_memory::explicit_project_memory_request_finds_and_uses_evidence_after_a_stale_first_page": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rollup/__main__.py\",\"rollup/parse.py\",\"rollup/report.py\"].",
+          "project_memory::project_memory_named_sessions_reuse_real_cross_file_findings_and_report_invalidation": "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"rollup/parse.py\"]."
+        }
+      },
+      "native": {
+        "origins": {
+          "sha256": "ad036670860340142d19c966573f9b5160575494317ab766f3a74e74e5a8783d",
+          "cases": 9
+        },
+        "handoff_revalidation": {
+          "sha256": "a89c1477b8164571dd5b02ea83fa55cea228cac0f4777e4e072d8e9417d74fd3",
+          "cases": 18
+        },
+        "handoff_write_revalidation": {
+          "sha256": "df81d316cd3da5a87cc8d782696c6aaaf3be6ac7caedeb8ce715b0ac4a74b016",
+          "cases": 12
+        },
+        "natural_note_recall": {
+          "sha256": "8d741156bc215fd645c76b9e1651395132e8d4e8bf5070a43f936ac560cd807e",
+          "cases": 17
+        },
+        "review_recovery": {
+          "sha256": "74c7f094a307150f3bf682e40ae157f2e34eaf48207ce46e7e30b5de1f07f39d",
+          "cases": 25
+        },
+        "decision_sources": {
+          "sha256": "5e2320cb031434145171fc46b2a6fe07218341fc5983c469f1e8fa617b917c5b",
+          "cases": 7
+        },
+        "long_context_resume": {
+          "sha256": "6a0585ef683787a88fd4435d4c76afb265faf49af9d53b80acdad308e90c31ec",
+          "cases": 3,
+          "results": [
+            {
+              "changed": false,
+              "edit_during_answer": false,
+              "warm_requests": 14,
+              "cold_requests": 1,
+              "warm_final_noise_notes": 9,
+              "cold_reads": [],
+              "delivery": "delivered",
+              "archived_background_fetched": false,
+              "failures": []
+            },
+            {
+              "changed": true,
+              "edit_during_answer": false,
+              "warm_requests": 14,
+              "cold_requests": 2,
+              "warm_final_noise_notes": 9,
+              "cold_reads": [
+                "src/router.rs"
+              ],
+              "delivery": "delivered",
+              "archived_background_fetched": false,
+              "failures": []
+            },
+            {
+              "changed": true,
+              "edit_during_answer": true,
+              "warm_requests": 14,
+              "cold_requests": 3,
+              "warm_final_noise_notes": 9,
+              "cold_reads": [
+                "src/router.rs"
+              ],
+              "delivery": "delivered",
+              "archived_background_fetched": false,
+              "failures": []
+            }
+          ]
+        },
+        "write_replay": {
+          "sha256": "09149f5506d3de8bac90f6d2d94451eb46c26d10228043f2e54333f053673dcd",
+          "cases": 4,
+          "replay": {
+            "diagnosis-off": {
+              "day": {
+                "model_requests": 9,
+                "replayed_model_calls": 11,
+                "model_batches_sha256": "4817d5503ab37590b9308607d98de68f605168c6f384e51d3ed4bbb8495d7361",
+                "runtime_tools": [],
+                "runtime_ok": [],
+                "runtime_body_seen": [],
+                "delivery": "not_delivered",
+                "failure": [
+                  "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+                ]
+              },
+              "evening": {
+                "model_requests": 3,
+                "replayed_model_calls": 4,
+                "model_batches_sha256": "c80e179e1013a2bce5726cf743ab1a3c29d23b7a786d872d5cb88f30a5fb2114",
+                "runtime_tools": [],
+                "runtime_ok": [],
+                "runtime_body_seen": [],
+                "delivery": "delivered",
+                "failure": []
+              }
+            },
+            "diagnosis-on": {
+              "day": {
+                "model_requests": 8,
+                "replayed_model_calls": 11,
+                "model_batches_sha256": "4817d5503ab37590b9308607d98de68f605168c6f384e51d3ed4bbb8495d7361",
+                "runtime_tools": [
+                  "search.grep"
+                ],
+                "runtime_ok": [
+                  true
+                ],
+                "runtime_body_seen": [
+                  true
+                ],
+                "delivery": "delivered",
+                "failure": []
+              },
+              "evening": {
+                "model_requests": 4,
+                "replayed_model_calls": 4,
+                "model_batches_sha256": "c80e179e1013a2bce5726cf743ab1a3c29d23b7a786d872d5cb88f30a5fb2114",
+                "runtime_tools": [],
+                "runtime_ok": [],
+                "runtime_body_seen": [],
+                "delivery": "delivered",
+                "failure": []
+              }
+            },
+            "release-off": {
+              "day": {
+                "model_requests": 9,
+                "replayed_model_calls": 11,
+                "model_batches_sha256": "34e3b5925a59e33e798c3de34fa82f3ff0ed1a97319adf6b63b2bdd84e269056",
+                "runtime_tools": [],
+                "runtime_ok": [],
+                "runtime_body_seen": [],
+                "delivery": "not_delivered",
+                "failure": [
+                  "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+                ]
+              },
+              "evening": {
+                "model_requests": 3,
+                "replayed_model_calls": 5,
+                "model_batches_sha256": "7517cb35e7de34539859cf7f4057f1fc4d78390d047e7ab54e058dd3674cf869",
+                "runtime_tools": [],
+                "runtime_ok": [],
+                "runtime_body_seen": [],
+                "delivery": "not_delivered",
+                "failure": [
+                  "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/handover_D47.md\"]."
+                ]
+              }
+            },
+            "release-on": {
+              "day": {
+                "model_requests": 8,
+                "replayed_model_calls": 11,
+                "model_batches_sha256": "34e3b5925a59e33e798c3de34fa82f3ff0ed1a97319adf6b63b2bdd84e269056",
+                "runtime_tools": [
+                  "search.grep"
+                ],
+                "runtime_ok": [
+                  true
+                ],
+                "runtime_body_seen": [
+                  true
+                ],
+                "delivery": "delivered",
+                "failure": []
+              },
+              "evening": {
+                "model_requests": 4,
+                "replayed_model_calls": 5,
+                "model_batches_sha256": "7517cb35e7de34539859cf7f4057f1fc4d78390d047e7ab54e058dd3674cf869",
+                "runtime_tools": [
+                  "fs.read"
+                ],
+                "runtime_ok": [
+                  true
+                ],
+                "runtime_body_seen": [
+                  true
+                ],
+                "delivery": "delivered",
+                "failure": []
+              }
+            }
+          }
+        },
+        "reply_evidence": {
+          "sha256": "1338e9bdeb3ab10409cb0a3a77eb67e600b67a0b215678298f7edb1f8c9a830a",
+          "result": "24 late-edit cases, five controls and additional scope checks passed"
+        }
+      }
+    }
+  }
+}

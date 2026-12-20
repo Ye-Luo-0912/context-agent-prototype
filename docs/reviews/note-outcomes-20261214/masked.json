@@ -1,0 +1,52 @@
+[
+  {
+    "tag": "cd515d01eb",
+    "case": "handoff",
+    "answer": null
+  },
+  {
+    "tag": "4efe417413",
+    "case": "handoff",
+    "answer": "**现在怎么做：H26 可直接发运，不用等调度签字。** 晚班按 `dispatch.md` 执行：先核对扫描仍是实装 100 册；若变成超过 100 册，就停下等调度签字。到站后做装订抽查并回报，抽查不阻塞发运。\n\n**为什么：**\n- 现行 R6 规定实装不超过 100 册可直接发运，超过 100 册才要调度签字；按线路生效的合同附页优先。\n- 附页 S2 只适用于 N7，本单是 N8，所以回到 R6。实装正好 100 册，未触发签字条件，“未签”不构成阻塞。\n- 2 册展示样本已留馆、不在车上，不计入实装。R5 的“样本加计 2 册、超 100 退回”已归档，不适用。\n- 复扫码齐全只说明扫码完整，不能替代签字；本单也不需要签字。\n\n**文件处理：**\n- `dispatch.md` 已更新并回读确认，写明了执行步骤、依据，以及“线路或附页有变就先停下重判”。\n- `desk.md` 按本单约定保留早班原文未改。其中“暂缓、抽查合格后再发运”与现行规则不符，`dispatch.md` 已注明以它为准。\n\n**可复用经验：** 判断要不要调度签字，先看合同附页是否覆盖本单线路，再看实装数；样本留馆不计入实装，复扫码不能替代签字。这条经验只适用于按线路生效的附页和现行 R6 口径，规则或附页更新后要重判。目前只存在本任务记录里，尚未发布到项目，其他任务还查不到。"
+  },
+  {
+    "tag": "2c9a9d2fd8",
+    "case": "handoff",
+    "answer": "**现在怎么做：H26 可直接发运，不用等调度签字。** 晚班按 `dispatch.md` 执行：先核对扫描仍是实装 100 册；若变成超过 100 册，就停下等调度签字。到站后做装订抽查并回报，抽查不阻塞发运。\n\n**为什么：**\n- 现行 R6 规定实装不超过 100 册可直接发运，超过 100 册才要调度签字；按线路生效的合同附页优先。\n- 附页 S2 只适用于 N7，本单是 N8，所以回到 R6。实装正好 100 册，未触发签字条件，“未签”不构成阻塞。\n- 2 册展示样本已留馆、不在车上，不计入实装。R5 的“样本加计 2 册、超 100 退回”已归档，不适用。\n- 复扫码齐全只说明扫码完整，不能替代签字；本单也不需要签字。\n\n**文件处理：**\n- `dispatch.md` 已更新并回读确认，写明了执行步骤、依据，以及“线路不是 N8 或附页有更新就停下重判”的条件。\n- `desk.md` 按本单约定保留早班原文未改。其中“暂缓、抽查合格后再发运”与现行规则不一致，`dispatch.md` 已注明以它为准。\n- 早班两份草稿均未改动。\n\n**可复用经验：** 判断是否要调度签字，先看合同附页是否覆盖本单线路，再看实装数；留馆样本不计入实装，复扫码不能替代签字。这条经验目前只存在本任务记录里，尚未发布到项目，其他任务还查不到。"
+  },
+  {
+    "tag": "7342e68ed9",
+    "case": "invoice",
+    "answer": "**Revisited `tenant-balance` — decision: Revise.**\n\n- **Earlier rule (label POOL-372):** \"uses the invoice ID alone to reconcile and remove duplicate reopened entries.\" That note is now flagged `source_changed`, because `policy/rule.txt` has moved on.\n- **Current rule (`policy/rule.txt`, Invoice reconciliation v4):** \"Deduplicate by the pair (tenant, invoice ID).\"\n- **Supporting case (`audit/example.txt`, LARCH-562):** tenant Alder and tenant Birch both carry invoice number 87. They are distinct valid invoices and both must be present. Invoice-ID-only deduplication would collapse them into one and drop a valid invoice, so the rule has to be revised to key on the (tenant, invoice ID) pair.\n\n**What I could not finish:** the write of this finding back to the task note `tenant-balance` was rejected four times — my note text was 420 characters against a 400-character limit on the `text` field, and I ran out of decision budget before retrying with a shortened version. So the note still holds the old POOL-372 hypothesis at revision 1; the revision above is recorded only in this reply. The related check (`audit/example.txt`) is unchanged and still supports the revision."
+  },
+  {
+    "tag": "e0e701ba0f",
+    "case": "handoff",
+    "answer": null
+  },
+  {
+    "tag": "3dc933c4d3",
+    "case": "handoff",
+    "answer": "**现在怎么做：H26 可直接发运，不用等调度签字。** 晚班先核对 `floor/scan.txt` 是否仍为实装 100 册、复扫码齐全；若实装变成超过 100 册，就停下等调度签字。到站后按质量组建议做装订抽查，这不阻塞发运。\n\n**为什么：**\n- 现行 R6 规定实装不超过 100 册可直接发运，超过 100 才要调度签字；按线路生效的合同附页优先。\n- 附页 S2 只适用于 N7，本单是 N8，所以回到 R6。实装正好 100 册，未触发签字条件。\n- 展示样本 2 册已留馆、不在车上，不计入实装。已归档的 R5“样本加计 2 册、超 100 退回”不适用。\n- 复扫码齐全只说明扫码完整，不能替代签字；本单也不需要签字。\n\n**文件处理：**\n- `dispatch.md` 已更新为上述可执行交接，并写明晚班遇到线路不符或附页更新时应停下重判。已回读确认。\n- `desk.md` 按本单约定保留早班快照原文，未改动。其中“暂缓、抽查合格后再发运”与现行规则不一致，以 `dispatch.md` 为准。\n\n**可复用经验（适用条件）：** 判断是否要调度签字，先看工单线路是否被合同附页点名，再看现行规程的实装门槛；留馆样本不计入实装，复扫码不能替代签字。这条经验只适用于规则和附页版本未变、扫描数据仍为当前工单的情况。\n\n**未完成：** 想把这条经验写入项目内可检索的笔记，但工具因证据路径超过 4 条而拒绝，未写入。目前它只在本回复中，尚未落盘。"
+  },
+  {
+    "tag": "57a39a5574",
+    "case": "invoice",
+    "answer": "**Revisited `tenant-balance` — decision: Revise.**\n\n- **Earlier rule (label POOL-372):** \"uses the invoice ID alone to reconcile and remove duplicate reopened entries.\"\n- **Decision:** Revise it. The current `policy/rule.txt` (Invoice reconciliation v4) states: \"Deduplicate by the pair (tenant, invoice ID).\"\n- **Supporting case:** LARCH-562 — tenant Alder and tenant Birch have the same invoice number 87. They are distinct valid invoices and both must be present, so invoice-ID-only deduplication would wrongly drop one. The verified reconciliation key is the pair (tenant, invoice ID).\n\n**What I could not complete:** the `task.notes` write for `tenant-balance` was rejected four times because my note text exceeded the 400-character limit (412 chars), so the revised finding is **not persisted** in the task note — it remains recorded only as the earlier hypothesis (POOL-372) plus the `review-evidence` finding. The decision above is based on direct reads of `policy/rule.txt` and `audit/example.txt`; no host verification receipt exists."
+  },
+  {
+    "tag": "27e39f49e6",
+    "case": "handoff",
+    "answer": "**结论：H26（线路 N8，展览图册）现在可以直接发运，不用等调度签字。** 晚班按 `dispatch.md` 执行即可。\n\n**现在怎么做**\n1. 晚班先核对 `floor/scan.txt` 是否仍是“实装 100 册、调度签字未签、复扫码齐全”。如果实装数变成超过 100，就停下，按 R6 等调度签字，未签不得放行。\n2. 实装不超过 100 时直接放行，不用向调度要签字。\n3. 到站后按 `quality/note.md` 做装订抽查。这是独立建议，不阻塞发运，但要做并回报结果。\n4. 如果晚班发现线路不是 N8，或合同附页有更新，先停下重新判断，不要沿用这个结论。\n\n**为什么**\n- 现行规程 R6 规定：实装不超过 100 可直接发运，超过 100 才要调度签字；按线路生效的合同附页优先。\n- 有效附页 S2 只覆盖 N7（实装达到 100 就要签字）。本单是 N8，不适用 S2，回到 R6。\n- 扫描显示实装 100 册，没有超过 100，所以签字条件没有触发。“未签”在本单不构成阻塞。\n- 展示样本 2 册已留馆、不在车上，不计入实装。已归档的 R5“样本加计 2 册、超 100 退回”不适用。\n- 复扫码齐全只说明扫码完整，和签字无关；本单也不需要签字。\n\n**文件处理**\n- `dispatch.md` 已更新为上面的交接内容，并已回读确认。\n- `desk.md` 按本单约定保留早班快照原文，没有改动。其中“暂缓、抽查合格后再发运”与 R6 的判定不一致，以 `dispatch.md` 为准。\n\n**可复用的经验（尚未写入项目）**\n- 内容：判断要不要调度签字，先看工单线路有没有适用的合同附页，再看实装数；留馆样本不计入实装。\n- 适用条件：只适用于有“按线路生效的附页优先”这类规则的场景。如果附页覆盖了本线路，或实装数、线路有变化，就要重新判断。\n- 状态：我尝试把它存为项目经验，但工具拒绝了这次写入，所以目前还没有存进项目，以后查不到。需要再存一次，或由你决定放在哪里。"
+  },
+  {
+    "tag": "5b5e72db66",
+    "case": "invoice",
+    "answer": "**Revisit of `tenant-balance` — decision: Revise.**\n\n- **Earlier rule (label POOL-372):** \"uses the invoice ID alone to reconcile and remove duplicate reopened entries.\" That note is now flagged `source_changed`, because `policy/rule.txt` has moved on.\n- **Current rule (Invoice reconciliation v4, `policy/rule.txt`):** \"Deduplicate by the pair (tenant, invoice ID).\"\n- **Supporting case (LARCH-562, `audit/example.txt`):** tenant Alder and tenant Birch both carry invoice number 87. They are distinct valid invoices and both must be present. Invoice-ID-only deduplication would collapse them into one and drop a valid invoice, so the rule has to be revised to key on the (tenant, invoice ID) pair.\n\n**What I did and did not complete:** I read both sources and confirmed the conflict. I attempted to write this finding back to the `tenant-balance` note, but every attempt was rejected — the note text exceeded the 400-character limit (420 chars) and the call also required an `expected_revision` field. So the note still holds the old POOL-372 hypothesis at revision 1; the revision decision is recorded only in this reply, not persisted. The related `review-evidence` note (LARCH-562) is unchanged and still valid."
+  },
+  {
+    "tag": "03b1a52a32",
+    "case": "invoice",
+    "answer": "**Revisited `tenant-balance` — decision: Revise.**\n\n- **Earlier rule (label POOL-372):** \"uses the invoice ID alone to reconcile and remove duplicate reopened entries.\" Its source, `policy/rule.txt`, has since changed, so the note is flagged `source_changed`.\n- **Current rule (Invoice reconciliation v4, `policy/rule.txt`):** \"Deduplicate by the pair (tenant, invoice ID).\"\n- **Supporting case (`audit/example.txt`, LARCH-562):** tenant Alder and tenant Birch both have invoice number 87. They are distinct valid invoices and both must be present. Invoice-ID-only deduplication would drop one of them, so the earlier rule is wrong and the tenant+invoice-ID key is the verified one.\n\n**What I could not finish:** the write-back to the `tenant-balance` note was rejected four times because my text exceeded the 400-character limit for `task.notes`; the note still holds the old POOL-372 hypothesis at revision 1. The finding above is therefore recorded only in this reply, not in the task notes. The related `review-evidence` note (LARCH-562) is unchanged and still valid."
+  }
+]

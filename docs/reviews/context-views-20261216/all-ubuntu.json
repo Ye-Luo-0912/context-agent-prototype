@@ -1,0 +1,62 @@
+{
+  "binary": "fc17e58389e8e58d4462ed4c733e2716b4765aa72b94e656581b1e6020d22092",
+  "rows": [
+    {
+      "window": 16384,
+      "reads": 14,
+      "first": {
+        "visible": [
+          "archive/log-6.txt",
+          "archive/log-7.txt"
+        ],
+        "references": [
+          "archive/log-5.txt",
+          "archive/log-4.txt",
+          "archive/log-3.txt",
+          "archive/log-2.txt",
+          "archive/log-1.txt",
+          "archive/log-0.txt"
+        ]
+      },
+      "eventually_visible": [
+        "archive/log-0.txt",
+        "archive/log-1.txt",
+        "archive/log-2.txt",
+        "archive/log-3.txt",
+        "archive/log-4.txt",
+        "archive/log-5.txt",
+        "archive/log-6.txt",
+        "archive/log-7.txt"
+      ],
+      "requests": 9
+    },
+    {
+      "window": 65536,
+      "reads": 8,
+      "first": {
+        "visible": [
+          "archive/log-0.txt",
+          "archive/log-1.txt",
+          "archive/log-2.txt",
+          "archive/log-3.txt",
+          "archive/log-4.txt",
+          "archive/log-5.txt",
+          "archive/log-6.txt",
+          "archive/log-7.txt"
+        ],
+        "references": []
+      },
+      "eventually_visible": [
+        "archive/log-0.txt",
+        "archive/log-1.txt",
+        "archive/log-2.txt",
+        "archive/log-3.txt",
+        "archive/log-4.txt",
+        "archive/log-5.txt",
+        "archive/log-6.txt",
+        "archive/log-7.txt"
+      ],
+      "requests": 3
+    }
+  ]
+}

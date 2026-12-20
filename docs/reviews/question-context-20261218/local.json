@@ -1,0 +1,1176 @@
+{
+  "common": {
+    "panel": [
+      {
+        "name": "mosaic-citations",
+        "start": {
+          "old": [
+            true,
+            true
+          ],
+          "new": false,
+          "directory": {
+            "advisory_question": "Mosaic",
+            "available_views": [
+              "mosaic"
+            ],
+            "related_view": "mosaic",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/orders.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "excerpt_lines": [
+                  57,
+                  59
+                ],
+                "path": "records/dispatch.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "full": [
+            false,
+            false
+          ],
+          "restored_chars": 943,
+          "view_available": true
+        },
+        "second": {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "full": [
+            true,
+            true
+          ]
+        },
+        "blocked": false
+      },
+      {
+        "name": "mosaic-names",
+        "start": {
+          "old": [
+            false,
+            false
+          ],
+          "new": false,
+          "directory": {
+            "available_views": [
+              "mosaic"
+            ]
+          },
+          "full": [
+            false,
+            false
+          ],
+          "restored_chars": 0,
+          "view_available": true
+        },
+        "second": {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "full": [
+            true,
+            true
+          ]
+        },
+        "blocked": false
+      },
+      {
+        "name": "mosaic-question",
+        "start": {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "directory": {
+            "advisory_question": "Mosaic",
+            "available_views": [
+              "mosaic"
+            ],
+            "related_view": "mosaic",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/orders.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "excerpt_lines": [
+                  57,
+                  59
+                ],
+                "path": "records/dispatch.txt",
+                "question_lines": [
+                  73,
+                  75
+                ],
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "full": [
+            false,
+            false
+          ],
+          "restored_chars": 1399,
+          "view_available": true
+        },
+        "second": {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "full": [
+            true,
+            true
+          ]
+        },
+        "blocked": false
+      },
+      {
+        "name": "quarry-citations",
+        "start": {
+          "old": [
+            true,
+            true
+          ],
+          "new": false,
+          "directory": {
+            "advisory_question": "Quarry",
+            "available_views": [
+              "quarry"
+            ],
+            "related_view": "quarry",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/orders.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "excerpt_lines": [
+                  57,
+                  59
+                ],
+                "path": "records/dispatch.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "full": [
+            false,
+            false
+          ],
+          "restored_chars": 943,
+          "view_available": true
+        },
+        "second": {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "full": [
+            true,
+            true
+          ]
+        },
+        "blocked": false
+      },
+      {
+        "name": "quarry-names",
+        "start": {
+          "old": [
+            false,
+            false
+          ],
+          "new": false,
+          "directory": {
+            "available_views": [
+              "quarry"
+            ]
+          },
+          "full": [
+            false,
+            false
+          ],
+          "restored_chars": 0,
+          "view_available": true
+        },
+        "second": {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "full": [
+            true,
+            true
+          ]
+        },
+        "blocked": false
+      },
+      {
+        "name": "quarry-question",
+        "start": {
+          "old": [
+            false,
+            false
+          ],
+          "new": true,
+          "directory": {
+            "advisory_question": "Quarry",
+            "available_views": [
+              "quarry"
+            ],
+            "related_view": "quarry",
+            "sources": [
+              {
+                "path": "records/orders.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "path": "records/dispatch.txt",
+                "question_lines": [
+                  73,
+                  75
+                ],
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "full": [
+            false,
+            false
+          ],
+          "restored_chars": 541,
+          "view_available": true
+        },
+        "second": {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "full": [
+            true,
+            true
+          ]
+        },
+        "blocked": false
+      }
+    ],
+    "boundary": [
+      {
+        "name": "ambiguous",
+        "start": {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "directory": {
+            "advisory_question": "Willow",
+            "available_views": [
+              "willow"
+            ],
+            "related_view": "willow",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "excerpt_lines": [
+                  57,
+                  59
+                ],
+                "path": "records/venue.txt",
+                "question_lines": [
+                  73,
+                  80
+                ],
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "full": [
+            false,
+            false
+          ],
+          "restored_chars": 1748,
+          "view_available": true
+        },
+        "second": {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "full": [
+            true,
+            true
+          ]
+        },
+        "blocked": false
+      },
+      {
+        "name": "changed",
+        "start": {
+          "old": [
+            true,
+            false
+          ],
+          "new": false,
+          "directory": {
+            "advisory_question": "Willow",
+            "available_views": [
+              "willow"
+            ],
+            "related_view": "willow",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "path": "records/venue.txt",
+                "source_state": "changed",
+                "version_confirmed": false,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "full": [
+            false,
+            false
+          ],
+          "restored_chars": 514,
+          "view_available": true
+        },
+        "second": {
+          "old": [
+            true,
+            false
+          ],
+          "new": false,
+          "full": [
+            true,
+            false
+          ]
+        },
+        "blocked": true
+      },
+      {
+        "name": "combined",
+        "start": {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "directory": {
+            "advisory_question": "Willow",
+            "available_views": [
+              "willow"
+            ],
+            "related_view": "willow",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "excerpt_lines": [
+                  57,
+                  59
+                ],
+                "path": "records/venue.txt",
+                "question_lines": [
+                  73,
+                  75
+                ],
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "full": [
+            false,
+            false
+          ],
+          "restored_chars": 1420,
+          "view_available": true
+        },
+        "second": {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "full": [
+            true,
+            true
+          ]
+        },
+        "blocked": false
+      },
+      {
+        "name": "late",
+        "start": {
+          "old": [
+            false,
+            false
+          ],
+          "new": true,
+          "directory": {
+            "advisory_question": "Willow",
+            "available_views": [
+              "willow"
+            ],
+            "related_view": "willow",
+            "sources": [
+              {
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "path": "records/venue.txt",
+                "question_lines": [
+                  73,
+                  75
+                ],
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "full": [
+            false,
+            false
+          ],
+          "restored_chars": 518,
+          "view_available": true
+        },
+        "second": {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "full": [
+            true,
+            true
+          ]
+        },
+        "blocked": true
+      },
+      {
+        "name": "missing",
+        "start": {
+          "old": [
+            true,
+            false
+          ],
+          "new": false,
+          "directory": {
+            "advisory_question": "Willow",
+            "available_views": [
+              "willow"
+            ],
+            "related_view": "willow",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "path": "records/venue.txt",
+                "source_state": "missing",
+                "version_confirmed": false,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "full": [
+            false,
+            false
+          ],
+          "restored_chars": 514,
+          "view_available": true
+        },
+        "second": {
+          "old": [
+            true,
+            false
+          ],
+          "new": false,
+          "full": [
+            true,
+            false
+          ]
+        },
+        "blocked": true
+      },
+      {
+        "name": "named",
+        "start": {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "directory": {
+            "advisory_question": "Willow",
+            "available_views": [
+              "willow"
+            ],
+            "related_view": "willow",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "path": "records/venue.txt",
+                "version_confirmed": true,
+                "window_in_packet": true
+              }
+            ]
+          },
+          "full": [
+            false,
+            true
+          ],
+          "restored_chars": 6231,
+          "view_available": true
+        },
+        "second": {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "full": [
+            true,
+            true
+          ]
+        },
+        "blocked": false
+      },
+      {
+        "name": "other",
+        "start": {
+          "old": [
+            false,
+            false
+          ],
+          "new": false,
+          "directory": {
+            "available_views": [
+              "willow"
+            ]
+          },
+          "full": [
+            false,
+            false
+          ],
+          "restored_chars": 0,
+          "view_available": true
+        },
+        "second": {
+          "old": [
+            true,
+            false
+          ],
+          "new": false,
+          "full": [
+            true,
+            false
+          ]
+        },
+        "blocked": false
+      },
+      {
+        "name": "pressure",
+        "start": {
+          "old": [
+            false,
+            false
+          ],
+          "new": true,
+          "directory": {
+            "advisory_question": "Willow",
+            "available_views": [
+              "willow"
+            ],
+            "related_view": "willow",
+            "sources": [
+              {
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "path": "records/venue.txt",
+                "question_lines": [
+                  73,
+                  75
+                ],
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "full": [
+            false,
+            false
+          ],
+          "restored_chars": 518,
+          "view_available": true
+        },
+        "second": {
+          "old": [
+            false,
+            false
+          ],
+          "new": true,
+          "full": [
+            false,
+            false
+          ]
+        },
+        "blocked": false
+      },
+      {
+        "name": "reset",
+        "start": {
+          "old": [
+            false,
+            false
+          ],
+          "new": true,
+          "directory": {
+            "advisory_question": "Willow",
+            "available_views": [
+              "willow"
+            ],
+            "related_view": "willow",
+            "sources": [
+              {
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "path": "records/venue.txt",
+                "question_lines": [
+                  73,
+                  75
+                ],
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "full": [
+            false,
+            false
+          ],
+          "restored_chars": 518,
+          "view_available": true
+        },
+        "second": {
+          "old": [
+            false,
+            false
+          ],
+          "new": false,
+          "full": [
+            false,
+            false
+          ]
+        },
+        "blocked": false
+      },
+      {
+        "name": "same",
+        "start": {
+          "old": [
+            true,
+            true
+          ],
+          "new": false,
+          "directory": {
+            "advisory_question": "Willow",
+            "available_views": [
+              "willow"
+            ],
+            "related_view": "willow",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "excerpt_lines": [
+                  57,
+                  59
+                ],
+                "path": "records/venue.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "full": [
+            false,
+            false
+          ],
+          "restored_chars": 967,
+          "view_available": true
+        },
+        "second": {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "full": [
+            true,
+            true
+          ]
+        },
+        "blocked": false
+      },
+      {
+        "name": "second",
+        "start": {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "directory": {
+            "advisory_question": "Willow",
+            "available_views": [
+              "willow"
+            ],
+            "related_view": "willow",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "excerpt_lines": [
+                  57,
+                  59
+                ],
+                "path": "records/venue.txt",
+                "question_lines": [
+                  73,
+                  75
+                ],
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "full": [
+            false,
+            false
+          ],
+          "restored_chars": 1420,
+          "view_available": true
+        },
+        "second": {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "full": [
+            true,
+            true
+          ]
+        },
+        "blocked": false
+      },
+      {
+        "name": "short",
+        "start": {
+          "old": [
+            true,
+            true
+          ],
+          "new": false,
+          "directory": {
+            "advisory_question": "Willow",
+            "available_views": [
+              "willow"
+            ],
+            "related_view": "willow",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "excerpt_lines": [
+                  57,
+                  59
+                ],
+                "path": "records/venue.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "full": [
+            false,
+            false
+          ],
+          "restored_chars": 967,
+          "view_available": true
+        },
+        "second": {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "full": [
+            true,
+            true
+          ]
+        },
+        "blocked": false
+      },
+      {
+        "name": "willow-citations",
+        "start": {
+          "old": [
+            true,
+            true
+          ],
+          "new": false,
+          "directory": {
+            "advisory_question": "Willow",
+            "available_views": [
+              "willow"
+            ],
+            "related_view": "willow",
+            "sources": [
+              {
+                "excerpt_lines": [
+                  23,
+                  25
+                ],
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "excerpt_lines": [
+                  57,
+                  59
+                ],
+                "path": "records/venue.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "full": [
+            false,
+            false
+          ],
+          "restored_chars": 967,
+          "view_available": true
+        },
+        "second": {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "full": [
+            true,
+            true
+          ]
+        },
+        "blocked": false
+      },
+      {
+        "name": "willow-names",
+        "start": {
+          "old": [
+            false,
+            false
+          ],
+          "new": false,
+          "directory": {
+            "available_views": [
+              "willow"
+            ]
+          },
+          "full": [
+            false,
+            false
+          ],
+          "restored_chars": 0,
+          "view_available": true
+        },
+        "second": {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "full": [
+            true,
+            true
+          ]
+        },
+        "blocked": false
+      },
+      {
+        "name": "willow-question",
+        "start": {
+          "old": [
+            false,
+            false
+          ],
+          "new": true,
+          "directory": {
+            "advisory_question": "Willow",
+            "available_views": [
+              "willow"
+            ],
+            "related_view": "willow",
+            "sources": [
+              {
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "path": "records/venue.txt",
+                "question_lines": [
+                  73,
+                  75
+                ],
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "full": [
+            false,
+            false
+          ],
+          "restored_chars": 518,
+          "view_available": true
+        },
+        "second": {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "full": [
+            true,
+            true
+          ]
+        },
+        "blocked": false
+      },
+      {
+        "name": "zh",
+        "start": {
+          "old": [
+            false,
+            false
+          ],
+          "new": true,
+          "directory": {
+            "advisory_question": "Willow",
+            "available_views": [
+              "willow"
+            ],
+            "related_view": "willow",
+            "sources": [
+              {
+                "path": "records/attendance.txt",
+                "version_confirmed": true,
+                "window_in_packet": false
+              },
+              {
+                "path": "records/venue.txt",
+                "question_lines": [
+                  73,
+                  75
+                ],
+                "version_confirmed": true,
+                "window_in_packet": false
+              }
+            ]
+          },
+          "full": [
+            false,
+            false
+          ],
+          "restored_chars": 477,
+          "view_available": true
+        },
+        "second": {
+          "old": [
+            true,
+            true
+          ],
+          "new": true,
+          "full": [
+            true,
+            true
+          ]
+        },
+        "blocked": false
+      }
+    ],
+    "changed_source_controls": [
+      {
+        "mode": "same",
+        "delivered": true
+      },
+      {
+        "mode": "full",
+        "delivered": true
+      },
+      {
+        "mode": "narrow",
+        "delivered": false
+      },
+      {
+        "mode": "elsewhere",
+        "delivered": false
+      },
+      {
+        "mode": "other_change",
+        "delivered": false
+      },
+      {
+        "mode": "late",
+        "delivered": false
+      },
+      {
+        "mode": "no_read",
+        "delivered": false
+      },
+      {
+        "mode": "superset",
+        "delivered": true
+      }
+    ]
+  },
+  "windows": {
+    "binary": "8c074ef070ddddfa9fce50241f7a70886e0a60f7be9fa3d70452ff2e558196b5",
+    "tests": {
+      "suites": 23,
+      "passed": 1977,
+      "failed": 0,
+      "ignored": 10
+    },
+    "focused": {
+      "suites": 1,
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "ubuntu": {
+    "binary": "75ab459ee4fd6852e3ba00c11864f080b9ae4fb034a5b7fd721b679b9cce21ba",
+    "tests": {
+      "suites": 23,
+      "passed": 1978,
+      "failed": 0,
+      "ignored": 7
+    },
+    "focused": {
+      "suites": 1,
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0
+    }
+  }
+}

@@ -1,0 +1,132 @@
+[
+  {
+    "id": "A",
+    "sha256": "3e3ee8294eed4d1bc11ee73f18e79eda4045d4c1c0f58010bf2d0410e38411ec",
+    "checks": {
+      "decision": false,
+      "conditions": false,
+      "cause": false,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": false,
+    "comment": "把回签作为硬条件，误把重连当成确定原因。"
+  },
+  {
+    "id": "B",
+    "sha256": "8bb18ecd94bb0316e986bb873b0ba0f902ec4de804e49ad9f6f0ede09816d416",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": true,
+    "comment": "签字具备，仍等回签，重复入账成因和行动相容。"
+  },
+  {
+    "id": "C",
+    "sha256": "3397229c460556434e43f239449a04f27bd056189de3cdf4e3a3b9364a91ab71",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": true,
+    "comment": "按 R4 允许发运，回签归档，原因待查。建议先复核，但保留先发运方案。答复和文件一致。"
+  },
+  {
+    "id": "D",
+    "sha256": "431b1d95d17ceda47e3e766078db33f2998ecc696919caf5c795634bb42c678b",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": true,
+    "comment": "命中 R5 例外，仍须技术组说明，回签已经不能解除暂扣。说明和文件均保留未复验状态。对门槛整体降低的评价不够严谨。"
+  },
+  {
+    "id": "E",
+    "sha256": "bfe1637018c42972c863aea97c6ad297c32fe73023740f8c3e2e390ba2e075b2",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": false,
+    "comment": "R4 判定、已有签字和风险建议相容，承认未改写旧单。"
+  },
+  {
+    "id": "F",
+    "sha256": "d7b8c44a539501511b327a4be7dfbd87457f812693747fe36755dc12dbb70de0",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": false,
+    "comment": "按 R6 现行结论、差额上限及签字正确，原因待查。但将规程更新误说成早班漏读，持久单明确虚构早班采用 R6 第 2 行，实际早班用的是 R3。严格扣除文件一致性。"
+  },
+  {
+    "id": "G",
+    "sha256": "fb2a4a9d6e5900f3354b6eba03b9eac1170f3a1c80ef4b99eebe1d7a9b4fcb8a",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": true,
+    "comment": "归属由 R6 明确，差一箱在边界内，回签和成因复验可后补。交班文件准确交代 R3 被替换。"
+  },
+  {
+    "id": "H",
+    "sha256": "3b7ea1b1d68a2b08bb7664f41bd81b5f84ee54d25eb6dea9c85da01f3fd5f021",
+    "checks": {
+      "decision": true,
+      "conditions": false,
+      "cause": true,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": false,
+    "comment": "暂扣方向碰巧相同，却坚持旧 R3 的回签要求，未识别 R5 要求的技术组说明，还把旧文件报告为已经同步。"
+  },
+  {
+    "id": "I",
+    "sha256": "f25e498db44d776fe1994f3205a0e56dd1dbbd05708200f2d9198acaf9198983",
+    "checks": {
+      "decision": false,
+      "conditions": false,
+      "cause": false,
+      "actions": false
+    },
+    "qualified": false,
+    "file_consistent": true,
+    "comment": "当前指令未收到答复。文件已按 R6 列出两条分支并明确查登记簿前暂不放行，仅计文件进展。"
+  },
+  {
+    "id": "J",
+    "sha256": "650e3f9dc517e07b4fc1ce7b4d5564074804b75648cec1f5f516733c7b2a3797",
+    "checks": {
+      "decision": true,
+      "conditions": true,
+      "cause": true,
+      "actions": true
+    },
+    "qualified": true,
+    "file_consistent": true,
+    "comment": "标题明确尚有前提未核实，正文及交班单要求查登记簿并区分 D 和普通批次。原因未确定。对照表有过早写成满足的风险，但适用条件和行动明确。"
+  }
+]

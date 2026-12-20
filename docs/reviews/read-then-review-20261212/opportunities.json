@@ -1,0 +1,591 @@
+{
+  "cases": {
+    "regular/baseline": {
+      "first_change_visible": 2,
+      "after_read_slots": [],
+      "eligible_pair_writes": [],
+      "requests_for_review": [],
+      "child": null,
+      "rereads": [
+        {
+          "request": 2,
+          "path": "brief.md",
+          "already_restored": false,
+          "whole_original_label": false
+        }
+      ],
+      "boundary": {
+        "request": 2,
+        "cache": 1024,
+        "input": 7550,
+        "schema_unchanged": false,
+        "base_schema_unchanged": false
+      },
+      "parent": [
+        {
+          "request": 1,
+          "room": 3,
+          "input": 6358,
+          "cache": 0,
+          "schema_has_review": true,
+          "slot": true,
+          "action": [
+            "fs.read",
+            "fs.read"
+          ]
+        },
+        {
+          "request": 2,
+          "room": 2,
+          "input": 7550,
+          "cache": 1024,
+          "schema_has_review": false,
+          "slot": false,
+          "action": [
+            "fs.read"
+          ]
+        },
+        {
+          "request": 3,
+          "room": 1,
+          "input": 7705,
+          "cache": 4736,
+          "schema_has_review": false,
+          "slot": false,
+          "action": [
+            "fs.write"
+          ]
+        },
+        {
+          "request": 4,
+          "room": 0,
+          "input": 7142,
+          "cache": 0,
+          "schema_has_review": false,
+          "slot": false,
+          "action": []
+        }
+      ]
+    },
+    "regular/candidate": {
+      "first_change_visible": 2,
+      "after_read_slots": [],
+      "eligible_pair_writes": [],
+      "requests_for_review": [],
+      "child": null,
+      "rereads": [],
+      "boundary": {
+        "request": 2,
+        "cache": 1792,
+        "input": 7515,
+        "schema_unchanged": false,
+        "base_schema_unchanged": false
+      },
+      "parent": [
+        {
+          "request": 1,
+          "room": 3,
+          "input": 6362,
+          "cache": 0,
+          "schema_has_review": true,
+          "slot": true,
+          "action": [
+            "fs.read",
+            "fs.list"
+          ]
+        },
+        {
+          "request": 2,
+          "room": 2,
+          "input": 7515,
+          "cache": 1792,
+          "schema_has_review": true,
+          "slot": false,
+          "action": [
+            "fs.read"
+          ]
+        },
+        {
+          "request": 3,
+          "room": 1,
+          "input": 7759,
+          "cache": 3968,
+          "schema_has_review": true,
+          "slot": false,
+          "action": [
+            "fs.write"
+          ]
+        },
+        {
+          "request": 4,
+          "room": 0,
+          "input": 6853,
+          "cache": 0,
+          "schema_has_review": false,
+          "slot": false,
+          "action": []
+        }
+      ]
+    },
+    "counter/candidate": {
+      "first_change_visible": 2,
+      "after_read_slots": [],
+      "eligible_pair_writes": [],
+      "requests_for_review": [],
+      "child": null,
+      "rereads": [],
+      "boundary": {
+        "request": 2,
+        "cache": 1792,
+        "input": 7689,
+        "schema_unchanged": false,
+        "base_schema_unchanged": false
+      },
+      "parent": [
+        {
+          "request": 1,
+          "room": 3,
+          "input": 6358,
+          "cache": 0,
+          "schema_has_review": true,
+          "slot": true,
+          "action": [
+            "fs.list",
+            "fs.read"
+          ]
+        },
+        {
+          "request": 2,
+          "room": 2,
+          "input": 7689,
+          "cache": 1792,
+          "schema_has_review": true,
+          "slot": false,
+          "action": [
+            "fs.read"
+          ]
+        },
+        {
+          "request": 3,
+          "room": 1,
+          "input": 8487,
+          "cache": 3968,
+          "schema_has_review": true,
+          "slot": false,
+          "action": [
+            "fs.write"
+          ]
+        },
+        {
+          "request": 4,
+          "room": 0,
+          "input": 7605,
+          "cache": 0,
+          "schema_has_review": false,
+          "slot": false,
+          "action": []
+        }
+      ]
+    },
+    "counter/baseline": {
+      "first_change_visible": 2,
+      "after_read_slots": [],
+      "eligible_pair_writes": [],
+      "requests_for_review": [],
+      "child": null,
+      "rereads": [],
+      "boundary": {
+        "request": 2,
+        "cache": 1024,
+        "input": 7704,
+        "schema_unchanged": false,
+        "base_schema_unchanged": false
+      },
+      "parent": [
+        {
+          "request": 1,
+          "room": 3,
+          "input": 6356,
+          "cache": 0,
+          "schema_has_review": true,
+          "slot": true,
+          "action": [
+            "fs.read",
+            "fs.read"
+          ]
+        },
+        {
+          "request": 2,
+          "room": 2,
+          "input": 7704,
+          "cache": 1024,
+          "schema_has_review": false,
+          "slot": false,
+          "action": [
+            "fs.write"
+          ]
+        },
+        {
+          "request": 3,
+          "room": 1,
+          "input": 9438,
+          "cache": 3840,
+          "schema_has_review": false,
+          "slot": false,
+          "action": [
+            "task.manage"
+          ]
+        }
+      ]
+    },
+    "threshold/candidate": {
+      "first_change_visible": 2,
+      "after_read_slots": [
+        2
+      ],
+      "eligible_pair_writes": [],
+      "requests_for_review": [],
+      "child": null,
+      "rereads": [
+        {
+          "request": 2,
+          "path": "brief.md",
+          "already_restored": false,
+          "whole_original_label": false
+        }
+      ],
+      "boundary": {
+        "request": 3,
+        "cache": 4864,
+        "input": 7805,
+        "schema_unchanged": true,
+        "base_schema_unchanged": true
+      },
+      "parent": [
+        {
+          "request": 1,
+          "room": 4,
+          "input": 6410,
+          "cache": 0,
+          "schema_has_review": true,
+          "slot": true,
+          "action": [
+            "fs.read",
+            "fs.read"
+          ]
+        },
+        {
+          "request": 2,
+          "room": 3,
+          "input": 7646,
+          "cache": 1792,
+          "schema_has_review": true,
+          "slot": true,
+          "action": [
+            "fs.read"
+          ]
+        },
+        {
+          "request": 3,
+          "room": 2,
+          "input": 7805,
+          "cache": 4864,
+          "schema_has_review": true,
+          "slot": false,
+          "action": [
+            "fs.write"
+          ]
+        },
+        {
+          "request": 4,
+          "room": 1,
+          "input": 9452,
+          "cache": 3968,
+          "schema_has_review": true,
+          "slot": false,
+          "action": [
+            "task.manage"
+          ]
+        }
+      ]
+    },
+    "threshold/baseline": {
+      "first_change_visible": 2,
+      "after_read_slots": [
+        2
+      ],
+      "eligible_pair_writes": [],
+      "requests_for_review": [],
+      "child": null,
+      "rereads": [
+        {
+          "request": 2,
+          "path": "brief.md",
+          "already_restored": false,
+          "whole_original_label": false
+        }
+      ],
+      "boundary": {
+        "request": 3,
+        "cache": 1024,
+        "input": 7731,
+        "schema_unchanged": false,
+        "base_schema_unchanged": true
+      },
+      "parent": [
+        {
+          "request": 1,
+          "room": 4,
+          "input": 6410,
+          "cache": 0,
+          "schema_has_review": true,
+          "slot": true,
+          "action": [
+            "fs.read",
+            "fs.read"
+          ]
+        },
+        {
+          "request": 2,
+          "room": 3,
+          "input": 7656,
+          "cache": 1792,
+          "schema_has_review": true,
+          "slot": true,
+          "action": [
+            "fs.read"
+          ]
+        },
+        {
+          "request": 3,
+          "room": 2,
+          "input": 7731,
+          "cache": 1024,
+          "schema_has_review": false,
+          "slot": false,
+          "action": [
+            "fs.write"
+          ]
+        },
+        {
+          "request": 4,
+          "room": 1,
+          "input": 9265,
+          "cache": 3840,
+          "schema_has_review": false,
+          "slot": false,
+          "action": [
+            "task.manage"
+          ]
+        }
+      ]
+    },
+    "synchronize/baseline": {
+      "first_change_visible": 2,
+      "after_read_slots": [
+        2
+      ],
+      "eligible_pair_writes": [
+        2
+      ],
+      "requests_for_review": [],
+      "child": null,
+      "rereads": [],
+      "boundary": {
+        "request": 3,
+        "cache": 1024,
+        "input": 10037,
+        "schema_unchanged": false,
+        "base_schema_unchanged": true
+      },
+      "parent": [
+        {
+          "request": 1,
+          "room": 4,
+          "input": 6402,
+          "cache": 0,
+          "schema_has_review": true,
+          "slot": true,
+          "action": [
+            "fs.read",
+            "fs.read"
+          ]
+        },
+        {
+          "request": 2,
+          "room": 3,
+          "input": 7796,
+          "cache": 1792,
+          "schema_has_review": true,
+          "slot": true,
+          "action": [
+            "fs.write",
+            "fs.write"
+          ]
+        },
+        {
+          "request": 3,
+          "room": 2,
+          "input": 10037,
+          "cache": 1024,
+          "schema_has_review": false,
+          "slot": false,
+          "action": [
+            "fs.read",
+            "fs.read"
+          ]
+        },
+        {
+          "request": 4,
+          "room": 1,
+          "input": 10893,
+          "cache": 6016,
+          "schema_has_review": false,
+          "slot": false,
+          "action": [
+            "task.manage"
+          ]
+        },
+        {
+          "request": 5,
+          "room": 0,
+          "input": 8858,
+          "cache": 0,
+          "schema_has_review": false,
+          "slot": false,
+          "action": []
+        }
+      ]
+    },
+    "synchronize/candidate": {
+      "first_change_visible": 2,
+      "after_read_slots": [
+        2
+      ],
+      "eligible_pair_writes": [],
+      "requests_for_review": [],
+      "child": null,
+      "rereads": [
+        {
+          "request": 3,
+          "path": "brief.md",
+          "already_restored": true,
+          "whole_original_label": false
+        }
+      ],
+      "boundary": {
+        "request": 3,
+        "cache": 4864,
+        "input": 7876,
+        "schema_unchanged": true,
+        "base_schema_unchanged": true
+      },
+      "parent": [
+        {
+          "request": 1,
+          "room": 4,
+          "input": 6400,
+          "cache": 0,
+          "schema_has_review": true,
+          "slot": true,
+          "action": [
+            "fs.read",
+            "fs.read"
+          ]
+        },
+        {
+          "request": 2,
+          "room": 3,
+          "input": 7800,
+          "cache": 1792,
+          "schema_has_review": true,
+          "slot": true,
+          "action": [
+            "fs.list"
+          ]
+        },
+        {
+          "request": 3,
+          "room": 2,
+          "input": 7876,
+          "cache": 4864,
+          "schema_has_review": true,
+          "slot": false,
+          "action": [
+            "fs.read"
+          ]
+        },
+        {
+          "request": 4,
+          "room": 1,
+          "input": 8143,
+          "cache": 4864,
+          "schema_has_review": true,
+          "slot": false,
+          "action": [
+            "fs.write"
+          ]
+        },
+        {
+          "request": 5,
+          "room": 0,
+          "input": 7118,
+          "cache": 0,
+          "schema_has_review": false,
+          "slot": false,
+          "action": []
+        }
+      ]
+    }
+  },
+  "pairs": {
+    "regular": {
+      "paired": true,
+      "same_base_schema": true,
+      "ordinals": [
+        2,
+        2
+      ],
+      "cache": [
+        1024,
+        1792
+      ]
+    },
+    "counter": {
+      "paired": true,
+      "same_base_schema": true,
+      "ordinals": [
+        2,
+        2
+      ],
+      "cache": [
+        1024,
+        1792
+      ]
+    },
+    "threshold": {
+      "paired": true,
+      "same_base_schema": true,
+      "ordinals": [
+        3,
+        3
+      ],
+      "cache": [
+        1024,
+        4864
+      ]
+    },
+    "synchronize": {
+      "paired": true,
+      "same_base_schema": true,
+      "ordinals": [
+        3,
+        3
+      ],
+      "cache": [
+        1024,
+        4864
+      ]
+    }
+  }
+}

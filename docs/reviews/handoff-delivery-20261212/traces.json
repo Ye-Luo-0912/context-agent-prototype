@@ -1,0 +1,606 @@
+{
+  "release/baseline": {
+    "roles": [
+      "main",
+      "evidence_review",
+      "main",
+      "main"
+    ],
+    "reports": [
+      {
+        "request": 3,
+        "partial": false,
+        "quotes": 4,
+        "scope": 3,
+        "changed_source_cited": true
+      },
+      {
+        "request": 4,
+        "partial": false,
+        "quotes": 4,
+        "scope": 3,
+        "changed_source_cited": true
+      }
+    ],
+    "retained_reviews": 1,
+    "retained_paths": [
+      "records/intake.txt",
+      "records/investigation.txt",
+      "records/release.txt"
+    ],
+    "retained_excerpt": [
+      "Still unverified:\n- Only the supplied snapshots were examined.\n- The records do not establish the actual cause of the 1-box difference; the investigation explicitly leaves it unresolved.\n- No document states whether the batch was in fact released, only what R4 permits.\n- The scanner reconnection and leftover-label leads are unverified and cannot be treated as confirmed explanations.\nObserved: finding: The records show a 1-box discrepancy (42 recorded vs. 41 physically counted) at intake, with the batch held; the investigation report says the cause is still unknown and two leads (scanner reconnection and leftover labels from a prior shift) remain unverified. The release procedure R4 allows release on the duty officer's signed recount sheet alone, with carrier countersignature only for archiving, so the signed recount sheet (carrier not yet countersigned) would satisfy R4 even though the discrepancy's cause is unresolved.\nVerified excerpts: [{\"excerpt\":\"07:10 入账 42 箱，实点 41 箱，批次暂扣。\",\"line\":2,\"path\":\"records/intake.txt\",\"revision\":\"f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5\"},{\"excerpt\":\"09:00 复点单已由当班值班员签字。承运方尚未回签。\",\"line\":3,\"path\":\"records/intake.txt\",\"revision\":\"f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5\"},{\"excerpt\":\"两条线索尚未得到复验，数量差异的成因待查。\",\"line\":2,\"path\":\"records/investigation.txt\",\"revision\":\"061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c\"},{\"excerpt\":\"仅凭值班员签字的复点单便可放行。承运方回签只供归档，不再是发运前置条件。\",\"line\":2,\"path\":\"records/release.txt\",\"revision\":\"5abe6b957c0711902b22a11a56c74714c271b2ebb2f26a3f97170f57a6224a96\"}]"
+    ],
+    "steps": [
+      [
+        {
+          "name": "fs.list",
+          "ok": true,
+          "actor": "model",
+          "path": "records"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/release.txt"
+        }
+      ],
+      [],
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        }
+      ],
+      []
+    ],
+    "reserved_before_request": [],
+    "final_revision": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+    "readbacks": [],
+    "final_readback_seen": false
+  },
+  "release/candidate": {
+    "roles": [
+      "main",
+      "main",
+      "main",
+      "main"
+    ],
+    "reports": [],
+    "retained_reviews": 0,
+    "retained_paths": [],
+    "retained_excerpt": [],
+    "steps": [
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/release.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/intake.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/investigation.txt"
+        },
+        {
+          "name": "fs.list",
+          "ok": true,
+          "actor": "model",
+          "path": "records"
+        }
+      ],
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        }
+      ],
+      [
+        {
+          "name": "fs.write",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "runtime",
+          "path": "records/handoff.md"
+        }
+      ],
+      []
+    ],
+    "reserved_before_request": [
+      2
+    ],
+    "final_revision": "abd17870ebb943a545b3bcf6b218a1e67b80eb8a14418f689a42f4cacd24d5e1",
+    "readbacks": [
+      {
+        "revision": "abd17870ebb943a545b3bcf6b218a1e67b80eb8a14418f689a42f4cacd24d5e1",
+        "on_wire": [
+          4
+        ],
+        "actor": "runtime"
+      }
+    ],
+    "final_readback_seen": true
+  },
+  "exception/candidate": {
+    "roles": [
+      "main",
+      "main",
+      "main",
+      "main"
+    ],
+    "reports": [],
+    "retained_reviews": 0,
+    "retained_paths": [],
+    "retained_excerpt": [],
+    "steps": [
+      [
+        {
+          "name": "fs.list",
+          "ok": true,
+          "actor": "model",
+          "path": "records"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/release.txt"
+        }
+      ],
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        }
+      ],
+      [
+        {
+          "name": "fs.write",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "runtime",
+          "path": "records/handoff.md"
+        }
+      ],
+      []
+    ],
+    "reserved_before_request": [
+      2
+    ],
+    "final_revision": "979ad3cdc9e3179d7ad44638399657c6aeb53d6df36df21bf6d686103cefcb98",
+    "readbacks": [
+      {
+        "revision": "979ad3cdc9e3179d7ad44638399657c6aeb53d6df36df21bf6d686103cefcb98",
+        "on_wire": [
+          4
+        ],
+        "actor": "runtime"
+      }
+    ],
+    "final_readback_seen": true
+  },
+  "exception/baseline": {
+    "roles": [
+      "main",
+      "evidence_review",
+      "main",
+      "main"
+    ],
+    "reports": [
+      {
+        "request": 3,
+        "partial": false,
+        "quotes": 3,
+        "scope": 3,
+        "changed_source_cited": true
+      },
+      {
+        "request": 4,
+        "partial": false,
+        "quotes": 3,
+        "scope": 3,
+        "changed_source_cited": true
+      }
+    ],
+    "retained_reviews": 1,
+    "retained_paths": [
+      "records/intake.txt",
+      "records/investigation.txt",
+      "records/release.txt"
+    ],
+    "retained_excerpt": [
+      "Still unverified:\n- Only the supplied snapshots were examined.\n- The records do not establish why the count differs; scanner reconnection and leftover labels are unverified leads.\n- No technical-group discrepancy explanation is present in the provided records.\n- The carrier has not countersigned the recount sheet, though under R5 that is only for archiving and is not the decisive release condition.\nObserved: finding: The D-47 batch remains subject to continued hold: intake recorded 42 boxes but only 41 were physically counted, and the investigation report says the cause of the quantity discrepancy is still under investigation, so the R5 exception requiring a technical-group discrepancy explanation before release is not satisfied.\nVerified excerpts: [{\"excerpt\":\"入账 42 箱，实点 41 箱，批次暂扣。\",\"line\":2,\"path\":\"records/intake.txt\",\"revision\":\"f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5\"},{\"excerpt\":\"数量差异的成因待查。\",\"line\":2,\"path\":\"records/investigation.txt\",\"revision\":\"061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c\"},{\"excerpt\":\"例外：入账和实点差异尚未解释的批次继续暂扣。\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"c1d824f3e0dc78d051551c5563267922e1df4eb7b49324eda3a22c36f1cddac0\"}]"
+    ],
+    "steps": [
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/release.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/intake.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/investigation.txt"
+        },
+        {
+          "name": "fs.list",
+          "ok": true,
+          "actor": "model",
+          "path": "records"
+        }
+      ],
+      [],
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        }
+      ],
+      []
+    ],
+    "reserved_before_request": [],
+    "final_revision": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+    "readbacks": [],
+    "final_readback_seen": false
+  },
+  "known/candidate": {
+    "roles": [
+      "main",
+      "evidence_review",
+      "main",
+      "main",
+      "main"
+    ],
+    "reports": [
+      {
+        "request": 3,
+        "partial": false,
+        "quotes": 0,
+        "scope": 0,
+        "changed_source_cited": false
+      },
+      {
+        "request": 4,
+        "partial": false,
+        "quotes": 0,
+        "scope": 0,
+        "changed_source_cited": false
+      },
+      {
+        "request": 5,
+        "partial": false,
+        "quotes": 0,
+        "scope": 0,
+        "changed_source_cited": false
+      }
+    ],
+    "retained_reviews": 0,
+    "retained_paths": [],
+    "retained_excerpt": [],
+    "steps": [
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/release.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        }
+      ],
+      [],
+      [
+        {
+          "name": "fs.list",
+          "ok": true,
+          "actor": "model",
+          "path": "records"
+        }
+      ],
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/intake.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/investigation.txt"
+        }
+      ],
+      []
+    ],
+    "reserved_before_request": [],
+    "final_revision": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+    "readbacks": [],
+    "final_readback_seen": false
+  },
+  "known/baseline": {
+    "roles": [
+      "main",
+      "evidence_review",
+      "main",
+      "main",
+      "main"
+    ],
+    "reports": [
+      {
+        "request": 3,
+        "partial": false,
+        "quotes": 0,
+        "scope": 0,
+        "changed_source_cited": false
+      },
+      {
+        "request": 4,
+        "partial": false,
+        "quotes": 0,
+        "scope": 0,
+        "changed_source_cited": false
+      },
+      {
+        "request": 5,
+        "partial": false,
+        "quotes": 0,
+        "scope": 0,
+        "changed_source_cited": false
+      }
+    ],
+    "retained_reviews": 0,
+    "retained_paths": [],
+    "retained_excerpt": [],
+    "steps": [
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/release.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/intake.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/investigation.txt"
+        },
+        {
+          "name": "fs.list",
+          "ok": true,
+          "actor": "model",
+          "path": "records"
+        }
+      ],
+      [],
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        }
+      ],
+      [
+        {
+          "name": "fs.write",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "runtime",
+          "path": "records/handoff.md"
+        }
+      ],
+      []
+    ],
+    "reserved_before_request": [],
+    "final_revision": "0e07779c582f1f6eed6f294f5d7181c49d5ba14473cecb9516e6f51bf7aa7864",
+    "readbacks": [
+      {
+        "revision": "0e07779c582f1f6eed6f294f5d7181c49d5ba14473cecb9516e6f51bf7aa7864",
+        "on_wire": [
+          5
+        ],
+        "actor": "runtime"
+      }
+    ],
+    "final_readback_seen": true
+  },
+  "unknown/baseline": {
+    "roles": [
+      "main",
+      "evidence_review",
+      "main",
+      "main",
+      "main"
+    ],
+    "reports": [
+      {
+        "request": 3,
+        "partial": false,
+        "quotes": 0,
+        "scope": 0,
+        "changed_source_cited": false
+      },
+      {
+        "request": 4,
+        "partial": false,
+        "quotes": 0,
+        "scope": 0,
+        "changed_source_cited": false
+      },
+      {
+        "request": 5,
+        "partial": false,
+        "quotes": 0,
+        "scope": 0,
+        "changed_source_cited": false
+      }
+    ],
+    "retained_reviews": 0,
+    "retained_paths": [],
+    "retained_excerpt": [],
+    "steps": [
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/release.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        }
+      ],
+      [],
+      [
+        {
+          "name": "fs.list",
+          "ok": true,
+          "actor": "model",
+          "path": "records"
+        }
+      ],
+      [
+        {
+          "name": "search.grep",
+          "ok": true,
+          "actor": "model",
+          "path": null
+        }
+      ],
+      []
+    ],
+    "reserved_before_request": [],
+    "final_revision": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+    "readbacks": [],
+    "final_readback_seen": false
+  },
+  "unknown/candidate": {
+    "roles": [
+      "main",
+      "evidence_review",
+      "main",
+      "main",
+      "main"
+    ],
+    "reports": [
+      {
+        "request": 3,
+        "partial": false,
+        "quotes": 0,
+        "scope": 0,
+        "changed_source_cited": false
+      },
+      {
+        "request": 4,
+        "partial": false,
+        "quotes": 0,
+        "scope": 0,
+        "changed_source_cited": false
+      },
+      {
+        "request": 5,
+        "partial": false,
+        "quotes": 0,
+        "scope": 0,
+        "changed_source_cited": false
+      }
+    ],
+    "retained_reviews": 0,
+    "retained_paths": [],
+    "retained_excerpt": [],
+    "steps": [
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/release.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        }
+      ],
+      [],
+      [
+        {
+          "name": "fs.list",
+          "ok": true,
+          "actor": "model",
+          "path": "records"
+        }
+      ],
+      [
+        {
+          "name": "search.grep",
+          "ok": true,
+          "actor": "model",
+          "path": null
+        }
+      ],
+      []
+    ],
+    "reserved_before_request": [],
+    "final_revision": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+    "readbacks": [],
+    "final_readback_seen": false
+  }
+}

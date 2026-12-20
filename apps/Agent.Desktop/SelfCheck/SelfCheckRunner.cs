@@ -151,6 +151,141 @@ internal static class SelfCheckRunner
             "主模型计量驱动圆环和缓存趋势，断开后清理压缩与用量",
             $"隐藏={hidden}，文案=\"{chipText}\"，几何={chipGeom.GetType().Name}，断开后清理={cleared}");
 
+        // 执行面：只转述计数与枚举，不推断完成。
+        var batch = MainWindowViewModel.DescribeBatchSettled(5, 5, 3, 2, 0, 1);
+        var frontier = MainWindowViewModel.DescribeFrontier(4, 2, 9);
+        var negative = MainWindowViewModel.DescribeNegativeFact("fs.read", "notes.md", "not_found");
+        var scopeClosed = MainWindowViewModel.DescribeScopeClosed("scope-7", 3);
+        report.Expect(
+            "执行面-批次与负事实",
+            batch.Contains("请求 5", StringComparison.Ordinal)
+            && batch.Contains("成功 3", StringComparison.Ordinal)
+            && batch.Contains("失败 2", StringComparison.Ordinal)
+            && frontier.Contains("未推进动作 4", StringComparison.Ordinal)
+            && frontier.Contains("证据修订 9", StringComparison.Ordinal)
+            && negative.Contains("这是已记录的失败事实，不是空结果", StringComparison.Ordinal)
+            && scopeClosed.Contains("scope-7", StringComparison.Ordinal)
+            && scopeClosed.Contains("3 条生命周期迁移", StringComparison.Ordinal),
+            "批次给计数；前沿给未推进动作；负事实说明不是空结果；作用域关闭给迁移条数",
+            $"批次=\"{batch}\"，负事实=\"{negative}\"，作用域=\"{scopeClosed}\"");
+
+        // 恢复选择器：留空 = 最新检查点；有值 = 指定工件（不猜、不回退）。
+        // 测真实的解析函数：setter 测不出"忽略输入"这种 bug。
+        var emptyChoice = MainWindowViewModel.ResolveRestoreArtifact("   ");
+        var namedChoice = MainWindowViewModel.ResolveRestoreArtifact(" cp-2026-12-11-01 ");
+        report.Expect(
+            "恢复选择器-留空与指定",
+            emptyChoice is null
+            && namedChoice == "cp-2026-12-11-01",
+            "留空表示恢复最新完整检查点；指定时原样传给宿主",
+            $"空=\"{emptyChoice ?? "null"}\"，指定=\"{namedChoice}\"");
+
+        // 任务进度/完成机会/回收：都测真实格式化，不测 setter。
+        var progressAccepted = MainWindowViewModel.DescribeTaskProgress(
+            "t-1", true, new[] { "title", "notes" }, string.Empty);
+        var progressRejected = MainWindowViewModel.DescribeTaskProgress(
+            "t-1", false, Array.Empty<string>(), "anchor 校验失败");
+        var completionWithReason = MainWindowViewModel.DescribeCompletionOpportunity(
+            "blocked_on_evidence", "缺少验收回执");
+        var contextGc = MainWindowViewModel.DescribeContextGc(3, 12, 5, 2, 1);
+        var storageGcOk = MainWindowViewModel.DescribeStorageGc(40, 12, 6, 0);
+        var storageGcIo = MainWindowViewModel.DescribeStorageGc(40, 12, 6, 2);
+        report.Expect(
+            "任务进度与回收-如实转述",
+            progressAccepted.Contains("已更新", StringComparison.Ordinal)
+            && progressAccepted.Contains("title、notes", StringComparison.Ordinal)
+            && progressRejected.Contains("被拒绝", StringComparison.Ordinal)
+            && progressRejected.Contains("anchor 校验失败", StringComparison.Ordinal)
+            && completionWithReason.Contains("blocked_on_evidence", StringComparison.Ordinal)
+            && completionWithReason.Contains("缺少验收回执", StringComparison.Ordinal)
+            && contextGc.Contains("驱逐 5", StringComparison.Ordinal)
+            && contextGc.Contains("外置 1", StringComparison.Ordinal)
+            && !storageGcOk.Contains("IO 错误", StringComparison.Ordinal)
+            && storageGcIo.Contains("IO 错误 2", StringComparison.Ordinal)
+            && storageGcIo.Contains("不是已删除", StringComparison.Ordinal),
+            "进度区分接受/拒绝；完成机会带原因；回收区分上下文与存储，IO 错误单独说明",
+            $"接受=\"{progressAccepted}\"，拒绝=\"{progressRejected}\"，完成=\"{completionWithReason}\"，存储=\"{storageGcIo}\"");
+
+        // 任务生命周期：激活/挂起的结果按类型化回执说，不合并成一句"成功"。
+        var lifecycleVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var noLifecycle = !lifecycleVm.HasTaskLifecycleStatus;
+        lifecycleVm.SetTaskLifecycleForTests("激活：t-1；原先活动的 t-0 已让位。");
+        var activateText = lifecycleVm.TaskLifecycleText;
+        lifecycleVm.SetTaskLifecycleForTests("当前没有活动任务可挂起。");
+        var suspendText = lifecycleVm.TaskLifecycleText;
+        ReleaseViewModel(lifecycleVm);
+        report.Expect(
+            "任务生命周期-激活与挂起",
+            noLifecycle
+            && activateText.Contains("t-1", StringComparison.Ordinal)
+            && activateText.Contains("让位", StringComparison.Ordinal)
+            && suspendText.Contains("没有活动任务", StringComparison.Ordinal),
+            "没有结果时不显示；激活说明顶替关系；挂起没有活动任务是事实不是失败",
+            $"激活=\"{activateText}\"，挂起=\"{suspendText}\"");
+
+        // 模型重试与协议体缓存：重试只在真发生时才显示；命中率只在有可缓存帧时给。
+        var retryVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var noRetry = !retryVm.HasModelRetry;
+        retryVm.ApplyModelRetryForTests(2, 800);
+        var retryText = retryVm.ModelRetryText;
+        retryVm.ApplyProtocolCacheForTests(0, 0, 4, 1);
+        var cacheNoEligible = retryVm.ProtocolCacheText;
+        retryVm.ApplyProtocolCacheForTests(20, 12, 8, 3);
+        var cacheRate = retryVm.ProtocolCacheText;
+        ReleaseViewModel(retryVm);
+        report.Expect(
+            "重试与协议体缓存",
+            noRetry
+            && retryText.Contains("第 2 次", StringComparison.Ordinal)
+            && retryText.Contains("800ms", StringComparison.Ordinal)
+            && cacheNoEligible.Contains("命中率不适用", StringComparison.Ordinal)
+            && cacheRate.Contains("12/20（60%）", StringComparison.Ordinal)
+            && cacheRate.Contains("失效 3", StringComparison.Ordinal),
+            "没有重试时不显示；重试给出次数与等待；无可缓存帧时不给命中率",
+            $"重试=\"{retryText}\"，无帧=\"{cacheNoEligible}\"，命中=\"{cacheRate}\"");
+
+        // 验收页：契约有字段（不再写「契约没有验收项字段」），收到后逐条展示。
+        var acceptanceVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var acceptanceEmpty = acceptanceVm.AcceptanceEmptyText;
+        var acceptanceEmptyFlag = !acceptanceVm.HasAcceptanceRows;
+        acceptanceVm.ApplyAcceptanceForTests(new uint[] { 0, 2, 5 }, "workspace", 7);
+        acceptanceVm.ApplyVerificationForTests("cargo check", "reuse", "exact");
+        var acceptanceRow = acceptanceVm.AcceptanceRows[0];
+        var verificationRow = acceptanceVm.VerificationRows[0];
+        var acceptanceFilledFlag = acceptanceVm.HasAcceptanceRows && acceptanceVm.HasVerificationRows;
+        ReleaseViewModel(acceptanceVm);
+        report.Expect(
+            "验收页-回执与验证通行",
+            acceptanceEmptyFlag && acceptanceFilledFlag
+            && !acceptanceEmpty.Contains("契约没有验收项字段", StringComparison.Ordinal)
+            && acceptanceEmpty.Contains("契约字段齐全", StringComparison.Ordinal)
+            && acceptanceRow.Contains("验收项 0、2、5", StringComparison.Ordinal)
+            && acceptanceRow.Contains("覆盖域 workspace", StringComparison.Ordinal)
+            && verificationRow.Contains("cargo check", StringComparison.Ordinal),
+            "空态如实说未收到但字段存在；收到后展示验收项/覆盖域/验证通行",
+            $"空=\"{acceptanceEmpty}\"，回执=\"{acceptanceRow}\"，验证=\"{verificationRow}\"");
+
+        // 恢复/检查点：客户端早有这两个能力，UI 之前没有入口。
+        var recoveryVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var noRecovery = !recoveryVm.HasRecoveryStatus;
+        // 测真实的格式化函数，不是测 setter：否则变异咬不住。
+        var recoveryText = MainWindowViewModel.DescribeRestore("cp-1", 3, 2);
+        var cleanRecovery = MainWindowViewModel.DescribeRestore("cp-2", 4, 0);
+        recoveryVm.SetRecoveryStatusForTests(recoveryText);
+        var hasRecovery = recoveryVm.HasRecoveryStatus;
+        ReleaseViewModel(recoveryVm);
+        report.Expect(
+            "恢复入口-结果如实展示",
+            noRecovery && hasRecovery
+            && recoveryText.Contains("恢复完成", StringComparison.Ordinal)
+            && recoveryText.Contains("证据不可读", StringComparison.Ordinal)
+            && recoveryText.Contains("部分历史可能缺失", StringComparison.Ordinal)
+            && recoveryText.Contains("cp-1", StringComparison.Ordinal)
+            && !cleanRecovery.Contains("证据不可读", StringComparison.Ordinal)
+            && cleanRecovery.Contains("cp-2", StringComparison.Ordinal),
+            "没有结果时不显示；有结果时转述工件名、版本与降级项",
+            $"无=\"{noRecovery}\"，有=\"{recoveryText}\"");
+
         // 维护车道：契约没有显式布尔，用超时配置做代理判断并如实标注。
         var laneVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var laneUnknown = laneVm.MaintenanceLaneText;

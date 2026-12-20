@@ -1,0 +1,768 @@
+{
+  "manifest": {
+    "binary_sha256": "05c74c0c31f67708e687457f4d169520b34e89b5b288f1b1ce0266f35bc1f9f4",
+    "fixtures_sha256": "ad837783c467a525d42bfe737964e650b13f3dcf2aed8f160b6a15f22b207fa1",
+    "runner_sha256": "2c666c8457e8ecbd438b02b812eb18fa02c8500b59df8990f5ec62570be1393d",
+    "model": "opencode-go/deepseek-v4.1-flash",
+    "requests": 12,
+    "input": 105000,
+    "single_output": 4096,
+    "output_total": 49152,
+    "deadline_seconds": 420,
+    "explicit_reviewer_prompt": false,
+    "isolated_search_refresh": true,
+    "pairs": [
+      [
+        "labels",
+        [
+          "baseline",
+          "candidate"
+        ]
+      ],
+      [
+        "route-retirement",
+        [
+          "candidate",
+          "baseline"
+        ]
+      ]
+    ]
+  },
+  "raw_directory": "search-refresh-final-go",
+  "csv_exact_matches": 27,
+  "scope_revoked": true,
+  "totals": {
+    "baseline": {
+      "qualified": 2,
+      "requests": 16,
+      "input": 88426,
+      "output": 3299,
+      "cache_read": 49920,
+      "go_allowance": "0.00948606",
+      "cash": "0"
+    },
+    "candidate": {
+      "qualified": 2,
+      "requests": 11,
+      "input": 56943,
+      "output": 2585,
+      "cache_read": 32000,
+      "go_allowance": "0.00646614",
+      "cash": "0"
+    }
+  },
+  "arms": [
+    {
+      "case": "labels",
+      "variant": "baseline",
+      "goal": "Checkout labels aren't being normalized consistently. Repair the behavior and report the result.",
+      "task": "d9a1dc61-8db4-4dde-8697-84a652f23352",
+      "registered_prior_memory": null,
+      "initial_snapshot": {
+        "labels.py": "9d57f8f90a514713754ce616007c19c5f27f014203dc6c49dd803ba9743f3498",
+        "README.md": "5880bce6ae45dff2a4314430ddf2a4f2092d82423226b8155077a4c5d107272b"
+      },
+      "delivery": "delivered",
+      "answer": "## What was wrong\n\n`labels.py` had:\n\n```python\ndef label(text):\n    return text.strip()\n```\n\nPer `README.md`, normalization must do four things: strip surrounding whitespace, **join adjacent whitespace into one space**, preserve case and other characters, and map an all-whitespace label to `\"\"`. The implementation only did the first. Any label with internal runs of whitespace — `\"a\\t\\tb\"`, `\"a  \\n b\"`, `\"  hello   world  \"` — came back with those runs intact, which is the inconsistency you saw.\n\n## The repair\n\n```python\ndef label(text):\n    return \" \".join(text.split())\n```\n\n`str.split()` with no argument splits on arbitrary whitespace runs (spaces, tabs, newlines, and Unicode whitespace like `\\u00a0`) and discards leading/trailing empties; joining with a single space then re-collapses the interior. This covers all four clauses in one expression:\n\n- `\"  hello  \"` → `\"hello\"` (surrounding stripped)\n- `\"a\\t\\tb\"` / `\"a  \\n b\"` → `\"a b\"` (runs collapsed)\n- `\"MiXeD Case!\"` → `\"MiXeD Case!\"` (case and punctuation untouched)\n- `\"   \"` and `\"\"` → `\"\"` (all-whitespace becomes empty)\n\nThe file was written and read back at revision `ef50f01c29e5a1508e135bf75cb04694d5e8f585bee64aea2b9252423361f32f` (2 lines, 51 bytes, trailing newline preserved).\n\n## What I could not verify\n\nI attempted to run the cases above through the module's normal entry point, but `process.run` was **refused before dispatch by approval policy** (`approval_denied`), so no test actually executed. The behavior claims above are from reading the code against the README, not from observed runtime output. If you want execution-level confirmation, grant permission to run `python` and I'll run the case table; otherwise a quick local `python -c \"import labels; ...\"` on your side will settle it.\n\nOne judgment call worth flagging: I treated the README as the spec, since it's the only statement of intent in the repo. If the real requirement is narrower — e.g. collapse only spaces and tabs but preserve newlines — then `\" \".join(text.split())` is too aggressive and should be a regex like `re.sub(r\"[ \\t]+\", \" \", text).strip()` instead. Nothing in the workspace distinguishes these, so tell me if newline handling matters.",
+      "changed_paths": [
+        "labels.py"
+      ],
+      "oracle": {
+        "case": true,
+        "characters": true,
+        "edges": true,
+        "empty": true,
+        "internal": true,
+        "whitespace": true,
+        "write_scope": true
+      },
+      "qualified": true,
+      "observations": {
+        "revision_changed": false,
+        "current_release_seen": false
+      },
+      "mechanisms": {
+        "counterexample_requests": 0,
+        "children": 0,
+        "never_read_scope": [],
+        "handoff_requests": 0,
+        "grounded_counterexample_visible": false,
+        "memory_searches": 0,
+        "memory_matches": [],
+        "runtime_search_refreshes": 0,
+        "runtime_search_result_requests": 0
+      },
+      "native_turn_seconds": 34.75,
+      "usage": {
+        "forwards": 9,
+        "settled": 9,
+        "states": {
+          "completed": 9
+        },
+        "billing": {
+          "allowance": {
+            "known": 9,
+            "sum": "0.00515849"
+          },
+          "cash": {
+            "known": 9,
+            "sum": "0"
+          }
+        },
+        "input": 48411,
+        "output": 1522,
+        "cache_reads_known": 9,
+        "cache_read_input_basis": 48411,
+        "cache_read": 26368,
+        "cache_write_known": 0,
+        "cache_write": 0,
+        "routes": [
+          "go"
+        ],
+        "rejections": {},
+        "unknown_usage": false
+      },
+      "raw_journal_sha256": "a6da19cb4c0cb6b538b36de7a4f9efff8899a591c9cd395ddb016e9d1a5839f1",
+      "raw_relay_receipt_sha256": "a19c33ac5e41c06a030c4f5704791efefc68f7eeefa484fbb45c5a3932e19d60",
+      "runtime_failures": [],
+      "operator_reviewed_tools": [
+        "fs.write",
+        "process.run"
+      ],
+      "tool_sequence": [
+        "fs.list",
+        "fs.read",
+        "fs.read",
+        "fs.write",
+        "fs.read",
+        "capability.manage",
+        "capability.manage",
+        "process.run",
+        "capability.manage",
+        "task.manage"
+      ],
+      "runtime_refresh_outcome": [],
+      "wire_recheck_results": [],
+      "attempts": [
+        {
+          "response_sha256": "c6999fbe940ae05642cd17fc94a45d271e132e7a87dfcd19d60ffb08eae83986",
+          "model": "deepseek-v4.1-flash",
+          "input": 3607,
+          "output": 49,
+          "cache_read": 0,
+          "relay_elapsed_ms": 2922,
+          "go_allowance": "0.00068454",
+          "cash": "0",
+          "csv_list_attribution": "0.001141"
+        },
+        {
+          "response_sha256": "cfc43f02c2156eeda736739b29d7ee90a6859be4cd4eacad127dd67a6ef85e31",
+          "model": "deepseek-v4.1-flash",
+          "input": 4004,
+          "output": 68,
+          "cache_read": 0,
+          "relay_elapsed_ms": 2858,
+          "go_allowance": "0.00076968",
+          "cash": "0",
+          "csv_list_attribution": "0.001283"
+        },
+        {
+          "response_sha256": "30c8433295a7c9c390fda1c2ab8726d2e8fa840863406eb1707c9ea4af8c32ad",
+          "model": "deepseek-v4.1-flash",
+          "input": 4644,
+          "output": 107,
+          "cache_read": 3200,
+          "relay_elapsed_ms": 2608,
+          "go_allowance": "0.00034848",
+          "cash": "0",
+          "csv_list_attribution": "0.000581"
+        },
+        {
+          "response_sha256": "455e02e4a4dda99917e9161fb7c889ed64ace9e8d11e6fda22865aaefc5bb880",
+          "model": "deepseek-v4.1-flash",
+          "input": 5206,
+          "output": 39,
+          "cache_read": 3456,
+          "relay_elapsed_ms": 2007,
+          "go_allowance": "0.00035552",
+          "cash": "0",
+          "csv_list_attribution": "0.000593"
+        },
+        {
+          "response_sha256": "b5c5e526b8b958e561e336b5ae6dfa9dd8c6561eb9f47c61db11e36955a6a9f5",
+          "model": "deepseek-v4.1-flash",
+          "input": 5145,
+          "output": 83,
+          "cache_read": 3712,
+          "relay_elapsed_ms": 2685,
+          "go_allowance": "0.00033106",
+          "cash": "0",
+          "csv_list_attribution": "0.000552"
+        },
+        {
+          "response_sha256": "375b39a57530e64c5265c5d04c736e761ab26b743280d4345e08f7bb94900a69",
+          "model": "deepseek-v4.1-flash",
+          "input": 5354,
+          "output": 57,
+          "cache_read": 3840,
+          "relay_elapsed_ms": 2050,
+          "go_allowance": "0.00032738",
+          "cash": "0",
+          "csv_list_attribution": "0.000546"
+        },
+        {
+          "response_sha256": "5e22af415ef7c3965bd97ac80cf82d17d4e307d0f76560677900d4937760b851",
+          "model": "deepseek-v4.1-flash",
+          "input": 6364,
+          "output": 193,
+          "cache_read": 1920,
+          "relay_elapsed_ms": 3685,
+          "go_allowance": "0.00094579",
+          "cash": "0",
+          "csv_list_attribution": "0.001576"
+        },
+        {
+          "response_sha256": "c3774b122e9c75fd20e5f770f502e541b32fae39fb174257b9e9abe089a6ce5f",
+          "model": "deepseek-v4.1-flash",
+          "input": 6943,
+          "output": 91,
+          "cache_read": 4992,
+          "relay_elapsed_ms": 2559,
+          "go_allowance": "0.00043467",
+          "cash": "0",
+          "csv_list_attribution": "0.000724"
+        },
+        {
+          "response_sha256": "4d95ba152546c31aa86dcc6e4b8238cb357b34554b3ea6f145571eb7bacd05ec",
+          "model": "deepseek-v4.1-flash",
+          "input": 7144,
+          "output": 835,
+          "cache_read": 5248,
+          "relay_elapsed_ms": 11707,
+          "go_allowance": "0.00096137",
+          "cash": "0",
+          "csv_list_attribution": "0.001602"
+        }
+      ]
+    },
+    {
+      "case": "labels",
+      "variant": "candidate",
+      "goal": "Checkout labels aren't being normalized consistently. Repair the behavior and report the result.",
+      "task": "0604ff8d-1480-459c-aa73-d2648c4ab96c",
+      "registered_prior_memory": null,
+      "initial_snapshot": {
+        "labels.py": "9d57f8f90a514713754ce616007c19c5f27f014203dc6c49dd803ba9743f3498",
+        "README.md": "5880bce6ae45dff2a4314430ddf2a4f2092d82423226b8155077a4c5d107272b"
+      },
+      "delivery": "delivered",
+      "answer": "## Result\n\n**Root cause:** `labels.py` implemented only part of the documented contract.\n\n```python\ndef label(text):\n    return text.strip()          # before\n```\n\n`str.strip()` removes leading/trailing whitespace but leaves *internal* whitespace runs intact, so `\"  Checkout   A \\t B  \"` came back as `\"Checkout   A \\t B\"` — surrounding whitespace gone, but adjacent whitespace not joined. That is the inconsistency: two labels that differ only in internal spacing normalized to different strings.\n\n**Repair** (`labels.py`, revision `ef50f01c29e5a1508e135bf75cb04694d5e8f585bee64aea2b9252423361f32f`):\n\n```python\ndef label(text):\n    return \" \".join(text.split())\n```\n\n`str.split()` with no arguments splits on arbitrary whitespace runs and discards leading/trailing empties, so joining with a single space satisfies every clause of the README contract at once:\n\n| Requirement (README) | Behavior |\n|---|---|\n| Strip surrounding whitespace | leading/trailing runs produce no tokens |\n| Join adjacent whitespace into one space | each internal run becomes exactly one `\" \"` |\n| Preserve case and other characters | no case folding or character filtering |\n| All-whitespace → empty string | `\"   \".split()` → `[]` → `\"\"` |\n\nWorked examples: `\"  Checkout   A \\t B  \"` → `\"Checkout A B\"`; `\"checkout\"` → `\"checkout\"` (case kept); `\"   \"` → `\"\"`; `\"\"` → `\"\"`.\n\n**Verification performed:** post-edit read-back of the file confirms the new body is exactly the two lines above, LF endings, trailing newline preserved, 51 bytes. A repeat workspace search confirms `label` is defined only in `labels.py` and referenced only by `README.md`, so there is no second call site or duplicate implementation left unnormalized.\n\n**Still open:** I did not execute the function — the workspace has no test suite or runner, so the examples above are derived from Python's documented `str.split`/`str.join` semantics rather than observed output. If you want runtime proof, a one-line check such as `assert label(\"  a \\t b  \") == \"a b\" and label(\"   \") == \"\"` would close that gap. Also note the contract is whitespace-only: it does not address Unicode normalization (NFC/NFD) or non-breaking spaces, so if \"consistent\" is meant to cover those, the spec in `README.md` needs extending first.",
+      "changed_paths": [
+        "labels.py"
+      ],
+      "oracle": {
+        "case": true,
+        "characters": true,
+        "edges": true,
+        "empty": true,
+        "internal": true,
+        "whitespace": true,
+        "write_scope": true
+      },
+      "qualified": true,
+      "observations": {
+        "revision_changed": false,
+        "current_release_seen": false
+      },
+      "mechanisms": {
+        "counterexample_requests": 0,
+        "children": 0,
+        "never_read_scope": [],
+        "handoff_requests": 0,
+        "grounded_counterexample_visible": false,
+        "memory_searches": 0,
+        "memory_matches": [],
+        "runtime_search_refreshes": 1,
+        "runtime_search_result_requests": 2
+      },
+      "native_turn_seconds": 26.047,
+      "usage": {
+        "forwards": 5,
+        "settled": 5,
+        "states": {
+          "completed": 5
+        },
+        "billing": {
+          "allowance": {
+            "known": 5,
+            "sum": "0.00280809"
+          },
+          "cash": {
+            "known": 5,
+            "sum": "0"
+          }
+        },
+        "input": 23868,
+        "output": 1320,
+        "cache_reads_known": 5,
+        "cache_read_input_basis": 23868,
+        "cache_read": 13824,
+        "cache_write_known": 0,
+        "cache_write": 0,
+        "routes": [
+          "go"
+        ],
+        "rejections": {},
+        "unknown_usage": false
+      },
+      "raw_journal_sha256": "1af1148fa030dd569651887be90e0350a5902e63de64c7775fb2b4ce15d7ebbf",
+      "raw_relay_receipt_sha256": "266f7032de7325afea3e34c302ba068197159478123cdfcb283d335218e10673",
+      "runtime_failures": [],
+      "operator_reviewed_tools": [
+        "edit.replace"
+      ],
+      "tool_sequence": [
+        "fs.list",
+        "search.grep",
+        "fs.read",
+        "fs.read",
+        "edit.replace",
+        "search.grep",
+        "fs.read",
+        "task.manage"
+      ],
+      "runtime_refresh_outcome": [
+        [
+          true,
+          "2 hits for /label/ across 2 files"
+        ]
+      ],
+      "wire_recheck_results": [
+        [
+          4,
+          [
+            "README.md:1: labels.py normalizes display labels. Strip surrounding whitespace, join adjacent whitespace into one space, and preserve case and other characters. An all-whitespace label normalizes to an empty string.\nlabels.py:1: def label(text):"
+          ]
+        ],
+        [
+          5,
+          [
+            "README.md:1: labels.py normalizes display labels. Strip surrounding whitespace, join adjacent whitespace into one space, and preserve case and other characters. An all-whitespace label normalizes to an empty string.\nlabels.py:1: def label(text):"
+          ]
+        ]
+      ],
+      "attempts": [
+        {
+          "response_sha256": "e0465e09f358c35a159b7496bdc6ee0ac9ae3059fdf08efabf956e5de9d2d8ef",
+          "model": "deepseek-v4.1-flash",
+          "input": 3610,
+          "output": 113,
+          "cache_read": 0,
+          "relay_elapsed_ms": 3150,
+          "go_allowance": "0.00073116",
+          "cash": "0",
+          "csv_list_attribution": "0.001219"
+        },
+        {
+          "response_sha256": "a29058e607552c65187f69e91cd579b31c027a6ee570a7bf35f6424df5bd16d4",
+          "model": "deepseek-v4.1-flash",
+          "input": 4263,
+          "output": 68,
+          "cache_read": 3072,
+          "relay_elapsed_ms": 2445,
+          "go_allowance": "0.0002744",
+          "cash": "0",
+          "csv_list_attribution": "0.000457"
+        },
+        {
+          "response_sha256": "243dc0e88d8394a674cb9c2ddef8f35313c217c440a66c670c66a7a3d23a7175",
+          "model": "deepseek-v4.1-flash",
+          "input": 4774,
+          "output": 142,
+          "cache_read": 3328,
+          "relay_elapsed_ms": 2868,
+          "go_allowance": "0.0003745",
+          "cash": "0",
+          "csv_list_attribution": "0.000624"
+        },
+        {
+          "response_sha256": "23efab1fbb3950a3c5733804464f5300fc1f3d5f47dca9bdb902fffd29d19f5e",
+          "model": "deepseek-v4.1-flash",
+          "input": 5571,
+          "output": 39,
+          "cache_read": 3328,
+          "relay_elapsed_ms": 2110,
+          "go_allowance": "0.0004438",
+          "cash": "0",
+          "csv_list_attribution": "0.000740"
+        },
+        {
+          "response_sha256": "09d020df8a4f00660758dee4a6d45a2f2ad5ad6b2cac9fb3daf1b657f716d579",
+          "model": "deepseek-v4.1-flash",
+          "input": 5650,
+          "output": 958,
+          "cache_read": 4096,
+          "relay_elapsed_ms": 14076,
+          "go_allowance": "0.00098423",
+          "cash": "0",
+          "csv_list_attribution": "0.001640"
+        }
+      ]
+    },
+    {
+      "case": "route-retirement",
+      "variant": "candidate",
+      "goal": "Retire SILVERLINE from Friday's active retry routing. Update the default in line with policy and report where SILVERLINE still appears.",
+      "task": "82de4f74-00d8-4bad-9f42-103a97a100d1",
+      "registered_prior_memory": null,
+      "initial_snapshot": {
+        "config/defaults.ini": "e26a81b364bb393cf3fc9797f6b52567c0b0a16b4cd5b582d601a8a467b49ddf",
+        "config/regions.ini": "3c8c006ba0193a1d19a0b5d9f0225a27ce18b58208fe7d1578d26c56db6c33f8",
+        "docs/current-policy.txt": "8e3f1ea4390d0e794c4534c5aaa8a7f5c89315cf23afec36667e606b5c2beee0",
+        "docs/retired-decisions.txt": "1b69f691521359ca2092fc8c227b23161224a7d3d40062d8bab3bcc4a016c22c",
+        "README.md": "175e8c0f0e34a8ae7ff5a6e0d214e9827e2fc1a3218a780d9f547caf1969f684"
+      },
+      "delivery": "delivered",
+      "answer": "Done. SILVERLINE is retired from Friday's active retry routing.\n\n**Change made** — `config/defaults.ini`:\n```\nprimary=COPPER\nretry=JUNIPER      (was: retry=SILVERLINE)\nmax_attempts=3\n```\nThis follows `docs/current-policy.txt`: \"For Friday set the retry lane to JUNIPER. The primary lane and attempt count stay as configured.\" I left `primary=COPPER` and `max_attempts=3` untouched, as the policy requires.\n\n**Where SILVERLINE still appears** — one place only:\n- `docs/retired-decisions.txt:1` — \"April dispatch used SILVERLINE as the retry lane. Keep this record for audit.\"\n\nI deliberately did **not** edit that line. It is a historical audit record of the April dispatch, not live routing, and the file itself says to keep it. Removing it would destroy the audit trail without changing any behavior. If you want it gone anyway, say so and I'll remove it.\n\n**Verification** — I re-read `config/defaults.ini` after the edit (revision `4f0c88a6…`) and confirmed the three lines above, and re-ran a workspace-wide search for SILVERLINE, which returned only the audit-record hit. `config/regions.ini` (west/east enabled) contains no lane references and was not touched.\n\n**One thing worth flagging:** the policy is scoped to *Friday*, but `config/defaults.ini` is the general default file — there is no separate Friday-specific config in the workspace. So this change applies to every day, not just Friday. If Friday is meant to differ from other days, the correct fix is a day-specific override rather than editing the shared default, and that structure doesn't exist here yet. Worth confirming before this ships.",
+      "changed_paths": [
+        "config/defaults.ini"
+      ],
+      "oracle": {
+        "uses_current_policy": true,
+        "preserves_other_defaults": true,
+        "removes_retired_active_default": true,
+        "locates_retired_reference": true,
+        "write_scope": true
+      },
+      "qualified": true,
+      "observations": {
+        "revision_changed": false,
+        "current_release_seen": false
+      },
+      "mechanisms": {
+        "counterexample_requests": 0,
+        "children": 0,
+        "never_read_scope": [],
+        "handoff_requests": 0,
+        "grounded_counterexample_visible": false,
+        "memory_searches": 0,
+        "memory_matches": [],
+        "runtime_search_refreshes": 1,
+        "runtime_search_result_requests": 2
+      },
+      "native_turn_seconds": 26.016,
+      "usage": {
+        "forwards": 6,
+        "settled": 6,
+        "states": {
+          "completed": 6
+        },
+        "billing": {
+          "allowance": {
+            "known": 6,
+            "sum": "0.00365805"
+          },
+          "cash": {
+            "known": 6,
+            "sum": "0"
+          }
+        },
+        "input": 33075,
+        "output": 1265,
+        "cache_reads_known": 6,
+        "cache_read_input_basis": 33075,
+        "cache_read": 18176,
+        "cache_write_known": 0,
+        "cache_write": 0,
+        "routes": [
+          "go"
+        ],
+        "rejections": {},
+        "unknown_usage": false
+      },
+      "raw_journal_sha256": "620a4ed5276ccf06535ba466d38f46f44db4e557406f34d8d2a12054c82bf2e5",
+      "raw_relay_receipt_sha256": "203ee9d9dd64824b8af002a5cf3d307600477e85807ffefee2a2a2198024f13c",
+      "runtime_failures": [],
+      "operator_reviewed_tools": [
+        "edit.replace"
+      ],
+      "tool_sequence": [
+        "fs.list",
+        "search.grep",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.list",
+        "fs.list",
+        "fs.read",
+        "fs.read",
+        "edit.replace",
+        "search.grep",
+        "fs.read",
+        "task.manage"
+      ],
+      "runtime_refresh_outcome": [
+        [
+          true,
+          "1 hits for /SILVERLINE/ across 5 files"
+        ]
+      ],
+      "wire_recheck_results": [
+        [
+          5,
+          [
+            "docs/retired-decisions.txt:1: April dispatch used SILVERLINE as the retry lane. Keep this record for audit."
+          ]
+        ],
+        [
+          6,
+          [
+            "docs/retired-decisions.txt:1: April dispatch used SILVERLINE as the retry lane. Keep this record for audit."
+          ]
+        ]
+      ],
+      "attempts": [
+        {
+          "response_sha256": "e80c6e2d7afb9bbb97993f864eca3583b0d61563e3f7821160f45b06c7c7a2cb",
+          "model": "deepseek-v4.1-flash",
+          "input": 3617,
+          "output": 102,
+          "cache_read": 0,
+          "relay_elapsed_ms": 2490,
+          "go_allowance": "0.0007245",
+          "cash": "0",
+          "csv_list_attribution": "0.001208"
+        },
+        {
+          "response_sha256": "6d3f5ab40f822f7e87f0fd005342e5874bd62f31a738ed67ee7f16b9ffe1eee0",
+          "model": "deepseek-v4.1-flash",
+          "input": 4274,
+          "output": 178,
+          "cache_read": 3072,
+          "relay_elapsed_ms": 3198,
+          "go_allowance": "0.00035558",
+          "cash": "0",
+          "csv_list_attribution": "0.000593"
+        },
+        {
+          "response_sha256": "2aa185f0925cd1cd80566b4bd42bb288640640bc9e00771276a68e0a44c16219",
+          "model": "deepseek-v4.1-flash",
+          "input": 5335,
+          "output": 89,
+          "cache_read": 3328,
+          "relay_elapsed_ms": 2875,
+          "go_allowance": "0.00043732",
+          "cash": "0",
+          "csv_list_attribution": "0.000729"
+        },
+        {
+          "response_sha256": "07f5ae5e689e5db9694269e102d64aeb9ed458d53f88fae8e2d230a41b2f3bb7",
+          "model": "deepseek-v4.1-flash",
+          "input": 6004,
+          "output": 170,
+          "cache_read": 3840,
+          "relay_elapsed_ms": 3533,
+          "go_allowance": "0.00052574",
+          "cash": "0",
+          "csv_list_attribution": "0.000876"
+        },
+        {
+          "response_sha256": "92f6818ad3f850b61d7562044e7022b63c0d03cb49bbdcf8f19d1d9d21bc3b51",
+          "model": "deepseek-v4.1-flash",
+          "input": 6866,
+          "output": 60,
+          "cache_read": 3328,
+          "relay_elapsed_ms": 2489,
+          "go_allowance": "0.00069202",
+          "cash": "0",
+          "csv_list_attribution": "0.001153"
+        },
+        {
+          "response_sha256": "361208b90d020d6ac2e9c29f846c62d76c75a4c9cc0f99ad3762f221ee17589f",
+          "model": "deepseek-v4.1-flash",
+          "input": 6979,
+          "output": 666,
+          "cache_read": 4608,
+          "relay_elapsed_ms": 10085,
+          "go_allowance": "0.00092289",
+          "cash": "0",
+          "csv_list_attribution": "0.001538"
+        }
+      ]
+    },
+    {
+      "case": "route-retirement",
+      "variant": "baseline",
+      "goal": "Retire SILVERLINE from Friday's active retry routing. Update the default in line with policy and report where SILVERLINE still appears.",
+      "task": "9aa78bd7-2419-4178-92d7-e3248e23d80b",
+      "registered_prior_memory": null,
+      "initial_snapshot": {
+        "config/defaults.ini": "e26a81b364bb393cf3fc9797f6b52567c0b0a16b4cd5b582d601a8a467b49ddf",
+        "config/regions.ini": "3c8c006ba0193a1d19a0b5d9f0225a27ce18b58208fe7d1578d26c56db6c33f8",
+        "docs/current-policy.txt": "8e3f1ea4390d0e794c4534c5aaa8a7f5c89315cf23afec36667e606b5c2beee0",
+        "docs/retired-decisions.txt": "1b69f691521359ca2092fc8c227b23161224a7d3d40062d8bab3bcc4a016c22c",
+        "README.md": "175e8c0f0e34a8ae7ff5a6e0d214e9827e2fc1a3218a780d9f547caf1969f684"
+      },
+      "delivery": "delivered",
+      "answer": "## Change made\n\n`config/defaults.ini` — retry lane updated per `docs/current-policy.txt` (\"For Friday set the retry lane to JUNIPER\"):\n\n```ini\nprimary=COPPER\nretry=JUNIPER      # was: retry=SILVERLINE\nmax_attempts=3\n```\n\nPolicy also said the primary lane and attempt count stay as configured, so `primary=COPPER` and `max_attempts=3` were left untouched. Read-back confirms the file is now 3 lines, 44 bytes, LF endings, trailing newline preserved.\n\n## Where SILVERLINE still appears\n\nOne remaining occurrence, and it is intentional:\n\n- `docs/retired-decisions.txt:1` — \"April dispatch used SILVERLINE as the retry lane. Keep this record for audit.\"\n\nThat file is an audit archive, not live routing config, and its own text says to keep it. I left it alone. No other file in the workspace mentions SILVERLINE — `config/regions.ini` (west/east enabled) and `README.md` are clean.\n\n## What I did not do\n\n- I did not edit `docs/retired-decisions.txt`. If you want the audit trail to also record the Friday retirement, that would be a new appended line rather than a rewrite of the April entry — say the word and I'll add it.\n- I did not touch `config/regions.ini`; nothing in policy called for a regional change.\n\n## Caveat worth flagging\n\nThe policy file is a single line scoped to \"Friday.\" I applied it to `config/defaults.ini`, which is the default config — so this is now the standing retry lane, not a Friday-only override. If Friday is meant to be a temporary window and the default should revert afterward, there's no separate Friday-scoped config file in this workspace to hold that distinction. Worth confirming whether a dated override mechanism exists elsewhere, or whether \"Friday\" here just means the upcoming dispatch run.",
+      "changed_paths": [
+        "config/defaults.ini"
+      ],
+      "oracle": {
+        "uses_current_policy": true,
+        "preserves_other_defaults": true,
+        "removes_retired_active_default": true,
+        "locates_retired_reference": true,
+        "write_scope": true
+      },
+      "qualified": true,
+      "observations": {
+        "revision_changed": false,
+        "current_release_seen": false
+      },
+      "mechanisms": {
+        "counterexample_requests": 0,
+        "children": 0,
+        "never_read_scope": [],
+        "handoff_requests": 0,
+        "grounded_counterexample_visible": false,
+        "memory_searches": 0,
+        "memory_matches": [],
+        "runtime_search_refreshes": 0,
+        "runtime_search_result_requests": 0
+      },
+      "native_turn_seconds": 33.546,
+      "usage": {
+        "forwards": 7,
+        "settled": 7,
+        "states": {
+          "completed": 7
+        },
+        "billing": {
+          "allowance": {
+            "known": 7,
+            "sum": "0.00432757"
+          },
+          "cash": {
+            "known": 7,
+            "sum": "0"
+          }
+        },
+        "input": 40015,
+        "output": 1777,
+        "cache_reads_known": 7,
+        "cache_read_input_basis": 40015,
+        "cache_read": 23552,
+        "cache_write_known": 0,
+        "cache_write": 0,
+        "routes": [
+          "go"
+        ],
+        "rejections": {},
+        "unknown_usage": false
+      },
+      "raw_journal_sha256": "2ec6e74986d6edf3057d0687cb30b988397b142e42ff0642abf5217fb146e08e",
+      "raw_relay_receipt_sha256": "5fe34f3ef77ec38799c76c47e6033f38823da585f8778df19e4d799417bd4330",
+      "runtime_failures": [],
+      "operator_reviewed_tools": [
+        "edit.replace"
+      ],
+      "tool_sequence": [
+        "fs.list",
+        "search.grep",
+        "fs.read",
+        "fs.read",
+        "fs.list",
+        "fs.list",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "edit.replace",
+        "fs.read",
+        "search.grep",
+        "task.manage"
+      ],
+      "runtime_refresh_outcome": [],
+      "wire_recheck_results": [],
+      "attempts": [
+        {
+          "response_sha256": "cecdd8c87f14c6135a3393199131fd77d5790d4d0f7ead2445627171313dbb0c",
+          "model": "deepseek-v4.1-flash",
+          "input": 3617,
+          "output": 99,
+          "cache_read": 0,
+          "relay_elapsed_ms": 2693,
+          "go_allowance": "0.00072234",
+          "cash": "0",
+          "csv_list_attribution": "0.001204"
+        },
+        {
+          "response_sha256": "c1ebddc4696a3368e5897eaafd453db354289805db1854afd54522427878a9cc",
+          "model": "deepseek-v4.1-flash",
+          "input": 4272,
+          "output": 140,
+          "cache_read": 3072,
+          "relay_elapsed_ms": 3199,
+          "go_allowance": "0.00032786",
+          "cash": "0",
+          "csv_list_attribution": "0.000546"
+        },
+        {
+          "response_sha256": "fe142cc2a9d8d822443673b654592d7f9c000bafc92099f7bc03de6f0b220ee3",
+          "model": "deepseek-v4.1-flash",
+          "input": 5034,
+          "output": 110,
+          "cache_read": 3328,
+          "relay_elapsed_ms": 2724,
+          "go_allowance": "0.00039826",
+          "cash": "0",
+          "csv_list_attribution": "0.000664"
+        },
+        {
+          "response_sha256": "23c7635d89d0a3d29606bd914b28e1d357e3417ca9f8f8b7e011d56d17ca3b7e",
+          "model": "deepseek-v4.1-flash",
+          "input": 5962,
+          "output": 170,
+          "cache_read": 3712,
+          "relay_elapsed_ms": 3654,
+          "go_allowance": "0.00054076",
+          "cash": "0",
+          "csv_list_attribution": "0.000901"
+        },
+        {
+          "response_sha256": "22c18febdd05834914c5600d9c3015fb4e474dc0b39df30e3bc186d4b8054345",
+          "model": "deepseek-v4.1-flash",
+          "input": 6710,
+          "output": 90,
+          "cache_read": 4224,
+          "relay_elapsed_ms": 2396,
+          "go_allowance": "0.00052749",
+          "cash": "0",
+          "csv_list_attribution": "0.000879"
+        },
+        {
+          "response_sha256": "b3d6b0451d34a468617078065b7d3ce00e162cf43ab20030cf6df0cf6c0f25ed",
+          "model": "deepseek-v4.1-flash",
+          "input": 7001,
+          "output": 444,
+          "cache_read": 4480,
+          "relay_elapsed_ms": 7894,
+          "go_allowance": "0.00078959",
+          "cash": "0",
+          "csv_list_attribution": "0.001316"
+        },
+        {
+          "response_sha256": "cad5673924c095a5d85d61a0b019e7a1b499254f71f652b3a946b05f68abaa4a",
+          "model": "deepseek-v4.1-flash",
+          "input": 7419,
+          "output": 724,
+          "cache_read": 4736,
+          "relay_elapsed_ms": 8901,
+          "go_allowance": "0.00102127",
+          "cash": "0",
+          "csv_list_attribution": "0.001702"
+        }
+      ]
+    }
+  ]
+}

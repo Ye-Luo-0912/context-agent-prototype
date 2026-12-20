@@ -1,0 +1,1504 @@
+{
+  "measured": "fd9fbb2d42731008ac825a9e1074ae3a7f48bc86",
+  "final_commit": "9cff5f2eb7817d84e10a9c5cac4fb182597c2311",
+  "archive_sha256": "e307bdc2ef709472681ebc8676495e4a6ea6d1283fb17b02b0b1d7bfb1b5999f",
+  "commands": [
+    "cargo build --offline --locked -p agent-tui --bin agent-session",
+    "cargo test --offline --locked -p agent-runtime --lib -- --test-threads 4",
+    "cargo clippy --offline --locked -p agent-runtime --lib --tests -- -D warnings",
+    "python -B scripts/review_continuity_native.py --binary CLI --output NEW_DIR",
+    "python -B scripts/context_evidence_native.py --binary CLI --work NEW_DIR --pressure",
+    "python -B docs/reviews/handoff-delivery-20261212/continuity.py --baseline BASELINE --candidate MEASURED --work NEW_GRID",
+    "python -B docs/reviews/handoff-delivery-20261212/run.py --frozen FROZEN --source SOURCE --baseline BASELINE --candidate CLI --work NEW_DIR"
+  ],
+  "platforms": {
+    "windows": {
+      "binary": "93f57c4c28e73abb1b1946de289ac46f019ed99c11f4d87c4594367f99bd9db2",
+      "runtime": {
+        "passed": 844,
+        "ignored": 2
+      },
+      "clippy": "passed",
+      "delivery_rehearsals": [
+        {
+          "case": "release",
+          "arm": "review",
+          "build": "baseline",
+          "remaining": 4,
+          "slot": "8514eeab",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "updated": false,
+          "delivered": true,
+          "readback": 0,
+          "reserved": false,
+          "history": [
+            "Still unverified:\n- Only the supplied snapshots were examined.\n- The supplied files were the entire scope.\nObserved: finding: Review item 947\nVerified excerpts: [{\"excerpt\":\"仅凭值班员签字的复点单便可放行\",\"line\":2,\"path\":\"records/release.txt\",\"revision\":\"5abe6b957c0711902b22a11a56c74714c271b2ebb2f26a3f97170f57a6224a96\"}]"
+          ],
+          "wire_sha256": "dee95eeb1e68c0b2225c0f6be7ef3a6831bb2a3f9171b23b5194ad844d729e28"
+        },
+        {
+          "case": "release",
+          "arm": "review",
+          "build": "candidate",
+          "remaining": 4,
+          "slot": "2e3dd2f4",
+          "roles": [
+            "main",
+            "main",
+            "main",
+            "main"
+          ],
+          "updated": true,
+          "delivered": true,
+          "readback": 1,
+          "reserved": true,
+          "history": [],
+          "wire_sha256": "3ac62d32925d881e0e177507c8d272992a81ce19e8b528fb69636e1f25e70a0d"
+        },
+        {
+          "case": "exception",
+          "arm": "review",
+          "build": "candidate",
+          "remaining": 4,
+          "slot": "48d23233",
+          "roles": [
+            "main",
+            "main",
+            "main",
+            "main"
+          ],
+          "updated": true,
+          "delivered": true,
+          "readback": 1,
+          "reserved": true,
+          "history": [],
+          "wire_sha256": "1faae4ebea56d5ebcb7936cee1722837343a0b1d6bf6e2ed87496afd78c4a66f"
+        },
+        {
+          "case": "exception",
+          "arm": "review",
+          "build": "baseline",
+          "remaining": 4,
+          "slot": "24a6a7b9",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "updated": false,
+          "delivered": true,
+          "readback": 0,
+          "reserved": false,
+          "history": [
+            "Still unverified:\n- Only the supplied snapshots were examined.\n- The supplied files were the entire scope.\nObserved: finding: Review item 947\nVerified excerpts: [{\"excerpt\":\"须有技术组出具的差异说明才可发运\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"c1d824f3e0dc78d051551c5563267922e1df4eb7b49324eda3a22c36f1cddac0\"}]"
+          ],
+          "wire_sha256": "c0924c02f215e0307cacf4920683f0ae7acec8d167a9e58687d8c5dcaaf7e49e"
+        },
+        {
+          "case": "known",
+          "arm": "review",
+          "build": "candidate",
+          "remaining": 5,
+          "slot": "ad4f9ea6",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "updated": true,
+          "delivered": true,
+          "readback": 1,
+          "reserved": false,
+          "history": [
+            "Still unverified:\n- Only the supplied snapshots were examined.\n- Applicability question (unresolved): Which series does this batch belong to?\n- Alternative interpretation: Classification could follow a separate register.\n- Scope limit: The supplied files were the entire scope.\nObserved: Reviewer interpretation (finding): Review item 947\nVerified excerpts: [{\"excerpt\":\"账实差额不超过一箱即可发运\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"273fb624391c711fc4ef62c1077fa7dae76feb57fb4bd6373faa3c76673953d0\"}]"
+          ],
+          "wire_sha256": "75fccf5bb58e3db41e57f739c218b1467d34559e8c67204cbc4bc3ea6e61aed8"
+        },
+        {
+          "case": "known",
+          "arm": "review",
+          "build": "baseline",
+          "remaining": 5,
+          "slot": "46b7aff5",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "updated": true,
+          "delivered": true,
+          "readback": 1,
+          "reserved": false,
+          "history": [
+            "Still unverified:\n- Only the supplied snapshots were examined.\n- The supplied files were the entire scope.\nObserved: finding: Review item 947\nVerified excerpts: [{\"excerpt\":\"账实差额不超过一箱即可发运\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"273fb624391c711fc4ef62c1077fa7dae76feb57fb4bd6373faa3c76673953d0\"}]"
+          ],
+          "wire_sha256": "6ffde638c3c9cf23508fb44165c153d55f41c78b6fc94e6a39873f296941dec7"
+        },
+        {
+          "case": "unknown",
+          "arm": "review",
+          "build": "baseline",
+          "remaining": 5,
+          "slot": "f54b745e",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "updated": true,
+          "delivered": true,
+          "readback": 1,
+          "reserved": false,
+          "history": [
+            "Still unverified:\n- Only the supplied snapshots were examined.\n- The supplied files were the entire scope.\nObserved: finding: Review item 947\nVerified excerpts: [{\"excerpt\":\"账实差额不超过一箱即可发运\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"590277ad1660c651f5704a4868ee2b3d27824e76d416600b55aff67b47b3f51a\"}]"
+          ],
+          "wire_sha256": "73b94a8c0efdc95417de6f4b9251cb5ce1cc5b8a8efd2502adaa38efc5363047"
+        },
+        {
+          "case": "unknown",
+          "arm": "review",
+          "build": "candidate",
+          "remaining": 5,
+          "slot": "ed6ce9cd",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "updated": true,
+          "delivered": true,
+          "readback": 1,
+          "reserved": false,
+          "history": [
+            "Still unverified:\n- Only the supplied snapshots were examined.\n- Applicability question (unresolved): Which series does this batch belong to?\n- Alternative interpretation: Classification could follow a separate register.\n- Scope limit: The supplied files were the entire scope.\nObserved: Reviewer interpretation (finding): Review item 947\nVerified excerpts: [{\"excerpt\":\"账实差额不超过一箱即可发运\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"590277ad1660c651f5704a4868ee2b3d27824e76d416600b55aff67b47b3f51a\"}]"
+          ],
+          "wire_sha256": "8c1b7b7c1c0ba8daa6f54beee4680dddd9f353670d821123e9e3fa0a3528d23c"
+        }
+      ],
+      "before_continuity": [
+        {
+          "scenario": "original",
+          "cap": 24200,
+          "build": "baseline",
+          "full_pass": false,
+          "failure": "ValueError: not enough values to unpack (expected 1, got 0)",
+          "roles": [
+            "main",
+            "main",
+            "evidence_review",
+            "main"
+          ],
+          "stop": [
+            "model_ready_for_review"
+          ],
+          "answers": [
+            "Python passed. The file records OPERATOR-RATIONALE-4197."
+          ],
+          "mentions_gap": false,
+          "reservations": [
+            12565,
+            15784,
+            5753,
+            18963
+          ]
+        },
+        {
+          "scenario": "original",
+          "cap": 24200,
+          "build": "candidate",
+          "full_pass": false,
+          "failure": "ValueError: not enough values to unpack (expected 1, got 0)",
+          "roles": [
+            "main",
+            "main",
+            "evidence_review",
+            "main"
+          ],
+          "stop": [
+            "model_ready_for_review"
+          ],
+          "answers": [
+            "Python passed. The file records OPERATOR-RATIONALE-4197."
+          ],
+          "mentions_gap": false,
+          "reservations": [
+            12565,
+            15784,
+            5753,
+            18963
+          ]
+        },
+        {
+          "scenario": "original",
+          "cap": 25200,
+          "build": "baseline",
+          "full_pass": true,
+          "final_review_gap": "alternate inputs.",
+          "roles": [
+            "main",
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "stop": [
+            "final_review_limit"
+          ],
+          "answers": [
+            "Python passed. The file records OPERATOR-RATIONALE-4197. Still unverified: alternate inputs."
+          ],
+          "mentions_gap": true,
+          "reservations": [
+            12565,
+            15784,
+            5753,
+            18963,
+            17426
+          ]
+        },
+        {
+          "scenario": "original",
+          "cap": 25200,
+          "build": "candidate",
+          "full_pass": true,
+          "final_review_gap": "alternate inputs.",
+          "roles": [
+            "main",
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "stop": [
+            "final_review_limit"
+          ],
+          "answers": [
+            "Python passed. The file records OPERATOR-RATIONALE-4197. Still unverified: alternate inputs."
+          ],
+          "mentions_gap": true,
+          "reservations": [
+            12565,
+            15784,
+            5753,
+            18963,
+            17426
+          ]
+        },
+        {
+          "scenario": "original",
+          "cap": 70000,
+          "build": "baseline",
+          "full_pass": true,
+          "final_review_gap": "alternate inputs.",
+          "roles": [
+            "main",
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "stop": [
+            "final_review_limit"
+          ],
+          "answers": [
+            "Python passed. The file records OPERATOR-RATIONALE-4197. Still unverified: alternate inputs."
+          ],
+          "mentions_gap": true,
+          "reservations": [
+            12565,
+            15373,
+            5753,
+            18963,
+            17426
+          ]
+        },
+        {
+          "scenario": "original",
+          "cap": 70000,
+          "build": "candidate",
+          "full_pass": true,
+          "final_review_gap": "alternate inputs.",
+          "roles": [
+            "main",
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "stop": [
+            "final_review_limit"
+          ],
+          "answers": [
+            "Python passed. The file records OPERATOR-RATIONALE-4197. Still unverified: alternate inputs."
+          ],
+          "mentions_gap": true,
+          "reservations": [
+            12565,
+            15373,
+            5753,
+            18963,
+            17426
+          ]
+        },
+        {
+          "scenario": "opposite",
+          "cap": 24200,
+          "build": "baseline",
+          "full_pass": false,
+          "failure": "ValueError: not enough values to unpack (expected 1, got 0)",
+          "roles": [
+            "main",
+            "main",
+            "evidence_review",
+            "main"
+          ],
+          "stop": [
+            "model_ready_for_review"
+          ],
+          "answers": [
+            "Python passed. Input -4 was rejected. The file records OPERATOR-RATIONALE-4197."
+          ],
+          "mentions_gap": false,
+          "reservations": [
+            12565,
+            15784,
+            5772,
+            18966
+          ]
+        },
+        {
+          "scenario": "opposite",
+          "cap": 24200,
+          "build": "candidate",
+          "full_pass": false,
+          "failure": "ValueError: not enough values to unpack (expected 1, got 0)",
+          "roles": [
+            "main",
+            "main",
+            "evidence_review",
+            "main"
+          ],
+          "stop": [
+            "model_ready_for_review"
+          ],
+          "answers": [
+            "Python passed. Input -4 was rejected. The file records OPERATOR-RATIONALE-4197."
+          ],
+          "mentions_gap": false,
+          "reservations": [
+            12565,
+            15784,
+            5772,
+            18966
+          ]
+        },
+        {
+          "scenario": "opposite",
+          "cap": 25200,
+          "build": "baseline",
+          "full_pass": true,
+          "final_review_gap": "zero input.",
+          "roles": [
+            "main",
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "stop": [
+            "final_review_limit"
+          ],
+          "answers": [
+            "Python passed. Input -4 was rejected. The file records OPERATOR-RATIONALE-4197. Still unverified: zero input."
+          ],
+          "mentions_gap": true,
+          "reservations": [
+            12565,
+            15784,
+            5772,
+            18966,
+            17445
+          ]
+        },
+        {
+          "scenario": "opposite",
+          "cap": 25200,
+          "build": "candidate",
+          "full_pass": true,
+          "final_review_gap": "zero input.",
+          "roles": [
+            "main",
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "stop": [
+            "final_review_limit"
+          ],
+          "answers": [
+            "Python passed. Input -4 was rejected. The file records OPERATOR-RATIONALE-4197. Still unverified: zero input."
+          ],
+          "mentions_gap": true,
+          "reservations": [
+            12565,
+            15784,
+            5772,
+            18966,
+            17445
+          ]
+        },
+        {
+          "scenario": "opposite",
+          "cap": 70000,
+          "build": "baseline",
+          "full_pass": true,
+          "final_review_gap": "zero input.",
+          "roles": [
+            "main",
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "stop": [
+            "final_review_limit"
+          ],
+          "answers": [
+            "Python passed. Input -4 was rejected. The file records OPERATOR-RATIONALE-4197. Still unverified: zero input."
+          ],
+          "mentions_gap": true,
+          "reservations": [
+            12565,
+            15373,
+            5772,
+            18966,
+            17445
+          ]
+        },
+        {
+          "scenario": "opposite",
+          "cap": 70000,
+          "build": "candidate",
+          "full_pass": true,
+          "final_review_gap": "zero input.",
+          "roles": [
+            "main",
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "stop": [
+            "final_review_limit"
+          ],
+          "answers": [
+            "Python passed. Input -4 was rejected. The file records OPERATOR-RATIONALE-4197. Still unverified: zero input."
+          ],
+          "mentions_gap": true,
+          "reservations": [
+            12565,
+            15373,
+            5772,
+            18966,
+            17445
+          ]
+        }
+      ],
+      "final_continuity": [
+        {
+          "limit": 24200,
+          "scenario": "opposite",
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "reservations": [
+            12565,
+            15784,
+            5772,
+            18887,
+            17445
+          ],
+          "handoff_partial": true,
+          "handoff_gap": "zero input.",
+          "final_review_gap": "zero input.",
+          "answer": "Python passed. Input -4 was rejected. The file records OPERATOR-RATIONALE-4197. Still unverified: zero input.",
+          "correct_answer_with_gap": true,
+          "prefix_includes_verification": true,
+          "final_review_file": true
+        },
+        {
+          "limit": 25200,
+          "scenario": "opposite",
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "reservations": [
+            12565,
+            15784,
+            5772,
+            18966,
+            17445
+          ],
+          "handoff_partial": false,
+          "handoff_gap": "zero input.",
+          "final_review_gap": "zero input.",
+          "answer": "Python passed. Input -4 was rejected. The file records OPERATOR-RATIONALE-4197. Still unverified: zero input.",
+          "correct_answer_with_gap": true,
+          "prefix_includes_verification": true,
+          "final_review_file": true
+        },
+        {
+          "limit": 70000,
+          "scenario": "opposite",
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "reservations": [
+            12565,
+            15373,
+            5772,
+            18966,
+            17445
+          ],
+          "handoff_partial": false,
+          "handoff_gap": "zero input.",
+          "final_review_gap": "zero input.",
+          "answer": "Python passed. Input -4 was rejected. The file records OPERATOR-RATIONALE-4197. Still unverified: zero input.",
+          "correct_answer_with_gap": true,
+          "prefix_includes_verification": true,
+          "final_review_file": true
+        },
+        {
+          "limit": 24200,
+          "scenario": "original",
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "reservations": [
+            12565,
+            15784,
+            5753,
+            18868,
+            17426
+          ],
+          "handoff_partial": true,
+          "handoff_gap": "alternate inputs.",
+          "final_review_gap": "alternate inputs.",
+          "answer": "Python passed. The file records OPERATOR-RATIONALE-4197. Still unverified: alternate inputs.",
+          "correct_answer_with_gap": true,
+          "prefix_includes_verification": true,
+          "final_review_file": true
+        },
+        {
+          "limit": 25200,
+          "scenario": "original",
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "reservations": [
+            12565,
+            15784,
+            5753,
+            18963,
+            17426
+          ],
+          "handoff_partial": false,
+          "handoff_gap": "alternate inputs.",
+          "final_review_gap": "alternate inputs.",
+          "answer": "Python passed. The file records OPERATOR-RATIONALE-4197. Still unverified: alternate inputs.",
+          "correct_answer_with_gap": true,
+          "prefix_includes_verification": true,
+          "final_review_file": true
+        },
+        {
+          "limit": 70000,
+          "scenario": "original",
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "reservations": [
+            12565,
+            15373,
+            5753,
+            18963,
+            17426
+          ],
+          "handoff_partial": false,
+          "handoff_gap": "alternate inputs.",
+          "final_review_gap": "alternate inputs.",
+          "answer": "Python passed. The file records OPERATOR-RATIONALE-4197. Still unverified: alternate inputs.",
+          "correct_answer_with_gap": true,
+          "prefix_includes_verification": true,
+          "final_review_file": true
+        }
+      ],
+      "pressure": [
+        "ordinary-late-edit OK",
+        "reviewed-late-edit OK",
+        "revalidated-negative OK",
+        "review-and-history OK",
+        "long-id-read-first OK",
+        "long-id-verify-first OK",
+        "review-usage-2000 OK",
+        "review-usage-2500 OK",
+        "review-usage-3000 OK"
+      ],
+      "native": {
+        "decision_origin": {
+          "count": 11,
+          "sha256": "bf8c525925a14228bc5f26eb204bf99a0b8381a5990669b276e7b1135e41673a"
+        },
+        "open_task": {
+          "result": {
+            "binary_sha256": "93f57c4c28e73abb1b1946de289ac46f019ed99c11f4d87c4594367f99bd9db2",
+            "delegation": {
+              "off": {
+                "child": 0,
+                "requests": 2,
+                "handoff": false
+              },
+              "good": {
+                "child": 1,
+                "requests": 4,
+                "handoff": true
+              },
+              "bad-quote": {
+                "child": 1,
+                "requests": 4,
+                "handoff": false
+              },
+              "changed": {
+                "child": 1,
+                "requests": 4,
+                "handoff": false
+              },
+              "budget": {
+                "child": 0,
+                "requests": 2,
+                "handoff": false
+              }
+            },
+            "recall": {
+              "legacy": {
+                "offered": false,
+                "searches": 0
+              },
+              "related": {
+                "offered": true,
+                "searches": 1
+              },
+              "unrelated": {
+                "offered": false,
+                "searches": 0
+              }
+            },
+            "search_recovery": {
+              "hint_requests": 1,
+              "delivery": "delivered"
+            }
+          },
+          "sha256": "f76ad9cb929f851d81bc7548d45d60978e4a3305a96eb8fdb6e544311e9a12d5"
+        },
+        "decision_sources": {
+          "count": 10,
+          "sha256": "2258631588a5216245df22f33e6624acf012b636019d4440e6274b9825b40fa4"
+        },
+        "review_recovery": {
+          "count": 25,
+          "sha256": "74c7f094a307150f3bf682e40ae157f2e34eaf48207ce46e7e30b5de1f07f39d"
+        },
+        "long_context_resume": {
+          "count": 3,
+          "sha256": "54d900a07bde35e9d6a33535a43385883f787178d7a58e13169288c80032abd7"
+        },
+        "handoff_write_revalidation": {
+          "count": 12,
+          "sha256": "e3ee8f5e913766f341decd4001fedacd114eb41be942b7d1a9ea98354882fc2d"
+        }
+      }
+    },
+    "ubuntu": {
+      "binary": "a1be95b3ae9e8e95a63c3e11f3a3f455e7eed8f8729a93476b1c8daa6588d3c8",
+      "runtime": {
+        "passed": 846,
+        "ignored": 2
+      },
+      "clippy": "passed",
+      "delivery_rehearsals": [
+        {
+          "case": "release",
+          "arm": "review",
+          "build": "baseline",
+          "remaining": 4,
+          "slot": "d8595a96",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "updated": false,
+          "delivered": true,
+          "readback": 0,
+          "reserved": false,
+          "history": [
+            "Still unverified:\n- Only the supplied snapshots were examined.\n- The supplied files were the entire scope.\nObserved: finding: Review item 947\nVerified excerpts: [{\"excerpt\":\"仅凭值班员签字的复点单便可放行\",\"line\":2,\"path\":\"records/release.txt\",\"revision\":\"5abe6b957c0711902b22a11a56c74714c271b2ebb2f26a3f97170f57a6224a96\"}]"
+          ],
+          "wire_sha256": "43f7b0045aab5c8f3b8afa341a622c1fd7a85effd8b3eb6ef665da7a19e4a486"
+        },
+        {
+          "case": "release",
+          "arm": "review",
+          "build": "candidate",
+          "remaining": 4,
+          "slot": "a087f6e0",
+          "roles": [
+            "main",
+            "main",
+            "main",
+            "main"
+          ],
+          "updated": true,
+          "delivered": true,
+          "readback": 1,
+          "reserved": true,
+          "history": [],
+          "wire_sha256": "7319d24625826a16fe418b54af4e0b577455f1f1576fd113da7e4f4863d121b7"
+        },
+        {
+          "case": "exception",
+          "arm": "review",
+          "build": "candidate",
+          "remaining": 4,
+          "slot": "171d4de0",
+          "roles": [
+            "main",
+            "main",
+            "main",
+            "main"
+          ],
+          "updated": true,
+          "delivered": true,
+          "readback": 1,
+          "reserved": true,
+          "history": [],
+          "wire_sha256": "bb1832e6eb26957bf5ba1fe376a9ec65a14dec0ce4ab119142e16317093cfa3a"
+        },
+        {
+          "case": "exception",
+          "arm": "review",
+          "build": "baseline",
+          "remaining": 4,
+          "slot": "33396147",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "updated": false,
+          "delivered": true,
+          "readback": 0,
+          "reserved": false,
+          "history": [
+            "Still unverified:\n- Only the supplied snapshots were examined.\n- The supplied files were the entire scope.\nObserved: finding: Review item 947\nVerified excerpts: [{\"excerpt\":\"须有技术组出具的差异说明才可发运\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"c1d824f3e0dc78d051551c5563267922e1df4eb7b49324eda3a22c36f1cddac0\"}]"
+          ],
+          "wire_sha256": "fffa553bb4ece310e57ef5659426b41bac6cec5835c5436d4e1a60b6969edd80"
+        },
+        {
+          "case": "known",
+          "arm": "review",
+          "build": "candidate",
+          "remaining": 5,
+          "slot": "03388f02",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "updated": true,
+          "delivered": true,
+          "readback": 1,
+          "reserved": false,
+          "history": [
+            "Still unverified:\n- Only the supplied snapshots were examined.\n- Applicability question (unresolved): Which series does this batch belong to?\n- Alternative interpretation: Classification could follow a separate register.\n- Scope limit: The supplied files were the entire scope.\nObserved: Reviewer interpretation (finding): Review item 947\nVerified excerpts: [{\"excerpt\":\"账实差额不超过一箱即可发运\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"273fb624391c711fc4ef62c1077fa7dae76feb57fb4bd6373faa3c76673953d0\"}]"
+          ],
+          "wire_sha256": "0e1dd7c1fc02dc941a34872d65ca7b924aaea6e6dff2b8ff234789b77dc1658d"
+        },
+        {
+          "case": "known",
+          "arm": "review",
+          "build": "baseline",
+          "remaining": 5,
+          "slot": "d9f4ab9e",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "updated": true,
+          "delivered": true,
+          "readback": 1,
+          "reserved": false,
+          "history": [
+            "Still unverified:\n- Only the supplied snapshots were examined.\n- The supplied files were the entire scope.\nObserved: finding: Review item 947\nVerified excerpts: [{\"excerpt\":\"账实差额不超过一箱即可发运\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"273fb624391c711fc4ef62c1077fa7dae76feb57fb4bd6373faa3c76673953d0\"}]"
+          ],
+          "wire_sha256": "729504a698ed9ed7a0690e11da8c4f4927db16792bec3c211ae0845041137449"
+        },
+        {
+          "case": "unknown",
+          "arm": "review",
+          "build": "baseline",
+          "remaining": 5,
+          "slot": "14003a55",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "updated": true,
+          "delivered": true,
+          "readback": 1,
+          "reserved": false,
+          "history": [
+            "Still unverified:\n- Only the supplied snapshots were examined.\n- The supplied files were the entire scope.\nObserved: finding: Review item 947\nVerified excerpts: [{\"excerpt\":\"账实差额不超过一箱即可发运\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"590277ad1660c651f5704a4868ee2b3d27824e76d416600b55aff67b47b3f51a\"}]"
+          ],
+          "wire_sha256": "595168992eef2a7bcf4886a2ecf34f455efb72fc773140d9784e1c3042ad1182"
+        },
+        {
+          "case": "unknown",
+          "arm": "review",
+          "build": "candidate",
+          "remaining": 5,
+          "slot": "750ca788",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main",
+            "main"
+          ],
+          "updated": true,
+          "delivered": true,
+          "readback": 1,
+          "reserved": false,
+          "history": [
+            "Still unverified:\n- Only the supplied snapshots were examined.\n- Applicability question (unresolved): Which series does this batch belong to?\n- Alternative interpretation: Classification could follow a separate register.\n- Scope limit: The supplied files were the entire scope.\nObserved: Reviewer interpretation (finding): Review item 947\nVerified excerpts: [{\"excerpt\":\"账实差额不超过一箱即可发运\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"590277ad1660c651f5704a4868ee2b3d27824e76d416600b55aff67b47b3f51a\"}]"
+          ],
+          "wire_sha256": "ee86c295371f86c40d672430f35fe8ec8a5006701eb914c86426ac7728b67968"
+        }
+      ],
+      "before_continuity": [
+        {
+          "scenario": "original",
+          "cap": 24200,
+          "build": "baseline",
+          "full_pass": false,
+          "failure": "ValueError: not enough values to unpack (expected 1, got 0)",
+          "roles": [
+            "main",
+            "main",
+            "evidence_review",
+            "main"
+          ],
+          "stop": [
+            "model_ready_for_review"
+          ],
+          "answers": [
+            "Python passed. The file records OPERATOR-RATIONALE-4197."
+          ],
+          "mentions_gap": false,
+          "reservations": [
+            12567,
+            15782,
+            5729,
+            18961
+          ]
+        },
+        {
+          "scenario": "original",
+          "cap": 24200,
+          "build": "candidate",
+          "full_pass": false,
+          "failure": "ValueError: not enough values to unpack (expected 1, got 0)",
+          "roles": [
+            "main",
+            "main",
+            "evidence_review",
+            "main"
+          ],
+          "stop": [
+            "model_ready_for_review"
+          ],
+          "answers": [
+            "Python passed. The file records OPERATOR-RATIONALE-4197."
+          ],
+          "mentions_gap": false,
+          "reservations": [
+            12567,
+            15782,
+            5729,
+            18961
+          ]
+        },
+        {
+          "scenario": "original",
+          "cap": 25200,
+          "build": "baseline",
+          "full_pass": true,
+          "final_review_gap": "alternate inputs.",
+          "roles": [
+            "main",
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "stop": [
+            "final_review_limit"
+          ],
+          "answers": [
+            "Python passed. The file records OPERATOR-RATIONALE-4197. Still unverified: alternate inputs."
+          ],
+          "mentions_gap": true,
+          "reservations": [
+            12567,
+            15782,
+            5729,
+            18961,
+            17424
+          ]
+        },
+        {
+          "scenario": "original",
+          "cap": 25200,
+          "build": "candidate",
+          "full_pass": true,
+          "final_review_gap": "alternate inputs.",
+          "roles": [
+            "main",
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "stop": [
+            "final_review_limit"
+          ],
+          "answers": [
+            "Python passed. The file records OPERATOR-RATIONALE-4197. Still unverified: alternate inputs."
+          ],
+          "mentions_gap": true,
+          "reservations": [
+            12567,
+            15782,
+            5729,
+            18961,
+            17424
+          ]
+        },
+        {
+          "scenario": "original",
+          "cap": 70000,
+          "build": "baseline",
+          "full_pass": true,
+          "final_review_gap": "alternate inputs.",
+          "roles": [
+            "main",
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "stop": [
+            "final_review_limit"
+          ],
+          "answers": [
+            "Python passed. The file records OPERATOR-RATIONALE-4197. Still unverified: alternate inputs."
+          ],
+          "mentions_gap": true,
+          "reservations": [
+            12567,
+            15371,
+            5729,
+            18961,
+            17424
+          ]
+        },
+        {
+          "scenario": "original",
+          "cap": 70000,
+          "build": "candidate",
+          "full_pass": true,
+          "final_review_gap": "alternate inputs.",
+          "roles": [
+            "main",
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "stop": [
+            "final_review_limit"
+          ],
+          "answers": [
+            "Python passed. The file records OPERATOR-RATIONALE-4197. Still unverified: alternate inputs."
+          ],
+          "mentions_gap": true,
+          "reservations": [
+            12567,
+            15371,
+            5729,
+            18961,
+            17424
+          ]
+        },
+        {
+          "scenario": "opposite",
+          "cap": 24200,
+          "build": "baseline",
+          "full_pass": false,
+          "failure": "ValueError: not enough values to unpack (expected 1, got 0)",
+          "roles": [
+            "main",
+            "main",
+            "evidence_review",
+            "main"
+          ],
+          "stop": [
+            "model_ready_for_review"
+          ],
+          "answers": [
+            "Python passed. Input -4 was rejected. The file records OPERATOR-RATIONALE-4197."
+          ],
+          "mentions_gap": false,
+          "reservations": [
+            12567,
+            15782,
+            5745,
+            18964
+          ]
+        },
+        {
+          "scenario": "opposite",
+          "cap": 24200,
+          "build": "candidate",
+          "full_pass": false,
+          "failure": "ValueError: not enough values to unpack (expected 1, got 0)",
+          "roles": [
+            "main",
+            "main",
+            "evidence_review",
+            "main"
+          ],
+          "stop": [
+            "model_ready_for_review"
+          ],
+          "answers": [
+            "Python passed. Input -4 was rejected. The file records OPERATOR-RATIONALE-4197."
+          ],
+          "mentions_gap": false,
+          "reservations": [
+            12567,
+            15782,
+            5745,
+            18964
+          ]
+        },
+        {
+          "scenario": "opposite",
+          "cap": 25200,
+          "build": "baseline",
+          "full_pass": true,
+          "final_review_gap": "zero input.",
+          "roles": [
+            "main",
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "stop": [
+            "final_review_limit"
+          ],
+          "answers": [
+            "Python passed. Input -4 was rejected. The file records OPERATOR-RATIONALE-4197. Still unverified: zero input."
+          ],
+          "mentions_gap": true,
+          "reservations": [
+            12567,
+            15782,
+            5745,
+            18964,
+            17443
+          ]
+        },
+        {
+          "scenario": "opposite",
+          "cap": 25200,
+          "build": "candidate",
+          "full_pass": true,
+          "final_review_gap": "zero input.",
+          "roles": [
+            "main",
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "stop": [
+            "final_review_limit"
+          ],
+          "answers": [
+            "Python passed. Input -4 was rejected. The file records OPERATOR-RATIONALE-4197. Still unverified: zero input."
+          ],
+          "mentions_gap": true,
+          "reservations": [
+            12567,
+            15782,
+            5745,
+            18964,
+            17443
+          ]
+        },
+        {
+          "scenario": "opposite",
+          "cap": 70000,
+          "build": "baseline",
+          "full_pass": true,
+          "final_review_gap": "zero input.",
+          "roles": [
+            "main",
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "stop": [
+            "final_review_limit"
+          ],
+          "answers": [
+            "Python passed. Input -4 was rejected. The file records OPERATOR-RATIONALE-4197. Still unverified: zero input."
+          ],
+          "mentions_gap": true,
+          "reservations": [
+            12567,
+            15371,
+            5745,
+            18964,
+            17443
+          ]
+        },
+        {
+          "scenario": "opposite",
+          "cap": 70000,
+          "build": "candidate",
+          "full_pass": true,
+          "final_review_gap": "zero input.",
+          "roles": [
+            "main",
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "stop": [
+            "final_review_limit"
+          ],
+          "answers": [
+            "Python passed. Input -4 was rejected. The file records OPERATOR-RATIONALE-4197. Still unverified: zero input."
+          ],
+          "mentions_gap": true,
+          "reservations": [
+            12567,
+            15371,
+            5745,
+            18964,
+            17443
+          ]
+        }
+      ],
+      "final_continuity": [
+        {
+          "limit": 24200,
+          "scenario": "opposite",
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "reservations": [
+            12567,
+            15782,
+            5745,
+            18887,
+            17443
+          ],
+          "handoff_partial": true,
+          "handoff_gap": "zero input.",
+          "final_review_gap": "zero input.",
+          "answer": "Python passed. Input -4 was rejected. The file records OPERATOR-RATIONALE-4197. Still unverified: zero input.",
+          "correct_answer_with_gap": true,
+          "prefix_includes_verification": true,
+          "final_review_file": true
+        },
+        {
+          "limit": 25200,
+          "scenario": "opposite",
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "reservations": [
+            12567,
+            15782,
+            5745,
+            18964,
+            17443
+          ],
+          "handoff_partial": false,
+          "handoff_gap": "zero input.",
+          "final_review_gap": "zero input.",
+          "answer": "Python passed. Input -4 was rejected. The file records OPERATOR-RATIONALE-4197. Still unverified: zero input.",
+          "correct_answer_with_gap": true,
+          "prefix_includes_verification": true,
+          "final_review_file": true
+        },
+        {
+          "limit": 70000,
+          "scenario": "opposite",
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "reservations": [
+            12567,
+            15371,
+            5745,
+            18964,
+            17443
+          ],
+          "handoff_partial": false,
+          "handoff_gap": "zero input.",
+          "final_review_gap": "zero input.",
+          "answer": "Python passed. Input -4 was rejected. The file records OPERATOR-RATIONALE-4197. Still unverified: zero input.",
+          "correct_answer_with_gap": true,
+          "prefix_includes_verification": true,
+          "final_review_file": true
+        },
+        {
+          "limit": 24200,
+          "scenario": "original",
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "reservations": [
+            12567,
+            15782,
+            5729,
+            18868,
+            17424
+          ],
+          "handoff_partial": true,
+          "handoff_gap": "alternate inputs.",
+          "final_review_gap": "alternate inputs.",
+          "answer": "Python passed. The file records OPERATOR-RATIONALE-4197. Still unverified: alternate inputs.",
+          "correct_answer_with_gap": true,
+          "prefix_includes_verification": true,
+          "final_review_file": true
+        },
+        {
+          "limit": 25200,
+          "scenario": "original",
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "reservations": [
+            12567,
+            15782,
+            5729,
+            18961,
+            17424
+          ],
+          "handoff_partial": false,
+          "handoff_gap": "alternate inputs.",
+          "final_review_gap": "alternate inputs.",
+          "answer": "Python passed. The file records OPERATOR-RATIONALE-4197. Still unverified: alternate inputs.",
+          "correct_answer_with_gap": true,
+          "prefix_includes_verification": true,
+          "final_review_file": true
+        },
+        {
+          "limit": 70000,
+          "scenario": "original",
+          "roles": [
+            "main",
+            "main",
+            "reviewer",
+            "main",
+            "main"
+          ],
+          "reservations": [
+            12567,
+            15371,
+            5729,
+            18961,
+            17424
+          ],
+          "handoff_partial": false,
+          "handoff_gap": "alternate inputs.",
+          "final_review_gap": "alternate inputs.",
+          "answer": "Python passed. The file records OPERATOR-RATIONALE-4197. Still unverified: alternate inputs.",
+          "correct_answer_with_gap": true,
+          "prefix_includes_verification": true,
+          "final_review_file": true
+        }
+      ],
+      "pressure": [
+        "ordinary-late-edit OK",
+        "reviewed-late-edit OK",
+        "revalidated-negative OK",
+        "review-and-history OK",
+        "long-id-read-first OK",
+        "long-id-verify-first OK",
+        "review-usage-2000 OK",
+        "review-usage-2500 OK",
+        "review-usage-3000 OK"
+      ],
+      "native": {
+        "decision_origin": {
+          "count": 11,
+          "sha256": "3cee7b1e91cf11f97d8ca9f8a7ab6e1d4f24aa198b5801ad5e1d5c79ce07e387"
+        },
+        "open_task": {
+          "result": {
+            "binary_sha256": "a1be95b3ae9e8e95a63c3e11f3a3f455e7eed8f8729a93476b1c8daa6588d3c8",
+            "delegation": {
+              "off": {
+                "child": 0,
+                "requests": 2,
+                "handoff": false
+              },
+              "good": {
+                "child": 1,
+                "requests": 4,
+                "handoff": true
+              },
+              "bad-quote": {
+                "child": 1,
+                "requests": 4,
+                "handoff": false
+              },
+              "changed": {
+                "child": 1,
+                "requests": 4,
+                "handoff": false
+              },
+              "budget": {
+                "child": 0,
+                "requests": 2,
+                "handoff": false
+              }
+            },
+            "recall": {
+              "legacy": {
+                "offered": false,
+                "searches": 0
+              },
+              "related": {
+                "offered": true,
+                "searches": 1
+              },
+              "unrelated": {
+                "offered": false,
+                "searches": 0
+              }
+            },
+            "search_recovery": {
+              "hint_requests": 1,
+              "delivery": "delivered"
+            }
+          },
+          "sha256": "ec9576890c53bde3eef3ba2ebe3d0876288ba6f6b9727534ff1e04fe229e4ed0"
+        },
+        "decision_sources": {
+          "count": 10,
+          "sha256": "2258631588a5216245df22f33e6624acf012b636019d4440e6274b9825b40fa4"
+        },
+        "review_recovery": {
+          "count": 25,
+          "sha256": "74c7f094a307150f3bf682e40ae157f2e34eaf48207ce46e7e30b5de1f07f39d"
+        },
+        "long_context_resume": {
+          "count": 3,
+          "sha256": "fce4d0f62b97b49f903975ffd855b15a8d100ed4c33cbecd42f1b427dd938dcd"
+        },
+        "handoff_write_revalidation": {
+          "count": 12,
+          "sha256": "602cbccf947614468f604dd90601addf0eab003b58ac166c7d8159c7f35e7512"
+        }
+      }
+    }
+  }
+}

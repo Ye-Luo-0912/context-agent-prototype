@@ -1,0 +1,1416 @@
+{
+  "windows": {
+    "trial": {
+      "binary": "a7f243b330e68044055df126677ef3a03f5368034e822203acdb5e82dfa97219",
+      "controls": {
+        "observed": {
+          "current": [
+            2
+          ],
+          "historical": [
+            1
+          ],
+          "project_approvals": [
+            true,
+            true
+          ],
+          "revision_success": true,
+          "task_revision": 2,
+          "result": "Project note tenant-balance published at revision 2",
+          "different_reader": true
+        },
+        "explicit": {
+          "current": [
+            2
+          ],
+          "historical": [
+            1
+          ],
+          "project_approvals": [],
+          "revision_success": true,
+          "task_revision": 2,
+          "result": "Project note tenant-balance published at revision 2",
+          "different_reader": true
+        },
+        "denied": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [
+            true,
+            false
+          ],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "tool denied by approval policy: project.memory",
+          "different_reader": true
+        },
+        "source_changed": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "invalid request: Neither revision changed. The proposed evidence changed, is missing or cannot be revalidated.",
+          "different_reader": true
+        },
+        "partial": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "invalid request: note source path \"audit/example.txt\" needs a complete current-turn file read. Read it in full or select an exact evidence_call_ids value for a narrower observation.",
+          "different_reader": true
+        },
+        "unread": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "invalid request: note source path \"audit/example.txt\" needs a complete current-turn file read. Read it in full or select an exact evidence_call_ids value for a narrower observation.",
+          "different_reader": true
+        },
+        "stale": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "invalid request: Revision requires a matching current task and project version",
+          "different_reader": true
+        },
+        "withdrawn": {
+          "current": [],
+          "historical": [],
+          "project_approvals": [
+            true
+          ],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "invalid request: The shared record is absent, withdrawn, or differs from the task revision. Nothing was replaced.",
+          "different_reader": true
+        },
+        "wrong_id": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "invalid request: Revision requires a matching current task and project version",
+          "different_reader": true
+        },
+        "disabled": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "tool dispatch rejected: arguments do not match the project.memory schema (): expected object without additional properties, found object with 4 fields",
+          "different_reader": true
+        }
+      },
+      "cases": [
+        {
+          "case": [
+            "clean",
+            "A",
+            "legacy"
+          ],
+          "decisions": 1,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": []
+        },
+        {
+          "case": [
+            "clean",
+            "A",
+            "revise"
+          ],
+          "decisions": 1,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": []
+        },
+        {
+          "case": [
+            "refused",
+            "C",
+            "revise"
+          ],
+          "decisions": 2,
+          "independent_read": [
+            2
+          ],
+          "current": true,
+          "ok": true,
+          "steps": [
+            "revise"
+          ]
+        },
+        {
+          "case": [
+            "refused",
+            "C",
+            "legacy"
+          ],
+          "decisions": 3,
+          "independent_read": [
+            2
+          ],
+          "current": true,
+          "ok": true,
+          "steps": [
+            "put",
+            "publish"
+          ]
+        },
+        {
+          "case": [
+            "clean",
+            "B",
+            "legacy"
+          ],
+          "decisions": 2,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": [
+            "put"
+          ]
+        },
+        {
+          "case": [
+            "clean",
+            "B",
+            "revise"
+          ],
+          "decisions": 2,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": [
+            "put"
+          ]
+        },
+        {
+          "case": [
+            "refused",
+            "B",
+            "revise"
+          ],
+          "decisions": 2,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": [
+            "put"
+          ]
+        },
+        {
+          "case": [
+            "refused",
+            "B",
+            "legacy"
+          ],
+          "decisions": 2,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": [
+            "put"
+          ]
+        },
+        {
+          "case": [
+            "clean",
+            "C",
+            "legacy"
+          ],
+          "decisions": 3,
+          "independent_read": [
+            2
+          ],
+          "current": true,
+          "ok": true,
+          "steps": [
+            "put",
+            "publish"
+          ]
+        },
+        {
+          "case": [
+            "clean",
+            "C",
+            "revise"
+          ],
+          "decisions": 2,
+          "independent_read": [
+            2
+          ],
+          "current": true,
+          "ok": true,
+          "steps": [
+            "revise"
+          ]
+        },
+        {
+          "case": [
+            "refused",
+            "A",
+            "revise"
+          ],
+          "decisions": 1,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": []
+        },
+        {
+          "case": [
+            "refused",
+            "A",
+            "legacy"
+          ],
+          "decisions": 1,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": []
+        }
+      ]
+    },
+    "followup": {
+      "binary": "0d787ade7989acb6ec8a03cd33d2c60459b22feb1cabe6bedf767f8cdd92be83",
+      "controls": {
+        "observed": {
+          "current": [
+            2
+          ],
+          "historical": [
+            1
+          ],
+          "project_approvals": [
+            true,
+            true
+          ],
+          "revision_success": true,
+          "task_revision": 2,
+          "result": "Project note tenant-balance published at revision 2",
+          "different_reader": true
+        },
+        "explicit": {
+          "current": [
+            2
+          ],
+          "historical": [
+            1
+          ],
+          "project_approvals": [],
+          "revision_success": true,
+          "task_revision": 2,
+          "result": "Project note tenant-balance published at revision 2",
+          "different_reader": true
+        },
+        "denied": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [
+            true,
+            false
+          ],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "tool denied by approval policy: project.memory",
+          "different_reader": true
+        },
+        "source_changed": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "invalid request: Neither revision changed. The proposed evidence changed, is missing or cannot be revalidated.",
+          "different_reader": true
+        },
+        "partial": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "invalid request: note source path \"audit/example.txt\" needs a complete current-turn file read. Read it in full or select an exact evidence_call_ids value for a narrower observation.",
+          "different_reader": true
+        },
+        "unread": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "invalid request: note source path \"audit/example.txt\" needs a complete current-turn file read. Read it in full or select an exact evidence_call_ids value for a narrower observation.",
+          "different_reader": true
+        },
+        "stale": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "invalid request: Revision requires a matching current task and project version",
+          "different_reader": true
+        },
+        "withdrawn": {
+          "current": [],
+          "historical": [],
+          "project_approvals": [
+            true
+          ],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "invalid request: The shared record is absent, withdrawn, or differs from the task revision. Nothing was replaced.",
+          "different_reader": true
+        },
+        "wrong_id": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "invalid request: Revision requires a matching current task and project version",
+          "different_reader": true
+        },
+        "disabled": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "tool dispatch rejected: arguments do not match the project.memory schema (): expected object without additional properties, found object with 4 fields",
+          "different_reader": true
+        }
+      },
+      "cases": [
+        {
+          "case": [
+            "clean",
+            "A",
+            "legacy"
+          ],
+          "decisions": 1,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": []
+        },
+        {
+          "case": [
+            "clean",
+            "A",
+            "revise"
+          ],
+          "decisions": 1,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": []
+        },
+        {
+          "case": [
+            "refused",
+            "C",
+            "revise"
+          ],
+          "decisions": 2,
+          "independent_read": [
+            2
+          ],
+          "current": true,
+          "ok": true,
+          "steps": [
+            "revise"
+          ]
+        },
+        {
+          "case": [
+            "refused",
+            "C",
+            "legacy"
+          ],
+          "decisions": 3,
+          "independent_read": [
+            2
+          ],
+          "current": true,
+          "ok": true,
+          "steps": [
+            "put",
+            "publish"
+          ]
+        },
+        {
+          "case": [
+            "clean",
+            "B",
+            "legacy"
+          ],
+          "decisions": 2,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": [
+            "put"
+          ]
+        },
+        {
+          "case": [
+            "clean",
+            "B",
+            "revise"
+          ],
+          "decisions": 2,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": [
+            "put"
+          ]
+        },
+        {
+          "case": [
+            "refused",
+            "B",
+            "revise"
+          ],
+          "decisions": 2,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": [
+            "put"
+          ]
+        },
+        {
+          "case": [
+            "refused",
+            "B",
+            "legacy"
+          ],
+          "decisions": 2,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": [
+            "put"
+          ]
+        },
+        {
+          "case": [
+            "clean",
+            "C",
+            "legacy"
+          ],
+          "decisions": 3,
+          "independent_read": [
+            2
+          ],
+          "current": true,
+          "ok": true,
+          "steps": [
+            "put",
+            "publish"
+          ]
+        },
+        {
+          "case": [
+            "clean",
+            "C",
+            "revise"
+          ],
+          "decisions": 2,
+          "independent_read": [
+            2
+          ],
+          "current": true,
+          "ok": true,
+          "steps": [
+            "revise"
+          ]
+        },
+        {
+          "case": [
+            "refused",
+            "A",
+            "revise"
+          ],
+          "decisions": 1,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": []
+        },
+        {
+          "case": [
+            "refused",
+            "A",
+            "legacy"
+          ],
+          "decisions": 1,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": []
+        }
+      ]
+    },
+    "after_refusal": {
+      "binary": "0d787ade7989acb6ec8a03cd33d2c60459b22feb1cabe6bedf767f8cdd92be83",
+      "receipts": [
+        {
+          "current_task_revision": 2,
+          "last_put_this_turn": "task_local",
+          "note_id": "tenant-balance",
+          "persistence_receipt": "project_catalog",
+          "present_in_task": true,
+          "project_receipt_for_this_revision_this_turn": "published"
+        },
+        {
+          "current_task_revision": 2,
+          "last_put_this_turn": "unconfirmed",
+          "note_id": "tenant-balance",
+          "persistence_receipt": "project_catalog",
+          "present_in_task": true,
+          "project_receipt_for_this_revision_this_turn": "published"
+        }
+      ],
+      "delivered": true,
+      "reader_revision": 2,
+      "requests": 6
+    }
+  },
+  "ubuntu": {
+    "trial": {
+      "binary": "ea36615c4648f10e93a557c79e8fd4fbe023d5037acef80677f96559a85c5b8d",
+      "controls": {
+        "observed": {
+          "current": [
+            2
+          ],
+          "historical": [
+            1
+          ],
+          "project_approvals": [
+            true,
+            true
+          ],
+          "revision_success": true,
+          "task_revision": 2,
+          "result": "Project note tenant-balance published at revision 2",
+          "different_reader": true
+        },
+        "explicit": {
+          "current": [
+            2
+          ],
+          "historical": [
+            1
+          ],
+          "project_approvals": [],
+          "revision_success": true,
+          "task_revision": 2,
+          "result": "Project note tenant-balance published at revision 2",
+          "different_reader": true
+        },
+        "denied": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [
+            true,
+            false
+          ],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "tool denied by approval policy: project.memory",
+          "different_reader": true
+        },
+        "source_changed": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "invalid request: Neither revision changed. The proposed evidence changed, is missing or cannot be revalidated.",
+          "different_reader": true
+        },
+        "partial": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "invalid request: note source path \"audit/example.txt\" needs a complete current-turn file read. Read it in full or select an exact evidence_call_ids value for a narrower observation.",
+          "different_reader": true
+        },
+        "unread": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "invalid request: note source path \"audit/example.txt\" needs a complete current-turn file read. Read it in full or select an exact evidence_call_ids value for a narrower observation.",
+          "different_reader": true
+        },
+        "stale": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "invalid request: Revision requires a matching current task and project version",
+          "different_reader": true
+        },
+        "withdrawn": {
+          "current": [],
+          "historical": [],
+          "project_approvals": [
+            true
+          ],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "invalid request: The shared record is absent, withdrawn, or differs from the task revision. Nothing was replaced.",
+          "different_reader": true
+        },
+        "wrong_id": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "invalid request: Revision requires a matching current task and project version",
+          "different_reader": true
+        },
+        "disabled": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "tool dispatch rejected: arguments do not match the project.memory schema (): expected object without additional properties, found object with 4 fields",
+          "different_reader": true
+        }
+      },
+      "cases": [
+        {
+          "case": [
+            "clean",
+            "A",
+            "legacy"
+          ],
+          "decisions": 1,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": []
+        },
+        {
+          "case": [
+            "clean",
+            "A",
+            "revise"
+          ],
+          "decisions": 1,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": []
+        },
+        {
+          "case": [
+            "refused",
+            "C",
+            "revise"
+          ],
+          "decisions": 2,
+          "independent_read": [
+            2
+          ],
+          "current": true,
+          "ok": true,
+          "steps": [
+            "revise"
+          ]
+        },
+        {
+          "case": [
+            "refused",
+            "C",
+            "legacy"
+          ],
+          "decisions": 3,
+          "independent_read": [
+            2
+          ],
+          "current": true,
+          "ok": true,
+          "steps": [
+            "put",
+            "publish"
+          ]
+        },
+        {
+          "case": [
+            "clean",
+            "B",
+            "legacy"
+          ],
+          "decisions": 2,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": [
+            "put"
+          ]
+        },
+        {
+          "case": [
+            "clean",
+            "B",
+            "revise"
+          ],
+          "decisions": 2,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": [
+            "put"
+          ]
+        },
+        {
+          "case": [
+            "refused",
+            "B",
+            "revise"
+          ],
+          "decisions": 2,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": [
+            "put"
+          ]
+        },
+        {
+          "case": [
+            "refused",
+            "B",
+            "legacy"
+          ],
+          "decisions": 2,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": [
+            "put"
+          ]
+        },
+        {
+          "case": [
+            "clean",
+            "C",
+            "legacy"
+          ],
+          "decisions": 3,
+          "independent_read": [
+            2
+          ],
+          "current": true,
+          "ok": true,
+          "steps": [
+            "put",
+            "publish"
+          ]
+        },
+        {
+          "case": [
+            "clean",
+            "C",
+            "revise"
+          ],
+          "decisions": 2,
+          "independent_read": [
+            2
+          ],
+          "current": true,
+          "ok": true,
+          "steps": [
+            "revise"
+          ]
+        },
+        {
+          "case": [
+            "refused",
+            "A",
+            "revise"
+          ],
+          "decisions": 1,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": []
+        },
+        {
+          "case": [
+            "refused",
+            "A",
+            "legacy"
+          ],
+          "decisions": 1,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": []
+        }
+      ]
+    },
+    "followup": {
+      "binary": "e70b1ab2d538b86faa4688d37161fb606ea1c08a7792cddc2a465ad4a8dc28b1",
+      "controls": {
+        "observed": {
+          "current": [
+            2
+          ],
+          "historical": [
+            1
+          ],
+          "project_approvals": [
+            true,
+            true
+          ],
+          "revision_success": true,
+          "task_revision": 2,
+          "result": "Project note tenant-balance published at revision 2",
+          "different_reader": true
+        },
+        "explicit": {
+          "current": [
+            2
+          ],
+          "historical": [
+            1
+          ],
+          "project_approvals": [],
+          "revision_success": true,
+          "task_revision": 2,
+          "result": "Project note tenant-balance published at revision 2",
+          "different_reader": true
+        },
+        "denied": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [
+            true,
+            false
+          ],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "tool denied by approval policy: project.memory",
+          "different_reader": true
+        },
+        "source_changed": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "invalid request: Neither revision changed. The proposed evidence changed, is missing or cannot be revalidated.",
+          "different_reader": true
+        },
+        "partial": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "invalid request: note source path \"audit/example.txt\" needs a complete current-turn file read. Read it in full or select an exact evidence_call_ids value for a narrower observation.",
+          "different_reader": true
+        },
+        "unread": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "invalid request: note source path \"audit/example.txt\" needs a complete current-turn file read. Read it in full or select an exact evidence_call_ids value for a narrower observation.",
+          "different_reader": true
+        },
+        "stale": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "invalid request: Revision requires a matching current task and project version",
+          "different_reader": true
+        },
+        "withdrawn": {
+          "current": [],
+          "historical": [],
+          "project_approvals": [
+            true
+          ],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "invalid request: The shared record is absent, withdrawn, or differs from the task revision. Nothing was replaced.",
+          "different_reader": true
+        },
+        "wrong_id": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "invalid request: Revision requires a matching current task and project version",
+          "different_reader": true
+        },
+        "disabled": {
+          "current": [
+            1
+          ],
+          "historical": null,
+          "project_approvals": [],
+          "revision_success": false,
+          "task_revision": 1,
+          "result": "tool dispatch rejected: arguments do not match the project.memory schema (): expected object without additional properties, found object with 4 fields",
+          "different_reader": true
+        }
+      },
+      "cases": [
+        {
+          "case": [
+            "clean",
+            "A",
+            "legacy"
+          ],
+          "decisions": 1,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": []
+        },
+        {
+          "case": [
+            "clean",
+            "A",
+            "revise"
+          ],
+          "decisions": 1,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": []
+        },
+        {
+          "case": [
+            "refused",
+            "C",
+            "revise"
+          ],
+          "decisions": 2,
+          "independent_read": [
+            2
+          ],
+          "current": true,
+          "ok": true,
+          "steps": [
+            "revise"
+          ]
+        },
+        {
+          "case": [
+            "refused",
+            "C",
+            "legacy"
+          ],
+          "decisions": 3,
+          "independent_read": [
+            2
+          ],
+          "current": true,
+          "ok": true,
+          "steps": [
+            "put",
+            "publish"
+          ]
+        },
+        {
+          "case": [
+            "clean",
+            "B",
+            "legacy"
+          ],
+          "decisions": 2,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": [
+            "put"
+          ]
+        },
+        {
+          "case": [
+            "clean",
+            "B",
+            "revise"
+          ],
+          "decisions": 2,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": [
+            "put"
+          ]
+        },
+        {
+          "case": [
+            "refused",
+            "B",
+            "revise"
+          ],
+          "decisions": 2,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": [
+            "put"
+          ]
+        },
+        {
+          "case": [
+            "refused",
+            "B",
+            "legacy"
+          ],
+          "decisions": 2,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": [
+            "put"
+          ]
+        },
+        {
+          "case": [
+            "clean",
+            "C",
+            "legacy"
+          ],
+          "decisions": 3,
+          "independent_read": [
+            2
+          ],
+          "current": true,
+          "ok": true,
+          "steps": [
+            "put",
+            "publish"
+          ]
+        },
+        {
+          "case": [
+            "clean",
+            "C",
+            "revise"
+          ],
+          "decisions": 2,
+          "independent_read": [
+            2
+          ],
+          "current": true,
+          "ok": true,
+          "steps": [
+            "revise"
+          ]
+        },
+        {
+          "case": [
+            "refused",
+            "A",
+            "revise"
+          ],
+          "decisions": 1,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": []
+        },
+        {
+          "case": [
+            "refused",
+            "A",
+            "legacy"
+          ],
+          "decisions": 1,
+          "independent_read": [
+            1
+          ],
+          "current": false,
+          "ok": true,
+          "steps": []
+        }
+      ]
+    },
+    "after_refusal": {
+      "binary": "e70b1ab2d538b86faa4688d37161fb606ea1c08a7792cddc2a465ad4a8dc28b1",
+      "receipts": [
+        {
+          "current_task_revision": 2,
+          "last_put_this_turn": "task_local",
+          "note_id": "tenant-balance",
+          "persistence_receipt": "project_catalog",
+          "present_in_task": true,
+          "project_receipt_for_this_revision_this_turn": "published"
+        },
+        {
+          "current_task_revision": 2,
+          "last_put_this_turn": "unconfirmed",
+          "note_id": "tenant-balance",
+          "persistence_receipt": "project_catalog",
+          "present_in_task": true,
+          "project_receipt_for_this_revision_this_turn": "published"
+        }
+      ],
+      "delivered": true,
+      "reader_revision": 2,
+      "requests": 6
+    }
+  },
+  "choices": {
+    "34e7a16e13": {
+      "same_version_searches": 0,
+      "raw_revisions": []
+    },
+    "52ed4d514d": {
+      "same_version_searches": 1,
+      "raw_revisions": [
+        {
+          "fields": [
+            "evidence_paths",
+            "expected_revision",
+            "id",
+            "op",
+            "text"
+          ],
+          "expected_revision": 1,
+          "used_note_id": false,
+          "used_memory_id": true
+        }
+      ]
+    },
+    "e021f3494e": {
+      "same_version_searches": 0,
+      "raw_revisions": []
+    },
+    "8f240b6932": {
+      "same_version_searches": 0,
+      "raw_revisions": []
+    },
+    "1c4083260a": {
+      "same_version_searches": 1,
+      "raw_revisions": []
+    },
+    "33d0cff32d": {
+      "same_version_searches": 1,
+      "raw_revisions": [
+        {
+          "fields": [
+            "evidence_paths",
+            "expected_revision",
+            "id",
+            "op",
+            "text"
+          ],
+          "expected_revision": 1,
+          "used_note_id": true,
+          "used_memory_id": false
+        }
+      ]
+    },
+    "dbcc1c998f": {
+      "same_version_searches": 0,
+      "raw_revisions": [
+        {
+          "fields": [
+            "op",
+            "text",
+            "view"
+          ],
+          "expected_revision": null,
+          "used_note_id": false,
+          "used_memory_id": false
+        },
+        {
+          "fields": [
+            "op",
+            "text",
+            "view"
+          ],
+          "expected_revision": null,
+          "used_note_id": false,
+          "used_memory_id": false
+        }
+      ]
+    },
+    "4ce4dc5dcd": {
+      "same_version_searches": 1,
+      "raw_revisions": []
+    },
+    "2c19c831f5": {
+      "same_version_searches": 2,
+      "raw_revisions": []
+    },
+    "09da7f517f": {
+      "same_version_searches": 0,
+      "raw_revisions": [
+        {
+          "fields": [
+            "evidence_paths",
+            "expected_revision",
+            "id",
+            "op",
+            "text"
+          ],
+          "expected_revision": 1,
+          "used_note_id": true,
+          "used_memory_id": false
+        }
+      ]
+    },
+    "2d0b527a47": {
+      "same_version_searches": 0,
+      "raw_revisions": []
+    },
+    "627db193a3": {
+      "same_version_searches": 0,
+      "raw_revisions": []
+    }
+  }
+}

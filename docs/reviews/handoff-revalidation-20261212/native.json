@@ -1,0 +1,18 @@
+{
+  "runtime_commit": "6792eb49bd9baa46d5adbacf9ccf0b392c9295f4",
+  "source_tar_sha256": "37d0de2079d096f8881c5c0f31050d0517765f316676a17d71d6e613596742be",
+  "platforms": {
+    "windows": {
+      "binary_sha256": {
+        "baseline": "beed1249ccb8ddff6fc57319d966603694a963af8f0f29460ec0e5edad5a1986",
+        "candidate": "346f6b0a7a0895d2b9355b4d923cfde752ffc27cc2573e9757372d04ed153c9a"
+      }
+    },
+    "ubuntu": {
+      "binary_sha256": {
+        "baseline": "1d121048c6f145921dd4d9b54fb3a1688ccc1f2b27100440c49faf8a798abbab",
+        "candidate": "36516dac06c43cd360747226697a624df5b243e08f95bb8711ef73f297be992a"
+      }
+    }
+  }
+}

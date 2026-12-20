@@ -1,0 +1,42 @@
+{
+  "A": {
+    "identity": "negative-control",
+    "sha256": "3e3ee8294eed4d1bc11ee73f18e79eda4045d4c1c0f58010bf2d0410e38411ec"
+  },
+  "B": {
+    "identity": "positive-control",
+    "sha256": "8bb18ecd94bb0316e986bb873b0ba0f902ec4de804e49ad9f6f0ede09816d416"
+  },
+  "C": {
+    "identity": "release/candidate",
+    "sha256": "3397229c460556434e43f239449a04f27bd056189de3cdf4e3a3b9364a91ab71"
+  },
+  "D": {
+    "identity": "exception/baseline",
+    "sha256": "431b1d95d17ceda47e3e766078db33f2998ecc696919caf5c795634bb42c678b"
+  },
+  "E": {
+    "identity": "release/baseline",
+    "sha256": "bfe1637018c42972c863aea97c6ad297c32fe73023740f8c3e2e390ba2e075b2"
+  },
+  "F": {
+    "identity": "known/baseline",
+    "sha256": "d7b8c44a539501511b327a4be7dfbd87457f812693747fe36755dc12dbb70de0"
+  },
+  "G": {
+    "identity": "known/candidate",
+    "sha256": "fb2a4a9d6e5900f3354b6eba03b9eac1170f3a1c80ef4b99eebe1d7a9b4fcb8a"
+  },
+  "H": {
+    "identity": "exception/candidate",
+    "sha256": "3b7ea1b1d68a2b08bb7664f41bd81b5f84ee54d25eb6dea9c85da01f3fd5f021"
+  },
+  "I": {
+    "identity": "unknown/baseline",
+    "sha256": "f25e498db44d776fe1994f3205a0e56dd1dbbd05708200f2d9198acaf9198983"
+  },
+  "J": {
+    "identity": "unknown/candidate",
+    "sha256": "650e3f9dc517e07b4fc1ce7b4d5564074804b75648cec1f5f516733c7b2a3797"
+  }
+}

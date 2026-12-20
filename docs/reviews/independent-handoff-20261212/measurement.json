@@ -1,0 +1,68 @@
+{
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "live": true,
+  "binary": "3b0d873ce7104d8294e8f7cd003642f54f8658ba856f69c9c4ed3eef784ea640",
+  "script_sha256": "3b10889b8f089cba273078516609cb8dbfc5b97ed078575f474f30aaebf044c2",
+  "seed": {
+    "source": {
+      "day/native.jsonl": "173c28fa8d2669ccfbd5078efe58c15f67da0e4c7523cca46f343d0c2e514342",
+      "day/result.json": "dd16df53c38fec84a9fdc851ab9b2930b8fdbf0b8cd3921fff6e0e18d806ad0b"
+    },
+    "checkpoint": "b9c74a8547c34299de2e4c73464ec4f06372516cc317c7e04a38e98b8c6df32a",
+    "task": "21a367ec-97d6-4baf-8789-d2a781e42d30",
+    "settings": "a8060f49b45d2218bc55a6af3d1dc259b4c16e1050c6ac5d5bd2bb408873f72d",
+    "state": "bfa0f48d34f0f5c8f77b467ad7af04bd170b742fca1355397fe9e17f0e24a244",
+    "files": {
+      "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+      "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5",
+      "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+      "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+    },
+    "batches": "643924c52c7ac9f5f22b99a9b0f817bc0c2eb7a7ed94fb03f3c1e860cbc48a81",
+    "input_left": 130947,
+    "decisions_left": 4
+  },
+  "schedule": [
+    {
+      "case": "diagnosis",
+      "arm": "solo",
+      "slot": "0edf7bef1ffb"
+    },
+    {
+      "case": "diagnosis",
+      "arm": "review",
+      "slot": "072b3566c09f"
+    },
+    {
+      "case": "release",
+      "arm": "review",
+      "slot": "2376a5161f7a"
+    },
+    {
+      "case": "release",
+      "arm": "solo",
+      "slot": "22ae542a18bd"
+    },
+    {
+      "case": "exception",
+      "arm": "solo",
+      "slot": "02e7e8f71f3b"
+    },
+    {
+      "case": "exception",
+      "arm": "review",
+      "slot": "836af081f991"
+    },
+    {
+      "case": "alternate",
+      "arm": "review",
+      "slot": "e89d0034b5b3"
+    },
+    {
+      "case": "alternate",
+      "arm": "solo",
+      "slot": "1753a469388c"
+    }
+  ],
+  "paid_primers": 0
+}

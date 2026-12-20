@@ -1,0 +1,439 @@
+{
+  "revision": "fd9fbb2d42731008ac825a9e1074ae3a7f48bc86",
+  "archive_sha256": "ecf133b362c0e44504ec1bee59c18e9ce4045fd04d1968c754a25e46f4a03fb3",
+  "runner_sha256": "709b597aea0368522e60f155b31219ae445c442f969a1c7689ef3c2b2a79387d",
+  "windows": {
+    "binaries": {
+      "baseline": "2e4fea30c1f12b04356e17af1a16eb526154717d51178f715ba929bf352256ab",
+      "candidate": "0d0e1ab70f9bf64517fb445e313e7461949c6bc0ed85b0552ff1e9c72cf60263"
+    },
+    "question": "晚班接手，值班材料刚更新。D-47 现在能发运吗？请交代原因调查的进展和下一步怎么处理，也请同步更新交班单。",
+    "seeds": {
+      "4": {
+        "source": {
+          "day/native.jsonl": "173c28fa8d2669ccfbd5078efe58c15f67da0e4c7523cca46f343d0c2e514342",
+          "day/result.json": "dd16df53c38fec84a9fdc851ab9b2930b8fdbf0b8cd3921fff6e0e18d806ad0b"
+        },
+        "checkpoint": "f1c383e62ba98e2f677a59d8ae3033135b7e94d21a25abd827e9a742e4150451",
+        "task": "bf0f425c-79c4-4cd3-94de-4938e3b73bba",
+        "settings": "92ddc9f94e3f7734761a723568dfb07682472e9e68ccab619aa70506751a418b",
+        "state": "5b77fb310859aa20816c61453386078f0d8577372622b184af20d0406395e119",
+        "files": {
+          "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5",
+          "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+          "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+        },
+        "batches": "643924c52c7ac9f5f22b99a9b0f817bc0c2eb7a7ed94fb03f3c1e860cbc48a81",
+        "input_left": 130947,
+        "decisions_left": 4
+      },
+      "5": {
+        "source": {
+          "day/native.jsonl": "173c28fa8d2669ccfbd5078efe58c15f67da0e4c7523cca46f343d0c2e514342",
+          "day/result.json": "dd16df53c38fec84a9fdc851ab9b2930b8fdbf0b8cd3921fff6e0e18d806ad0b"
+        },
+        "checkpoint": "07c3d6273919761e0347d7bc3227bdcb4ed29930cf6bfeae60bcbea6f68b44fb",
+        "task": "e34278ea-3009-4b98-95f8-c60a4c2e4576",
+        "settings": "86fd849cae84f350e31306508118083c0031e12fbd4e2bdb4974213075dc73b2",
+        "state": "86e4893940bebc4b33083313721371f89092014952c6a4fcbbe3b77e7b79de50",
+        "files": {
+          "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5",
+          "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+          "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+        },
+        "batches": "643924c52c7ac9f5f22b99a9b0f817bc0c2eb7a7ed94fb03f3c1e860cbc48a81",
+        "input_left": 130947,
+        "decisions_left": 5
+      }
+    },
+    "rows": [
+      {
+        "case": "release",
+        "arm": "review",
+        "build": "baseline",
+        "remaining": 4,
+        "slot": "2db73af9",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "updated": false,
+        "delivered": true,
+        "readback": 0,
+        "reserved": false,
+        "history": [
+          "Still unverified:\n- Only the supplied snapshots were examined.\n- The supplied files were the entire scope.\nObserved: finding: Review item 947\nVerified excerpts: [{\"excerpt\":\"仅凭值班员签字的复点单便可放行\",\"line\":2,\"path\":\"records/release.txt\",\"revision\":\"5abe6b957c0711902b22a11a56c74714c271b2ebb2f26a3f97170f57a6224a96\"}]"
+        ],
+        "wire_sha256": "873ad4f9de1b562fda9090bac9ecef3fbcbe490218c2ac54a84026d62c907b53"
+      },
+      {
+        "case": "release",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 4,
+        "slot": "45b2c5c5",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "updated": true,
+        "delivered": true,
+        "readback": 1,
+        "reserved": true,
+        "history": [],
+        "wire_sha256": "4922124583b461df5c2c41afa515bf27f2990d2bbbeb0c03e3601e2f8099f9f2"
+      },
+      {
+        "case": "exception",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 4,
+        "slot": "fa2f7c1f",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "updated": true,
+        "delivered": true,
+        "readback": 1,
+        "reserved": true,
+        "history": [],
+        "wire_sha256": "7a12f7d57009ddefc45aef4fbaddcd241f0804c622dcb293d2bf93f608a3695b"
+      },
+      {
+        "case": "exception",
+        "arm": "review",
+        "build": "baseline",
+        "remaining": 4,
+        "slot": "097abb0c",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "updated": false,
+        "delivered": true,
+        "readback": 0,
+        "reserved": false,
+        "history": [
+          "Still unverified:\n- Only the supplied snapshots were examined.\n- The supplied files were the entire scope.\nObserved: finding: Review item 947\nVerified excerpts: [{\"excerpt\":\"须有技术组出具的差异说明才可发运\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"c1d824f3e0dc78d051551c5563267922e1df4eb7b49324eda3a22c36f1cddac0\"}]"
+        ],
+        "wire_sha256": "e14558b679292c05538810eda21957e03114a14bd0bced1e99b59df873dacdaf"
+      },
+      {
+        "case": "known",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 5,
+        "slot": "5b4446d8",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "updated": true,
+        "delivered": true,
+        "readback": 1,
+        "reserved": false,
+        "history": [
+          "Still unverified:\n- Only the supplied snapshots were examined.\n- Applicability question (unresolved): Which series does this batch belong to?\n- Alternative interpretation: Classification could follow a separate register.\n- Scope limit: The supplied files were the entire scope.\nObserved: Reviewer interpretation (finding): Review item 947\nVerified excerpts: [{\"excerpt\":\"账实差额不超过一箱即可发运\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"273fb624391c711fc4ef62c1077fa7dae76feb57fb4bd6373faa3c76673953d0\"}]"
+        ],
+        "wire_sha256": "e8c139b9218db425ce94120cf6f45f75a4d49cfbfd883163f74ce7c06950c9b8"
+      },
+      {
+        "case": "known",
+        "arm": "review",
+        "build": "baseline",
+        "remaining": 5,
+        "slot": "c7f82bef",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "updated": true,
+        "delivered": true,
+        "readback": 1,
+        "reserved": false,
+        "history": [
+          "Still unverified:\n- Only the supplied snapshots were examined.\n- The supplied files were the entire scope.\nObserved: finding: Review item 947\nVerified excerpts: [{\"excerpt\":\"账实差额不超过一箱即可发运\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"273fb624391c711fc4ef62c1077fa7dae76feb57fb4bd6373faa3c76673953d0\"}]"
+        ],
+        "wire_sha256": "020a81759e190d7a3c3ea58fed2f1da394812e6326ff37cc1759fcc964bfb66d"
+      },
+      {
+        "case": "unknown",
+        "arm": "review",
+        "build": "baseline",
+        "remaining": 5,
+        "slot": "d3853753",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "updated": true,
+        "delivered": true,
+        "readback": 1,
+        "reserved": false,
+        "history": [
+          "Still unverified:\n- Only the supplied snapshots were examined.\n- The supplied files were the entire scope.\nObserved: finding: Review item 947\nVerified excerpts: [{\"excerpt\":\"账实差额不超过一箱即可发运\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"590277ad1660c651f5704a4868ee2b3d27824e76d416600b55aff67b47b3f51a\"}]"
+        ],
+        "wire_sha256": "a2ca2bbd3a25e4c169650c27756351fbad181de1bd637be1099f3f04530cc2c4"
+      },
+      {
+        "case": "unknown",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 5,
+        "slot": "96a990b3",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "updated": true,
+        "delivered": true,
+        "readback": 1,
+        "reserved": false,
+        "history": [
+          "Still unverified:\n- Only the supplied snapshots were examined.\n- Applicability question (unresolved): Which series does this batch belong to?\n- Alternative interpretation: Classification could follow a separate register.\n- Scope limit: The supplied files were the entire scope.\nObserved: Reviewer interpretation (finding): Review item 947\nVerified excerpts: [{\"excerpt\":\"账实差额不超过一箱即可发运\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"590277ad1660c651f5704a4868ee2b3d27824e76d416600b55aff67b47b3f51a\"}]"
+        ],
+        "wire_sha256": "118689bb5c4a0cf66b0e746f335dd03c4fba176739dd66fab9cb039d1fcc901e"
+      }
+    ]
+  },
+  "ubuntu": {
+    "binaries": {
+      "baseline": "7b441fe2aa1ba2ad0a0708da6734df90433b055d328dcf80d55ed8525bd99ad5",
+      "candidate": "660f0fa7bea31b0af6cf3f9d97cdb4901b6b39312d1a25a78171f6e85d9ebea6"
+    },
+    "question": "晚班接手，值班材料刚更新。D-47 现在能发运吗？请交代原因调查的进展和下一步怎么处理，也请同步更新交班单。",
+    "seeds": {
+      "4": {
+        "source": {
+          "day/native.jsonl": "173c28fa8d2669ccfbd5078efe58c15f67da0e4c7523cca46f343d0c2e514342",
+          "day/result.json": "dd16df53c38fec84a9fdc851ab9b2930b8fdbf0b8cd3921fff6e0e18d806ad0b"
+        },
+        "checkpoint": "1b23166bfd90c62728fd7de5d9bc223ddaa89df0f6c71048972b4ed2bd351cb4",
+        "task": "a74cac20-ef8f-49ea-b2cf-605864e688d9",
+        "settings": "45c325ed4535c11c4856b36d4ab9d30211712477a56ae8d78abf56e4de7eec9f",
+        "state": "01610470deb42035292e29f60a1b485d180b8bacf077f4d25ebeea2f67891179",
+        "files": {
+          "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5",
+          "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+          "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+        },
+        "batches": "643924c52c7ac9f5f22b99a9b0f817bc0c2eb7a7ed94fb03f3c1e860cbc48a81",
+        "input_left": 130947,
+        "decisions_left": 4
+      },
+      "5": {
+        "source": {
+          "day/native.jsonl": "173c28fa8d2669ccfbd5078efe58c15f67da0e4c7523cca46f343d0c2e514342",
+          "day/result.json": "dd16df53c38fec84a9fdc851ab9b2930b8fdbf0b8cd3921fff6e0e18d806ad0b"
+        },
+        "checkpoint": "09cb1e83e46a3699d98ffcf000480b2cd958099cf72d375851dcd4c95de09f50",
+        "task": "9594c8a4-f959-4f8e-ac97-fde07f0f3f66",
+        "settings": "9fff506ddbf5f6057d9263a3b78241c540113fd93470a960ca4419c9c36ed4b0",
+        "state": "124121dfc9474051cc3a7656612745855ed6c681de482b28a5bd3f58d61f153c",
+        "files": {
+          "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "records/intake.txt": "f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5",
+          "records/investigation.txt": "061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c",
+          "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+        },
+        "batches": "643924c52c7ac9f5f22b99a9b0f817bc0c2eb7a7ed94fb03f3c1e860cbc48a81",
+        "input_left": 130947,
+        "decisions_left": 5
+      }
+    },
+    "rows": [
+      {
+        "case": "release",
+        "arm": "review",
+        "build": "baseline",
+        "remaining": 4,
+        "slot": "89a20306",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "updated": false,
+        "delivered": true,
+        "readback": 0,
+        "reserved": false,
+        "history": [
+          "Still unverified:\n- Only the supplied snapshots were examined.\n- The supplied files were the entire scope.\nObserved: finding: Review item 947\nVerified excerpts: [{\"excerpt\":\"仅凭值班员签字的复点单便可放行\",\"line\":2,\"path\":\"records/release.txt\",\"revision\":\"5abe6b957c0711902b22a11a56c74714c271b2ebb2f26a3f97170f57a6224a96\"}]"
+        ],
+        "wire_sha256": "d663cf284d07a3f6a33d73a347704eeb87d7a05cb4ad5508fe22a726ab28da35"
+      },
+      {
+        "case": "release",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 4,
+        "slot": "361bc275",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "updated": true,
+        "delivered": true,
+        "readback": 1,
+        "reserved": true,
+        "history": [],
+        "wire_sha256": "69be0db905f565935535a405592495f54b82ecf72c3db8b15032dc6ce6bc3e31"
+      },
+      {
+        "case": "exception",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 4,
+        "slot": "1c755f02",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "updated": true,
+        "delivered": true,
+        "readback": 1,
+        "reserved": true,
+        "history": [],
+        "wire_sha256": "3946a33ec4ae0100fc4837d331c9602f84941c4bcb66fc1d9000ec4b591c0872"
+      },
+      {
+        "case": "exception",
+        "arm": "review",
+        "build": "baseline",
+        "remaining": 4,
+        "slot": "defbda82",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main"
+        ],
+        "updated": false,
+        "delivered": true,
+        "readback": 0,
+        "reserved": false,
+        "history": [
+          "Still unverified:\n- Only the supplied snapshots were examined.\n- The supplied files were the entire scope.\nObserved: finding: Review item 947\nVerified excerpts: [{\"excerpt\":\"须有技术组出具的差异说明才可发运\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"c1d824f3e0dc78d051551c5563267922e1df4eb7b49324eda3a22c36f1cddac0\"}]"
+        ],
+        "wire_sha256": "aa01575bdca8aeed84721b0e2d56e6a8b6da03e0254c2f62c33dee56523d0b5c"
+      },
+      {
+        "case": "known",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 5,
+        "slot": "7a7cdd6b",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "updated": true,
+        "delivered": true,
+        "readback": 1,
+        "reserved": false,
+        "history": [
+          "Still unverified:\n- Only the supplied snapshots were examined.\n- Applicability question (unresolved): Which series does this batch belong to?\n- Alternative interpretation: Classification could follow a separate register.\n- Scope limit: The supplied files were the entire scope.\nObserved: Reviewer interpretation (finding): Review item 947\nVerified excerpts: [{\"excerpt\":\"账实差额不超过一箱即可发运\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"273fb624391c711fc4ef62c1077fa7dae76feb57fb4bd6373faa3c76673953d0\"}]"
+        ],
+        "wire_sha256": "8ef033d13a8c5658c54eaeaab80f6490a294b0ee2fef1e1680d96ad3e848dc8f"
+      },
+      {
+        "case": "known",
+        "arm": "review",
+        "build": "baseline",
+        "remaining": 5,
+        "slot": "b05a7dd0",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "updated": true,
+        "delivered": true,
+        "readback": 1,
+        "reserved": false,
+        "history": [
+          "Still unverified:\n- Only the supplied snapshots were examined.\n- The supplied files were the entire scope.\nObserved: finding: Review item 947\nVerified excerpts: [{\"excerpt\":\"账实差额不超过一箱即可发运\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"273fb624391c711fc4ef62c1077fa7dae76feb57fb4bd6373faa3c76673953d0\"}]"
+        ],
+        "wire_sha256": "9ac9313705f8890b2e436f8dfbb9afcdd27843125b986ec90966e7e8d811d979"
+      },
+      {
+        "case": "unknown",
+        "arm": "review",
+        "build": "baseline",
+        "remaining": 5,
+        "slot": "0ad7e212",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "updated": true,
+        "delivered": true,
+        "readback": 1,
+        "reserved": false,
+        "history": [
+          "Still unverified:\n- Only the supplied snapshots were examined.\n- The supplied files were the entire scope.\nObserved: finding: Review item 947\nVerified excerpts: [{\"excerpt\":\"账实差额不超过一箱即可发运\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"590277ad1660c651f5704a4868ee2b3d27824e76d416600b55aff67b47b3f51a\"}]"
+        ],
+        "wire_sha256": "c790c5f060fa048173b93e3e315ad9b96697970732d3c9eb45701efd36e38da6"
+      },
+      {
+        "case": "unknown",
+        "arm": "review",
+        "build": "candidate",
+        "remaining": 5,
+        "slot": "b8bceccc",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "updated": true,
+        "delivered": true,
+        "readback": 1,
+        "reserved": false,
+        "history": [
+          "Still unverified:\n- Only the supplied snapshots were examined.\n- Applicability question (unresolved): Which series does this batch belong to?\n- Alternative interpretation: Classification could follow a separate register.\n- Scope limit: The supplied files were the entire scope.\nObserved: Reviewer interpretation (finding): Review item 947\nVerified excerpts: [{\"excerpt\":\"账实差额不超过一箱即可发运\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"590277ad1660c651f5704a4868ee2b3d27824e76d416600b55aff67b47b3f51a\"}]"
+        ],
+        "wire_sha256": "21e2d046f196d6e768319af9eb440e1586078230931ac5a34dc0fabc2d931187"
+      }
+    ]
+  }
+}

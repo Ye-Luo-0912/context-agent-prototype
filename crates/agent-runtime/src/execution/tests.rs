@@ -36,6 +36,10 @@ fn observation_activity_does_not_invent_a_failed_condition_or_require_a_mutation
         "{warning}"
     );
     assert!(warning.contains("ordinary final"), "{warning}");
+    assert!(
+        !warning.contains("take a necessary authorized action"),
+        "{warning}"
+    );
     assert_eq!(serde_json::to_value(&state).unwrap(), before);
     assert!(state.convergence.actions_since_delivery_advance >= DELIVERY_ADVISORY_THRESHOLD);
 }
@@ -53,6 +57,62 @@ fn output(name: &str, ok: bool, summary: &str) -> ToolOutput {
             "revision": "abc123",
         }),
     }
+}
+
+#[test]
+fn written_origin_is_an_exact_bounded_native_receipt_not_the_latest_read() {
+    let mut state = ExecutionState::default();
+    let digest = agent_contracts::ContentDigest::sha256_bytes(b"handoff").to_string();
+    let path = "records/report.txt";
+    let fact = |modified| {
+        ToolExecutionFacts::from_resource_touches([(path, Some(digest.clone()))])
+            .with_mutation_bound(modified)
+    };
+    for rejected in [
+        output("fs.write", false, "refused").with_native_execution_facts(fact(true)),
+        output("fs.write", true, "legacy metadata only"),
+        output("fs.read", true, "observed").with_native_execution_facts(fact(false)),
+        output("fs.write", true, "no mutation").with_native_execution_facts(fact(false)),
+    ] {
+        state.remember_task_write(&rejected);
+    }
+    assert!(state.task_written_versions.is_empty());
+    let write = output("fs.write", true, "updated").with_native_execution_facts(fact(true));
+    state.remember_task_write(&write);
+    state.remember_task_write(&write);
+    state.upsert_file(
+        path,
+        digest.clone(),
+        5,
+        ResourceProvenance::Read,
+        ResourceFactKind::FileBody,
+    );
+    assert_eq!(state.task_written_versions.len(), 1);
+    assert!(state.task_wrote(path, &digest));
+    assert!(!state.task_wrote("another.txt", &digest));
+    assert!(!state.task_wrote(path, "other"));
+    let bytes = serde_json::to_vec(&state).unwrap();
+    let mut restored: ExecutionState = serde_json::from_slice(&bytes).unwrap();
+    assert!(restored.task_wrote(path, &digest));
+    validate_resume(&restored).unwrap();
+    restored
+        .task_written_versions
+        .push(restored.task_written_versions[0].clone());
+    assert!(validate_resume(&restored).is_err());
+    restored.task_written_versions.pop();
+    restored.task_written_versions[0].path = "../other.txt".into();
+    assert!(validate_resume(&restored).is_err());
+    for i in 0..MAX_RESUME_FILES {
+        let name = format!("records/{i}.txt");
+        let mut changed = write.clone();
+        changed.set_native_execution_facts(
+            ToolExecutionFacts::from_resource_touches([(name.as_str(), Some(digest.clone()))])
+                .with_mutation_bound(true),
+        );
+        state.remember_task_write(&changed);
+    }
+    assert_eq!(state.task_written_versions.len(), MAX_RESUME_FILES);
+    assert!(!state.task_wrote(path, &digest));
 }
 
 #[test]
@@ -2279,7 +2339,7 @@ fn targeted_directive_keeps_unrooted_novel_evidence_off_the_task_frontier() {
     let observation = state.observe_tool_attributed(&git_status(), 1, 2, "git-status-a", &unrooted);
     assert_eq!(
         observation.delta,
-        agent_contracts::FrontierDelta::NoProgress
+        agent_contracts::FrontierDelta::ExploratoryEvidence
     );
     assert_eq!(observation.actions_since_frontier_advance, 1);
     assert!(

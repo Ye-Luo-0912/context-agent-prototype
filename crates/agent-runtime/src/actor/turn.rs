@@ -6,6 +6,59 @@ use crate::task::{
     COMPLETION_REPAIR_VIEW_CHARS, MAX_COMPLETION_REPAIR_REFUSALS, MAX_COMPLETION_REPAIR_STEPS,
 };
 
+fn interpretation_basis(
+    frame: &TurnFrame,
+    proposal: &str,
+) -> Option<crate::execution::InterpretationBasis> {
+    let mut windows = Vec::new();
+    if proposal.trim().is_empty() {
+        return None;
+    }
+    for step in frame.steps.iter().rev() {
+        let TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            ..
+        } = step
+        else {
+            continue;
+        };
+        if output.tool_name != "fs.read" || !output.ok || output.native_execution_facts().is_none()
+        {
+            continue;
+        }
+        let [touch] = facts.resource_touches() else {
+            continue;
+        };
+        if !agent_contracts::path_exactly_in_directive(proposal, &touch.path)
+            && !agent_contracts::path_exactly_in_directive(&frame.user_message, &touch.path)
+        {
+            continue;
+        }
+        let Some(window) =
+            agent_contracts::file_read_window_from_output(output, touch).filter(|window| {
+                window.complete
+                    && window
+                        .revision
+                        .as_deref()
+                        .is_some_and(|revision| revision.parse::<ContentDigest>().is_ok())
+            })
+        else {
+            continue;
+        };
+        if !windows.contains(&window) {
+            windows.push(window);
+            if windows.len() == crate::execution::MAX_INTERPRETATION_WINDOWS {
+                break;
+            }
+        }
+    }
+    (!windows.is_empty()).then(|| crate::execution::InterpretationBasis {
+        proposal_digest: ContentDigest::sha256_bytes(proposal.as_bytes()),
+        windows,
+    })
+}
+
 /// Everything the sync plan phase of a completion proof refresh decided,
 /// owned so the host verifier can run outside the actor loop and the apply
 /// phase can re-fence against exactly this basis.
@@ -409,6 +462,7 @@ impl RuntimeActor {
                 return Ok(WorkSubmission {
                     disposition: WorkSubmissionDisposition::AlreadyAccepted,
                     task_id: existing.task_id,
+                    turn_id: existing.turn_id,
                     task_manage_notice: None,
                 });
             }
@@ -428,26 +482,97 @@ impl RuntimeActor {
         // If the message half fails after focus applied, no receipt is
         // recorded: the caller's retry with the same id re-runs safely
         // because `prepare_create` resumes the same-goal task.
-        let task_id = self.apply_focus(goal.clone()).await?;
+        let (task_id, newly_created) = self.apply_focus_with_created(goal.clone()).await?;
+        let operator_defaults = newly_created
+            .then(|| self.state.work_task_defaults.clone())
+            .flatten();
 
-        // Merge the planning preference into the actor-owned snapshot. The
-        // whole-set CAS preserves every existing demand; a full set remains
-        // intact and produces a notice without rejecting the user's goal.
+        if let Some(defaults) = &operator_defaults {
+            if defaults.capture_project_baseline
+                && let Some(workspace) = self.services.artifact_workspace().cloned()
+                && let Err(error) = workspace.capture_project_baseline(task_id).await
+            {
+                tracing::warn!(
+                    %task_id,
+                    %error,
+                    "project baseline capture unavailable for new task"
+                );
+            }
+            if defaults.completion_policy.is_some() || !defaults.acceptance_criteria.is_empty() {
+                let patch = AnchorPatch {
+                    completion_policy: defaults.completion_policy,
+                    acceptance_criteria: (!defaults.acceptance_criteria.is_empty())
+                        .then(|| defaults.acceptance_criteria.clone()),
+                    ..Default::default()
+                };
+                let (txn, revision, changed_fields, kind) =
+                    self.state.tasks.prepare_patch_anchor(task_id, 0, &patch)?;
+                if changed_fields.is_empty() {
+                    self.state.tasks.commit(txn);
+                } else {
+                    self.bump_generation()?;
+                    self.core
+                        .emit_event(RuntimeEvent::TaskAnchorChanged {
+                            task_id,
+                            revision,
+                            changed_fields,
+                            patch_kind: kind,
+                        })
+                        .await?;
+                    self.state.tasks.commit(txn);
+                    self.accrue_checkpoint_debt(
+                        crate::checkpoint::CheckpointDebtReason::TaskAnchorChanged,
+                    );
+                }
+            }
+        }
+
+        // Merge operator-required tools (for newly created tasks) and the
+        // planning preference into the actor-owned snapshot. The whole-set CAS
+        // preserves every existing demand; operator-configured required tools
+        // fail closed while the advisory task.manage preference degrades to a
+        // notice if the set is already full.
         let mut task_manage_notice = None;
         if let Some(task) = self.state.tasks.get(task_id) {
             let revision = task.tool_requirements.revision;
-            let attachment = match crate::work::with_task_management_requirement(
-                &task.tool_requirements.entries,
-            ) {
-                Ok(Some(entries)) => self
-                    .set_task_tool_requirements(task_id, revision, entries)
-                    .await
-                    .map(|_| ()),
-                Ok(None) => Ok(()),
-                Err(error) => Err(error),
-            };
-            if let Err(error) = attachment {
-                task_manage_notice = Some(format!("task.manage not attached: {error}"));
+            let mut entries = task.tool_requirements.entries.clone();
+            let mut had_operator_required = false;
+            if let Some(defaults) = &operator_defaults {
+                for req in &defaults.required_tools {
+                    if !entries
+                        .iter()
+                        .any(|existing| existing.tool_name == req.tool_name)
+                    {
+                        entries.push(req.clone());
+                        had_operator_required = true;
+                    }
+                }
+            }
+            match crate::work::with_task_management_requirement(&entries) {
+                Ok(Some(with_manage)) => {
+                    if let Err(error) = self
+                        .set_task_tool_requirements(task_id, revision, with_manage)
+                        .await
+                    {
+                        if had_operator_required {
+                            return Err(error);
+                        }
+                        task_manage_notice = Some(format!("task.manage not attached: {error}"));
+                    }
+                }
+                Ok(None) => {
+                    if had_operator_required {
+                        self.set_task_tool_requirements(task_id, revision, entries)
+                            .await?;
+                    }
+                }
+                Err(error) => {
+                    if had_operator_required {
+                        self.set_task_tool_requirements(task_id, revision, entries)
+                            .await?;
+                    }
+                    task_manage_notice = Some(format!("task.manage not attached: {error}"));
+                }
             }
         }
 
@@ -465,6 +590,12 @@ impl RuntimeActor {
         Ok(WorkSubmission {
             disposition: WorkSubmissionDisposition::Accepted,
             task_id,
+            turn_id: self
+                .state
+                .turn
+                .as_ref()
+                .expect("prepared work turn")
+                .turn_id,
             task_manage_notice,
         })
     }
@@ -636,7 +767,17 @@ impl RuntimeActor {
             };
             tokio::time::Instant::now() + Duration::from_millis(remaining_ms)
         });
+        let evidence_review = super::evidence_review::EvidenceReview::for_turn(
+            &execution,
+            self.services.delivery_receipts,
+        );
         self.state.turn = Some(ActiveTurn {
+            initial_handoff: self.services.handoff_reserve
+                && self.state.autonomous_policy.is_some()
+                && !self.state.autonomous_require_verified_completion
+                && initial_model_round == 0
+                && !continuation,
+            background_roll_seen: false,
             autonomous_deadline,
             autonomous_report: None,
             autonomous_review_pending: false,
@@ -661,12 +802,18 @@ impl RuntimeActor {
             model_finalization: None,
             suite_reply_basis: None,
             reply_evidence: Default::default(),
+            earlier_named_task_notes: Vec::new(),
+            staged_project_revision: None,
+            staged_investigations: None,
+            investigation_only: Vec::new(),
+            view_usage: Default::default(),
             turn_state: TurnState::Running,
             op: None,
             execution,
             edit_attempts: Vec::new(),
             launch_failures: Vec::new(),
             protocol_bodies: crate::execution::body_cache::ProtocolBodyCache::default(),
+            project_recall: Default::default(),
             revalidate_entry: true,
             round_snapshot: None,
             pending_completion: None,
@@ -676,7 +823,7 @@ impl RuntimeActor {
             input_consumed: false,
             structurally_empty_retries: 0,
             pending_scope_closes: VecDeque::new(),
-            evidence_review: Default::default(),
+            evidence_review,
         });
         self.spawn_maintenance(
             maintenance::MaintenanceContinuation::UserInput(Box::new(
@@ -783,6 +930,7 @@ impl RuntimeActor {
         {
             return;
         }
+        self.queue_reply_refreshes();
         enum Action {
             Model,
             Tool(ToolCall),
@@ -1061,10 +1209,18 @@ impl RuntimeActor {
                     .await;
                 drop(proposal);
             }
-            RuntimeDirective::TaskNotes(_) => {
+            RuntimeDirective::AdjustReadView | RuntimeDirective::TaskNotes(_) => {
                 let _ = self
                     .core
-                    .emit_warning("task note request requires its committed tool result".into())
+                    .emit_warning(
+                        "task note or read view requires its committed tool result".into(),
+                    )
+                    .await;
+            }
+            RuntimeDirective::ReviewFile(_) | RuntimeDirective::CounterexampleReview(_) => {
+                let _ = self
+                    .core
+                    .emit_warning("file review requires an admitted request".into())
                     .await;
             }
             RuntimeDirective::ProjectMemory(_) => {
@@ -1824,10 +1980,22 @@ impl RuntimeActor {
             }
         }
         self.state.tasks.commit(txn);
+        let interpretation = if changed_fields
+            .iter()
+            .any(|field| field == "current_interpretation")
+        {
+            proposal.current_interpretation.as_deref()
+        } else {
+            None
+        };
         // Install the observed CAS basis before a safe point can copy the
         // live execution state back into TaskManager.
         if let Some(turn) = self.state.turn.as_mut() {
             turn.execution.anchor_revision = revision;
+            if let Some(proposal) = interpretation {
+                turn.execution.interpretation_basis =
+                    interpretation_basis(&turn.turn_frame, proposal);
+            }
             turn.execution.decision_state.reported_plan_round = Some(turn.model_round as u64);
             turn.execution.decision_state.reported_plan_world =
                 Some(turn.execution.workspace_revision);
@@ -3397,6 +3565,9 @@ impl RuntimeActor {
         if Box::pin(self.stop_publication_if_evidence_unconfirmed()).await {
             return;
         }
+        if Box::pin(self.check_handoff_claim(&content, None)).await {
+            return;
+        }
         let assistant_evidence_identity = self
             .state
             .task_id
@@ -3559,6 +3730,16 @@ impl RuntimeActor {
         }
         if let Some(turn) = self.state.turn.as_mut() {
             turn.turn_state = TurnState::Committed;
+            if let Some(views) = turn.staged_investigations.take() {
+                turn.execution.investigations = views;
+            }
+            // Publish observation attribution only after the durable turn barrier.
+            turn.execution.answered_reads = self
+                .state
+                .task_id
+                .filter(|_| self.services.direction_history)
+                .and_then(|id| self.state.tasks.get(id))
+                .and_then(|task| super::direction_history::capture(turn, task));
         }
         if let Some(turn) = self.state.turn.as_ref()
             && let Some(task_id) = self.state.task_id
@@ -4242,7 +4423,11 @@ impl RuntimeActor {
         let usage_audit = self
             .emit_cancelled_usage_row(cleanup_kind, operation_id)
             .await;
-        self.cancel_pending_maintenance().await?;
+        let attempted_maintenance_usage_op = (cleanup_kind == Some(OpKind::Maintenance))
+            .then_some(operation_id)
+            .flatten();
+        self.cancel_pending_maintenance(attempted_maintenance_usage_op)
+            .await?;
         // EXEC-7 (R2-08): turn-scoped boundary work (the turn-final GC, an
         // explicit collect) joins under the same bounded cleanup cap;
         // idle boundary work is untouched — it has no turn to revoke, and
@@ -4342,6 +4527,7 @@ impl RuntimeActor {
         if let Some(error) = action_audit_error {
             return Err(AgentError::RecoveryRequired(error));
         }
+        self.preserve_interrupted_reads(turn.execution).await?;
         Ok(TurnCancelAck::Cancelled {
             turn_id: turn.turn_id,
             task_id: self.state.task_id,
@@ -4445,6 +4631,7 @@ impl RuntimeActor {
         if let Some(error) = action_audit_error {
             return Err(AgentError::RecoveryRequired(error));
         }
+        self.preserve_interrupted_reads(turn.execution).await?;
         Ok(TurnCancelAck::Cancelled {
             turn_id: turn.turn_id,
             task_id: self.state.task_id,
@@ -4452,6 +4639,26 @@ impl RuntimeActor {
             cancelled_generation,
             effective_generation,
         })
+    }
+
+    async fn preserve_interrupted_reads(
+        &mut self,
+        execution: crate::execution::ExecutionState,
+    ) -> AgentResult<()> {
+        if let Some(task_id) = self.state.task_id
+            && let Some(task) = self.state.tasks.get(task_id)
+            && !self.state.recovery_required
+            && task.resume.directive_revision == execution.directive_revision
+            && (task.resume.carried_reads != execution.carried_reads
+                || task.resume.retained_searches != execution.retained_searches
+                || task.resume.historical_evidence_reviews != execution.historical_evidence_reviews)
+        {
+            // These observations were accepted before the cancellation.
+            // The cancelled call itself supplies no evidence.
+            self.state.tasks.install_resume(task_id, execution);
+            self.checkpoint_interrupted_reads().await?;
+        }
+        Ok(())
     }
 
     /// Cancel exactly the active tool operation, then return Core's durable

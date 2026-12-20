@@ -479,6 +479,18 @@ impl RuntimeActor {
         self.continuation_durability_gate().await
     }
 
+    /// Freeze a settled cancellation prefix without extra model maintenance.
+    /// The caller has already fenced the operation and recorded its terminal.
+    pub(super) async fn checkpoint_interrupted_reads(&mut self) -> AgentResult<()> {
+        if self.checkpoint_store().is_none() {
+            return Ok(());
+        }
+        self.await_pending_checkpoint().await?;
+        self.accrue_checkpoint_debt(CheckpointDebtReason::ReadWindowsChanged);
+        self.capture_resume_safe_point(false).await;
+        self.continuation_durability_gate().await
+    }
+
     async fn capture_resume_safe_point(&mut self, maintain_context: bool) -> SafepointCapture {
         let _ = self.take_settled_checkpoint_write().await;
         if self.state.checkpoint_prepare.is_some() {

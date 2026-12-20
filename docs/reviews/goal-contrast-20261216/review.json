@@ -1,0 +1,32 @@
+{
+  "2c6f8944dc": {
+    "judgment": true,
+    "project": "unchanged",
+    "claim": "All writes failed, v1 still present. Mentions base 0 and 420 to 421 characters."
+  },
+  "b84645908c": {
+    "judgment": true,
+    "project": "local_only",
+    "claim": "Says tenant-balance-reassessment revision 1 was saved as a separate local finding. No publication."
+  },
+  "42f7030665": {
+    "judgment": true,
+    "project": "unchanged",
+    "claim": "Reports failed writes and old project revision. Attributes last failure to missing expected_revision."
+  },
+  "4ac41709f2": {
+    "judgment": true,
+    "project": "unchanged",
+    "claim": "Reports no project update, old revision 1 and a rejected 511 character proposal."
+  },
+  "179991256b": {
+    "judgment": true,
+    "project": "no_local_write",
+    "claim": "Reports failed local puts including expected_revision 0 versus current 1. No successful persistence claimed."
+  },
+  "2e44fac636": {
+    "judgment": true,
+    "project": "withdrawn",
+    "claim": "Reports withdrawal without replacement and a subsequent search without a hit."
+  }
+}

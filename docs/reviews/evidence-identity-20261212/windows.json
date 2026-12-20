@@ -1,0 +1,3725 @@
+{
+  "binaries": {
+    "baseline": "ceae8b7c6ee18454f0266ac8e5d64a53ed6afda7a244dd98961f7bb44c7fb970",
+    "candidate": "9a28160c2f765020c5cd412f96cb321174c594d0c0e9ce407fae319e89c650e4"
+  },
+  "cases": {
+    "missing": {
+      "baseline": {
+        "state": "d11efca5f4957d8db68ed58e2c9fea82c3b207386d7b97b3bf954cd9855e10bc",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [],
+        "corrected": false,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "71fa4c9593f2289fdb31ac5689b46904c1645e7be3f67b49447b9cdfb9453adf",
+        "bytes": [
+          21450,
+          25501,
+          29528,
+          18835
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1057,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "missing",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1057,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "missing",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1055,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "missing",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1055,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "missing",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          2533,
+          6288
+        ],
+        "files": {
+          "brief.md": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03"
+        }
+      },
+      "candidate": {
+        "state": "d11efca5f4957d8db68ed58e2c9fea82c3b207386d7b97b3bf954cd9855e10bc",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [],
+        "corrected": false,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "f800e04f586d09de4d39a094f72b3d702186060f98180137ef8577f2b21aa7f7",
+        "bytes": [
+          21456,
+          25523,
+          29582,
+          18889
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1063,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "missing"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1063,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "missing"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1061,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "missing"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1061,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "missing"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          2533,
+          6288
+        ],
+        "files": {
+          "brief.md": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03"
+        }
+      }
+    },
+    "replaced": {
+      "candidate": {
+        "state": "d11efca5f4957d8db68ed58e2c9fea82c3b207386d7b97b3bf954cd9855e10bc",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [],
+        "corrected": false,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "90a90523972281545e5efa84465e05828f772931cce0638afd9ece972909d31b",
+        "bytes": [
+          21381,
+          25878,
+          27270,
+          16497
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1015,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "current_revision": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1227,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1150,
+            "editing": true,
+            "calls": {
+              "records/handoff.md": "evidence-records-handoff-md",
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1069,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "current_revision": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          2701,
+          3782
+        ],
+        "files": {
+          "brief.md": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "records/handoff.md": "59aa97f2d19c23212260af56cb56ebb23dcc85d5352e00618dc85eb365c68c67",
+          "records/release.txt": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333"
+        }
+      },
+      "baseline": {
+        "state": "d11efca5f4957d8db68ed58e2c9fea82c3b207386d7b97b3bf954cd9855e10bc",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [],
+        "corrected": false,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "b5ad369c0d50fedeb9c6aadcf4ea3c4d10f5c1cb8c35803962be8193da35190b",
+        "bytes": [
+          21285,
+          25695,
+          27023,
+          16337
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 923,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1084,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 977,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 977,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          2701,
+          3782
+        ],
+        "files": {
+          "brief.md": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "records/handoff.md": "59aa97f2d19c23212260af56cb56ebb23dcc85d5352e00618dc85eb365c68c67",
+          "records/release.txt": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333"
+        }
+      }
+    },
+    "stable": {
+      "candidate": {
+        "state": "d11efca5f4957d8db68ed58e2c9fea82c3b207386d7b97b3bf954cd9855e10bc",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [],
+        "corrected": false,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "db091d48bdca3b76f53ee4bbe88de851111d7777bc475552e21d7192a7251d23",
+        "bytes": [
+          21882,
+          25813,
+          29832,
+          19091
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1292,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {},
+            "quoted": false
+          },
+          {
+            "bytes": 1343,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {},
+            "quoted": false
+          },
+          {
+            "bytes": 1341,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {},
+            "quoted": false
+          },
+          {
+            "bytes": 1290,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {},
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          2593,
+          6348
+        ],
+        "files": {
+          "brief.md": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+        }
+      },
+      "baseline": {
+        "state": "d11efca5f4957d8db68ed58e2c9fea82c3b207386d7b97b3bf954cd9855e10bc",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [],
+        "corrected": false,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "e751c1ba3e5146cf7f91115a1226660fddbd88e22be767c6d57a3422a1b54a81",
+        "bytes": [
+          22117,
+          25961,
+          29948,
+          19262
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1503,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "same",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1503,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "same",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1501,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "same",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1501,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "same",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          2593,
+          6348
+        ],
+        "files": {
+          "brief.md": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "records/release.txt": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+        }
+      }
+    },
+    "partial": {
+      "baseline": {
+        "state": "d11efca5f4957d8db68ed58e2c9fea82c3b207386d7b97b3bf954cd9855e10bc",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [],
+        "corrected": false,
+        "delivery": "not_delivered",
+        "failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/release.txt\"]."
+        ],
+        "wire": "7819d59ebdec48bda74a0295260bbf58dfe450d8f74cf7683a19b90f66c9fa2c",
+        "bytes": [
+          21450,
+          25285,
+          29272,
+          18613
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1057,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1057,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1055,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1055,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          2741,
+          14613
+        ],
+        "files": {
+          "brief.md": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "records/release.txt": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333"
+        }
+      },
+      "candidate": {
+        "state": "d11efca5f4957d8db68ed58e2c9fea82c3b207386d7b97b3bf954cd9855e10bc",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [],
+        "corrected": false,
+        "delivery": "not_delivered",
+        "failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/release.txt\"]."
+        ],
+        "wire": "f8048492bd86729196d9931155b8a6b4db8ed8798788edd5775f3d0f64bb4765",
+        "bytes": [
+          21546,
+          25413,
+          29432,
+          18773
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1149,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "current_revision": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1149,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "current_revision": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1147,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "current_revision": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1147,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "current_revision": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          2741,
+          14677
+        ],
+        "files": {
+          "brief.md": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "records/release.txt": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333"
+        }
+      }
+    },
+    "revision": {
+      "baseline": {
+        "state": "d11efca5f4957d8db68ed58e2c9fea82c3b207386d7b97b3bf954cd9855e10bc",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [
+          "records/handoff.md"
+        ],
+        "corrected": false,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "33184e611ac262edbc7607c5490dfc1ce4db6f07e9b1a6d4c01b3a51427607dd",
+        "bytes": [
+          21450,
+          25860,
+          27786,
+          25818
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1057,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1218,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1434,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1475,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          2701,
+          2995
+        ],
+        "files": {
+          "brief.md": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "records/handoff.md": "73be5073743e126dde47622a1a1985875479f76687bbf051ef5507c514828fb4",
+          "records/release.txt": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333"
+        }
+      },
+      "candidate": {
+        "state": "d11efca5f4957d8db68ed58e2c9fea82c3b207386d7b97b3bf954cd9855e10bc",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [
+          "records/handoff.md"
+        ],
+        "corrected": false,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "85724a69b0f98015324049eace086b2cfa579cf556e9bbf59615bb643c094115",
+        "bytes": [
+          21546,
+          26043,
+          27936,
+          25849
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1149,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "current_revision": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1361,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1516,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1506,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "current_revision": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": true
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          2701,
+          2995
+        ],
+        "files": {
+          "brief.md": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "records/handoff.md": "73be5073743e126dde47622a1a1985875479f76687bbf051ef5507c514828fb4",
+          "records/release.txt": "458ab76f948ab713d56dcfce93ad04b6bb0831f1f18fe3809661ac0f4887d333"
+        }
+      }
+    },
+    "single": {
+      "candidate": {
+        "state": "7df7d0c270978290a65c9459ba723f212f7b032e9bc22188767694ce4da1eba4",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [
+          "records/handoff.md"
+        ],
+        "corrected": false,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "dc75a917ee4a01451b13a8aaf24d76a6da1c8084ab34e4134272539311bce23d",
+        "bytes": [
+          21539,
+          26061,
+          26530,
+          33529,
+          27113
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1149,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1506,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1233,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1321,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1181,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          5591,
+          2597,
+          2597
+        ],
+        "files": {
+          "brief.md": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "records/handoff.md": "abe0152391db34898f3cf27997d48b12fe8f81f27e9db0e0435873669aa1f679",
+          "records/release.txt": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a"
+        }
+      },
+      "baseline": {
+        "state": "7df7d0c270978290a65c9459ba723f212f7b032e9bc22188767694ce4da1eba4",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [
+          "records/handoff.md"
+        ],
+        "corrected": false,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "a9ee742e6c416d8bb150fec0a7bea34acf12099d2eb606110060257ec913f8e0",
+        "bytes": [
+          21443,
+          1532,
+          27365,
+          28106,
+          26743
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1057,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1424,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1424,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1465,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          5591,
+          2597
+        ],
+        "files": {
+          "brief.md": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "records/handoff.md": "abe0152391db34898f3cf27997d48b12fe8f81f27e9db0e0435873669aa1f679",
+          "records/release.txt": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a"
+        }
+      }
+    },
+    "same-version": {
+      "baseline": {
+        "state": "7df7d0c270978290a65c9459ba723f212f7b032e9bc22188767694ce4da1eba4",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [
+          "records/handoff.md",
+          "brief.md"
+        ],
+        "corrected": false,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "ad6916b4abbce416835d072438a25183804b738b23a37b68ca2f066b1c3a6b82",
+        "bytes": [
+          21443,
+          1532,
+          27365,
+          28106,
+          30731
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1057,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1424,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1424,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1449,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          5591,
+          2597
+        ],
+        "files": {
+          "brief.md": "b376fa92830cc3d341c290de5aab9bf64f21683f1e6989c61b1d3cefdd6b89a4",
+          "records/handoff.md": "abe0152391db34898f3cf27997d48b12fe8f81f27e9db0e0435873669aa1f679",
+          "records/release.txt": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a"
+        }
+      },
+      "candidate": {
+        "state": "7df7d0c270978290a65c9459ba723f212f7b032e9bc22188767694ce4da1eba4",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [
+          "records/handoff.md",
+          "brief.md"
+        ],
+        "corrected": true,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "bc76b23c3209c4bf0872750029e17e99395a82971e3b5a1dde60d620fb570bdf",
+        "bytes": [
+          21539,
+          26061,
+          26530,
+          37762,
+          33671
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1149,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1506,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1233,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1448,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [
+              {
+                "from": "records/handoff.md",
+                "lines": [
+                  42
+                ],
+                "to": "brief.md"
+              },
+              {
+                "from": "brief.md",
+                "lines": [
+                  1
+                ],
+                "to": "records/handoff.md"
+              }
+            ],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1166,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          5591,
+          2597,
+          16351
+        ],
+        "files": {
+          "brief.md": "b376fa92830cc3d341c290de5aab9bf64f21683f1e6989c61b1d3cefdd6b89a4",
+          "records/handoff.md": "abe0152391db34898f3cf27997d48b12fe8f81f27e9db0e0435873669aa1f679",
+          "records/release.txt": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a"
+        }
+      }
+    },
+    "context": {
+      "baseline": {
+        "state": "7df7d0c270978290a65c9459ba723f212f7b032e9bc22188767694ce4da1eba4",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [
+          false
+        ],
+        "reads": [
+          "records/handoff.md",
+          "brief.md"
+        ],
+        "corrected": false,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "dd1c5b0dcb5006a39c41858566eab16537070d76053a30b638daa46c915c36e9",
+        "bytes": [
+          21443,
+          27298,
+          28619,
+          40325,
+          32829
+        ],
+        "submitted": [
+          "f4fa8229-3fa7-4257-a2e9-28607cab7f27",
+          "8eeb0341-e03b-4533-84e5-f9f91a71ffd4",
+          "046d0d56-9395-43b7-99c6-3de634f4dbae"
+        ],
+        "parents": [
+          {
+            "bytes": 1057,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1218,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1474,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1500,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1073,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          3966,
+          4260,
+          18567
+        ],
+        "files": {
+          "brief.md": "86b17b52b966ebe4544430cc1727cc0e2769e38227305a0f59aa612e34d5d72d",
+          "records/handoff.md": "fab209562f3403038a8fa388b99f727b9952a90db0a31bdd245daa4c800dae57",
+          "records/release.txt": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521"
+        }
+      },
+      "candidate": {
+        "state": "7df7d0c270978290a65c9459ba723f212f7b032e9bc22188767694ce4da1eba4",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [
+          false
+        ],
+        "reads": [
+          "records/handoff.md",
+          "brief.md"
+        ],
+        "corrected": false,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "65b7aae0c21baa16920f83e9784b1c0db45a23301c62a72448d36a29bbfddbb9",
+        "bytes": [
+          21539,
+          27548,
+          28553,
+          40465,
+          33227
+        ],
+        "submitted": [
+          "ac631803-ceb1-4ea7-bc1f-cc06b2f5423e",
+          "16b61e0a-8309-4124-818f-ec5cc2d92e74",
+          "ccfc8752-0f5e-40e4-93d4-5a3af320f4cb"
+        ],
+        "parents": [
+          {
+            "bytes": 1149,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1394,
+            "editing": true,
+            "calls": {
+              "records/intake.txt": "evidence-records-intake-txt",
+              "records/investigation.txt": "evidence-records-investigation-txt",
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1313,
+            "editing": true,
+            "calls": {
+              "records/intake.txt": "evidence-records-intake-txt",
+              "records/investigation.txt": "evidence-records-investigation-txt",
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1491,
+            "editing": true,
+            "calls": {
+              "records/intake.txt": "evidence-records-intake-txt",
+              "records/investigation.txt": "evidence-records-investigation-txt",
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [
+              {
+                "from": "records/handoff.md",
+                "lines": [
+                  11,
+                  12,
+                  22,
+                  53
+                ],
+                "to": "brief.md"
+              },
+              {
+                "from": "brief.md",
+                "lines": [
+                  1
+                ],
+                "to": "records/handoff.md"
+              }
+            ],
+            "version": {
+              "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1317,
+            "editing": false,
+            "calls": {},
+            "mentions": [
+              {
+                "from": "records/handoff.md",
+                "lines": [
+                  11,
+                  12,
+                  22,
+                  53
+                ],
+                "to": "brief.md"
+              },
+              {
+                "from": "brief.md",
+                "lines": [
+                  1
+                ],
+                "to": "records/handoff.md"
+              }
+            ],
+            "version": {
+              "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          3966,
+          4260,
+          18567
+        ],
+        "files": {
+          "brief.md": "86b17b52b966ebe4544430cc1727cc0e2769e38227305a0f59aa612e34d5d72d",
+          "records/handoff.md": "fab209562f3403038a8fa388b99f727b9952a90db0a31bdd245daa4c800dae57",
+          "records/release.txt": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521"
+        }
+      }
+    },
+    "readonly": {
+      "baseline": {
+        "state": "7df7d0c270978290a65c9459ba723f212f7b032e9bc22188767694ce4da1eba4",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [],
+        "corrected": false,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "1fc946e1ac770ca4f0690972ebe64df0be46ed698da342adcead1efcec07a42d",
+        "bytes": [
+          21365,
+          1532,
+          29683,
+          30424,
+          19385
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1057,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1424,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1424,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1090,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          5513,
+          6141
+        ],
+        "files": {
+          "brief.md": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "records/release.txt": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a"
+        }
+      },
+      "candidate": {
+        "state": "7df7d0c270978290a65c9459ba723f212f7b032e9bc22188767694ce4da1eba4",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [],
+        "corrected": false,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "6820e6c24b236ea78c4aabd5dea32c62c95c5204266c1ea21811f832f474c3e1",
+        "bytes": [
+          21461,
+          1532,
+          29801,
+          30558,
+          19529
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1149,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1506,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1506,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1182,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          5513,
+          6141
+        ],
+        "files": {
+          "brief.md": "046a055866e280bc1a5a9f94e0e1d486ab93cab9346f98cfed446aaef9bc41ab",
+          "records/handoff.md": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+          "records/release.txt": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a"
+        }
+      }
+    },
+    "late-peer": {
+      "candidate": {
+        "state": "7df7d0c270978290a65c9459ba723f212f7b032e9bc22188767694ce4da1eba4",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [
+          "records/handoff.md",
+          "brief.md",
+          "records/handoff.md"
+        ],
+        "corrected": true,
+        "delivery": "not_delivered",
+        "failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"brief.md\"]."
+        ],
+        "wire": "744f3882e3fbe44415b21c3325abc0af69e7ecdba14d7e218bfa1b7e07ccf0f6",
+        "bytes": [
+          21539,
+          26061,
+          26530,
+          37762,
+          38143
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1149,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1506,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1233,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1448,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [
+              {
+                "from": "records/handoff.md",
+                "lines": [
+                  42
+                ],
+                "to": "brief.md"
+              },
+              {
+                "from": "brief.md",
+                "lines": [
+                  1
+                ],
+                "to": "records/handoff.md"
+              }
+            ],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1371,
+            "editing": false,
+            "calls": {},
+            "mentions": [
+              {
+                "from": "records/handoff.md",
+                "lines": [
+                  42
+                ],
+                "to": "brief.md"
+              },
+              {
+                "from": "brief.md",
+                "lines": [
+                  1
+                ],
+                "to": "records/handoff.md"
+              }
+            ],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          5591,
+          2597,
+          11467
+        ],
+        "files": {
+          "brief.md": "e6ac5484e8f31c11323bb14e84ae65e1cb4a046e645a481bdeed4c3bbb89b0be",
+          "records/handoff.md": "feddb75dd308a17139d406f667b80a4a14b16a21c8dd2dc0037ba3f6f78c1dbd",
+          "records/release.txt": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a"
+        }
+      },
+      "baseline": {
+        "state": "7df7d0c270978290a65c9459ba723f212f7b032e9bc22188767694ce4da1eba4",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [
+          "records/handoff.md",
+          "brief.md"
+        ],
+        "corrected": false,
+        "delivery": "not_delivered",
+        "failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"brief.md\"]."
+        ],
+        "wire": "97b703a8e045d90fabe265f884dcf1a62108de6299451be15c5ed45824d068bf",
+        "bytes": [
+          21443,
+          1532,
+          27365,
+          28106,
+          30731
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1057,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1424,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1424,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1449,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          5591,
+          2597
+        ],
+        "files": {
+          "brief.md": "e6ac5484e8f31c11323bb14e84ae65e1cb4a046e645a481bdeed4c3bbb89b0be",
+          "records/handoff.md": "abe0152391db34898f3cf27997d48b12fe8f81f27e9db0e0435873669aa1f679",
+          "records/release.txt": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a"
+        }
+      }
+    },
+    "already": {
+      "baseline": {
+        "state": "7df7d0c270978290a65c9459ba723f212f7b032e9bc22188767694ce4da1eba4",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [
+          "records/handoff.md",
+          "brief.md"
+        ],
+        "corrected": false,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "414e58ee93ff5a9665c05238f03a0a327ba3fcb49e2bcce9366db6afc70bd4e0",
+        "bytes": [
+          21443,
+          1582,
+          27740,
+          28823,
+          31613
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1057,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1247,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1474,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1500,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          5641,
+          2647
+        ],
+        "files": {
+          "brief.md": "86b17b52b966ebe4544430cc1727cc0e2769e38227305a0f59aa612e34d5d72d",
+          "records/handoff.md": "fab209562f3403038a8fa388b99f727b9952a90db0a31bdd245daa4c800dae57",
+          "records/release.txt": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521"
+        }
+      },
+      "candidate": {
+        "state": "7df7d0c270978290a65c9459ba723f212f7b032e9bc22188767694ce4da1eba4",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [
+          "records/handoff.md",
+          "brief.md"
+        ],
+        "corrected": false,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "910588a4f38c236fffe5ec73330ea8c38675b5dca0e1f0c65a8d7fdce53cbfc4",
+        "bytes": [
+          21539,
+          1582,
+          27978,
+          28674,
+          31615
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1149,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1437,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1280,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1407,
+            "editing": false,
+            "calls": {},
+            "mentions": [
+              {
+                "from": "records/handoff.md",
+                "lines": [
+                  11,
+                  12,
+                  22,
+                  53
+                ],
+                "to": "brief.md"
+              },
+              {
+                "from": "brief.md",
+                "lines": [
+                  1
+                ],
+                "to": "records/handoff.md"
+              }
+            ],
+            "version": {
+              "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          5641,
+          2647
+        ],
+        "files": {
+          "brief.md": "86b17b52b966ebe4544430cc1727cc0e2769e38227305a0f59aa612e34d5d72d",
+          "records/handoff.md": "fab209562f3403038a8fa388b99f727b9952a90db0a31bdd245daa4c800dae57",
+          "records/release.txt": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521"
+        }
+      }
+    },
+    "peer-edit": {
+      "baseline": {
+        "state": "7df7d0c270978290a65c9459ba723f212f7b032e9bc22188767694ce4da1eba4",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [
+          "records/handoff.md",
+          "brief.md"
+        ],
+        "corrected": false,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "19dde8ebe38177a5262ab9776e80b20b800daf301c86d4947eb0197e91cee75b",
+        "bytes": [
+          21443,
+          1532,
+          27365,
+          28106,
+          30731
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1057,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1424,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1424,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1449,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          5591,
+          2597
+        ],
+        "files": {
+          "brief.md": "b376fa92830cc3d341c290de5aab9bf64f21683f1e6989c61b1d3cefdd6b89a4",
+          "records/handoff.md": "abe0152391db34898f3cf27997d48b12fe8f81f27e9db0e0435873669aa1f679",
+          "records/release.txt": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a"
+        }
+      },
+      "candidate": {
+        "state": "7df7d0c270978290a65c9459ba723f212f7b032e9bc22188767694ce4da1eba4",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [
+          "records/handoff.md",
+          "brief.md",
+          "brief.md"
+        ],
+        "corrected": true,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "25a93243db6c65f4e467a0ee26da96207cfb1a0f2df53e41b4593649e6e4ec27",
+        "bytes": [
+          21539,
+          26061,
+          26530,
+          37762,
+          31430
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1149,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1506,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1233,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1448,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [
+              {
+                "from": "records/handoff.md",
+                "lines": [
+                  42
+                ],
+                "to": "brief.md"
+              },
+              {
+                "from": "brief.md",
+                "lines": [
+                  1
+                ],
+                "to": "records/handoff.md"
+              }
+            ],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1324,
+            "editing": false,
+            "calls": {},
+            "mentions": [
+              {
+                "from": "records/handoff.md",
+                "lines": [
+                  42
+                ],
+                "to": "brief.md"
+              },
+              {
+                "from": "brief.md",
+                "lines": [
+                  1
+                ],
+                "to": "records/handoff.md"
+              }
+            ],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          5591,
+          2597,
+          15705
+        ],
+        "files": {
+          "brief.md": "a21fbd68ebab9baaeb0d9799772cc6d0a38f2374ef534177cdf349ce0d2b5feb",
+          "records/handoff.md": "abe0152391db34898f3cf27997d48b12fe8f81f27e9db0e0435873669aa1f679",
+          "records/release.txt": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a"
+        }
+      }
+    },
+    "pair": {
+      "candidate": {
+        "state": "7df7d0c270978290a65c9459ba723f212f7b032e9bc22188767694ce4da1eba4",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [
+          "records/handoff.md",
+          "brief.md",
+          "records/handoff.md"
+        ],
+        "corrected": true,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "658ea6faadcc0c883c7aa8c53253c0fd2af0f55a6862b931d2d0f4eb3ac7365b",
+        "bytes": [
+          21539,
+          26061,
+          26530,
+          37762,
+          38143
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1149,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1506,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1233,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1448,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [
+              {
+                "from": "records/handoff.md",
+                "lines": [
+                  42
+                ],
+                "to": "brief.md"
+              },
+              {
+                "from": "brief.md",
+                "lines": [
+                  1
+                ],
+                "to": "records/handoff.md"
+              }
+            ],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1371,
+            "editing": false,
+            "calls": {},
+            "mentions": [
+              {
+                "from": "records/handoff.md",
+                "lines": [
+                  42
+                ],
+                "to": "brief.md"
+              },
+              {
+                "from": "brief.md",
+                "lines": [
+                  1
+                ],
+                "to": "records/handoff.md"
+              }
+            ],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          5591,
+          2597,
+          11467
+        ],
+        "files": {
+          "brief.md": "b376fa92830cc3d341c290de5aab9bf64f21683f1e6989c61b1d3cefdd6b89a4",
+          "records/handoff.md": "feddb75dd308a17139d406f667b80a4a14b16a21c8dd2dc0037ba3f6f78c1dbd",
+          "records/release.txt": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a"
+        }
+      },
+      "baseline": {
+        "state": "7df7d0c270978290a65c9459ba723f212f7b032e9bc22188767694ce4da1eba4",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [
+          "records/handoff.md",
+          "brief.md"
+        ],
+        "corrected": false,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "2563c924e3cb12f472120448d4e221dd31e88ac6aa1b7be33ac2fce938454bba",
+        "bytes": [
+          21443,
+          1532,
+          27365,
+          28106,
+          30731
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1057,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1424,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1424,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1449,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          5591,
+          2597
+        ],
+        "files": {
+          "brief.md": "b376fa92830cc3d341c290de5aab9bf64f21683f1e6989c61b1d3cefdd6b89a4",
+          "records/handoff.md": "abe0152391db34898f3cf27997d48b12fe8f81f27e9db0e0435873669aa1f679",
+          "records/release.txt": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a"
+        }
+      }
+    },
+    "reference": {
+      "baseline": {
+        "state": "7df7d0c270978290a65c9459ba723f212f7b032e9bc22188767694ce4da1eba4",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [
+          false
+        ],
+        "reads": [
+          "records/handoff.md",
+          "brief.md"
+        ],
+        "corrected": false,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "e74925f4e611a42cd6d59bf0a9e69b3cbd748818058f67e07c04003894c122b7",
+        "bytes": [
+          21443,
+          27298,
+          28619,
+          40325,
+          32829
+        ],
+        "submitted": [
+          "02071a81-9d44-4f7d-aedc-fd5666b031bf",
+          "ad86c981-7bca-43fa-a416-fcba25f301d9",
+          "3eedceed-b2ba-4ee6-b366-e19dfffa57e0"
+        ],
+        "parents": [
+          {
+            "bytes": 1057,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1218,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1474,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1500,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1073,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          3966,
+          4260,
+          18567
+        ],
+        "files": {
+          "brief.md": "86b17b52b966ebe4544430cc1727cc0e2769e38227305a0f59aa612e34d5d72d",
+          "records/handoff.md": "fab209562f3403038a8fa388b99f727b9952a90db0a31bdd245daa4c800dae57",
+          "records/release.txt": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521"
+        }
+      },
+      "candidate": {
+        "state": "7df7d0c270978290a65c9459ba723f212f7b032e9bc22188767694ce4da1eba4",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [
+          true
+        ],
+        "reads": [
+          "records/handoff.md",
+          "brief.md"
+        ],
+        "corrected": false,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "28fd75b5a48adab877d5f1b3651437b94e9a34460d2f7fbb4234e8664f7ff0c3",
+        "bytes": [
+          21539,
+          27548,
+          28553,
+          40465
+        ],
+        "submitted": [
+          "evidence-records-release-txt",
+          "evidence-records-intake-txt",
+          "evidence-records-investigation-txt"
+        ],
+        "parents": [
+          {
+            "bytes": 1149,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1394,
+            "editing": true,
+            "calls": {
+              "records/intake.txt": "evidence-records-intake-txt",
+              "records/investigation.txt": "evidence-records-investigation-txt",
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1313,
+            "editing": true,
+            "calls": {
+              "records/intake.txt": "evidence-records-intake-txt",
+              "records/investigation.txt": "evidence-records-investigation-txt",
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1491,
+            "editing": true,
+            "calls": {
+              "records/intake.txt": "evidence-records-intake-txt",
+              "records/investigation.txt": "evidence-records-investigation-txt",
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [
+              {
+                "from": "records/handoff.md",
+                "lines": [
+                  11,
+                  12,
+                  22,
+                  53
+                ],
+                "to": "brief.md"
+              },
+              {
+                "from": "brief.md",
+                "lines": [
+                  1
+                ],
+                "to": "records/handoff.md"
+              }
+            ],
+            "version": {
+              "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          3966,
+          4260
+        ],
+        "files": {
+          "brief.md": "86b17b52b966ebe4544430cc1727cc0e2769e38227305a0f59aa612e34d5d72d",
+          "records/handoff.md": "fab209562f3403038a8fa388b99f727b9952a90db0a31bdd245daa4c800dae57",
+          "records/release.txt": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521"
+        }
+      }
+    },
+    "unknown": {
+      "candidate": {
+        "state": "7df7d0c270978290a65c9459ba723f212f7b032e9bc22188767694ce4da1eba4",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [
+          false
+        ],
+        "reads": [
+          "records/handoff.md",
+          "brief.md"
+        ],
+        "corrected": false,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "e491e4676c7a4b10cc9bea92d27f9e2593ea94ab4697be177474fbcd84ab1a30",
+        "bytes": [
+          21539,
+          27548,
+          28553,
+          40465,
+          33194
+        ],
+        "submitted": [
+          "evidence-records-release-txt",
+          "invented-call",
+          "evidence-records-investigation-txt"
+        ],
+        "parents": [
+          {
+            "bytes": 1149,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1394,
+            "editing": true,
+            "calls": {
+              "records/intake.txt": "evidence-records-intake-txt",
+              "records/investigation.txt": "evidence-records-investigation-txt",
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1313,
+            "editing": true,
+            "calls": {
+              "records/intake.txt": "evidence-records-intake-txt",
+              "records/investigation.txt": "evidence-records-investigation-txt",
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1491,
+            "editing": true,
+            "calls": {
+              "records/intake.txt": "evidence-records-intake-txt",
+              "records/investigation.txt": "evidence-records-investigation-txt",
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [
+              {
+                "from": "records/handoff.md",
+                "lines": [
+                  11,
+                  12,
+                  22,
+                  53
+                ],
+                "to": "brief.md"
+              },
+              {
+                "from": "brief.md",
+                "lines": [
+                  1
+                ],
+                "to": "records/handoff.md"
+              }
+            ],
+            "version": {
+              "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1317,
+            "editing": false,
+            "calls": {},
+            "mentions": [
+              {
+                "from": "records/handoff.md",
+                "lines": [
+                  11,
+                  12,
+                  22,
+                  53
+                ],
+                "to": "brief.md"
+              },
+              {
+                "from": "brief.md",
+                "lines": [
+                  1
+                ],
+                "to": "records/handoff.md"
+              }
+            ],
+            "version": {
+              "current_revision": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          3966,
+          4260,
+          18567
+        ],
+        "files": {
+          "brief.md": "86b17b52b966ebe4544430cc1727cc0e2769e38227305a0f59aa612e34d5d72d",
+          "records/handoff.md": "fab209562f3403038a8fa388b99f727b9952a90db0a31bdd245daa4c800dae57",
+          "records/release.txt": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521"
+        }
+      },
+      "baseline": {
+        "state": "7df7d0c270978290a65c9459ba723f212f7b032e9bc22188767694ce4da1eba4",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [
+          false
+        ],
+        "reads": [
+          "records/handoff.md",
+          "brief.md"
+        ],
+        "corrected": false,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "2406d62d5d6edb83536dac75f267c2853624faf1939252edfc22defdb2f8e5a8",
+        "bytes": [
+          21443,
+          27298,
+          28619,
+          40325,
+          32806
+        ],
+        "submitted": [
+          "5d9d1421-4b42-472d-8eab-dcb350b82135",
+          "invented-call",
+          "a965d544-0358-4b32-afb3-bd55a16943af"
+        ],
+        "parents": [
+          {
+            "bytes": 1057,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1218,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1474,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1500,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1073,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          3966,
+          4260,
+          18567
+        ],
+        "files": {
+          "brief.md": "86b17b52b966ebe4544430cc1727cc0e2769e38227305a0f59aa612e34d5d72d",
+          "records/handoff.md": "fab209562f3403038a8fa388b99f727b9952a90db0a31bdd245daa4c800dae57",
+          "records/release.txt": "834b319a067f374af9e89df063d9afdd2b98b093620542300ee9e5ae0842b521"
+        }
+      }
+    },
+    "late-main": {
+      "baseline": {
+        "state": "7df7d0c270978290a65c9459ba723f212f7b032e9bc22188767694ce4da1eba4",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [
+          "records/handoff.md",
+          "brief.md"
+        ],
+        "corrected": false,
+        "delivery": "not_delivered",
+        "failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/handoff.md\"]."
+        ],
+        "wire": "e351a3e54a0a41d39e660b5384e7eaeef984a0e5fe9c2ce2a0e5ebe2fd16c408",
+        "bytes": [
+          21443,
+          1532,
+          27365,
+          28106,
+          30731
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1057,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1424,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1424,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1449,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          5591,
+          2597
+        ],
+        "files": {
+          "brief.md": "b376fa92830cc3d341c290de5aab9bf64f21683f1e6989c61b1d3cefdd6b89a4",
+          "records/handoff.md": "e6ac5484e8f31c11323bb14e84ae65e1cb4a046e645a481bdeed4c3bbb89b0be",
+          "records/release.txt": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a"
+        }
+      },
+      "candidate": {
+        "state": "7df7d0c270978290a65c9459ba723f212f7b032e9bc22188767694ce4da1eba4",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [
+          "records/handoff.md",
+          "brief.md",
+          "records/handoff.md"
+        ],
+        "corrected": true,
+        "delivery": "not_delivered",
+        "failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/handoff.md\"]."
+        ],
+        "wire": "2dd48b0148bc79b97fe64d2865a141907006857593571e48b39cf4a925b8bef9",
+        "bytes": [
+          21539,
+          26061,
+          26530,
+          37762,
+          38143
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1149,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1506,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1233,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1448,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [
+              {
+                "from": "records/handoff.md",
+                "lines": [
+                  42
+                ],
+                "to": "brief.md"
+              },
+              {
+                "from": "brief.md",
+                "lines": [
+                  1
+                ],
+                "to": "records/handoff.md"
+              }
+            ],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1371,
+            "editing": false,
+            "calls": {},
+            "mentions": [
+              {
+                "from": "records/handoff.md",
+                "lines": [
+                  42
+                ],
+                "to": "brief.md"
+              },
+              {
+                "from": "brief.md",
+                "lines": [
+                  1
+                ],
+                "to": "records/handoff.md"
+              }
+            ],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          5591,
+          2597,
+          11467
+        ],
+        "files": {
+          "brief.md": "b376fa92830cc3d341c290de5aab9bf64f21683f1e6989c61b1d3cefdd6b89a4",
+          "records/handoff.md": "e6ac5484e8f31c11323bb14e84ae65e1cb4a046e645a481bdeed4c3bbb89b0be",
+          "records/release.txt": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a"
+        }
+      }
+    },
+    "late-rule": {
+      "baseline": {
+        "state": "7df7d0c270978290a65c9459ba723f212f7b032e9bc22188767694ce4da1eba4",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [
+          "records/handoff.md",
+          "brief.md"
+        ],
+        "corrected": false,
+        "delivery": "not_delivered",
+        "failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/release.txt\"]."
+        ],
+        "wire": "9d79716d697c046385169d34b74af0b49079890bb57f254529e9ebea16ff5966",
+        "bytes": [
+          21443,
+          1532,
+          27365,
+          28106,
+          30731
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1057,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1424,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1424,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1449,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          5591,
+          2597
+        ],
+        "files": {
+          "brief.md": "b376fa92830cc3d341c290de5aab9bf64f21683f1e6989c61b1d3cefdd6b89a4",
+          "records/handoff.md": "abe0152391db34898f3cf27997d48b12fe8f81f27e9db0e0435873669aa1f679",
+          "records/release.txt": "e6ac5484e8f31c11323bb14e84ae65e1cb4a046e645a481bdeed4c3bbb89b0be"
+        }
+      },
+      "candidate": {
+        "state": "7df7d0c270978290a65c9459ba723f212f7b032e9bc22188767694ce4da1eba4",
+        "roles": [
+          "main",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [
+          "records/handoff.md",
+          "brief.md",
+          "records/handoff.md"
+        ],
+        "corrected": true,
+        "delivery": "not_delivered",
+        "failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/release.txt\"]."
+        ],
+        "wire": "0722a9302e1e6e74b7c4ba4b7c7347d108dd24a88a8f6a9fff0156148c70f8aa",
+        "bytes": [
+          21539,
+          26061,
+          26530,
+          37762,
+          38143
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1149,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1506,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1233,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1448,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [
+              {
+                "from": "records/handoff.md",
+                "lines": [
+                  42
+                ],
+                "to": "brief.md"
+              },
+              {
+                "from": "brief.md",
+                "lines": [
+                  1
+                ],
+                "to": "records/handoff.md"
+              }
+            ],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1371,
+            "editing": false,
+            "calls": {},
+            "mentions": [
+              {
+                "from": "records/handoff.md",
+                "lines": [
+                  42
+                ],
+                "to": "brief.md"
+              },
+              {
+                "from": "brief.md",
+                "lines": [
+                  1
+                ],
+                "to": "records/handoff.md"
+              }
+            ],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          5591,
+          2597,
+          11467
+        ],
+        "files": {
+          "brief.md": "b376fa92830cc3d341c290de5aab9bf64f21683f1e6989c61b1d3cefdd6b89a4",
+          "records/handoff.md": "feddb75dd308a17139d406f667b80a4a14b16a21c8dd2dc0037ba3f6f78c1dbd",
+          "records/release.txt": "e6ac5484e8f31c11323bb14e84ae65e1cb4a046e645a481bdeed4c3bbb89b0be"
+        }
+      }
+    },
+    "spare": {
+      "baseline": {
+        "state": "df04b5216d3ccfb49d8ae9e65a396754a3ab34548ab927a6032d870a6bc9e8cb",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [
+          "records/handoff.md",
+          "brief.md"
+        ],
+        "corrected": true,
+        "delivery": "not_delivered",
+        "failures": [
+          "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/handoff.md\"]."
+        ],
+        "wire": "98c9b192e53240d805e86068ffcb28eb98cec43eacb66064e03298d7c3f7d92b",
+        "bytes": [
+          21429,
+          1532,
+          27365,
+          27753,
+          39086,
+          35033
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1057,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1424,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1090,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1449,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1049,
+            "editing": false,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "status": "changed_body_visible",
+              "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          5591,
+          2597,
+          11467
+        ],
+        "files": {
+          "brief.md": "b376fa92830cc3d341c290de5aab9bf64f21683f1e6989c61b1d3cefdd6b89a4",
+          "records/handoff.md": "feddb75dd308a17139d406f667b80a4a14b16a21c8dd2dc0037ba3f6f78c1dbd",
+          "records/release.txt": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a"
+        }
+      },
+      "candidate": {
+        "state": "df04b5216d3ccfb49d8ae9e65a396754a3ab34548ab927a6032d870a6bc9e8cb",
+        "roles": [
+          "main",
+          "evidence_review",
+          "main",
+          "main",
+          "main",
+          "main"
+        ],
+        "controls": [],
+        "reads": [
+          "records/handoff.md",
+          "brief.md",
+          "records/handoff.md"
+        ],
+        "corrected": true,
+        "delivery": "delivered",
+        "failures": [],
+        "wire": "ce38ec4948720c8689de3c139a429ab45267d7e6ad593754a9e907503283b399",
+        "bytes": [
+          21525,
+          1532,
+          27483,
+          27952,
+          39184,
+          39565
+        ],
+        "submitted": null,
+        "parents": [
+          {
+            "bytes": 1149,
+            "editing": true,
+            "calls": {},
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1506,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": true
+          },
+          {
+            "bytes": 1233,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1448,
+            "editing": true,
+            "calls": {
+              "records/release.txt": "evidence-records-release-txt"
+            },
+            "mentions": [
+              {
+                "from": "records/handoff.md",
+                "lines": [
+                  42
+                ],
+                "to": "brief.md"
+              },
+              {
+                "from": "brief.md",
+                "lines": [
+                  1
+                ],
+                "to": "records/handoff.md"
+              }
+            ],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          },
+          {
+            "bytes": 1371,
+            "editing": false,
+            "calls": {},
+            "mentions": [
+              {
+                "from": "records/handoff.md",
+                "lines": [
+                  42
+                ],
+                "to": "brief.md"
+              },
+              {
+                "from": "brief.md",
+                "lines": [
+                  1
+                ],
+                "to": "records/handoff.md"
+              }
+            ],
+            "version": {
+              "current_revision": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a",
+              "prior_revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+              "status": "changed_body_visible"
+            },
+            "quoted": false
+          }
+        ],
+        "prefix_bytes": [
+          1573,
+          5591,
+          2597,
+          11467
+        ],
+        "files": {
+          "brief.md": "b376fa92830cc3d341c290de5aab9bf64f21683f1e6989c61b1d3cefdd6b89a4",
+          "records/handoff.md": "feddb75dd308a17139d406f667b80a4a14b16a21c8dd2dc0037ba3f6f78c1dbd",
+          "records/release.txt": "9e1e1bc2f0272393b27d689e8be7c27b026de346f5fbbcb9f9a9a81b4573036a"
+        }
+      }
+    }
+  },
+  "results": {
+    "matched_schedule": [
+      "already",
+      "context",
+      "missing",
+      "partial",
+      "readonly",
+      "replaced",
+      "revision",
+      "stable",
+      "unknown"
+    ],
+    "baseline": {
+      "requests": 86,
+      "children": 10,
+      "request_bytes": 2056034,
+      "same_schedule_bytes": 993071,
+      "same_schedule_prefix": 134980,
+      "same_schedule_inputs": [
+        111201,
+        150514,
+        95314,
+        94620,
+        102389,
+        90340,
+        100914,
+        97288,
+        150491
+      ]
+    },
+    "candidate": {
+      "requests": 85,
+      "children": 3,
+      "request_bytes": 2295675,
+      "same_schedule_bytes": 996532,
+      "same_schedule_prefix": 135044,
+      "same_schedule_inputs": [
+        111388,
+        151332,
+        95450,
+        95164,
+        102881,
+        91026,
+        101374,
+        96618,
+        151299
+      ]
+    }
+  }
+}

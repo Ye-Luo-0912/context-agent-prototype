@@ -272,14 +272,39 @@ pub(crate) fn materialize(
         .collect();
     let mut candidates: Vec<(usize, ScoreBreakdown, usize)> = Vec::new();
     let mut deferred_reads = Vec::new();
-    let recent_reads = latest_file_bodies.iter().filter_map(|id| {
-        state
-            .items
-            .indexes()
-            .get(*id)
-            .map(|index| &state.items[index])
-    });
-    let (prior_directive, group_paths) = if recent_reads
+    // The recent-file cap adds candidates. It must not decide which of
+    // those candidates need a body. After rotation an older observation
+    // can still qualify through the hot-entity index or scope membership.
+    // Keep unsourced/legacy observations on their existing path.
+    let file_candidate = |item: &ContextItem| {
+        latest_file_bodies.contains(&item.id)
+            || (active_task_id.is_some()
+                && item.task_id == active_task_id
+                && item.kind == agent_contracts::ContextKind::ToolObservation
+                && item.source.as_deref() == Some("tool:fs.read")
+                && is_file_body_observation(item)
+                && item
+                    .file_path
+                    .as_deref()
+                    .is_some_and(agent_contracts::resource_path_has_exact_identity)
+                && item
+                    .file_revision
+                    .as_deref()
+                    .is_some_and(|rev| !rev.is_empty()))
+    };
+    // Use the same candidate population for group mentions. In particular
+    // a request for two siblings still covers the one outside the ring.
+    let reads = candidate_ids
+        .iter()
+        .filter_map(|id| state.items.indexes().get(*id))
+        .map(|index| &state.items[index])
+        .filter(|item| {
+            file_candidate(item)
+                && item.semantic.is_live()
+                && !is_excluded(item)
+                && item_in_working_scope(state, item)
+        });
+    let (prior_directive, group_paths) = if reads
         .clone()
         .any(|item| item.created_turn > 0 && item.created_turn < turn)
     {
@@ -287,7 +312,7 @@ pub(crate) fn materialize(
             previous_read_directive(state, query, turn),
             agent_contracts::mentioned_file_group_paths(
                 &query.current_input,
-                recent_reads.filter_map(observation_file_path),
+                reads.filter_map(observation_file_path),
             ),
         )
     } else {
@@ -324,7 +349,7 @@ pub(crate) fn materialize(
         // items and model-admitted or otherwise protected evidence keep
         // their existing packing paths. A selected seed can still pull a
         // deferred target through a Continuation edge below.
-        if latest_file_bodies.contains(&id)
+        if file_candidate(item)
             && !prompt_required_ids.contains(&id)
             && defer_prior_read(item, query, turn, prior_directive, &group_paths)
         {
@@ -368,24 +393,6 @@ pub(crate) fn materialize(
     );
 
     selected_indices.sort_by_key(|index| state.items[*index].created_tick);
-    state.selected_body_paths.clear();
-    state.selected_descriptor_paths.clear();
-    state.external_descriptor_paths.clear();
-    for &index in &selected_indices {
-        let item = &state.items[index];
-        let Some(path) = crate::index::entity::observation_file_path(item) else {
-            continue;
-        };
-        let path = normalize_resource_path(path);
-        if path.is_empty() {
-            continue;
-        }
-        if price_as_file_body_descriptor(item, &query.hints) {
-            state.selected_descriptor_paths.insert(path);
-        } else {
-            state.selected_body_paths.insert(path);
-        }
-    }
     let items: Vec<MaterializedItem> = selected_indices
         .iter()
         .map(|index| {
@@ -428,29 +435,11 @@ pub(crate) fn materialize(
     deferred_reads
         .sort_unstable_by_key(|index| std::cmp::Reverse(state.items[*index].created_tick));
     let external = external_view(state, &state.hot_entities, &checked_files, &deferred_reads);
-    for entry in external.iter() {
-        if let Some(path) = entry.file_path.as_deref() {
-            let path = normalize_resource_path(path);
-            if path.is_empty() {
-                continue;
-            }
-            if state.selected_body_paths.contains(&path)
-                || state.selected_descriptor_paths.contains(&path)
-            {
-                continue;
-            }
-            state.external_descriptor_paths.insert(path);
-        }
-    }
     let approx_tokens_total = selections
         .iter()
         .map(|selection| selection.approx_tokens)
         .sum::<usize>()
         + external.iter().map(external_ref_tokens).sum::<usize>();
-
-    for sel in &selections {
-        crate::reactivation::mark_selected(state, sel.item_id, sel.approx_tokens);
-    }
 
     MaterializedContext {
         materialization_id: 0,
@@ -2037,6 +2026,128 @@ pub(crate) fn apply_required(
             .map(external_ref_tokens)
             .sum::<usize>();
     materialized.required_misses = misses;
+}
+
+/// A rotated conversation may still be in the reversible buffer. Project
+/// one complete public answer using leftover space only. Do not stamp a
+/// fetch, admit the body, read a cold blob or alter the reference catalog.
+pub(crate) fn add_prior_reply(state: &State, query: &ContextQuery, out: &mut MaterializedContext) {
+    use agent_contracts::{ContentDigest, ContextKind};
+    let Some(digest) = query.hints.prior_reply_to else {
+        return;
+    };
+    let Some(task_id) = state.focus.as_ref().map(|focus| focus.task_id) else {
+        return;
+    };
+    if let Some(history) = query
+        .hints
+        .task
+        .as_ref()
+        .and_then(|t| t.user_directives.as_deref())
+        && (history.task_id != task_id || !history.complete || history.explicitly_edited)
+    {
+        return;
+    }
+    let max_items = query
+        .hints
+        .max_selected_items
+        .unwrap_or(usize::MAX)
+        .min(CONTEXT_CONSUMPTION_ACK_ITEM_CAP);
+    if out.items.len().max(out.selected.len()) >= max_items
+        || out.approx_tokens >= query.budget_tokens
+    {
+        return;
+    }
+    let eligible = |item: &ContextItem| {
+        item.task_id == Some(task_id)
+            && item.scope == ContextScope::Task
+            && item_in_working_scope(state, item)
+            && item.created_turn > 0
+            && item.created_turn < state.turn
+            && item.semantic.is_live()
+            && !is_excluded(item)
+            && item.file_path.is_none()
+            && !crate::item::content_was_clipped(&item.content)
+    };
+    // Same text may occur in multiple turns. A duplicate or an unpaired
+    // row is not a license to pick a more convenient older answer.
+    let mut questions = state
+        .eviction_buffer
+        .iter()
+        .chain(state.items.iter())
+        .filter(|item| {
+            item.kind == ContextKind::UserMessage
+                && item.source.as_deref() == Some("user")
+                && item.task_id == Some(task_id)
+                && item.created_turn < state.turn
+                && item.content.len() <= 4096
+                && ContentDigest::sha256_bytes(item.content.as_bytes()) == digest
+        });
+    let Some(question) = questions.next() else {
+        return;
+    };
+    if questions.next().is_some() || !eligible(question) {
+        return;
+    }
+    let mut answers = state
+        .eviction_buffer
+        .iter()
+        .chain(state.items.iter())
+        .filter(|item| {
+            item.kind == ContextKind::AssistantMessage
+                && item.task_id == Some(task_id)
+                && item.created_turn == question.created_turn
+        });
+    let Some(answer) = answers.next() else { return };
+    if answers.next().is_some()
+        || answer.residency != agent_contracts::ContextResidency::Warm
+        || answer.source.as_deref() != Some("assistant")
+        || !eligible(answer)
+        || answer.created_tick <= question.created_tick
+        || answer.scope_id != question.scope_id
+        || answer.content.is_empty()
+        || answer.content.len() > 2048
+        || out
+            .items
+            .iter()
+            .chain(&out.foreground)
+            .any(|row| row.item_id == answer.id)
+    {
+        return;
+    }
+    let tokens = approx_tokens(&answer.content);
+    if tokens > 512 || tokens > query.budget_tokens.saturating_sub(out.approx_tokens) {
+        return;
+    }
+    let item_id = answer.id;
+    out.items.push(MaterializedItem {
+        item_id,
+        kind: answer.kind,
+        scope: answer.scope,
+        attention: answer.attention,
+        semantic: answer.semantic,
+        retention: answer.retention,
+        content: answer.content.clone(),
+        source: answer.source.clone(),
+        file_path: None,
+        file_revision: None,
+        file_start_line: None,
+        file_end_line: None,
+        partial_body: false,
+    });
+    out.selected.push(ContextSelection {
+        item_id,
+        score: 0.0,
+        approx_tokens: tokens,
+        reason: "prior assistant reply to related user question".into(),
+        breakdown: ScoreBreakdown::default(),
+        kind: Some(answer.kind),
+        source: answer.source.clone(),
+        reactivated: false,
+    });
+    remove_external_descriptor(out, item_id);
+    out.approx_tokens =
+        packed_selected_tokens(out) + out.external.iter().map(external_ref_tokens).sum::<usize>();
 }
 
 fn packed_selected_tokens(materialized: &MaterializedContext) -> usize {

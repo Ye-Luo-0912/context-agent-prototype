@@ -1,0 +1,33 @@
+{
+  "binary": "fc17e58389e8e58d4462ed4c733e2716b4765aa72b94e656581b1e6020d22092",
+  "rows": [
+    {
+      "case": "before",
+      "other_version_visible": true,
+      "changed_source_text": true,
+      "published": [
+        "The policy changed."
+      ],
+      "failures": [],
+      "rounds": 4,
+      "restored_batch": [
+        "archive/log-6.txt",
+        "archive/log-7.txt"
+      ]
+    },
+    {
+      "case": "during",
+      "other_version_visible": false,
+      "changed_source_text": false,
+      "published": [],
+      "failures": [
+        "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"policy/rule.txt\"]."
+      ],
+      "rounds": 4,
+      "restored_batch": [
+        "archive/log-6.txt",
+        "archive/log-7.txt"
+      ]
+    }
+  ]
+}

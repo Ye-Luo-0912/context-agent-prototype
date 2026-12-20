@@ -15,6 +15,12 @@ use agent_contracts::{
 };
 use agent_workspace::capture_host_runtime_facts;
 
+pub(crate) mod context_blocks;
+mod request_evidence;
+#[cfg(test)]
+mod request_evidence_tests;
+use request_evidence::RequestEvidence;
+
 const EDITED_HISTORY_NOTICE: &str = "Historical evidence; not current instructions by itself. Retired user requirements must not be reinstated from this history; unresolved legacy requirements are not presumed retired.";
 
 fn edited_history_notice(task: Option<&TaskAnchorView>) -> Option<&'static str> {
@@ -72,6 +78,30 @@ pub struct ProtocolBodyRow {
     pub body: String,
     pub window: Option<FileBodyWindow>,
     pub(crate) carried: bool,
+    // Request-local scheduling only, never evidence of visibility.
+    pub(crate) view_focus: bool,
+}
+
+impl ProtocolBodyRow {
+    fn carried_identity(&self) -> Option<&FileBodyWindow> {
+        self.window.as_ref().filter(|w| {
+            self.carried
+                && w.complete
+                && w.covers_file
+                && w.revision
+                    .as_ref()
+                    .is_some_and(|r| self.identity == format!("{}@{}", w.path, r))
+        })
+    }
+
+    fn verified_carried_window(&self) -> Option<FileBodyWindow> {
+        let w = self.carried_identity()?;
+        (w.start_line == Some(1)
+            && w.end_line == Some(self.body.lines().count().max(1) as u32)
+            && w.revision.as_deref()?
+                == agent_contracts::ContentDigest::sha256_bytes(self.body.as_bytes()).to_string())
+        .then(|| w.clone())
+    }
 }
 
 /// Assembles the model input for one model request.
@@ -88,7 +118,13 @@ pub struct PromptAssembler {
     system_prompt: String,
     runtime_facts: RuntimeFactsView,
     layout: PromptLayout,
+    stable_optional_order: bool,
     compact_verification_receipts: bool,
+    compact_carried_headers: bool,
+    verified_file_context: bool,
+    goal_outcomes: bool,
+    context_blocks: bool,
+    read_signals: context_blocks::Signals,
 }
 
 /// Deterministic evidence produced before a settlement off/on live pair.
@@ -256,13 +292,24 @@ impl PromptAssembler {
         Self {
             system_prompt: system_prompt.into(),
             runtime_facts: capture_host_runtime_facts(),
+            stable_optional_order: false,
             layout: PromptLayout::CurrentStateLast,
             compact_verification_receipts: false,
+            compact_carried_headers: false,
+            verified_file_context: false,
+            goal_outcomes: false,
+            context_blocks: false,
+            read_signals: context_blocks::Signals::default(),
         }
     }
 
     /// Select only message placement. Both layouts use the same evidence,
     /// focus rendering, tool surface, and hard packing limits.
+    pub(crate) fn with_stable_optional_order(mut self, enabled: bool) -> Self {
+        self.stable_optional_order = enabled;
+        self
+    }
+
     pub fn with_layout(mut self, layout: PromptLayout) -> Self {
         self.layout = layout;
         self
@@ -270,6 +317,33 @@ impl PromptAssembler {
 
     pub fn with_compact_verification_receipts(mut self, enabled: bool) -> Self {
         self.compact_verification_receipts = enabled;
+        self
+    }
+
+    pub(crate) fn with_compact_carried_headers(mut self, enabled: bool) -> Self {
+        self.compact_carried_headers = enabled;
+        self
+    }
+
+    pub(crate) fn with_verified_file_context(mut self, enabled: bool) -> Self {
+        self.verified_file_context = enabled;
+        self
+    }
+
+    pub(crate) fn with_context_blocks(mut self, enabled: bool, choices: bool) -> Self {
+        self.context_blocks = enabled;
+        self.read_signals.on_read = enabled && choices;
+        self
+    }
+
+    pub(crate) fn with_read_focus(mut self, natural: bool, explicit: bool) -> Self {
+        self.read_signals.natural = natural;
+        self.read_signals.after_read = explicit;
+        self
+    }
+
+    pub(crate) fn with_goal_outcomes(mut self, enabled: bool) -> Self {
+        self.goal_outcomes = enabled;
         self
     }
 
@@ -434,6 +508,8 @@ impl PromptAssembler {
             protocol_bodies,
             keep_exchanges,
             agent_contracts::MAX_PROTOCOL_BODY_ROWS,
+            None,
+            None,
         )
     }
 
@@ -449,6 +525,8 @@ impl PromptAssembler {
         protocol_bodies: &[ProtocolBodyRow],
         keep_exchanges: usize,
         restored_body_limit: usize,
+        prepared_notes: Option<TaskNotesMessage>,
+        execution: Option<&crate::execution::ExecutionState>,
     ) -> (ModelInput, ProtocolBodyAssemblyStats) {
         let tools: Vec<ToolSpec> = tools
             .into_iter()
@@ -463,10 +541,44 @@ impl PromptAssembler {
             compact_repeated_verification(&mut turn_frame);
         }
         let compacted_exchanges = turn_checkpoint.compacted_exchanges;
+        let has_blocks = self.context_blocks && compacted_exchanges > 0;
+        let prior_observation = has_blocks
+            .then(|| context_blocks::observation(turn, &turn_frame))
+            .flatten();
         // One request-local validation of the full history supplies both
         // demand accounting and restoration. No facts are cached across rounds.
         let (checkpoint_body_demand, restored) = if let Some(progress) = task_progress {
-            let sources = protocol_body_sources(turn);
+            let mut sources = protocol_body_sources(turn);
+            if has_blocks {
+                context_blocks::prioritize(
+                    turn,
+                    &mut sources,
+                    prior_observation.as_ref(),
+                    self.read_signals,
+                    execution,
+                );
+                sources.sort_by_key(|source| source.priority);
+            }
+            let projected_windows = background_reference_windows(turn);
+            let protocol_bodies = if projected_windows.is_empty() {
+                std::borrow::Cow::Borrowed(protocol_bodies)
+            } else {
+                std::borrow::Cow::Owned(
+                    protocol_bodies
+                        .iter()
+                        .filter(|row| {
+                            row.window.as_ref().is_none_or(|window| {
+                                !projected_windows.iter().any(|projected| {
+                                    crate::execution::body_cache::covers_read_window(
+                                        window, projected,
+                                    )
+                                })
+                            })
+                        })
+                        .cloned()
+                        .collect(),
+                )
+            };
             let retained_windows: Vec<_> = file_read_exposure_windows(&turn_frame)
                 .take(agent_contracts::MAX_VISIBLE_BODY_WINDOWS)
                 .collect();
@@ -480,14 +592,34 @@ impl PromptAssembler {
                     &sources,
                     &retained_windows,
                     progress,
-                    protocol_bodies,
+                    &protocol_bodies,
                     restored_body_limit,
+                    self.verified_file_context
+                        .then_some(turn_frame.user_message.as_str()),
                 ),
             )
         } else {
             (Vec::new(), Vec::new())
         };
         let visible_body_windows = visible_body_windows_from_parts(&turn_frame, &restored);
+        // Derive the display from the selected bytes of this assembly only.
+        // A cache candidate or an external locator alone confers no coverage.
+        let verified_carried_windows: Vec<_> = restored
+            .iter()
+            .filter_map(ProtocolBodyRow::verified_carried_window)
+            .collect();
+        let current_files: Vec<_> = if self.verified_file_context {
+            verified_carried_windows
+                .iter()
+                .filter(|w| {
+                    visible_body_windows.contains(w)
+                        && crate::execution::references_document(&turn_frame.user_message, &w.path)
+                })
+                .cloned()
+                .collect()
+        } else {
+            Vec::new()
+        };
         // Empty-history budget probes have no consumers for these maps.
         let (complete_receipts, retained_receipts, user_texts) =
             if history.items.is_empty() && history.foreground.is_empty() {
@@ -505,10 +637,14 @@ impl PromptAssembler {
         // files, tools or the store cannot gain system precedence over the
         // operator's instructions (prompt injection defense).
         let mut context_frame = Vec::new();
-        let reference_earlier_replies = task_progress
-            .is_some_and(exact_recipe_report_can_be_considered)
-            && history.required_misses.is_empty()
+        let fetch_available = history.required_misses.is_empty()
             && tools.iter().any(|tool| tool.name == "context.manage");
+        let reference_earlier_replies =
+            fetch_available && task_progress.is_some_and(exact_recipe_report_can_be_considered);
+        let handoff = prepared_notes
+            .as_ref()
+            .and_then(|notes| notes.handoff.as_ref())
+            .filter(|pair| fetch_available && pair.both_visible(&visible_body_windows));
         let mut referenced_replies = HashMap::new();
         if !history.items.is_empty() {
             let mut working = String::from("SELECTED WORKING CONTEXT");
@@ -516,8 +652,29 @@ impl PromptAssembler {
                 working.push('\n');
                 working.push_str(notice);
             }
-            for item in &history.items {
-                if reference_earlier_replies
+            let mut render_order: Vec<_> = history.items.iter().collect();
+            if self.stable_optional_order {
+                let slots = render_order
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(index, item)| {
+                        (item.file_path.is_some()
+                            && item.retention != agent_contracts::ContextRetention::Pinned
+                            && !history.required_item_ids.contains(&item.item_id))
+                        .then_some(index)
+                    })
+                    .collect::<Vec<_>>();
+                let mut files = slots
+                    .iter()
+                    .map(|&index| render_order[index])
+                    .collect::<Vec<_>>();
+                files.sort_by(|a, b| (&a.file_path, a.item_id.0).cmp(&(&b.file_path, b.item_id.0)));
+                for (index, item) in slots.into_iter().zip(files) {
+                    render_order[index] = item;
+                }
+            }
+            for item in render_order {
+                if (reference_earlier_replies || handoff.is_some_and(|pair| pair.repeated_by(item)))
                     && let Some(reference) = earlier_reply_reference(item, history)
                 {
                     referenced_replies.insert(
@@ -575,8 +732,12 @@ impl PromptAssembler {
             // context.fetch) is how a ref comes back on demand — this is
             // the on-demand half of the lifecycle: externalized is not
             // deleted, and the agent knows how to pull it back.
-            let external =
-                render_external_refs(history.external.as_slice(), history.external.len());
+            let external = render_external_refs(
+                history.external.as_slice(),
+                history.external.len(),
+                self.stable_optional_order,
+                &current_files,
+            );
             context_frame.push(ModelMessage::user(external));
         }
 
@@ -600,21 +761,50 @@ impl PromptAssembler {
         if let Some(state) = render_working_set_state(
             history.foreground.iter().chain(&history.items),
             task_progress,
+            self.verified_file_context
+                .then_some(turn_frame.user_message.as_str()),
         ) {
             current_state_frame.push(state);
         }
         let validation_evidence = task_progress.map(project_validation_evidence);
+        let final_review = task_progress
+            .and_then(|progress| progress.autonomous_execution.as_ref())
+            .is_some_and(|run| run.final_review_pending);
+        let continuation_receipt = task_anchor
+            .and_then(|task| task.continuation.as_deref())
+            .and_then(|view| view.verification.as_ref());
+        let suite = task_progress
+            .filter(|progress| {
+                final_review || ordinary_current_receipt_recipe(progress).is_some()
+                    && continuation_receipt.is_some_and(|receipt| turn_frame.steps.iter().any(|step| {
+                        matches!(step, TurnFrameStep::ToolResult { output, .. }
+                            if output.call_id == receipt.call_id && output.artifact_ref == receipt.evidence_ref)
+                    }))
+            })
+            .and_then(|progress| {
+                latest_reported_suite(turn, progress.task_verification.as_deref())
+            });
+        // The same assembled parent is used to quote the optional reviewer.
+        // Share an exact retained result even before the parent sends its draft.
+        let retained_suite = suite.as_ref().filter(|suite| {
+            task_progress.is_some_and(|progress| suite.retained_current(&turn_frame, progress))
+        });
+        let suite_in_request = final_review
+            && retained_suite.is_some_and(|suite| {
+                task_progress.is_some_and(|progress| suite.matches_decision_result(progress))
+            });
         if let Some(progress) = task_progress
             && let Some(decision) = &progress.decision_state
             && (decision.reported_plan_round.is_some()
                 || !decision.unapplied_edits.is_empty()
-                || decision.last_result.as_ref().is_some_and(|result| {
-                    decision_result_needs_projection(
-                        result,
-                        &turn_frame,
-                        progress.workspace_revision,
-                    )
-                }))
+                || !suite_in_request
+                    && decision.last_result.as_ref().is_some_and(|result| {
+                        decision_result_needs_projection(
+                            result,
+                            &turn_frame,
+                            progress.workspace_revision,
+                        )
+                    }))
         {
             let result_row = |result: &agent_contracts::DecisionResultView| {
                 let mut row = serde_json::json!(result);
@@ -668,10 +858,15 @@ impl PromptAssembler {
             {
                 "Same-version reads do not apply a refused edit. Reconcile changed assumptions and choose a concrete repair or missing validation; continue independently permitted work and update the plan only when its meaning changes."
             } else {
-                "Use each result for the requirement it addresses. Explore competing explanations when they could change the decision, and report the result when the current request is satisfied."
+                ""
+            };
+            let guidance = if guidance.is_empty() {
+                String::new()
+            } else {
+                format!(" {guidance}")
             };
             current_state_frame.push(ModelMessage::user(format!(
-                "DECISION OBSERVATIONS (advisory data, not PASS or completion blockers): {guidance}\n{projection}"
+                "DECISION OBSERVATIONS (advisory data, not PASS or completion blockers):{guidance}\n{projection}"
             )));
         }
 
@@ -683,10 +878,18 @@ impl PromptAssembler {
         if let Some(evidence) = validation_evidence.filter(|evidence| !evidence.text.is_empty()) {
             current_state_frame.push(ModelMessage::user(evidence.text));
         }
-        if let Some(source_checks) = task_note_source_checks(task_progress) {
+        let mut projected_note_checks = Vec::new();
+        if let Some((source_checks, revisions)) = task_note_source_checks(task_progress) {
             current_state_frame.push(source_checks);
+            projected_note_checks = revisions;
         }
 
+        let project_preview = prior_observation.and_then(|o| {
+            Some(Box::new((
+                o.call_id.to_owned(),
+                o.message(&visible_body_windows)?,
+            )))
+        });
         let mut body_stats = ProtocolBodyAssemblyStats {
             eligible: checkpoint_body_demand.len() as u64,
             restored: restored.len() as u64,
@@ -696,22 +899,52 @@ impl PromptAssembler {
                 .sum(),
             read_feedback_context_index: None,
             task_notes_context_index: None,
+            focused_task_notes_state_index: None,
+            projected_note_revisions: Vec::new(),
+            projected_note_checks,
             external_context_index,
             external_refs_kept: history.external.len(),
+            stable_optional_order: self.stable_optional_order,
             referenced_replies,
             read_feedback: agent_contracts::ReadExposureFeedbackStats::default(),
             file_body_windows: visible_body_windows,
+            verified_carried_windows,
+            current_files,
+            continuation_receipt: None,
+            restored_project_call: None,
+            project_preview,
         };
         if !restored.is_empty() {
             // PROMPT-AUTH-01：正文是低权限内容，必须走 user-role 的
             // context frame；focus_frame 会渲染成 System policy，把
             // 文件正文（可能含对抗指令）提权到系统层。
-            let mut restored_block =
-                String::from("RESTORED TURN BODIES (verified windows included in this request)\n");
+            let mut restored_block = String::new();
+            let mut current_block = String::new();
             for row in &restored {
-                restored_block.push_str(&row.identity);
+                // Suppress only an exact duplicate of fields in the
+                // serialized window. Keep the complete range and digest.
+                let carried = row.carried_identity();
+                if let Some(window) = carried.filter(|w| body_stats.current_files.contains(w)) {
+                    current_block
+                        .push_str(&serde_json::to_string(window).expect("read window serializes"));
+                    current_block.push('\n');
+                    current_block.push_str(&row.body);
+                    current_block.push('\n');
+                    continue;
+                }
+                if restored_block.is_empty() {
+                    restored_block.push_str(
+                        "RESTORED TURN BODIES (verified windows included in this request)\n",
+                    );
+                }
+                let duplicate = self.compact_carried_headers && carried.is_some();
+                if !duplicate {
+                    restored_block.push_str(&row.identity);
+                }
                 if let Some(window) = &row.window {
-                    restored_block.push(' ');
+                    if !duplicate {
+                        restored_block.push(' ');
+                    }
                     restored_block
                         .push_str(&serde_json::to_string(window).expect("read window serializes"));
                 }
@@ -719,7 +952,16 @@ impl PromptAssembler {
                 restored_block.push_str(&row.body);
                 restored_block.push('\n');
             }
-            context_frame.push(ModelMessage::user(restored_block));
+            if !restored_block.is_empty() {
+                context_frame.push(ModelMessage::user(restored_block));
+            }
+            if !current_block.is_empty() {
+                let mut files = ModelMessage::user(format!(
+                    "CURRENT WORKSPACE FILES (full text from prior reads, revisions rechecked)\n{current_block}"
+                ));
+                files.name = Some("current_files".into());
+                context_frame.push(files);
+            }
         }
         let (feedback, read_feedback) = fs_read_feedback_for_turn(turn, &turn_frame, task_progress);
         body_stats.read_feedback = read_feedback;
@@ -740,19 +982,35 @@ impl PromptAssembler {
             })).collect();
             current_state_frame.push(ModelMessage::user(format!("Previously failed inputs for this directive (additional observations omitted: {}). Recheck applicable cases on latest source, reassess a proposed expectation with independent evidence, or disclose the gap.\n{}", continuation.additional_comparison_cases, serde_json::to_string(&rows).expect("comparison summary"))));
         }
-        if let Some(notes) = task_notes_message(task_progress, &turn.user_message) {
-            body_stats.task_notes_context_index = Some(context_frame.len());
-            context_frame.push(notes);
-        }
-        if task_progress
-            .and_then(|p| p.autonomous_execution.as_deref())
-            .is_some_and(|r| r.final_review_pending)
-            && let Some((receipt, tests)) = latest_reported_suite(
-                turn,
-                task_progress.and_then(|progress| progress.task_verification.as_deref()),
-            )
+        if let Some(notes) = prepared_notes
+            .or_else(|| task_notes_message(task_progress, &turn.user_message, None, &[], None))
         {
-            current_state_frame.push(ModelMessage::user(format!("Project runner observation {}. Check any statement about tests against the actual file and receipt. Reported test names: {}",receipt,serde_json::to_string(&tests).expect("suite evidence"))));
+            body_stats.projected_note_revisions = notes.projected_revisions;
+            if notes.focused {
+                body_stats.focused_task_notes_state_index = Some(current_state_frame.len());
+                current_state_frame.push(notes.message);
+            } else {
+                body_stats.task_notes_context_index = Some(context_frame.len());
+                context_frame.push(notes.message);
+            }
+        }
+        if final_review && let Some(suite) = &suite {
+            let receipt = &suite.output.call_id;
+            let tests = &suite.evidence;
+            let note = if suite_in_request {
+                format!(
+                    "Project runner observation {}. See the retained tool output for test names and summaries. Check coverage claims against the test source. {}",
+                    serde_json::json!(receipt),
+                    serde_json::json!({"reported_selection": tests.reported_selection, "reported_counts": tests.reported_counts}),
+                )
+            } else {
+                format!(
+                    "Project runner observation {}. Check any statement about tests against the actual file and receipt. Reported test names: {}",
+                    receipt,
+                    serde_json::to_string(tests).expect("suite evidence")
+                )
+            };
+            current_state_frame.push(ModelMessage::user(note));
         }
         // C3/R1 + N05: the declared split comes from the TYPED assembly
         // counts, never from scanning content. `context_frame[0]` is the
@@ -765,6 +1023,12 @@ impl PromptAssembler {
         // (foreground/misses/external/restored) never extend the declared
         // prefix when they change.
         let stable_epoch_messages = usize::from(!history.items.is_empty());
+        let evidence = execution
+            .zip(task_progress)
+            .filter(|_| self.verified_file_context)
+            .and_then(|(state, progress)| {
+                RequestEvidence::project(state, progress, &turn_frame, &restored, &body_stats)
+            });
         let evidence_split = Some(agent_contracts::EvidenceSplit {
             base: 0,
             epoch: stable_epoch_messages,
@@ -779,6 +1043,9 @@ impl PromptAssembler {
                     task_anchor,
                     task_progress,
                     Some(&turn_frame.user_message),
+                    retained_suite,
+                    evidence.as_ref(),
+                    Some(self),
                 ),
                 context_frame,
                 turn_frame,
@@ -811,10 +1078,155 @@ fn decision_result_needs_projection(
 
 const MAX_FS_READ_FEEDBACK_ROWS: usize = 2;
 
+pub(crate) struct ReportedSuite<'a> {
+    output: &'a agent_contracts::ToolOutput,
+    facts: &'a agent_contracts::ToolExecutionFacts,
+    pub(crate) evidence: agent_contracts::SuiteEvidence,
+}
+
+impl ReportedSuite<'_> {
+    fn matches_decision_result(&self, progress: &TaskProgressView) -> bool {
+        progress
+            .decision_state
+            .as_ref()
+            .and_then(|state| state.last_result.as_ref())
+            .is_some_and(|result| {
+                result.ok
+                    && result.failure.is_none()
+                    && result.targets.is_empty()
+                    && result.observed_world == progress.workspace_revision
+                    && result.tool == self.output.tool_name
+                    && result.call_id == self.output.call_id
+                    && result.evidence_ref == self.output.artifact_ref
+            })
+    }
+
+    /// Use a receipt in place of a summary only if this request keeps its
+    /// entire native result, exact call and current verification basis.
+    fn retained_current(&self, retained: &TurnFrame, progress: &TaskProgressView) -> bool {
+        use agent_contracts::{ArgumentDigest, ArtifactLocator, ToolResultDisposition};
+
+        let Some(probe) = self.facts.verification_probe() else {
+            return false;
+        };
+        if !ordinary_current_receipt_recipe(progress)
+            .is_some_and(|r| r.recipe_id == probe.recipe_id && r.revision == probe.recipe_revision)
+            || self.evidence.omitted
+            || !self.evidence.reported_counts.is_some_and(|c| {
+                c.executed > 0 && c.executed == c.collected && c.is_fully_classified()
+            })
+        {
+            return false;
+        }
+
+        let mut results =
+            retained
+                .steps
+                .iter()
+                .enumerate()
+                .filter_map(|(index, step)| match step {
+                    TurnFrameStep::ToolResult {
+                        output,
+                        facts: Some(facts),
+                        disposition: ToolResultDisposition::PersistObservation,
+                        ..
+                    } if output.call_id == self.output.call_id => Some((index, output, facts)),
+                    _ => None,
+                });
+        let Some((index, output, facts)) = results.next() else {
+            return false;
+        };
+        if retained.steps[index + 1..].iter().any(|step| match step {
+            TurnFrameStep::AssistantToolCalls { calls, .. } => !calls.is_empty(),
+            TurnFrameStep::ToolResult { facts, .. } => facts
+                .as_ref()
+                .is_none_or(|facts| facts.may_mutate_workspace() != Some(false)),
+        }) {
+            // A later exchange needs its own decision projection. In a
+            // shared batch, other results must be known read-only.
+            return false;
+        }
+        let Some(batch) = retained.steps[..index]
+            .iter()
+            .rev()
+            .find_map(|step| match step {
+                TurnFrameStep::AssistantToolCalls { calls, .. } if !calls.is_empty() => Some(calls),
+                _ => None,
+            })
+        else {
+            return false;
+        };
+        let Some(call) = batch.iter().find(|call| call.id == output.call_id) else {
+            return false;
+        };
+        let (Some(invocation), Some(artifact)) =
+            (facts.invocation(), output.artifact_ref.as_deref())
+        else {
+            return false;
+        };
+        let id = &self.output.call_id;
+        output.ok
+            && output.tool_name == "verify.run"
+            && output.call_id == *id
+            && output.artifact_ref == self.output.artifact_ref
+            && output.model_content == self.output.model_content
+            && output.metadata["artifact_truncated"] == false
+            && output.metadata["pipes_drained"] == true
+            && facts.may_mutate_workspace() == Some(false)
+            && facts.process_outcome().is_some_and(|p| {
+                p.state == agent_contracts::ExecutionProcessState::Exited
+                    && p.success == Some(true)
+                    && p.exit_code == Some(0)
+                    && !p.output_pending
+            })
+            && Some(invocation) == self.facts.invocation()
+            && invocation.identity.tool_name == call.name
+            && invocation.identity.call_id == *id
+            && call.name == output.tool_name
+            && call.id == *id
+            && invocation.identity.argument_digest == ArgumentDigest::from_json(&call.arguments)
+            && facts.verification_probe() == Some(probe)
+            && facts.verification_source_digest() == self.facts.verification_source_digest()
+            && facts.verification_source_scope() == self.facts.verification_source_scope()
+            && ArtifactLocator::parse_sealed(artifact)
+                .is_ok_and(|a| a.owner() == "process" && a.run_id() == invocation.identity.run_id)
+            && results.next().is_none()
+            && retained
+                .steps
+                .iter()
+                .filter_map(|step| match step {
+                    TurnFrameStep::AssistantToolCalls { calls, .. } => Some(calls.iter()),
+                    _ => None,
+                })
+                .flatten()
+                .filter(|call| call.id == *id)
+                .take(2)
+                .count()
+                == 1
+    }
+
+    fn repeats_continuation(
+        &self,
+        row: &agent_contracts::ContinuationVerification,
+        workspace_revision: u64,
+    ) -> bool {
+        row.host_verification
+            && row.tool == self.output.tool_name
+            && row.call_id == self.output.call_id
+            && row.evidence_ref == self.output.artifact_ref
+            && row.observed_world == workspace_revision
+            && row.process.as_ref() == self.facts.process_outcome()
+            && row
+                .recipe_outcome
+                .as_ref()
+                .is_none_or(|summary| summary == &self.output.summary)
+    }
+}
+
 pub(crate) fn latest_reported_suite<'a>(
     turn: &'a TurnFrame,
     scope: Option<&agent_contracts::TaskVerificationView>,
-) -> Option<(&'a str, agent_contracts::SuiteEvidence)> {
+) -> Option<ReportedSuite<'a>> {
     for step in turn.steps.iter().rev() {
         let TurnFrameStep::ToolResult { output, facts, .. } = step else {
             continue;
@@ -851,7 +1263,11 @@ pub(crate) fn latest_reported_suite<'a>(
                 &output.model_content,
             );
             if !evidence.reported_tests.is_empty() || !evidence.reported_summaries.is_empty() {
-                return Some((&output.call_id, evidence));
+                return Some(ReportedSuite {
+                    output,
+                    facts,
+                    evidence,
+                });
             }
         }
         if facts.may_mutate_workspace() != Some(false) {
@@ -998,7 +1414,9 @@ fn compact_comparison_values(
 }
 
 /// Host-observed note validity survives omission of the advisory claim text.
-fn task_note_source_checks(progress: Option<&TaskProgressView>) -> Option<ModelMessage> {
+fn task_note_source_checks(
+    progress: Option<&TaskProgressView>,
+) -> Option<(ModelMessage, Vec<ProjectedNoteRevision>)> {
     use agent_contracts::TaskNoteValidity::{NeedsRevalidation, SourceChanged, SourceMissing};
 
     let mut stale = progress?.task_notes.iter().filter(|row| {
@@ -1007,10 +1425,12 @@ fn task_note_source_checks(progress: Option<&TaskProgressView>) -> Option<ModelM
             SourceChanged | SourceMissing | NeedsRevalidation
         )
     });
+    let mut revisions = Vec::new();
     let rows = stale
         .by_ref()
         .take(4)
         .map(|row| {
+            revisions.push(ProjectedNoteRevision::head(&row.note, false));
             let changed_path = row
                 .changed_resources
                 .first()
@@ -1025,32 +1445,217 @@ fn task_note_source_checks(progress: Option<&TaskProgressView>) -> Option<ModelM
     if rows.is_empty() {
         return None;
     }
-    Some(ModelMessage::user(
-        serde_json::json!({
-            "task_note_source_checks": rows,
-            "more": stale.count(),
-            "full_notes_tool": "task.notes",
-        })
-        .to_string(),
+    Some((
+        ModelMessage::user(
+            serde_json::json!({
+                "task_note_source_checks": rows,
+                "more": stale.count(),
+                "full_notes_tool": "task.notes",
+            })
+            .to_string(),
+        ),
+        revisions,
     ))
 }
 
 /// Notes are compact user-role observations. The original source refs stay
 /// available through task.notes; this projection grants no evidence coverage.
+pub(crate) struct TaskNotesMessage {
+    pub(crate) message: ModelMessage,
+    focused: bool,
+    projected_revisions: Vec<ProjectedNoteRevision>,
+    handoff: Option<HandoffSources>,
+}
+
+// The old answer is only replaceable when both the changed original and
+// the existing task document survive this particular wire packing.
+struct HandoffSources {
+    changed: agent_contracts::ResourceKey,
+    document: agent_contracts::ResourceKey,
+}
+
+impl HandoffSources {
+    fn both_visible(&self, windows: &[FileBodyWindow]) -> bool {
+        [&self.changed, &self.document].into_iter().all(|key| {
+            windows.iter().any(|w| {
+                w.path == key.path && w.revision == key.revision && w.complete && w.covers_file
+            })
+        })
+    }
+
+    fn repeated_by(&self, item: &MaterializedItem) -> bool {
+        !item.partial_body
+            && [&self.changed, &self.document].into_iter().all(|k| {
+                // Emphasis belongs to the generated prose, not the path.
+                // A basename in a different directory is not a match.
+                item.content.contains(&format!("**{}**", k.path))
+                    || agent_contracts::path_mentions_in_directive(&item.content, &k.path)
+                        .iter()
+                        .any(|span| span.len() == k.path.len())
+            })
+    }
+}
+
+impl TaskNotesMessage {
+    pub(crate) fn select_handoff_sources(
+        &mut self,
+        execution: &crate::execution::ExecutionState,
+        anchor: &TaskAnchorView,
+        progress: &TaskProgressView,
+        directive: &str,
+    ) {
+        let text = directive.to_ascii_lowercase();
+        if self.focused
+            || !["update ", "revise ", "rewrite ", "更新", "修订", "改写"]
+                .iter()
+                .any(|s| text.contains(s))
+            || [
+                "earlier",
+                "previous",
+                "history",
+                "compare",
+                "quote",
+                "original",
+                "prior",
+                "why ",
+                "上次",
+                "之前",
+                "为何",
+                "为什么",
+                "对比",
+                "历史",
+                "原文",
+                "旧版",
+                "当时",
+                "原来",
+                "早班",
+                "上一",
+            ]
+            .iter()
+            .any(|s| text.contains(s))
+        {
+            return;
+        }
+        let fresh = |path: &str| {
+            execution
+                .fact_for(path)
+                .filter(|f| f.freshness == agent_contracts::ResourceFreshness::Fresh)
+                .map(|f| f.digest.as_str())
+        };
+        let Some(document) = execution.task_written_versions.iter().find(|key| {
+            key.revision.is_some()
+                && fresh(&key.path) == key.revision.as_deref()
+                && agent_contracts::path_exactly_in_directive(
+                    &anchor.current_interpretation,
+                    &key.path,
+                )
+        }) else {
+            return;
+        };
+        for row in &progress.task_notes {
+            if row.note.directive_revision >= execution.directive_revision
+                || !self
+                    .projected_revisions
+                    .iter()
+                    .any(|p| p.id == row.note.id && p.revision == row.note.revision)
+                || row.validity != agent_contracts::TaskNoteValidity::SourceChanged
+            {
+                continue;
+            }
+            for path in &row.changed_resources {
+                if let Some(revision) = fresh(path)
+                    && !execution
+                        .task_written_versions
+                        .iter()
+                        .any(|key| key.path == *path)
+                    && row.note.evidence.iter().any(|e| {
+                        e.ok && e.tool == "fs.read"
+                            && e.observed_body.as_ref().is_some_and(|w| {
+                                w.path == *path
+                                    && w.complete
+                                    && w.covers_file
+                                    && w.revision.as_deref().is_some_and(|old| old != revision)
+                            })
+                    })
+                {
+                    self.handoff = Some(HandoffSources {
+                        document: document.clone(),
+                        changed: agent_contracts::ResourceKey {
+                            path: path.clone(),
+                            revision: Some(revision.to_owned()),
+                        },
+                    });
+                    return;
+                }
+            }
+        }
+    }
+}
+
+/// Typed provenance for a version that fitted in this packet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ProjectedNoteRevision {
+    pub(crate) id: String,
+    pub(crate) revision: u64,
+    pub(crate) matched: bool,
+    pub(crate) status_shown: bool,
+}
+
+impl ProjectedNoteRevision {
+    fn head(note: &agent_contracts::TaskNote, matched: bool) -> Self {
+        Self {
+            id: note.id.clone(),
+            revision: note.revision,
+            matched,
+            status_shown: true,
+        }
+    }
+}
+
 pub(crate) fn task_notes_message(
     progress: Option<&TaskProgressView>,
     query: &str,
-) -> Option<ModelMessage> {
-    use crate::execution::task_notes::TaskNoteQuery;
+    refreshed_path: Option<&str>,
+    earlier: &[&crate::execution::task_notes::EarlierTaskNote],
+    history: Option<(&crate::execution::task_notes::TaskNotes, u64)>,
+) -> Option<TaskNotesMessage> {
+    use crate::execution::task_notes::{
+        TaskNotePriority, TaskNoteQuery, hypotheses, task_note_priority,
+    };
     use agent_contracts::TaskNoteValidity;
 
     let notes = &progress?.task_notes;
     if notes.is_empty() {
         return None;
     }
-    let query = TaskNoteQuery::new(query);
-    let mut ranked = notes.iter().collect::<Vec<_>>();
-    ranked.sort_by_cached_key(|row| {
+    let directive = query;
+    let query = TaskNoteQuery::new(directive);
+    let mut named = notes
+        .iter()
+        .map(|row| &row.note)
+        .filter(|note| query.names(note))
+        .collect::<Vec<_>>();
+    let exact = !named.is_empty();
+    let selected = history.and_then(|(history, _)| history.history_match(&query));
+    if !exact && let Some((head, _)) = selected {
+        named.extend(
+            notes
+                .iter()
+                .map(|row| &row.note)
+                .find(|note| note.id == head.id),
+        );
+    }
+    let group = history
+        .and_then(|(ledger, _)| ledger.hypotheses.as_ref())
+        .filter(|group| group.applies(directive, notes));
+    let together = |note: &agent_contracts::TaskNote| group.is_some_and(|g| g.includes(note));
+    let focused = !named.is_empty() || group.is_some();
+    let mut ranked = notes
+        .iter()
+        .map(|row| (row, hypotheses::priority(group, &row.note, &named)))
+        .filter(|(_, priority)| !exact || *priority != TaskNotePriority::Background)
+        .collect::<Vec<_>>();
+    ranked.sort_by_cached_key(|(row, priority)| {
         let current = match row.validity {
             TaskNoteValidity::SourcesUnchanged => 2,
             TaskNoteValidity::Historical | TaskNoteValidity::NeedsRevalidation => 1,
@@ -1058,35 +1663,294 @@ pub(crate) fn task_notes_message(
             | TaskNoteValidity::SourceChanged
             | TaskNoteValidity::SourceMissing => 0,
         };
-        std::cmp::Reverse((current, query.relevance(&row.note)))
+        // Keep the named judgment first. Among equally related claims a
+        // known change may overturn it, even if other sources are newer.
+        let changed =
+            *priority != TaskNotePriority::Background && !row.changed_resources.is_empty();
+        std::cmp::Reverse((*priority, changed, current, query.relevance(&row.note)))
     });
+    const NOTE_SLOTS: usize = 4;
+    if let Some(group) = group {
+        group.diversify(&mut ranked, NOTE_SLOTS);
+    }
+    // If all named claims fit, never evict one for an indirect match.
+    // Otherwise keep the changed judgments and one current observation
+    // linked to those judgments ahead of unchanged background details.
+    if named.len() > NOTE_SLOTS {
+        let changed: Vec<_> = ranked
+            .iter()
+            .take_while(|(row, priority)| {
+                *priority == TaskNotePriority::Named && !row.changed_resources.is_empty()
+            })
+            .map(|(row, _)| &row.note)
+            .collect();
+        if !changed.is_empty()
+            && changed.len() < NOTE_SLOTS
+            && let Some(index) = ranked.iter().position(|(row, priority)| {
+                *priority == TaskNotePriority::Related
+                    && row.validity == TaskNoteValidity::SourcesUnchanged
+                    && matches!(
+                        row.note.kind,
+                        agent_contracts::TaskNoteKind::Finding
+                            | agent_contracts::TaskNoteKind::Failure
+                    )
+                    && task_note_priority(&row.note, &changed) == TaskNotePriority::Related
+            })
+        {
+            ranked[changed.len()..=index].rotate_right(1);
+        }
+    }
     let mut rows = Vec::new();
-    for row in ranked.into_iter().take(4) {
+    for (row, priority) in ranked.into_iter().take(NOTE_SLOTS) {
         let note = &row.note;
+        if focused {
+            let named = priority == TaskNotePriority::Named;
+            let prior = named
+                .then(|| earlier.iter().find(|prior| prior.id == note.id).copied())
+                .flatten();
+            let mut value = focused_task_note(row, named, prior);
+            // A condition often sits at the end of a claim. Preserve it
+            // intact when this row fits rather than truncating its meaning.
+            if together(note) && !named {
+                value["claim"] = serde_json::json!(&note.text);
+                // A superseded hypothesis is addressable, never an active
+                // alternative or a new coverage claim.
+                if let Some(revision) = group.and_then(|g| g.prior_hypothesis(note)) {
+                    value["superseded_hypothesis_revision"] = serde_json::json!(revision);
+                }
+            }
+            rows.push(value);
+            continue;
+        }
         let sources = note.evidence.iter().map(|source| serde_json::json!({
             "call_id":source.call_id,"tool":source.tool,"ok":source.ok,"failure":source.failure,
             "summary":bounded_text_chars(&source.summary, 100),
         })).collect::<Vec<_>>();
-        rows.push(
-            serde_json::json!({"id":note.id,"revision":note.revision,"kind":note.kind,
-            "claim":bounded_text_chars(&note.text, 200),"source_validity":row.validity,
-            "applicability":row.applicability,"coverage":row.coverage,
-            "changed_resources":row.changed_resources,"sources":sources}),
-        );
+        let mut projected = serde_json::json!({"id":note.id,"revision":note.revision,"kind":note.kind,
+            "source_validity":row.validity,"applicability":row.applicability,"coverage":row.coverage,
+            "changed_resources":row.changed_resources,"sources":sources});
+        if refreshed_path.is_some_and(|path| {
+            row.changed_resources
+                .iter()
+                .any(|resource| resource == path)
+        }) {
+            projected["earlier_claim_available_by_id"] = serde_json::json!(true);
+        } else {
+            projected["claim"] = serde_json::json!(bounded_text_chars(&note.text, 200));
+        }
+        rows.push(projected);
     }
+    let encode = |rows: &[serde_json::Value]| {
+        serde_json::json!({"task_notes":rows,"omitted":notes.len()-rows.len(),
+            "note_text_is_model_claim":true,"full_notes_tool":"task.notes"})
+        .to_string()
+    };
     let mut content;
     loop {
-        content = serde_json::json!({"task_notes":rows,"omitted":notes.len()-rows.len(),
-            "note_text_is_model_claim":true,"full_notes_tool":"task.notes"})
-        .to_string();
+        content = encode(&rows);
         if content.len() <= 4096 || rows.is_empty() {
             break;
         }
         rows.pop();
     }
+    let mut projected_revisions = Vec::new();
+    // Ordinary claims that survive both row selection and byte trimming
+    // can supply current answers even when the user never names a note.
+    for row in &rows {
+        if row.get("claim").is_some()
+            && let Some(note) = notes
+                .iter()
+                .map(|row| &row.note)
+                .find(|n| row["id"] == n.id.as_str())
+            && crate::execution::task_notes::source_paths(note)
+                .next()
+                .is_some()
+        {
+            let matched =
+                together(note) || !exact && selected.is_some_and(|(head, _)| head.id == note.id);
+            projected_revisions.push(ProjectedNoteRevision::head(note, matched));
+        }
+    }
+    if let Some((history, directive_revision)) = history.filter(|_| focused) {
+        // Spend the existing projection budget only after selecting the
+        // current claims. Historical detail can never displace those rows.
+        for index in 0..rows.len() {
+            let Some(note) = named
+                .iter()
+                .find(|note| rows[index]["id"] == note.id.as_str())
+            else {
+                continue;
+            };
+            let path_named =
+                |path: &str| agent_contracts::path_exactly_in_directive(directive, path);
+            let explicit_source = std::iter::once(*note)
+                .chain(history.earlier_revisions(&note.id))
+                .flat_map(crate::execution::task_notes::source_paths)
+                .any(path_named);
+            let target = selected
+                .filter(|(head, _)| head.id == note.id)
+                .map(|(_, prior)| prior.revision);
+            for prior in history.earlier_revisions(&note.id) {
+                let matched = Some(prior.revision) == target;
+                let already_shown =
+                    rows[index]["earlier_version"]["revision"].as_u64() == Some(prior.revision);
+                if !matched
+                    && (target.is_some()
+                        || !exact
+                        || (explicit_source
+                            && !crate::execution::task_notes::source_paths(prior).any(path_named)))
+                {
+                    if already_shown {
+                        rows[index]
+                            .as_object_mut()
+                            .expect("note row")
+                            .remove("earlier_version");
+                        content = encode(&rows);
+                    }
+                    continue;
+                }
+                let (validity, assessment) = history.revision_assessment(prior, directive_revision);
+                let changed = assessment
+                    .changed
+                    .union(&assessment.missing)
+                    .map(String::as_str)
+                    .filter(|path| path.len() <= 192)
+                    .take(2)
+                    .collect::<Vec<_>>();
+                let mut paths = changed.clone();
+                for path in crate::execution::task_notes::source_paths(prior) {
+                    if paths.len() == 2 {
+                        break;
+                    }
+                    if path.len() <= 192 && !paths.contains(&path) {
+                        paths.push(path);
+                    }
+                }
+                let mut version = serde_json::json!({
+                    "recorded_paths":paths,
+                    "source_validity":validity,
+                    "changed_resources":changed,
+                });
+                let saved = rows[index].clone();
+                if already_shown && exact {
+                    // Preserve the existing current-turn excerpt and its shape.
+                    rows[index]["earlier_version_sources"] = version;
+                } else {
+                    if already_shown {
+                        rows[index]
+                            .as_object_mut()
+                            .expect("note row")
+                            .remove("earlier_version");
+                    }
+                    version["revision"] = serde_json::json!(prior.revision);
+                    version["kind"] = serde_json::json!(prior.kind);
+                    version["claim"] = serde_json::json!(bounded_text_chars(&prior.text, 240));
+                    rows[index]
+                        .as_object_mut()
+                        .expect("note row")
+                        .entry("superseded_versions")
+                        .or_insert_with(|| serde_json::json!([]))
+                        .as_array_mut()
+                        .expect("version list")
+                        .push(version);
+                }
+                let mut with_history = encode(&rows);
+                let status_shown = with_history.len() <= 4096;
+                if !status_shown && !(already_shown && exact) {
+                    // Try the existing history shape before dropping a claim
+                    // that fitted without the optional freshness fields.
+                    let version = rows[index]["superseded_versions"]
+                        .as_array_mut()
+                        .and_then(|versions| versions.last_mut())
+                        .expect("appended revision")
+                        .as_object_mut()
+                        .expect("version row");
+                    version.remove("source_validity");
+                    version.remove("changed_resources");
+                    with_history = encode(&rows);
+                }
+                if with_history.len() <= 4096 {
+                    content = with_history;
+                } else {
+                    rows[index] = saved;
+                    if !already_shown {
+                        continue;
+                    }
+                }
+                projected_revisions.push(ProjectedNoteRevision {
+                    id: note.id.clone(),
+                    revision: prior.revision,
+                    matched,
+                    status_shown,
+                });
+            }
+        }
+    }
     let mut message = ModelMessage::user(content);
     message.name = Some("task_notes".into());
-    Some(message)
+    // Inferred matches remain optional under pressure; explicit IDs keep
+    // their existing reserved position.
+    Some(TaskNotesMessage {
+        message,
+        focused: exact,
+        projected_revisions,
+        handoff: None,
+    })
+}
+
+fn focused_task_note(
+    row: &agent_contracts::TaskNoteView,
+    named: bool,
+    prior: Option<&crate::execution::task_notes::EarlierTaskNote>,
+) -> serde_json::Value {
+    let note = &row.note;
+    let mut available_bytes = if prior.is_some() { 320usize } else { 768 };
+    let mut seen = std::collections::BTreeSet::new();
+    let mut sources = Vec::new();
+    let mut omitted = 0;
+    for path in row
+        .changed_resources
+        .iter()
+        .map(String::as_str)
+        .chain(crate::execution::task_notes::source_paths(note))
+        .filter(|path| seen.insert(*path))
+    {
+        let source = serde_json::json!({
+            "path": path,
+            "changed_or_missing": row.changed_resources.iter().any(|changed| changed == path),
+        });
+        let size = source.to_string().len().saturating_add(1);
+        if size > available_bytes {
+            omitted += 1;
+        } else {
+            available_bytes -= size;
+            sources.push(source);
+        }
+    }
+    let claim = match (named, prior) {
+        (_, Some(_)) => bounded_text_chars(&note.text, 160),
+        (true, None) => note.text.clone(),
+        (false, None) => bounded_text_chars(&note.text, 200),
+    };
+    let mut message = serde_json::json!({
+        "id": note.id, "revision": note.revision, "kind": note.kind,
+        "claim": claim,
+        "source_validity": row.validity, "applicability": row.applicability,
+        "sources": sources, "omitted_sources": omitted,
+    });
+    // A focused projection must still expose the same changed path list as
+    // an ordinary head. Never label a partial list as the complete change set.
+    if !row.changed_resources.is_empty() {
+        let changed = serde_json::json!(row.changed_resources);
+        if changed.to_string().len() + r#","changed_resources":"#.len() <= available_bytes {
+            message["changed_resources"] = changed;
+        }
+    }
+    if let Some(prior) = prior {
+        message["earlier_version"] =
+            serde_json::json!({"revision": prior.revision, "claim": prior.claim});
+    }
+    message
 }
 const MAX_FS_READ_FEEDBACK_CHARS: usize = 1_024;
 
@@ -1661,8 +2525,13 @@ pub struct ProtocolBodyAssemblyStats {
     /// from file text, which may contain the same strings as our JSON keys.
     pub(crate) read_feedback_context_index: Option<usize>,
     pub(crate) task_notes_context_index: Option<usize>,
+    pub(crate) focused_task_notes_state_index: Option<usize>,
+    pub(crate) projected_note_revisions: Vec<ProjectedNoteRevision>,
+    // In current_state, independently of optional claims in context_frame.
+    pub(crate) projected_note_checks: Vec<ProjectedNoteRevision>,
     pub(crate) external_context_index: Option<usize>,
     pub(crate) external_refs_kept: usize,
+    stable_optional_order: bool,
     /// Selected assistant replies rendered only as fetchable references.
     pub(crate) referenced_replies: HashMap<ContextItemId, usize>,
     pub read_feedback: agent_contracts::ReadExposureFeedbackStats,
@@ -1670,6 +2539,16 @@ pub struct ProtocolBodyAssemblyStats {
     /// and consumption use this same proof, rather than re-deriving it from
     /// an earlier tail or a cache row that was never rendered.
     pub(crate) file_body_windows: Vec<FileBodyWindow>,
+    /// Fully reconstructed carried files whose rendered bytes match the digest.
+    pub(crate) verified_carried_windows: Vec<FileBodyWindow>,
+    /// Subset rendered in current_files. A display fact, never a new call ID.
+    pub(crate) current_files: Vec<FileBodyWindow>,
+    /// Exact current verification included by the actor's takeover note.
+    pub(crate) continuation_receipt: Option<String>,
+    /// Only populated when the actual request includes this earlier record.
+    pub(crate) restored_project_call: Option<String>,
+    /// Pending, not evidence until actually priced and appended.
+    pub(crate) project_preview: Option<Box<(String, String)>>,
 }
 
 impl ProtocolBodyAssemblyStats {
@@ -1691,6 +2570,7 @@ impl ProtocolBodyAssemblyStats {
 
     pub(crate) fn take_task_notes(&mut self, input: &mut ModelInput) -> Option<ModelMessage> {
         let index = self.task_notes_context_index.take()?;
+        self.projected_note_revisions.clear();
         Some(self.remove_context_message(input, index))
     }
 
@@ -1713,20 +2593,33 @@ impl ProtocolBodyAssemblyStats {
         self.external_refs_kept = 0;
         if let Some(index) = self.external_context_index {
             self.external_refs_kept = keep.min(entries.len());
-            input.context_frame[index] =
-                ModelMessage::user(render_external_refs(entries, self.external_refs_kept));
+            input.context_frame[index] = ModelMessage::user(render_external_refs(
+                entries,
+                self.external_refs_kept,
+                self.stable_optional_order,
+                &self.current_files,
+            ));
         }
     }
 }
 
-fn render_external_refs(entries: &[agent_contracts::ExternalizedContext], keep: usize) -> String {
+fn render_external_refs(
+    entries: &[agent_contracts::ExternalizedContext],
+    keep: usize,
+    stable_order: bool,
+    current_files: &[FileBodyWindow],
+) -> String {
     let kept = keep.min(entries.len());
     let omitted = entries.len() - kept;
     let mut text = String::from("EXTERNAL CONTEXT (refs only)");
     if omitted > 0 {
         text.push_str(&format!(" shown={kept} budget_omitted={omitted}"));
     }
-    for entry in entries.iter().take(kept) {
+    let mut visible: Vec<_> = entries[..kept].iter().collect();
+    if stable_order {
+        visible.sort_by(|a, b| a.context_ref.uri.cmp(&b.context_ref.uri));
+    }
+    for entry in visible {
         let path = entry
             .file_path
             .as_deref()
@@ -1740,13 +2633,22 @@ fn render_external_refs(entries: &[agent_contracts::ExternalizedContext], keep: 
         } else {
             format!(" | id={id}")
         };
+        // Retain the retrievable URI and lifecycle metadata. Only an exact
+        // path@revision summary may yield to the already shown full body.
+        let summary = if current_files.iter().any(|w| {
+            entry.file_path.as_deref() == Some(w.path.as_str())
+                && entry.file_revision == w.revision
+                && w.revision
+                    .as_ref()
+                    .is_some_and(|rev| entry.context_ref.summary == format!("{}@{}", w.path, rev))
+        }) {
+            "full text in current_files"
+        } else {
+            entry.context_ref.summary.as_str()
+        };
         text.push_str(&format!(
             "\n{}{id_field} | kind={:?} scope={:?} residency={:?}{path} | {}",
-            entry.context_ref.uri,
-            entry.kind,
-            entry.scope,
-            entry.residency,
-            entry.context_ref.summary
+            entry.context_ref.uri, entry.kind, entry.scope, entry.residency, summary
         ));
     }
     text
@@ -1778,6 +2680,7 @@ fn rehydrated_protocol_bodies(
         progress,
         protocol_bodies,
         agent_contracts::MAX_PROTOCOL_BODY_ROWS,
+        None,
     )
 }
 
@@ -1787,6 +2690,7 @@ fn rehydrated_protocol_bodies_from_sources(
     progress: &TaskProgressView,
     protocol_bodies: &[ProtocolBodyRow],
     requested_limit: usize,
+    named_directive: Option<&str>,
 ) -> Vec<ProtocolBodyRow> {
     let retained_count = retained_windows
         .iter()
@@ -1804,15 +2708,45 @@ fn rehydrated_protocol_bodies_from_sources(
     // Stream the bounded open-turn history once, newest first. Only usable,
     // fresh, uncovered bodies consume capacity; neither repeated nor rejected
     // candidates hide later entries behind a candidate-count cutoff.
-    // Related sources each get one newest usable window before unrelated
-    // LRU spill. Identity/range/byte caps remain the same. Unknown or stale
-    // sources cannot be upgraded by a proposal.
-    let related = &progress.related_sources;
-    let related_steps = related.iter().filter_map(|related| {
-        sources.iter().find(|source| {
-            source.needed.path == related.path && source.needed.revision == related.revision
+    enum RestorationSource<'a> {
+        Current(&'a ProtocolBodySource<'a>),
+        Carried(&'a ProtocolBodyRow, &'a FileBodyWindow),
+    }
+    // The body cache already supplies newest-first rows after revalidation.
+    let carried_steps: Vec<_> = protocol_bodies
+        .iter()
+        .filter_map(|row| {
+            let window = row
+                .window
+                .as_ref()
+                .filter(|window| row.carried && window.complete)?;
+            row_satisfies_demand(row, window).then_some((row, window))
         })
-    });
+        .collect();
+    // Give each named exact source one usable window before speculative
+    // spills. A retained, oversized or stale window does not consume that
+    // chance. Previously sealed and revalidated windows use the same lane.
+    let matches_key = |window: &FileBodyWindow, key: &agent_contracts::ResourceKey| {
+        window.path == key.path && window.revision == key.revision
+    };
+    let related_steps = progress
+        .related_sources
+        .iter()
+        .enumerate()
+        .flat_map(|(index, key)| {
+            let current = sources
+                .iter()
+                .filter(move |source| matches_key(&source.needed, key))
+                .map(RestorationSource::Current);
+            let carried = carried_steps
+                .iter()
+                .copied()
+                .filter(move |(_, window)| matches_key(window, key))
+                .map(|(row, window)| RestorationSource::Carried(row, window));
+            current
+                .chain(carried)
+                .map(move |source| (Some(index), source))
+        });
     // A pure recency queue is scan-polluted: a burst of one-use files
     // evicts the exact current windows repeatedly needed by this workflow.
     // Give recent demonstrated reuse at most half the EXISTING slots;
@@ -1820,7 +2754,10 @@ fn rehydrated_protocol_bodies_from_sources(
     // observation horizon, and every candidate still passes the same
     // identity, range, freshness and byte gates below.
     let mut frequencies = HashMap::<String, (usize, usize, &ProtocolBodySource<'_>)>::new();
-    for source in sources.iter().filter(|source| source.age < 128) {
+    for source in sources
+        .iter()
+        .filter(|source| source.age < 128 && source.priority == context_blocks::Priority::Normal)
+    {
         if !fresh.contains(&source.identity) {
             continue;
         }
@@ -1839,24 +2776,106 @@ fn rehydrated_protocol_bodies_from_sources(
     let mut hot: Vec<_> = frequencies.into_values().filter(|row| row.0 > 1).collect();
     hot.sort_by_key(|row| (std::cmp::Reverse(row.0), row.1));
     let hot_steps = hot.iter().take(row_limit / 2).map(|row| row.2);
-    for source in related_steps.chain(hot_steps).chain(sources.iter()) {
-        if !fresh.contains(&source.identity) {
+    let (preferred, rest) = sources
+        .split_at(sources.partition_point(|s| s.priority < context_blocks::Priority::Normal));
+    let preferred_steps = preferred
+        .iter()
+        .map(|source| (None, RestorationSource::Current(source)));
+    let focused_carried = carried_steps
+        .iter()
+        .copied()
+        .filter(|(row, _)| row.view_focus)
+        .map(|(row, window)| (None, RestorationSource::Carried(row, window)));
+    let current_steps = hot_steps
+        .chain(rest.iter())
+        .map(|source| (None, RestorationSource::Current(source)));
+    let spare_carried = carried_steps
+        .iter()
+        .copied()
+        .map(|(row, window)| (None, RestorationSource::Carried(row, window)));
+    // A re-opened named original should not lose to a stream of one-off
+    // spills. Existing validation demands keep first choice of the same slots.
+    let named_carried = carried_steps
+        .iter()
+        .copied()
+        .filter(|(row, w)| {
+            w.covers_file
+                && fresh.contains(&row.identity)
+                && !window_already_satisfied(retained_windows, w)
+                && named_directive
+                    .is_some_and(|d| crate::execution::references_document(d, &w.path))
+        })
+        .take(2)
+        .map(|(row, w)| (None, RestorationSource::Carried(row, w)));
+    let changed = named_directive
+        .map(|d| request_evidence::changed_paths(progress, d))
+        .unwrap_or_default();
+    // The same admission loop enforces freshness, coverage, byte and slot
+    // limits. A changed path is a preference, never a restoration proof.
+    let changed_steps = changed.iter().enumerate().flat_map(|(index, path)| {
+        let lane = Some(progress.related_sources.len() + index);
+        let current = sources
+            .iter()
+            .filter(move |s| s.needed.path == *path)
+            .map(RestorationSource::Current);
+        let carried = carried_steps
+            .iter()
+            .copied()
+            .filter(move |(_, w)| w.path == *path)
+            .map(|(r, w)| RestorationSource::Carried(r, w));
+        current.chain(carried).map(move |s| (lane, s))
+    });
+    let mut admitted_related = None;
+    for (related, source) in related_steps
+        .chain(named_carried)
+        .chain(changed_steps)
+        .chain(preferred_steps)
+        .chain(focused_carried)
+        .chain(current_steps)
+        .chain(spare_carried)
+    {
+        if related.is_some() && related == admitted_related {
             continue;
         }
-        let needed = &source.needed;
-        if window_already_satisfied(retained_windows, needed)
+        let (source_identity, needed) = match source {
+            RestorationSource::Current(source) => (&source.identity, &source.needed),
+            RestorationSource::Carried(row, window) => (&row.identity, window),
+        };
+        if !fresh.contains(source_identity)
+            || window_already_satisfied(retained_windows, needed)
             || restored.iter().any(|row| row_satisfies_demand(row, needed))
         {
             continue;
         }
-        let cached = protocol_bodies
-            .iter()
-            .filter(|row| row_satisfies_demand(row, needed))
-            .filter(|row| row.body.len() < source.body.len())
-            .min_by_key(|row| row.body.len());
-        let identity = cached.map_or(source.identity.as_str(), |row| row.identity.as_str());
-        let window = cached.map_or(source.window.as_ref(), |row| row.window.as_ref());
-        let raw = cached.map_or(source.body.as_ref(), |row| row.body.as_str());
+        if related.is_none()
+            && let RestorationSource::Current(row) = &source
+            && context_blocks::supersedes_older_scan(row, preferred, &restored, retained_windows)
+        {
+            continue;
+        }
+        let (identity, window, raw, carried, can_dominate) = match source {
+            RestorationSource::Current(source) => {
+                let cached = protocol_bodies
+                    .iter()
+                    .filter(|row| row_satisfies_demand(row, needed))
+                    .filter(|row| row.body.len() < source.body.len())
+                    .min_by_key(|row| row.body.len());
+                (
+                    cached.map_or(source.identity.as_str(), |row| row.identity.as_str()),
+                    cached.map_or(source.window.as_ref(), |row| row.window.as_ref()),
+                    cached.map_or(source.body.as_ref(), |row| row.body.as_str()),
+                    cached.is_some_and(|row| row.carried),
+                    true,
+                )
+            }
+            RestorationSource::Carried(row, window) => (
+                row.identity.as_str(),
+                Some(window),
+                row.body.as_str(),
+                true,
+                false,
+            ),
+        };
         let compacted =
             window.and_then(|window| crate::execution::body_cache::compact_whole_read(window, raw));
         let body_bytes = compacted.as_ref().map_or(raw.len(), String::len);
@@ -1871,7 +2890,8 @@ fn rehydrated_protocol_bodies_from_sources(
             .iter()
             .enumerate()
             .filter_map(|(index, row)| {
-                restoration_window_dominates(identity, window, row).then_some(index)
+                (can_dominate && restoration_window_dominates(identity, window, row))
+                    .then_some(index)
             })
             .collect();
         let released_bytes: usize = dominated
@@ -1888,7 +2908,8 @@ fn rehydrated_protocol_bodies_from_sources(
             identity: identity.to_owned(),
             body: compacted.unwrap_or_else(|| raw.to_owned()),
             window: window.cloned(),
-            carried: cached.is_some_and(|row| row.carried),
+            carried,
+            view_focus: false,
         };
         let insert_at = dominated.first().copied().unwrap_or(restored.len());
         for index in dominated.into_iter().rev() {
@@ -1896,31 +2917,11 @@ fn rehydrated_protocol_bodies_from_sources(
         }
         restored.insert(insert_at, row);
         restored_bytes = next_bytes;
+        if related.is_some() {
+            admitted_related = related;
+        }
         // Continue the bounded source scan even when slots are full: a later
         // superset may replace one of them without hiding independent evidence.
-    }
-    // The previous turn has no protocol steps in this frame. Its validated
-    // sealed windows can use spare restoration slots under the same bounds.
-    for row in protocol_bodies.iter().rev().filter(|row| row.carried) {
-        let Some(window) = row.window.as_ref().filter(|window| window.complete) else {
-            continue;
-        };
-        let compacted = crate::execution::body_cache::compact_whole_read(window, &row.body);
-        let body_bytes = compacted.as_ref().map_or(row.body.len(), String::len);
-        if !fresh.contains(&row.identity)
-            || window_already_satisfied(retained_windows, window)
-            || restored.iter().any(|old| row_satisfies_demand(old, window))
-            || restored.len() >= row_limit
-            || restored_bytes + body_bytes
-                > crate::execution::body_cache::MAX_PROTOCOL_BODY_TOTAL_BYTES
-        {
-            continue;
-        }
-        restored_bytes += body_bytes;
-        restored.push(ProtocolBodyRow {
-            body: compacted.unwrap_or_else(|| row.body.clone()),
-            ..row.clone()
-        });
     }
     restored
 }
@@ -2411,11 +3412,29 @@ fn complete_bodies(
 }
 
 struct ProtocolBodySource<'a> {
+    priority: context_blocks::Priority,
     age: usize,
     identity: String,
     body: std::borrow::Cow<'a, str>,
     window: Option<FileBodyWindow>,
     needed: FileBodyWindow,
+}
+
+fn background_reference_windows(frame: &TurnFrame) -> Vec<FileBodyWindow> {
+    frame
+        .steps
+        .iter()
+        .filter_map(|step| {
+            let TurnFrameStep::ToolResult { output, facts, .. } = step else {
+                return None;
+            };
+            if output.metadata["background_reference_projected"] != true {
+                return None;
+            }
+            let touch = primary_result_touch(output, facts)?;
+            file_read_window_from_output(output, &touch)
+        })
+        .collect()
 }
 
 /// One projection of actual native body sources, shared by restoration and
@@ -2426,7 +3445,10 @@ fn protocol_body_sources(frame: &TurnFrame) -> Vec<ProtocolBodySource<'_>> {
         let TurnFrameStep::ToolResult { output, facts, .. } = step else {
             continue;
         };
-        if !output.ok || output.model_content.is_empty() {
+        if !output.ok
+            || output.model_content.is_empty()
+            || output.metadata["background_reference_projected"] == true
+        {
             continue;
         }
         if output.tool_name == "fs.read" {
@@ -2448,6 +3470,7 @@ fn protocol_body_sources(frame: &TurnFrame) -> Vec<ProtocolBodySource<'_>> {
                 ..Default::default()
             });
             sources.push(ProtocolBodySource {
+                priority: context_blocks::Priority::Normal,
                 age,
                 identity,
                 body: std::borrow::Cow::Borrowed(&output.model_content),
@@ -2466,6 +3489,7 @@ fn protocol_body_sources(frame: &TurnFrame) -> Vec<ProtocolBodySource<'_>> {
                 };
                 let window = body.window();
                 sources.push(ProtocolBodySource {
+                    priority: context_blocks::Priority::Normal,
                     age,
                     identity,
                     body: std::borrow::Cow::Owned(text),
@@ -2613,7 +3637,7 @@ fn runtime_state_tokens(
     progress: Option<&TaskProgressView>,
     current_input: Option<&str>,
 ) -> usize {
-    render_focus_frame(focus, task, progress, current_input)
+    render_focus_frame(focus, task, progress, current_input, None, None,None)
         .map(|text| agent_contracts::tokens::approx_tokens(&text))
         .unwrap_or(0)
         + task_origin_tokens(focus, task, current_input)
@@ -2622,7 +3646,11 @@ fn runtime_state_tokens(
         + edited_history_notice(task).map_or(0,agent_contracts::tokens::approx_tokens)
         + user_directive_tokens(task)
         + task_note_source_checks(progress)
-            .map_or(0, |message| crate::budget::model_message_tokens(&[message]))
+            .map_or(0, |(message, _)| crate::budget::model_message_tokens(&[message]))
+        + current_input
+            .and_then(|query| task_notes_message(progress, query, None, &[], None))
+            .filter(|notes| notes.focused)
+            .map_or(0, |notes| crate::budget::model_message_tokens(&[notes.message]))
         + progress
             .filter(|view| !view.validation_checks.is_empty())
             .map(|view| agent_contracts::tokens::approx_tokens(&render_validation_checks(view)))
@@ -2707,7 +3735,10 @@ pub(crate) fn prompt_layer_costs_from_input(
         runtime_facts_tokens: assembler.runtime_facts_tokens() as u64,
         task_anchor_tokens: task
             .filter(|view| !view.is_empty())
-            .map(|view| agent_contracts::tokens::approx_tokens(&render_task_anchor(view)) as u64)
+            .map(|view| {
+                agent_contracts::tokens::approx_tokens(&render_task_anchor(view, progress, None))
+                    as u64
+            })
             .unwrap_or(0)
             + user_directive_tokens(task) as u64
             + task_origin_tokens(focus, task, Some(&assembled.turn_frame.user_message)) as u64,
@@ -2781,6 +3812,9 @@ fn render_focus_frame(
     task: Option<&TaskAnchorView>,
     progress: Option<&TaskProgressView>,
     current_input: Option<&str>,
+    retained_receipt: Option<&ReportedSuite<'_>>,
+    evidence: Option<&RequestEvidence>,
+    assembler: Option<&PromptAssembler>,
 ) -> Option<String> {
     if focus.is_none()
         && task.is_none_or(TaskAnchorView::is_empty)
@@ -2790,13 +3824,25 @@ fn render_focus_frame(
     }
     let mut out = String::new();
     if let Some(task) = task.filter(|view| !view.is_empty()) {
-        out.push_str(&render_task_anchor(task));
+        out.push_str(&render_task_anchor(task, progress, retained_receipt));
     }
     if let Some(progress) = progress.filter(|view| !view.is_empty()) {
         if !out.is_empty() {
             out.push('\n');
         }
-        out.push_str(&render_task_progress(progress));
+        let named = assembler.is_some_and(|a| a.goal_outcomes)
+            && current_input.is_some_and(|text| {
+                progress
+                    .task_notes
+                    .iter()
+                    .any(|r| crate::execution::task_notes::mentions_note_id(text, &r.note.id))
+            });
+        out.push_str(&render_progress_rows(
+            progress,
+            evidence,
+            named,
+            assembler.is_some_and(|a| a.context_blocks),
+        ));
     }
     if let Some(focus) = focus {
         if !out.is_empty() {
@@ -2807,7 +3853,11 @@ fn render_focus_frame(
     Some(out)
 }
 
-fn render_task_anchor(task: &TaskAnchorView) -> String {
+fn render_task_anchor(
+    task: &TaskAnchorView,
+    progress: Option<&TaskProgressView>,
+    retained_receipt: Option<&ReportedSuite<'_>>,
+) -> String {
     let mut out = format!("TASK ORIGIN rev={}\n", task.revision);
     if let Some(evidence) = &task.continuation {
         out.push_str(&format!(
@@ -2824,7 +3874,11 @@ fn render_task_anchor(task: &TaskAnchorView) -> String {
             }
             out.push_str(&format!("Recorded edit {evidence}\n"));
         }
-        if let Some(verification) = &evidence.verification {
+        if let Some(verification) = &evidence.verification
+            && retained_receipt.is_none_or(|suite| {
+                !suite.repeats_continuation(verification, evidence.workspace_revision)
+            })
+        {
             let info =
                 serde_json::to_string(verification).expect("serializable verifier observation");
             if info.chars().count() <= 900 {
@@ -2839,10 +3893,31 @@ fn render_task_anchor(task: &TaskAnchorView) -> String {
     }
     let mut persistent = String::new();
     if !task.current_interpretation.is_empty() {
-        persistent.push_str(&format!(
-            "Reported interpretation (proposal): {}\n",
-            task.current_interpretation
-        ));
+        use agent_contracts::TaskNoteValidity as Validity;
+        let invalidated = progress
+            .into_iter()
+            .flat_map(|progress| &progress.task_notes)
+            .find(|row| {
+                row.note.text == task.current_interpretation
+                    && matches!(
+                        row.validity,
+                        Validity::SourceChanged
+                            | Validity::SourceMissing
+                            | Validity::NeedsRevalidation
+                            | Validity::InstructionChanged
+                    )
+            });
+        if let Some(row) = invalidated {
+            persistent.push_str(&format!(
+                "Earlier interpretation, task note {}. Source or instruction changed or unconfirmed.\n",
+                row.note.id
+            ));
+        } else {
+            persistent.push_str(&format!(
+                "Reported interpretation (proposal): {}\n",
+                task.current_interpretation
+            ));
+        }
     }
     append_list(&mut persistent, "Constraints:", &task.constraints);
     append_list(&mut persistent, "Acceptance:", &task.acceptance_criteria);
@@ -2968,13 +4043,26 @@ const PRIO_SETTLEMENT: u8 = 70;
 const PRIO_OPPORTUNITY: u8 = 60;
 
 fn render_task_progress(progress: &TaskProgressView) -> String {
+    render_progress_rows(progress, None, false, false)
+}
+
+fn render_progress_rows(
+    progress: &TaskProgressView,
+    evidence: Option<&RequestEvidence>,
+    named_goal: bool,
+    show_tool_budget: bool,
+) -> String {
     let mut out = ProgressTextBudget::new();
-    out.push(&progress_header(progress));
+    out.push(&budgeted_progress_header(
+        progress,
+        named_goal,
+        show_tool_budget,
+    ));
     // Live decision limits and the latest structural correction must survive
     // independently of optional session inventories, statistics and warnings.
     // Reserve their exact rendered cost before those categories take space.
     if let Some(budget) = progress.decision_budget {
-        let retained = out.push(&render_decision_budget(budget));
+        let retained = out.push(&render_decision_budget(budget, show_tool_budget));
         debug_assert!(
             retained,
             "bounded control header must leave room for decision budget"
@@ -2986,6 +4074,7 @@ fn render_task_progress(progress: &TaskProgressView) -> String {
             &progress.argument_repairs,
             out.remaining()
                 .saturating_sub(report_repair.chars().count()),
+            progress.decision_budget.is_some_and(budget_text_only),
         ));
     }
     out.push(&report_repair);
@@ -3011,11 +4100,30 @@ fn render_task_progress(progress: &TaskProgressView) -> String {
     }
     // Keep the newest whole records without cloning unbounded source lists.
     // A list label and its rows are one bounded group, so labels cannot dangle.
+    if let Some(evidence) = evidence {
+        for (label, rows) in [
+            ("Missing at last check", &evidence.missing),
+            ("Changed sources", &evidence.changed),
+        ] {
+            if let Some(group) = bounded_progress_list(label, rows, out.remaining(), false) {
+                out.push(&group);
+            }
+        }
+    }
     for (label, rows) in [
-        ("Operational evidence", &progress.operational_evidence),
+        (
+            "Operational evidence",
+            evidence.map_or(&progress.operational_evidence, |v| &v.operational),
+        ),
         ("Verification", &progress.verifications),
-        ("Checked", &progress.checked_files),
-        ("Missing at last check", &progress.missing_files),
+        (
+            "Checked",
+            evidence.map_or(&progress.checked_files, |v| &v.checked),
+        ),
+        (
+            "Missing at last check",
+            evidence.map_or(&progress.missing_files, |v| &v.other_missing),
+        ),
         ("Failed commands", &progress.failed_commands),
     ] {
         if label == "Verification"
@@ -3102,7 +4210,13 @@ fn render_validation_report_repair(progress: &TaskProgressView, max: usize) -> S
     let mut value = serde_json::json!({"call_id":row.call_id,
         "pointer":report.repair.as_ref().map(|repair| &repair.pointer),"problem":problem});
     let header = "CHILD REPORT REPAIR (format error, not business acceptance):\n";
-    let render = |value: &serde_json::Value| format!("{header}{value}\n{}\n", problem.guidance());
+    let render = |value: &serde_json::Value| {
+        if progress.decision_budget.is_some_and(budget_text_only) {
+            format!("{header}{value}\n")
+        } else {
+            format!("{header}{value}\n{}\n", problem.guidance())
+        }
+    };
     if render(&value).chars().count() > max {
         value.as_object_mut().unwrap().remove("call_id");
         value["call_ref_omitted"] = serde_json::json!(true);
@@ -3120,9 +4234,23 @@ fn render_validation_report_repair(progress: &TaskProgressView, max: usize) -> S
     }
 }
 
-fn render_argument_repairs(rows: &[agent_contracts::ArgumentRepairView], max: usize) -> String {
+fn render_argument_repairs(
+    rows: &[agent_contracts::ArgumentRepairView],
+    max: usize,
+    text_only: bool,
+) -> String {
     let mut out =
         String::from("ARGUMENT BOUND REPAIR (Core no-dispatch; advisory, not business failure):\n");
+    let guidance = if text_only
+        || rows
+            .iter()
+            .all(|r| r.tool == "task.notes" && r.repair.pointer == "/text")
+    {
+        ""
+    } else {
+        "Shorten/split only the rejected field; unchanged invalid arguments will be refused.\n"
+    };
+    let reserved = guidance.chars().count();
     for row in rows
         .iter()
         .rev()
@@ -3141,28 +4269,38 @@ fn render_argument_repairs(rows: &[agent_contracts::ArgumentRepairView], max: us
             value["shape_detail_omitted"] = serde_json::json!(true);
             text = format!("{value}\n");
         }
-        if out.chars().count() + text.chars().count() + 80 > max {
+        if out.chars().count() + text.chars().count() + reserved > max {
             // Exact tool/field identities have priority over optional shape
             // prose and the second record. Never clip an identity or JSON.
             value.as_object_mut().unwrap().remove("actual");
             value.as_object_mut().unwrap().remove("expected");
             text = format!("{value}\n");
         }
-        if out.chars().count() + text.chars().count() + 80 > max {
+        if out.chars().count() + text.chars().count() + reserved > max {
             break;
         }
         out.push_str(&text);
     }
-    out.push_str(
-        "Shorten/split only the rejected field; unchanged invalid arguments will be refused.\n",
-    );
+    out.push_str(guidance);
     out
 }
 
-fn render_decision_budget(budget: agent_contracts::ModelDecisionBudget) -> String {
+/// Shared with surface selection. A one-decision turn still admits tools.
+pub(crate) fn budget_text_only(budget: agent_contracts::ModelDecisionBudget) -> bool {
+    budget.max_rounds > 1 && budget.current_round >= budget.max_rounds
+}
+
+fn render_decision_budget(
+    budget: agent_contracts::ModelDecisionBudget,
+    show_tools: bool,
+) -> String {
     let remaining = budget.max_rounds.saturating_sub(budget.current_round);
-    let guidance = if remaining == 0 && budget.max_rounds > 1 {
+    let guidance = if budget_text_only(budget) {
         " This decision is text-only. Provide the final answer now: state verified results, unfinished deliverables and blockers honestly. Budget exhaustion does not establish task completion."
+    } else if show_tools && remaining == 1 {
+        " No tool rounds remain after this response. The final decision is text-only."
+    } else if show_tools && remaining == 2 {
+        " At most one further tool round after this response. The final decision is text-only."
     } else if remaining <= 3 {
         " Complete the requested deliverables and necessary checks within this budget; report any unfinished work honestly in the final answer."
     } else {
@@ -4336,12 +5474,39 @@ pub(crate) fn recipe_failure_note(
     )))
 }
 
+#[cfg(test)]
 fn progress_header(progress: &TaskProgressView) -> String {
+    goal_progress_header(progress, false)
+}
+
+#[cfg(test)]
+fn goal_progress_header(progress: &TaskProgressView, named_goal: bool) -> String {
+    budgeted_progress_header(progress, named_goal, false)
+}
+
+fn budgeted_progress_header(
+    progress: &TaskProgressView,
+    named_goal: bool,
+    show_tools: bool,
+) -> String {
+    let text_only = progress.decision_budget.is_some_and(budget_text_only);
     let mut header = format!(
         "TASK PROGRESS anchor_rev={} world_rev={}\n",
         progress.anchor_revision, progress.workspace_revision
     );
     if let Some(run) = &progress.autonomous_execution {
+        // Only simplify ordinary advisory wording. Verification, unresolved
+        // reports, deadlines, actual authority and completion remain intact.
+        let ordinary = named_goal
+            && !run.require_verified_task_completion
+            && !run.final_review_pending
+            && !run.disposition_stale
+            && run.reported_disposition.is_none()
+            && run.validation_checks == 0
+            && run.validation_gaps == 0
+            && progress.validation_checks.is_empty()
+            && progress.task_verification.is_none()
+            && progress.completion_repair_scope.is_none();
         let current_recipe = current_ordinary_recipe_pass(progress);
         let exact_proof = ordinary_exact_receipt_recipe(progress).is_some();
         let unlinked_proposal = progress
@@ -4351,7 +5516,26 @@ fn progress_header(progress: &TaskProgressView) -> String {
         let recipe_report = recipe_report_can_be_considered(progress);
         let exact_recipe_report = recipe_report && exact_proof;
         let exact_recipe_with_unobserved_check = current_recipe && exact_proof && unlinked_proposal;
-        let stopping_rule = if run.require_verified_task_completion {
+        let initial_window = progress
+            .decision_budget
+            .filter(|b| b.max_rounds < run.decision_limit);
+        if let Some(window) = initial_window {
+            header.push_str(&format!(
+                "Turn limit {} of {} task decisions ({} reserved for follow-up).\n",
+                window.max_rounds,
+                run.decision_limit,
+                run.decision_limit - window.max_rounds
+            ));
+        }
+        let stopping_rule = if text_only {
+            if run.require_verified_task_completion {
+                "Target=verified_task_completion. A text reply does not close the task."
+            } else {
+                "Text-only handoff."
+            }
+        } else if ordinary {
+            "A direct reply is available. Task-local notes and shared project records have separate receipts."
+        } else if run.require_verified_task_completion {
             "Target=verified_task_completion. After current delivery/verification, use task.complete through the existing Core gate. ready_for_review does not close this run. Missing user input or observed blockers may still be reported. No new authority."
         } else if let Some(kind) = run.reported_disposition.filter(|_| !run.disposition_stale) {
             match kind {
@@ -4383,9 +5567,16 @@ fn progress_header(progress: &TaskProgressView) -> String {
                         .saturating_sub(snapshot.requests_used)
                 }
             });
+        // Stabilize the model-visible countdown against subsecond jitter
+        // while retaining exact urgency near expiry.
+        let remaining_ms_lower_bound = if run.remaining_ms < 1_000 {
+            run.remaining_ms
+        } else {
+            run.remaining_ms / 1_000 * 1_000
+        };
         header.push_str(&format!(
-            "AUTONOMOUS RUN decisions={}/{} final_reviews={}/{} admission_remaining_ms={} review_pending={} provider_forwards_before_decision={}. {stopping_rule}\n",
-            run.decisions_used, run.decision_limit, run.reviews_used, run.review_limit, run.remaining_ms, run.final_review_pending,
+            "AUTONOMOUS RUN decisions={}/{} final_reviews={}/{} admission_remaining_ms_lower_bound={remaining_ms_lower_bound} review_pending={} provider_forwards_before_decision={}. {stopping_rule}\n",
+            run.decisions_used, run.decision_limit, run.reviews_used, run.review_limit, run.final_review_pending,
             provider_forwards.map_or_else(|| "unknown".to_owned(), |n| n.to_string()),
         ));
         if let Some(feedback) = &run.cumulative_budget {
@@ -4422,8 +5613,13 @@ fn progress_header(progress: &TaskProgressView) -> String {
             }
         }
         if let Some(closeout) = &run.convergence {
+            let guidance = if text_only || ordinary {
+                ""
+            } else {
+                " Stop optional exploration. Reserve remaining decisions for the requested deliverables and final-consumer checks. Use permitted tools for remaining work, then follow the active completion policy and report any gaps."
+            };
             header.push_str(&format!(
-                "CONVERGENCE phase=deliver reasons={}. Stop optional exploration. Reserve remaining decisions for the requested deliverables and final-consumer checks. Use permitted tools for remaining work, then follow the active completion policy and report any gaps.\n",
+                "CONVERGENCE phase=deliver reasons={}.{guidance}\n",
                 serde_json::to_string(&closeout.reasons).expect("bounded convergence reasons"),
             ));
         }
@@ -4466,7 +5662,9 @@ fn progress_header(progress: &TaskProgressView) -> String {
                                     false
                                 }
                         }))));
-        let check_guidance = if coverage_review {
+        let check_guidance = if text_only || ordinary {
+            "Only observed coverage is evidence."
+        } else if coverage_review {
             header.push_str(if recipe_report {
                 "FINAL REVIEW: A suite is green.\n"
             } else if failed_suite && requested_scope {
@@ -4506,17 +5704,19 @@ fn progress_header(progress: &TaskProgressView) -> String {
             "AUTONOMOUS DISPOSITION current={disposition} disposition_stale={} checks_declared={} proposed_check_gaps={}. {check_guidance} Reports grant no completion or permission.\n",
             run.disposition_stale, run.validation_checks, run.validation_gaps,
         ));
-        if run.disposition_stale {
+        if run.disposition_stale && !text_only {
             header.push_str(
                 "Refresh the stale disposition before final using current observations.\n",
             );
         }
-        if run.final_review_pending && !coverage_review {
+        if run.final_review_pending && !coverage_review && !text_only {
             header.push_str("FINAL REVIEW: Continue feasible authorized work or report an evidenced user-input/external blocker. Failure alone cannot justify stopping.\n");
         }
     }
     if let Some(scope) = progress.completion_repair_scope {
         header.push_str(match scope {
+            agent_contracts::CompletionRepairScope::DurableClosure if text_only =>
+                "COMPLETION CONTROL operator_required/durable_task_closure: task.complete unavailable. Ordinary final does not close Task.\n",
             agent_contracts::CompletionRepairScope::DurableClosure =>
                 "COMPLETION CONTROL operator_required/durable_task_closure: task.complete unavailable; continue authorized work/validation within existing safety and budget gates. Ordinary final does not close Task.\n",
             agent_contracts::CompletionRepairScope::Turn =>
@@ -4601,7 +5801,7 @@ fn progress_header(progress: &TaskProgressView) -> String {
     // records and disclose omissions instead of dropping the whole header.
     let decision_chars = progress
         .decision_budget
-        .map(render_decision_budget)
+        .map(|budget| render_decision_budget(budget, show_tools))
         .map_or(0, |text| text.chars().count());
     let limit = agent_contracts::MAX_TASK_PROGRESS_PROMPT_CHARS.saturating_sub(decision_chars);
     if header.chars().count() <= limit {
@@ -4881,8 +6081,13 @@ fn progress_fixed_blocks_with_budget(
         blocks.push((PRIO_FRONTIER, line));
     }
     if let Some(used) = progress.discovery_searches_used {
+        let availability = if progress.decision_budget.is_some_and(budget_text_only) {
+            ""
+        } else {
+            "; search remains available within the host total budget"
+        };
         let line = format!(
-            "DISCOVERY USAGE: {used} attempted search call(s) in this user turn; search remains available within the host total budget. Attempts are not successful queries or current-result proof.\n"
+            "DISCOVERY USAGE: {used} attempted search call(s) in this user turn{availability}. Attempts are not successful queries or current-result proof.\n"
         );
         if line.chars().count() <= critical_remaining {
             blocks.push((PRIO_FRONTIER, line));
@@ -5346,9 +6551,23 @@ fn render_selected_item(
         String::new()
     };
     format!(
-        "\n[{:?} | {:?} | id={}{path}{coverage}{completeness} | semantic={:?}]\n{body}\n",
-        item.kind, item.scope, item.item_id, item.semantic
+        "\n[{:?} | {:?} | {}={}{path}{coverage}{completeness} | semantic={:?}]\n{body}\n",
+        item.kind,
+        item.scope,
+        item_id_label(item),
+        item.item_id,
+        item.semantic
     )
+}
+
+// A context handle addresses a retained observation. It is never a tool
+// call receipt, even for an identical current file window.
+fn item_id_label(item: &MaterializedItem) -> &'static str {
+    if item.kind == ContextKind::ToolObservation && item.file_path.is_some() {
+        "context_id"
+    } else {
+        "id"
+    }
 }
 
 /// C3/R4: the identity-referenced dynamic state segment for the selected
@@ -5357,15 +6576,31 @@ fn render_selected_item(
 fn render_working_set_state<'a>(
     items: impl IntoIterator<Item = &'a MaterializedItem>,
     progress: Option<&TaskProgressView>,
+    named_directive: Option<&str>,
 ) -> Option<ModelMessage> {
     let mut items = items.into_iter().peekable();
     items.peek()?;
     let mut state = String::from("WORKING SET STATE (identity-referenced; dynamic)\n");
     for item in items {
-        let current = selected_file_currency(item, progress);
+        let (current, needs_check) = selected_file_currency(item, progress);
+        // The optional decision_sources projection may not fit under
+        // pressure. Keep a named mismatch addressable in the dynamic tail.
+        let address = item
+            .file_path
+            .as_deref()
+            .filter(|path| {
+                needs_check
+                    && path.len() <= 128
+                    && named_directive
+                        .is_some_and(|d| crate::execution::references_document(d, path))
+            })
+            .map(|path| format!(" path={}", serde_json::json!(path)))
+            .unwrap_or_default();
         state.push_str(&format!(
-            "id={} attention={:?}{current}\n",
-            item.item_id, item.attention
+            "{}={} attention={:?}{current}{address}\n",
+            item_id_label(item),
+            item.item_id,
+            item.attention
         ));
     }
     // The selected evidence header carries the path and revision. The same
@@ -5376,21 +6611,24 @@ fn render_working_set_state<'a>(
 fn selected_file_currency(
     item: &MaterializedItem,
     progress: Option<&TaskProgressView>,
-) -> &'static str {
+) -> (&'static str, bool) {
     let Some(path) = item
         .file_path
         .as_deref()
         .map(str::trim)
         .filter(|p| !p.is_empty())
     else {
-        return "";
+        return ("", false);
     };
     if item.kind != ContextKind::FileObservation && item.source.as_deref() != Some("tool:fs.read") {
-        return "";
+        return ("", false);
     }
     if let Some(progress) = progress {
         if progress.missing_files.iter().any(|missing| missing == path) {
-            return " workspace_identity=missing_at_last_check historical_observation=true";
+            return (
+                " workspace_identity=missing_at_last_check historical_observation=true",
+                true,
+            );
         }
         if let Some(revision) = item
             .file_revision
@@ -5406,17 +6644,23 @@ fn selected_file_currency(
             {
                 if checked_path == path {
                     if checked_revision == revision {
-                        return " workspace_identity=current";
+                        return (" workspace_identity=current", false);
                     }
                     older_version = true;
                 }
             }
             if older_version {
-                return " workspace_identity=older_version reread_before_current_use=true";
+                return (
+                    " workspace_identity=older_version reread_before_current_use=true",
+                    true,
+                );
             }
         }
     }
-    " workspace_identity=unconfirmed reread_before_current_use=true"
+    (
+        " workspace_identity=unconfirmed reread_before_current_use=true",
+        true,
+    )
 }
 
 fn render_selected_path(item: &MaterializedItem) -> String {
@@ -5539,13 +6783,12 @@ mod tests {
                 "{}",
                 message.content
             );
-            if !failed {
-                assert!(
-                    message
-                        .content
-                        .contains("report the result when the current request is satisfied")
-                );
-            }
+            assert!(message.content.contains("\"last_result\""));
+            assert!(
+                !message
+                    .content
+                    .contains("report the result when the current request is satisfied")
+            );
             assert_eq!(progress, before);
         }
     }
@@ -5555,6 +6798,7 @@ mod tests {
     fn protocol_body_row(identity: &str, body: &str) -> ProtocolBodyRow {
         ProtocolBodyRow {
             carried: false,
+            view_focus: false,
             identity: identity.to_string(),
             body: body.to_string(),
             window: None,
@@ -5793,6 +7037,118 @@ mod tests {
             file_start_line: None,
             file_end_line: None,
         }
+    }
+
+    #[test]
+    fn carried_display_requires_exact_current_bytes_and_extent() {
+        let body = "alpha\r\nβ\r\n";
+        let revision = agent_contracts::ContentDigest::sha256_bytes(body.as_bytes()).to_string();
+        let w = FileBodyWindow {
+            path: "prior.md".into(),
+            revision: Some(revision.clone()),
+            start_line: Some(1),
+            end_line: Some(2),
+            complete: true,
+            covers_file: true,
+        };
+        let row = ProtocolBodyRow {
+            identity: format!("prior.md@{revision}"),
+            body: body.into(),
+            window: Some(w.clone()),
+            carried: true,
+            view_focus: false,
+        };
+        assert_eq!(row.verified_carried_window(), Some(w.clone()));
+        for invalid in [
+            ProtocolBodyRow {
+                carried: false,
+                ..row.clone()
+            },
+            ProtocolBodyRow {
+                identity: format!("other.md@{revision}"),
+                ..row.clone()
+            },
+            ProtocolBodyRow {
+                body: body.replace("\r\n", "\n"),
+                ..row.clone()
+            },
+            ProtocolBodyRow {
+                window: Some(FileBodyWindow {
+                    complete: false,
+                    ..w.clone()
+                }),
+                ..row.clone()
+            },
+            ProtocolBodyRow {
+                window: Some(FileBodyWindow {
+                    end_line: Some(1),
+                    ..w.clone()
+                }),
+                ..row.clone()
+            },
+        ] {
+            assert!(invalid.verified_carried_window().is_none());
+        }
+        let mut entry = external_entry(&row.identity);
+        entry.file_path = Some(w.path.clone());
+        entry.file_revision = w.revision.clone();
+        let show = |e: &ExternalizedContext| {
+            render_external_refs(std::slice::from_ref(e), 1, false, std::slice::from_ref(&w))
+        };
+        assert!(show(&entry).contains("full text in current_files"));
+        assert!(show(&entry).contains(&entry.context_ref.uri));
+        entry.context_ref.summary = "Other observation of prior.md".into();
+        assert!(show(&entry).contains("Other observation"));
+        entry.context_ref.summary = row.identity;
+        entry.file_revision = None;
+        assert!(show(&entry).contains(&revision));
+        assert!(!render_external_refs(&[entry], 0, false, &[w]).contains("current_files"));
+    }
+
+    #[test]
+    fn handoff_reference_requires_both_complete_current_windows_and_an_optional_reply() {
+        let key = |path: &str| agent_contracts::ResourceKey {
+            path: path.into(),
+            revision: Some(
+                agent_contracts::ContentDigest::sha256_bytes(path.as_bytes()).to_string(),
+            ),
+        };
+        let pair = HandoffSources {
+            changed: key("rules/in.txt"),
+            document: key("docs/out.md"),
+        };
+        let window = |k: &agent_contracts::ResourceKey| FileBodyWindow {
+            path: k.path.clone(),
+            revision: k.revision.clone(),
+            complete: true,
+            covers_file: true,
+            ..Default::default()
+        };
+        let mut windows = [window(&pair.changed), window(&pair.document)];
+        assert!(pair.both_visible(&windows));
+        assert!(!pair.both_visible(&windows[..1]));
+        windows[0].complete = false;
+        assert!(!pair.both_visible(&windows));
+        windows[0] = window(&pair.changed);
+        windows[1].revision = Some("other".into());
+        assert!(!pair.both_visible(&windows));
+        let mut reply = item(&"Read rules/in.txt and prepared docs/out.md. ".repeat(12));
+        reply.kind = ContextKind::AssistantMessage;
+        reply.source = Some("assistant".into());
+        reply.scope = ContextScope::Task;
+        reply.retention = ContextRetention::Working;
+        let mut history = materialized_with(vec![reply.clone()], ContextMapView::default());
+        assert!(pair.repeated_by(&reply));
+        reply.content = reply.content.replace("docs/out.md", "**docs/out.md**");
+        assert!(pair.repeated_by(&reply));
+        assert!(earlier_reply_reference(&reply, &history).is_some());
+        reply.retention = ContextRetention::Pinned;
+        assert!(earlier_reply_reference(&reply, &history).is_none());
+        reply.retention = ContextRetention::Working;
+        history.required_item_ids.push(reply.item_id);
+        assert!(earlier_reply_reference(&reply, &history).is_none());
+        reply.content = "Read rules/in.txt and prepared tmp/out.md".into();
+        assert!(!pair.repeated_by(&reply));
     }
 
     #[test]
@@ -6320,7 +7676,7 @@ stale={stale_bytes:?}"
         file.file_revision = Some("old".into());
         let mut progress = TaskProgressView::default();
         let state_for = |facts: &TaskProgressView| {
-            render_working_set_state(std::slice::from_ref(&file), Some(facts))
+            render_working_set_state(std::slice::from_ref(&file), Some(facts), None)
                 .unwrap()
                 .content
         };
@@ -6504,6 +7860,8 @@ stale={stale_bytes:?}"
                 &[],
                 6,
                 0,
+                None,
+                None,
             )
         };
         let (input, exposure) = assemble(&progress, vec![context_tool.clone()]);
@@ -7341,7 +8699,7 @@ stale={stale_bytes:?}"
         ref_entry.context_ref.uri = format!("context://run/{id}");
         ref_entry.context_ref.item_id = id;
         ref_entry.file_path = Some("controls.csv".into());
-        let text = render_external_refs(&[ref_entry], 1);
+        let text = render_external_refs(&[ref_entry], 1, false, &[]);
         assert_eq!(text.matches(&id.to_string()).count(), 1);
         assert!(text.contains("path=controls.csv"));
         assert!(text.contains("control source"));
@@ -7414,7 +8772,10 @@ stale={stale_bytes:?}"
         );
         let claim = stats.take_task_notes(&mut input).expect("optional note");
         assert!(claim.content.contains(&note.note.text));
-        let check = task_note_source_checks(Some(&progress)).expect("source check");
+        let (check, checks) = task_note_source_checks(Some(&progress)).expect("source check");
+        assert_eq!(stats.projected_note_checks, checks);
+        assert_eq!(checks.len(), 1);
+        assert!(stats.projected_note_revisions.is_empty());
         assert_eq!(check.role, agent_contracts::ModelRole::User);
         assert!(check.content.contains("parser-diagnosis"));
         assert!(check.content.contains("source_changed"));
@@ -7422,6 +8783,27 @@ stale={stale_bytes:?}"
         assert!(!check.content.contains(&note.note.text));
         assert!(input.current_state_frame.contains(&check));
         assert!(!input.context_frame.contains(&claim));
+
+        let (mut named_input, mut named_stats) = assembler.assemble_with_protocol_bodies(
+            None,
+            None,
+            Some(&progress),
+            &MaterializedContext::default(),
+            &TurnFrame::new("请复查笔记parser-diagnosis的判断"),
+            Vec::new(),
+            &[],
+            0,
+        );
+        assert!(named_stats.take_task_notes(&mut named_input).is_none());
+        let named_claim = named_input
+            .current_state_frame
+            .iter()
+            .find(|message| message.name.as_deref() == Some("task_notes"))
+            .expect("named note retained independently of optional context");
+        assert_eq!(named_claim.role, agent_contracts::ModelRole::User);
+        assert!(named_claim.content.contains(&note.note.text));
+        assert!(named_claim.content.contains("source_changed"));
+        assert!(named_claim.content.contains("rollup/parse.py"));
 
         note.validity = TaskNoteValidity::SourcesUnchanged;
         assert!(
@@ -8115,6 +9497,7 @@ stale={stale_bytes:?}"
         };
         let later_row = ProtocolBodyRow {
             carried: false,
+            view_focus: false,
             identity: "src/auth.rs@abc".into(),
             body: "lines 501..600".into(),
             window: Some(later),
@@ -8174,6 +9557,7 @@ stale={stale_bytes:?}"
         };
         let row = ProtocolBodyRow {
             carried: false,
+            view_focus: false,
             identity: "src/auth.rs@abc".into(),
             body: "head of a clipped body".into(),
             window: Some(clipped),
@@ -8205,6 +9589,7 @@ stale={stale_bytes:?}"
         // which no open-turn read demands, so rehydration drops it.
         let covering = ProtocolBodyRow {
             carried: false,
+            view_focus: false,
             identity: "src/auth.rs@rev-1".into(),
             body: "L1..L100 whole body".into(),
             window: Some(FileBodyWindow {
@@ -8304,6 +9689,151 @@ stale={stale_bytes:?}"
             None,
             agent_contracts::ToolExecutionFacts::empty(),
         );
+    }
+
+    #[test]
+    fn related_restoration_prefers_a_fresh_carried_window_to_an_unrelated_turn_spill() {
+        let mut turn = TurnFrame::new("verify the required source");
+        push_windowed_read(
+            &mut turn,
+            "new-read",
+            "src/unrelated.rs",
+            "rev-1",
+            1,
+            2,
+            "unrelated current-turn read",
+        );
+        let carried = ProtocolBodyRow {
+            carried: true,
+            view_focus: false,
+            identity: "src/required.rs@rev-1".into(),
+            body: "required source held across turns".into(),
+            window: Some(FileBodyWindow {
+                path: "src/required.rs".into(),
+                revision: Some("rev-1".into()),
+                start_line: Some(1),
+                end_line: Some(2),
+                complete: true,
+                ..Default::default()
+            }),
+        };
+        let mut progress = TaskProgressView {
+            checked_files: vec![carried.identity.clone(), "src/unrelated.rs@rev-1".into()],
+            related_sources: vec![agent_contracts::ResourceKey {
+                path: "src/required.rs".into(),
+                revision: Some("rev-1".into()),
+            }],
+            ..Default::default()
+        };
+        let sources = protocol_body_sources(&turn);
+        let restore = |progress: &TaskProgressView| {
+            rehydrated_protocol_bodies_from_sources(
+                &sources,
+                &[],
+                progress,
+                std::slice::from_ref(&carried),
+                1,
+                None,
+            )
+        };
+        assert_eq!(
+            restore(&progress).as_slice(),
+            std::slice::from_ref(&carried)
+        );
+
+        progress.checked_files.remove(0);
+        let fallback = restore(&progress);
+        assert_eq!(fallback.len(), 1);
+        assert_eq!(fallback[0].identity, "src/unrelated.rs@rev-1");
+    }
+
+    #[test]
+    fn related_restoration_tries_an_uncovered_window_when_the_newest_is_visible() {
+        let mut turn = TurnFrame::new("verify the required source");
+        for (call_id, path, start, body) in [
+            (
+                "required-head",
+                "src/required.rs",
+                1,
+                "required earlier lines",
+            ),
+            ("unrelated", "src/unrelated.rs", 1, "newer unrelated lines"),
+            (
+                "required-tail",
+                "src/required.rs",
+                10,
+                "the required tail is already visible",
+            ),
+        ] {
+            push_windowed_read(&mut turn, call_id, path, "rev-1", start, start + 1, body);
+        }
+        let (retained, _) = turn.checkpoint_tail(1);
+        let retained_windows = file_read_body_windows(&retained);
+        assert_eq!(retained_windows.len(), 1);
+        assert_eq!(retained_windows[0].start_line, Some(10));
+        let progress = TaskProgressView {
+            checked_files: vec![
+                "src/required.rs@rev-1".into(),
+                "src/unrelated.rs@rev-1".into(),
+            ],
+            related_sources: vec![agent_contracts::ResourceKey {
+                path: "src/required.rs".into(),
+                revision: Some("rev-1".into()),
+            }],
+            ..Default::default()
+        };
+        let rows = rehydrated_protocol_bodies_from_sources(
+            &protocol_body_sources(&turn),
+            &retained_windows,
+            &progress,
+            &[],
+            1,
+            None,
+        );
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].body, "required earlier lines");
+    }
+
+    #[test]
+    fn related_carried_restoration_keeps_cache_recency_until_the_body_is_visible() {
+        let window = |start_line| FileBodyWindow {
+            path: "src/required.rs".into(),
+            revision: Some("rev-1".into()),
+            start_line: Some(start_line),
+            end_line: Some(start_line + 1),
+            complete: true,
+            ..Default::default()
+        };
+        let newest = window(10);
+        let mut cache = crate::execution::body_cache::ProtocolBodyCache::default();
+        cache.record_carried(window(1), "older carried source");
+        cache.record_carried(newest.clone(), "newest carried source");
+        let carried = cache.eligible_rows(&[]);
+        assert_eq!(carried[0].body, "newest carried source");
+
+        let progress = TaskProgressView {
+            checked_files: vec!["src/required.rs@rev-1".into()],
+            related_sources: vec![agent_contracts::ResourceKey {
+                path: "src/required.rs".into(),
+                revision: Some("rev-1".into()),
+            }],
+            ..Default::default()
+        };
+        for (retained, expected) in [
+            (&[][..], "newest carried source"),
+            (std::slice::from_ref(&newest), "older carried source"),
+        ] {
+            let restored = rehydrated_protocol_bodies_from_sources(
+                &[],
+                retained,
+                &progress,
+                &carried,
+                1,
+                None,
+            );
+            assert_eq!(restored.len(), 1);
+            assert_eq!(restored[0].body, expected);
+        }
     }
 
     /// An open turn whose first exchange read `src/auth.rs` L1–100 of
@@ -8485,6 +10015,7 @@ stale={stale_bytes:?}"
         // overwritten by the later read.
         let wrong_window_row = ProtocolBodyRow {
             carried: false,
+            view_focus: false,
             identity: "src/auth.rs@rev-1".into(),
             body: "L201..L300 fn later_body() {}".into(),
             window: Some(FileBodyWindow {
@@ -8590,6 +10121,7 @@ stale={stale_bytes:?}"
         // A cache row for the other revision must not satisfy it.
         let other_revision_row = ProtocolBodyRow {
             carried: false,
+            view_focus: false,
             identity: "src/auth.rs@rev-2".into(),
             body: "L1..L300 fn rev_two_body() {}".into(),
             window: Some(FileBodyWindow {
@@ -8810,6 +10342,123 @@ stale={stale_bytes:?}"
         assert!(text.contains("unfinished deliverables and blockers honestly"));
         assert!(!text.contains("TASK SETTLED"));
         assert!(text.len() <= agent_contracts::MAX_TASK_PROGRESS_PROMPT_CHARS);
+    }
+
+    #[test]
+    fn advisory_goal_view_does_not_suppress_verified_completion_or_pending_reviews() {
+        let mut p = TaskProgressView {
+            autonomous_execution: Some(Box::new(agent_contracts::AutonomousExecutionView {
+                decisions_used: 1,
+                decision_limit: 5,
+                reviews_used: 0,
+                review_limit: 1,
+                remaining_ms: 5000,
+                final_review_pending: false,
+                require_verified_task_completion: false,
+                reported_disposition: None,
+                disposition_stale: false,
+                validation_checks: 0,
+                validation_gaps: 0,
+                cumulative_budget: None,
+                convergence: None,
+            })),
+            ..Default::default()
+        };
+        let ordinary = goal_progress_header(&p, true);
+        assert!(ordinary.contains("direct reply is available"));
+        assert!(!ordinary.contains("verify.run") && !ordinary.contains("standalone task.manage"));
+        assert!(goal_progress_header(&p, false).contains("standalone task.manage"));
+        p.autonomous_execution
+            .as_mut()
+            .unwrap()
+            .final_review_pending = true;
+        assert_eq!(goal_progress_header(&p, true), progress_header(&p));
+        let run = p.autonomous_execution.as_mut().unwrap();
+        run.final_review_pending = false;
+        run.require_verified_task_completion = true;
+        assert!(goal_progress_header(&p, true).contains("Target=verified_task_completion"));
+    }
+
+    #[test]
+    fn reserved_text_reply_drops_tool_directions_without_losing_observations() {
+        let mut progress = TaskProgressView {
+            discovery_searches_used: Some(2),
+            autonomous_execution: Some(Box::new(agent_contracts::AutonomousExecutionView {
+                decisions_used: 2,
+                decision_limit: 2,
+                reviews_used: 1,
+                review_limit: 1,
+                remaining_ms: 5000,
+                final_review_pending: true,
+                require_verified_task_completion: false,
+                reported_disposition: None,
+                disposition_stale: true,
+                validation_checks: 0,
+                validation_gaps: 0,
+                cumulative_budget: None,
+                convergence: None,
+            })),
+            ..Default::default()
+        };
+        for (current_round, max_rounds, text_only) in [(1, 1, false), (1, 2, false), (2, 2, true)] {
+            progress.decision_budget = Some(agent_contracts::ModelDecisionBudget {
+                current_round,
+                max_rounds,
+            });
+            let rendered = render_task_progress(&progress);
+            assert!(rendered.contains("2 attempted search"));
+            assert!(rendered.contains("disposition_stale=true"));
+            assert!(rendered.contains("review_pending=true"));
+            for hint in [
+                "standalone task.manage",
+                "verify.run",
+                "search remains available",
+                "Refresh the stale disposition",
+                "Propose a validation_check",
+            ] {
+                assert_eq!(rendered.contains(hint), !text_only, "{hint}: {rendered}");
+            }
+            assert_eq!(rendered.contains("This decision is text-only"), text_only);
+        }
+    }
+
+    #[test]
+    fn prompt_deadline_uses_a_stable_lower_bound_and_preserves_subsecond_urgency() {
+        let render = |remaining_ms| {
+            let run = agent_contracts::AutonomousExecutionView {
+                decisions_used: 1,
+                decision_limit: 24,
+                reviews_used: 0,
+                review_limit: 3,
+                remaining_ms,
+                final_review_pending: false,
+                require_verified_task_completion: false,
+                reported_disposition: None,
+                disposition_stale: false,
+                validation_checks: 0,
+                validation_gaps: 0,
+                cumulative_budget: None,
+                convergence: None,
+            };
+            let progress = TaskProgressView {
+                autonomous_execution: Some(Box::new(run)),
+                ..Default::default()
+            };
+            let header = progress_header(&progress);
+            assert_eq!(
+                progress.autonomous_execution.unwrap().remaining_ms,
+                remaining_ms
+            );
+            header
+        };
+        let initial = render(479_925);
+        assert_eq!(initial, render(479_939));
+        assert!(initial.contains("admission_remaining_ms_lower_bound=479000 "));
+        for value in [999, 1, 0] {
+            assert!(
+                render(value).contains(&format!("admission_remaining_ms_lower_bound={value} "))
+            );
+        }
     }
 
     #[test]

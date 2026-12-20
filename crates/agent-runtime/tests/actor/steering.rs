@@ -522,15 +522,14 @@ async fn suspend_activate_and_continue_honour_the_expected_task() {
     );
 
     // Continuing the live task resumes its retained directive.
-    assert_eq!(
+    assert!(matches!(
         handle
             .continue_active_task_expecting(Some(first.task_id))
             .await
             .unwrap(),
-        ContinueOutcome::Continued {
-            task_id: first.task_id,
-        }
-    );
+        ContinueOutcome::Continued { task_id, turn_id }
+            if task_id == first.task_id && turn_id != first.turn_id
+    ));
     wait_for_turn_completed(&mut events).await;
 }
 

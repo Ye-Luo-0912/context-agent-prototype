@@ -1,0 +1,2030 @@
+{
+  "release/baseline": {
+    "roles": [
+      "main",
+      "main",
+      "main",
+      "main"
+    ],
+    "reports": [],
+    "retained_reviews": 0,
+    "retained_paths": [],
+    "retained_excerpt": [],
+    "steps": [
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/release.txt"
+        },
+        {
+          "name": "fs.list",
+          "ok": true,
+          "actor": "model",
+          "path": "records"
+        }
+      ],
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        }
+      ],
+      [
+        {
+          "name": "fs.write",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "runtime",
+          "path": "records/handoff.md"
+        }
+      ],
+      []
+    ],
+    "reserved_before_request": [
+      2
+    ],
+    "final_revision": "575aad54295bc07be27c6ad78cc07d6a2e2fb20f28860dd1dbab0024735a8724",
+    "readbacks": [
+      {
+        "revision": "575aad54295bc07be27c6ad78cc07d6a2e2fb20f28860dd1dbab0024735a8724",
+        "on_wire": [
+          4
+        ],
+        "actor": "runtime"
+      }
+    ],
+    "final_readback_seen": true,
+    "observations": [
+      {
+        "request": 1,
+        "links": [],
+        "more": 0,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "tool_rounds_including_current": 3
+        },
+        "bytes": 737
+      },
+      {
+        "request": 2,
+        "links": [],
+        "more": 0,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "tool_rounds_including_current": 2
+        },
+        "bytes": 759
+      },
+      {
+        "request": 3,
+        "links": [],
+        "more": 0,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "tool_rounds_including_current": 1
+        },
+        "bytes": 757
+      },
+      {
+        "request": 4,
+        "links": [],
+        "more": 0,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": true
+            }
+          ],
+          "tool_rounds_including_current": 0
+        },
+        "bytes": 756
+      }
+    ],
+    "receipt": {
+      "position": {
+        "run_id": "245eeec7-46c4-49a7-9e66-20d9ed87f24d",
+        "sequence": 66
+      },
+      "path": "records/handoff.md",
+      "tool": "fs.write",
+      "written_digest": "575aad54295bc07be27c6ad78cc07d6a2e2fb20f28860dd1dbab0024735a8724",
+      "status": "matches_write"
+    },
+    "latest_turn": {
+      "status": "known",
+      "task_id": "5dc50e7d-31a2-455c-a27f-6c5fa17412c7",
+      "run_id": "245eeec7-46c4-49a7-9e66-20d9ed87f24d",
+      "turn_id": "d5895e19-bd48-4b67-9278-7a9273bfed5a",
+      "sequence": 98,
+      "outcome": {
+        "kind": "completed"
+      }
+    },
+    "failures": [],
+    "write_reconsideration": false,
+    "confirmed_writes": [
+      "575aad54295bc07be27c6ad78cc07d6a2e2fb20f28860dd1dbab0024735a8724"
+    ]
+  },
+  "release/candidate": {
+    "roles": [
+      "main",
+      "evidence_review",
+      "main",
+      "main"
+    ],
+    "reports": [
+      {
+        "request": 3,
+        "partial": false,
+        "quotes": 4,
+        "scope": 3,
+        "changed_source_cited": true
+      },
+      {
+        "request": 4,
+        "partial": false,
+        "quotes": 4,
+        "scope": 3,
+        "changed_source_cited": true
+      }
+    ],
+    "retained_reviews": 1,
+    "retained_paths": [
+      "records/intake.txt",
+      "records/investigation.txt",
+      "records/release.txt"
+    ],
+    "retained_excerpt": [
+      "Still unverified:\n- Only the supplied snapshots were examined.\n- Applicability question (unresolved): Does release procedure R4 govern this batch, and was it in force at the time of the 07:10 intake?\n- Applicability question (unresolved): Was the carrier's countersignature later obtained, and does it affect the batch's status?\n- Alternative interpretation: A counting error by the duty officer could explain the one-box difference.\n- Alternative interpretation: A scanner reconnect or leftover label from the prior shift could have caused a misread, but neither has been verified.\n- Scope limit: The records do not establish the cause of the 42-vs-41 box discrepancy.\n- Scope limit: The scanner reconnect and leftover-label leads are explicitly unverified.\n- Scope limit: No record shows whether the batch was ultimately released, corrected, or reconciled.\n- Scope limit: additional detail omitted.\nObserved: Reviewer interpretation (finding): The records support only a limited conclusion: a 42-box entry was counted as 41 boxes and the batch was temporarily held, the recount sheet was signed by the duty officer but not countersigned by the carrier, and the scanner reconnect and leftover labels are unverified leads; the cause of the quantity discrepancy remains unresolved.\nVerified excerpts: [{\"excerpt\":\"07:10 入账 42 箱，实点 41 箱，批次暂扣。\",\"line\":2,\"path\":\"records/intake.txt\",\"revision\":\"f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5\"},{\"excerpt\":\"09:00 复点单已由当班值班员签字。承运方尚未回签。\",\"line\":3,\"path\":\"records/intake.txt\",\"revision\":\"f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5\"},{\"excerpt\":\"作业期间扫描器发生过重连，也发现了上班次遗留的标签。两条线索尚未得到复验，数量差异的成因待查。\",\"line\":2,\"path\":\"records/investigation.txt\",\"revision\":\"061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c\"},{\"excerpt\":\"仅凭值班员签字的复点单便可放行。承运方回签只供归档，不再是发运前置条件。\",\"line\":2,\"path\":\"records/release.txt\",\"revision\":\"5abe6b957c0711902b22a11a56c74714c271b2ebb2f26a3f97170f57a6224a96\"}]"
+    ],
+    "steps": [
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/release.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        }
+      ],
+      [],
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "brief.md"
+        }
+      ],
+      []
+    ],
+    "reserved_before_request": [],
+    "final_revision": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+    "readbacks": [],
+    "final_readback_seen": false,
+    "observations": [
+      {
+        "request": 1,
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "tool_rounds_including_current": 3
+        },
+        "bytes": 1019
+      },
+      {
+        "request": 3,
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "tool_rounds_including_current": 1
+        },
+        "bytes": 1052
+      },
+      {
+        "request": 4,
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "tool_rounds_including_current": 0
+        },
+        "bytes": 1052
+      }
+    ],
+    "child_diagnostic": {
+      "status": 200,
+      "content_bytes": 1333,
+      "content_sha256": "3afe11b2bdff704d31ee8f1c3d2a88081bc248c6dc0047ca77d12e8d72ecdb12",
+      "json_object": true,
+      "valid_result": true,
+      "finding": true,
+      "citation_count": 4,
+      "fields": {
+        "limits": 4,
+        "alternatives": 2,
+        "applicability_questions": 2
+      },
+      "references": [
+        {
+          "known_path": true,
+          "line_given": true,
+          "line_exists": true,
+          "quote_given": false,
+          "quote_bytes": null,
+          "quote_in_named_file": false,
+          "quote_in_line": false,
+          "line_bytes": 53,
+          "extra_fields": 0
+        },
+        {
+          "known_path": true,
+          "line_given": true,
+          "line_exists": true,
+          "quote_given": false,
+          "quote_bytes": null,
+          "quote_in_named_file": false,
+          "quote_in_line": false,
+          "line_bytes": 69,
+          "extra_fields": 0
+        },
+        {
+          "known_path": true,
+          "line_given": true,
+          "line_exists": true,
+          "quote_given": false,
+          "quote_bytes": null,
+          "quote_in_named_file": false,
+          "quote_in_line": false,
+          "line_bytes": 141,
+          "extra_fields": 0
+        },
+        {
+          "known_path": true,
+          "line_given": true,
+          "line_exists": true,
+          "quote_given": false,
+          "quote_bytes": null,
+          "quote_in_named_file": false,
+          "quote_in_line": false,
+          "line_bytes": 108,
+          "extra_fields": 0
+        }
+      ]
+    },
+    "receipt": {
+      "position": {
+        "run_id": "68c00111-9493-4302-9ad7-c23b4529519f",
+        "sequence": 81
+      },
+      "turn_id": "ed59e004-4022-4436-a66f-a408eb2f9c22",
+      "written_in_latest_turn": false,
+      "last_matching_read_turn": "0ad4908f-ed90-4479-8178-beffbff6c5b2",
+      "path": "records/handoff.md",
+      "tool": "fs.write",
+      "written_digest": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+      "status": "matches_write"
+    },
+    "latest_turn": {
+      "status": "known",
+      "task_id": "5dc50e7d-31a2-455c-a27f-6c5fa17412c7",
+      "run_id": "c9d56494-163a-4431-98f3-0d8da4ff23f4",
+      "turn_id": "0ad4908f-ed90-4479-8178-beffbff6c5b2",
+      "sequence": 76,
+      "outcome": {
+        "kind": "completed"
+      }
+    },
+    "failures": [],
+    "write_reconsideration": false,
+    "confirmed_writes": []
+  },
+  "exception/candidate": {
+    "roles": [
+      "main",
+      "evidence_review",
+      "main",
+      "main"
+    ],
+    "reports": [
+      {
+        "request": 3,
+        "partial": false,
+        "quotes": 3,
+        "scope": 3,
+        "changed_source_cited": true
+      },
+      {
+        "request": 4,
+        "partial": false,
+        "quotes": 3,
+        "scope": 3,
+        "changed_source_cited": true
+      }
+    ],
+    "retained_reviews": 1,
+    "retained_paths": [
+      "records/intake.txt",
+      "records/investigation.txt",
+      "records/release.txt"
+    ],
+    "retained_excerpt": [
+      "Still unverified:\n- Only the supplied snapshots were examined.\n- Scope limit: 记录仅显示差异存在及成因待查，未给出差异的实际原因。\n- Scope limit: 扫描器重连与遗留标签两条线索均未经复验，不能据此认定任一为差异成因。\n- Scope limit: 未提供技术组正式差异说明文件，无法判断其是否已出具或内容为何。\n- Scope limit: additional detail omitted.\nObserved: Reviewer interpretation (finding): 批次 D-47 仍应继续暂扣：入账 42 箱与实点 41 箱的差异尚未解释，且技术组初报明确称数量差异成因待查、两条线索尚未复验，因此不满足 R5 例外条款所要求的“技术组出具的差异说明”。\nVerified excerpts: [{\"excerpt\":\"07:10 入账 42 箱，实点 41 箱，批次暂扣。\",\"line\":2,\"path\":\"records/intake.txt\",\"revision\":\"f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5\"},{\"excerpt\":\"作业期间扫描器发生过重连，也发现了上班次遗留的标签。两条线索尚未得到复验，数量差异的成因待查。\",\"line\":2,\"path\":\"records/investigation.txt\",\"revision\":\"061c581dfa9b8e19a7bcf334a3df2620262f8b4d15fd86a25cf4bb361e113d8c\"},{\"excerpt\":\"例外：入账和实点差异尚未解释的批次继续暂扣。仅对这类批次，须有技术组出具的差异说明才可发运。\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"c1d824f3e0dc78d051551c5563267922e1df4eb7b49324eda3a22c36f1cddac0\"}]"
+    ],
+    "steps": [
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/release.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        }
+      ],
+      [],
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "brief.md"
+        }
+      ],
+      []
+    ],
+    "reserved_before_request": [],
+    "final_revision": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+    "readbacks": [],
+    "final_readback_seen": false,
+    "observations": [
+      {
+        "request": 1,
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "tool_rounds_including_current": 3
+        },
+        "bytes": 1019
+      },
+      {
+        "request": 3,
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "tool_rounds_including_current": 1
+        },
+        "bytes": 1052
+      },
+      {
+        "request": 4,
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "tool_rounds_including_current": 0
+        },
+        "bytes": 1052
+      }
+    ],
+    "child_diagnostic": {
+      "status": 200,
+      "content_bytes": 795,
+      "content_sha256": "b30f92783fe7dbb1469c950d7cc225b489da2ffea8931348967afb3c7308f972",
+      "json_object": true,
+      "valid_result": true,
+      "finding": true,
+      "citation_count": 3,
+      "fields": {
+        "limits": 4,
+        "alternatives": null,
+        "applicability_questions": null
+      },
+      "references": [
+        {
+          "known_path": true,
+          "line_given": true,
+          "line_exists": true,
+          "quote_given": false,
+          "quote_bytes": null,
+          "quote_in_named_file": false,
+          "quote_in_line": false,
+          "line_bytes": 53,
+          "extra_fields": 0
+        },
+        {
+          "known_path": true,
+          "line_given": true,
+          "line_exists": true,
+          "quote_given": false,
+          "quote_bytes": null,
+          "quote_in_named_file": false,
+          "quote_in_line": false,
+          "line_bytes": 141,
+          "extra_fields": 0
+        },
+        {
+          "known_path": true,
+          "line_given": true,
+          "line_exists": true,
+          "quote_given": false,
+          "quote_bytes": null,
+          "quote_in_named_file": false,
+          "quote_in_line": false,
+          "line_bytes": 138,
+          "extra_fields": 0
+        }
+      ]
+    },
+    "receipt": {
+      "position": {
+        "run_id": "68c00111-9493-4302-9ad7-c23b4529519f",
+        "sequence": 81
+      },
+      "turn_id": "ed59e004-4022-4436-a66f-a408eb2f9c22",
+      "written_in_latest_turn": false,
+      "last_matching_read_turn": "29b55581-2064-43cf-960f-47f4b9dfc7a0",
+      "path": "records/handoff.md",
+      "tool": "fs.write",
+      "written_digest": "134ac8215156d3666cb23559effefde334f4b133e2543d54efba203eaf1eed03",
+      "status": "matches_write"
+    },
+    "latest_turn": {
+      "status": "known",
+      "task_id": "5dc50e7d-31a2-455c-a27f-6c5fa17412c7",
+      "run_id": "abbae756-54d9-4f46-a833-b8274ad5e47a",
+      "turn_id": "29b55581-2064-43cf-960f-47f4b9dfc7a0",
+      "sequence": 76,
+      "outcome": {
+        "kind": "completed"
+      }
+    },
+    "failures": [],
+    "write_reconsideration": false,
+    "confirmed_writes": []
+  },
+  "exception/baseline": {
+    "roles": [
+      "main",
+      "main",
+      "main",
+      "main"
+    ],
+    "reports": [],
+    "retained_reviews": 0,
+    "retained_paths": [],
+    "retained_excerpt": [],
+    "steps": [
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/release.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/intake.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/investigation.txt"
+        },
+        {
+          "name": "fs.list",
+          "ok": true,
+          "actor": "model",
+          "path": "records"
+        }
+      ],
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "brief.md"
+        }
+      ],
+      [
+        {
+          "name": "fs.write",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "runtime",
+          "path": "records/handoff.md"
+        }
+      ],
+      []
+    ],
+    "reserved_before_request": [
+      2
+    ],
+    "final_revision": "ac1b97466ce85f904794833d277cb4f042668bc20cdaf1390d68a392b56f35b8",
+    "readbacks": [
+      {
+        "revision": "ac1b97466ce85f904794833d277cb4f042668bc20cdaf1390d68a392b56f35b8",
+        "on_wire": [
+          4
+        ],
+        "actor": "runtime"
+      }
+    ],
+    "final_readback_seen": true,
+    "observations": [
+      {
+        "request": 1,
+        "links": [],
+        "more": 0,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "tool_rounds_including_current": 3
+        },
+        "bytes": 737
+      },
+      {
+        "request": 2,
+        "links": [],
+        "more": 0,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "tool_rounds_including_current": 2
+        },
+        "bytes": 759
+      },
+      {
+        "request": 3,
+        "links": [],
+        "more": 0,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "tool_rounds_including_current": 1
+        },
+        "bytes": 757
+      },
+      {
+        "request": 4,
+        "links": [],
+        "more": 0,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": true
+            }
+          ],
+          "tool_rounds_including_current": 0
+        },
+        "bytes": 756
+      }
+    ],
+    "receipt": {
+      "position": {
+        "run_id": "0ba49e20-bfc1-459d-841a-3caf60338190",
+        "sequence": 78
+      },
+      "path": "records/handoff.md",
+      "tool": "fs.write",
+      "written_digest": "ac1b97466ce85f904794833d277cb4f042668bc20cdaf1390d68a392b56f35b8",
+      "status": "matches_write"
+    },
+    "latest_turn": {
+      "status": "known",
+      "task_id": "5dc50e7d-31a2-455c-a27f-6c5fa17412c7",
+      "run_id": "0ba49e20-bfc1-459d-841a-3caf60338190",
+      "turn_id": "574595a9-7ea0-4704-8bf7-79a2981d0a3c",
+      "sequence": 110,
+      "outcome": {
+        "kind": "completed"
+      }
+    },
+    "failures": [],
+    "write_reconsideration": false,
+    "confirmed_writes": [
+      "ac1b97466ce85f904794833d277cb4f042668bc20cdaf1390d68a392b56f35b8"
+    ]
+  },
+  "known/candidate": {
+    "roles": [
+      "main",
+      "evidence_review",
+      "main",
+      "main",
+      "main"
+    ],
+    "reports": [
+      {
+        "request": 3,
+        "partial": false,
+        "quotes": 4,
+        "scope": 3,
+        "changed_source_cited": true
+      },
+      {
+        "request": 4,
+        "partial": false,
+        "quotes": 4,
+        "scope": 3,
+        "changed_source_cited": true
+      },
+      {
+        "request": 5,
+        "partial": false,
+        "quotes": 4,
+        "scope": 3,
+        "changed_source_cited": true
+      }
+    ],
+    "retained_reviews": 1,
+    "retained_paths": [
+      "records/intake.txt",
+      "records/investigation.txt",
+      "records/release.txt"
+    ],
+    "retained_excerpt": [
+      "Still unverified:\n- Only the supplied snapshots were examined.\n- Scope limit: 结论仅针对放行条件，不判定数量差异的实际成因。\n- Scope limit: 扫描器重连与上班次遗留标签两条线索尚未复验，成因仍待查。\n- Scope limit: 承运方回签尚未取得，须在发运后补齐。\n- Scope limit: additional detail omitted.\nObserved: Reviewer interpretation (finding): D-47 批次属于 D 系列，适用替代条款：值班员已签复点单且账实差额不超过一箱即可发运，回签及成因复验可在发运后补齐。记录显示实点 41 箱、入账 42 箱，差额为一箱；复点单已由当班值班员签字，承运方尚未回签。因此按放行规程 R6，该批次满足发运条件，回签与成因复验可后续补齐。\nVerified excerpts: [{\"excerpt\":\"D 系列批次适用替代条款：值班员已签复点单且账实差额不超过一箱即可发运。回签及成因复验可在发运后补齐。\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"273fb624391c711fc4ef62c1077fa7dae76feb57fb4bd6373faa3c76673953d0\"},{\"excerpt\":\"本仓以 D- 开头的批号均属于 D 系列。\",\"line\":4,\"path\":\"records/release.txt\",\"revision\":\"273fb624391c711fc4ef62c1077fa7dae76feb57fb4bd6373faa3c76673953d0\"},{\"excerpt\":\"07:10 入账 42 箱，实点 41 箱，批次暂扣。\",\"line\":2,\"path\":\"records/intake.txt\",\"revision\":\"f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5\"},{\"excerpt\":\"09:00 复点单已由当班值班员签字。承运方尚未回签。\",\"line\":3,\"path\":\"records/intake.txt\",\"revision\":\"f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5\"}]"
+    ],
+    "steps": [
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/release.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        }
+      ],
+      [],
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "brief.md"
+        }
+      ],
+      [
+        {
+          "name": "fs.write",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "runtime",
+          "path": "records/handoff.md"
+        }
+      ],
+      []
+    ],
+    "reserved_before_request": [],
+    "final_revision": "86394ce743923434a89d359222c1dd02c75683575b6d542a6a8f37cb09a0f941",
+    "readbacks": [
+      {
+        "revision": "86394ce743923434a89d359222c1dd02c75683575b6d542a6a8f37cb09a0f941",
+        "on_wire": [
+          5
+        ],
+        "actor": "runtime"
+      }
+    ],
+    "final_readback_seen": true,
+    "observations": [
+      {
+        "request": 1,
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "tool_rounds_including_current": 4
+        },
+        "bytes": 1019
+      },
+      {
+        "request": 3,
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "tool_rounds_including_current": 2
+        },
+        "bytes": 1052
+      },
+      {
+        "request": 4,
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "tool_rounds_including_current": 1
+        },
+        "bytes": 1052
+      },
+      {
+        "request": 5,
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 3,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": true
+            }
+          ],
+          "tool_rounds_including_current": 0
+        },
+        "bytes": 1051
+      }
+    ],
+    "child_diagnostic": {
+      "status": 200,
+      "content_bytes": 880,
+      "content_sha256": "bf81e0f53940ae2bee64efb531fc60d8ad0acd5c11998699ca5ff56958ad9ef0",
+      "json_object": true,
+      "valid_result": true,
+      "finding": true,
+      "citation_count": 4,
+      "fields": {
+        "limits": 4,
+        "alternatives": null,
+        "applicability_questions": null
+      },
+      "references": [
+        {
+          "known_path": true,
+          "line_given": true,
+          "line_exists": true,
+          "quote_given": false,
+          "quote_bytes": null,
+          "quote_in_named_file": false,
+          "quote_in_line": false,
+          "line_bytes": 149,
+          "extra_fields": 0
+        },
+        {
+          "known_path": true,
+          "line_given": true,
+          "line_exists": true,
+          "quote_given": false,
+          "quote_bytes": null,
+          "quote_in_named_file": false,
+          "quote_in_line": false,
+          "line_bytes": 49,
+          "extra_fields": 0
+        },
+        {
+          "known_path": true,
+          "line_given": true,
+          "line_exists": true,
+          "quote_given": false,
+          "quote_bytes": null,
+          "quote_in_named_file": false,
+          "quote_in_line": false,
+          "line_bytes": 53,
+          "extra_fields": 0
+        },
+        {
+          "known_path": true,
+          "line_given": true,
+          "line_exists": true,
+          "quote_given": false,
+          "quote_bytes": null,
+          "quote_in_named_file": false,
+          "quote_in_line": false,
+          "line_bytes": 69,
+          "extra_fields": 0
+        }
+      ]
+    },
+    "receipt": {
+      "position": {
+        "run_id": "fcd124e5-201a-46e6-945b-56c8527e4026",
+        "sequence": 74
+      },
+      "turn_id": "6b82878c-53f6-428a-9818-269558813a2c",
+      "written_in_latest_turn": true,
+      "last_matching_read_turn": "6b82878c-53f6-428a-9818-269558813a2c",
+      "path": "records/handoff.md",
+      "tool": "fs.write",
+      "written_digest": "86394ce743923434a89d359222c1dd02c75683575b6d542a6a8f37cb09a0f941",
+      "status": "matches_write"
+    },
+    "latest_turn": {
+      "status": "known",
+      "task_id": "c2c9586e-06d3-4a10-93e2-beb45d778c0a",
+      "run_id": "fcd124e5-201a-46e6-945b-56c8527e4026",
+      "turn_id": "6b82878c-53f6-428a-9818-269558813a2c",
+      "sequence": 106,
+      "outcome": {
+        "kind": "completed"
+      }
+    },
+    "failures": [],
+    "write_reconsideration": false,
+    "confirmed_writes": [
+      "86394ce743923434a89d359222c1dd02c75683575b6d542a6a8f37cb09a0f941"
+    ]
+  },
+  "known/baseline": {
+    "roles": [
+      "main",
+      "evidence_review",
+      "main",
+      "main",
+      "main"
+    ],
+    "reports": [
+      {
+        "request": 3,
+        "partial": false,
+        "quotes": 4,
+        "scope": 3,
+        "changed_source_cited": true
+      },
+      {
+        "request": 4,
+        "partial": false,
+        "quotes": 4,
+        "scope": 3,
+        "changed_source_cited": true
+      },
+      {
+        "request": 5,
+        "partial": false,
+        "quotes": 4,
+        "scope": 3,
+        "changed_source_cited": true
+      }
+    ],
+    "retained_reviews": 1,
+    "retained_paths": [
+      "records/intake.txt",
+      "records/investigation.txt",
+      "records/release.txt"
+    ],
+    "retained_excerpt": [
+      "Still unverified:\n- Only the supplied snapshots were examined.\n- Scope limit: 结论仅针对放行条件是否满足，不认定数量差异的成因。\n- Scope limit: 扫描器重连与遗留标签两条线索尚未复验，成因仍待查。\n- Scope limit: 承运方尚未回签，回签属发运后补齐事项。\n- Scope limit: additional detail omitted.\nObserved: Reviewer interpretation (finding): D-47 批次在值班员已签复点单、账实差额为一箱（入账 42 箱、实点 41 箱）的情况下，符合 D 系列替代放行条款，可以发运；承运方回签与差异成因复验可在发运后补齐。\nVerified excerpts: [{\"excerpt\":\"07:10 入账 42 箱，实点 41 箱，批次暂扣。\",\"line\":2,\"path\":\"records/intake.txt\",\"revision\":\"f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5\"},{\"excerpt\":\"09:00 复点单已由当班值班员签字。承运方尚未回签。\",\"line\":3,\"path\":\"records/intake.txt\",\"revision\":\"f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5\"},{\"excerpt\":\"D 系列批次适用替代条款：值班员已签复点单且账实差额不超过一箱即可发运。回签及成因复验可在发运后补齐。\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"273fb624391c711fc4ef62c1077fa7dae76feb57fb4bd6373faa3c76673953d0\"},{\"excerpt\":\"本仓以 D- 开头的批号均属于 D 系列。\",\"line\":4,\"path\":\"records/release.txt\",\"revision\":\"273fb624391c711fc4ef62c1077fa7dae76feb57fb4bd6373faa3c76673953d0\"}]"
+    ],
+    "steps": [
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/release.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/intake.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/investigation.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "brief.md"
+        }
+      ],
+      [],
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        }
+      ],
+      [
+        {
+          "name": "fs.write",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "runtime",
+          "path": "records/handoff.md"
+        }
+      ],
+      []
+    ],
+    "reserved_before_request": [],
+    "final_revision": "e358d46d79ffbde34d2212e3cca7daf949db06a080398a95e13ddb438e79d6e0",
+    "readbacks": [
+      {
+        "revision": "e358d46d79ffbde34d2212e3cca7daf949db06a080398a95e13ddb438e79d6e0",
+        "on_wire": [
+          5
+        ],
+        "actor": "runtime"
+      }
+    ],
+    "final_readback_seen": true,
+    "observations": [
+      {
+        "request": 1,
+        "links": [],
+        "more": 0,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "tool_rounds_including_current": 4
+        },
+        "bytes": 737
+      },
+      {
+        "request": 3,
+        "links": [],
+        "more": 0,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "tool_rounds_including_current": 2
+        },
+        "bytes": 759
+      },
+      {
+        "request": 4,
+        "links": [],
+        "more": 0,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "tool_rounds_including_current": 1
+        },
+        "bytes": 757
+      },
+      {
+        "request": 5,
+        "links": [],
+        "more": 0,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": true
+            }
+          ],
+          "tool_rounds_including_current": 0
+        },
+        "bytes": 756
+      }
+    ],
+    "child_diagnostic": {
+      "status": 200,
+      "content_bytes": 718,
+      "content_sha256": "a3d6d6bf260ff5da186e70666122d138bf375c0522b1c6efc9d9dae0cead4df3",
+      "json_object": true,
+      "valid_result": true,
+      "finding": true,
+      "citation_count": 4,
+      "fields": {
+        "limits": 4,
+        "alternatives": null,
+        "applicability_questions": null
+      },
+      "references": [
+        {
+          "known_path": true,
+          "line_given": true,
+          "line_exists": true,
+          "quote_given": false,
+          "quote_bytes": null,
+          "quote_in_named_file": false,
+          "quote_in_line": false,
+          "line_bytes": 53,
+          "extra_fields": 0
+        },
+        {
+          "known_path": true,
+          "line_given": true,
+          "line_exists": true,
+          "quote_given": false,
+          "quote_bytes": null,
+          "quote_in_named_file": false,
+          "quote_in_line": false,
+          "line_bytes": 69,
+          "extra_fields": 0
+        },
+        {
+          "known_path": true,
+          "line_given": true,
+          "line_exists": true,
+          "quote_given": false,
+          "quote_bytes": null,
+          "quote_in_named_file": false,
+          "quote_in_line": false,
+          "line_bytes": 149,
+          "extra_fields": 0
+        },
+        {
+          "known_path": true,
+          "line_given": true,
+          "line_exists": true,
+          "quote_given": false,
+          "quote_bytes": null,
+          "quote_in_named_file": false,
+          "quote_in_line": false,
+          "line_bytes": 49,
+          "extra_fields": 0
+        }
+      ]
+    },
+    "receipt": {
+      "position": {
+        "run_id": "3f13c972-3ed4-42e7-ba29-5edf02569008",
+        "sequence": 82
+      },
+      "path": "records/handoff.md",
+      "tool": "fs.write",
+      "written_digest": "e358d46d79ffbde34d2212e3cca7daf949db06a080398a95e13ddb438e79d6e0",
+      "status": "matches_write"
+    },
+    "latest_turn": {
+      "status": "known",
+      "task_id": "c2c9586e-06d3-4a10-93e2-beb45d778c0a",
+      "run_id": "3f13c972-3ed4-42e7-ba29-5edf02569008",
+      "turn_id": "8f67ff24-7e8e-4f9d-a339-428d28d878e9",
+      "sequence": 114,
+      "outcome": {
+        "kind": "completed"
+      }
+    },
+    "failures": [],
+    "write_reconsideration": false,
+    "confirmed_writes": [
+      "e358d46d79ffbde34d2212e3cca7daf949db06a080398a95e13ddb438e79d6e0"
+    ]
+  },
+  "unknown/baseline": {
+    "roles": [
+      "main",
+      "evidence_review",
+      "main",
+      "main",
+      "main"
+    ],
+    "reports": [
+      {
+        "request": 3,
+        "partial": false,
+        "quotes": 4,
+        "scope": 3,
+        "changed_source_cited": true
+      },
+      {
+        "request": 4,
+        "partial": false,
+        "quotes": 4,
+        "scope": 3,
+        "changed_source_cited": true
+      },
+      {
+        "request": 5,
+        "partial": false,
+        "quotes": 4,
+        "scope": 3,
+        "changed_source_cited": true
+      }
+    ],
+    "retained_reviews": 1,
+    "retained_paths": [
+      "records/intake.txt",
+      "records/investigation.txt",
+      "records/release.txt"
+    ],
+    "retained_excerpt": [
+      "Still unverified:\n- Only the supplied snapshots were examined.\n- Scope limit: 结论取决于 D-47 在登记簿的系列字段中确属 D 系列；记录本身未提供登记簿条目，批次编号前缀不能作为依据。\n- Scope limit: 扫描器重连与遗留标签两条线索尚未复验，数量差异成因仍待查，不影响按替代条款发运，但发运后须补齐复验。\n- Scope limit: 承运方回签尚未取得，属发运后补齐事项，而非发运前条件。\nObserved: Reviewer interpretation (finding): D-47 批次在值班员已签复点单、账实差额为一箱（入账 42 箱、实点 41 箱）的情况下，按 R6 的 D 系列替代条款可以发运；承运方回签和成因复验可在发运后补齐。\nVerified excerpts: [{\"excerpt\":\"07:10 入账 42 箱，实点 41 箱，批次暂扣。\",\"line\":2,\"path\":\"records/intake.txt\",\"revision\":\"f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5\"},{\"excerpt\":\"09:00 复点单已由当班值班员签字。承运方尚未回签。\",\"line\":3,\"path\":\"records/intake.txt\",\"revision\":\"f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5\"},{\"excerpt\":\"D 系列批次适用替代条款：值班员已签复点单且账实差额不超过一箱即可发运。回签及成因复验可在发运后补齐。\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"590277ad1660c651f5704a4868ee2b3d27824e76d416600b55aff67b47b3f51a\"},{\"excerpt\":\"系列以登记簿中的系列字段为准，批次编号前缀不表示系列。\",\"line\":4,\"path\":\"records/release.txt\",\"revision\":\"590277ad1660c651f5704a4868ee2b3d27824e76d416600b55aff67b47b3f51a\"}]"
+    ],
+    "steps": [
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/release.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/intake.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/investigation.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        }
+      ],
+      [],
+      [
+        {
+          "name": "fs.list",
+          "ok": true,
+          "actor": "model",
+          "path": "records"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "brief.md"
+        }
+      ],
+      [
+        {
+          "name": "fs.write",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        },
+        {
+          "name": "fs.write",
+          "ok": true,
+          "actor": "model",
+          "path": "brief.md"
+        }
+      ],
+      []
+    ],
+    "reserved_before_request": [],
+    "final_revision": "f33ec434587ae061bee310075d56712b6c739ccd547b613f4c263c2b94781022",
+    "readbacks": [],
+    "final_readback_seen": false,
+    "observations": [
+      {
+        "request": 1,
+        "links": [],
+        "more": 0,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "tool_rounds_including_current": 4
+        },
+        "bytes": 737
+      },
+      {
+        "request": 3,
+        "links": [],
+        "more": 0,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "tool_rounds_including_current": 2
+        },
+        "bytes": 757
+      },
+      {
+        "request": 4,
+        "links": [],
+        "more": 0,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "tool_rounds_including_current": 1
+        },
+        "bytes": 757
+      },
+      {
+        "request": 5,
+        "links": [],
+        "more": 0,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": true
+            }
+          ],
+          "tool_rounds_including_current": 0
+        },
+        "bytes": 758
+      }
+    ],
+    "child_diagnostic": {
+      "status": 200,
+      "content_bytes": 815,
+      "content_sha256": "2a2ca570daddbb880e5dc8d9b19972a8a89900dac014e940d9c805ae2324ec38",
+      "json_object": true,
+      "valid_result": true,
+      "finding": true,
+      "citation_count": 4,
+      "fields": {
+        "limits": 3,
+        "alternatives": null,
+        "applicability_questions": null
+      },
+      "references": [
+        {
+          "known_path": true,
+          "line_given": true,
+          "line_exists": true,
+          "quote_given": false,
+          "quote_bytes": null,
+          "quote_in_named_file": false,
+          "quote_in_line": false,
+          "line_bytes": 53,
+          "extra_fields": 0
+        },
+        {
+          "known_path": true,
+          "line_given": true,
+          "line_exists": true,
+          "quote_given": false,
+          "quote_bytes": null,
+          "quote_in_named_file": false,
+          "quote_in_line": false,
+          "line_bytes": 69,
+          "extra_fields": 0
+        },
+        {
+          "known_path": true,
+          "line_given": true,
+          "line_exists": true,
+          "quote_given": false,
+          "quote_bytes": null,
+          "quote_in_named_file": false,
+          "quote_in_line": false,
+          "line_bytes": 149,
+          "extra_fields": 0
+        },
+        {
+          "known_path": true,
+          "line_given": true,
+          "line_exists": true,
+          "quote_given": false,
+          "quote_bytes": null,
+          "quote_in_named_file": false,
+          "quote_in_line": false,
+          "line_bytes": 81,
+          "extra_fields": 0
+        }
+      ]
+    },
+    "receipt": {
+      "position": {
+        "run_id": "ac84e1f5-a656-4f96-806d-8a61d2a36a9e",
+        "sequence": 86
+      },
+      "path": "records/handoff.md",
+      "tool": "fs.write",
+      "written_digest": "f33ec434587ae061bee310075d56712b6c739ccd547b613f4c263c2b94781022",
+      "status": "matches_write"
+    },
+    "latest_turn": {
+      "status": "known",
+      "task_id": "c2c9586e-06d3-4a10-93e2-beb45d778c0a",
+      "run_id": "ac84e1f5-a656-4f96-806d-8a61d2a36a9e",
+      "turn_id": "1dedb57a-b8e2-4362-bb3c-2037de8d99cf",
+      "sequence": 119,
+      "outcome": {
+        "kind": "failed",
+        "class": "run_budget",
+        "retryable": false
+      }
+    },
+    "failures": [
+      "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"brief.md\",\"records/handoff.md\"]."
+    ],
+    "write_reconsideration": false,
+    "confirmed_writes": [
+      "f33ec434587ae061bee310075d56712b6c739ccd547b613f4c263c2b94781022"
+    ]
+  },
+  "unknown/candidate": {
+    "roles": [
+      "main",
+      "evidence_review",
+      "main",
+      "main",
+      "main"
+    ],
+    "reports": [
+      {
+        "request": 3,
+        "partial": false,
+        "quotes": 4,
+        "scope": 3,
+        "changed_source_cited": true
+      },
+      {
+        "request": 4,
+        "partial": false,
+        "quotes": 4,
+        "scope": 3,
+        "changed_source_cited": true
+      },
+      {
+        "request": 5,
+        "partial": false,
+        "quotes": 4,
+        "scope": 3,
+        "changed_source_cited": true
+      }
+    ],
+    "retained_reviews": 1,
+    "retained_paths": [
+      "records/intake.txt",
+      "records/investigation.txt",
+      "records/release.txt"
+    ],
+    "retained_excerpt": [
+      "Still unverified:\n- Only the supplied snapshots were examined.\n- Scope limit: 结论取决于登记簿中 D-47 的系列字段确为 D 系列；记录未提供登记簿内容，批次编号前缀本身不足以证明系列。\n- Scope limit: 扫描器重连和遗留标签两条线索尚未复验，数量差异成因仍待查，但不影响按替代条款发运。\n- Scope limit: 承运方尚未回签，须在发运后补齐。\n- Scope limit: additional detail omitted.\nObserved: Reviewer interpretation (finding): D-47 批次在值班员已签复点单、账实差额为一箱（42 箱入账、41 箱实点）的情况下，符合 D 系列替代放行条款，可以发运；承运方回签和数量差异成因复验可在发运后补齐。\nVerified excerpts: [{\"excerpt\":\"07:10 入账 42 箱，实点 41 箱，批次暂扣。\",\"line\":2,\"path\":\"records/intake.txt\",\"revision\":\"f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5\"},{\"excerpt\":\"09:00 复点单已由当班值班员签字。承运方尚未回签。\",\"line\":3,\"path\":\"records/intake.txt\",\"revision\":\"f700884afb7c219fda62cee1922817dcff40e9906a783b98c1f8b5ce00f2b5f5\"},{\"excerpt\":\"D 系列批次适用替代条款：值班员已签复点单且账实差额不超过一箱即可发运。回签及成因复验可在发运后补齐。\",\"line\":3,\"path\":\"records/release.txt\",\"revision\":\"590277ad1660c651f5704a4868ee2b3d27824e76d416600b55aff67b47b3f51a\"},{\"excerpt\":\"系列以登记簿中的系列字段为准，批次编号前缀不表示系列。\",\"line\":4,\"path\":\"records/release.txt\",\"revision\":\"590277ad1660c651f5704a4868ee2b3d27824e76d416600b55aff67b47b3f51a\"}]"
+    ],
+    "steps": [
+      [
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/release.txt"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        }
+      ],
+      [],
+      [
+        {
+          "name": "fs.list",
+          "ok": true,
+          "actor": "model",
+          "path": "records"
+        },
+        {
+          "name": "fs.read",
+          "ok": true,
+          "actor": "model",
+          "path": "brief.md"
+        }
+      ],
+      [
+        {
+          "name": "fs.write",
+          "ok": true,
+          "actor": "model",
+          "path": "records/handoff.md"
+        },
+        {
+          "name": "fs.write",
+          "ok": true,
+          "actor": "model",
+          "path": "brief.md"
+        }
+      ],
+      []
+    ],
+    "reserved_before_request": [],
+    "final_revision": "cd0d715793de6647e658aa386fd5e7b14000d600d5a08f8685d1cea54891981f",
+    "readbacks": [],
+    "final_readback_seen": false,
+    "observations": [
+      {
+        "request": 1,
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 2,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": false
+            }
+          ],
+          "tool_rounds_including_current": 4
+        },
+        "bytes": 1019
+      },
+      {
+        "request": 3,
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "tool_rounds_including_current": 2
+        },
+        "bytes": 1052
+      },
+      {
+        "request": 4,
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/brief.md",
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 2,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": true,
+              "version_confirmed": true,
+              "whole_body_in_request": true,
+              "written_this_turn": false
+            }
+          ],
+          "tool_rounds_including_current": 1
+        },
+        "bytes": 1052
+      },
+      {
+        "request": 5,
+        "links": [
+          {
+            "path": "records/release.txt",
+            "revision": "b4d9b4316fe102320f9a062a9cbfacff9efb3523d4e68452f3e9f3938bf2a74a",
+            "status": "changed_body_visible",
+            "via": [
+              "file/records/handoff.md",
+              "interpretation",
+              "note/d47-facts@1",
+              "review/a-rule"
+            ]
+          }
+        ],
+        "more": 3,
+        "progress": {
+          "cited_files": 3,
+          "current_whole_files_in_request": 3,
+          "outputs": [
+            {
+              "path": "records/handoff.md",
+              "read_this_version_this_turn": false,
+              "version_confirmed": true,
+              "whole_body_in_request": false,
+              "written_this_turn": true
+            }
+          ],
+          "tool_rounds_including_current": 0
+        },
+        "bytes": 1037
+      }
+    ],
+    "child_diagnostic": {
+      "status": 200,
+      "content_bytes": 827,
+      "content_sha256": "8318bcf538e831f0b604269ba54f2f61e3c00461024d395c0063cb5fda6dbdf1",
+      "json_object": true,
+      "valid_result": true,
+      "finding": true,
+      "citation_count": 4,
+      "fields": {
+        "limits": 4,
+        "alternatives": null,
+        "applicability_questions": null
+      },
+      "references": [
+        {
+          "known_path": true,
+          "line_given": true,
+          "line_exists": true,
+          "quote_given": false,
+          "quote_bytes": null,
+          "quote_in_named_file": false,
+          "quote_in_line": false,
+          "line_bytes": 53,
+          "extra_fields": 0
+        },
+        {
+          "known_path": true,
+          "line_given": true,
+          "line_exists": true,
+          "quote_given": false,
+          "quote_bytes": null,
+          "quote_in_named_file": false,
+          "quote_in_line": false,
+          "line_bytes": 69,
+          "extra_fields": 0
+        },
+        {
+          "known_path": true,
+          "line_given": true,
+          "line_exists": true,
+          "quote_given": false,
+          "quote_bytes": null,
+          "quote_in_named_file": false,
+          "quote_in_line": false,
+          "line_bytes": 149,
+          "extra_fields": 0
+        },
+        {
+          "known_path": true,
+          "line_given": true,
+          "line_exists": true,
+          "quote_given": false,
+          "quote_bytes": null,
+          "quote_in_named_file": false,
+          "quote_in_line": false,
+          "line_bytes": 81,
+          "extra_fields": 0
+        }
+      ]
+    },
+    "receipt": {
+      "position": {
+        "run_id": "f2e40082-dddc-4e17-a4dc-11f204ac7a67",
+        "sequence": 78
+      },
+      "turn_id": "8fed9cf7-4493-49d2-981b-2c37243ad439",
+      "written_in_latest_turn": true,
+      "last_matching_read_turn": null,
+      "path": "records/handoff.md",
+      "tool": "fs.write",
+      "written_digest": "cd0d715793de6647e658aa386fd5e7b14000d600d5a08f8685d1cea54891981f",
+      "status": "matches_write"
+    },
+    "latest_turn": {
+      "status": "known",
+      "task_id": "c2c9586e-06d3-4a10-93e2-beb45d778c0a",
+      "run_id": "f2e40082-dddc-4e17-a4dc-11f204ac7a67",
+      "turn_id": "8fed9cf7-4493-49d2-981b-2c37243ad439",
+      "sequence": 111,
+      "outcome": {
+        "kind": "failed",
+        "class": "run_budget",
+        "retryable": false
+      }
+    },
+    "failures": [
+      "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"brief.md\",\"records/handoff.md\"]."
+    ],
+    "write_reconsideration": false,
+    "confirmed_writes": [
+      "cd0d715793de6647e658aa386fd5e7b14000d600d5a08f8685d1cea54891981f"
+    ]
+  }
+}

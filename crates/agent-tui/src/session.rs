@@ -379,7 +379,7 @@ async fn run_command_worker(
             }
             SessionCommand::Continue { observed } => {
                 match handle.continue_active_task_expecting(observed).await {
-                    Ok(ContinueOutcome::Continued { task_id }) => {
+                    Ok(ContinueOutcome::Continued { task_id, .. }) => {
                         let _ = notice_tx.try_send(format!("continuing task {task_id}"));
                     }
                     Ok(ContinueOutcome::ExpectedTaskMismatch { active_task_id }) => {

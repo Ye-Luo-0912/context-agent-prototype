@@ -3252,6 +3252,9 @@ impl ContextEngine for SimpleContextEngine {
                         // Independent tasks do not inherit the previous
                         // model request's body exposure merely because a
                         // relative path and content digest happen to match.
+                        state.selected_body_paths.clear();
+                        state.selected_descriptor_paths.clear();
+                        state.external_descriptor_paths.clear();
                         state.selected_body_windows.clear();
                         state.selected_window_descriptor_paths.clear();
                         state.external_window_descriptor_paths.clear();
@@ -3899,7 +3902,11 @@ impl ContextEngine for SimpleContextEngine {
             required_misses,
         );
         materializer::remove_duplicate_foreground(&mut materialized);
+        materializer::add_prior_reply(&state, &packed_query, &mut materialized);
         materialized.validate_materialization_for_budget(foreground_budget)?;
+        for sel in &materialized.selected {
+            crate::reactivation::mark_selected(&mut state, sel.item_id, sel.approx_tokens);
+        }
         state.pending_materialization = Some(PendingMaterialization {
             id: materialization_id,
             item_ids: materialized.items.iter().map(|item| item.item_id).collect(),
@@ -3926,9 +3933,12 @@ impl ContextEngine for SimpleContextEngine {
                 .iter()
                 .filter(|item| !materialized_file_is_descriptor(item, &packed_query.hints))
                 .filter_map(|item| {
-                    item.file_path
-                        .as_deref()
-                        .map(|path| (item.item_id, normalize_resource_path(path)))
+                    let path = entity::observation_file_path_parts(
+                        item.file_path.as_deref(),
+                        &item.content,
+                    )
+                    .map(normalize_resource_path)?;
+                    (!path.is_empty()).then_some((item.item_id, path))
                 })
                 .collect(),
             descriptor_paths: materialized
@@ -3936,19 +3946,20 @@ impl ContextEngine for SimpleContextEngine {
                 .iter()
                 .filter(|item| materialized_file_is_descriptor(item, &packed_query.hints))
                 .filter_map(|item| {
-                    item.file_path
-                        .as_deref()
-                        .map(|path| (item.item_id, normalize_resource_path(path)))
+                    let path = entity::observation_file_path_parts(
+                        item.file_path.as_deref(),
+                        &item.content,
+                    )
+                    .map(normalize_resource_path)?;
+                    (!path.is_empty()).then_some((item.item_id, path))
                 })
                 .collect(),
             external_descriptor_paths: materialized
                 .external
                 .iter()
                 .filter_map(|entry| {
-                    entry
-                        .file_path
-                        .as_deref()
-                        .map(|path| (entry.item_id, normalize_resource_path(path)))
+                    let path = entry.file_path.as_deref().map(normalize_resource_path)?;
+                    (!path.is_empty()).then_some((entry.item_id, path))
                 })
                 .collect(),
             body_windows: materialized
@@ -4134,14 +4145,18 @@ impl ContextEngine for SimpleContextEngine {
         }
         state.selected_body_paths = final_body_paths.clone();
         state.selected_body_windows = final_body_windows;
-        state.selected_window_descriptor_paths = final_descriptor_paths;
-        state.external_window_descriptor_paths = final_external_descriptor_paths;
-        state
-            .selected_descriptor_paths
-            .retain(|path| !final_body_paths.contains(path));
-        state
-            .external_descriptor_paths
-            .retain(|path| !final_body_paths.contains(path));
+        state.selected_window_descriptor_paths = final_descriptor_paths.clone();
+        state.external_window_descriptor_paths = final_external_descriptor_paths.clone();
+        state.selected_descriptor_paths = final_descriptor_paths
+            .into_iter()
+            .filter(|path| !final_body_paths.contains(path))
+            .collect();
+        state.external_descriptor_paths = final_external_descriptor_paths
+            .into_iter()
+            .filter(|path| {
+                !final_body_paths.contains(path) && !state.selected_descriptor_paths.contains(path)
+            })
+            .collect();
         state.pending_materialization = None;
         Ok(())
     }

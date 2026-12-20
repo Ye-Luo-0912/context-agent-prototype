@@ -1,0 +1,416 @@
+{
+  "supplier_requests": 0,
+  "final_commit": "7a2c8dbe011c17a48b73fa786b0647d225c8aa88",
+  "source_tar_sha256": "8c23174240bbac1711cd5b2260a2e8d16d42f8b182e5997e7148880b6d67805c",
+  "harness_sha256": "8dfd255bd8ce26ac76539ff92bdaccda26c7ed9755d6d72abc3982fd5a5cb281",
+  "platforms": {
+    "windows": {
+      "binary_sha256": "9d2f9a77fef885b003a33fdfbd427d08c835b4c2d2a2b469c6913519d18101f4",
+      "supplier_requests": 0,
+      "arms": {
+        "diagnosis-off": {
+          "day": {
+            "model_requests": 9,
+            "replayed_model_calls": 11,
+            "model_batches_sha256": "4817d5503ab37590b9308607d98de68f605168c6f384e51d3ed4bbb8495d7361",
+            "runtime_tools": [],
+            "runtime_ok": [],
+            "runtime_body_seen": [],
+            "delivery": "not_delivered",
+            "failure": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+            ]
+          },
+          "evening": {
+            "model_requests": 3,
+            "replayed_model_calls": 4,
+            "model_batches_sha256": "c80e179e1013a2bce5726cf743ab1a3c29d23b7a786d872d5cb88f30a5fb2114",
+            "runtime_tools": [],
+            "runtime_ok": [],
+            "runtime_body_seen": [],
+            "delivery": "delivered",
+            "failure": []
+          }
+        },
+        "diagnosis-on": {
+          "day": {
+            "model_requests": 8,
+            "replayed_model_calls": 11,
+            "model_batches_sha256": "4817d5503ab37590b9308607d98de68f605168c6f384e51d3ed4bbb8495d7361",
+            "runtime_tools": [
+              "search.grep"
+            ],
+            "runtime_ok": [
+              true
+            ],
+            "runtime_body_seen": [
+              true
+            ],
+            "delivery": "delivered",
+            "failure": []
+          },
+          "evening": {
+            "model_requests": 4,
+            "replayed_model_calls": 4,
+            "model_batches_sha256": "c80e179e1013a2bce5726cf743ab1a3c29d23b7a786d872d5cb88f30a5fb2114",
+            "runtime_tools": [],
+            "runtime_ok": [],
+            "runtime_body_seen": [],
+            "delivery": "delivered",
+            "failure": []
+          }
+        },
+        "release-off": {
+          "day": {
+            "model_requests": 9,
+            "replayed_model_calls": 11,
+            "model_batches_sha256": "34e3b5925a59e33e798c3de34fa82f3ff0ed1a97319adf6b63b2bdd84e269056",
+            "runtime_tools": [],
+            "runtime_ok": [],
+            "runtime_body_seen": [],
+            "delivery": "not_delivered",
+            "failure": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+            ]
+          },
+          "evening": {
+            "model_requests": 3,
+            "replayed_model_calls": 5,
+            "model_batches_sha256": "7517cb35e7de34539859cf7f4057f1fc4d78390d047e7ab54e058dd3674cf869",
+            "runtime_tools": [],
+            "runtime_ok": [],
+            "runtime_body_seen": [],
+            "delivery": "not_delivered",
+            "failure": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/handover_D47.md\"]."
+            ]
+          }
+        },
+        "release-on": {
+          "day": {
+            "model_requests": 8,
+            "replayed_model_calls": 11,
+            "model_batches_sha256": "34e3b5925a59e33e798c3de34fa82f3ff0ed1a97319adf6b63b2bdd84e269056",
+            "runtime_tools": [
+              "search.grep"
+            ],
+            "runtime_ok": [
+              true
+            ],
+            "runtime_body_seen": [
+              true
+            ],
+            "delivery": "delivered",
+            "failure": []
+          },
+          "evening": {
+            "model_requests": 4,
+            "replayed_model_calls": 5,
+            "model_batches_sha256": "7517cb35e7de34539859cf7f4057f1fc4d78390d047e7ab54e058dd3674cf869",
+            "runtime_tools": [
+              "fs.read"
+            ],
+            "runtime_ok": [
+              true
+            ],
+            "runtime_body_seen": [
+              true
+            ],
+            "delivery": "delivered",
+            "failure": []
+          }
+        }
+      },
+      "negative_and_positive_controls": [
+        {
+          "case": "read",
+          "requests": 3,
+          "runtime_rechecks": 1,
+          "delivered": true,
+          "wire_sha256": "591398212409c973a583d4794ab06cd2e68ee3069fae8502516db85ee3f6bf7e"
+        },
+        {
+          "case": "read-off",
+          "requests": 3,
+          "runtime_rechecks": 0,
+          "delivered": false,
+          "wire_sha256": "c0eac75db36c51ed0f0f67e8758ac4b8c56e2b703d07c4a783d056981f499edb"
+        },
+        {
+          "case": "read-opt-out",
+          "requests": 3,
+          "runtime_rechecks": 0,
+          "delivered": false,
+          "wire_sha256": "4477b0d2a8e6dc522760b7c0271a68fc4017b4337f561facbbc967f140b3c28e"
+        },
+        {
+          "case": "read-late",
+          "requests": 3,
+          "runtime_rechecks": 1,
+          "delivered": false,
+          "wire_sha256": "757bf3abe03c499777d1aac90b2e0394366f7f6b12cc5ce0042f0e72d3956e78"
+        },
+        {
+          "case": "partial",
+          "requests": 3,
+          "runtime_rechecks": 0,
+          "delivered": false,
+          "wire_sha256": "eb9a413b91adf7f8523fa3fdc8ec5d112c945caa093c61bf1f87f54b0b46f5e9"
+        },
+        {
+          "case": "same",
+          "requests": 3,
+          "runtime_rechecks": 0,
+          "delivered": true,
+          "wire_sha256": "575ce33d3d583d41718d83c00f9b626142cf93c65baac6282e2dca765a9208da"
+        },
+        {
+          "case": "spare",
+          "requests": 4,
+          "runtime_rechecks": 0,
+          "delivered": false,
+          "wire_sha256": "1c3980613470ad7ff210f080f1ffbfecd9884377a34902b6a64449be39a68967"
+        },
+        {
+          "case": "search",
+          "requests": 3,
+          "runtime_rechecks": 1,
+          "delivered": true,
+          "wire_sha256": "7d200b48f43f8764ec16dc140511ab6380bf6f53ac82922f6fc424969bb89551"
+        },
+        {
+          "case": "search-off",
+          "requests": 3,
+          "runtime_rechecks": 0,
+          "delivered": false,
+          "wire_sha256": "0dd2922ae6e17ffa4e9fc796deed231288d9f6c730dc07eb890ae900e34e06f7"
+        },
+        {
+          "case": "search-opt-out",
+          "requests": 3,
+          "runtime_rechecks": 0,
+          "delivered": false,
+          "wire_sha256": "374cc871cbe59c0339b5fec668be058b3a4b625b423da4f5777852e56321f400"
+        },
+        {
+          "case": "search-late",
+          "requests": 3,
+          "runtime_rechecks": 1,
+          "delivered": false,
+          "wire_sha256": "012914ac9c139bd29b2a16722b91663083cffa90ead5d418f74fa400bd756fee"
+        },
+        {
+          "case": "outside",
+          "requests": 3,
+          "runtime_rechecks": 0,
+          "delivered": true,
+          "wire_sha256": "55b7feb20998f542653d596d62acdcbdefa037900294c0cb712a80e19e6f491f"
+        }
+      ]
+    },
+    "ubuntu": {
+      "binary_sha256": "e1305f150ddbf5459ea501c000e763bd4d1ca63d288043cfcfd085c39257c9cb",
+      "supplier_requests": 0,
+      "arms": {
+        "diagnosis-off": {
+          "day": {
+            "model_requests": 9,
+            "replayed_model_calls": 11,
+            "model_batches_sha256": "4817d5503ab37590b9308607d98de68f605168c6f384e51d3ed4bbb8495d7361",
+            "runtime_tools": [],
+            "runtime_ok": [],
+            "runtime_body_seen": [],
+            "delivery": "not_delivered",
+            "failure": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+            ]
+          },
+          "evening": {
+            "model_requests": 3,
+            "replayed_model_calls": 4,
+            "model_batches_sha256": "c80e179e1013a2bce5726cf743ab1a3c29d23b7a786d872d5cb88f30a5fb2114",
+            "runtime_tools": [],
+            "runtime_ok": [],
+            "runtime_body_seen": [],
+            "delivery": "delivered",
+            "failure": []
+          }
+        },
+        "diagnosis-on": {
+          "day": {
+            "model_requests": 8,
+            "replayed_model_calls": 11,
+            "model_batches_sha256": "4817d5503ab37590b9308607d98de68f605168c6f384e51d3ed4bbb8495d7361",
+            "runtime_tools": [
+              "search.grep"
+            ],
+            "runtime_ok": [
+              true
+            ],
+            "runtime_body_seen": [
+              true
+            ],
+            "delivery": "delivered",
+            "failure": []
+          },
+          "evening": {
+            "model_requests": 4,
+            "replayed_model_calls": 4,
+            "model_batches_sha256": "c80e179e1013a2bce5726cf743ab1a3c29d23b7a786d872d5cb88f30a5fb2114",
+            "runtime_tools": [],
+            "runtime_ok": [],
+            "runtime_body_seen": [],
+            "delivery": "delivered",
+            "failure": []
+          }
+        },
+        "release-off": {
+          "day": {
+            "model_requests": 9,
+            "replayed_model_calls": 11,
+            "model_batches_sha256": "34e3b5925a59e33e798c3de34fa82f3ff0ed1a97319adf6b63b2bdd84e269056",
+            "runtime_tools": [],
+            "runtime_ok": [],
+            "runtime_body_seen": [],
+            "delivery": "not_delivered",
+            "failure": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. Current search results are unconfirmed for [\".\"]."
+            ]
+          },
+          "evening": {
+            "model_requests": 3,
+            "replayed_model_calls": 5,
+            "model_batches_sha256": "7517cb35e7de34539859cf7f4057f1fc4d78390d047e7ab54e058dd3674cf869",
+            "runtime_tools": [],
+            "runtime_ok": [],
+            "runtime_body_seen": [],
+            "delivery": "not_delivered",
+            "failure": [
+              "The current result could not be confirmed. This turn did not deliver an answer based on outdated evidence. The current file contents are unconfirmed for [\"records/handover_D47.md\"]."
+            ]
+          }
+        },
+        "release-on": {
+          "day": {
+            "model_requests": 8,
+            "replayed_model_calls": 11,
+            "model_batches_sha256": "34e3b5925a59e33e798c3de34fa82f3ff0ed1a97319adf6b63b2bdd84e269056",
+            "runtime_tools": [
+              "search.grep"
+            ],
+            "runtime_ok": [
+              true
+            ],
+            "runtime_body_seen": [
+              true
+            ],
+            "delivery": "delivered",
+            "failure": []
+          },
+          "evening": {
+            "model_requests": 4,
+            "replayed_model_calls": 5,
+            "model_batches_sha256": "7517cb35e7de34539859cf7f4057f1fc4d78390d047e7ab54e058dd3674cf869",
+            "runtime_tools": [
+              "fs.read"
+            ],
+            "runtime_ok": [
+              true
+            ],
+            "runtime_body_seen": [
+              true
+            ],
+            "delivery": "delivered",
+            "failure": []
+          }
+        }
+      },
+      "negative_and_positive_controls": [
+        {
+          "case": "read",
+          "requests": 3,
+          "runtime_rechecks": 1,
+          "delivered": true,
+          "wire_sha256": "0f720faf02cb8f44904f7b2f317da088aa51df544c78e748ac9f6a0a38f83602"
+        },
+        {
+          "case": "read-off",
+          "requests": 3,
+          "runtime_rechecks": 0,
+          "delivered": false,
+          "wire_sha256": "51b8bff805d7962a407bc0e0d14e9ba3516fe93a531fa55db9813a43380f6bc8"
+        },
+        {
+          "case": "read-opt-out",
+          "requests": 3,
+          "runtime_rechecks": 0,
+          "delivered": false,
+          "wire_sha256": "241ee93398dcd1a4c01868304f4db5308ef9e22ba73551681ad34e2fdcca87b2"
+        },
+        {
+          "case": "read-late",
+          "requests": 3,
+          "runtime_rechecks": 1,
+          "delivered": false,
+          "wire_sha256": "b68c234791610af3e38d13f2e6f7435e40799b87e765d332425b860b2e9a8090"
+        },
+        {
+          "case": "partial",
+          "requests": 3,
+          "runtime_rechecks": 0,
+          "delivered": false,
+          "wire_sha256": "57aa874c6b8d44cdb5deb339f7c0c57a043b2976541e2eae1455fe01650c6918"
+        },
+        {
+          "case": "same",
+          "requests": 3,
+          "runtime_rechecks": 0,
+          "delivered": true,
+          "wire_sha256": "9fede29d129b95dee7ea0697befd1e51771096595321bb148e8a5dcf8fe93aa7"
+        },
+        {
+          "case": "spare",
+          "requests": 4,
+          "runtime_rechecks": 0,
+          "delivered": false,
+          "wire_sha256": "5e080967e4855629032a6fa3e1566f309745df4c9d2c302b2c3299bf955b01b7"
+        },
+        {
+          "case": "search",
+          "requests": 3,
+          "runtime_rechecks": 1,
+          "delivered": true,
+          "wire_sha256": "8c1d17ae83f8057cbb21322a8eacdd4bbf434e47c013d25b8e58d641865b4819"
+        },
+        {
+          "case": "search-off",
+          "requests": 3,
+          "runtime_rechecks": 0,
+          "delivered": false,
+          "wire_sha256": "10471befeef86c8807ff0bcb1893f024f5f838464c3c54d50000c2d0bd287a4e"
+        },
+        {
+          "case": "search-opt-out",
+          "requests": 3,
+          "runtime_rechecks": 0,
+          "delivered": false,
+          "wire_sha256": "397791c8ca97dac3c6d3ba413595be84996d268ff2c9990836abbe588d4195bf"
+        },
+        {
+          "case": "search-late",
+          "requests": 3,
+          "runtime_rechecks": 1,
+          "delivered": false,
+          "wire_sha256": "8b7cae1f12949eb2f70a838e22fed724b41b25fb9398e228b149a578f37783b9"
+        },
+        {
+          "case": "outside",
+          "requests": 3,
+          "runtime_rechecks": 0,
+          "delivered": true,
+          "wire_sha256": "06d1960df8bdf00b48eb4db3ce0dc2854d4dd36b4d217b89037e516ab8d9c54d"
+        }
+      ]
+    }
+  }
+}

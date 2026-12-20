@@ -125,13 +125,19 @@ impl ExecutionState {
         }
     }
 
-    pub(crate) fn output_limit_recovery_note(&self, report_chars: Option<usize>) -> Option<String> {
+    pub(crate) fn output_limit_recovery_note(
+        &self,
+        report_chars: Option<usize>,
+        text_only: bool,
+    ) -> Option<String> {
         let state = self
             .model_output_recovery
             .as_ref()
             .filter(|state| state.consecutive > 0)?;
         if state.last_rejection == ModelOutputRejection::MalformedToolCall {
-            let guidance = if state.consecutive == 1 {
+            let guidance = if text_only {
+                "Only the accepted observations are available for this reply."
+            } else if state.consecutive == 1 {
                 "Choose a single next tool and send its complete, small JSON object. Send later tools in separate decisions."
             } else if report_chars.is_some() {
                 "Use one small complete tool call for any remaining verification. If existing results already cover the directive, deliver the verified result in one standalone final answer."
@@ -142,12 +148,16 @@ impl ExecutionState {
                 "MODEL TOOL CALL RECOVERY: The previous response had malformed tool arguments. No tool calls from that response were executed. Continue from the accepted observations and original directive. {guidance}"
             ));
         }
-        let next = report_chars.map_or(
+        let next = if text_only {
+            "Only the accepted observations are available for this reply.".to_owned()
+        } else {
+            report_chars.map_or(
             "Continue from the accepted observations. Choose one immediate tool step with a small, complete JSON object, or give a short reply. Split long edits into bounded parts.".into(),
             |chars| format!(
                 "If the current recipe results cover the request, give a short final answer now. If the reporting tool is available, one standalone ready_for_review with final_answer is also accepted. Keep the reply around {chars} characters with the result and requested evidence. Use one small tool call if a required check is still missing.",
             ),
-        );
+        )
+        };
         let used = state
             .attempts
             .saturating_sub(state.window_start(self.workspace_revision));
@@ -268,7 +278,7 @@ mod tests {
         assert!(!state.reserve_model_output_recovery(OutputLimit));
         for _ in 3..8 {
             state.settle_output_limit_recovery();
-            assert!(state.output_limit_recovery_note(None).is_none());
+            assert!(state.output_limit_recovery_note(None, false).is_none());
             assert!(state.reserve_model_output_recovery(OutputLimit));
         }
         state.settle_output_limit_recovery();
@@ -282,7 +292,7 @@ mod tests {
         let mut wire = serde_json::to_value(&state).unwrap();
         assert!(wire.get("model_output_recovery").is_none());
         let legacy: ExecutionState = serde_json::from_value(wire.clone()).unwrap();
-        assert!(legacy.output_limit_recovery_note(None).is_none());
+        assert!(legacy.output_limit_recovery_note(None, false).is_none());
         for (attempts, consecutive) in [(0, 0), (9, 0), (2, 3), (4, 4)] {
             wire["model_output_recovery"] =
                 serde_json::json!({"attempts":attempts,"consecutive":consecutive});
@@ -292,21 +302,32 @@ mod tests {
     }
 
     #[test]
+    fn text_only_recovery_keeps_non_execution_without_requesting_a_call() {
+        for reason in [OutputLimit, MalformedToolCall] {
+            let mut state = ExecutionState::default();
+            assert!(state.reserve_model_output_recovery(reason));
+            let note = state.output_limit_recovery_note(Some(512), true).unwrap();
+            assert!(note.contains("No tool calls from that response were executed."));
+            assert!(!note.contains("ready_for_review") && !note.contains("small tool call"));
+        }
+    }
+
+    #[test]
     fn a_short_recipe_report_is_optional_after_a_rejected_response() {
         let mut state = ExecutionState::default();
         assert!(state.reserve_model_output_recovery(OutputLimit));
-        let note = state.output_limit_recovery_note(Some(512)).unwrap();
+        let note = state.output_limit_recovery_note(Some(512), false).unwrap();
         assert!(note.contains("If the current recipe results cover the request"));
         assert!(note.contains("512 characters"));
         assert!(note.contains("No tool calls from that response were executed."));
         assert!(
             !state
-                .output_limit_recovery_note(None)
+                .output_limit_recovery_note(None, false)
                 .unwrap()
                 .contains("ready_for_review")
         );
         state.settle_output_limit_recovery();
-        assert!(state.output_limit_recovery_note(Some(512)).is_none());
+        assert!(state.output_limit_recovery_note(Some(512), false).is_none());
     }
 
     #[test]
@@ -320,7 +341,7 @@ mod tests {
         assert!(!restored.reserve_model_output_recovery(MalformedToolCall));
         assert!(
             restored
-                .output_limit_recovery_note(Some(512))
+                .output_limit_recovery_note(Some(512), false)
                 .unwrap()
                 .contains("MODEL TOOL CALL RECOVERY")
         );
@@ -413,7 +434,7 @@ mod tests {
             serde_json::from_slice(&serde_json::to_vec(&state).unwrap()).unwrap();
         assert!(
             state
-                .output_limit_recovery_note(None)
+                .output_limit_recovery_note(None, false)
                 .unwrap()
                 .contains("task recoveries 9")
         );

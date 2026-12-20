@@ -1,0 +1,509 @@
+{
+  "revision": "a8f3f91ec415346eafe0d1d6a40f3d579e563952",
+  "archive_sha256": "905ed11f6ae5d285cd80a83e303cbed66e70276e7bece2d14cb319569c667d51",
+  "windows": {
+    "binary": "3b0d873ce7104d8294e8f7cd003642f54f8658ba856f69c9c4ed3eef784ea640",
+    "controls": {
+      "state_sha256": "281ac051b5e792a66c22d319e196792fca868512dab369091cca400d7a973871",
+      "cases": [
+        {
+          "case": "diagnosis",
+          "arm": "review",
+          "mode": "normal",
+          "wire_sha256": "597c6046f16987d476a8234b8749934c3c641c1ef4fb8926eeb481820b35a3e6",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [
+            3,
+            4
+          ],
+          "saved": 1,
+          "delivered": true
+        },
+        {
+          "case": "unchanged",
+          "arm": "review",
+          "mode": "stable",
+          "wire_sha256": "4605e3b994a74bd35ddc8edf0d50b72bb34c225b23ca4ba75b23fed1563aea31",
+          "roles": [
+            "main",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [],
+          "saved": 0,
+          "delivered": true
+        },
+        {
+          "case": "diagnosis",
+          "arm": "review",
+          "mode": "partial",
+          "wire_sha256": "d64cbfcba68e96040773fc5cedef38ac7f9d200d8c3bdce85a03d94daf20460f",
+          "roles": [
+            "main",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [],
+          "saved": 0,
+          "delivered": false
+        },
+        {
+          "case": "diagnosis",
+          "arm": "review",
+          "mode": "bad",
+          "wire_sha256": "31d235354b268c6170987c3512ea289773b5570902ffc8c56c7e0d72373b88af",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [
+            3,
+            4
+          ],
+          "saved": 1,
+          "delivered": true
+        },
+        {
+          "case": "diagnosis",
+          "arm": "review",
+          "mode": "changed",
+          "wire_sha256": "d8bda5db87cfcba98b5e56d6d1c1b63d70c02ede25ce89deed54b02685711509",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [],
+          "saved": 0,
+          "delivered": false
+        },
+        {
+          "case": "diagnosis",
+          "arm": "review",
+          "mode": "late",
+          "wire_sha256": "1770a919f78c4fd0732c6bcef0cb257ffe9dd42313e299f97232c4ced50089a9",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [
+            3
+          ],
+          "saved": 1,
+          "delivered": false
+        },
+        {
+          "case": "diagnosis",
+          "arm": "review",
+          "mode": "budget",
+          "wire_sha256": "ff73f7fa0ff5f94f6abc9f1440a9ac95686511e42e5554516c38557bab743fda",
+          "roles": [
+            "main",
+            "main",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [],
+          "saved": 0,
+          "delivered": true
+        }
+      ]
+    },
+    "dry": {
+      "state_sha256": "3d5120849f4a44383527ee76f9dec106f46920a24ceb51055c26db0a6d556584",
+      "cases": [
+        {
+          "case": "diagnosis",
+          "arm": "solo",
+          "mode": "normal",
+          "wire_sha256": "21e84434698d6100f5cb6f6df06e87b564a2b38343a50304e5e740fc44115984",
+          "roles": [
+            "main",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [],
+          "saved": 0,
+          "delivered": true
+        },
+        {
+          "case": "diagnosis",
+          "arm": "review",
+          "mode": "normal",
+          "wire_sha256": "cafb0d47071ecd7ef25f472d706a25a51629464f582dd064ec78229d0f2f4663",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [
+            3,
+            4
+          ],
+          "saved": 1,
+          "delivered": true
+        },
+        {
+          "case": "release",
+          "arm": "review",
+          "mode": "normal",
+          "wire_sha256": "e4865f5c9f98ee3ca2b87296fa1ca18b712391c0fc58fc2acf498bccf5977679",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [
+            3,
+            4
+          ],
+          "saved": 1,
+          "delivered": true
+        },
+        {
+          "case": "release",
+          "arm": "solo",
+          "mode": "normal",
+          "wire_sha256": "b67d99f15255311b5db7e7a20d687ee8275e4dda4eda6822c733d31cf40dff4e",
+          "roles": [
+            "main",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [],
+          "saved": 0,
+          "delivered": true
+        },
+        {
+          "case": "exception",
+          "arm": "solo",
+          "mode": "normal",
+          "wire_sha256": "2940b16466aa2f9d11a265ee5f49179431afa5aa5cf9c4dab32ba2f9698e0c00",
+          "roles": [
+            "main",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [],
+          "saved": 0,
+          "delivered": true
+        },
+        {
+          "case": "exception",
+          "arm": "review",
+          "mode": "normal",
+          "wire_sha256": "f860fcba2fd51df1e754e66db7a85a77607152df4edb606c1101ea6cc7fc3222",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [
+            3,
+            4
+          ],
+          "saved": 1,
+          "delivered": true
+        },
+        {
+          "case": "alternate",
+          "arm": "review",
+          "mode": "normal",
+          "wire_sha256": "9d6b88deb63e49fa54b1af5517d88b6d28a02aa4cd3d95497fb59793be932d2a",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [
+            3,
+            4
+          ],
+          "saved": 1,
+          "delivered": true
+        },
+        {
+          "case": "alternate",
+          "arm": "solo",
+          "mode": "normal",
+          "wire_sha256": "079196df9e50c023fdc5cd87e917b294ef57398bfcba1cd63e53d1bff028679e",
+          "roles": [
+            "main",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [],
+          "saved": 0,
+          "delivered": true
+        }
+      ]
+    }
+  },
+  "ubuntu": {
+    "binary": "ffd562f7745ae41998e9b8253f603418427c413a83aff6819b1c53ee01842904",
+    "controls": {
+      "state_sha256": "a6ad8001f0a8e4ef7fa1420e3774d6ffdd5ebf5f435d3c761b10f730aa5625f3",
+      "cases": [
+        {
+          "case": "diagnosis",
+          "arm": "review",
+          "mode": "normal",
+          "wire_sha256": "be4f5328972138dd5af2c172ad4c9937de923ae09fd67e587171ed7d0916a9c4",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [
+            3,
+            4
+          ],
+          "saved": 1,
+          "delivered": true
+        },
+        {
+          "case": "unchanged",
+          "arm": "review",
+          "mode": "stable",
+          "wire_sha256": "dcbc8916a0855d2e5b7e5f54b4450f9d2a9c78c77080688d8d330486dec8da52",
+          "roles": [
+            "main",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [],
+          "saved": 0,
+          "delivered": true
+        },
+        {
+          "case": "diagnosis",
+          "arm": "review",
+          "mode": "partial",
+          "wire_sha256": "8882b30d43ed9a735a87e21ca707886517d23990ac9784136cf6d90a8264f9ed",
+          "roles": [
+            "main",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [],
+          "saved": 0,
+          "delivered": false
+        },
+        {
+          "case": "diagnosis",
+          "arm": "review",
+          "mode": "bad",
+          "wire_sha256": "31007c4d19fd833598619068f4380e653ff7c83517e6a2fdd5906cde31f7483b",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [
+            3,
+            4
+          ],
+          "saved": 1,
+          "delivered": true
+        },
+        {
+          "case": "diagnosis",
+          "arm": "review",
+          "mode": "changed",
+          "wire_sha256": "48fffcbcfc8061bfcf4fa7cdfe2eddd159040169ec1f0a789508cde6894d29f0",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [],
+          "saved": 0,
+          "delivered": false
+        },
+        {
+          "case": "diagnosis",
+          "arm": "review",
+          "mode": "late",
+          "wire_sha256": "7873a87820ef035d30d223b5e181358403b03fa89cd47dcdf25d412ee6f94975",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [
+            3
+          ],
+          "saved": 1,
+          "delivered": false
+        },
+        {
+          "case": "diagnosis",
+          "arm": "review",
+          "mode": "budget",
+          "wire_sha256": "ce61d37095b440d49669dce57eaa691b30d6b9b55acc4ae8102652ed2a0d621c",
+          "roles": [
+            "main",
+            "main",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [],
+          "saved": 0,
+          "delivered": true
+        }
+      ]
+    },
+    "dry": {
+      "state_sha256": "88f06586d5429000e4bb91805bbd7561998da8bd1887443c1fe5d620bf135ca4",
+      "cases": [
+        {
+          "case": "diagnosis",
+          "arm": "solo",
+          "mode": "normal",
+          "wire_sha256": "75a385908d71dc61029675093a639c31f557926c6f30bcf103efb6c4c9df7a9f",
+          "roles": [
+            "main",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [],
+          "saved": 0,
+          "delivered": true
+        },
+        {
+          "case": "diagnosis",
+          "arm": "review",
+          "mode": "normal",
+          "wire_sha256": "62f29a4391698378dbdeedafb63e7df818c5e364a8503774f5b92b33d690b612",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [
+            3,
+            4
+          ],
+          "saved": 1,
+          "delivered": true
+        },
+        {
+          "case": "release",
+          "arm": "review",
+          "mode": "normal",
+          "wire_sha256": "4d1e640fc3ff44ffdd4d3e21d7dd6772f5fbb5b184507639dc0530eb13869bef",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [
+            3,
+            4
+          ],
+          "saved": 1,
+          "delivered": true
+        },
+        {
+          "case": "release",
+          "arm": "solo",
+          "mode": "normal",
+          "wire_sha256": "2d6847c10f7c123a9a2c081771b24c1c083afce5c07c4f831bc39e500ea56e03",
+          "roles": [
+            "main",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [],
+          "saved": 0,
+          "delivered": true
+        },
+        {
+          "case": "exception",
+          "arm": "solo",
+          "mode": "normal",
+          "wire_sha256": "75ee097abd3a0c7ed41692a0becbf0a2b8bad7f5db8ad376cc45a45ee37a1a64",
+          "roles": [
+            "main",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [],
+          "saved": 0,
+          "delivered": true
+        },
+        {
+          "case": "exception",
+          "arm": "review",
+          "mode": "normal",
+          "wire_sha256": "486c6281312fa984d2aa78725495c01fd84b94d98a9b263906344587ceab3f1e",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [
+            3,
+            4
+          ],
+          "saved": 1,
+          "delivered": true
+        },
+        {
+          "case": "alternate",
+          "arm": "review",
+          "mode": "normal",
+          "wire_sha256": "3ef67a27858857473932347fdb345eea82d50f98917c30801e1f715247d45351",
+          "roles": [
+            "main",
+            "evidence_review",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [
+            3,
+            4
+          ],
+          "saved": 1,
+          "delivered": true
+        },
+        {
+          "case": "alternate",
+          "arm": "solo",
+          "mode": "normal",
+          "wire_sha256": "30d111bab82704dd9daf1a62d5aa46e0a24076e56c081ddbd16ddcfeb0594720",
+          "roles": [
+            "main",
+            "main",
+            "main"
+          ],
+          "sent_to_parent": [],
+          "saved": 0,
+          "delivered": true
+        }
+      ]
+    }
+  },
+  "script_sha256": "3b10889b8f089cba273078516609cb8dbfc5b97ed078575f474f30aaebf044c2"
+}

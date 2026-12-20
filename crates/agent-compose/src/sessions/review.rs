@@ -155,6 +155,9 @@ enum FileState {
 #[derive(Serialize)]
 struct WriteRecord {
     position: Position,
+    turn_id: TurnId,
+    written_in_latest_turn: Option<bool>,
+    last_matching_read_turn: Option<TurnId>,
     path: String,
     tool: String,
     written_digest: ContentDigest,
@@ -195,6 +198,8 @@ struct Check {
     source_digest_status: SourceDigestState,
     runner_evidence: SuiteEvidence,
     call_id: String,
+    #[serde(skip)]
+    observed_executable: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -356,7 +361,35 @@ pub async fn read(
                 None => SourceState::Unconfirmed,
             };
         }
-        let case_checks = task.resume.comparisons.as_deref().map(|history| {
+        let mut recipes = recipes;
+    if recipes.offline_python_review_enabled() {
+        let python_candidates: Vec<(String, Option<String>)> = projected
+            .checks
+            .values()
+            .filter(|check| {
+                matches!(
+                    check.recipe.recipe_id.as_str(),
+                    "python.unittest" | "python.pytest"
+                )
+            })
+            .map(|check| {
+                (
+                    check.recipe.recipe_id.clone(),
+                    check.observed_executable.clone(),
+                )
+            })
+            .collect();
+        for (recipe_id, observed_exe) in python_candidates {
+            if let Ok(updated) = recipes.clone().with_discovered_python_for_review(
+                &workspace,
+                &recipe_id,
+                observed_exe.as_deref(),
+            ) {
+                recipes = updated;
+            }
+        }
+    }
+    let case_checks = task.resume.comparisons.as_deref().map(|history| {
             history
                 .rows
                 .iter()
@@ -459,6 +492,11 @@ pub async fn read(
             };
         }
         let latest_turn = projected.terminal.unwrap_or(WorkTurnResult::Unknown);
+        if let WorkTurnResult::Known {run_id,turn_id,..}=&latest_turn {
+            for write in &mut writes {
+                write.written_in_latest_turn = Some(write.position.run_id==*run_id && write.turn_id==*turn_id);
+            }
+        }
         let needs_current_prerequisite = verification_actions_complete
             && projected.autonomous_stop == Some(AutonomousStopReason::FinalReviewLimit)
             && matches!(&latest_turn, WorkTurnResult::Known {
@@ -1192,11 +1230,40 @@ impl ReviewRows {
                         source_digest_status: SourceDigestState::Unconfirmed,
                         runner_evidence,
                         call_id: output.call_id.clone(),
+                        observed_executable: facts
+                            .invocation()
+                            .map(|inv| inv.resolved_program.as_str())
+                            .filter(|program| !program.is_empty())
+                            .or_else(|| {
+                                output
+                                    .metadata
+                                    .get("argv")
+                                    .and_then(Value::as_array)
+                                    .and_then(|argv| argv.first())
+                                    .and_then(Value::as_str)
+                            })
+                            .map(str::to_owned),
                     },
                 );
             } else if facts.approval_refusal().is_none() {
                 self.unconfirmed_checks += 1;
             }
+        }
+        if output.ok
+            && output.tool_name == "fs.read"
+            && facts.may_mutate_workspace() == Some(false)
+            && let [touch] = facts.resource_touches()
+            && let Some(write) = self.changes.get_mut(&touch.path)
+            && let Some(window) = agent_contracts::file_read_window_from_output(output, touch)
+            && window.complete
+            && window.covers_file
+            && window
+                .revision
+                .as_deref()
+                .and_then(|s| s.parse::<ContentDigest>().ok())
+                == Some(write.written_digest)
+        {
+            write.last_matching_read_turn = Some(turn);
         }
         if facts.may_mutate_workspace() != Some(true) {
             return;
@@ -1232,6 +1299,9 @@ impl ReviewRows {
                     touch.path.clone(),
                     WriteRecord {
                         position,
+                        turn_id: turn,
+                        written_in_latest_turn: None,
+                        last_matching_read_turn: None,
                         path: touch.path.clone(),
                         tool: output.tool_name.clone(),
                         written_digest: digest,
@@ -1557,6 +1627,19 @@ impl SessionReview {
         }
         for row in &self.writes {
             let _ = writeln!(out, "Write {}  {}", visible(&row.path), label(row.status));
+            let _ = writeln!(
+                out,
+                "  Recorded in turn {} ({})",
+                row.turn_id,
+                match row.written_in_latest_turn {
+                    Some(true) => "latest turn",
+                    Some(false) => "earlier turn",
+                    None => "latest turn unknown",
+                }
+            );
+            if let Some(turn) = row.last_matching_read_turn {
+                let _ = writeln!(out, "  Last full read of that version in turn {turn}");
+            }
         }
         if self.unresolved_write_scope > 0 {
             let _ = writeln!(

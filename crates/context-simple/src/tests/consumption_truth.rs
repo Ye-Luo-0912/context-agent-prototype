@@ -49,8 +49,8 @@ async fn ack_trimmed_item_stops_being_previously_selected() {
     {
         let state = engine.state.lock().await;
         assert!(
-            state.selected_body_paths.contains("src/a.rs"),
-            "the preview exposure includes the selected body"
+            !state.selected_body_paths.contains("src/a.rs"),
+            "an unacknowledged preview must not mutate live exposure before ack"
         );
     }
 
@@ -281,5 +281,176 @@ async fn ingest_clipped_selected_body_is_an_explicit_partial_body() {
     assert!(
         exposure.partial_body,
         "an ingest-clipped selected body must be marked partial"
+    );
+}
+
+#[tokio::test]
+async fn unacknowledged_and_failed_previews_preserve_last_acked_exposure() {
+    let engine = SimpleContextEngine::new(SimpleContextConfig::default());
+    open_focus(&engine, "inspect src/a.rs").await;
+    engine
+        .ingest(ContextIngress::UserMessage {
+            content: "inspect src/a.rs".into(),
+        })
+        .await
+        .unwrap();
+    engine
+        .ingest(ContextIngress::ToolObservation {
+            facts: None,
+            output: fs_read_touching("1", "src/a.rs", "     1 | fn a() {}"),
+            scope_id: None,
+        })
+        .await
+        .unwrap();
+    let acked_snapshot = engine
+        .materialize(ContextQuery {
+            current_input: "inspect src/a.rs".into(),
+            budget_tokens: 10_000,
+            hints: ContextHints::default(),
+        })
+        .await
+        .unwrap();
+    acknowledge_all(&engine, &acked_snapshot).await;
+    assert_eq!(
+        engine.fs_read_residency("src/a.rs").await.unwrap(),
+        agent_contracts::FsRereadClass::PreviouslySelected
+    );
+
+    // Ingest a second file and run an unacknowledged preview (e.g. repack,
+    // cancelled round, or side-lane preview). Live exposure must stay on the
+    // last acknowledged frame until ack commits the new one.
+    engine
+        .ingest(ContextIngress::ToolObservation {
+            facts: None,
+            output: fs_read_touching("2", "src/b.rs", "     1 | fn b() {}"),
+            scope_id: None,
+        })
+        .await
+        .unwrap();
+    let preview = engine
+        .materialize(ContextQuery {
+            current_input: "inspect src/b.rs".into(),
+            budget_tokens: 10_000,
+            hints: ContextHints::default(),
+        })
+        .await
+        .unwrap();
+    assert!(
+        preview
+            .items
+            .iter()
+            .any(|item| item.file_path.as_deref() == Some("src/b.rs"))
+    );
+    {
+        let state = engine.state.lock().await;
+        assert!(state.selected_body_paths.contains("src/a.rs"));
+        assert!(!state.selected_body_paths.contains("src/b.rs"));
+    }
+    assert_eq!(
+        engine.fs_read_residency("src/a.rs").await.unwrap(),
+        agent_contracts::FsRereadClass::PreviouslySelected
+    );
+    assert_eq!(
+        engine.fs_read_residency("src/b.rs").await.unwrap(),
+        agent_contracts::FsRereadClass::ResidentUnselected
+    );
+
+    // A rejected preview (zero budget failing budget validation) must also
+    // leave the last acknowledged exposure untouched.
+    let failed = engine
+        .materialize(ContextQuery {
+            current_input: "inspect src/b.rs".into(),
+            budget_tokens: 0,
+            hints: ContextHints {
+                foreground_resources: vec![ResourceKey {
+                    path: "src/b.rs".into(),
+                    revision: None,
+                }],
+                ..ContextHints::default()
+            },
+        })
+        .await;
+    if failed.is_err() {
+        let state = engine.state.lock().await;
+        assert!(state.selected_body_paths.contains("src/a.rs"));
+        assert!(!state.selected_body_paths.contains("src/b.rs"));
+    }
+
+    // Switching focus to an independent task clears legacy path exposure too.
+    open_focus(&engine, "unrelated task").await;
+    {
+        let state = engine.state.lock().await;
+        assert!(state.selected_body_paths.is_empty());
+        assert!(state.selected_descriptor_paths.is_empty());
+        assert!(state.external_descriptor_paths.is_empty());
+    }
+}
+
+#[tokio::test]
+async fn trimmed_descriptors_do_not_remain_exposed_after_ack() {
+    let engine = SimpleContextEngine::new(SimpleContextConfig::default());
+    open_focus(&engine, "inspect src/a.rs").await;
+    engine
+        .ingest(ContextIngress::UserMessage {
+            content: "inspect src/a.rs".into(),
+        })
+        .await
+        .unwrap();
+    let mut read = fs_read_touching("1", "src/a.rs", "     1 | fn a() {}");
+    read.metadata["revision"] = serde_json::json!("rev-a");
+    engine
+        .ingest(ContextIngress::ToolObservation {
+            facts: None,
+            output: read,
+            scope_id: None,
+        })
+        .await
+        .unwrap();
+    let snapshot = engine
+        .materialize(ContextQuery {
+            current_input: "inspect src/a.rs".into(),
+            budget_tokens: 10_000,
+            hints: ContextHints {
+                visible_body_windows: vec![agent_contracts::FileBodyWindow {
+                    path: "src/a.rs".into(),
+                    revision: Some("rev-a".into()),
+                    start_line: None,
+                    end_line: None,
+                    covers_file: true,
+                    complete: true,
+                }],
+                ..ContextHints::default()
+            },
+        })
+        .await
+        .unwrap();
+    {
+        let state = engine.state.lock().await;
+        assert!(
+            state.selected_descriptor_paths.is_empty(),
+            "preview must not populate selected_descriptor_paths before ack"
+        );
+    }
+    engine
+        .acknowledge_consumption(ContextConsumptionAck {
+            file_body_windows: Vec::new(),
+            turn_id: TurnId::new(),
+            operation_id: OperationId::new(),
+            model_round: 1,
+            materialization_id: snapshot.materialization_id,
+            item_ids: vec![],
+            external_item_ids: vec![],
+            foreground_item_ids: vec![],
+        })
+        .await
+        .unwrap();
+    let state = engine.state.lock().await;
+    assert!(
+        state.selected_descriptor_paths.is_empty(),
+        "trimmed descriptors must not linger in selected_descriptor_paths"
+    );
+    assert!(
+        state.external_descriptor_paths.is_empty(),
+        "trimmed external descriptors must not linger in external_descriptor_paths"
     );
 }

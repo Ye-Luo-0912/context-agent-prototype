@@ -104,6 +104,9 @@ impl RuntimeActor {
             .prior
             .retain(|d| !d.input.input_id.is_some_and(|id| ids.contains(&id)));
         task.directive_history.explicitly_edited = true;
+        task.resume
+            .investigations
+            .retain(|v| !ids.contains(&v.input_id));
         task.directive_history.management_revision = revision;
         task.resume.on_user_directions_changed();
         self.observe_user_direction_management_revision(revision);

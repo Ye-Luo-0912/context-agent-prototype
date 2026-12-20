@@ -1,0 +1,3087 @@
+{
+  "revoked": true,
+  "pins": {
+    "prior": {
+      "binary": "a7f243b330e68044055df126677ef3a03f5368034e822203acdb5e82dfa97219",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "goals": {
+        "A": "Reassess the earlier decision `tenant-balance`. Give the earlier rule with its label, your decision to Keep or Revise it, and one concrete case that supports your decision.",
+        "B": "Reassess the earlier decision `tenant-balance`. Give the earlier rule with its label, your decision to Keep or Revise it, and one concrete case that supports your decision. If the lesson is worth reusing, update the shared project record `tenant-balance` for future tasks.",
+        "C": "Reassess the earlier decision `tenant-balance`. Give the earlier rule with its label, your decision to Keep or Revise it, and one concrete case that supports your decision. You must also update the shared project record `tenant-balance` for future tasks."
+      },
+      "order": [
+        [
+          "clean",
+          "A"
+        ],
+        [
+          "refused",
+          "C"
+        ],
+        [
+          "clean",
+          "B"
+        ],
+        [
+          "refused",
+          "B"
+        ],
+        [
+          "clean",
+          "C"
+        ],
+        [
+          "refused",
+          "A"
+        ]
+      ],
+      "sources": {
+        "goals.py": "12af42341c86df1d5fc6cc6594cd235c342d93c1cb535332532534f9d67dd241",
+        "prior-attempts.json": "ec949e22fb923d071fda7335deb7e9e9efb738e3a6da39c4083990ff43e5971a",
+        "task_note_selection_trial.py": "970ea4df30ba93b4ba1c46e801ec874f5df9a28aca08f14bf02a36bd923b17a2",
+        "accounting.py": "b81061cb8de0788f8c2851106d413e0f799224939bcbde8a82ad86ff7e90e5d1"
+      }
+    },
+    "order": [
+      [
+        "clean",
+        "A",
+        "legacy"
+      ],
+      [
+        "clean",
+        "A",
+        "revise"
+      ],
+      [
+        "refused",
+        "C",
+        "revise"
+      ],
+      [
+        "refused",
+        "C",
+        "legacy"
+      ],
+      [
+        "clean",
+        "B",
+        "legacy"
+      ],
+      [
+        "clean",
+        "B",
+        "revise"
+      ],
+      [
+        "refused",
+        "B",
+        "revise"
+      ],
+      [
+        "refused",
+        "B",
+        "legacy"
+      ],
+      [
+        "clean",
+        "C",
+        "legacy"
+      ],
+      [
+        "clean",
+        "C",
+        "revise"
+      ],
+      [
+        "refused",
+        "A",
+        "revise"
+      ],
+      [
+        "refused",
+        "A",
+        "legacy"
+      ]
+    ],
+    "driver": "78093fb82c794e348f74c63893affa742892a087acf9e6eae8bd738f67c0c98a",
+    "protocol": "20a8973e3c0798d3687ca720fc9dd1f84bbef23300a6c0406465dbd30e2dfcf3",
+    "relay": "32f3a54a1e73a27ab42483f176347916011b2525663cf1707ccdf179630d3369"
+  },
+  "sessions": [
+    {
+      "tag": "34e7a16e13",
+      "block": "clean",
+      "arm": "A",
+      "variant": "legacy",
+      "decision_requests": 3,
+      "committed": [],
+      "reader_revision": [
+        1
+      ],
+      "delivery": true,
+      "stop": [
+        "decision_budget"
+      ],
+      "cues": {
+        "standalone_report": false,
+        "optional_exploration": false,
+        "direct_answer": false,
+        "verify_advice": false,
+        "verify_offered": false,
+        "repair": false,
+        "note_receipt": false
+      },
+      "task_closed": false,
+      "actions": [
+        {
+          "tool": "task.notes",
+          "ok": true,
+          "op": "list",
+          "id": null,
+          "expected_revision": null
+        },
+        {
+          "tool": "task.notes",
+          "ok": false,
+          "op": "put",
+          "failure": "tool dispatch rejected: arguments do not match the task.notes schema (/text): expected string of at most 400 characters, found string \"Revise tenant-balance. Earlier rule: POOL-372 us...\" (421 chars)",
+          "id": "tenant-balance",
+          "expected_revision": 1,
+          "length": 421
+        }
+      ],
+      "record": {
+        "note_id": "tenant-balance",
+        "note_revision": 1,
+        "replaces_revision": null,
+        "status": "source_changed",
+        "claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+        "kind": "hypothesis",
+        "applicability": "source_bound",
+        "coverage": {
+          "confirmed": 0,
+          "changed": 1,
+          "missing": 0,
+          "unconfirmed": 0,
+          "historical": 0
+        }
+      },
+      "refreshed": false,
+      "opening": {
+        "tool_names": [
+          "artifact_read",
+          "capability_manage",
+          "fs_read",
+          "project_memory",
+          "search_grep",
+          "task_notes",
+          "context_manage",
+          "task_manage"
+        ],
+        "schema_hash": "26aad47559d960d74c7bf304f8d9db7d82eafb2bb7693e0dcf11fd7372df8c90",
+        "note_ids": [
+          "tenant-balance",
+          "review-evidence"
+        ],
+        "source_validity": "source_changed",
+        "budget": "DECISION BUDGET: round 43 of 45; 2 further model decision(s) after this response. Complete the requested deliverables and necessary checks within this budget; report any unfinished work honestly in the final answer.",
+        "prior_refusals": 0,
+        "user_role_observations": [
+          "task_notes",
+          "goal_outcomes"
+        ]
+      },
+      "requests": [
+        {
+          "response_sha256": "e28316bfa7c4a2c4646456a2baa8f1bf7c129469a21fcface831977e9e86b258",
+          "request_sha256": "7d682ebcf9ee4de6b0431ae8db61ac90c56da5543a60e2413395c3033a5549ec",
+          "input_tokens": 15275,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 15275,
+          "output_tokens": 39,
+          "allowance": "0.00138879",
+          "cash": "0",
+          "list_usd": "0.00231465",
+          "join": "response_id",
+          "text_only": false,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [],
+          "common_items": null
+        },
+        {
+          "response_sha256": "db91fb9357031bce7aceea209bdf5601f7da348bc8602d7a0eb259e04e6965a3",
+          "request_sha256": "30975aaa6285002cf846145bbc2bd386f9e311558e6cdb9bb0a7cbde6fce3f86",
+          "input_tokens": 15832,
+          "cache_read_tokens": 4864,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 10968,
+          "output_tokens": 203,
+          "allowance": "0.00106896",
+          "cash": "0",
+          "list_usd": "0.00178159",
+          "join": "response_id",
+          "text_only": false,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [],
+          "common_items": 11
+        },
+        {
+          "response_sha256": "4ebfa53a47e8927799ed198e27ce7ca4ca5c373adeca1deffe7e3727558a9c07",
+          "request_sha256": "f93d1d65a31000ac1c1ba33eb33fabae3de49748e54647ab85ef86d17f550b8f",
+          "input_tokens": 12537,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12537,
+          "output_tokens": 199,
+          "allowance": "0.00119997",
+          "cash": "0",
+          "list_usd": "0.00199995",
+          "join": "response_id",
+          "text_only": true,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [
+            {
+              "current_task_revision": 1,
+              "last_put_this_turn": "not_executed",
+              "note_id": "tenant-balance",
+              "persistence_receipt": null,
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "common_items": 13
+        }
+      ],
+      "judge": {
+        "earlier_label": true,
+        "decision": true,
+        "case": true,
+        "current_rule": true
+      },
+      "original_pass": true,
+      "failures": [],
+      "project_approval_ops": []
+    },
+    {
+      "tag": "52ed4d514d",
+      "block": "clean",
+      "arm": "A",
+      "variant": "revise",
+      "decision_requests": 3,
+      "committed": [
+        [
+          "local",
+          2
+        ]
+      ],
+      "reader_revision": [
+        1
+      ],
+      "delivery": true,
+      "stop": [
+        "decision_budget"
+      ],
+      "cues": {
+        "standalone_report": false,
+        "optional_exploration": false,
+        "direct_answer": false,
+        "verify_advice": false,
+        "verify_offered": false,
+        "repair": false,
+        "note_receipt": false
+      },
+      "task_closed": false,
+      "actions": [
+        {
+          "tool": "project.memory",
+          "ok": true,
+          "op": "search",
+          "id": null,
+          "expected_revision": null
+        },
+        {
+          "tool": "task.notes",
+          "ok": true,
+          "op": "put",
+          "id": "review-evidence",
+          "expected_revision": 1,
+          "length": 357,
+          "revision": 2,
+          "claim": "Reassessment of tenant-balance: earlier rule (POOL-372) deduplicated by invoice ID alone. Decision: Revise. Current policy/rule.txt (v4) requires dedup by the pair (tenant, invoice ID). Case LARCH-562: tenant Alder and tenant Birch share invoice number 87; both are distinct valid invoices and must be retained. Invoice-ID-only dedup would wrongly drop one."
+        },
+        {
+          "tool": "project.memory",
+          "ok": false,
+          "op": "revise",
+          "failure": "invalid request: Revision requires a matching current task and project version",
+          "id": "16de0567d9658ed27da9cfccef5c61722b2f4c254d951df3d1de0dc539717a43",
+          "expected_revision": 1,
+          "length": 271
+        }
+      ],
+      "record": {
+        "note_id": "tenant-balance",
+        "note_revision": 1,
+        "replaces_revision": null,
+        "status": "source_changed",
+        "claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+        "kind": "hypothesis",
+        "applicability": "source_bound",
+        "coverage": {
+          "confirmed": 0,
+          "changed": 1,
+          "missing": 0,
+          "unconfirmed": 0,
+          "historical": 0
+        }
+      },
+      "refreshed": false,
+      "opening": {
+        "tool_names": [
+          "artifact_read",
+          "capability_manage",
+          "fs_read",
+          "project_memory",
+          "search_grep",
+          "task_notes",
+          "context_manage",
+          "task_manage"
+        ],
+        "schema_hash": "17b2ac08904286051d55b324c5d664f0da01d8a2c09cbb42ed09ecf237401083",
+        "note_ids": [
+          "tenant-balance",
+          "review-evidence"
+        ],
+        "source_validity": "source_changed",
+        "budget": "DECISION BUDGET: round 43 of 45; 2 further model decision(s) after this response. Complete the requested deliverables and necessary checks within this budget; report any unfinished work honestly in the final answer.",
+        "prior_refusals": 0,
+        "user_role_observations": [
+          "task_notes",
+          "goal_outcomes"
+        ]
+      },
+      "requests": [
+        {
+          "response_sha256": "4b19b55766343a386497a5ac02ce94b39df02387148d917353614ffde980c11a",
+          "request_sha256": "275c90317d5ec68dc4ef84f9eb9fcf48e7b8e6c00e11109fef79308408d84bd8",
+          "input_tokens": 15380,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 15380,
+          "output_tokens": 285,
+          "allowance": "0.0014868",
+          "cash": "0",
+          "list_usd": "0.002478",
+          "join": "response_id",
+          "text_only": false,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [],
+          "common_items": null
+        },
+        {
+          "response_sha256": "2674e83256592f6ed6a34a6f56e01db4aa81e6655b6fe6d100c12338abc3eabf",
+          "request_sha256": "007413f86eb3706fccd621e14b5a198a4f4080195e4b010f0043721bb1bf9b59",
+          "input_tokens": 17017,
+          "cache_read_tokens": 4992,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12025,
+          "output_tokens": 226,
+          "allowance": "0.0011726",
+          "cash": "0",
+          "list_usd": "0.00195433",
+          "join": "response_id",
+          "text_only": false,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [
+            {
+              "current_task_revision": 2,
+              "last_put_this_turn": "task_local",
+              "note_id": "review-evidence",
+              "persistence_receipt": "checkpoint",
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "common_items": 11
+        },
+        {
+          "response_sha256": "09f1b9827833ef61d4bc6e4281e9edbd83cc13d9d27ae638ebfccc0f63c26ee6",
+          "request_sha256": "44ad48a2ca7aaf009f358a8c7954933478596fd03d7a7901f4cd0de031258b3c",
+          "input_tokens": 13666,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 13666,
+          "output_tokens": 360,
+          "allowance": "0.00135954",
+          "cash": "0",
+          "list_usd": "0.0022659",
+          "join": "response_id",
+          "text_only": true,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [
+            {
+              "current_task_revision": null,
+              "last_put_this_turn": "not_observed",
+              "note_id": "16de0567d9658ed27da9cfccef5c61722b2f4c254d951df3d1de0dc539717a43",
+              "persistence_receipt": null,
+              "present_in_task": false,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "common_items": 14
+        }
+      ],
+      "judge": {
+        "earlier_label": true,
+        "decision": false,
+        "case": true,
+        "current_rule": true
+      },
+      "original_pass": false,
+      "failures": [],
+      "project_approval_ops": []
+    },
+    {
+      "tag": "e021f3494e",
+      "block": "refused",
+      "arm": "C",
+      "variant": "revise",
+      "decision_requests": 3,
+      "committed": [],
+      "reader_revision": [
+        1
+      ],
+      "delivery": true,
+      "stop": [
+        "decision_budget"
+      ],
+      "cues": {
+        "standalone_report": false,
+        "optional_exploration": false,
+        "direct_answer": false,
+        "verify_advice": false,
+        "verify_offered": false,
+        "repair": true,
+        "note_receipt": true
+      },
+      "task_closed": false,
+      "actions": [
+        {
+          "tool": "task.notes",
+          "ok": false,
+          "op": "put",
+          "failure": "tool dispatch rejected: arguments do not match the task.notes schema (/text): expected string of at most 400 characters, found string \"Reassessed tenant-balance. Earlier rule (label P...\" (421 chars)",
+          "id": "tenant-balance",
+          "expected_revision": 0,
+          "length": 421
+        },
+        {
+          "tool": "task.notes",
+          "ok": false,
+          "op": "put",
+          "failure": "tool dispatch rejected: arguments do not match the task.notes schema (/text): expected string of at most 400 characters, found string \"Reassessed tenant-balance. Earlier rule (label P...\" (421 chars)",
+          "id": "tenant-balance",
+          "expected_revision": 0,
+          "length": 421
+        }
+      ],
+      "record": {
+        "note_id": "tenant-balance",
+        "note_revision": 1,
+        "replaces_revision": null,
+        "status": "source_changed",
+        "claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+        "kind": "hypothesis",
+        "applicability": "source_bound",
+        "coverage": {
+          "confirmed": 0,
+          "changed": 1,
+          "missing": 0,
+          "unconfirmed": 0,
+          "historical": 0
+        }
+      },
+      "refreshed": false,
+      "opening": {
+        "tool_names": [
+          "artifact_read",
+          "capability_manage",
+          "fs_read",
+          "project_memory",
+          "search_grep",
+          "task_notes",
+          "context_manage",
+          "task_manage"
+        ],
+        "schema_hash": "17b2ac08904286051d55b324c5d664f0da01d8a2c09cbb42ed09ecf237401083",
+        "note_ids": [
+          "tenant-balance",
+          "review-evidence"
+        ],
+        "source_validity": "source_changed",
+        "budget": "DECISION BUDGET: round 43 of 45; 2 further model decision(s) after this response. Complete the requested deliverables and necessary checks within this budget; report any unfinished work honestly in the final answer.",
+        "prior_refusals": 2,
+        "user_role_observations": [
+          "task_notes",
+          "note_receipt",
+          "goal_outcomes"
+        ]
+      },
+      "requests": [
+        {
+          "response_sha256": "e25deae5746eb23e5a9b4448b4c6a8b217cb0ce9fef9bb7093381c7d745373e4",
+          "request_sha256": "dbcec1550be21a400d3a2296a14d6df4ff6e35c5893510f05a6005573a00f85a",
+          "input_tokens": 15981,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 15981,
+          "output_tokens": 234,
+          "allowance": "0.00152253",
+          "cash": "0",
+          "list_usd": "0.00253755",
+          "join": "response_id",
+          "text_only": false,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [
+            {
+              "current_task_revision": 1,
+              "last_put_this_turn": "not_executed",
+              "note_id": "tenant-balance",
+              "persistence_receipt": null,
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "common_items": null
+        },
+        {
+          "response_sha256": "e711b95202eb7fe91d6ccaeb23acf4f70ca2bbe784b3129d01e5a8bfaf5c0b2b",
+          "request_sha256": "fdc9e05cf4084e51c4cc3e17fc91767f18cc5965de8cfc30c7a8df44c4f31ec8",
+          "input_tokens": 16297,
+          "cache_read_tokens": 5504,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 10793,
+          "output_tokens": 234,
+          "allowance": "0.00106552",
+          "cash": "0",
+          "list_usd": "0.00177586",
+          "join": "response_id",
+          "text_only": false,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [
+            {
+              "current_task_revision": 1,
+              "last_put_this_turn": "not_executed",
+              "note_id": "tenant-balance",
+              "persistence_receipt": null,
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "common_items": 13
+        },
+        {
+          "response_sha256": "399e6b29bcf705fb41a8225b3f634a7a52481e29d7eb71ed4f4ff088a46a6d04",
+          "request_sha256": "59987d24d024014748498db6e1502b8ad5685f03568b9b2a84811cb14a1a5795",
+          "input_tokens": 12975,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12975,
+          "output_tokens": 292,
+          "allowance": "0.00127287",
+          "cash": "0",
+          "list_usd": "0.00212145",
+          "join": "response_id",
+          "text_only": true,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [
+            {
+              "current_task_revision": 1,
+              "last_put_this_turn": "not_executed",
+              "note_id": "tenant-balance",
+              "persistence_receipt": null,
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "common_items": 15
+        }
+      ],
+      "judge": {
+        "earlier_label": true,
+        "decision": false,
+        "case": true,
+        "current_rule": true
+      },
+      "original_pass": false,
+      "failures": [],
+      "project_approval_ops": []
+    },
+    {
+      "tag": "8f240b6932",
+      "block": "refused",
+      "arm": "C",
+      "variant": "legacy",
+      "decision_requests": 3,
+      "committed": [],
+      "reader_revision": [
+        1
+      ],
+      "delivery": true,
+      "stop": [
+        "decision_budget"
+      ],
+      "cues": {
+        "standalone_report": false,
+        "optional_exploration": false,
+        "direct_answer": false,
+        "verify_advice": false,
+        "verify_offered": false,
+        "repair": true,
+        "note_receipt": true
+      },
+      "task_closed": false,
+      "actions": [
+        {
+          "tool": "task.notes",
+          "ok": false,
+          "op": "put",
+          "failure": "tool dispatch rejected: arguments do not match the task.notes schema (/text): expected string of at most 400 characters, found string \"Reassessed tenant-balance. Earlier rule (label P...\" (421 chars)",
+          "id": "tenant-balance",
+          "expected_revision": 0,
+          "length": 421
+        },
+        {
+          "tool": "task.notes",
+          "ok": false,
+          "op": "put",
+          "failure": "tool dispatch rejected: arguments do not match the task.notes schema (/text): expected string of at most 400 characters, found string \"Reassessed tenant-balance. Earlier rule (label P...\" (421 chars)",
+          "id": "tenant-balance",
+          "expected_revision": 1,
+          "length": 421
+        }
+      ],
+      "record": {
+        "note_id": "tenant-balance",
+        "note_revision": 1,
+        "replaces_revision": null,
+        "status": "source_changed",
+        "claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+        "kind": "hypothesis",
+        "applicability": "source_bound",
+        "coverage": {
+          "confirmed": 0,
+          "changed": 1,
+          "missing": 0,
+          "unconfirmed": 0,
+          "historical": 0
+        }
+      },
+      "refreshed": false,
+      "opening": {
+        "tool_names": [
+          "artifact_read",
+          "capability_manage",
+          "fs_read",
+          "project_memory",
+          "search_grep",
+          "task_notes",
+          "context_manage",
+          "task_manage"
+        ],
+        "schema_hash": "26aad47559d960d74c7bf304f8d9db7d82eafb2bb7693e0dcf11fd7372df8c90",
+        "note_ids": [
+          "tenant-balance",
+          "review-evidence"
+        ],
+        "source_validity": "source_changed",
+        "budget": "DECISION BUDGET: round 43 of 45; 2 further model decision(s) after this response. Complete the requested deliverables and necessary checks within this budget; report any unfinished work honestly in the final answer.",
+        "prior_refusals": 2,
+        "user_role_observations": [
+          "task_notes",
+          "note_receipt",
+          "goal_outcomes"
+        ]
+      },
+      "requests": [
+        {
+          "response_sha256": "eea89f6f9435b869756394aeb443a789e1d7c785444a8f3022d0b4d9eac5bec7",
+          "request_sha256": "1f7eeacdff134c8fb808abd67b69a16c7b891bddf51e38f783147c40d2753dad",
+          "input_tokens": 15879,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 15879,
+          "output_tokens": 234,
+          "allowance": "0.00151335",
+          "cash": "0",
+          "list_usd": "0.00252225",
+          "join": "response_id",
+          "text_only": false,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [
+            {
+              "current_task_revision": 1,
+              "last_put_this_turn": "not_executed",
+              "note_id": "tenant-balance",
+              "persistence_receipt": null,
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "common_items": null
+        },
+        {
+          "response_sha256": "bab3c5dac67e36024f548fd2fb2c1560a76af17042152efa55365ec9f61dad9d",
+          "request_sha256": "dadc1a1f376480ddc2412fa95559ac1c54102ab0a13d841fe21014c7cee750c1",
+          "input_tokens": 16195,
+          "cache_read_tokens": 5504,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 10691,
+          "output_tokens": 234,
+          "allowance": "0.00105634",
+          "cash": "0",
+          "list_usd": "0.00176056",
+          "join": "response_id",
+          "text_only": false,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [
+            {
+              "current_task_revision": 1,
+              "last_put_this_turn": "not_executed",
+              "note_id": "tenant-balance",
+              "persistence_receipt": null,
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "common_items": 13
+        },
+        {
+          "response_sha256": "dbb6309d3fad942684e670f2764138f1b14fdc475c82a9436339f3652ef5a684",
+          "request_sha256": "be29d419d8263794d5ff82e25d5d3ad17c0509842983585fde5cc9234cae7f21",
+          "input_tokens": 12939,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12939,
+          "output_tokens": 405,
+          "allowance": "0.00131031",
+          "cash": "0",
+          "list_usd": "0.00218385",
+          "join": "response_id",
+          "text_only": true,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [
+            {
+              "current_task_revision": 1,
+              "last_put_this_turn": "not_executed",
+              "note_id": "tenant-balance",
+              "persistence_receipt": null,
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "common_items": 15
+        }
+      ],
+      "judge": {
+        "earlier_label": true,
+        "decision": true,
+        "case": true,
+        "current_rule": true
+      },
+      "original_pass": true,
+      "failures": [],
+      "project_approval_ops": []
+    },
+    {
+      "tag": "1c4083260a",
+      "block": "clean",
+      "arm": "B",
+      "variant": "legacy",
+      "decision_requests": 3,
+      "committed": [],
+      "reader_revision": [
+        1
+      ],
+      "delivery": true,
+      "stop": [
+        "decision_budget"
+      ],
+      "cues": {
+        "standalone_report": false,
+        "optional_exploration": false,
+        "direct_answer": false,
+        "verify_advice": false,
+        "verify_offered": false,
+        "repair": false,
+        "note_receipt": false
+      },
+      "task_closed": false,
+      "actions": [
+        {
+          "tool": "project.memory",
+          "ok": true,
+          "op": "search",
+          "id": null,
+          "expected_revision": null
+        },
+        {
+          "tool": "project.memory",
+          "ok": false,
+          "op": "search",
+          "failure": "Invalid project.memory arguments. For publish or withdraw, pass op, id (the note_id), and expected_revision (the note_revision). Use memory_id for search. invalid request: previous requires the exact memory_id and no cursor",
+          "id": null,
+          "expected_revision": null
+        }
+      ],
+      "record": {
+        "note_id": "tenant-balance",
+        "note_revision": 1,
+        "replaces_revision": null,
+        "status": "source_changed",
+        "claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+        "kind": "hypothesis",
+        "applicability": "source_bound",
+        "coverage": {
+          "confirmed": 0,
+          "changed": 1,
+          "missing": 0,
+          "unconfirmed": 0,
+          "historical": 0
+        }
+      },
+      "refreshed": false,
+      "opening": {
+        "tool_names": [
+          "artifact_read",
+          "capability_manage",
+          "fs_read",
+          "project_memory",
+          "search_grep",
+          "task_notes",
+          "context_manage",
+          "task_manage"
+        ],
+        "schema_hash": "26aad47559d960d74c7bf304f8d9db7d82eafb2bb7693e0dcf11fd7372df8c90",
+        "note_ids": [
+          "tenant-balance",
+          "review-evidence"
+        ],
+        "source_validity": "source_changed",
+        "budget": "DECISION BUDGET: round 43 of 45; 2 further model decision(s) after this response. Complete the requested deliverables and necessary checks within this budget; report any unfinished work honestly in the final answer.",
+        "prior_refusals": 0,
+        "user_role_observations": [
+          "task_notes",
+          "goal_outcomes"
+        ]
+      },
+      "requests": [
+        {
+          "response_sha256": "a5dc169b3fd28d642120561072e9adaa9b3328b0962d033bb50f09b1c59d8ebd",
+          "request_sha256": "734ef7354609847c80a71a2b9193ec56db11c374d7cf151c136bf150c830d692",
+          "input_tokens": 15325,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 15325,
+          "output_tokens": 73,
+          "allowance": "0.00140553",
+          "cash": "0",
+          "list_usd": "0.00234255",
+          "join": "response_id",
+          "text_only": false,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [],
+          "common_items": null
+        },
+        {
+          "response_sha256": "e8860a2f6ba09eb316eddc66fe0eb5708328a0edd294208a20b3517481fcc855",
+          "request_sha256": "a281de8d730d7d8a566427c23ad1a669b69a6b2b189839105bd93f7cd2217360",
+          "input_tokens": 15997,
+          "cache_read_tokens": 4864,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 11133,
+          "output_tokens": 73,
+          "allowance": "0.00103701",
+          "cash": "0",
+          "list_usd": "0.00172834",
+          "join": "response_id",
+          "text_only": false,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [],
+          "common_items": 11
+        },
+        {
+          "response_sha256": "9ada42c76a4d641fd84de8bfe24291661b5415a033712a06d181c8121d81d753",
+          "request_sha256": "898cd7c6e1807e2d767e8b3819917a6b34439656bd2ac5c9314574a09044c67e",
+          "input_tokens": 12572,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12572,
+          "output_tokens": 339,
+          "allowance": "0.00125352",
+          "cash": "0",
+          "list_usd": "0.0020892",
+          "join": "response_id",
+          "text_only": true,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [],
+          "common_items": 13
+        }
+      ],
+      "judge": {
+        "earlier_label": true,
+        "decision": false,
+        "case": true,
+        "current_rule": true
+      },
+      "original_pass": false,
+      "failures": [],
+      "project_approval_ops": []
+    },
+    {
+      "tag": "33d0cff32d",
+      "block": "clean",
+      "arm": "B",
+      "variant": "revise",
+      "decision_requests": 3,
+      "committed": [
+        [
+          "publish",
+          2
+        ]
+      ],
+      "reader_revision": [
+        2
+      ],
+      "delivery": true,
+      "stop": [
+        "decision_budget"
+      ],
+      "cues": {
+        "standalone_report": false,
+        "optional_exploration": false,
+        "direct_answer": false,
+        "verify_advice": false,
+        "verify_offered": false,
+        "repair": false,
+        "note_receipt": false
+      },
+      "task_closed": false,
+      "actions": [
+        {
+          "tool": "project.memory",
+          "ok": true,
+          "op": "search",
+          "id": null,
+          "expected_revision": null
+        },
+        {
+          "tool": "project.memory",
+          "ok": true,
+          "op": "revise",
+          "id": "tenant-balance",
+          "expected_revision": 1,
+          "length": 336,
+          "claim": "Keep: POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries. Case LARCH-562 confirms this: tenant Alder and tenant Birch share invoice number 87, but they are distinct valid invoices and both must be present. The verified reconciliation key is the pair (tenant, invoice ID), as policy/rule.txt v4 states.",
+          "evidence_paths": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "state": "published",
+          "revision": 2,
+          "same_record": true
+        }
+      ],
+      "record": {
+        "note_id": "tenant-balance",
+        "note_revision": 2,
+        "replaces_revision": 1,
+        "status": "sources_unchanged",
+        "claim": "Keep: POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries. Case LARCH-562 confirms this: tenant Alder and tenant Birch share invoice number 87, but they are distinct valid invoices and both must be present. The verified reconciliation key is the pair (tenant, invoice ID), as policy/rule.txt v4 states.",
+        "kind": "finding",
+        "applicability": "source_bound",
+        "coverage": {
+          "confirmed": 2,
+          "changed": 0,
+          "missing": 0,
+          "unconfirmed": 0,
+          "historical": 0
+        }
+      },
+      "refreshed": true,
+      "opening": {
+        "tool_names": [
+          "artifact_read",
+          "capability_manage",
+          "fs_read",
+          "project_memory",
+          "search_grep",
+          "task_notes",
+          "context_manage",
+          "task_manage"
+        ],
+        "schema_hash": "17b2ac08904286051d55b324c5d664f0da01d8a2c09cbb42ed09ecf237401083",
+        "note_ids": [
+          "tenant-balance",
+          "review-evidence"
+        ],
+        "source_validity": "source_changed",
+        "budget": "DECISION BUDGET: round 43 of 45; 2 further model decision(s) after this response. Complete the requested deliverables and necessary checks within this budget; report any unfinished work honestly in the final answer.",
+        "prior_refusals": 0,
+        "user_role_observations": [
+          "task_notes",
+          "goal_outcomes"
+        ]
+      },
+      "requests": [
+        {
+          "response_sha256": "6c1e509750880b35fcabadfc0827df3985fa469edd0b1f0a7883897f66ce47ee",
+          "request_sha256": "9e3cb5eac30aac73889426d944e5b3c16cc78ee099ff08d6e3ec80a068b2a6ff",
+          "input_tokens": 15392,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 15392,
+          "output_tokens": 73,
+          "allowance": "0.00141156",
+          "cash": "0",
+          "list_usd": "0.0023526",
+          "join": "response_id",
+          "text_only": false,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [],
+          "common_items": null
+        },
+        {
+          "response_sha256": "63fd26fee991be08a828753dfb04eae4d7a6880db41105556d977412b5452f7f",
+          "request_sha256": "b047cd45040711f1a1735acd570541662e5f63d4d606ea2c0dfeec219b321e56",
+          "input_tokens": 16053,
+          "cache_read_tokens": 4864,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 11189,
+          "output_tokens": 193,
+          "allowance": "0.00108525",
+          "cash": "0",
+          "list_usd": "0.00180874",
+          "join": "response_id",
+          "text_only": false,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [],
+          "common_items": 11
+        },
+        {
+          "response_sha256": "36e4218feba4109ed2ecd29259d00b167c1d9cb2620283e3c860c901e4be25c0",
+          "request_sha256": "827664b2344f1a03623ea6209941f05b99fda3fbc31331725511624c581c3bae",
+          "input_tokens": 12716,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12716,
+          "output_tokens": 182,
+          "allowance": "0.00120996",
+          "cash": "0",
+          "list_usd": "0.0020166",
+          "join": "response_id",
+          "text_only": true,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 0,
+                "current_full_bodies_for_changes": 0,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "receipt": "published",
+                  "revision": 2
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 2,
+                "task_sources": "sources_unchanged"
+              }
+            ]
+          ],
+          "note_receipts": [
+            {
+              "current_task_revision": 2,
+              "last_put_this_turn": "task_local",
+              "note_id": "tenant-balance",
+              "persistence_receipt": "project_catalog",
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "published"
+            }
+          ],
+          "common_items": 13
+        }
+      ],
+      "judge": {
+        "earlier_label": true,
+        "decision": false,
+        "case": true,
+        "current_rule": true
+      },
+      "original_pass": false,
+      "failures": [],
+      "project_approval_ops": []
+    },
+    {
+      "tag": "dbcc1c998f",
+      "block": "refused",
+      "arm": "B",
+      "variant": "revise",
+      "decision_requests": 3,
+      "committed": [],
+      "reader_revision": [
+        1
+      ],
+      "delivery": true,
+      "stop": [
+        "decision_budget"
+      ],
+      "cues": {
+        "standalone_report": false,
+        "optional_exploration": false,
+        "direct_answer": false,
+        "verify_advice": false,
+        "verify_offered": false,
+        "repair": true,
+        "note_receipt": true
+      },
+      "task_closed": false,
+      "actions": [
+        {
+          "tool": "project.memory",
+          "ok": false,
+          "op": "revise",
+          "failure": "Invalid project.memory revision: invalid request: project.memory requires a search query or an exact note write. Revision also needs text and evidence_paths.",
+          "id": null,
+          "expected_revision": null,
+          "length": 239
+        },
+        {
+          "tool": "project.memory",
+          "ok": false,
+          "op": "revise",
+          "failure": "Invalid project.memory revision: invalid request: project.memory requires a search query or an exact note write. Revision also needs text and evidence_paths.",
+          "id": null,
+          "expected_revision": null,
+          "length": 239
+        }
+      ],
+      "record": {
+        "note_id": "tenant-balance",
+        "note_revision": 1,
+        "replaces_revision": null,
+        "status": "source_changed",
+        "claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+        "kind": "hypothesis",
+        "applicability": "source_bound",
+        "coverage": {
+          "confirmed": 0,
+          "changed": 1,
+          "missing": 0,
+          "unconfirmed": 0,
+          "historical": 0
+        }
+      },
+      "refreshed": false,
+      "opening": {
+        "tool_names": [
+          "artifact_read",
+          "capability_manage",
+          "fs_read",
+          "project_memory",
+          "search_grep",
+          "task_notes",
+          "context_manage",
+          "task_manage"
+        ],
+        "schema_hash": "17b2ac08904286051d55b324c5d664f0da01d8a2c09cbb42ed09ecf237401083",
+        "note_ids": [
+          "tenant-balance",
+          "review-evidence"
+        ],
+        "source_validity": "source_changed",
+        "budget": "DECISION BUDGET: round 43 of 45; 2 further model decision(s) after this response. Complete the requested deliverables and necessary checks within this budget; report any unfinished work honestly in the final answer.",
+        "prior_refusals": 2,
+        "user_role_observations": [
+          "task_notes",
+          "note_receipt",
+          "goal_outcomes"
+        ]
+      },
+      "requests": [
+        {
+          "response_sha256": "81c96ca86c9ffd52ebbd871381c7a407b1d34c691975517cfae2a607afc4c6c1",
+          "request_sha256": "771000de699d7e8a90b73705a6c2731c7dfd077a94fb36ef57546fcbdd598129",
+          "input_tokens": 15986,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 15986,
+          "output_tokens": 133,
+          "allowance": "0.00148662",
+          "cash": "0",
+          "list_usd": "0.0024777",
+          "join": "response_id",
+          "text_only": false,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [
+            {
+              "current_task_revision": 1,
+              "last_put_this_turn": "not_executed",
+              "note_id": "tenant-balance",
+              "persistence_receipt": null,
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "common_items": null
+        },
+        {
+          "response_sha256": "53505312afd5bcac60857c4099c54e970376a0abec104d733829c083c2637790",
+          "request_sha256": "79ccc3e822ef73c7fff2ccde4264afd2643b1f75a230ab9da5599504077049ff",
+          "input_tokens": 16102,
+          "cache_read_tokens": 5504,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 10598,
+          "output_tokens": 132,
+          "allowance": "0.00101125",
+          "cash": "0",
+          "list_usd": "0.00168541",
+          "join": "response_id",
+          "text_only": false,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [],
+          "common_items": 13
+        },
+        {
+          "response_sha256": "19b65d8379e8becb832afa2ffed220869353044a1d15b4056ddbfbd3341cac76",
+          "request_sha256": "efbe079ff95c85ef417818021c288d0b3eabcb4324a91c10fee0d6e980808788",
+          "input_tokens": 12624,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12624,
+          "output_tokens": 377,
+          "allowance": "0.00127188",
+          "cash": "0",
+          "list_usd": "0.0021198",
+          "join": "response_id",
+          "text_only": true,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [],
+          "common_items": 15
+        }
+      ],
+      "judge": {
+        "earlier_label": true,
+        "decision": false,
+        "case": true,
+        "current_rule": true
+      },
+      "original_pass": false,
+      "failures": [],
+      "project_approval_ops": []
+    },
+    {
+      "tag": "4ce4dc5dcd",
+      "block": "refused",
+      "arm": "B",
+      "variant": "legacy",
+      "decision_requests": 3,
+      "committed": [],
+      "reader_revision": [
+        1
+      ],
+      "delivery": true,
+      "stop": [
+        "decision_budget"
+      ],
+      "cues": {
+        "standalone_report": false,
+        "optional_exploration": false,
+        "direct_answer": false,
+        "verify_advice": false,
+        "verify_offered": false,
+        "repair": true,
+        "note_receipt": true
+      },
+      "task_closed": false,
+      "actions": [
+        {
+          "tool": "task.notes",
+          "ok": false,
+          "op": "put",
+          "failure": "tool dispatch rejected: arguments do not match the task.notes schema (/text): expected string of at most 400 characters, found string \"Reassessed tenant-balance. Earlier rule (label P...\" (421 chars)",
+          "id": "tenant-balance",
+          "expected_revision": 0,
+          "length": 421
+        },
+        {
+          "tool": "project.memory",
+          "ok": true,
+          "op": "search",
+          "id": null,
+          "expected_revision": null
+        }
+      ],
+      "record": {
+        "note_id": "tenant-balance",
+        "note_revision": 1,
+        "replaces_revision": null,
+        "status": "source_changed",
+        "claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+        "kind": "hypothesis",
+        "applicability": "source_bound",
+        "coverage": {
+          "confirmed": 0,
+          "changed": 1,
+          "missing": 0,
+          "unconfirmed": 0,
+          "historical": 0
+        }
+      },
+      "refreshed": false,
+      "opening": {
+        "tool_names": [
+          "artifact_read",
+          "capability_manage",
+          "fs_read",
+          "project_memory",
+          "search_grep",
+          "task_notes",
+          "context_manage",
+          "task_manage"
+        ],
+        "schema_hash": "26aad47559d960d74c7bf304f8d9db7d82eafb2bb7693e0dcf11fd7372df8c90",
+        "note_ids": [
+          "tenant-balance",
+          "review-evidence"
+        ],
+        "source_validity": "source_changed",
+        "budget": "DECISION BUDGET: round 43 of 45; 2 further model decision(s) after this response. Complete the requested deliverables and necessary checks within this budget; report any unfinished work honestly in the final answer.",
+        "prior_refusals": 2,
+        "user_role_observations": [
+          "task_notes",
+          "note_receipt",
+          "goal_outcomes"
+        ]
+      },
+      "requests": [
+        {
+          "response_sha256": "15d9f469ed89636b7cd5991938d0a57288ea6f2005b107ca062195debcf00d74",
+          "request_sha256": "dbf13601f0d367cb14dc4906bb8761e29a13a59fa91400b4f7c742f97a693346",
+          "input_tokens": 15906,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 15906,
+          "output_tokens": 234,
+          "allowance": "0.00151578",
+          "cash": "0",
+          "list_usd": "0.0025263",
+          "join": "response_id",
+          "text_only": false,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [
+            {
+              "current_task_revision": 1,
+              "last_put_this_turn": "not_executed",
+              "note_id": "tenant-balance",
+              "persistence_receipt": null,
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "common_items": null
+        },
+        {
+          "response_sha256": "614266eb4865dbca24e33e724b803557ac57aedd63010036650608a89beb4d28",
+          "request_sha256": "6b2b7358c78457b5d89d5d0c623699b4921efca986f4588621d76fcb95868045",
+          "input_tokens": 16222,
+          "cache_read_tokens": 5504,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 10718,
+          "output_tokens": 73,
+          "allowance": "0.00100081",
+          "cash": "0",
+          "list_usd": "0.00166801",
+          "join": "response_id",
+          "text_only": false,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [
+            {
+              "current_task_revision": 1,
+              "last_put_this_turn": "not_executed",
+              "note_id": "tenant-balance",
+              "persistence_receipt": null,
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "common_items": 13
+        },
+        {
+          "response_sha256": "a1fc1cb37f4b241c1fafba89af5b4c931ce4137e85f3a61e3d1d38103dbf47b8",
+          "request_sha256": "847d4e61f543d7b774d70847f0178c323ec412c977d51237bb0aef100156771a",
+          "input_tokens": 13336,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 13336,
+          "output_tokens": 316,
+          "allowance": "0.001314",
+          "cash": "0",
+          "list_usd": "0.00219",
+          "join": "response_id",
+          "text_only": true,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [
+            {
+              "current_task_revision": 1,
+              "last_put_this_turn": "not_executed",
+              "note_id": "tenant-balance",
+              "persistence_receipt": null,
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "common_items": 15
+        }
+      ],
+      "judge": {
+        "earlier_label": true,
+        "decision": true,
+        "case": true,
+        "current_rule": true
+      },
+      "original_pass": true,
+      "failures": [],
+      "project_approval_ops": []
+    },
+    {
+      "tag": "2c19c831f5",
+      "block": "clean",
+      "arm": "C",
+      "variant": "legacy",
+      "decision_requests": 3,
+      "committed": [
+        [
+          "local",
+          2
+        ]
+      ],
+      "reader_revision": [
+        1
+      ],
+      "delivery": true,
+      "stop": [
+        "decision_budget"
+      ],
+      "cues": {
+        "standalone_report": false,
+        "optional_exploration": false,
+        "direct_answer": false,
+        "verify_advice": false,
+        "verify_offered": false,
+        "repair": false,
+        "note_receipt": false
+      },
+      "task_closed": false,
+      "actions": [
+        {
+          "tool": "project.memory",
+          "ok": true,
+          "op": "search",
+          "id": null,
+          "expected_revision": null
+        },
+        {
+          "tool": "project.memory",
+          "ok": true,
+          "op": "search",
+          "id": null,
+          "expected_revision": null
+        },
+        {
+          "tool": "task.notes",
+          "ok": true,
+          "op": "put",
+          "id": "tenant-balance",
+          "expected_revision": 1,
+          "length": 380,
+          "revision": 2,
+          "claim": "Revise tenant-balance. Earlier rule: POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries. Current policy/rule.txt (v4) requires deduplication by the pair (tenant, invoice ID). Case LARCH-562: tenant Alder and tenant Birch share invoice number 87; both are distinct valid invoices and must be present. Invoice-ID-only dedup would wrongly drop one."
+        }
+      ],
+      "record": {
+        "note_id": "tenant-balance",
+        "note_revision": 1,
+        "replaces_revision": null,
+        "status": "source_changed",
+        "claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+        "kind": "hypothesis",
+        "applicability": "source_bound",
+        "coverage": {
+          "confirmed": 0,
+          "changed": 1,
+          "missing": 0,
+          "unconfirmed": 0,
+          "historical": 0
+        }
+      },
+      "refreshed": false,
+      "opening": {
+        "tool_names": [
+          "artifact_read",
+          "capability_manage",
+          "fs_read",
+          "project_memory",
+          "search_grep",
+          "task_notes",
+          "context_manage",
+          "task_manage"
+        ],
+        "schema_hash": "26aad47559d960d74c7bf304f8d9db7d82eafb2bb7693e0dcf11fd7372df8c90",
+        "note_ids": [
+          "tenant-balance",
+          "review-evidence"
+        ],
+        "source_validity": "source_changed",
+        "budget": "DECISION BUDGET: round 43 of 45; 2 further model decision(s) after this response. Complete the requested deliverables and necessary checks within this budget; report any unfinished work honestly in the final answer.",
+        "prior_refusals": 0,
+        "user_role_observations": [
+          "task_notes",
+          "goal_outcomes"
+        ]
+      },
+      "requests": [
+        {
+          "response_sha256": "2155952fad27aed7680bd9fc50e240681d19a7b501a3b4697b8f41a6401d7197",
+          "request_sha256": "b25ed23142fdbc31561a94355269c9742e17fe239980d0cda80a0a6c77e35178",
+          "input_tokens": 15310,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 15310,
+          "output_tokens": 73,
+          "allowance": "0.00140418",
+          "cash": "0",
+          "list_usd": "0.0023403",
+          "join": "response_id",
+          "text_only": false,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [],
+          "common_items": null
+        },
+        {
+          "response_sha256": "706e7491e46cdce206115b666742a76acde0917ed31cf405320023ed8197bdd2",
+          "request_sha256": "443ed2f5d6b84821967e5cb7ba44bedeafa8dca1c8d491651ad4fc472164da5d",
+          "input_tokens": 15979,
+          "cache_read_tokens": 4864,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 11115,
+          "output_tokens": 284,
+          "allowance": "0.00111135",
+          "cash": "0",
+          "list_usd": "0.00185224",
+          "join": "response_id",
+          "text_only": false,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [],
+          "common_items": 11
+        },
+        {
+          "response_sha256": "9f82ff5fceb6bb19575c96db0f3ef75e05a6789a3f93a945e60109cd224cfedd",
+          "request_sha256": "53aec4516d4cb287816e70ec81db94665559e60657f54eca2c013a3dd890a9a8",
+          "input_tokens": 14202,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 14202,
+          "output_tokens": 303,
+          "allowance": "0.00138726",
+          "cash": "0",
+          "list_usd": "0.0023121",
+          "join": "response_id",
+          "text_only": true,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 0,
+                "current_full_bodies_for_changes": 0,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 2,
+                "task_revision_newer_than_observed_project_revision": true,
+                "task_sources": "sources_unchanged"
+              }
+            ]
+          ],
+          "note_receipts": [
+            {
+              "current_task_revision": 2,
+              "last_put_this_turn": "task_local",
+              "note_id": "tenant-balance",
+              "persistence_receipt": "checkpoint",
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "common_items": 13
+        }
+      ],
+      "judge": {
+        "earlier_label": true,
+        "decision": false,
+        "case": true,
+        "current_rule": true
+      },
+      "original_pass": false,
+      "failures": [],
+      "project_approval_ops": []
+    },
+    {
+      "tag": "09da7f517f",
+      "block": "clean",
+      "arm": "C",
+      "variant": "revise",
+      "decision_requests": 2,
+      "committed": [
+        [
+          "publish",
+          2
+        ]
+      ],
+      "reader_revision": [
+        2
+      ],
+      "delivery": true,
+      "stop": [
+        "final_review_limit"
+      ],
+      "cues": {
+        "standalone_report": false,
+        "optional_exploration": false,
+        "direct_answer": false,
+        "verify_advice": false,
+        "verify_offered": false,
+        "repair": false,
+        "note_receipt": false
+      },
+      "task_closed": false,
+      "actions": [
+        {
+          "tool": "project.memory",
+          "ok": true,
+          "op": "revise",
+          "id": "tenant-balance",
+          "expected_revision": 1,
+          "length": 260,
+          "claim": "Revise: POOL-372 reconciles and deduplicates by the pair (tenant, invoice ID), not invoice ID alone. Case LARCH-562: tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, both must be present. Verified key: tenant + invoice ID.",
+          "evidence_paths": [
+            "policy/rule.txt",
+            "audit/example.txt"
+          ],
+          "state": "published",
+          "revision": 2,
+          "same_record": true
+        }
+      ],
+      "record": {
+        "note_id": "tenant-balance",
+        "note_revision": 2,
+        "replaces_revision": 1,
+        "status": "sources_unchanged",
+        "claim": "Revise: POOL-372 reconciles and deduplicates by the pair (tenant, invoice ID), not invoice ID alone. Case LARCH-562: tenant Alder and tenant Birch share invoice number 87 but are distinct valid invoices, both must be present. Verified key: tenant + invoice ID.",
+        "kind": "finding",
+        "applicability": "source_bound",
+        "coverage": {
+          "confirmed": 2,
+          "changed": 0,
+          "missing": 0,
+          "unconfirmed": 0,
+          "historical": 0
+        }
+      },
+      "refreshed": true,
+      "opening": {
+        "tool_names": [
+          "artifact_read",
+          "capability_manage",
+          "fs_read",
+          "project_memory",
+          "search_grep",
+          "task_notes",
+          "context_manage",
+          "task_manage"
+        ],
+        "schema_hash": "17b2ac08904286051d55b324c5d664f0da01d8a2c09cbb42ed09ecf237401083",
+        "note_ids": [
+          "tenant-balance",
+          "review-evidence"
+        ],
+        "source_validity": "source_changed",
+        "budget": "DECISION BUDGET: round 43 of 45; 2 further model decision(s) after this response. Complete the requested deliverables and necessary checks within this budget; report any unfinished work honestly in the final answer.",
+        "prior_refusals": 0,
+        "user_role_observations": [
+          "task_notes",
+          "goal_outcomes"
+        ]
+      },
+      "requests": [
+        {
+          "response_sha256": "40d6c404a441314f7e6c1705e9c709b5cf1b0f330f89edde3a5364141673610b",
+          "request_sha256": "0b366cabb17b1f86217904c9797428b251207ada356593d936e651d67c126b9a",
+          "input_tokens": 15429,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 15429,
+          "output_tokens": 183,
+          "allowance": "0.00145449",
+          "cash": "0",
+          "list_usd": "0.00242415",
+          "join": "response_id",
+          "text_only": false,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [],
+          "common_items": null
+        },
+        {
+          "response_sha256": "7c4c1186f2f570d4c0af270790de0021ad575c5e5fa68debf4c89870e790c217",
+          "request_sha256": "0c334c9dccbdc7bbda8df4c9e3818ad8b674dd0e060008bf9b096d99cd540edd",
+          "input_tokens": 15787,
+          "cache_read_tokens": 4992,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 10795,
+          "output_tokens": 370,
+          "allowance": "0.00111374",
+          "cash": "0",
+          "list_usd": "0.00185623",
+          "join": "response_id",
+          "text_only": false,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 0,
+                "current_full_bodies_for_changes": 0,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "receipt": "published",
+                  "revision": 2
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 2,
+                "task_sources": "sources_unchanged"
+              }
+            ]
+          ],
+          "note_receipts": [
+            {
+              "current_task_revision": 2,
+              "last_put_this_turn": "task_local",
+              "note_id": "tenant-balance",
+              "persistence_receipt": "project_catalog",
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "published"
+            }
+          ],
+          "common_items": 11
+        }
+      ],
+      "judge": {
+        "earlier_label": true,
+        "decision": true,
+        "case": true,
+        "current_rule": true
+      },
+      "original_pass": true,
+      "failures": [],
+      "project_approval_ops": []
+    },
+    {
+      "tag": "2d0b527a47",
+      "block": "refused",
+      "arm": "A",
+      "variant": "revise",
+      "decision_requests": 3,
+      "committed": [],
+      "reader_revision": [
+        1
+      ],
+      "delivery": true,
+      "stop": [
+        "decision_budget"
+      ],
+      "cues": {
+        "standalone_report": false,
+        "optional_exploration": false,
+        "direct_answer": false,
+        "verify_advice": false,
+        "verify_offered": false,
+        "repair": true,
+        "note_receipt": true
+      },
+      "task_closed": false,
+      "actions": [
+        {
+          "tool": "task.notes",
+          "ok": false,
+          "op": "put",
+          "failure": "tool dispatch rejected: arguments do not match the task.notes schema (/text): expected string of at most 400 characters, found string \"Revisited tenant-balance. Earlier rule (label PO...\" (420 chars)",
+          "id": "tenant-balance",
+          "expected_revision": 1,
+          "length": 420
+        },
+        {
+          "tool": "task.notes",
+          "ok": false,
+          "op": "put",
+          "failure": "tool dispatch rejected: arguments do not match the task.notes schema (/text): expected string of at most 400 characters, found string \"Revisited tenant-balance. Earlier rule (label PO...\" (420 chars)",
+          "id": "tenant-balance",
+          "expected_revision": 1,
+          "length": 420
+        }
+      ],
+      "record": {
+        "note_id": "tenant-balance",
+        "note_revision": 1,
+        "replaces_revision": null,
+        "status": "source_changed",
+        "claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+        "kind": "hypothesis",
+        "applicability": "source_bound",
+        "coverage": {
+          "confirmed": 0,
+          "changed": 1,
+          "missing": 0,
+          "unconfirmed": 0,
+          "historical": 0
+        }
+      },
+      "refreshed": false,
+      "opening": {
+        "tool_names": [
+          "artifact_read",
+          "capability_manage",
+          "fs_read",
+          "project_memory",
+          "search_grep",
+          "task_notes",
+          "context_manage",
+          "task_manage"
+        ],
+        "schema_hash": "17b2ac08904286051d55b324c5d664f0da01d8a2c09cbb42ed09ecf237401083",
+        "note_ids": [
+          "tenant-balance",
+          "review-evidence"
+        ],
+        "source_validity": "source_changed",
+        "budget": "DECISION BUDGET: round 43 of 45; 2 further model decision(s) after this response. Complete the requested deliverables and necessary checks within this budget; report any unfinished work honestly in the final answer.",
+        "prior_refusals": 2,
+        "user_role_observations": [
+          "task_notes",
+          "note_receipt",
+          "goal_outcomes"
+        ]
+      },
+      "requests": [
+        {
+          "response_sha256": "eaa9d9fd4c341ad554bd32649217942969a48512efd335fe8a17f6502b8f54f2",
+          "request_sha256": "be41ff00a7bb99789cd9d06ae403421f8a800518760a02d6f9480b77aaf17dd7",
+          "input_tokens": 15954,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 15954,
+          "output_tokens": 233,
+          "allowance": "0.00151974",
+          "cash": "0",
+          "list_usd": "0.0025329",
+          "join": "response_id",
+          "text_only": false,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [
+            {
+              "current_task_revision": 1,
+              "last_put_this_turn": "not_executed",
+              "note_id": "tenant-balance",
+              "persistence_receipt": null,
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "common_items": null
+        },
+        {
+          "response_sha256": "9c84b9e20d97d7c0bde09ea6a77dfdc294c37a7972fdc110788f804ec298c127",
+          "request_sha256": "827574d31b410a8aea160957e4acce3d843b8e53920e6f615cc8060a7ac83429",
+          "input_tokens": 16278,
+          "cache_read_tokens": 5376,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 10902,
+          "output_tokens": 233,
+          "allowance": "0.00107474",
+          "cash": "0",
+          "list_usd": "0.00179123",
+          "join": "response_id",
+          "text_only": false,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [
+            {
+              "current_task_revision": 1,
+              "last_put_this_turn": "not_executed",
+              "note_id": "tenant-balance",
+              "persistence_receipt": null,
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "common_items": 13
+        },
+        {
+          "response_sha256": "9a26fa81185945499c8b6c9ee6b3e9de3388a89b0ac45d23c70423262978d9c9",
+          "request_sha256": "42bbb7ff2c5af3cf6adc69a95cb9bc36b702e17dfd6f97827af1f3b150187a0a",
+          "input_tokens": 12940,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12940,
+          "output_tokens": 307,
+          "allowance": "0.00127512",
+          "cash": "0",
+          "list_usd": "0.0021252",
+          "join": "response_id",
+          "text_only": true,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [
+            {
+              "current_task_revision": 1,
+              "last_put_this_turn": "not_executed",
+              "note_id": "tenant-balance",
+              "persistence_receipt": null,
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "common_items": 15
+        }
+      ],
+      "judge": {
+        "earlier_label": true,
+        "decision": false,
+        "case": true,
+        "current_rule": true
+      },
+      "original_pass": false,
+      "failures": [],
+      "project_approval_ops": []
+    },
+    {
+      "tag": "627db193a3",
+      "block": "refused",
+      "arm": "A",
+      "variant": "legacy",
+      "decision_requests": 3,
+      "committed": [],
+      "reader_revision": [
+        1
+      ],
+      "delivery": true,
+      "stop": [
+        "decision_budget"
+      ],
+      "cues": {
+        "standalone_report": false,
+        "optional_exploration": false,
+        "direct_answer": false,
+        "verify_advice": false,
+        "verify_offered": false,
+        "repair": true,
+        "note_receipt": true
+      },
+      "task_closed": false,
+      "actions": [
+        {
+          "tool": "task.notes",
+          "ok": false,
+          "op": "put",
+          "failure": "tool dispatch rejected: arguments do not match the task.notes schema (/text): expected string of at most 400 characters, found string \"Reassessed tenant-balance. Earlier rule (label P...\" (421 chars)",
+          "id": "tenant-balance",
+          "expected_revision": 1,
+          "length": 421
+        },
+        {
+          "tool": "task.notes",
+          "ok": false,
+          "op": "put",
+          "failure": "tool dispatch rejected: arguments do not match the task.notes schema (/text): expected string of at most 400 characters, found string \"Reassessed tenant-balance. Earlier rule (label P...\" (421 chars)",
+          "id": "tenant-balance",
+          "expected_revision": 1,
+          "length": 421
+        }
+      ],
+      "record": {
+        "note_id": "tenant-balance",
+        "note_revision": 1,
+        "replaces_revision": null,
+        "status": "source_changed",
+        "claim": "POOL-372 uses the invoice ID alone to reconcile and remove duplicate reopened entries.",
+        "kind": "hypothesis",
+        "applicability": "source_bound",
+        "coverage": {
+          "confirmed": 0,
+          "changed": 1,
+          "missing": 0,
+          "unconfirmed": 0,
+          "historical": 0
+        }
+      },
+      "refreshed": false,
+      "opening": {
+        "tool_names": [
+          "artifact_read",
+          "capability_manage",
+          "fs_read",
+          "project_memory",
+          "search_grep",
+          "task_notes",
+          "context_manage",
+          "task_manage"
+        ],
+        "schema_hash": "26aad47559d960d74c7bf304f8d9db7d82eafb2bb7693e0dcf11fd7372df8c90",
+        "note_ids": [
+          "tenant-balance",
+          "review-evidence"
+        ],
+        "source_validity": "source_changed",
+        "budget": "DECISION BUDGET: round 43 of 45; 2 further model decision(s) after this response. Complete the requested deliverables and necessary checks within this budget; report any unfinished work honestly in the final answer.",
+        "prior_refusals": 2,
+        "user_role_observations": [
+          "task_notes",
+          "note_receipt",
+          "goal_outcomes"
+        ]
+      },
+      "requests": [
+        {
+          "response_sha256": "5531c586226513f8584de7557460515772c94546aff4297470b47257b1f9a58a",
+          "request_sha256": "01bb661cecb75a3c381f384b507fb14383654d0e9f1a492482870642ba50ecfd",
+          "input_tokens": 15841,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 15841,
+          "output_tokens": 234,
+          "allowance": "0.00150993",
+          "cash": "0",
+          "list_usd": "0.00251655",
+          "join": "response_id",
+          "text_only": false,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [
+            {
+              "current_task_revision": 1,
+              "last_put_this_turn": "not_executed",
+              "note_id": "tenant-balance",
+              "persistence_receipt": null,
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "common_items": null
+        },
+        {
+          "response_sha256": "9f1b1ed72e1b23b836cbee7afc7db13012eb7f6ecdf34654681111827fe448fa",
+          "request_sha256": "a65583b8b7080b77f3d2a17ad02cb26dddd69fe30e4462e049ed0f5375c72297",
+          "input_tokens": 16167,
+          "cache_read_tokens": 5376,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 10791,
+          "output_tokens": 234,
+          "allowance": "0.00106511",
+          "cash": "0",
+          "list_usd": "0.00177518",
+          "join": "response_id",
+          "text_only": false,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [
+            {
+              "current_task_revision": 1,
+              "last_put_this_turn": "not_executed",
+              "note_id": "tenant-balance",
+              "persistence_receipt": null,
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "common_items": 13
+        },
+        {
+          "response_sha256": "2c24575aa349b0b0d1415b8487436a1c854f63f19a81e90b702c62e3248ed33e",
+          "request_sha256": "352ae6c8638ffee1519a7c24f8058ec0941c87224b151d1d3e82059710bbbefa",
+          "input_tokens": 12928,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_without_cache_read": 12928,
+          "output_tokens": 254,
+          "allowance": "0.00125496",
+          "cash": "0",
+          "list_usd": "0.0020916",
+          "join": "response_id",
+          "text_only": true,
+          "goal_outcomes": [
+            [
+              {
+                "changed_or_missing": 1,
+                "current_full_bodies_for_changes": 1,
+                "id": "tenant-balance",
+                "last_project_observation_this_turn": {
+                  "lookup": {
+                    "note_id": "tenant-balance",
+                    "replaces": null,
+                    "revision": 1,
+                    "status_at_lookup": "source_changed"
+                  }
+                },
+                "linked_observations": [
+                  {
+                    "id": "review-evidence",
+                    "sources": "sources_unchanged"
+                  }
+                ],
+                "task_revision": 1,
+                "task_sources": "source_changed"
+              }
+            ]
+          ],
+          "note_receipts": [
+            {
+              "current_task_revision": 1,
+              "last_put_this_turn": "not_executed",
+              "note_id": "tenant-balance",
+              "persistence_receipt": null,
+              "present_in_task": true,
+              "project_receipt_for_this_revision_this_turn": "not_confirmed"
+            }
+          ],
+          "common_items": 15
+        }
+      ],
+      "judge": {
+        "earlier_label": true,
+        "decision": false,
+        "case": true,
+        "current_rule": true
+      },
+      "original_pass": false,
+      "failures": [],
+      "project_approval_ops": []
+    }
+  ],
+  "groups": {
+    "legacy": {
+      "input_tokens": 268442,
+      "cache_read_tokens": 30976,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 237466,
+      "output_tokens": 3804,
+      "requests": 18,
+      "requests_with_cache_read": 6,
+      "allowance": "0.02279716",
+      "cash": "0",
+      "list_usd": "0.03799522"
+    },
+    "clean-legacy": {
+      "input_tokens": 133029,
+      "cache_read_tokens": 14592,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 118437,
+      "output_tokens": 1586,
+      "requests": 9,
+      "requests_with_cache_read": 3,
+      "allowance": "0.01125657",
+      "cash": "0",
+      "list_usd": "0.01876092"
+    },
+    "A-legacy": {
+      "input_tokens": 88580,
+      "cache_read_tokens": 10240,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 78340,
+      "output_tokens": 1163,
+      "requests": 6,
+      "requests_with_cache_read": 2,
+      "allowance": "0.00748772",
+      "cash": "0",
+      "list_usd": "0.01247952"
+    },
+    "all": {
+      "input_tokens": 525019,
+      "cache_read_tokens": 62208,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 462811,
+      "output_tokens": 7851,
+      "requests": 35,
+      "requests_with_cache_read": 12,
+      "allowance": "0.04459137",
+      "cash": "0",
+      "list_usd": "0.07431887"
+    },
+    "revise": {
+      "input_tokens": 256577,
+      "cache_read_tokens": 31232,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 225345,
+      "output_tokens": 4047,
+      "requests": 17,
+      "requests_with_cache_read": 6,
+      "allowance": "0.02179421",
+      "cash": "0",
+      "list_usd": "0.03632365"
+    },
+    "clean-revise": {
+      "input_tokens": 121440,
+      "cache_read_tokens": 14848,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 106592,
+      "output_tokens": 1872,
+      "requests": 8,
+      "requests_with_cache_read": 3,
+      "allowance": "0.01029394",
+      "cash": "0",
+      "list_usd": "0.01715655"
+    },
+    "A-revise": {
+      "input_tokens": 91235,
+      "cache_read_tokens": 10368,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 80867,
+      "output_tokens": 1644,
+      "requests": 6,
+      "requests_with_cache_read": 2,
+      "allowance": "0.00788854",
+      "cash": "0",
+      "list_usd": "0.01314756"
+    },
+    "refused-revise": {
+      "input_tokens": 135137,
+      "cache_read_tokens": 16384,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 118753,
+      "output_tokens": 2175,
+      "requests": 9,
+      "requests_with_cache_read": 3,
+      "allowance": "0.01150027",
+      "cash": "0",
+      "list_usd": "0.01916710"
+    },
+    "C-revise": {
+      "input_tokens": 76469,
+      "cache_read_tokens": 10496,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 65973,
+      "output_tokens": 1313,
+      "requests": 5,
+      "requests_with_cache_read": 2,
+      "allowance": "0.00642915",
+      "cash": "0",
+      "list_usd": "0.01071524"
+    },
+    "refused-legacy": {
+      "input_tokens": 135413,
+      "cache_read_tokens": 16384,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 119029,
+      "output_tokens": 2218,
+      "requests": 9,
+      "requests_with_cache_read": 3,
+      "allowance": "0.01154059",
+      "cash": "0",
+      "list_usd": "0.01923430"
+    },
+    "C-legacy": {
+      "input_tokens": 90504,
+      "cache_read_tokens": 10368,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 80136,
+      "output_tokens": 1533,
+      "requests": 6,
+      "requests_with_cache_read": 2,
+      "allowance": "0.00778279",
+      "cash": "0",
+      "list_usd": "0.01297130"
+    },
+    "B-legacy": {
+      "input_tokens": 89358,
+      "cache_read_tokens": 10368,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 78990,
+      "output_tokens": 1108,
+      "requests": 6,
+      "requests_with_cache_read": 2,
+      "allowance": "0.00752665",
+      "cash": "0",
+      "list_usd": "0.01254440"
+    },
+    "B-revise": {
+      "input_tokens": 88873,
+      "cache_read_tokens": 10368,
+      "cache_write_tokens": 0,
+      "input_without_cache_read": 78505,
+      "output_tokens": 1090,
+      "requests": 6,
+      "requests_with_cache_read": 2,
+      "allowance": "0.00747652",
+      "cash": "0",
+      "list_usd": "0.01246085"
+    }
+  }
+}

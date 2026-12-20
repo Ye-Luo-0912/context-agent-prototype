@@ -1,0 +1,89 @@
+{
+  "commit": "b7fa0d5155ed732dbebc9d86f0d29f523ac02070",
+  "ubuntu": "24.04.4 LTS",
+  "run_in_live_distribution_as_normal_user": true,
+  "source_git_archive_sha256": "0b37bec16f762fd10120b77cc42ff8d10ea71eec91747f15c60d4cf162322f86",
+  "linux_binary_sha256": "27bc32c0e04e2e7aebadc495e755c069d4556cd65fded53ec960537cecc99704",
+  "libraries": {
+    "agent-compose": {
+      "passed": 86,
+      "failed": 0,
+      "ignored": 1
+    },
+    "agent-contracts": {
+      "passed": 320,
+      "failed": 0,
+      "ignored": 0
+    },
+    "agent-runtime": {
+      "passed": 827,
+      "failed": 0,
+      "ignored": 2
+    },
+    "tool-runtime": {
+      "passed": 436,
+      "failed": 0,
+      "ignored": 3
+    }
+  },
+  "history_openings": [
+    {
+      "mode": "rolling",
+      "history": true,
+      "past_middle_revision": true,
+      "earlier_claim": true,
+      "current_claim": true,
+      "separate_hypothesis": true,
+      "middle_write_retained": false,
+      "superseded": [
+        {
+          "claim": "PINE-659: suspend the queue-cache hypothesis because the queue-only export was absent. Reconsider when reports/queue-only.json appears on the same layout and can be checked for the dropped priority.",
+          "kind": "failure",
+          "recorded_paths": [
+            "reports/queue-only.json"
+          ],
+          "revision": 2
+        }
+      ]
+    },
+    {
+      "mode": "cold",
+      "history": true,
+      "past_middle_revision": true,
+      "earlier_claim": true,
+      "current_claim": true,
+      "separate_hypothesis": true,
+      "middle_write_retained": false,
+      "superseded": [
+        {
+          "claim": "PINE-659: suspend the queue-cache hypothesis because the queue-only export was absent. Reconsider when reports/queue-only.json appears on the same layout and can be checked for the dropped priority.",
+          "kind": "failure",
+          "recorded_paths": [
+            "reports/queue-only.json"
+          ],
+          "revision": 2
+        },
+        {
+          "claim": "IBIS-372: the queue cache might strip priority before merge.",
+          "kind": "hypothesis",
+          "recorded_paths": [
+            "reports/header.txt"
+          ],
+          "revision": 1
+        }
+      ]
+    }
+  ],
+  "exact_lookup": {
+    "requested": 2,
+    "status": "superseded",
+    "earlier_absent_path": "reports/queue-only.json",
+    "current_status": "source_changed",
+    "revision_999_empty": true,
+    "current_revision": 3
+  },
+  "prior_native_regressions": [
+    "task_note_selection_trial",
+    "project_recall_native"
+  ]
+}
