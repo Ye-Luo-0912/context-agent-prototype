@@ -49,11 +49,9 @@ fn memory_autonomy_reuse_signal(
         "multiple_verified_sources"
     };
     Some(json!({
-        "verified_source_count": verified_source_count,
-        "verification_runs": verification_runs,
-        "repeated_verification": repeated_verification,
-        "source_change_observed": source_change_observed,
-        "reason": reason
+        "reason": reason,
+        "sources": verified_source_count,
+        "runs": verification_runs
     }))
 }
 
@@ -966,15 +964,15 @@ mod tests {
 
         let repeated = memory_autonomy_reuse_signal(1, 2, 2, false).unwrap();
         assert_eq!(repeated["reason"], "repeated_verification");
-        assert_eq!(repeated["repeated_verification"], true);
+        assert_eq!(repeated["sources"], 1);
+        assert_eq!(repeated["runs"], 2);
 
         let changed = memory_autonomy_reuse_signal(1, 1, 1, true).unwrap();
         assert_eq!(changed["reason"], "verification_identity_changed");
-        assert_eq!(changed["source_change_observed"], true);
 
         let multiple = memory_autonomy_reuse_signal(2, 1, 1, false).unwrap();
         assert_eq!(multiple["reason"], "multiple_verified_sources");
-        assert_eq!(multiple["verified_source_count"], 2);
+        assert_eq!(multiple["sources"], 2);
     }
 
     #[test]
