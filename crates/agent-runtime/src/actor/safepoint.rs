@@ -473,8 +473,16 @@ impl RuntimeActor {
     }
 
     pub(super) async fn checkpoint_before_autonomous_effect(&mut self) -> AgentResult<()> {
+        self.checkpoint_evidence_boundary(CheckpointDebtReason::BeforeAutonomousEffect)
+            .await
+    }
+
+    pub(super) async fn checkpoint_evidence_boundary(
+        &mut self,
+        reason: CheckpointDebtReason,
+    ) -> AgentResult<()> {
         self.await_pending_checkpoint().await?;
-        self.accrue_checkpoint_debt(CheckpointDebtReason::BeforeAutonomousEffect);
+        self.accrue_checkpoint_debt(reason);
         self.capture_resume_safe_point(false).await;
         self.continuation_durability_gate().await
     }

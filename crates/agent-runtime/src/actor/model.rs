@@ -3108,13 +3108,6 @@ impl RuntimeActor {
                 }
             }
         }
-        let _research_report = Box::pin(self.current_research_report())
-            .await
-            .filter(|report| {
-                final_inputs.append_message_if_fits(report, max_input_budget, |input| {
-                    &mut input.current_state_frame
-                })
-            });
         let mut wire = Box::pin(self.closeout_wire_room(&final_inputs.actual.input)).await;
         let has_review = evidence_review.is_some();
         let review_source_current = evidence_review
@@ -3173,6 +3166,20 @@ impl RuntimeActor {
             .and_then(|(review, note)| review.file_review_handoff(turn_id, &note.message));
         let review_included =
             final_inputs.append_priced_state_note(report, extra_note_limit, wire.as_mut());
+        // Research competes only for the room left by current parent evidence.
+        // Reprice each projection on every repack, including trusted byte limits.
+        let research_included = if let Some(packet) = Box::pin(self.current_research_report()).await
+        {
+            let mut price = |message| {
+                final_inputs.price_state_note(message, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                })
+            };
+            let selected = price(packet.report).or_else(|| packet.compact.and_then(price));
+            final_inputs.append_priced_state_note(selected, extra_note_limit, wire.as_mut())
+        } else {
+            false
+        };
         if let Some(preview) = final_inputs.actual.body_cache_stats.project_preview.take() {
             let (call_id, text) = *preview;
             let priced = final_inputs.price_state_note(
@@ -3833,6 +3840,13 @@ impl RuntimeActor {
             for window in review.current_files() {
                 reply_sources.add_file(window);
             }
+        }
+        if research_included
+            && let Err(error) = Box::pin(self.retain_selected_research_handoff()).await
+        {
+            self.fail_round_preparation("research_handoff_checkpoint", error)
+                .await;
+            return;
         }
         let tool_surface = surface_plan.into_snapshot(surface_revision);
         let operation_id = OperationId::new();

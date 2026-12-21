@@ -2533,18 +2533,18 @@ impl RuntimeActor {
             } => {
                 let failed_research = self.is_research_operation(completion.operation.operation_id);
                 if failed_research {
-                    self.close_research();
-                    if let Some(usage) = usage.as_ref().filter(|usage| usage.covers_dispatch()) {
+                    let operation_id = completion.operation.operation_id;
+                    let covered_usage = usage.as_ref().filter(|usage| usage.covers_dispatch());
+                    if let Some(usage) = covered_usage {
                         if !self
-                            .settle_model_round_usage(
-                                completion.operation.operation_id,
-                                model_role,
-                                usage,
-                            )
+                            .settle_model_round_usage(operation_id, model_role, usage)
                             .await
                         {
+                            Box::pin(self.finish_failed_research(operation_id, class, None)).await;
                             return;
                         }
+                        Box::pin(self.finish_failed_research(operation_id, class, Some(usage)))
+                            .await;
                         let _ = self
                             .core
                             .emit_warning(
@@ -2555,6 +2555,7 @@ impl RuntimeActor {
                         self.drain_queued_user_input(op_tx).await;
                         return;
                     }
+                    Box::pin(self.finish_failed_research(operation_id, class, None)).await;
                 }
                 if self.is_evidence_review_operation(completion.operation.operation_id) {
                     self.settle_failed_evidence_review(

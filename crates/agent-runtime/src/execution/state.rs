@@ -333,6 +333,11 @@ pub struct ExecutionState {
     /// materializes a body after checking the current file revision.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub carried_reads: Vec<super::body_cache::CarriedReadBody>,
+    /// A bounded advisory child report bound to the current directive and
+    /// exact source revisions. It is reauthorized before reuse.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub research_handoff: Option<Box<crate::research::RetainedResearchHandoff>>,
+
     /// Preferences committed with a reply. A label cannot keep a body alive.
     #[doc(hidden)]
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1318,6 +1323,7 @@ impl ExecutionState {
         self.repair_focus = None;
         self.file_revalidation_cursor = None;
         self.directive_revision = self.directive_revision.saturating_add(1);
+        self.research_handoff = None;
         // A fresh user directive is a new liveness episode. TaskContinuation
         // deliberately bypasses this method and therefore preserves an
         // in-flight repair across checkpoint/restore.
@@ -4314,6 +4320,13 @@ pub(crate) fn validate_execution_state(state: &ExecutionState) -> Result<(), Str
         return Err("comparison history exceeds its bounds".into());
     }
     state.task_notes.validate(None)?;
+    if state
+        .research_handoff
+        .as_ref()
+        .is_some_and(|handoff| !handoff.is_bounded(state.directive_revision))
+    {
+        return Err("invalid retained research handoff".into());
+    }
     if state.interpretation_basis.as_ref().is_some_and(|basis| {
         basis.windows.is_empty()
             || basis.windows.len() > MAX_INTERPRETATION_WINDOWS

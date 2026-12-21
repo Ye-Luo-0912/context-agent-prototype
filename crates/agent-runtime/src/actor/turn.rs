@@ -4465,6 +4465,7 @@ impl RuntimeActor {
         let usage_audit = self
             .emit_cancelled_usage_row(cleanup_kind, operation_id)
             .await;
+        Box::pin(self.interrupt_research(reason)).await;
         let attempted_maintenance_usage_op = (cleanup_kind == Some(OpKind::Maintenance))
             .then_some(operation_id)
             .flatten();

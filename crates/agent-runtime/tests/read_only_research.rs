@@ -1,11 +1,13 @@
 use agent_contracts::{
-    AgentResult, ModelAttemptProtocol, ModelAttemptState, ModelCapabilities, ModelOutput,
-    ModelRequest, ModelRole, ModelTransport, ModelUsage, RuntimeEvent, RuntimeEventEnvelope,
-    ToolCall, TurnCancelAck,
+    AgentError, AgentResult, EventJournal, ModelAttemptProtocol, ModelAttemptState,
+    ModelCapabilities, ModelOutput, ModelRequest, ModelRole, ModelTransport, ModelUsage,
+    ResearchStopReason, RuntimeEvent, RuntimeEventEnvelope, RuntimeFailureClass, ToolCall,
+    TurnCancelAck, TurnCancellationReason,
 };
 use agent_core::{CoreAuthorityConfig, PolicyApprovalGate};
 use agent_runtime::research::{ResearchConfig, ResearchMode};
 use agent_runtime::{ModuleHost, RuntimeInstance, RuntimeServices};
+use agent_storage::FileEventJournal;
 use agent_workspace::Workspace;
 use context_simple::{SimpleContextConfig, SimpleContextEngine};
 use serde_json::json;
@@ -28,8 +30,16 @@ struct FixtureModel {
     child_entered: Notify,
     release_child: Notify,
     change_source_on_report: Option<PathBuf>,
+    output_limit: Option<OutputLimitSettlement>,
     parent_read: bool,
     change_source_during_parent: Option<PathBuf>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OutputLimitSettlement {
+    Physical,
+    CountersOnly,
+    Unconfirmed,
 }
 
 fn read(id: &str, path: &str) -> ToolCall {
@@ -53,10 +63,15 @@ impl ModelTransport for FixtureModel {
 
     async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
         let attempt = request.attempt_observer.clone().unwrap();
-        let attempt_number = attempt.admit(ModelAttemptProtocol::ChatCompletions).await?;
         let role = request.metadata["runtime_model_role"].as_str();
         let child_round = request.metadata["research_round"].as_u64();
         let is_child = role == Some("read-only-research");
+        let output_limit = self.output_limit.filter(|_| child_round == Some(3));
+        let attempt_number = if output_limit == Some(OutputLimitSettlement::CountersOnly) {
+            None
+        } else {
+            Some(attempt.admit(ModelAttemptProtocol::ChatCompletions).await?)
+        };
         let request_index = {
             let mut requests = self.requests.lock().unwrap();
             let index = requests.len();
@@ -66,6 +81,29 @@ impl ModelTransport for FixtureModel {
         if is_child && self.gate_child {
             self.child_entered.notify_one();
             self.release_child.notified().await;
+        }
+        if child_round == Some(3)
+            && let Some(path) = &self.change_source_on_report
+        {
+            std::fs::write(path, "source updated after child read\n").unwrap();
+        }
+        if let Some(settlement) = output_limit {
+            let usage = ModelUsage {
+                input_tokens: Some(40),
+                output_tokens: Some(768),
+                ..Default::default()
+            };
+            if settlement == OutputLimitSettlement::Physical {
+                attempt
+                    .settle(attempt_number.unwrap(), Some(&usage))
+                    .await?;
+            }
+            return Err(AgentError::failed_with_usage(
+                usage,
+                AgentError::ModelOutputLimit {
+                    reason: "PRIVATE_PROVIDER_DETAIL".into(),
+                },
+            ));
         }
         let mut content = String::new();
         let tool_calls = match child_round {
@@ -80,9 +118,6 @@ impl ModelTransport for FixtureModel {
             ],
             Some(2) => vec![read("right", RIGHT)],
             Some(3) => {
-                if let Some(path) = &self.change_source_on_report {
-                    std::fs::write(path, "source updated after child read\n").unwrap();
-                }
                 content = "Child conclusion links the interface and implementation.".into();
                 Vec::new()
             }
@@ -106,7 +141,9 @@ impl ModelTransport for FixtureModel {
             output_tokens: Some(9),
             ..Default::default()
         };
-        attempt.settle(attempt_number, Some(&usage)).await?;
+        attempt
+            .settle(attempt_number.unwrap(), Some(&usage))
+            .await?;
         Ok(ModelOutput {
             content,
             tool_calls,
@@ -121,6 +158,23 @@ async fn setup(
     model: Arc<FixtureModel>,
     max_tool_rounds: usize,
     mode: ResearchMode,
+) -> RuntimeInstance {
+    setup_with_gate(
+        root,
+        model,
+        max_tool_rounds,
+        mode,
+        Arc::new(PolicyApprovalGate::permissive()),
+    )
+    .await
+}
+
+async fn setup_with_gate(
+    root: &Path,
+    model: Arc<FixtureModel>,
+    max_tool_rounds: usize,
+    mode: ResearchMode,
+    gate: Arc<dyn agent_contracts::ApprovalGate>,
 ) -> RuntimeInstance {
     for (path, body) in [
         (LEFT, "LEFT_PRIVATE_BODY defines the interface\n"),
@@ -137,7 +191,7 @@ async fn setup(
         .with_dynamic_engine_factory(Arc::new(|| {
             Arc::new(SimpleContextEngine::new(SimpleContextConfig::default()))
         }));
-    let services = RuntimeServices::new(
+    let services = RuntimeServices::try_new(
         CoreAuthorityConfig {
             max_tool_rounds,
             ..Default::default()
@@ -145,9 +199,23 @@ async fn setup(
         Arc::new(SimpleContextEngine::new(SimpleContextConfig::default())),
         model,
         Arc::new(tool_runtime::BuiltinToolDispatcher::new((*workspace).clone()).unwrap()),
-        Arc::new(PolicyApprovalGate::permissive()),
-        None,
+        gate,
+        Some(Arc::new(
+            FileEventJournal::open(root.join("research-journal"))
+                .await
+                .unwrap(),
+        )),
+        agent_runtime::AuthorityRecoveryServices::new(
+            Arc::new(
+                agent_storage::FileOperationJournal::open(root.join("operations.jsonl"))
+                    .unwrap()
+                    .0,
+            ),
+            None,
+        ),
     )
+    .unwrap()
+    .with_artifact_workspace(workspace.clone())
     .with_research(config, workspace)
     .unwrap();
     let mut host = ModuleHost::new();
@@ -181,6 +249,118 @@ async fn collect_until(
     })
     .await
     .unwrap()
+}
+
+struct RestoreGate {
+    denied: bool,
+    restored: Mutex<Vec<String>>,
+}
+
+#[async_trait::async_trait]
+impl agent_contracts::ApprovalGate for RestoreGate {
+    async fn authorize(
+        &self,
+        call: &ToolCall,
+        _: &agent_contracts::ToolSpec,
+        _: &agent_contracts::CancellationToken,
+    ) -> AgentResult<agent_contracts::ApprovalDecision> {
+        if call.id.starts_with("research-resume-") {
+            self.restored
+                .lock()
+                .unwrap()
+                .push(call.arguments["path"].as_str().unwrap().to_owned());
+        }
+        Ok(if self.denied {
+            agent_contracts::ApprovalDecision::Deny
+        } else {
+            agent_contracts::ApprovalDecision::Allow
+        })
+    }
+}
+
+#[tokio::test]
+async fn cold_research_handoff_reuses_only_the_same_checked_task_continuation() {
+    let prompt = "Trace the interface.";
+    for case in [
+        "continue",
+        "changed",
+        "different-mode",
+        "new-user",
+        "denied",
+        "wrong-owner",
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let model = Arc::new(FixtureModel::default());
+        let warm = setup(root, model.clone(), 5, ResearchMode::Sequential).await;
+        warm.handle().set_focus(prompt.into()).await.unwrap();
+        let mut events = warm.handle().subscribe();
+        warm.handle().user_message(prompt.into()).await.unwrap();
+        collect_until(&mut events, |e| matches!(e, RuntimeEvent::TurnCompleted)).await;
+        let checkpoint = serde_json::to_vec(&warm.checkpoint().await.unwrap()).unwrap();
+        assert_eq!(model.requests.lock().unwrap().len(), 4);
+        warm.shutdown().await.unwrap();
+
+        let next = Arc::new(FixtureModel::default());
+        let mode = if case == "different-mode" {
+            ResearchMode::Dynamic
+        } else {
+            ResearchMode::Sequential
+        };
+        let gate = Arc::new(RestoreGate {
+            denied: case == "denied",
+            restored: Default::default(),
+        });
+        let cold = setup_with_gate(root, next.clone(), 5, mode, gate.clone()).await;
+        if case == "wrong-owner" {
+            let mut tampered: serde_json::Value = serde_json::from_slice(&checkpoint).unwrap();
+            let h = &mut tampered["tasks"]["tasks"][0]["resume"]["research_handoff"];
+            assert!(h["task_id"].is_string());
+            h["task_id"] = json!(agent_contracts::TaskId::new());
+            assert!(
+                cold.restore(serde_json::from_value(tampered).unwrap())
+                    .await
+                    .is_err()
+            );
+            cold.shutdown().await.unwrap();
+            continue;
+        }
+        if case == "changed" {
+            std::fs::write(root.join(LEFT), "Updated interface\n").unwrap();
+        }
+        cold.restore(serde_json::from_slice(&checkpoint).unwrap())
+            .await
+            .unwrap();
+        let mut events = cold.handle().subscribe();
+        if case == "new-user" {
+            cold.handle().user_message(prompt.into()).await.unwrap();
+        } else {
+            cold.handle().continue_active_task().await.unwrap();
+        }
+        collect_until(&mut events, |e| matches!(e, RuntimeEvent::TurnCompleted)).await;
+        cold.shutdown().await.unwrap();
+        let reqs = next.requests.lock().unwrap();
+        assert_eq!(reqs.len(), if case == "continue" { 1 } else { 4 }, "{case}");
+        let parent = reqs.last().unwrap();
+        if case == "denied" {
+            assert_eq!(gate.restored.lock().unwrap().len(), 1);
+            assert!(parent.messages.iter().all(|m| !m.content.contains(HANDOFF)));
+            continue;
+        }
+        if case == "continue" {
+            assert_eq!(*gate.restored.lock().unwrap(), [LEFT, RIGHT]);
+        }
+        assert!(parent.metadata["research_round"].is_null());
+        assert!(parent.messages.iter().any(|m| m.role == ModelRole::User
+            && m.content.starts_with(HANDOFF)
+            && m.content.contains("Child conclusion")));
+        assert!(
+            parent
+                .messages
+                .iter()
+                .all(|m| !m.content.contains("PRIVATE_BODY"))
+        );
+    }
 }
 
 #[tokio::test]
@@ -267,6 +447,11 @@ async fn research_reads_across_modules_without_dispatching_parent_tools() {
                 .count(),
             4
         );
+        assert!(
+            !seen
+                .iter()
+                .any(|event| matches!(event, RuntimeEvent::ResearchStopped { .. }))
+        );
     }
 }
 
@@ -281,10 +466,18 @@ async fn research_leaves_the_last_decision_for_the_parent() {
         .user_message("Trace the interface.".into())
         .await
         .unwrap();
-    collect_until(&mut events, |event| {
+    let seen = collect_until(&mut events, |event| {
         matches!(event, RuntimeEvent::TurnCompleted)
     })
     .await;
+    assert!(seen.iter().any(|event| matches!(
+        event,
+        RuntimeEvent::ResearchStopped {
+            child_decisions: 1,
+            reason: ResearchStopReason::SharedDecisionBudget,
+            ..
+        }
+    )));
     runtime.shutdown().await.unwrap();
     let requests = model.requests.lock().unwrap();
     assert_eq!(requests.len(), 2);
@@ -312,10 +505,18 @@ async fn research_report_is_withheld_if_a_read_source_changes_before_handoff() {
         .user_message("Trace the interface.".into())
         .await
         .unwrap();
-    collect_until(&mut events, |event| {
+    let seen = collect_until(&mut events, |event| {
         matches!(event, RuntimeEvent::TurnCompleted)
     })
     .await;
+    assert!(seen.iter().any(|event| matches!(
+        event,
+        RuntimeEvent::ResearchStopped {
+            child_decisions: 3,
+            reason: ResearchStopReason::SourceVersionChanged,
+            ..
+        }
+    )));
     runtime.shutdown().await.unwrap();
     let requests = model.requests.lock().unwrap();
     assert_eq!(requests.len(), 4);
@@ -394,7 +595,7 @@ async fn cancelled_child_keeps_its_late_cost_without_resuming_the_parent() {
         .operation_id()
         .unwrap();
     model.release_child.notify_one();
-    collect_until(&mut events, |event| {
+    let seen = collect_until(&mut events, |event| {
         matches!(
             event,
             RuntimeEvent::ModelUsed {
@@ -406,7 +607,189 @@ async fn cancelled_child_keeps_its_late_cost_without_resuming_the_parent() {
         )
     })
     .await;
+    assert!(seen.iter().any(|event| matches!(
+        event,
+        RuntimeEvent::ResearchStopped {
+            operation_id: Some(child_operation),
+            child_decisions: 1,
+            reason: ResearchStopReason::TurnInterrupted {
+                cancellation: TurnCancellationReason::Requested,
+            },
+            ..
+        } if *child_operation == op
+    )));
     runtime.shutdown().await.unwrap();
     assert_eq!(model.requests.lock().unwrap().len(), 1);
     assert!(!root.path().join("must-not-exist.txt").exists());
+}
+
+#[tokio::test]
+async fn child_output_limit_retains_only_verified_read_coverage_and_settles() {
+    let root = tempfile::tempdir().unwrap();
+    let model = Arc::new(FixtureModel {
+        output_limit: Some(OutputLimitSettlement::Physical),
+        ..Default::default()
+    });
+    let runtime = setup(root.path(), model.clone(), 4, ResearchMode::Sequential).await;
+    let handle = runtime.handle();
+    let run_id = handle.run_id();
+    let mut events = handle.subscribe();
+    handle
+        .user_message("Trace the interface.".into())
+        .await
+        .unwrap();
+    collect_until(&mut events, |event| {
+        matches!(event, RuntimeEvent::TurnCompleted)
+    })
+    .await;
+    runtime.shutdown().await.unwrap();
+
+    let op = {
+        let requests = model.requests.lock().unwrap();
+        assert_eq!(requests.len(), 4);
+        assert!(requests[3].metadata["research_round"].is_null());
+        let handoff = requests[3]
+            .messages
+            .iter()
+            .find(|message| message.content.starts_with(HANDOFF))
+            .expect("the parent receives verified evidence after a settled output limit");
+        assert_eq!(handoff.role, ModelRole::User);
+        assert!(handoff.content.contains("Partial (model_output_limit)"));
+        assert!(handoff.content.contains("findings are unresolved"));
+        for path in [LEFT, RIGHT] {
+            let revision = agent_contracts::ContentDigest::sha256_bytes(
+                &std::fs::read(root.path().join(path)).unwrap(),
+            );
+            assert!(
+                handoff
+                    .content
+                    .contains(&json!([path, revision, 1, 1, false]).to_string())
+            );
+        }
+        assert!(handoff.content.contains("Windows shown: 2/2"));
+        for secret in [
+            "PRIVATE_BODY",
+            "PRIVATE_PROVIDER_DETAIL",
+            "outside.txt",
+            "Child conclusion",
+        ] {
+            assert!(!handoff.content.contains(secret));
+        }
+        requests[2]
+            .attempt_observer
+            .as_ref()
+            .unwrap()
+            .operation_id()
+            .unwrap()
+    };
+    let journal = FileEventJournal::open(root.path().join("research-journal"))
+        .await
+        .unwrap();
+    let (rows, complete) = journal.read_tail(run_id, 256).await.unwrap().unwrap();
+    assert!(complete);
+    let reasons: Vec<_> = rows
+        .into_iter()
+        .filter(|row| matches!(row.event, RuntimeEvent::ResearchStopped { .. }))
+        .map(|row| serde_json::to_value(row.event).unwrap())
+        .collect();
+    assert_eq!(reasons.len(), 1);
+    let fact = &reasons[0];
+    assert_eq!(fact["type"], "research_stopped");
+    assert_eq!(fact["operation_id"], json!(op));
+    assert_eq!(fact["child_decisions"], 3);
+    assert_eq!(
+        fact["reason"],
+        json!({
+            "kind": "model_failed",
+            "class": RuntimeFailureClass::ModelOutputLimit,
+            "usage_covers_dispatch": true,
+        })
+    );
+    assert!(!fact.to_string().contains("PRIVATE_PROVIDER_DETAIL"));
+}
+
+#[tokio::test]
+async fn output_limited_child_requires_physical_settlement_and_current_sources_for_handoff() {
+    for (settlement, change_source) in [
+        (OutputLimitSettlement::Physical, true),
+        (OutputLimitSettlement::CountersOnly, false),
+    ] {
+        let root = tempfile::tempdir().unwrap();
+        let model = Arc::new(FixtureModel {
+            output_limit: Some(settlement),
+            change_source_on_report: change_source.then(|| root.path().join(LEFT)),
+            ..Default::default()
+        });
+        let runtime = setup(root.path(), model.clone(), 4, ResearchMode::Sequential).await;
+        let mut events = runtime.handle().subscribe();
+        runtime
+            .handle()
+            .user_message("Trace the interface.".into())
+            .await
+            .unwrap();
+        let seen = collect_until(&mut events, |event| {
+            matches!(event, RuntimeEvent::TurnCompleted)
+        })
+        .await;
+        runtime.shutdown().await.unwrap();
+        let requests = model.requests.lock().unwrap();
+        assert_eq!(requests.len(), 4, "the child is not retried");
+        assert!(
+            requests[3]
+                .messages
+                .iter()
+                .all(|message| !message.content.starts_with(HANDOFF))
+        );
+        assert_eq!(
+            seen.iter().any(|event| matches!(
+                event,
+                RuntimeEvent::ResearchStopped {
+                    reason: ResearchStopReason::SourceVersionChanged,
+                    ..
+                }
+            )),
+            change_source
+        );
+    }
+}
+
+#[tokio::test]
+async fn unconfirmed_child_output_limit_cannot_resume_from_read_coverage() {
+    let root = tempfile::tempdir().unwrap();
+    let model = Arc::new(FixtureModel {
+        output_limit: Some(OutputLimitSettlement::Unconfirmed),
+        ..Default::default()
+    });
+    let runtime = setup(root.path(), model.clone(), 4, ResearchMode::Sequential).await;
+    let mut events = runtime.handle().subscribe();
+    runtime
+        .handle()
+        .user_message("Trace the interface.".into())
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(10), async {
+        let mut stopped = false;
+        loop {
+            match events.recv().await.unwrap().event {
+                RuntimeEvent::ResearchStopped {
+                    reason:
+                        ResearchStopReason::ModelFailed {
+                            class: RuntimeFailureClass::ModelOutputLimit,
+                            usage_covers_dispatch: false,
+                        },
+                    ..
+                } => stopped = true,
+                RuntimeEvent::TurnFailed { .. } => {
+                    assert!(stopped);
+                    break;
+                }
+                RuntimeEvent::TurnCompleted => panic!("unconfirmed work cannot complete"),
+                _ => {}
+            }
+        }
+    })
+    .await
+    .unwrap();
+    runtime.shutdown().await.unwrap();
+    assert_eq!(model.requests.lock().unwrap().len(), 3);
 }

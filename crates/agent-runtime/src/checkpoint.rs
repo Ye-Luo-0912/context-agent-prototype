@@ -50,6 +50,7 @@ pub enum CheckpointDebtReason {
     DirectiveApplied,
     TaskAnchorChanged,
     TaskNotesChanged,
+    ResearchHandoffPrepared,
     ReadWindowsChanged,
     EvidenceReviewRecorded,
     DurableWorkspaceMutation,
@@ -89,6 +90,7 @@ impl CheckpointDebtReason {
             Self::DirectiveApplied => "directive_applied",
             Self::TaskAnchorChanged => "task_anchor_changed",
             Self::TaskNotesChanged => "task_notes_changed",
+            Self::ResearchHandoffPrepared => "research_handoff_prepared",
             Self::ReadWindowsChanged => "read_windows_changed",
             Self::EvidenceReviewRecorded => "evidence_review_recorded",
             Self::DurableWorkspaceMutation => "durable_workspace_mutation",
@@ -1057,6 +1059,17 @@ impl RuntimeCheckpoint {
                 })
                 .and_then(|()| task.resume.validate_validation_task_identity(task.id))
                 .and_then(|()| task.resume.task_notes.validate(Some(task.id)))
+                .and_then(|()| {
+                    if task
+                        .resume
+                        .research_handoff
+                        .as_deref()
+                        .is_some_and(|h| h.task_id != task.id)
+                    {
+                        return Err("retained research belongs to another task".into());
+                    }
+                    Ok(())
+                })
                 .and_then(|()| {
                     crate::execution::read_views::validate(
                         &task.resume.investigations,

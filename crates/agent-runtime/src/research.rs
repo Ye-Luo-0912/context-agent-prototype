@@ -2,11 +2,12 @@
 
 use agent_contracts::{
     AgentError, AgentResult, ContentDigest, ContextEngine, ContextHints, ContextIngress,
-    ContextQuery, ModelInput, ModelMessage, ModelResponseState, ToolCall, ToolExecutionFacts,
-    ToolOutput, ToolResultDisposition, ToolRisk, ToolSpec, TurnFrame, TurnFrameStep,
+    ContextQuery, ModelInput, ModelMessage, ModelResponseState, ResearchStopReason, ToolCall,
+    ToolExecutionFacts, ToolOutput, ToolResultDisposition, ToolRisk, ToolSpec, TurnFrame,
+    TurnFrameStep,
 };
 use agent_workspace::Workspace;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet, HashSet},
@@ -30,6 +31,8 @@ const MAX_BATCH_CALLS: usize = 4;
 const MAX_READ_BATCHES: usize = 12;
 const MAX_TOOL_CALL_BYTES: usize = 1_024;
 const MAX_REPORT_BYTES: usize = 6_144;
+pub(crate) const MAX_REPORT_CHARS: usize = 3_600;
+const MAX_COMPACT_COVERAGE_BYTES: usize = 640;
 const DYNAMIC_CONTEXT_ITEMS: usize = 6;
 const DYNAMIC_CONTEXT_TOKENS: usize = 1_400;
 const DYNAMIC_CONTEXT_BYTES: usize = 5_600;
@@ -42,7 +45,8 @@ const POLICY: &str = "READ-ONLY RESEARCH CHILD\n\
     Return concrete findings with workspace-relative path and line citations, \
     together with missing evidence and questions you could not resolve.";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ResearchMode {
     Sequential,
     Dynamic,
@@ -100,29 +104,114 @@ impl ResearchConfig {
         self.engine_factory = Some(factory);
         self
     }
+
+    pub(crate) fn mode(&self) -> ResearchMode {
+        self.mode
+    }
 }
 
 pub(crate) struct ResearchHistory {
-    config: ResearchConfig,
     goal: String,
     engine: Option<Arc<dyn ContextEngine>>,
     turn: TurnFrame,
     read_batches: usize,
+    coverage: ResearchCoverage,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ResearchReport {
+    Final(String),
+    DecisionLimited,
+    OutputLimited,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ResearchCoverage {
+    allowed_paths: BTreeSet<String>,
     failed_reads: usize,
     sources: BTreeMap<String, SourceRecord>,
     source_changed: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RetainedResearchHandoff {
+    pub(crate) task_id: agent_contracts::TaskId,
+    pub(crate) directive_revision: u64,
+    pub(crate) instruction_digest: ContentDigest,
+    pub(crate) mode: ResearchMode,
+    pub(crate) coverage: ResearchCoverage,
+    pub(crate) report: ResearchReport,
+}
+
+impl RetainedResearchHandoff {
+    pub(crate) fn is_bounded(&self, directive_revision: u64) -> bool {
+        let paths = &self.coverage.allowed_paths;
+        self.directive_revision == directive_revision
+            && self.coverage.has_reads()
+            && !paths.is_empty()
+            && paths.len() <= MAX_SOURCES
+            && paths.iter().all(|path| valid_source_path(path))
+            && self.coverage.failed_reads <= MAX_READ_BATCHES * MAX_BATCH_CALLS
+            && self
+                .coverage
+                .sources
+                .values()
+                .map(|source| source.windows.len())
+                .sum::<usize>()
+                <= MAX_READ_BATCHES * MAX_BATCH_CALLS
+            && self.coverage.sources.iter().all(|(path, source)| {
+                paths.contains(path)
+                    && !source.windows.is_empty()
+                    && source.windows.iter().all(|window| {
+                        window.start > 0
+                            && window.end >= window.start
+                            && (1..=MAX_PAGE_LINES).contains(&window.lines_requested)
+                            && window.end - window.start < window.lines_requested
+                    })
+            })
+            && match &self.report {
+                ResearchReport::Final(report) => {
+                    !report.trim().is_empty() && report.chars().count() <= MAX_REPORT_CHARS
+                }
+                ResearchReport::DecisionLimited | ResearchReport::OutputLimited => true,
+            }
+    }
+
+    pub(crate) fn matches(
+        &self,
+        config: &ResearchConfig,
+        revision: u64,
+        instruction: &str,
+    ) -> bool {
+        self.is_bounded(revision)
+            && self.instruction_digest == ContentDigest::sha256_bytes(instruction.as_bytes())
+            && self.mode == config.mode
+            && self.coverage.allowed_paths == config.paths
+    }
+}
+
+pub(crate) struct ResearchMessages {
+    pub(crate) report: ModelMessage,
+    pub(crate) compact: Option<ModelMessage>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct SourceRecord {
     revision: ContentDigest,
     windows: BTreeSet<SourceWindow>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct SourceWindow {
     start: usize,
     end: usize,
     partial_line: bool,
+    lines_requested: usize,
 }
 
 impl ResearchHistory {
@@ -143,15 +232,21 @@ impl ResearchHistory {
             json!(config.paths)
         ));
         Ok(Self {
-            config,
             goal: goal.into(),
             engine,
             turn,
             read_batches: 0,
-            failed_reads: 0,
-            sources: BTreeMap::new(),
-            source_changed: false,
+            coverage: ResearchCoverage {
+                allowed_paths: config.paths,
+                failed_reads: 0,
+                sources: BTreeMap::new(),
+                source_changed: false,
+            },
         })
+    }
+
+    pub(crate) fn into_coverage(self) -> ResearchCoverage {
+        self.coverage
     }
 
     pub(crate) async fn input(&self) -> AgentResult<ModelInput> {
@@ -187,15 +282,15 @@ impl ResearchHistory {
         }
         if self.read_batches > 0 {
             let unread: Vec<_> = self
-                .config
-                .paths
+                .coverage
+                .allowed_paths
                 .iter()
-                .filter(|path| !self.sources.contains_key(*path))
+                .filter(|path| !self.coverage.sources.contains_key(*path))
                 .collect();
             context_frame.push(ModelMessage::user(format!(
                 "Research read coverage. Unread sources: {}. Failed read attempts: {}.",
                 json!(unread),
-                self.failed_reads
+                self.coverage.failed_reads
             )));
         }
         Ok(ModelInput {
@@ -214,11 +309,14 @@ impl ResearchHistory {
         calls: Vec<ToolCall>,
         response_state: Option<ModelResponseState>,
         authorize: impl Fn(ToolCall, ToolSpec) -> F + Send + Sync,
-    ) -> AgentResult<()> {
-        if self.source_changed || self.read_batches >= MAX_READ_BATCHES {
-            return Err(invalid("research cannot accept another read batch"));
+    ) -> Result<(), ResearchStopReason> {
+        if self.coverage.source_changed {
+            return Err(ResearchStopReason::SourceVersionChanged);
         }
-        validate_batch(&calls)?;
+        if self.read_batches >= MAX_READ_BATCHES {
+            return Err(ResearchStopReason::ReadBatchLimit);
+        }
+        validate_batch(&calls).map_err(|_| ResearchStopReason::InvalidReadBatch)?;
         let mut outputs = Vec::with_capacity(calls.len());
         for call in &calls {
             outputs.push(self.read(workspace, call, &authorize).await?);
@@ -235,7 +333,8 @@ impl ResearchHistory {
                             scope_id: None,
                             facts: None,
                         })
-                        .await?;
+                        .await
+                        .map_err(|_| ResearchStopReason::ContextPreparationFailed)?;
                 }
             }
             self.turn.steps.clear();
@@ -244,7 +343,7 @@ impl ResearchHistory {
         self.turn
             .push_model_response(content, calls, response_state);
         for output in outputs {
-            self.failed_reads += usize::from(!output.ok);
+            self.coverage.failed_reads += usize::from(!output.ok);
             self.turn.push_tool_result_with(
                 output,
                 None,
@@ -260,14 +359,14 @@ impl ResearchHistory {
         workspace: &Workspace,
         call: &ToolCall,
         authorize: &(impl Fn(ToolCall, ToolSpec) -> F + Send + Sync),
-    ) -> AgentResult<ToolOutput> {
+    ) -> Result<ToolOutput, ResearchStopReason> {
         if call.name != READ_TOOL {
             return Ok(read_error(call, "this child only accepts research.read"));
         }
         let Ok(args) = serde_json::from_value::<ReadArgs>(call.arguments.clone()) else {
             return Ok(read_error(call, "invalid research.read arguments"));
         };
-        if !self.config.paths.contains(&args.path) {
+        if !self.coverage.allowed_paths.contains(&args.path) {
             return Ok(read_error(
                 call,
                 "path is outside the exact research source scope",
@@ -288,26 +387,25 @@ impl ResearchHistory {
         let path = args.path.clone();
         let snapshot = tokio::task::spawn_blocking(move || read_source(&workspace, &path))
             .await
-            .map_err(|_| AgentError::Io("research read worker stopped".into()))?;
+            .map_err(|_| ResearchStopReason::ReadWorkerFailed)?;
         let Ok((source, revision)) = snapshot else {
             return Ok(read_error(
                 call,
                 "source is unavailable, too large, or is not a regular UTF-8 file",
             ));
         };
-        if let Some(prior) = self.sources.get(&args.path)
+        if let Some(prior) = self.coverage.sources.get(&args.path)
             && prior.revision != revision
         {
-            self.source_changed = true;
-            return Err(AgentError::Context(
-                "research source changed while the child was reading it".into(),
-            ));
+            self.coverage.source_changed = true;
+            return Err(ResearchStopReason::SourceVersionChanged);
         }
         let Some((window, next_line, text)) = read_page(&source, args.start_line, args.line_count)
         else {
             return Ok(read_error(call, "start_line has no source lines"));
         };
-        self.sources
+        self.coverage
+            .sources
             .entry(args.path.clone())
             .or_insert_with(|| SourceRecord {
                 revision,
@@ -335,14 +433,49 @@ impl ResearchHistory {
             metadata,
         })
     }
+}
+
+impl ResearchCoverage {
+    pub(crate) fn has_reads(&self) -> bool {
+        !self.source_changed && !self.sources.is_empty()
+    }
+
+    pub(crate) async fn reauthorize<F: Future<Output = bool> + Send>(
+        &self,
+        authorize: impl Fn(ToolCall, ToolSpec) -> F + Send + Sync,
+    ) -> bool {
+        for (path, source) in &self.sources {
+            for window in &source.windows {
+                let call = ToolCall {
+                    id: format!("research-resume-{}", agent_contracts::OperationId::new()),
+                    name: READ_TOOL.into(),
+                    arguments: json!({
+                        "path": path, "start_line": window.start, "line_count": window.lines_requested,
+                    }),
+                };
+                if !authorize(call, read_tool_spec()).await {
+                    return false;
+                }
+            }
+        }
+        true
+    }
 
     pub(crate) async fn finish(
         &self,
         workspace: &Workspace,
-        content: &str,
-    ) -> Option<ModelMessage> {
-        if self.sources.is_empty() || self.source_changed || content.trim().is_empty() {
-            return None;
+        report: &ResearchReport,
+    ) -> Result<ResearchMessages, ResearchStopReason> {
+        if self.source_changed {
+            return Err(ResearchStopReason::SourceVersionChanged);
+        }
+        if self.sources.is_empty() {
+            return Err(ResearchStopReason::NoSuccessfulReads {
+                failed_reads: self.failed_reads,
+            });
+        }
+        if matches!(report, ResearchReport::Final(content) if content.trim().is_empty()) {
+            return Err(ResearchStopReason::EmptyResponse);
         }
         let observed: Vec<_> = self
             .sources
@@ -350,19 +483,28 @@ impl ResearchHistory {
             .map(|(path, source)| (path.clone(), source.revision))
             .collect();
         let workspace = workspace.clone();
-        let verified = tokio::task::spawn_blocking(move || {
-            observed.iter().all(|(path, expected)| {
-                read_source(&workspace, path).is_ok_and(|(_, current)| current == *expected)
-            })
+        tokio::task::spawn_blocking(move || {
+            for (path, expected) in observed {
+                let (_, current) = read_source(&workspace, &path)
+                    .map_err(|_| ResearchStopReason::SourceRevalidationFailed)?;
+                if current != expected {
+                    return Err(ResearchStopReason::SourceVersionChanged);
+                }
+            }
+            Ok(())
         })
         .await
-        .ok()?;
-        if !verified {
-            return None;
-        }
+        .map_err(|_| ResearchStopReason::ReadWorkerFailed)??;
 
-        let mut coverage = Vec::with_capacity(self.config.paths.len());
-        for path in &self.config.paths {
+        let compact = self.compact_handoff(report);
+        let ResearchReport::Final(content) = report else {
+            return Ok(ResearchMessages {
+                report: compact,
+                compact: None,
+            });
+        };
+        let mut coverage = Vec::with_capacity(self.allowed_paths.len());
+        for path in &self.allowed_paths {
             if let Some(source) = self.sources.get(path) {
                 let windows: Vec<_> = source
                     .windows
@@ -388,14 +530,61 @@ impl ResearchHistory {
         } else {
             ""
         };
-        Some(ModelMessage::user(format!(
+        let report = ModelMessage::user(format!(
             "READ-ONLY RESEARCH HANDOFF\n\
              The child analysis is advisory evidence. Assess its claims and citations against the \
              task and source data. Source coverage the Runtime rechecked by digest: {}. \
              Failed read attempts: {}.\n\nChild analysis:\n{analysis}{truncated}",
             json!(coverage),
             self.failed_reads
-        )))
+        ));
+        Ok(ResearchMessages {
+            report,
+            compact: Some(compact),
+        })
+    }
+
+    fn compact_handoff(&self, report: &ResearchReport) -> ModelMessage {
+        let mut rows = Vec::new();
+        let mut bytes = 2; // JSON outer brackets.
+        let mut total_windows = 0;
+        for (path, record) in &self.sources {
+            total_windows += record.windows.len();
+            let Some(window) = record.windows.first() else {
+                continue;
+            };
+            let row = json!([
+                path,
+                record.revision,
+                window.start,
+                window.end,
+                window.partial_line,
+            ])
+            .to_string();
+            let next_bytes = bytes + row.len() + usize::from(!rows.is_empty());
+            if next_bytes <= MAX_COMPACT_COVERAGE_BYTES {
+                rows.push(row);
+                bytes = next_bytes;
+            }
+        }
+        let status = match report {
+            ResearchReport::DecisionLimited => {
+                "Partial (child_decision_limit). Child findings are unresolved."
+            }
+            ResearchReport::OutputLimited => {
+                "Partial (model_output_limit). Child findings are unresolved."
+            }
+            ResearchReport::Final(_) => "Coverage only. Consult current sources for findings.",
+        };
+        ModelMessage::user(format!(
+            "READ-ONLY RESEARCH HANDOFF\n\
+             {status} Verified reads [path, revision, first line, last line, partial last line]: [{}]. \
+             Windows shown: {}/{total_windows}. Unread files: {}. Failed reads: {}.",
+            rows.join(","),
+            rows.len(),
+            self.allowed_paths.len() - self.sources.len(),
+            self.failed_reads
+        ))
     }
 }
 
@@ -528,6 +717,7 @@ fn read_page(
         start,
         end: start - 1,
         partial_line: false,
+        lines_requested: lines,
     };
     let mut next_line = None;
     for (index, line) in source.split_terminator('\n').enumerate().skip(start - 1) {
@@ -756,10 +946,15 @@ mod tests {
         assert!(outputs[..3].iter().all(|output| output.contains("error")));
         assert!(outputs.iter().all(|output| !output.contains("UNAPPROVED")));
         let revision = ContentDigest::sha256_bytes(b"adapter body marker\nwire contract");
-        let report = child
-            .finish(&workspace, "Observation at adapter/src.rs:1")
+        let messages = child
+            .coverage
+            .finish(
+                &workspace,
+                &ResearchReport::Final("Observation at adapter/src.rs:1".into()),
+            )
             .await
             .unwrap();
+        let report = messages.report;
         assert_eq!(report.role, ModelRole::User);
         assert!(report.content.starts_with("READ-ONLY RESEARCH HANDOFF"));
         assert!(report.content.contains(&revision.to_string()));
@@ -768,13 +963,28 @@ mod tests {
                 .content
                 .contains(r#""path":"worker/src.rs","status":"unread""#)
         );
+        let compact = messages.compact.unwrap();
+        assert!(compact.content.contains(&revision.to_string()));
+        assert!(!compact.content.contains("Observation at adapter/src.rs:1"));
+        assert!(!compact.content.contains("adapter body marker"));
         fs::write(directory.path().join("adapter/src.rs"), "modified answer").unwrap();
-        assert!(
+        assert!(matches!(
             child
-                .finish(&workspace, "stale observation")
-                .await
-                .is_none()
-        );
+                .coverage
+                .finish(
+                    &workspace,
+                    &ResearchReport::Final("stale observation".into())
+                )
+                .await,
+            Err(ResearchStopReason::SourceVersionChanged),
+        ));
+        assert!(matches!(
+            child
+                .coverage
+                .finish(&workspace, &ResearchReport::OutputLimited)
+                .await,
+            Err(ResearchStopReason::SourceVersionChanged),
+        ));
         let changed = child
             .record_reads(
                 &workspace,
@@ -784,7 +994,7 @@ mod tests {
                 allow_read,
             )
             .await;
-        assert!(matches!(changed, Err(AgentError::Context(_))));
+        assert_eq!(changed, Err(ResearchStopReason::SourceVersionChanged));
     }
 
     #[tokio::test]
@@ -823,7 +1033,13 @@ mod tests {
             !message.content.contains("UNAPPROVED")
                 && !message.content.contains("adapter body marker")
         }));
-        assert!(child.finish(&workspace, "unread source").await.is_none());
+        assert!(matches!(
+            child
+                .coverage
+                .finish(&workspace, &ResearchReport::Final("unread source".into()))
+                .await,
+            Err(ResearchStopReason::NoSuccessfulReads { failed_reads: 2 }),
+        ));
     }
 
     #[cfg(unix)]
@@ -845,7 +1061,13 @@ mod tests {
             )
             .await
             .unwrap();
-        assert!(child.finish(&workspace, "unread source").await.is_none());
+        assert!(matches!(
+            child
+                .coverage
+                .finish(&workspace, &ResearchReport::Final("unread source".into()))
+                .await,
+            Err(ResearchStopReason::NoSuccessfulReads { failed_reads: 1 }),
+        ));
         let request = child.input().await.unwrap();
         assert!(
             request

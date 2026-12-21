@@ -1064,6 +1064,7 @@ impl AppState {
             | RuntimeEvent::AutonomousModelChangeAuthorized { .. }
             | RuntimeEvent::ModelAttempt { .. }
             | RuntimeEvent::TaskNoteRecorded { .. }
+            | RuntimeEvent::ResearchStopped { .. }
             | RuntimeEvent::TaskNoteAttentionChanged { .. } => {}
             RuntimeEvent::RunStarted => self.status = "ready".into(),
             // EXEC-3 (E07): restore succeeded, but some protected evidence
