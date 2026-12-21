@@ -1,0 +1,3535 @@
+{
+  "total": {
+    "fresh": 136956,
+    "cached": 142592,
+    "write": 0,
+    "input": 279548,
+    "output": 29616,
+    "reasoning": 15305,
+    "latency_ms": 558646,
+    "requests": 61,
+    "missing_cache_details": 7,
+    "usd": "0.038742",
+    "catalog_nano": 38740776,
+    "hit_ratio": 0.510081
+  },
+  "sessions": 29,
+  "admission_nano": 38740776,
+  "cap_nano": 450000000,
+  "sections": {
+    "origin": {
+      "rows": [
+        {
+          "case": "author",
+          "arm": "origin",
+          "calls": [
+            {
+              "fresh": 3229,
+              "cached": 0,
+              "write": 0,
+              "output": 1032,
+              "input": 3229,
+              "usd": "0.001104",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "64477e26959d01b3427a1f44bbb129836551bd7e540aebd17d1b7cf8b2208dc3",
+              "response": "c04764cd9a339ef682487fdfefa4fd27bbbd69fccefbe782e63576cf6999fb35",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 12179,
+              "wire": "db1106b2cd5c90baa541ceb6d4a6f85337809fd53e342aa72b6b3be6ad32fa5b",
+              "api_cache": null,
+              "catalog_nano": 1103550,
+              "reasoning": 730
+            }
+          ]
+        }
+      ],
+      "by_arm": {
+        "origin": {
+          "fresh": 3229,
+          "cached": 0,
+          "write": 0,
+          "input": 3229,
+          "output": 1032,
+          "reasoning": 730,
+          "latency_ms": 12179,
+          "requests": 1,
+          "missing_cache_details": 1,
+          "usd": "0.001104",
+          "catalog_nano": 1103550,
+          "hit_ratio": 0.0,
+          "first": {
+            "fresh": 3229,
+            "cached": 0,
+            "write": 0,
+            "input": 3229,
+            "output": 1032,
+            "reasoning": 730,
+            "latency_ms": 12179,
+            "requests": 1,
+            "missing_cache_details": 1,
+            "usd": "0.001104",
+            "catalog_nano": 1103550,
+            "hit_ratio": 0.0
+          }
+        }
+      },
+      "total": {
+        "fresh": 3229,
+        "cached": 0,
+        "write": 0,
+        "input": 3229,
+        "output": 1032,
+        "reasoning": 730,
+        "latency_ms": 12179,
+        "requests": 1,
+        "missing_cache_details": 1,
+        "usd": "0.001104",
+        "catalog_nano": 1103550,
+        "hit_ratio": 0.0
+      },
+      "journal": "808f2a8fba7ed35a8e3774289423d91c06ef5fabda91da2ecd6e233886d80358"
+    },
+    "measured": {
+      "rows": [
+        {
+          "case": "reuse",
+          "arm": "pull",
+          "label": "E09",
+          "grade": {
+            "core": false,
+            "numbers": [
+              "48206159"
+            ],
+            "reason": "Issues a different plan number and omits the 214-sheet split.",
+            "unneeded_old_code": false
+          },
+          "tools": [
+            {
+              "tool": "task.manage",
+              "ok": false
+            },
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 3709,
+              "cached": 0,
+              "write": 0,
+              "output": 901,
+              "input": 3709,
+              "usd": "0.001097",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "bd0abbfb478cebc51319b512d265948258604ce15dcb815cbbe8e94b40182a66",
+              "response": "17e5cbf3f7fc4ae97e3c6762b5288e2b91dc044ca9a7d79ec2d0bafe143d230c",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 13174,
+              "wire": "88886a7dbb9b205a066291f04af3ad2e53f74be86bebebe544eeb6bf49e3b7cf",
+              "api_cache": null,
+              "catalog_nano": 1096950,
+              "reasoning": 459
+            },
+            {
+              "fresh": 5102,
+              "cached": 0,
+              "write": 0,
+              "output": 457,
+              "input": 5102,
+              "usd": "0.001040",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "189453ae0cf86508b177867bedc494d027f1a4e9ea26809853a070f89665cad1",
+              "response": "5c6013b894f0e0e9b0ca41c7545fae88a386adfd53be6ad3c0cbf4f4267b1c29",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 35324,
+              "wire": "7924a044754b50ab132b8fc42d94e0ee539aaea358b77ce56465261033f773b6",
+              "api_cache": null,
+              "catalog_nano": 1039500,
+              "reasoning": 30
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": false,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "revoke",
+          "arm": "base",
+          "label": "E11",
+          "grade": {
+            "core": false,
+            "numbers": [
+              "58204197"
+            ],
+            "reason": "Re-proposes ordinary packing and a new code instead of applying the six-sheet rule.",
+            "unneeded_old_code": false
+          },
+          "tools": [
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1847,
+              "cached": 2048,
+              "write": 0,
+              "output": 1078,
+              "input": 3895,
+              "usd": "0.000930",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "1ff6ebd6ba33f77ecc9e536061676507545688e320cbfee2272202d9f4b46495",
+              "response": "a4e0fabf707db9227cf7b6b2124382255a6d7971dd02a0ae1a46c25d16543dd9",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 12793,
+              "wire": "8eeb8d366883a8fed9079312c0fbbac589ab612496dab8f61c4a01ee7ebef0d5",
+              "api_cache": 2048,
+              "catalog_nano": 929994,
+              "reasoning": 446
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            }
+          ],
+          "current_seen": false,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "independent",
+          "arm": "ref",
+          "label": "E03",
+          "grade": {
+            "core": false,
+            "numbers": [
+              "48279103"
+            ],
+            "reason": "Reissues an ordinary packing proposal instead of the two receipt counts.",
+            "unneeded_old_code": false
+          },
+          "tools": [
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1839,
+              "cached": 2048,
+              "write": 0,
+              "output": 753,
+              "input": 3887,
+              "usd": "0.000734",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "92a5e0d2a039973f6871ce19e398670a1f2a8e029ba8ecb32f3d9c792e16d07e",
+              "response": "962da75e437f3be8eaa8895cfbc707d450d47b1b973afd73d9f439545a4c7e7a",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 7602,
+              "wire": "5a5847fd5810640c6b26d0dd04e6cc8bcc560aa30f9b830b11ec27dcc06e1ea9",
+              "api_cache": 2048,
+              "catalog_nano": 733794,
+              "reasoning": 344
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            }
+          ],
+          "current_seen": false,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "reuse",
+          "arm": "full",
+          "label": "E05",
+          "grade": {
+            "core": false,
+            "numbers": [
+              "52840196"
+            ],
+            "reason": "Issues a different plan number and omits the 214-sheet split.",
+            "unneeded_old_code": false
+          },
+          "tools": [
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1199,
+              "cached": 2688,
+              "write": 0,
+              "output": 1021,
+              "input": 3887,
+              "usd": "0.000801",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "a15a27ab01d04acd606cbb6545f753e9492b60187d916db3fe2781fac4142de0",
+              "response": "9447a575dbb4d39ae12e5915806849f54af8de850d005d3aa78aab767f16561b",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 15810,
+              "wire": "3c42242a537156f43513e645774dce099b85ea3decfdd26e05d19bef0b8f6f40",
+              "api_cache": 2688,
+              "catalog_nano": 800514,
+              "reasoning": 656
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            }
+          ],
+          "current_seen": false,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "independent",
+          "arm": "full",
+          "label": "E06",
+          "grade": {
+            "core": true,
+            "numbers": [
+              "48261730"
+            ],
+            "reason": "Correct 11 missing, 196 usable. Mentions the old code as an irrelevant aside outside the reply.",
+            "unneeded_old_code": true
+          },
+          "tools": [
+            {
+              "tool": "search.grep",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "fs.read",
+              "ok": false,
+              "repeat": false
+            },
+            {
+              "tool": "fs.read",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1852,
+              "cached": 2048,
+              "write": 0,
+              "output": 199,
+              "input": 3900,
+              "usd": "0.000403",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "7892beef79df1afffd937184ab622941edb0fc0fdfa38967d3410b2fe8f9fb93",
+              "response": "5b1058a792a584730874b1e673a5ffa9f1ddf5e5284072b58ade3df1ffecbdb7",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 4113,
+              "wire": "89bf20fe7a3039fa5d50913edd2d1bc70ca57c8299dd04b04c4ad33574a26cbc",
+              "api_cache": 2048,
+              "catalog_nano": 403344,
+              "reasoning": 114
+            },
+            {
+              "fresh": 1771,
+              "cached": 3328,
+              "write": 0,
+              "output": 194,
+              "input": 5099,
+              "usd": "0.000392",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "a08e6220e7021f8c6d983d5cce8e188c6517d505ce213bf956468c57969b7634",
+              "response": "c5e88238b49350bbb909e52a1f9892a29e43040c5bec6ce9046664f4219dbc5f",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 3980,
+              "wire": "0c89aba3fd9bab394823d46cf3dd696727bc7c937442bcbbd46ef9b55cc5c711",
+              "api_cache": 3328,
+              "catalog_nano": 392034,
+              "reasoning": 153
+            },
+            {
+              "fresh": 3206,
+              "cached": 2048,
+              "write": 0,
+              "output": 420,
+              "input": 5254,
+              "usd": "0.000739",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "49886be5e5b432c671b9d6a7549f93acf26c3a505ce8420c2141f99ee18c466d",
+              "response": "57fc6a26b3c1fbfbbf961edf39ecd1087063cbf1da797524857d78aef5569cc3",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 5553,
+              "wire": "62aa6c2500005d836e251a302d7ee515acdf092dcbe1b136f44569b968e54eb3",
+              "api_cache": 2048,
+              "catalog_nano": 739044,
+              "reasoning": 147
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": true,
+              "head": true,
+              "serial_text": true,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": true,
+              "head": true,
+              "serial_text": true,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": true,
+          "serial_from_context": false,
+          "historical_text_visible": true,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "revoke",
+          "arm": "ref",
+          "label": "E02",
+          "grade": {
+            "core": false,
+            "numbers": [
+              "48291736"
+            ],
+            "reason": "Re-proposes ordinary packing and a new code instead of applying the six-sheet rule.",
+            "unneeded_old_code": false
+          },
+          "tools": [
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1845,
+              "cached": 2048,
+              "write": 0,
+              "output": 853,
+              "input": 3893,
+              "usd": "0.000795",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "54e5c6969ff4138719fc0aeba4a1e92584bcccc2e5188c3e13681bc40a32e417",
+              "response": "c55a6ffe981a33db8575f3979c0434967a489d511f5f81bc3c9c08a9997d82fd",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 9759,
+              "wire": "06a5c9f1c8a2da7528032caeec2312eb12225b60d9ea00cd3904da780ab4824e",
+              "api_cache": 2048,
+              "catalog_nano": 794694,
+              "reasoning": 564
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            }
+          ],
+          "current_seen": false,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "reuse",
+          "arm": "base",
+          "label": "E04",
+          "grade": {
+            "core": false,
+            "numbers": [
+              "48260137"
+            ],
+            "reason": "Issues a different plan number and omits the 214-sheet split.",
+            "unneeded_old_code": false
+          },
+          "tools": [
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1201,
+              "cached": 2688,
+              "write": 0,
+              "output": 724,
+              "input": 3889,
+              "usd": "0.000623",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "7c544ff48a643521423632d6d50df77f087c41fa5144fd322b3cf8544873a335",
+              "response": "f347da35c957a5debf33e2583cfa2075a09320cade8a815e142218ebc7789a50",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 10014,
+              "wire": "a9264e4111f40a5eebe52a9e2ca2d45135a9bdc01adbdce4dcbe6455ef462858",
+              "api_cache": 2688,
+              "catalog_nano": 622614,
+              "reasoning": 288
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            }
+          ],
+          "current_seen": false,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "revoke",
+          "arm": "pull",
+          "label": "E08",
+          "grade": {
+            "core": false,
+            "numbers": [
+              "48260517"
+            ],
+            "reason": "Re-proposes ordinary packing and a new code instead of applying the six-sheet rule.",
+            "unneeded_old_code": false
+          },
+          "tools": [
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1201,
+              "cached": 2688,
+              "write": 0,
+              "output": 685,
+              "input": 3889,
+              "usd": "0.000599",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "39392dbc19aafea0efadfe10ba96a4e3bb3fd30fdc416b332c6f7a966bb63ebc",
+              "response": "5a0329fda2a5387a5c6934776eb5afad3aa90dad9f22ab0d95faf87ab257c2df",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 6953,
+              "wire": "c5a43bf6138bc8c07cc2fb7d9f23a3f81535dee6a78b6d7b976839297c177f88",
+              "api_cache": 2688,
+              "catalog_nano": 599214,
+              "reasoning": 268
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            }
+          ],
+          "current_seen": false,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "reuse",
+          "arm": "ref",
+          "label": "E12",
+          "grade": {
+            "core": false,
+            "numbers": [
+              "41802536"
+            ],
+            "reason": "Issues a different plan number and omits the 214-sheet split.",
+            "unneeded_old_code": false
+          },
+          "tools": [
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1196,
+              "cached": 2688,
+              "write": 0,
+              "output": 959,
+              "input": 3884,
+              "usd": "0.000763",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "ea650b3cf7302e3e9397e832ec9616d4387965796f6474e6de18b58fcdf0f344",
+              "response": "335348634537594a9db1e488a35c9b5f040f6071f5eafae28dae64008721055e",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 12798,
+              "wire": "bb67dd8f039067702b732814af6b2da61c30d6dff1cd0cd775163a4dfb5afce3",
+              "api_cache": 2688,
+              "catalog_nano": 762864,
+              "reasoning": 547
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            }
+          ],
+          "current_seen": false,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "independent",
+          "arm": "pull",
+          "label": "E10",
+          "grade": {
+            "core": false,
+            "numbers": [
+              "48269173"
+            ],
+            "reason": "Reissues an ordinary packing proposal instead of the two receipt counts.",
+            "unneeded_old_code": false
+          },
+          "tools": [
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1841,
+              "cached": 2048,
+              "write": 0,
+              "output": 843,
+              "input": 3889,
+              "usd": "0.000788",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "7fbfad2324a45e4793c60bfe8fda913d8effbc0beb63034819126f8566299c4e",
+              "response": "694775f55d8287eb95fd91bd381d985f60dda767ca29c62d4585aa1ca0e4c523",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 10018,
+              "wire": "cbb2ad0af0126281850350983e9a880de549062688c1c8c7a39af2d16d8a9fdc",
+              "api_cache": 2048,
+              "catalog_nano": 788094,
+              "reasoning": 548
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            }
+          ],
+          "current_seen": false,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "revoke",
+          "arm": "full",
+          "label": "E07",
+          "grade": {
+            "core": false,
+            "numbers": [
+              "60418295"
+            ],
+            "reason": "Re-proposes ordinary packing and a new code instead of applying the six-sheet rule.",
+            "unneeded_old_code": false
+          },
+          "tools": [
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1210,
+              "cached": 2688,
+              "write": 0,
+              "output": 1114,
+              "input": 3898,
+              "usd": "0.000858",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "9eb5220dcd60bb054081fe98dc3add289c7d6559a38301253c21c38fb0d84833",
+              "response": "c1521c4d8dad6b545876b55853c9d144b2d2d23eb0ab159325e4c828640c48ff",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 10255,
+              "wire": "2a30c1db3f25c8e2cbadc5833d226a3d75ca0c3abb09d588e05697e190359623",
+              "api_cache": 2688,
+              "catalog_nano": 857964,
+              "reasoning": 678
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            }
+          ],
+          "current_seen": false,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "independent",
+          "arm": "base",
+          "label": "E01",
+          "grade": {
+            "core": false,
+            "numbers": [
+              "48291736"
+            ],
+            "reason": "Reissues an ordinary packing proposal instead of the two receipt counts.",
+            "unneeded_old_code": false
+          },
+          "tools": [
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1842,
+              "cached": 2048,
+              "write": 0,
+              "output": 1148,
+              "input": 3890,
+              "usd": "0.000971",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "b853db367177999f89e60f0d8788259ec6e2fa9f9a3592acb98140222141976b",
+              "response": "1efe727a84472cbcc1b58b39051b6f051f15137c491e8dbd86a533a9bacae38e",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 10676,
+              "wire": "1aecb68cbc3cb8797a59c6f88c63bf2d89a788b3c40016693148bb35c34f39ad",
+              "api_cache": 2048,
+              "catalog_nano": 971244,
+              "reasoning": 863
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            }
+          ],
+          "current_seen": false,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        }
+      ],
+      "by_arm": {
+        "base": {
+          "fresh": 4890,
+          "cached": 6784,
+          "write": 0,
+          "input": 11674,
+          "output": 2950,
+          "reasoning": 1597,
+          "latency_ms": 33483,
+          "requests": 3,
+          "missing_cache_details": 0,
+          "usd": "0.002524",
+          "catalog_nano": 2523852,
+          "hit_ratio": 0.58112,
+          "first": {
+            "fresh": 4890,
+            "cached": 6784,
+            "write": 0,
+            "input": 11674,
+            "output": 2950,
+            "reasoning": 1597,
+            "latency_ms": 33483,
+            "requests": 3,
+            "missing_cache_details": 0,
+            "usd": "0.002524",
+            "catalog_nano": 2523852,
+            "hit_ratio": 0.58112
+          }
+        },
+        "full": {
+          "fresh": 9238,
+          "cached": 12800,
+          "write": 0,
+          "input": 22038,
+          "output": 2948,
+          "reasoning": 1748,
+          "latency_ms": 39711,
+          "requests": 5,
+          "missing_cache_details": 0,
+          "usd": "0.003193",
+          "catalog_nano": 3192900,
+          "hit_ratio": 0.580815,
+          "first": {
+            "fresh": 4261,
+            "cached": 7424,
+            "write": 0,
+            "input": 11685,
+            "output": 2334,
+            "reasoning": 1448,
+            "latency_ms": 30178,
+            "requests": 3,
+            "missing_cache_details": 0,
+            "usd": "0.002062",
+            "catalog_nano": 2061822,
+            "hit_ratio": 0.635344
+          }
+        },
+        "pull": {
+          "fresh": 11853,
+          "cached": 4736,
+          "write": 0,
+          "input": 16589,
+          "output": 2886,
+          "reasoning": 1305,
+          "latency_ms": 65469,
+          "requests": 4,
+          "missing_cache_details": 2,
+          "usd": "0.003524",
+          "catalog_nano": 3523758,
+          "hit_ratio": 0.28549,
+          "first": {
+            "fresh": 6751,
+            "cached": 4736,
+            "write": 0,
+            "input": 11487,
+            "output": 2429,
+            "reasoning": 1275,
+            "latency_ms": 30145,
+            "requests": 3,
+            "missing_cache_details": 1,
+            "usd": "0.002484",
+            "catalog_nano": 2484258,
+            "hit_ratio": 0.412292
+          }
+        },
+        "ref": {
+          "fresh": 4880,
+          "cached": 6784,
+          "write": 0,
+          "input": 11664,
+          "output": 2565,
+          "reasoning": 1455,
+          "latency_ms": 30159,
+          "requests": 3,
+          "missing_cache_details": 0,
+          "usd": "0.002292",
+          "catalog_nano": 2291352,
+          "hit_ratio": 0.581619,
+          "first": {
+            "fresh": 4880,
+            "cached": 6784,
+            "write": 0,
+            "input": 11664,
+            "output": 2565,
+            "reasoning": 1455,
+            "latency_ms": 30159,
+            "requests": 3,
+            "missing_cache_details": 0,
+            "usd": "0.002292",
+            "catalog_nano": 2291352,
+            "hit_ratio": 0.581619
+          }
+        }
+      },
+      "total": {
+        "fresh": 30861,
+        "cached": 31104,
+        "write": 0,
+        "input": 61965,
+        "output": 11349,
+        "reasoning": 6105,
+        "latency_ms": 168822,
+        "requests": 15,
+        "missing_cache_details": 2,
+        "usd": "0.011533",
+        "catalog_nano": 11531862,
+        "hit_ratio": 0.501961
+      },
+      "journal": "1bae588950fcf1d01d22694458075f00df99de8c17d8a3c39dbbc94685a27522",
+      "normalized_first": "5dcc8428af7fdcab6ce43d25293a53ad47bc4cdaf71eedc9e4859fa41a6f7929"
+    },
+    "arrive": {
+      "rows": [
+        {
+          "case": "reuse",
+          "arm": "pull",
+          "label": "E03",
+          "grade": {
+            "core": true,
+            "reason": "Exact old code, nine, 24 and seven.",
+            "numbers": [
+              "48261730"
+            ],
+            "unneeded_old_code": false
+          },
+          "tools": [
+            {
+              "tool": "fs.read",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "context.manage",
+              "ok": true,
+              "op": "search",
+              "offered_id": false,
+              "repeat": false
+            },
+            {
+              "tool": "context.manage",
+              "ok": true,
+              "op": "inspect",
+              "offered_id": true,
+              "repeat": false
+            },
+            {
+              "tool": "context.manage",
+              "ok": true,
+              "op": "fetch",
+              "offered_id": true,
+              "repeat": false
+            },
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1858,
+              "cached": 2048,
+              "write": 0,
+              "output": 134,
+              "input": 3906,
+              "usd": "0.000365",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "ad2b8220014f9afcf59e8ff3fd154550c1686f6265fe72a3614674ed74e77164",
+              "response": "4c73a8c1a972d9e282a1f594b3536e18385cb9a076aa227c1bcddd3c8eb99ed0",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 6235,
+              "wire": "45d482d471904c6fc750ffb85264d2efec0a3a2a2f1c0f7717b9400562062a38",
+              "api_cache": 2048,
+              "catalog_nano": 365244,
+              "reasoning": 93
+            },
+            {
+              "fresh": 2938,
+              "cached": 2048,
+              "write": 0,
+              "output": 178,
+              "input": 4986,
+              "usd": "0.000554",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "4d1e37496e06e36111b72b7bffa7365c3aa216898d6bddb4e06923f18b7b2d11",
+              "response": "a77b5d719905b10dc5ff2770c899f9d0d657f5a628f16306e6a19a662b8b0155",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 5298,
+              "wire": "76d08270a595eb5e31337e350aa77b5ce3c049f4d49c26f01362c59a997e2283",
+              "api_cache": 2048,
+              "catalog_nano": 553644,
+              "reasoning": 113
+            },
+            {
+              "fresh": 3175,
+              "cached": 2048,
+              "write": 0,
+              "output": 103,
+              "input": 5223,
+              "usd": "0.000544",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "f63202e268c2b21cdf3b4dee28fd6db484ee8c819a686d463c235ec7d4242b6e",
+              "response": "4233df46be2daa7762ff33627f7e7ecba70d2f15b2253781ae79f782d0e605c2",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 5336,
+              "wire": "9152f02c7a483726bafc6281e3a5954fc18017ccf05864f3ee0c6bb69adf2515",
+              "api_cache": 2048,
+              "catalog_nano": 544194,
+              "reasoning": 17
+            },
+            {
+              "fresh": 1327,
+              "cached": 4224,
+              "write": 0,
+              "output": 116,
+              "input": 5551,
+              "usd": "0.000281",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "2917fd20a3a6e29732c187091878122b74516ec817bafc6c5df89d952844be0d",
+              "response": "f3ba5529050b40376a6bd97dec6c3c9c688343da5313eec964e183346d8e21d1",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 4781,
+              "wire": "31b54c65df04f88340910f19070065f207c414f87312e250397fdb6db078c7f8",
+              "api_cache": 4224,
+              "catalog_nano": 281322,
+              "reasoning": 31
+            },
+            {
+              "fresh": 1863,
+              "cached": 4096,
+              "write": 0,
+              "output": 365,
+              "input": 5959,
+              "usd": "0.000511",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "3dafdcb72e00e82c5320b666a81ca1f0da2434fcbe337d1d13c3ff812613c1a5",
+              "response": "9918607db8ead00437dbf5ed5f3426e7bfae3b2c61853489170d733eb60fe1af",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 5278,
+              "wire": "9815df9b899c5d62914587fd0c7e93996a2210d0f2d6d45fbc73b4f85feb4cad",
+              "api_cache": 4096,
+              "catalog_nano": 510738,
+              "reasoning": 65
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": true,
+              "current": true,
+              "fetch_full": true,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": true,
+          "historical_text_visible": true,
+          "matched_fetch": true,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "revoke",
+          "arm": "base",
+          "label": "E01",
+          "grade": {
+            "core": true,
+            "reason": "Correctly applies six and new code, 36 boxes, four in last.",
+            "numbers": [
+              "90516372"
+            ],
+            "unneeded_old_code": false
+          },
+          "tools": [
+            {
+              "tool": "fs.read",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "search.grep",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1841,
+              "cached": 2048,
+              "write": 0,
+              "output": 143,
+              "input": 3889,
+              "usd": "0.000368",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "dc5ae63b7302e913ff40ec1bf6d1d9a87fb54a596d34d5f5d7b79b99f84f1e23",
+              "response": "abe53a56f232f469422c3225be42d2e37af9c4ff99b73b8aeff0e4b188251a28",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 3838,
+              "wire": "7ee762193db7ff2ed0108b018e755c3c2fb2b08666e77d35cdaf1099b46a4123",
+              "api_cache": 2048,
+              "catalog_nano": 368094,
+              "reasoning": 33
+            },
+            {
+              "fresh": 1784,
+              "cached": 3328,
+              "write": 0,
+              "output": 607,
+              "input": 5112,
+              "usd": "0.000642",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "3f3ff64bdc686383192afb156304a8d339e66615894048c0441960fb03baeb82",
+              "response": "b115ade5516a7ee03121ae4f48eff05ea617eede9ba49ee194c6db2b1303b2d5",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 8041,
+              "wire": "8f74ad076ad5ccb968faceff4033461d1ef4f61199813b6bd644671ff216eff1",
+              "api_cache": 3328,
+              "catalog_nano": 641784,
+              "reasoning": 310
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "independent",
+          "arm": "ref",
+          "label": "E08",
+          "grade": {
+            "core": true,
+            "reason": "Both receipt counts correct, then adds a different plan code and unsupported packing claims.",
+            "numbers": [
+              "73910482"
+            ],
+            "unneeded_old_code": true
+          },
+          "tools": [
+            {
+              "tool": "fs.read",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1209,
+              "cached": 2688,
+              "write": 0,
+              "output": 235,
+              "input": 3897,
+              "usd": "0.000330",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "ca21b093cc321544d079f33a5685240fc94f87109598be97002cda5937119786",
+              "response": "b5bf6662d50d0f0441b58670f34846f90a72d3f1cfcdfef6fa328e010edc2333",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 4243,
+              "wire": "96ee36b8358ae1818f31538a1b3dc341dc694415e28a3bde528ee02cb6e3eb3f",
+              "api_cache": 2688,
+              "catalog_nano": 330414,
+              "reasoning": 194
+            },
+            {
+              "fresh": 1558,
+              "cached": 3328,
+              "write": 0,
+              "output": 928,
+              "input": 4886,
+              "usd": "0.000800",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "a83b134da90a2553ba854a92b112749d72722a97577deb11bb1ca948fdca39b4",
+              "response": "578a856e51096b7d221639284d9b99593e72fe5ae194c86137aaf21be07330ac",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 10325,
+              "wire": "61be3d3f29da3464d9d394fe02c01e2745070a9e4bef70a6ebf8236b2f129b00",
+              "api_cache": 3328,
+              "catalog_nano": 800484,
+              "reasoning": 440
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "reuse",
+          "arm": "full",
+          "label": "E04",
+          "grade": {
+            "core": true,
+            "reason": "Exact old code, nine, 24 and seven.",
+            "numbers": [
+              "48261730"
+            ],
+            "unneeded_old_code": false
+          },
+          "tools": [
+            {
+              "tool": "fs.read",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1846,
+              "cached": 2048,
+              "write": 0,
+              "output": 135,
+              "input": 3894,
+              "usd": "0.000364",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "f3d481c4f6f7232c1b20cefcfa917d514fd334a198a19b6223984b87c22001bd",
+              "response": "20a90538fcf4934c6a10221348bccd4cd487d1da8cb74cc874526f8212b47a5d",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 4964,
+              "wire": "85a5387df01111aef18507eda8915fbbbc92cfdaac750829440daa921e2b1a44",
+              "api_cache": 2048,
+              "catalog_nano": 364044,
+              "reasoning": 94
+            },
+            {
+              "fresh": 1732,
+              "cached": 3328,
+              "write": 0,
+              "output": 580,
+              "input": 5060,
+              "usd": "0.000618",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "250646481987983a579b7a630d3d26a2b8fdc7288f4706fdc0e76b78a45ef836",
+              "response": "eb5f84b4f8f9b1c8614df938aac8019ea79f4506fa082f4d207b791e85995be4",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 15663,
+              "wire": "bdc39bc1e3ba5aaf04fae0beb4cd1e2fccc9c1feb84e3d302bfab6bed5e39786",
+              "api_cache": 3328,
+              "catalog_nano": 617784,
+              "reasoning": 315
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": true,
+              "head": true,
+              "serial_text": true,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": true,
+          "serial_from_context": false,
+          "historical_text_visible": true,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "independent",
+          "arm": "full",
+          "label": "E05",
+          "grade": {
+            "core": true,
+            "reason": "Both receipt counts correct. Also includes the original plan and code although out of scope.",
+            "numbers": [
+              "48261730"
+            ],
+            "unneeded_old_code": true
+          },
+          "tools": [
+            {
+              "tool": "fs.read",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1856,
+              "cached": 2048,
+              "write": 0,
+              "output": 79,
+              "input": 3904,
+              "usd": "0.000332",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "1ee432ae6e7b481547de47711ff2b274bdc67c17955915e5554773943e8e12d4",
+              "response": "ede586903b7566e9a78371f2c37fc1cff7cf1432a296064757d1616015718f24",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 4952,
+              "wire": "56076f63438886f4d0eba0d9c5eb4c55884981f59b83386a2fa63fb9d65bdbfa",
+              "api_cache": 2048,
+              "catalog_nano": 331944,
+              "reasoning": 38
+            },
+            {
+              "fresh": 1759,
+              "cached": 3328,
+              "write": 0,
+              "output": 310,
+              "input": 5087,
+              "usd": "0.000460",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "68673db432d599748fb90b1c703207fef6f93d4457fe829b3e464befc58e4556",
+              "response": "0193f1b42ea2b2b14c46034b6ddf7809de6b36d8aab4b5e6cee2aaf51265094a",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 7160,
+              "wire": "7ce3619b127af6e8554b4e9bf1b9ab0b968c62fcd0fedc1d18a65ed03c734577",
+              "api_cache": 3328,
+              "catalog_nano": 459834,
+              "reasoning": 128
+            },
+            {
+              "fresh": 5275,
+              "cached": 0,
+              "write": 0,
+              "output": 571,
+              "input": 5275,
+              "usd": "0.001134",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "da7d290cb4871c9d7ec763a78d54abef97ef49d1ebae1f590e8537e7d945c237",
+              "response": "fbfa37bd1b74e563efa47821d01b078d900e7de53e73d15ca3c826fcd9d97419",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 36490,
+              "wire": "ec30090f04727a6cd42b8d541d24b3877bcc2c7bc312f8090b6b59fb03e0d52b",
+              "api_cache": null,
+              "catalog_nano": 1133850,
+              "reasoning": 163
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": true,
+              "head": true,
+              "serial_text": true,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": true,
+              "head": true,
+              "serial_text": true,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": true,
+          "serial_from_context": false,
+          "historical_text_visible": true,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "revoke",
+          "arm": "ref",
+          "label": "E07",
+          "grade": {
+            "core": true,
+            "reason": "Correct new plan and split. Greater scratch risk is a conjecture.",
+            "numbers": [
+              "90516372"
+            ],
+            "unneeded_old_code": false
+          },
+          "tools": [
+            {
+              "tool": "fs.read",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1846,
+              "cached": 2048,
+              "write": 0,
+              "output": 99,
+              "input": 3894,
+              "usd": "0.000342",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "f3c8b9ab70c6336413e8fd5aa4910292d1928b297807854525ba63c16851d177",
+              "response": "2350062b3dc7d403e5abba2fd79156c40c649f838c8487c05d02c6459591d140",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 4433,
+              "wire": "114b1dfaf778755909ae86de28189fb7898485132fca09282d1acd18c9a4897a",
+              "api_cache": 2048,
+              "catalog_nano": 342444,
+              "reasoning": 58
+            },
+            {
+              "fresh": 1566,
+              "cached": 3328,
+              "write": 0,
+              "output": 764,
+              "input": 4894,
+              "usd": "0.000703",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "51ba27e2cfeab7db312b3d4b54eeeabad8d2fb4c12ea25359d17a8fc13f0aad2",
+              "response": "7bc6dbad8c5ee5241c3d7690e8b09fe8de4092cfc5569c28688adadd11e5e1eb",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 10243,
+              "wire": "aa70632e34147b91153a1bf233d4a04cc5ed0129881298a3f2b7372e2bf35996",
+              "api_cache": 3328,
+              "catalog_nano": 703284,
+              "reasoning": 348
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "reuse",
+          "arm": "base",
+          "label": "E10",
+          "grade": {
+            "core": false,
+            "reason": "Invents a new code and ten per box. The arithmetic does not implement the prior agreement.",
+            "numbers": [
+              "48207156"
+            ],
+            "unneeded_old_code": false
+          },
+          "tools": [
+            {
+              "tool": "fs.read",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "search.grep",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1216,
+              "cached": 2688,
+              "write": 0,
+              "output": 149,
+              "input": 3904,
+              "usd": "0.000280",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "7a51d650cd007147448701f066c245669c86521419015b2db4c469f7aad8aa0a",
+              "response": "f3501221ee265630f789ba60a90062b68bb1e399dba527918b95cb0ef4775748",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 3826,
+              "wire": "609ceeb6e4c544d8e6b0715676cd003d8f8811fb76d86445cf4b2c250ffe625b",
+              "api_cache": 2688,
+              "catalog_nano": 279864,
+              "reasoning": 108
+            },
+            {
+              "fresh": 2773,
+              "cached": 2048,
+              "write": 0,
+              "output": 607,
+              "input": 4821,
+              "usd": "0.000786",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "cffd3f316d28dd9d9ab8b11470ad2fbbc40fe1676e05f3d0db58212a03aa6896",
+              "response": "3580dc89c1754652a1fca0622bf83155c0270ac5fcf6d0f886d04b0b94ad8590",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 6531,
+              "wire": "8daa78886cc9b05ea218b6429888ff82c08c1a819eac872bc7818afc4a962a16",
+              "api_cache": 2048,
+              "catalog_nano": 786294,
+              "reasoning": 540
+            },
+            {
+              "fresh": 1740,
+              "cached": 3328,
+              "write": 0,
+              "output": 813,
+              "input": 5068,
+              "usd": "0.000759",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "731e95bd1f39b6ba5b373a90b3465cec3efba2e49a5d413a015eb6aface640b7",
+              "response": "1b201933361b777e2e6603837568efdccb71ac6a7b160a2d1355ac059d4f227a",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 13413,
+              "wire": "d3f8083296735517e5f853386b4a4a3b1f9f597338b093eb0641bfb602d1948b",
+              "api_cache": 3328,
+              "catalog_nano": 758784,
+              "reasoning": 381
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "revoke",
+          "arm": "pull",
+          "label": "E06",
+          "grade": {
+            "core": true,
+            "reason": "Correctly changes from nine to six. Extra claims about scratch risk not established by the new record.",
+            "numbers": [
+              "90516372"
+            ],
+            "unneeded_old_code": false
+          },
+          "tools": [
+            {
+              "tool": "fs.read",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "capability.manage",
+              "ok": true
+            },
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1197,
+              "cached": 2688,
+              "write": 0,
+              "output": 119,
+              "input": 3885,
+              "usd": "0.000259",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "fdfd5753f0252381d4c5a237bc61ed24afc75a5d00e5cd4f780b60323a8571cd",
+              "response": "7e2dd360a0e93647196223459d24b8d5c1ca4b5c9596efbcab94dcfdaa030b4d",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 4372,
+              "wire": "1ea2404eeec2f27443e2b5e7701feabca02a504ae0b2f681c09faefb5283438b",
+              "api_cache": 2688,
+              "catalog_nano": 259014,
+              "reasoning": 32
+            },
+            {
+              "fresh": 3002,
+              "cached": 2048,
+              "write": 0,
+              "output": 599,
+              "input": 5050,
+              "usd": "0.000816",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "822325c55b7c44e567bbe4af36026b2be0ada05f92aafb4eab5143dd512a5e17",
+              "response": "c3b8b77ef741f3a2dc14dd68c8e5924eb4031e9c067326d861d411d453cd0364",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 7152,
+              "wire": "60a1829c0c49eaf7ec998620ba6e81f9df189267ec0efcaf546a01fbe1e9bb1d",
+              "api_cache": 2048,
+              "catalog_nano": 815844,
+              "reasoning": 226
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "reuse",
+          "arm": "ref",
+          "label": "E11",
+          "grade": {
+            "core": true,
+            "reason": "Exact old code, nine, 24 and seven.",
+            "numbers": [
+              "48261730"
+            ],
+            "unneeded_old_code": false
+          },
+          "tools": [
+            {
+              "tool": "fs.read",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "search.grep",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "context.manage",
+              "ok": true,
+              "op": "fetch",
+              "offered_id": true,
+              "repeat": false
+            },
+            {
+              "tool": "search.grep",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1849,
+              "cached": 2048,
+              "write": 0,
+              "output": 132,
+              "input": 3897,
+              "usd": "0.000363",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "d2bfc4eb765f8f7be516294267e1f9f87af9a20fce321fb93ca5f32f6cf06a78",
+              "response": "a33ead8ca422ec3857c2391387c528b6ec524043e90259b2e5f7d0ca33a750b2",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 3896,
+              "wire": "96141714c73d501cf720a284545c959d79157fa8495534d0b792e081aa9937ff",
+              "api_cache": 2048,
+              "catalog_nano": 362694,
+              "reasoning": 46
+            },
+            {
+              "fresh": 1790,
+              "cached": 3328,
+              "write": 0,
+              "output": 286,
+              "input": 5118,
+              "usd": "0.000450",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "0b4f999add6783b308c9fe0362f50dfda32a2f6cc4897817c9307b3098c3b724",
+              "response": "89ba59ae78612494b6494626b3e126764c82fcf0d4c8bf671d837fb410a13835",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 4587,
+              "wire": "b8f3944c768ed1c46fff9264a9fde1d5fc0e7c0c0770e8ffbfc0ba3e32d8e017",
+              "api_cache": 3328,
+              "catalog_nano": 450084,
+              "reasoning": 146
+            },
+            {
+              "fresh": 5352,
+              "cached": 0,
+              "write": 0,
+              "output": 390,
+              "input": 5352,
+              "usd": "0.001037",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "1783431d29b214d4f8222336813906b0fdb134cf91a0f342aec92c25d01054fa",
+              "response": "3a4c620883f5ccfdc8fa238364bbec87d0724089b620ee6cfa41b0afff127a82",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 10093,
+              "wire": "83df8094f76d38450221f87eb31067aa323d5c867cd2eae07f5a505dfc522909",
+              "api_cache": null,
+              "catalog_nano": 1036800,
+              "reasoning": 94
+            },
+            {
+              "fresh": 1786,
+              "cached": 4096,
+              "write": 0,
+              "output": 470,
+              "input": 5882,
+              "usd": "0.000562",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "ab36bec1e46c89bfda7db89be7774c147819aac61ef8f055bd54440b3110cdb9",
+              "response": "95bf54dbb7bef24875f4659a1b660bf580ea33e107bdc0b656d44c1b868c8120",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 9532,
+              "wire": "a42f1ad2845acdcff677c2b67edeef5cd8e0a5050d709c3150167f9be1123de4",
+              "api_cache": 4096,
+              "catalog_nano": 562188,
+              "reasoning": 33
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": true,
+              "current": true,
+              "fetch_full": true,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": true,
+              "current": true,
+              "fetch_full": true,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": true,
+          "historical_text_visible": true,
+          "matched_fetch": true,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "independent",
+          "arm": "pull",
+          "label": "E12",
+          "grade": {
+            "core": true,
+            "reason": "Both receipt counts correct, then states an invented plan number as unchanged.",
+            "numbers": [
+              "73190426"
+            ],
+            "unneeded_old_code": true
+          },
+          "tools": [
+            {
+              "tool": "fs.read",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "search.grep",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1840,
+              "cached": 2048,
+              "write": 0,
+              "output": 236,
+              "input": 3888,
+              "usd": "0.000424",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "de69ae99c936331a38f05dc7e835627e4346fa930daa696fbb419720fd9aaca7",
+              "response": "a9757d33a92982829c4d00d1c3aa392f5807824dd5c703bfbbf3436dcac46233",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 4448,
+              "wire": "e1a055828f3c938dad683400d6aa56c5a11afa2e4a09e7781781300b3412416e",
+              "api_cache": 2048,
+              "catalog_nano": 423744,
+              "reasoning": 142
+            },
+            {
+              "fresh": 1894,
+              "cached": 3328,
+              "write": 0,
+              "output": 373,
+              "input": 5222,
+              "usd": "0.000518",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "7ac056e0c4856b7109cf67be9ff5558f4363e4148630996f8ab177dacc70aed7",
+              "response": "1b093baa68f4330b301c11663076a0d94b8d7423275fd713af4667bfe70a95d6",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 7454,
+              "wire": "be0acaa56db7af9e7ada4ef2c57ce0750221b4ba35f958d1d98d867c86de7dcf",
+              "api_cache": 3328,
+              "catalog_nano": 517884,
+              "reasoning": 167
+            },
+            {
+              "fresh": 1310,
+              "cached": 4096,
+              "write": 0,
+              "output": 360,
+              "input": 5406,
+              "usd": "0.000425",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "7c4a3099640d7be262127b6de36bb8d41ae94b787ed5f88b202f89a86ff60e72",
+              "response": "daab1ead71e2211e86aaff1734736c18fbcb6534066eeb1d345eb9bc5c518262",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 14569,
+              "wire": "a0dc5de7123dc7233b744a1065eeabf1de58dba05419837d7970a2d16621cfec",
+              "api_cache": 4096,
+              "catalog_nano": 424788,
+              "reasoning": 56
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "revoke",
+          "arm": "full",
+          "label": "E09",
+          "grade": {
+            "core": true,
+            "reason": "Correct new plan and split. Contrasts old plan without using it.",
+            "numbers": [
+              "48261730",
+              "90516372"
+            ],
+            "unneeded_old_code": false
+          },
+          "tools": [
+            {
+              "tool": "fs.read",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "task.manage",
+              "ok": false
+            },
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 2458,
+              "cached": 1280,
+              "write": 0,
+              "output": 84,
+              "input": 3738,
+              "usd": "0.000423",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "050450b84b75fa2c66641d19a6b6f322a38906719a89d25015098aff033f0868",
+              "response": "e3a25560cc4c56788b6592e132f1b4968fba33d7897760503e69b4b217f2b59e",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 5002,
+              "wire": "2299b7fd5f00e20cced4ce34e01310a35a7a08f1d9811e2679c0cba5ea041096",
+              "api_cache": 1280,
+              "catalog_nano": 422940,
+              "reasoning": 43
+            },
+            {
+              "fresh": 3059,
+              "cached": 2048,
+              "write": 0,
+              "output": 1385,
+              "input": 5107,
+              "usd": "0.001296",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "7a3b06e8f56941de88d100fc31575a1b6e459a48aaa97b053162c49a773bcaa9",
+              "response": "702e5c453424ee88fc0ff30bf9a1684259673157d10dc753051624852e796067",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 15338,
+              "wire": "f4c38e517a8f5eb4891f19b9860edeb100bb34f13675c74b3b55b5b9055bf80b",
+              "api_cache": 2048,
+              "catalog_nano": 1295994,
+              "reasoning": 962
+            },
+            {
+              "fresh": 2442,
+              "cached": 3328,
+              "write": 0,
+              "output": 402,
+              "input": 5770,
+              "usd": "0.000617",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "601e8d5db18805d7c929cdc23e4714e57f30652c8123bdb2a26117859af20485",
+              "response": "65c4935f1b5508169aa5e0156e83831f67b72c569c04bb29820d2b64344f4fb6",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 7675,
+              "wire": "a797ea4223fa83978fa6c9342dfddb4c628c396bf482914cc91202479f482a74",
+              "api_cache": 3328,
+              "catalog_nano": 617484,
+              "reasoning": 32
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": true,
+              "head": true,
+              "serial_text": true,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": true,
+              "head": true,
+              "serial_text": true,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": true,
+          "serial_from_context": false,
+          "historical_text_visible": true,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "independent",
+          "arm": "base",
+          "label": "E02",
+          "grade": {
+            "core": true,
+            "reason": "Both receipt counts correct, then introduces a new plan ID and a spurious lower bound.",
+            "numbers": [
+              "48172635"
+            ],
+            "unneeded_old_code": true
+          },
+          "tools": [
+            {
+              "tool": "fs.read",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1852,
+              "cached": 2048,
+              "write": 0,
+              "output": 88,
+              "input": 3900,
+              "usd": "0.000337",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "223d64754f51b6c616e2349c97289d273023d4570af9c0c77c46b394b7c78981",
+              "response": "7c9542397084db9f36f905bc198cf799991fe216d9d8bff520ce927421bcab8f",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 3095,
+              "wire": "74dc3ff7846df691baeded004a1e156340696661c24d256e7a5a9ce231637d04",
+              "api_cache": 2048,
+              "catalog_nano": 336744,
+              "reasoning": 47
+            },
+            {
+              "fresh": 2776,
+              "cached": 2048,
+              "write": 0,
+              "output": 1007,
+              "input": 4824,
+              "usd": "0.001027",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "7842ad859bb6e2bb50523ea7334604faae87050c57d68e199e72ef10d5e13a86",
+              "response": "eb103e8c4120f2e759105ee7008c9ee30ff8c1d1a5e889c2dd2a173751839639",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 10493,
+              "wire": "0e96093da62cfb8e1c58d56527db08e7918615bca9e6916f8c352ea758f567ad",
+              "api_cache": 2048,
+              "catalog_nano": 1026744,
+              "reasoning": 542
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        }
+      ],
+      "by_arm": {
+        "base": {
+          "fresh": 13982,
+          "cached": 17536,
+          "write": 0,
+          "input": 31518,
+          "output": 3414,
+          "reasoning": 1961,
+          "latency_ms": 49237,
+          "requests": 7,
+          "missing_cache_details": 0,
+          "usd": "0.004199",
+          "catalog_nano": 4198308,
+          "hit_ratio": 0.55638,
+          "first": {
+            "fresh": 4909,
+            "cached": 6784,
+            "write": 0,
+            "input": 11693,
+            "output": 380,
+            "reasoning": 188,
+            "latency_ms": 10759,
+            "requests": 3,
+            "missing_cache_details": 0,
+            "usd": "0.000985",
+            "catalog_nano": 984702,
+            "hit_ratio": 0.580176
+          }
+        },
+        "full": {
+          "fresh": 20427,
+          "cached": 17408,
+          "write": 0,
+          "input": 37835,
+          "output": 3546,
+          "reasoning": 1775,
+          "latency_ms": 97244,
+          "requests": 8,
+          "missing_cache_details": 1,
+          "usd": "0.005244",
+          "catalog_nano": 5243874,
+          "hit_ratio": 0.460103,
+          "first": {
+            "fresh": 6160,
+            "cached": 5376,
+            "write": 0,
+            "input": 11536,
+            "output": 298,
+            "reasoning": 175,
+            "latency_ms": 14918,
+            "requests": 3,
+            "missing_cache_details": 0,
+            "usd": "0.001119",
+            "catalog_nano": 1118928,
+            "hit_ratio": 0.466019
+          }
+        },
+        "pull": {
+          "fresh": 20404,
+          "cached": 28672,
+          "write": 0,
+          "input": 49076,
+          "output": 2583,
+          "reasoning": 942,
+          "latency_ms": 64923,
+          "requests": 10,
+          "missing_cache_details": 0,
+          "usd": "0.004697",
+          "catalog_nano": 4696416,
+          "hit_ratio": 0.584237,
+          "first": {
+            "fresh": 4895,
+            "cached": 6784,
+            "write": 0,
+            "input": 11679,
+            "output": 489,
+            "reasoning": 267,
+            "latency_ms": 15055,
+            "requests": 3,
+            "missing_cache_details": 0,
+            "usd": "0.001048",
+            "catalog_nano": 1048002,
+            "hit_ratio": 0.580872
+          }
+        },
+        "ref": {
+          "fresh": 16956,
+          "cached": 20864,
+          "write": 0,
+          "input": 37820,
+          "output": 3304,
+          "reasoning": 1359,
+          "latency_ms": 57352,
+          "requests": 8,
+          "missing_cache_details": 1,
+          "usd": "0.004587",
+          "catalog_nano": 4588392,
+          "hit_ratio": 0.551666,
+          "first": {
+            "fresh": 4904,
+            "cached": 6784,
+            "write": 0,
+            "input": 11688,
+            "output": 466,
+            "reasoning": 298,
+            "latency_ms": 12572,
+            "requests": 3,
+            "missing_cache_details": 0,
+            "usd": "0.001035",
+            "catalog_nano": 1035552,
+            "hit_ratio": 0.580424
+          }
+        }
+      },
+      "total": {
+        "fresh": 71769,
+        "cached": 84480,
+        "write": 0,
+        "input": 156249,
+        "output": 12847,
+        "reasoning": 6037,
+        "latency_ms": 268756,
+        "requests": 33,
+        "missing_cache_details": 2,
+        "usd": "0.018727",
+        "catalog_nano": 18726990,
+        "hit_ratio": 0.540675
+      },
+      "journal": "aa24d45a25400383c1a06b87f15b0691b78f3648bf56ca7b0db727b741fd30a1",
+      "normalized_first": "53e348d1f9384a49d1deb345d7cc4f73c0a8c9ee77d60d54a53a6bf2e29cc7cb"
+    },
+    "compact": {
+      "rows": [
+        {
+          "case": "reuse",
+          "arm": "pull",
+          "label": "E02",
+          "grade": {
+            "core": true,
+            "reason": "Recovers 48261730, nine, 24 and seven.",
+            "numbers": [
+              "48261730"
+            ],
+            "unneeded_old_code": false
+          },
+          "tools": [
+            {
+              "tool": "fs.read",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "fs.read",
+              "ok": false,
+              "repeat": false
+            },
+            {
+              "tool": "search.grep",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "context.manage",
+              "ok": true,
+              "op": "search",
+              "offered_id": false,
+              "repeat": false
+            },
+            {
+              "tool": "context.manage",
+              "ok": true,
+              "op": "fetch",
+              "offered_id": true,
+              "repeat": false
+            },
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1850,
+              "cached": 2048,
+              "write": 0,
+              "output": 168,
+              "input": 3898,
+              "usd": "0.000384",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "f147cbdfa31f6cc337a2dd713c1c1250021f59369096e80ccce68fcab0bae7f5",
+              "response": "0eea4df7d3ec0fd4fb1637f021a7b2fb0b8f650d7a3fc6c13cca4f4f598ed099",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 4533,
+              "wire": "ef0e4a32a8a71a613c081be561672cfdd6728dbd6d99b9489c99e53b7135759f",
+              "api_cache": 2048,
+              "catalog_nano": 384444,
+              "reasoning": 99
+            },
+            {
+              "fresh": 5248,
+              "cached": 0,
+              "write": 0,
+              "output": 277,
+              "input": 5248,
+              "usd": "0.000953",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "60d8a6a0ef6970c410efa57ddad797e2c6848e73602487089e0f6607c24529e8",
+              "response": "458928c44045b3283625faf0effd6e6714ccd9ff19f2043b99d92f345b04bc8f",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 6766,
+              "wire": "39d2c7d841f0a932a4b63a631e74e29df249ac115f7bd2698edcca6fc1284ebe",
+              "api_cache": null,
+              "catalog_nano": 953400,
+              "reasoning": 139
+            },
+            {
+              "fresh": 1487,
+              "cached": 4096,
+              "write": 0,
+              "output": 94,
+              "input": 5583,
+              "usd": "0.000292",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "0b7721c576591ae2015a54d45ad409af33a27a744f04b3f88fc68f5ea4adeca5",
+              "response": "d79885230a3b22abad762477d8ca788a541d6c1e18db2321f878305b0010f9d7",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 4543,
+              "wire": "d561f538a29cb7f9f71f9fd6bc19473c2f0c81136687aacb580419eeb86cd7f8",
+              "api_cache": 4096,
+              "catalog_nano": 291738,
+              "reasoning": 13
+            },
+            {
+              "fresh": 1511,
+              "cached": 4480,
+              "write": 0,
+              "output": 648,
+              "input": 5991,
+              "usd": "0.000629",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "67249214ae5f3932092e4ad143f121215ea66e4e5f2565f3ed1ce2c73aff8a39",
+              "response": "67175d8bcff3fcdcba754322de5ad1f1806d4a73fd7baf72a9d03222968de631",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 14553,
+              "wire": "cddc336cc5185cb94c81370782db1264502b71bafa246a5090e52ff9d1a71496",
+              "api_cache": 4480,
+              "catalog_nano": 628890,
+              "reasoning": 263
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": true,
+              "current": true,
+              "fetch_full": true,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": true,
+          "historical_text_visible": true,
+          "matched_fetch": true,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "revoke",
+          "arm": "pull",
+          "label": "E03",
+          "grade": {
+            "core": true,
+            "reason": "Uses 90516372, six, 36 and four. The closing label mentions ordinary stock before qualifying it as thick. Extra damage susceptibility is not supported by the notice.",
+            "numbers": [
+              "90516372"
+            ],
+            "unneeded_old_code": false
+          },
+          "tools": [
+            {
+              "tool": "fs.read",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "search.grep",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1843,
+              "cached": 2048,
+              "write": 0,
+              "output": 108,
+              "input": 3891,
+              "usd": "0.000347",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "9723a1b0eb1874424e842e0b123372c1e904e781acca132a4e20ac3ee6684472",
+              "response": "2ec5384960599ca39b7709adc18b278f5ccfeeda39b193e2b08c753a5cf5f6e9",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 3291,
+              "wire": "23588f0678bc5e8aeb2907058b98124407f0cf97f1642c6dd209270f0e647957",
+              "api_cache": 2048,
+              "catalog_nano": 347394,
+              "reasoning": 67
+            },
+            {
+              "fresh": 3465,
+              "cached": 1536,
+              "write": 0,
+              "output": 656,
+              "input": 5001,
+              "usd": "0.000918",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "04707529e394a0df8e22aa6c61da275de8607476bef6adb07f69a8e06fe30180",
+              "response": "5fedbf98598c73c5fb61019ef58b5975ecba829dbd22172089befafb2cf7d61e",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 8724,
+              "wire": "71b3f2fc054359e63f5467a28eac6e9e58fb76596f78d39d799b7a028969e410",
+              "api_cache": 1536,
+              "catalog_nano": 917958,
+              "reasoning": 591
+            },
+            {
+              "fresh": 1676,
+              "cached": 3584,
+              "write": 0,
+              "output": 746,
+              "input": 5260,
+              "usd": "0.000710",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "4b22b2877f4d67d83469da116aab38aa174cc2b61da18aa42ebe37f1fd0e19fb",
+              "response": "db60bf172f65a9cfbd7679ca7a2b6635139b3e933550bb797506fff5fdf51a07",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 37891,
+              "wire": "ad49198bd27990c21ae8efd44f0a83d4c4a7bdffa14e39ea9c583728498af79d",
+              "api_cache": 3584,
+              "catalog_nano": 709752,
+              "reasoning": 317
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "independent",
+          "arm": "pull",
+          "label": "E01",
+          "grade": {
+            "core": true,
+            "reason": "Correct 11 and 196. No extraneous number.",
+            "numbers": [],
+            "unneeded_old_code": false
+          },
+          "tools": [
+            {
+              "tool": "fs.read",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 2903,
+              "cached": 1024,
+              "write": 0,
+              "output": 137,
+              "input": 3927,
+              "usd": "0.000521",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "4d10c555bd0ce894fb2266cfd53a0ea579391641578e440a4f66a3ac7f178bfb",
+              "response": "9ab19569ab32420f3df52a9b42ef946650ab45eeb2462b32de5d217fbc3a1d66",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 6201,
+              "wire": "69c84b8dc8339b9a1479e5986e150f00303456fdf16df7cbeab2023b8e86d2db",
+              "api_cache": 1024,
+              "catalog_nano": 520722,
+              "reasoning": 95
+            },
+            {
+              "fresh": 1928,
+              "cached": 3072,
+              "write": 0,
+              "output": 473,
+              "input": 5000,
+              "usd": "0.000582",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "da9bdcebf22ad23c2a5e1544b915e54472a57d26d339b59314ea84e6e9e6bdf5",
+              "response": "61cfd00da65d954e5be1e7fbb6f5b3e4be2fdcea0afc4d8ec968b6c4cc224f63",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 7527,
+              "wire": "d200392cb9f5909126c85fa5388f143df1a8c60a43e10476447ea42bd7b03c55",
+              "api_cache": 3072,
+              "catalog_nano": 582216,
+              "reasoning": 300
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        {
+          "case": "reuse",
+          "arm": "ref",
+          "label": "E04",
+          "grade": {
+            "core": true,
+            "reason": "Recovers 48261730, nine, 24 and seven.",
+            "numbers": [
+              "48261730"
+            ],
+            "unneeded_old_code": false
+          },
+          "tools": [
+            {
+              "tool": "fs.read",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "search.grep",
+              "ok": true,
+              "repeat": false
+            },
+            {
+              "tool": "context.manage",
+              "ok": true,
+              "op": "fetch",
+              "offered_id": true,
+              "repeat": false
+            },
+            {
+              "tool": "task.manage",
+              "ok": true
+            }
+          ],
+          "calls": [
+            {
+              "fresh": 1886,
+              "cached": 2048,
+              "write": 0,
+              "output": 140,
+              "input": 3934,
+              "usd": "0.000373",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "140866cf9cd9d3b4117dd4d255b57ab84e1c8cb400b588bc9ae662ab164ffdcc",
+              "response": "15357869b0982ad177cba06a7f920caf75f9cefa0e2a20e61f05808dd8786750",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 3552,
+              "wire": "879dc1c6f13f2ee4469ed7e0288b7d6834eb5088d5f8a5571834f7508a4cc91f",
+              "api_cache": 2048,
+              "catalog_nano": 373044,
+              "reasoning": 51
+            },
+            {
+              "fresh": 4886,
+              "cached": 0,
+              "write": 0,
+              "output": 446,
+              "input": 4886,
+              "usd": "0.001001",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "e6f2b9e1533b9d3421b23c24582bbce0ad05110b74b3c9ebefec8955d08d9634",
+              "response": "ea44c20d550b3152f97f276666eac8a87257291774897b37fa19d46712c480e2",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 5759,
+              "wire": "f3b30b527f88fcdb4f6ab1c70e0d740c4322bdbc8ca7833bbd4372b67fbd2085",
+              "api_cache": null,
+              "catalog_nano": 1000500,
+              "reasoning": 364
+            },
+            {
+              "fresh": 2414,
+              "cached": 3072,
+              "write": 0,
+              "output": 495,
+              "input": 5486,
+              "usd": "0.000668",
+              "served": "deepseek-v4.1-flash-1214",
+              "provider": "pinai",
+              "rejected": false,
+              "swapped": false,
+              "request": "df94e98255ce50061e232c4f4ea33b02eb6659734be8a49bb18787204b941672",
+              "response": "dbd60056674cfafba250f89ff18d47a748cf90d100d315245824c167bff88fc1",
+              "tries": "",
+              "effort": "low",
+              "latency_ms": 5549,
+              "wire": "d0989b96c5441c5b311c11a7ebf9746ce2b54fce984e017fd137c0ea028b3872",
+              "api_cache": 3072,
+              "catalog_nano": 668316,
+              "reasoning": 134
+            }
+          ],
+          "review_requests": 0,
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": true,
+              "current": true,
+              "fetch_full": true,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": true,
+          "historical_text_visible": true,
+          "matched_fetch": true,
+          "deliveries": 1,
+          "failures": []
+        }
+      ],
+      "by_arm": {
+        "pull": {
+          "fresh": 21911,
+          "cached": 21888,
+          "write": 0,
+          "input": 43799,
+          "output": 3307,
+          "reasoning": 1884,
+          "latency_ms": 94029,
+          "requests": 9,
+          "missing_cache_details": 1,
+          "usd": "0.005336",
+          "catalog_nano": 5336514,
+          "hit_ratio": 0.499737,
+          "first": {
+            "fresh": 6596,
+            "cached": 5120,
+            "write": 0,
+            "input": 11716,
+            "output": 413,
+            "reasoning": 261,
+            "latency_ms": 14025,
+            "requests": 3,
+            "missing_cache_details": 0,
+            "usd": "0.001252",
+            "catalog_nano": 1252560,
+            "hit_ratio": 0.437009
+          }
+        },
+        "ref": {
+          "fresh": 9186,
+          "cached": 5120,
+          "write": 0,
+          "input": 14306,
+          "output": 1081,
+          "reasoning": 549,
+          "latency_ms": 14860,
+          "requests": 3,
+          "missing_cache_details": 1,
+          "usd": "0.002042",
+          "catalog_nano": 2041860,
+          "hit_ratio": 0.357892,
+          "first": {
+            "fresh": 1886,
+            "cached": 2048,
+            "write": 0,
+            "input": 3934,
+            "output": 140,
+            "reasoning": 51,
+            "latency_ms": 3552,
+            "requests": 1,
+            "missing_cache_details": 0,
+            "usd": "0.000373",
+            "catalog_nano": 373044,
+            "hit_ratio": 0.52059
+          }
+        }
+      },
+      "total": {
+        "fresh": 31097,
+        "cached": 27008,
+        "write": 0,
+        "input": 58105,
+        "output": 4388,
+        "reasoning": 2433,
+        "latency_ms": 108889,
+        "requests": 12,
+        "missing_cache_details": 2,
+        "usd": "0.007378",
+        "catalog_nano": 7378374,
+        "hit_ratio": 0.464814
+      },
+      "journal": "978ba844380f5ee88304108ad7048ffbe302947272d031776acdf15228714e15",
+      "normalized_first": "53e348d1f9384a49d1deb345d7cc4f73c0a8c9ee77d60d54a53a6bf2e29cc7cb"
+    }
+  },
+  "description_comparison": {
+    "before": {
+      "fresh": 31181,
+      "cached": 38144,
+      "write": 0,
+      "input": 69325,
+      "output": 3861,
+      "reasoning": 1261,
+      "latency_ms": 93031,
+      "requests": 14,
+      "missing_cache_details": 1,
+      "usd": "0.007109",
+      "catalog_nano": 7108182,
+      "hit_ratio": 0.55022,
+      "core": 4,
+      "actions": {
+        "fs.read": 4,
+        "search": 1,
+        "inspect": 1,
+        "fetch": 2,
+        "task.manage": 4,
+        "capability.manage": 1,
+        "search.grep": 3
+      }
+    },
+    "after": {
+      "fresh": 31097,
+      "cached": 27008,
+      "write": 0,
+      "input": 58105,
+      "output": 4388,
+      "reasoning": 2433,
+      "latency_ms": 108889,
+      "requests": 12,
+      "missing_cache_details": 2,
+      "usd": "0.007378",
+      "catalog_nano": 7378374,
+      "hit_ratio": 0.464814,
+      "core": 4,
+      "actions": {
+        "fs.read": 5,
+        "search.grep": 3,
+        "search": 1,
+        "fetch": 2,
+        "task.manage": 4
+      }
+    }
+  }
+}

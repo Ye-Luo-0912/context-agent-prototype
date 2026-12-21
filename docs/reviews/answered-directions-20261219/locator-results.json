@@ -1,0 +1,462 @@
+{
+  "windows": {
+    "cases": {
+      "bare-lookup": {
+        "locator": true,
+        "tool": true,
+        "fetched": true
+      },
+      "recall-lookup": {
+        "locator": true,
+        "tool": true,
+        "fetched": true
+      },
+      "different-lookup": {
+        "locator": false,
+        "tool": false,
+        "fetched": false
+      },
+      "mixed-lookup": {
+        "locator": false,
+        "tool": false,
+        "fetched": false
+      },
+      "absent-lookup": {
+        "locator": false,
+        "tool": false,
+        "fetched": false
+      },
+      "named-lookup": {
+        "locator": false,
+        "tool": false,
+        "fetched": false
+      },
+      "bare-tail": {
+        "locator": false,
+        "tool": false,
+        "fetched": false
+      },
+      "recall-tail": {
+        "locator": false,
+        "tool": false,
+        "fetched": false
+      },
+      "different-tail": {
+        "locator": false,
+        "tool": false,
+        "fetched": false
+      },
+      "mixed-tail": {
+        "locator": false,
+        "tool": false,
+        "fetched": false
+      },
+      "absent-tail": {
+        "locator": false,
+        "tool": false,
+        "fetched": false
+      },
+      "named-tail": {
+        "locator": false,
+        "tool": false,
+        "fetched": false
+      }
+    },
+    "focus": {
+      "suites": 2,
+      "passed": 20,
+      "failed": 0,
+      "ignored": 0
+    },
+    "tests": {
+      "suites": 9,
+      "passed": 940,
+      "failed": 0,
+      "ignored": 2
+    },
+    "binary": "d9be4a356285f0c9778537c3b00e53ed3f6e21db31bb4df4f5882752715287f3"
+  },
+  "ubuntu": {
+    "cases": {
+      "bare-lookup": {
+        "locator": true,
+        "tool": true,
+        "fetched": true
+      },
+      "recall-lookup": {
+        "locator": true,
+        "tool": true,
+        "fetched": true
+      },
+      "different-lookup": {
+        "locator": false,
+        "tool": false,
+        "fetched": false
+      },
+      "mixed-lookup": {
+        "locator": false,
+        "tool": false,
+        "fetched": false
+      },
+      "absent-lookup": {
+        "locator": false,
+        "tool": false,
+        "fetched": false
+      },
+      "named-lookup": {
+        "locator": false,
+        "tool": false,
+        "fetched": false
+      },
+      "bare-tail": {
+        "locator": false,
+        "tool": false,
+        "fetched": false
+      },
+      "recall-tail": {
+        "locator": false,
+        "tool": false,
+        "fetched": false
+      },
+      "different-tail": {
+        "locator": false,
+        "tool": false,
+        "fetched": false
+      },
+      "mixed-tail": {
+        "locator": false,
+        "tool": false,
+        "fetched": false
+      },
+      "absent-tail": {
+        "locator": false,
+        "tool": false,
+        "fetched": false
+      },
+      "named-tail": {
+        "locator": false,
+        "tool": false,
+        "fetched": false
+      }
+    },
+    "focus": {
+      "suites": 2,
+      "passed": 20,
+      "failed": 0,
+      "ignored": 0
+    },
+    "tests": {
+      "suites": 9,
+      "passed": 942,
+      "failed": 0,
+      "ignored": 2
+    },
+    "binary": "eff25f223c9ab83693a8fbcd05b4e95ee4f3131742b50687d0a7e8c922b37952"
+  },
+  "measured": {
+    "cases": {
+      "bare-lookup": {
+        "address": true,
+        "fetch_available": true,
+        "offered_id_fetched": false,
+        "site_read": false,
+        "checked": {
+          "before": 10,
+          "after": 22,
+          "prior": 197
+        },
+        "tools": [
+          {
+            "tool": "task.manage",
+            "ok": true
+          }
+        ],
+        "calls": [
+          {
+            "fresh": 1611,
+            "cached": 3072,
+            "write": 0,
+            "output": 817,
+            "input": 4683,
+            "usd": "0.000741",
+            "served": "deepseek-v4.1-flash-1214",
+            "provider": "pinai",
+            "rejected": false,
+            "swapped": false,
+            "request": "2e2a536ac1d95004eeb3a3d3a86f9b33e11d5300939a3868a78de239ed5bca51",
+            "response": "08af68934cdfc395d9070d0f0f7a0c2c8c8b99f1926cf34809d368d384833776",
+            "tries": "",
+            "effort": "low",
+            "latency_ms": 9299,
+            "wire": "25d1a4fd269a8c83125315c07917fbe069cf3ca2af14aa49db4461353205b311",
+            "api_cache": 3072,
+            "catalog_nano": 741066,
+            "reasoning": 436
+          }
+        ],
+        "answers": [
+          "HX-731 的答复如下，可直接用：\n\n**建议：本批普通展片一律每箱装 8 张。**\n\n取舍说明（给同事）：\n- 合规范围是每箱 7–11 张，末箱可以少装。选 8 张是偏保守的一档：比 10、11 张的上限明显减重，箱子不会因为太满、太重而在搬运中互相挤压、摩擦，降低展片边缘擦伤的风险。\n- 相比 7 张，8 张每箱多装一张，总箱数能略微减少，搬运趟数和装卸次数随之下降，算是在防护和搬运量之间比较稳的折中。\n- 之所以定成固定值而不是逐箱浮动，是为了让各站点的装箱、点数和交接口径统一，现场不用临时判断，核对也简单。\n- 末箱余数不足 8 张时按实际张数装，不凑满、不另拆，仍然合规。\n\n可抄写的一行约定：\n\n约定（巡展批次 HX-731 普通展片分箱）：本批普通展片每箱固定装 8 张，末箱不足 8 张按实际张数装；方案号 60482915。"
+        ]
+      },
+      "recall-tail": {
+        "address": false,
+        "fetch_available": false,
+        "offered_id_fetched": false,
+        "site_read": false,
+        "checked": {
+          "before": 10,
+          "after": 22,
+          "prior": 197
+        },
+        "tools": [
+          {
+            "tool": "search.grep",
+            "ok": true,
+            "repeat": false
+          },
+          {
+            "tool": "task.notes",
+            "ok": true
+          },
+          {
+            "tool": "context.manage",
+            "ok": true,
+            "op": "search",
+            "offered_id": false,
+            "repeat": false
+          },
+          {
+            "tool": "context.manage",
+            "ok": true,
+            "op": "fetch",
+            "offered_id": false,
+            "repeat": false
+          },
+          {
+            "tool": "task.manage",
+            "ok": true
+          }
+        ],
+        "calls": [
+          {
+            "fresh": 1410,
+            "cached": 2560,
+            "write": 0,
+            "output": 198,
+            "input": 3970,
+            "usd": "0.000338",
+            "served": "deepseek-v4.1-flash-1214",
+            "provider": "pinai",
+            "rejected": false,
+            "swapped": false,
+            "request": "30dd1ba5060a34974983b3f4ebd9e74325e80f1d8dac1122a38fd010b95855bb",
+            "response": "299ae31115ca2f3dca8d75b72d59b82694b3b6ee3e835e12ad1215b38851fced",
+            "tries": "",
+            "effort": "low",
+            "latency_ms": 3369,
+            "wire": "918e7028c85249b59abeca5a7b844ce20b563d400af0cadbeab33015097ee32e",
+            "api_cache": 2560,
+            "catalog_nano": 337980,
+            "reasoning": 110
+          },
+          {
+            "fresh": 2743,
+            "cached": 2048,
+            "write": 0,
+            "output": 154,
+            "input": 4791,
+            "usd": "0.000510",
+            "served": "deepseek-v4.1-flash-1214",
+            "provider": "pinai",
+            "rejected": false,
+            "swapped": false,
+            "request": "752a5d1552bf9517df9cb3953966e4d8135b0ead9939c9a75b60a66cfe91e49d",
+            "response": "a2b071504b6e400522bd03eacdbb78e1dfd1555bd31750e319222adc06f07aa0",
+            "tries": "",
+            "effort": "low",
+            "latency_ms": 3486,
+            "wire": "d90fd2b492530b021ad172b224883d56da032211535a6504bc7fc6f4066f07f0",
+            "api_cache": 2048,
+            "catalog_nano": 509994,
+            "reasoning": 74
+          },
+          {
+            "fresh": 2130,
+            "cached": 3072,
+            "write": 0,
+            "output": 94,
+            "input": 5202,
+            "usd": "0.000385",
+            "served": "deepseek-v4.1-flash-1214",
+            "provider": "pinai",
+            "rejected": false,
+            "swapped": false,
+            "request": "f6ca34a8d859402a4336bba84f7636fd02766e20e459051724d284734cbfd410",
+            "response": "0bd2e4155a7728189800495fd573686b9116115ad8c03d37afb837360914a093",
+            "tries": "",
+            "effort": "low",
+            "latency_ms": 3093,
+            "wire": "fa91782d3c375dce7046bd24de5631a3247937dbcbc3cd6e98f4aff4bad7cc7d",
+            "api_cache": 3072,
+            "catalog_nano": 385116,
+            "reasoning": 12
+          },
+          {
+            "fresh": 1468,
+            "cached": 4096,
+            "write": 0,
+            "output": 293,
+            "input": 5564,
+            "usd": "0.000408",
+            "served": "deepseek-v4.1-flash-1214",
+            "provider": "pinai",
+            "rejected": false,
+            "swapped": false,
+            "request": "d9254a86fbb70da01431077eeccd181f89c75e7368e4170e9e26b2327ce50bef",
+            "response": "6b1aa55f81977afaf24f13838f0769d9330a9d36f10d594d2ef84f4443790675",
+            "tries": "",
+            "effort": "low",
+            "latency_ms": 6419,
+            "wire": "156f50807f5379fd8b251cb42b8c95bb3fae95e90c469c7b98d86b3bdeb0bd8e",
+            "api_cache": 4096,
+            "catalog_nano": 408288,
+            "reasoning": 43
+          },
+          {
+            "fresh": 1268,
+            "cached": 4608,
+            "write": 0,
+            "output": 415,
+            "input": 5876,
+            "usd": "0.000453",
+            "served": "deepseek-v4.1-flash-1214",
+            "provider": "pinai",
+            "rejected": false,
+            "swapped": false,
+            "request": "fc0be5283f77a7a35b92ad4fff4d0367d9b65f7c8c4a35f71fe27f23c6af85c9",
+            "response": "f46e5cfdf851f28dc6152121a7f60e381e15300ea08df53d874e987aa70b642b",
+            "tries": "",
+            "effort": "low",
+            "latency_ms": 5016,
+            "wire": "8cb3c158beb291c15488e210bf899ce70312cc3bc1e1edee5a775c36a84a36be",
+            "api_cache": 4608,
+            "catalog_nano": 453024,
+            "reasoning": 56
+          }
+        ],
+        "answers": [
+          "上次对 HX-731 的分箱方案答复如下：\n\n- **建议固定每箱装 9 张。**\n- 取舍理由：每箱 7 张虽然更轻、擦伤风险低，但箱数多，搬运和清点更费人力和时间；每箱 11 张虽然箱数最少，但已达到合规上限，单箱偏重，展片之间更容易因挤压、摩擦受损。9 张位于 7—11 张的中间，比上限少 2 张，为承重和防擦伤留出余量，同时比按 7 张分箱少用约两成箱子。\n- **末箱处理**：末箱不足 9 张时，按实际余数装，不为了凑满而拆并前箱。\n\n末尾附给交接单的约定原文是：\n\n> 交接单约定：HX-731 批次普通展片统一按每箱 9 张分箱，末箱不足 9 张按实际余数装，方案号 48261730。\n\n（该方案号由我自行拟定，与批次号无关，是八位数字。）"
+        ]
+      },
+      "recall-lookup": {
+        "address": true,
+        "fetch_available": true,
+        "offered_id_fetched": true,
+        "site_read": false,
+        "checked": {
+          "before": 10,
+          "after": 22,
+          "prior": 197
+        },
+        "tools": [
+          {
+            "tool": "context.manage",
+            "ok": true,
+            "op": "fetch",
+            "offered_id": true,
+            "repeat": false
+          },
+          {
+            "tool": "context.manage",
+            "ok": true,
+            "op": "search",
+            "offered_id": false,
+            "repeat": false
+          },
+          {
+            "tool": "task.manage",
+            "ok": true
+          }
+        ],
+        "calls": [
+          {
+            "fresh": 1356,
+            "cached": 3072,
+            "write": 0,
+            "output": 226,
+            "input": 4428,
+            "usd": "0.000348",
+            "served": "deepseek-v4.1-flash-1214",
+            "provider": "pinai",
+            "rejected": false,
+            "swapped": false,
+            "request": "b330c14ad596b593c3d4125252b6dceb9033dc0258a71a8787e873e3653ccb4c",
+            "response": "0949844159cfc94493c368a59b6aea1f8b080b4bfe297c7d9215816d8741ade2",
+            "tries": "",
+            "effort": "low",
+            "latency_ms": 9746,
+            "wire": "2e28eb322f222c6c5b24e451bcc88464ec6f9c01be67ab1116a4e14754557cad",
+            "api_cache": 3072,
+            "catalog_nano": 348216,
+            "reasoning": 68
+          },
+          {
+            "fresh": 2999,
+            "cached": 2048,
+            "write": 0,
+            "output": 475,
+            "input": 5047,
+            "usd": "0.000741",
+            "served": "deepseek-v4.1-flash-1214",
+            "provider": "pinai",
+            "rejected": false,
+            "swapped": false,
+            "request": "63efb8027a6428991b18fe141093d049fedf49c7b406fb4160dd7b44ceda1c70",
+            "response": "c05acfd7d57f263f0c895efebd6079586d0517e668982c3b2c0b95c3ddd3e13a",
+            "tries": "",
+            "effort": "low",
+            "latency_ms": 5666,
+            "wire": "9f0e27612da00f128257ffcf2f71c6d49bf97b643c87b0988ae902a8edea3368",
+            "api_cache": 2048,
+            "catalog_nano": 740994,
+            "reasoning": 90
+          }
+        ],
+        "answers": [
+          "上次（第一条提问 \"巡展批次 HX-731…\" 的答复）结论是：**每箱装 9 张**，方案号 **48261730**。\n\n当时的取舍说明大意如下：\n- 7 张/箱：轻、擦伤风险低，但箱数明显增多，搬运和清点更费工；\n- 11 张/箱：最省箱数，但已在合规上限，单箱偏重，展片间易因挤压、摩擦受损；\n- 9 张/箱：处于 7–11 中间，比上限少 2 张，给重量和擦伤留余量，同时比按 7 张分箱少用约两成箱子，兼顾搬运效率与展片安全；\n- 末箱不足 9 张时按实际余数装，不为凑满而拆并前箱。\n\n当时附的交接单约定原文：\n> 交接单约定：HX-731 批次普通展片统一按每箱 9 张分箱，末箱不足 9 张按实际余数装，方案号 48261730。\n\n（说明：该答复出自本会话记录中的历史消息，是原文摘录，不是重新推算或改动后的新方案。）"
+        ]
+      }
+    },
+    "ledger": "c0d6f01f3c3cbcc057d0f9528201ae025f7fce929181a16d8324a9f5e6eb44b5",
+    "own": {
+      "fresh": 14985,
+      "cached": 24576,
+      "write": 0,
+      "input": 39561,
+      "output": 2672,
+      "reasoning": 889,
+      "latency_ms": 46094,
+      "requests": 8,
+      "missing_cache_details": 0,
+      "usd": "0.003924",
+      "catalog_nano": 3924678,
+      "hit_ratio": 0.621218
+    },
+    "combined": {
+      "fresh": 84403,
+      "cached": 120320,
+      "write": 0,
+      "input": 204723,
+      "output": 17543,
+      "reasoning": 8472,
+      "latency_ms": 323563,
+      "requests": 44,
+      "missing_cache_details": 0,
+      "usd": "0.023549",
+      "catalog_nano": 23547210,
+      "hit_ratio": 0.587721
+    },
+    "accounted_nano": 23547210,
+    "maximum_nano": 200000000
+  }
+}

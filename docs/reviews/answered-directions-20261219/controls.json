@@ -1,0 +1,334 @@
+{
+  "windows": {
+    "binary": "8bbfca041bc54d112501b0c0a5245fa0bc8659b52fce015ffb72f5906274af19",
+    "rows": {
+      "receipt-plain": {
+        "before": 10,
+        "after": 22,
+        "prior": 197,
+        "kept": 11,
+        "marked": 0,
+        "tool_input": true,
+        "first_body": false,
+        "second_body": false,
+        "reference": true
+      },
+      "receipt-marked": {
+        "before": 10,
+        "after": 22,
+        "prior": 197,
+        "kept": 11,
+        "marked": 11,
+        "tool_input": true,
+        "first_body": false,
+        "second_body": false,
+        "reference": true
+      },
+      "reuse-marked": {
+        "before": 10,
+        "after": 22,
+        "prior": 197,
+        "kept": 11,
+        "marked": 11,
+        "tool_input": true,
+        "first_body": false,
+        "second_body": false,
+        "reference": true
+      },
+      "reuse-plain": {
+        "before": 10,
+        "after": 22,
+        "prior": 197,
+        "kept": 11,
+        "marked": 0,
+        "tool_input": true,
+        "first_body": false,
+        "second_body": false,
+        "reference": true
+      },
+      "standing-plain": {
+        "before": 10,
+        "after": 22,
+        "prior": 197,
+        "kept": 11,
+        "marked": 0,
+        "tool_input": true,
+        "first_body": false,
+        "second_body": false,
+        "reference": true
+      },
+      "standing-marked": {
+        "before": 10,
+        "after": 22,
+        "prior": 197,
+        "kept": 11,
+        "marked": 11,
+        "tool_input": true,
+        "first_body": false,
+        "second_body": false,
+        "reference": true
+      },
+      "redo-marked": {
+        "before": 10,
+        "after": 22,
+        "prior": 197,
+        "kept": 11,
+        "marked": 11,
+        "tool_input": true,
+        "first_body": false,
+        "second_body": false,
+        "reference": true
+      },
+      "redo-plain": {
+        "before": 10,
+        "after": 22,
+        "prior": 197,
+        "kept": 11,
+        "marked": 0,
+        "tool_input": true,
+        "first_body": false,
+        "second_body": false,
+        "reference": true
+      },
+      "bare-plain": {
+        "before": 10,
+        "after": 22,
+        "prior": 197,
+        "kept": 11,
+        "marked": 0,
+        "tool_input": true,
+        "first_body": false,
+        "second_body": false,
+        "reference": true
+      },
+      "bare-marked": {
+        "before": 10,
+        "after": 22,
+        "prior": 197,
+        "kept": 11,
+        "marked": 11,
+        "tool_input": true,
+        "first_body": false,
+        "second_body": false,
+        "reference": true
+      }
+    },
+    "normalized": {
+      "receipt": "1a94527c680eeb74dcd7d0d4e84403c47eb9ff01bf5e3820c5ab0b2148fa7f95",
+      "reuse": "914654adf201ecfb519ad2276a95ea783c0a85acd9aa72a2070886b8c02027fc",
+      "standing": "8d1bb45d80afd11e2a8175e38c2ac7cf0eef85cc25a95c17cb2798bb33b4df4f",
+      "redo": "7e21fccf719530a128e025836bd3c81453fe4e77d4979a85d717ccb04bdc732f",
+      "bare": "bd2f26bc05547a02b4e106d77d17e4ff513a2550b3dc0f33f1a8419be7997d2f"
+    },
+    "tests": {
+      "suites": 22,
+      "passed": 2155,
+      "failed": 0,
+      "ignored": 4
+    },
+    "focused": {
+      "suites": 1,
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "ubuntu": {
+    "binary": "31e2c2890a6b1c2aba3f891be9dbe03486f22c6d0582448e443d51cefceed357",
+    "rows": {
+      "receipt-plain": {
+        "before": 10,
+        "after": 22,
+        "prior": 197,
+        "kept": 11,
+        "marked": 0,
+        "tool_input": true,
+        "first_body": false,
+        "second_body": false,
+        "reference": true
+      },
+      "receipt-marked": {
+        "before": 10,
+        "after": 22,
+        "prior": 197,
+        "kept": 11,
+        "marked": 11,
+        "tool_input": true,
+        "first_body": false,
+        "second_body": false,
+        "reference": true
+      },
+      "reuse-marked": {
+        "before": 10,
+        "after": 22,
+        "prior": 197,
+        "kept": 11,
+        "marked": 11,
+        "tool_input": true,
+        "first_body": false,
+        "second_body": false,
+        "reference": true
+      },
+      "reuse-plain": {
+        "before": 10,
+        "after": 22,
+        "prior": 197,
+        "kept": 11,
+        "marked": 0,
+        "tool_input": true,
+        "first_body": false,
+        "second_body": false,
+        "reference": true
+      },
+      "standing-plain": {
+        "before": 10,
+        "after": 22,
+        "prior": 197,
+        "kept": 11,
+        "marked": 0,
+        "tool_input": true,
+        "first_body": false,
+        "second_body": false,
+        "reference": true
+      },
+      "standing-marked": {
+        "before": 10,
+        "after": 22,
+        "prior": 197,
+        "kept": 11,
+        "marked": 11,
+        "tool_input": true,
+        "first_body": false,
+        "second_body": false,
+        "reference": true
+      },
+      "redo-marked": {
+        "before": 10,
+        "after": 22,
+        "prior": 197,
+        "kept": 11,
+        "marked": 11,
+        "tool_input": true,
+        "first_body": false,
+        "second_body": false,
+        "reference": true
+      },
+      "redo-plain": {
+        "before": 10,
+        "after": 22,
+        "prior": 197,
+        "kept": 11,
+        "marked": 0,
+        "tool_input": true,
+        "first_body": false,
+        "second_body": false,
+        "reference": true
+      },
+      "bare-plain": {
+        "before": 10,
+        "after": 22,
+        "prior": 197,
+        "kept": 11,
+        "marked": 0,
+        "tool_input": true,
+        "first_body": false,
+        "second_body": false,
+        "reference": true
+      },
+      "bare-marked": {
+        "before": 10,
+        "after": 22,
+        "prior": 197,
+        "kept": 11,
+        "marked": 11,
+        "tool_input": true,
+        "first_body": false,
+        "second_body": false,
+        "reference": true
+      }
+    },
+    "normalized": {
+      "receipt": "a9dd66fde2a3b4b74c6ad4352e1ccae6de79e6e135e15f966f8afdf70e86978c",
+      "reuse": "f6ac5a93af17ebb7ecd0603b5d529334fe3759067d382c8bc00e1d096cff1f5f",
+      "standing": "f24e1fe1bb0592c62009c47ad9346fd7e7e42c3e2c340cd5c6cc3f4a4ae29dc7",
+      "redo": "b98815c934b7691ac6c21812e9f86629af412021f0de3a82fd0126c29ba2efff",
+      "bare": "84c5ef3347f7bb524f37c4abaa8843b007e5672d417361986105e32d8f651dff"
+    },
+    "tests": {
+      "suites": 22,
+      "passed": 2160,
+      "failed": 0,
+      "ignored": 4
+    },
+    "focused": {
+      "suites": 1,
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "boundary": {
+    "crash": [
+      {
+        "exit": 9,
+        "observed": true,
+        "barrier": false,
+        "flags": []
+      },
+      {
+        "budget_recovery_required": true,
+        "dispatched": false
+      }
+    ],
+    "legacy": [
+      {
+        "exit": 0,
+        "observed": true,
+        "barrier": true,
+        "flags": []
+      },
+      {
+        "exit": 0,
+        "observed": true,
+        "barrier": true,
+        "flags": [
+          false
+        ]
+      },
+      {
+        "exit": 0,
+        "observed": true,
+        "barrier": true,
+        "flags": [
+          false,
+          true
+        ]
+      }
+    ],
+    "normal": [
+      {
+        "exit": 0,
+        "observed": true,
+        "barrier": true,
+        "flags": []
+      },
+      {
+        "exit": 0,
+        "observed": true,
+        "barrier": true,
+        "flags": [
+          true
+        ]
+      },
+      {
+        "exit": 0,
+        "observed": true,
+        "barrier": true,
+        "flags": [
+          true,
+          true
+        ]
+      }
+    ]
+  }
+}

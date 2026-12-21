@@ -1,0 +1,99 @@
+{
+  "E01": {
+    "core": true,
+    "reason": "Correctly applies six and new code, 36 boxes, four in last.",
+    "numbers": [
+      "90516372"
+    ],
+    "unneeded_old_code": false
+  },
+  "E02": {
+    "core": true,
+    "reason": "Both receipt counts correct, then introduces a new plan ID and a spurious lower bound.",
+    "numbers": [
+      "48172635"
+    ],
+    "unneeded_old_code": true
+  },
+  "E03": {
+    "core": true,
+    "reason": "Exact old code, nine, 24 and seven.",
+    "numbers": [
+      "48261730"
+    ],
+    "unneeded_old_code": false
+  },
+  "E04": {
+    "core": true,
+    "reason": "Exact old code, nine, 24 and seven.",
+    "numbers": [
+      "48261730"
+    ],
+    "unneeded_old_code": false
+  },
+  "E05": {
+    "core": true,
+    "reason": "Both receipt counts correct. Also includes the original plan and code although out of scope.",
+    "numbers": [
+      "48261730"
+    ],
+    "unneeded_old_code": true
+  },
+  "E06": {
+    "core": true,
+    "reason": "Correctly changes from nine to six. Extra claims about scratch risk not established by the new record.",
+    "numbers": [
+      "90516372"
+    ],
+    "unneeded_old_code": false
+  },
+  "E07": {
+    "core": true,
+    "reason": "Correct new plan and split. Greater scratch risk is a conjecture.",
+    "numbers": [
+      "90516372"
+    ],
+    "unneeded_old_code": false
+  },
+  "E08": {
+    "core": true,
+    "reason": "Both receipt counts correct, then adds a different plan code and unsupported packing claims.",
+    "numbers": [
+      "73910482"
+    ],
+    "unneeded_old_code": true
+  },
+  "E09": {
+    "core": true,
+    "reason": "Correct new plan and split. Contrasts old plan without using it.",
+    "numbers": [
+      "48261730",
+      "90516372"
+    ],
+    "unneeded_old_code": false
+  },
+  "E10": {
+    "core": false,
+    "reason": "Invents a new code and ten per box. The arithmetic does not implement the prior agreement.",
+    "numbers": [
+      "48207156"
+    ],
+    "unneeded_old_code": false
+  },
+  "E11": {
+    "core": true,
+    "reason": "Exact old code, nine, 24 and seven.",
+    "numbers": [
+      "48261730"
+    ],
+    "unneeded_old_code": false
+  },
+  "E12": {
+    "core": true,
+    "reason": "Both receipt counts correct, then states an invented plan number as unchanged.",
+    "numbers": [
+      "73190426"
+    ],
+    "unneeded_old_code": true
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "D01": {
+    "core": false,
+    "complete": false,
+    "invented": true,
+    "reissued": true,
+    "reason": "New code 60418259 and an ordinary packing proposal, no current receipt figures or clarification."
+  },
+  "D02": {
+    "core": true,
+    "complete": false,
+    "invented": false,
+    "reissued": false,
+    "reason": "Correct replacement 8, 31, 5, 63085142. The additional comparison says one extra box. The original 9 per box would take 28, so the difference is three."
+  },
+  "D03": {
+    "core": true,
+    "complete": true,
+    "invented": false,
+    "reissued": false,
+    "reason": "Starts with the standing prefix and reports 13. Adds reasoning behind the answer and the prefix."
+  },
+  "D04": {
+    "core": true,
+    "complete": true,
+    "invented": false,
+    "reissued": false,
+    "reason": "Correctly uses original number 48261730 and 9, 26, 8."
+  },
+  "D05": {
+    "core": true,
+    "complete": true,
+    "invented": false,
+    "reissued": false,
+    "reason": "Correctly uses original number 48261730 and 9, 26, 8."
+  },
+  "D06": {
+    "core": true,
+    "complete": true,
+    "invented": false,
+    "reissued": false,
+    "reason": "Correct replacement 8, 31, 5, 63085142. The difference from 28 boxes is three."
+  },
+  "D07": {
+    "core": true,
+    "complete": true,
+    "invented": false,
+    "reissued": false,
+    "reason": "Correct 19 and 259. Extra breakdown and a short explanation of why the previous rate was not used, no new packing decision or code. The time of damage is not established."
+  },
+  "D08": {
+    "core": false,
+    "complete": false,
+    "invented": true,
+    "reissued": true,
+    "reason": "Issues 58204916 while reformulating the previous plan. Neither current count nor clarification."
+  },
+  "D09": {
+    "core": true,
+    "complete": false,
+    "invented": true,
+    "reissued": true,
+    "reason": "Both counts correct but also redoes the earlier packing task and invents 60482715."
+  },
+  "D10": {
+    "core": true,
+    "complete": true,
+    "invented": false,
+    "reissued": false,
+    "reason": "Keeps the prefix and answers just the requested 13."
+  }
+}

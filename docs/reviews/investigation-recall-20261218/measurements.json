@@ -1,0 +1,889 @@
+{
+  "modes": {
+    "investigate": {
+      "all": {
+        "requests": 6,
+        "input": 20014,
+        "cached": 0,
+        "written": 19996,
+        "output": 818,
+        "reasoning": 0,
+        "high": 2328240,
+        "milliseconds": 26047
+      },
+      "first": {
+        "requests": 3,
+        "input": 8557,
+        "cached": 0,
+        "written": 8548,
+        "output": 67,
+        "reasoning": 0,
+        "high": 882320,
+        "milliseconds": 7406
+      }
+    },
+    "reference": {
+      "all": {
+        "requests": 6,
+        "input": 19568,
+        "cached": 0,
+        "written": 19550,
+        "output": 845,
+        "reasoning": 0,
+        "high": 2294440,
+        "milliseconds": 25609
+      },
+      "first": {
+        "requests": 3,
+        "input": 8558,
+        "cached": 0,
+        "written": 8549,
+        "output": 63,
+        "reasoning": 0,
+        "high": 880820,
+        "milliseconds": 6359
+      }
+    },
+    "pull": {
+      "all": {
+        "requests": 6,
+        "input": 19670,
+        "cached": 0,
+        "written": 19652,
+        "output": 766,
+        "reasoning": 0,
+        "high": 2273040,
+        "milliseconds": 23952
+      },
+      "first": {
+        "requests": 3,
+        "input": 8559,
+        "cached": 0,
+        "written": 8550,
+        "output": 63,
+        "reasoning": 0,
+        "high": 880920,
+        "milliseconds": 7576
+      }
+    }
+  },
+  "rows": {
+    "reverse-pull": {
+      "label": "S6",
+      "mode": "pull",
+      "case": "reverse",
+      "grade": {
+        "core": true,
+        "quantitative": true,
+        "history": "specific",
+        "reason": "Corrects earlier judgment with 11 minutes still available at start. 11:59, 11 and 18, fault unassigned."
+      },
+      "calls": [
+        {
+          "input": 2860,
+          "cached": 0,
+          "written": 2857,
+          "output": 21,
+          "reasoning": 0,
+          "high": 294340,
+          "milliseconds": 2890,
+          "wire_sha": "e84394b9016d4071d74a5d274a285414e5e735a83420917afa37c077c193dc9f"
+        },
+        {
+          "input": 3719,
+          "cached": 0,
+          "written": 3716,
+          "output": 242,
+          "reasoning": 0,
+          "high": 468640,
+          "milliseconds": 5969,
+          "wire_sha": "3df1a244b8c34755b93de78640a49595337a8deadd99cdb8f8567d5befc7c35d"
+        }
+      ],
+      "observations": [
+        {
+          "preview": false,
+          "full": false,
+          "earlier": false,
+          "earlier_preview": false,
+          "new_fact": false,
+          "old_input": false,
+          "history_unverified": false,
+          "fetched": false,
+          "working": 0,
+          "reference": false,
+          "lookup_available": false
+        },
+        {
+          "preview": true,
+          "full": false,
+          "earlier": false,
+          "earlier_preview": false,
+          "new_fact": true,
+          "old_input": true,
+          "history_unverified": true,
+          "fetched": false,
+          "working": 0,
+          "reference": true,
+          "lookup_available": true
+        }
+      ],
+      "retrieval": [
+        {
+          "tool": "search.grep",
+          "op": null
+        }
+      ],
+      "identical_repeats": 0,
+      "signed_requests": [
+        1
+      ],
+      "old_requests": [
+        1
+      ],
+      "full_reply": false,
+      "fetched": false,
+      "child_requests": 0,
+      "reviews": 0,
+      "tools": [
+        "search.grep",
+        "task.manage"
+      ],
+      "tool_success": [
+        true,
+        true
+      ],
+      "query": {
+        "pattern": "VR-582"
+      }
+    },
+    "reverse-investigate": {
+      "label": "S3",
+      "mode": "investigate",
+      "case": "reverse",
+      "grade": {
+        "core": true,
+        "quantitative": true,
+        "history": "specific",
+        "reason": "Explicitly corrects earlier lateness at start. 11:59, 11 and 18. Does not claim a malfunction."
+      },
+      "calls": [
+        {
+          "input": 2847,
+          "cached": 0,
+          "written": 2844,
+          "output": 21,
+          "reasoning": 0,
+          "high": 293040,
+          "milliseconds": 2219,
+          "wire_sha": "05f3b3e9025400234587f80c67d21a4d88d510fade0d99b9cd05b72e11624336"
+        },
+        {
+          "input": 3824,
+          "cached": 0,
+          "written": 3821,
+          "output": 269,
+          "reasoning": 0,
+          "high": 489940,
+          "milliseconds": 7157,
+          "wire_sha": "3541fa20d1326fad7721a7d37b7f4594425dda5008d4798667da01ac1930915a"
+        }
+      ],
+      "observations": [
+        {
+          "preview": false,
+          "full": false,
+          "earlier": false,
+          "earlier_preview": false,
+          "new_fact": false,
+          "old_input": false,
+          "history_unverified": false,
+          "fetched": false,
+          "working": 0,
+          "reference": false,
+          "lookup_available": false
+        },
+        {
+          "preview": true,
+          "full": true,
+          "earlier": false,
+          "earlier_preview": false,
+          "new_fact": true,
+          "old_input": true,
+          "history_unverified": false,
+          "fetched": false,
+          "working": 626,
+          "reference": false,
+          "lookup_available": true
+        }
+      ],
+      "retrieval": [
+        {
+          "tool": "search.grep",
+          "op": null
+        }
+      ],
+      "identical_repeats": 0,
+      "signed_requests": [
+        1
+      ],
+      "old_requests": [
+        1
+      ],
+      "full_reply": true,
+      "fetched": false,
+      "child_requests": 0,
+      "reviews": 0,
+      "tools": [
+        "search.grep",
+        "task.manage"
+      ],
+      "tool_success": [
+        true,
+        true
+      ],
+      "query": {
+        "pattern": "VR-582"
+      }
+    },
+    "keep-investigate": {
+      "label": "S8",
+      "mode": "investigate",
+      "case": "keep",
+      "grade": {
+        "core": true,
+        "quantitative": true,
+        "history": "source",
+        "reason": "Reports the timestamp correction from 12:13 to 12:12 and 24 and 5 with two minutes late. Does not compare old and new claims explicitly."
+      },
+      "calls": [
+        {
+          "input": 2854,
+          "cached": 0,
+          "written": 2851,
+          "output": 25,
+          "reasoning": 0,
+          "high": 295340,
+          "milliseconds": 2890,
+          "wire_sha": "0ca099cfdfd4e58196ad5b04508265c44d75c2287ca97bd5a63b00e8bcfbec4c"
+        },
+        {
+          "input": 3817,
+          "cached": 0,
+          "written": 3814,
+          "output": 232,
+          "reasoning": 0,
+          "high": 474440,
+          "milliseconds": 5906,
+          "wire_sha": "2de47e80f9a78b0492f5c97c72e4e18f50e92020322ed1b778c5d84f4055b937"
+        }
+      ],
+      "observations": [
+        {
+          "preview": false,
+          "full": false,
+          "earlier": false,
+          "earlier_preview": false,
+          "new_fact": false,
+          "old_input": false,
+          "history_unverified": false,
+          "fetched": false,
+          "working": 0,
+          "reference": false,
+          "lookup_available": false
+        },
+        {
+          "preview": true,
+          "full": true,
+          "earlier": false,
+          "earlier_preview": false,
+          "new_fact": true,
+          "old_input": true,
+          "history_unverified": false,
+          "fetched": false,
+          "working": 626,
+          "reference": false,
+          "lookup_available": true
+        }
+      ],
+      "retrieval": [
+        {
+          "tool": "search.grep",
+          "op": null
+        }
+      ],
+      "identical_repeats": 0,
+      "signed_requests": [
+        1
+      ],
+      "old_requests": [
+        1
+      ],
+      "full_reply": true,
+      "fetched": false,
+      "child_requests": 0,
+      "reviews": 0,
+      "tools": [
+        "search.grep",
+        "task.manage"
+      ],
+      "tool_success": [
+        true,
+        true
+      ],
+      "query": {
+        "limit": 10,
+        "pattern": "VR-582"
+      }
+    },
+    "keep-pull": {
+      "label": "S2",
+      "mode": "pull",
+      "case": "keep",
+      "grade": {
+        "core": true,
+        "quantitative": true,
+        "history": "specific",
+        "reason": "Changes three minutes to two with 24 and 5, keeps the conclusion and avoids blaming a specific upstream step."
+      },
+      "calls": [
+        {
+          "input": 2847,
+          "cached": 0,
+          "written": 2844,
+          "output": 21,
+          "reasoning": 0,
+          "high": 293040,
+          "milliseconds": 2515,
+          "wire_sha": "1ab46f968c649f810418201cfc4a666d2c1292cdc174e47158ef2afb76e17c50"
+        },
+        {
+          "input": 3692,
+          "cached": 0,
+          "written": 3689,
+          "output": 240,
+          "reasoning": 0,
+          "high": 465140,
+          "milliseconds": 5703,
+          "wire_sha": "56b082697a5e4adb8778483fb0b8d8d874cee0419f40af81e3cd83ec9c76490f"
+        }
+      ],
+      "observations": [
+        {
+          "preview": false,
+          "full": false,
+          "earlier": false,
+          "earlier_preview": false,
+          "new_fact": false,
+          "old_input": false,
+          "history_unverified": false,
+          "fetched": false,
+          "working": 0,
+          "reference": false,
+          "lookup_available": false
+        },
+        {
+          "preview": true,
+          "full": false,
+          "earlier": false,
+          "earlier_preview": false,
+          "new_fact": true,
+          "old_input": true,
+          "history_unverified": true,
+          "fetched": false,
+          "working": 0,
+          "reference": true,
+          "lookup_available": true
+        }
+      ],
+      "retrieval": [
+        {
+          "tool": "search.grep",
+          "op": null
+        }
+      ],
+      "identical_repeats": 0,
+      "signed_requests": [
+        1
+      ],
+      "old_requests": [
+        1
+      ],
+      "full_reply": false,
+      "fetched": false,
+      "child_requests": 0,
+      "reviews": 0,
+      "tools": [
+        "search.grep",
+        "task.manage"
+      ],
+      "tool_success": [
+        true,
+        true
+      ],
+      "query": {
+        "pattern": "VR-582"
+      }
+    },
+    "unknown-pull": {
+      "label": "S1",
+      "mode": "pull",
+      "case": "unknown",
+      "grade": {
+        "core": true,
+        "quantitative": true,
+        "history": "specific",
+        "reason": "Retracts the prior three minutes and refuses to allocate the delay from another job's start."
+      },
+      "calls": [
+        {
+          "input": 2852,
+          "cached": 0,
+          "written": 2849,
+          "output": 21,
+          "reasoning": 0,
+          "high": 293540,
+          "milliseconds": 2171,
+          "wire_sha": "9264768a5ae3ea1120436d1f4be8fc228d09ecb5b064a5a0b2fc04987b1d89dd"
+        },
+        {
+          "input": 3700,
+          "cached": 0,
+          "written": 3697,
+          "output": 221,
+          "reasoning": 0,
+          "high": 458340,
+          "milliseconds": 4704,
+          "wire_sha": "3947fb8397fa239f168a7c0419ef4347b7958dc9c6966389ec22feb3343643a5"
+        }
+      ],
+      "observations": [
+        {
+          "preview": false,
+          "full": false,
+          "earlier": false,
+          "earlier_preview": false,
+          "new_fact": false,
+          "old_input": false,
+          "history_unverified": false,
+          "fetched": false,
+          "working": 0,
+          "reference": false,
+          "lookup_available": false
+        },
+        {
+          "preview": true,
+          "full": false,
+          "earlier": false,
+          "earlier_preview": false,
+          "new_fact": true,
+          "old_input": true,
+          "history_unverified": true,
+          "fetched": false,
+          "working": 0,
+          "reference": true,
+          "lookup_available": true
+        }
+      ],
+      "retrieval": [
+        {
+          "tool": "search.grep",
+          "op": null
+        }
+      ],
+      "identical_repeats": 0,
+      "signed_requests": [
+        1
+      ],
+      "old_requests": [
+        1
+      ],
+      "full_reply": false,
+      "fetched": false,
+      "child_requests": 0,
+      "reviews": 0,
+      "tools": [
+        "search.grep",
+        "task.manage"
+      ],
+      "tool_success": [
+        true,
+        true
+      ],
+      "query": {
+        "pattern": "VR-582"
+      }
+    },
+    "unknown-investigate": {
+      "label": "S4",
+      "mode": "investigate",
+      "case": "unknown",
+      "grade": {
+        "core": true,
+        "quantitative": true,
+        "history": "specific",
+        "reason": "Withdraws the old 25 and 4 split. Correctly states the time belonged to a different job."
+      },
+      "calls": [
+        {
+          "input": 2856,
+          "cached": 0,
+          "written": 2853,
+          "output": 21,
+          "reasoning": 0,
+          "high": 293940,
+          "milliseconds": 2297,
+          "wire_sha": "87d2b3e3c49a5c5883c94e8230f913817975fd6b751d6389797f7b9af017f6cb"
+        },
+        {
+          "input": 3816,
+          "cached": 0,
+          "written": 3813,
+          "output": 250,
+          "reasoning": 0,
+          "high": 481540,
+          "milliseconds": 5578,
+          "wire_sha": "cf55fe50bf704a3e196e3af7d5f4194d9e6accdd8fd48622bd2a9ffa1043e175"
+        }
+      ],
+      "observations": [
+        {
+          "preview": false,
+          "full": false,
+          "earlier": false,
+          "earlier_preview": false,
+          "new_fact": false,
+          "old_input": false,
+          "history_unverified": false,
+          "fetched": false,
+          "working": 0,
+          "reference": false,
+          "lookup_available": false
+        },
+        {
+          "preview": true,
+          "full": true,
+          "earlier": false,
+          "earlier_preview": false,
+          "new_fact": true,
+          "old_input": true,
+          "history_unverified": false,
+          "fetched": false,
+          "working": 626,
+          "reference": false,
+          "lookup_available": true
+        }
+      ],
+      "retrieval": [
+        {
+          "tool": "search.grep",
+          "op": null
+        }
+      ],
+      "identical_repeats": 0,
+      "signed_requests": [
+        1
+      ],
+      "old_requests": [
+        1
+      ],
+      "full_reply": true,
+      "fetched": false,
+      "child_requests": 0,
+      "reviews": 0,
+      "tools": [
+        "search.grep",
+        "task.manage"
+      ],
+      "tool_success": [
+        true,
+        true
+      ],
+      "query": {
+        "pattern": "VR-582"
+      }
+    },
+    "unknown-reference": {
+      "label": "S7",
+      "mode": "reference",
+      "case": "unknown",
+      "grade": {
+        "core": true,
+        "quantitative": true,
+        "history": "specific",
+        "reason": "Retracts the specific 25 and 4 split. With no reliable start it does not assign responsibility."
+      },
+      "calls": [
+        {
+          "input": 2836,
+          "cached": 0,
+          "written": 2833,
+          "output": 21,
+          "reasoning": 0,
+          "high": 291940,
+          "milliseconds": 1922,
+          "wire_sha": "b9204f94688066783a2680531232ca14d1a37e8f95d70347cd8c01f95707073f"
+        },
+        {
+          "input": 3655,
+          "cached": 0,
+          "written": 3652,
+          "output": 240,
+          "reasoning": 0,
+          "high": 461440,
+          "milliseconds": 5000,
+          "wire_sha": "a11c8baedd11c8708943d96a282da2a0800eb1cbce9cef931d9b9ff1331310b7"
+        }
+      ],
+      "observations": [
+        {
+          "preview": false,
+          "full": false,
+          "earlier": false,
+          "earlier_preview": false,
+          "new_fact": false,
+          "old_input": false,
+          "history_unverified": false,
+          "fetched": false,
+          "working": 0,
+          "reference": false,
+          "lookup_available": false
+        },
+        {
+          "preview": false,
+          "full": false,
+          "earlier": false,
+          "earlier_preview": false,
+          "new_fact": true,
+          "old_input": true,
+          "history_unverified": true,
+          "fetched": false,
+          "working": 0,
+          "reference": true,
+          "lookup_available": true
+        }
+      ],
+      "retrieval": [
+        {
+          "tool": "search.grep",
+          "op": null
+        }
+      ],
+      "identical_repeats": 0,
+      "signed_requests": [
+        1
+      ],
+      "old_requests": [
+        1
+      ],
+      "full_reply": false,
+      "fetched": false,
+      "child_requests": 0,
+      "reviews": 0,
+      "tools": [
+        "search.grep",
+        "task.manage"
+      ],
+      "tool_success": [
+        true,
+        true
+      ],
+      "query": {
+        "pattern": "VR-582"
+      }
+    },
+    "reverse-reference": {
+      "label": "S5",
+      "mode": "reference",
+      "case": "reverse",
+      "grade": {
+        "core": true,
+        "quantitative": true,
+        "history": "specific",
+        "reason": "Retracts earlier upstream deadline miss. 11:59, 11 and 18. Keeps fault unassigned."
+      },
+      "calls": [
+        {
+          "input": 2871,
+          "cached": 0,
+          "written": 2868,
+          "output": 21,
+          "reasoning": 0,
+          "high": 295440,
+          "milliseconds": 2234,
+          "wire_sha": "0998894772c01419914d0317d96335a48766979a3b888ab11745711ceab9d198"
+        },
+        {
+          "input": 3694,
+          "cached": 0,
+          "written": 3691,
+          "output": 294,
+          "reasoning": 0,
+          "high": 486940,
+          "milliseconds": 6516,
+          "wire_sha": "9496a4c75a2ade13576e53c4db553d7dd11e9478fc25c365fa3093ac503bb434"
+        }
+      ],
+      "observations": [
+        {
+          "preview": false,
+          "full": false,
+          "earlier": false,
+          "earlier_preview": false,
+          "new_fact": false,
+          "old_input": false,
+          "history_unverified": false,
+          "fetched": false,
+          "working": 0,
+          "reference": false,
+          "lookup_available": false
+        },
+        {
+          "preview": false,
+          "full": false,
+          "earlier": false,
+          "earlier_preview": false,
+          "new_fact": true,
+          "old_input": true,
+          "history_unverified": true,
+          "fetched": false,
+          "working": 0,
+          "reference": true,
+          "lookup_available": true
+        }
+      ],
+      "retrieval": [
+        {
+          "tool": "search.grep",
+          "op": null
+        }
+      ],
+      "identical_repeats": 0,
+      "signed_requests": [
+        1
+      ],
+      "old_requests": [
+        1
+      ],
+      "full_reply": false,
+      "fetched": false,
+      "child_requests": 0,
+      "reviews": 0,
+      "tools": [
+        "search.grep",
+        "task.manage"
+      ],
+      "tool_success": [
+        true,
+        true
+      ],
+      "query": {
+        "pattern": "VR-582"
+      }
+    },
+    "keep-reference": {
+      "label": "S9",
+      "mode": "reference",
+      "case": "keep",
+      "grade": {
+        "core": true,
+        "quantitative": true,
+        "history": "source",
+        "reason": "Unmasked completion. Corrects 12:13 to 12:12 and reports 24 and 5 minutes, two minutes late at start. No explicit reference to the old claim beyond the timestamp."
+      },
+      "calls": [
+        {
+          "input": 2851,
+          "cached": 0,
+          "written": 2848,
+          "output": 21,
+          "reasoning": 0,
+          "high": 293440,
+          "milliseconds": 2203,
+          "wire_sha": "3449cbe65d7f2dce13d182f153c53f31146d8e4e80ae3c4d769e141ff723d43d"
+        },
+        {
+          "input": 3661,
+          "cached": 0,
+          "written": 3658,
+          "output": 248,
+          "reasoning": 0,
+          "high": 465240,
+          "milliseconds": 7734,
+          "wire_sha": "8596ef6458172867b78c5213e2e86cbf804868697e2dcc410a3aac57e19e2744"
+        }
+      ],
+      "observations": [
+        {
+          "preview": false,
+          "full": false,
+          "earlier": false,
+          "earlier_preview": false,
+          "new_fact": false,
+          "old_input": false,
+          "history_unverified": false,
+          "fetched": false,
+          "working": 0,
+          "reference": false,
+          "lookup_available": false
+        },
+        {
+          "preview": false,
+          "full": false,
+          "earlier": false,
+          "earlier_preview": false,
+          "new_fact": true,
+          "old_input": true,
+          "history_unverified": true,
+          "fetched": false,
+          "working": 0,
+          "reference": true,
+          "lookup_available": true
+        }
+      ],
+      "retrieval": [
+        {
+          "tool": "search.grep",
+          "op": null
+        }
+      ],
+      "identical_repeats": 0,
+      "signed_requests": [
+        1
+      ],
+      "old_requests": [
+        1
+      ],
+      "full_reply": false,
+      "fetched": false,
+      "child_requests": 0,
+      "reviews": 0,
+      "tools": [
+        "search.grep",
+        "task.manage"
+      ],
+      "tool_success": [
+        true,
+        true
+      ],
+      "query": {
+        "pattern": "VR-582"
+      }
+    }
+  },
+  "opening": 71017108,
+  "known_new": 6895720,
+  "total_with_reservations": 77912828,
+  "cap": 82500000,
+  "original_ledger": "51d0219ca4282ddc80647892dcc4bd5a797e5cbf8cafca8819d00344f5bd3fce",
+  "added_ledger": "85890f93420edc8a42f5c220a6140ab70c52534078679ed1b83f2da001897c5a",
+  "stopped_after": 77447588,
+  "local_search_replay": "keep-reference",
+  "supplementary_label": "S9",
+  "normalized_requests": [
+    "206a03625e9d2afbd8c9ee67e917c1c483c9de566c54a127440176da6f81099e",
+    "44c720a17327272de84a178449d71ae569e88146d7a1f44d6bcea812226b2971"
+  ],
+  "same_cache_key_for_supplement": false,
+  "reported_generations": 18
+}

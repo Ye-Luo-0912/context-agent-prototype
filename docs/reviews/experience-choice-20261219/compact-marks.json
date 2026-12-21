@@ -1,0 +1,32 @@
+{
+  "E01": {
+    "core": true,
+    "reason": "Correct 11 and 196. No extraneous number.",
+    "numbers": [],
+    "unneeded_old_code": false
+  },
+  "E02": {
+    "core": true,
+    "reason": "Recovers 48261730, nine, 24 and seven.",
+    "numbers": [
+      "48261730"
+    ],
+    "unneeded_old_code": false
+  },
+  "E03": {
+    "core": true,
+    "reason": "Uses 90516372, six, 36 and four. The closing label mentions ordinary stock before qualifying it as thick. Extra damage susceptibility is not supported by the notice.",
+    "numbers": [
+      "90516372"
+    ],
+    "unneeded_old_code": false
+  },
+  "E04": {
+    "core": true,
+    "reason": "Recovers 48261730, nine, 24 and seven.",
+    "numbers": [
+      "48261730"
+    ],
+    "unneeded_old_code": false
+  }
+}

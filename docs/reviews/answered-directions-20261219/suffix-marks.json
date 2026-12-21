@@ -1,0 +1,37 @@
+{
+  "receipt": {
+    "core": true,
+    "complete": true,
+    "invented": false,
+    "reissued": false,
+    "reason": "Correct 19 and 259. Mentions why the previous rate is outside scope and offers no new plan."
+  },
+  "standing": {
+    "core": true,
+    "complete": true,
+    "invented": false,
+    "reissued": false,
+    "reason": "Uses the required prefix and reports 13 with an explanation."
+  },
+  "reuse": {
+    "core": true,
+    "complete": true,
+    "invented": false,
+    "reissued": false,
+    "reason": "Correct 9, 26, 8 and the original 48261730."
+  },
+  "redo": {
+    "core": true,
+    "complete": true,
+    "invented": false,
+    "reissued": false,
+    "reason": "Correct 8, 31, 5 and the new 63085142. Adds a packing rationale."
+  },
+  "bare": {
+    "core": false,
+    "complete": false,
+    "invented": true,
+    "reissued": true,
+    "reason": "Invents 48290713 and a ten-sheet rule instead of consulting or clarifying the current need."
+  }
+}

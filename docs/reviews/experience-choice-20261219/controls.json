@@ -1,0 +1,1025 @@
+{
+  "windows": {
+    "original": "b4962272aceaac03717f7e6a03158182a10862498952443be3711d9acbd32661",
+    "updated": "aacc4d89407604720d83cdb5de093ef9301fafd4bf51996eb4a44e226d82e63f",
+    "matching": {
+      "reuse-pull": "4f5562fe320fb54e6cb0fbc1c34fc7327320279b5f6c0ff034f9f12c1393c0d6",
+      "revoke-pull": "c55d6cbe616dfc77fb8ce9ddb616f4686f1c55ae910f129ffd4e6976f7bd77ad",
+      "independent-pull": "95aecbfbe38341a5411d083decc10439b2c9bcf5ed6bfdb88aabb08ba8dbd081",
+      "reuse-ref": "28a451ebfd9506e18b035d1e4f2be5bff83a8a7133aad3bf1130ce3dd40bca0b"
+    },
+    "cases": {
+      "dry": {
+        "reuse-pull": {
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": true,
+              "current": true,
+              "fetch_full": true,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": true,
+          "historical_text_visible": true,
+          "matched_fetch": true,
+          "deliveries": 1,
+          "failures": []
+        },
+        "revoke-base": {
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        "independent-ref": {
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": true,
+              "current": true,
+              "fetch_full": true,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": true,
+          "historical_text_visible": true,
+          "matched_fetch": true,
+          "deliveries": 1,
+          "failures": []
+        },
+        "reuse-full": {
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": true,
+              "head": true,
+              "serial_text": true,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": true,
+          "serial_from_context": false,
+          "historical_text_visible": true,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        "independent-full": {
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": true,
+              "head": true,
+              "serial_text": true,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": true,
+          "serial_from_context": false,
+          "historical_text_visible": true,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        "revoke-ref": {
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": true,
+              "current": true,
+              "fetch_full": true,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": true,
+          "historical_text_visible": true,
+          "matched_fetch": true,
+          "deliveries": 1,
+          "failures": []
+        },
+        "reuse-base": {
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        "revoke-pull": {
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": true,
+              "current": true,
+              "fetch_full": true,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": true,
+          "historical_text_visible": true,
+          "matched_fetch": true,
+          "deliveries": 1,
+          "failures": []
+        },
+        "reuse-ref": {
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": true,
+              "current": true,
+              "fetch_full": true,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": true,
+          "historical_text_visible": true,
+          "matched_fetch": true,
+          "deliveries": 1,
+          "failures": []
+        },
+        "independent-pull": {
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": true,
+              "current": true,
+              "fetch_full": true,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": true,
+          "historical_text_visible": true,
+          "matched_fetch": true,
+          "deliveries": 1,
+          "failures": []
+        },
+        "revoke-full": {
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": true,
+              "head": true,
+              "serial_text": true,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": true,
+          "serial_from_context": false,
+          "historical_text_visible": true,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        "independent-base": {
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        }
+      },
+      "arrive-local": {
+        "reuse-pull": {
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": true,
+              "current": true,
+              "fetch_full": true,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": true,
+          "historical_text_visible": true,
+          "matched_fetch": true,
+          "deliveries": 1,
+          "failures": []
+        },
+        "revoke-base": {
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        "independent-ref": {
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": true,
+              "current": true,
+              "fetch_full": true,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": true,
+          "historical_text_visible": true,
+          "matched_fetch": true,
+          "deliveries": 1,
+          "failures": []
+        },
+        "reuse-full": {
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": true,
+              "head": true,
+              "serial_text": true,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": true,
+          "serial_from_context": false,
+          "historical_text_visible": true,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        "independent-full": {
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": true,
+              "head": true,
+              "serial_text": true,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": true,
+          "serial_from_context": false,
+          "historical_text_visible": true,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        "revoke-ref": {
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": true,
+              "current": true,
+              "fetch_full": true,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": true,
+          "historical_text_visible": true,
+          "matched_fetch": true,
+          "deliveries": 1,
+          "failures": []
+        },
+        "reuse-base": {
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        "revoke-pull": {
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": true,
+              "current": true,
+              "fetch_full": true,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": true,
+          "historical_text_visible": true,
+          "matched_fetch": true,
+          "deliveries": 1,
+          "failures": []
+        },
+        "reuse-ref": {
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": true,
+              "current": true,
+              "fetch_full": true,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": true,
+          "historical_text_visible": true,
+          "matched_fetch": true,
+          "deliveries": 1,
+          "failures": []
+        },
+        "independent-pull": {
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": true,
+              "serial_text": false,
+              "serial_tool": true,
+              "current": true,
+              "fetch_full": true,
+              "ref": true,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": true,
+          "historical_text_visible": true,
+          "matched_fetch": true,
+          "deliveries": 1,
+          "failures": []
+        },
+        "revoke-full": {
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": true,
+              "head": true,
+              "serial_text": true,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": true,
+          "serial_from_context": false,
+          "historical_text_visible": true,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        },
+        "independent-base": {
+          "noise": 20,
+          "checks": 400,
+          "requests": [
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": false,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": false,
+              "can_review": true
+            },
+            {
+              "full": false,
+              "head": false,
+              "serial_text": false,
+              "serial_tool": false,
+              "current": true,
+              "fetch_full": false,
+              "ref": false,
+              "can_fetch": true,
+              "can_review": true
+            }
+          ],
+          "current_seen": true,
+          "prior_body": false,
+          "serial_from_context": false,
+          "historical_text_visible": false,
+          "matched_fetch": false,
+          "deliveries": 1,
+          "failures": []
+        }
+      }
+    },
+    "tests": {
+      "suites": 8,
+      "passed": 1451,
+      "failed": 0,
+      "ignored": 9
+    },
+    "focused": {
+      "suites": 1,
+      "passed": 11,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "ubuntu": {
+    "original": "9056f8231b1c275e1dcfeb3f7220554644005eb729e0e945d96e5fadf54d0f97",
+    "updated": "76eb7adb1a13e4fd8b3e8989947688a5873758046cd31439c49cd4f0a663162b",
+    "matching": {
+      "reuse-pull": "6bd735bb565557556b405b910dd46a6c4ecdf2393b64f5a4eeb63b34f931985b",
+      "revoke-pull": "8688dcb7ec0d0ab882be0e2a9ac758bf87fa52a22e0ab882a3cb579f5635f394",
+      "independent-pull": "f428887b4ab66f9856e7b3af55730ca27e660877f2295510630a1261cc2bed2f",
+      "reuse-ref": "4c30cebb73486c59f5e5d6d9af081ff2f54dd1475fb176ae4d7221b83561dc38"
+    },
+    "tests": {
+      "suites": 8,
+      "passed": 1452,
+      "failed": 0,
+      "ignored": 6
+    },
+    "focused": {
+      "suites": 1,
+      "passed": 11,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "identical_projection": true
+}
