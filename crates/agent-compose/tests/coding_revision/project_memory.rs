@@ -16,6 +16,9 @@ enum Step {
     FindPriorFixes,
     AssertNoDiscoveryHint,
     AssertMemoryOpportunity,
+    SaveFromOpportunity,
+    PublishSavedNote,
+    RecordLookup(Arc<Mutex<Vec<String>>>),
     ChooseRepairFromRecall,
     ChooseRepairFromLookahead,
 }
@@ -23,6 +26,7 @@ enum Step {
 struct Script {
     steps: Mutex<VecDeque<Step>>,
     decisions: AtomicUsize,
+    offers: AtomicUsize,
 }
 
 impl Script {
@@ -30,6 +34,7 @@ impl Script {
         Arc::new(Self {
             steps: Mutex::new(steps.into()),
             decisions: AtomicUsize::new(0),
+            offers: AtomicUsize::new(0),
         })
     }
 }
@@ -47,6 +52,17 @@ impl ModelTransport for Script {
 
     async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
         self.decisions.fetch_add(1, Ordering::SeqCst);
+        let opportunity = request
+            .messages
+            .iter()
+            .find(|m| m.name.as_deref() == Some("memory_opportunity"));
+        if let Some(message) = opportunity {
+            self.offers.fetch_add(1, Ordering::SeqCst);
+            assert_eq!(message.role, ModelRole::User);
+            for tool in ["task.notes", PROJECT_MEMORY_TOOL] {
+                assert!(request.tools.iter().any(|spec| spec.name == tool));
+            }
+        }
         let mut steps = self.steps.lock().unwrap();
         if matches!(steps.front(), Some(Step::ChooseRepairFromRecall)) {
             steps.pop_front();
@@ -135,11 +151,8 @@ impl ModelTransport for Script {
                 Vec::new()
             }
             Some(Step::AssertMemoryOpportunity) => {
-                let message = request
-                    .messages
-                    .iter()
-                    .find(|message| message.name.as_deref() == Some("memory_opportunity"))
-                    .expect("the verified repair must expose the memory opportunity");
+                let message =
+                    opportunity.expect("the verified repair must expose the memory opportunity");
                 let card: Value = serde_json::from_str(&message.content).unwrap();
                 assert_eq!(card["decision"], "choose_one_optional_memory_action");
                 assert_eq!(
@@ -159,8 +172,84 @@ impl ModelTransport for Script {
                         .contains("evidence_call_ids")
                 );
                 assert_eq!(card["lesson_text"], "not_provided_by_runtime");
-                assert_eq!(card["evidence_call_ids"].as_array().unwrap().len(), 1);
-                Vec::new()
+                assert_eq!(card["verification"]["call_id"], "verify-repair");
+                assert!(
+                    card["evidence_call_ids"]
+                        .as_array()
+                        .unwrap()
+                        .contains(&json!("verify-repair"))
+                );
+                // Skip the optional save and perform a second real check.
+                // Another proposal would spend the same opportunity twice.
+                call(
+                    "verify.run",
+                    "second-check",
+                    json!({"recipe_id":"rollup.public"}),
+                )
+            }
+            Some(Step::SaveFromOpportunity) => {
+                let Some(message) = opportunity else {
+                    return Ok(ModelOutput {
+                        content: "No opportunity".into(),
+                        tool_calls: vec![],
+                        usage: Default::default(),
+                        response_state: None,
+                    });
+                };
+                let card: Value = serde_json::from_str(&message.content).unwrap();
+                assert_eq!(
+                    card["memory_actions"]["choose_one"],
+                    json!(["save_lesson", "skip"])
+                );
+                assert_eq!(card["reuse_signal"]["runs"], 1);
+                assert!(message.content.len() <= 1152);
+                call(
+                    "task.notes",
+                    "save-current",
+                    json!({
+                        "op":"put","id":"canonical-order","expected_revision":0,"kind":"finding","scope":"sources",
+                        "text":"Compare canonical events for a repeated ID. Ignore extra fields, reject a latency conflict.",
+                        "evidence_call_ids":card["evidence_call_ids"]
+                    }),
+                )
+            }
+            Some(Step::PublishSavedNote) => {
+                let response = request
+                    .messages
+                    .iter()
+                    .find(|m| {
+                        m.role == ModelRole::Tool
+                            && m.tool_call_id.as_deref() == Some("save-current")
+                    })
+                    .unwrap();
+                let receipt: Value = serde_json::from_str(&response.content).unwrap();
+                assert_eq!(receipt["persistence"], "checkpoint");
+                assert_eq!(receipt["storage_scope"], "task_local");
+                assert_eq!(
+                    receipt["project_publication"]["performed_by_this_call"],
+                    false
+                );
+                call(
+                    PROJECT_MEMORY_TOOL,
+                    "publish-current",
+                    receipt["project_publication"]["arguments"].clone(),
+                )
+            }
+            Some(Step::RecordLookup(pages)) => {
+                let page = request
+                    .messages
+                    .iter()
+                    .find(|m| {
+                        m.role == ModelRole::Tool
+                            && m.tool_call_id.as_deref() == Some("inspect-page")
+                    })
+                    .unwrap();
+                pages.lock().unwrap().push(page.content.clone());
+                if steps.is_empty() {
+                    Vec::new()
+                } else {
+                    call("fs.read", "next", json!({"path":"rollup/parse.py"}))
+                }
             }
             None => Vec::new(),
             Some(Step::ChooseRepairFromRecall) => unreachable!(),
@@ -805,7 +894,7 @@ async fn memory_autonomy_action_card_reaches_the_final_model_request() {
         &root,
         &home,
         "memory-card",
-        model,
+        model.clone(),
         true,
         8,
         tool_runtime::VerificationSandbox::Host,
@@ -817,11 +906,266 @@ async fn memory_autonomy_action_card_reaches_the_final_model_request() {
         "Investigate the rollup baseline, repair the implementation and verify it.",
     )
     .await;
+    assert_eq!(model.offers.load(Ordering::SeqCst), 1);
+    assert!(output(&rows, "second-check").ok);
+    assert_eq!(
+        count(&rows, "task.notes") + count(&rows, PROJECT_MEMORY_TOOL),
+        0
+    );
     assert!(
         rows.iter()
             .any(|event| matches!(event, RuntimeEvent::TurnCompleted))
     );
     runtime.shutdown().await.unwrap();
+}
+
+#[tokio::test]
+async fn memory_autonomy_search_then_repair_can_save_and_recheck_before_withdrawal() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("project");
+    let home = dir.path().join("sessions");
+    let source = seed_project(&root);
+    let prior = publish(&root, &home, true).await.unwrap();
+    let mut steps = discover();
+    steps.push(step("fs.list", "list", json!({"path":"."})));
+    steps.push(recall("prior", QUERY));
+    let [Step::Calls(mut edits), verify] = repair() else {
+        unreachable!()
+    };
+    // Exercise the card's byte limit with realistic IDs. The verifier ID
+    // used by verify_implementation is shorter than a native call ID.
+    for (index, call) in edits.iter_mut().enumerate() {
+        call.id = format!("call_{index:036x}");
+    }
+    steps.push(Step::Calls(edits));
+    // Four file references compete for the three slots left by the log.
+    steps.push(step(
+        "fs.read",
+        "unrelated",
+        json!({"path":"fixtures/current.jsonl"}),
+    ));
+    steps.push(verify);
+    steps.extend([Step::SaveFromOpportunity, Step::PublishSavedNote]);
+    let model = Script::new(steps);
+    let (owner, lock) = open_named_with_model_features(
+        &root,
+        &home,
+        "memory-owner",
+        model.clone(),
+        true,
+        12,
+        tool_runtime::VerificationSandbox::Host,
+        &std::collections::BTreeMap::from([("FOCUS_AGENT_MEMORY_AUTONOMY".into(), "1".into())]),
+    )
+    .await;
+    let rows = turn(&owner, GOAL).await;
+    assert_eq!(read_recall(&rows, "prior").matches[0].memory_id, prior.id);
+    assert_eq!(
+        model.offers.load(Ordering::SeqCst),
+        1,
+        "a lookup must not consume the chance to save"
+    );
+    verify_implementation(&root, &owner, &rows).await;
+    let published = output(&rows, "publish-current");
+    assert!(published.ok, "{published:?}");
+    assert_eq!(published.metadata["state"], "published");
+    let id = published.metadata["memory_id"].as_str().unwrap();
+    owner.shutdown().await.unwrap();
+    drop(lock);
+    let current = probe(&root, &home, "unchanged", id).await;
+    let hit = &current.matches[0];
+    assert_eq!(hit.status, ProjectMemoryStatus::SourcesUnchanged);
+    assert_eq!(hit.applicability, TaskNoteApplicability::SourceBound);
+    assert_eq!(hit.coverage.confirmed, 3);
+    assert_eq!(hit.evidence.len(), 4);
+    assert!(!hit.evidence.iter().any(|e| e.call_id == "unrelated"));
+    assert!(
+        hit.evidence
+            .iter()
+            .any(|e| e.tool == "verify.run" && e.artifact == Some(ProjectArtifactStatus::Verified))
+    );
+    write(&source.join("rollup/parse.py"), INITIAL[0].1);
+    let stale = probe(&root, &home, "counterexample", id).await;
+    assert_eq!(stale.matches[0].status, ProjectMemoryStatus::SourceChanged);
+    assert_eq!(stale.matches[0].changed_resources, ["rollup/parse.py"]);
+    let mut steps = discover();
+    steps.push(recall("recheck", id));
+    steps.push(step(
+        "fs.read",
+        "changed-parser",
+        json!({"path":"rollup/parse.py"}),
+    ));
+    steps.push(step(
+        PROJECT_MEMORY_TOOL,
+        "withdraw",
+        json!({"op":"withdraw","id":hit.note_id,"expected_revision":hit.note_revision}),
+    ));
+    let (owner, _lock) = open_named(&root, &home, "memory-owner", Script::new(steps)).await;
+    let rows = turn(&owner, "Review the changed parser.").await;
+    assert_eq!(
+        read_recall(&rows, "recheck").matches[0].status,
+        ProjectMemoryStatus::SourceChanged
+    );
+    assert!(output(&rows, "changed-parser").ok);
+    let withdrawn = output(&rows, "withdraw");
+    assert!(withdrawn.ok, "{withdrawn:?}");
+    assert_eq!(withdrawn.metadata["state"], "withdrawn");
+    assert_eq!(withdrawn.metadata["memory_id"], id);
+    owner.shutdown().await.unwrap();
+    assert_eq!(probe(&root, &home, "retired", id).await.matching, 0);
+}
+
+#[tokio::test]
+async fn memory_autonomy_skips_disabled_unavailable_and_text_only_surfaces() {
+    for (enabled, available, limit) in [(false, true, 8), (true, false, 8), (true, true, 3)] {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("project");
+        let home = dir.path().join("sessions");
+        seed_project(&root);
+        let model = Script::new(repair().into());
+        let features = std::collections::BTreeMap::from([(
+            "FOCUS_AGENT_MEMORY_AUTONOMY".into(),
+            if enabled { "1" } else { "0" }.into(),
+        )]);
+        let (runtime, _lock) = open_named_with_model_features(
+            &root,
+            &home,
+            "no-offer",
+            model.clone(),
+            available,
+            limit,
+            tool_runtime::VerificationSandbox::Host,
+            &features,
+        )
+        .await;
+        let rows = turn(&runtime, GOAL).await;
+        assert!(output(&rows, "verify-repair").ok);
+        assert_eq!(model.offers.load(Ordering::SeqCst), 0);
+        assert_eq!(model.decisions.load(Ordering::SeqCst), 3);
+        runtime.shutdown().await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn memory_autonomy_stale_source_cannot_be_published_after_a_local_save() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("project");
+    let home = dir.path().join("sessions");
+    let source = seed_project(&root);
+    let mut steps = discover();
+    steps.push(recall("prior", QUERY));
+    steps.extend(repair());
+    steps.push(Step::SaveFromOpportunity);
+    let model = Script::new(steps);
+    let (owner, _lock) = open_named_with_model_features(
+        &root,
+        &home,
+        "memory-publisher",
+        model.clone(),
+        true,
+        12,
+        tool_runtime::VerificationSandbox::Host,
+        &std::collections::BTreeMap::from([("FOCUS_AGENT_MEMORY_AUTONOMY".into(), "1".into())]),
+    )
+    .await;
+    let saved = turn(&owner, GOAL).await;
+    assert!(output(&saved, "save-current").ok);
+    write(&source.join("rollup/parse.py"), INITIAL[0].1);
+    let mut attempts = discover();
+    attempts.push(step(
+        PROJECT_MEMORY_TOOL,
+        "stale-publish",
+        json!({"op":"publish","id":"canonical-order","expected_revision":1}),
+    ));
+    model.steps.lock().unwrap().extend(attempts);
+    let rows = turn(&owner, "Check whether the observation can still be shared.").await;
+    assert!(!output(&rows, "stale-publish").ok);
+    owner.shutdown().await.unwrap();
+    assert_eq!(
+        probe(&root, &home, "reader", "canonical-order")
+            .await
+            .matching,
+        0
+    );
+}
+
+#[tokio::test]
+async fn memory_autonomy_projects_only_stale_keyword_pages_and_preserves_the_audit() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("project");
+    let home = dir.path().join("sessions");
+    seed_project(&root);
+    let target = publish(&root, &home, true).await.unwrap();
+    let stale =
+        publish_older_diagnoses(&root, &home, tool_runtime::VerificationSandbox::Host).await;
+    let broad = json!({"op":"search","query":QUERY,"limit":MAX_PROJECT_MEMORY_HITS});
+    let mut explicit = broad.clone();
+    explicit["view"] = json!("full");
+    for (session, args, enabled) in [
+        ("control", broad.clone(), false),
+        ("compact", broad, true),
+        ("explicit", explicit, true),
+        ("exact", json!({"op":"search","query":stale[0]}), true),
+    ] {
+        let pages = Arc::new(Mutex::new(Vec::new()));
+        let mut steps = discover();
+        steps.extend([
+            step(PROJECT_MEMORY_TOOL, "inspect-page", args),
+            Step::RecordLookup(pages.clone()),
+            Step::RecordLookup(pages.clone()),
+        ]);
+        let mut features = std::collections::BTreeMap::new();
+        if enabled {
+            features.insert("FOCUS_AGENT_MEMORY_AUTONOMY".into(), "1".into());
+        }
+        let (runtime, _lock) = open_named_with_model_features(
+            &root,
+            &home,
+            session,
+            Script::new(steps),
+            true,
+            10,
+            tool_runtime::VerificationSandbox::Host,
+            &features,
+        )
+        .await;
+        let rows = turn(&runtime, "Investigate canonical events.").await;
+        runtime.shutdown().await.unwrap();
+        let raw = &output(&rows, "inspect-page").model_content;
+        let original = read_recall(&rows, "inspect-page");
+        assert_eq!(original.view, ProjectMemoryView::Full);
+        assert!(original.matches.iter().all(|hit| !hit.evidence.is_empty()));
+        let seen = pages.lock().unwrap();
+        assert_eq!(seen.len(), 2);
+        assert_eq!(seen[0], seen[1]);
+        if session != "compact" {
+            assert_eq!(&seen[0], raw);
+            continue;
+        }
+        let summary: ProjectMemorySearch = serde_json::from_str(&seen[0]).unwrap();
+        assert_eq!(summary.view, ProjectMemoryView::Summary);
+        assert_eq!(summary.next_cursor, original.next_cursor);
+        assert_eq!(summary.page.unwrap().invalidated, MAX_PROJECT_MEMORY_HITS);
+        assert_eq!(
+            summary.lookahead.unwrap().recommendation.unwrap().memory_id,
+            target.id
+        );
+        assert_eq!(summary.matches.len(), original.matches.len());
+        for (hit, full) in summary.matches.iter().zip(&original.matches) {
+            assert_eq!(hit.memory_id, full.memory_id);
+            assert_eq!(hit.note_revision, full.note_revision);
+            assert_eq!(hit.changed_resources, full.changed_resources);
+            assert_eq!(hit.status, ProjectMemoryStatus::SourceChanged);
+            assert_eq!(hit.evidence_count, Some(full.evidence.len()));
+            assert!(hit.evidence.is_empty());
+        }
+        eprintln!(
+            "stale project memory page bytes: {} -> {}",
+            raw.len(),
+            seen[0].len()
+        );
+        assert!(seen[0].len() < raw.len());
+    }
 }
 
 #[tokio::test]

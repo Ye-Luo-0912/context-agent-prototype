@@ -30,43 +30,74 @@ impl EvidenceReview {
     }
 }
 
+const MAX_MEMORY_CARD_BYTES: usize = 1152;
+
 fn memory_autonomy_reuse_signal(
-    verified_source_count: usize,
+    source_count: usize,
     verification_runs: usize,
     same_recipe_runs: usize,
-    source_change_observed: bool,
+    unstable_identity: bool,
 ) -> Option<serde_json::Value> {
-    let repeated_verification = same_recipe_runs >= 2;
-    let multiple_verified_sources = verified_source_count >= 2;
-    if !source_change_observed && !repeated_verification && !multiple_verified_sources {
-        return None;
-    }
-    let reason = if source_change_observed {
-        "verification_identity_changed"
-    } else if repeated_verification {
+    let reason = if unstable_identity {
+        "verification_identity_unstable"
+    } else if same_recipe_runs >= 2 {
         "repeated_verification"
+    } else if source_count >= 2 {
+        "multiple_current_sources"
     } else {
-        "multiple_verified_sources"
+        return None;
     };
-    Some(json!({
-        "reason": reason,
-        "sources": verified_source_count,
-        "runs": verification_runs
-    }))
+    Some(json!({"reason":reason,"sources":source_count,"runs":verification_runs}))
 }
 
-fn memory_autonomy_action_guidance(source_changed: bool) -> serde_json::Value {
-    json!({
-        "choose_one": ["search_existing", "save_lesson", "skip"],
-        "search_existing": "project.memory search, then check source status and applicability",
-        "save_lesson": "task.notes with lesson, conditions, counterexamples and evidence_call_ids",
-        "publish": "project.memory requires the saved task note and Core approval",
-        "source_change": if source_changed {
-            "recheck before reuse; withdraw if stale"
-        } else {
-            "recheck before reuse"
-        }
-    })
+fn memory_autonomy_action_guidance(searched: bool) -> serde_json::Value {
+    let mut actions = json!({
+        "choose_one": ["save_lesson","skip"],
+        "save_lesson": "task.notes put (id, expected_revision, kind=finding, scope=sources, text, evidence_call_ids)",
+        "publish": "project.memory publish needs saved id, expected_revision, approval",
+        "reuse": "Recheck sources and applicability."
+    });
+    if !searched {
+        actions["choose_one"] = json!(["search_existing", "save_lesson", "skip"]);
+        actions["search_existing"] = json!("project.memory search by query");
+    }
+    actions
+}
+
+// Only the latest, attributable file observations can be offered for binding.
+// A directory digest, a previous turn's write or a bare verifier log cannot
+// establish which file revision a future reader should recheck.
+fn memory_source<'a>(
+    turn: &ActiveTurn,
+    output: &'a ToolOutput,
+    facts: &'a ToolExecutionFacts,
+) -> Option<(&'a str, &'a str)> {
+    let [touch] = facts.resource_touches() else {
+        return None;
+    };
+    let revision = touch.revision.as_deref()?;
+    if !output.ok
+        || !agent_contracts::resource_path_has_exact_identity(&touch.path)
+        || revision.parse::<ContentDigest>().is_err()
+        || !turn.execution.fact_for(&touch.path).is_some_and(|fact| {
+            fact.freshness == ResourceFreshness::Fresh && fact.digest == revision
+        })
+    {
+        return None;
+    }
+    match output.tool_name.as_str() {
+        "fs.read" if admitted_file_window(output, facts)?.covers_file => {}
+        // The cross-turn write history is optional. Bind this turn's
+        // committed native result directly, as task.notes will do.
+        "fs.write"
+            if facts.may_mutate_workspace() == Some(true)
+                && output.native_execution_facts().is_some_and(|native| {
+                    native.may_mutate_workspace() == Some(true)
+                        && native.resource_touches() == facts.resource_touches()
+                }) => {}
+        _ => return None,
+    }
+    Some((&touch.path, revision))
 }
 
 struct Receipt<'a> {
@@ -684,196 +715,167 @@ impl RuntimeActor {
             })
     }
 
-    /// A lower-level opportunity for the opt-in memory-autonomy arm. Unlike
-    /// delivery receipts, this does not require a handoff or an autonomous
-    /// completion turn. It fires at a verified source-observation boundary,
-    /// and only exposes optional tools. The model
-    /// still has to create a task note with evidence before any publication
-    /// can be considered.
-    pub(in crate::actor) fn offer_memory_autonomy(&self) -> bool {
-        if !self.services.memory_autonomy || self.services.project_memory_workspace().is_none() {
-            return false;
+    /// Build once for surface selection and final packing. A lookup does not
+    /// consume the chance to save. A prior write attempt (even if refused)
+    /// must not be nudged into a retry by another verification.
+    pub(in crate::actor) fn memory_autonomy_opportunity(&self) -> Option<Box<ModelMessage>> {
+        if !self.services.memory_autonomy {
+            return None;
         }
-        let Some(turn) = self.state.turn.as_ref() else {
-            return false;
-        };
-        if turn.execution.task_written_versions.is_empty()
-            && turn.evidence_review.original_outputs.is_empty()
-            && turn.execution.checked_files.is_empty()
+        self.services.project_memory_workspace()?;
+        let turn = self.state.turn.as_ref()?;
+        if turn.project_recall.maintenance_offered
+            || self.handoff_decisions_used(turn) >= self.decision_round_limit()
         {
-            return false;
+            return None;
         }
-        let Some(TurnFrameStep::ToolResult { output, .. }) = turn.turn_frame.steps.last() else {
-            return false;
+        let steps = &turn.turn_frame.steps;
+        let TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            disposition: ToolResultDisposition::PersistObservation,
+            ..
+        } = steps.last()?
+        else {
+            return None;
         };
-        if !output.ok || output.tool_name != "verify.run" {
-            return false;
+        trusted_receipt(output, facts)?;
+        let recipe = &facts.verification_probe()?.recipe_id;
+        let current = turn.execution.latest_recipe_fact(recipe)?;
+        if !current.ok
+            || current.evidence_ref != output.artifact_ref
+            || current.observation_window_ms != facts.observation_window_ms()
+            || !turn.execution.verification_fact_basis_is_current(current)
+        {
+            return None;
         }
-        if turn.turn_frame.steps.iter().any(|step| {
-            matches!(
-                step,
-                TurnFrameStep::ToolResult { output, .. }
-                    if output.tool_name == "task.notes"
-                        || output.tool_name == agent_contracts::PROJECT_MEMORY_TOOL
-            )
-        }) {
-            return false;
+        for name in ["task.notes", agent_contracts::PROJECT_MEMORY_TOOL] {
+            self.services.tools().inspect_tool(name)?;
         }
-        let sources = self.memory_autonomy_sources(turn);
-        let recipe_id = output
-            .metadata
-            .get("recipe_id")
-            .and_then(serde_json::Value::as_str);
+        let mut searched = false;
         let mut verification_runs = 0;
         let mut same_recipe_runs = 0;
-        let mut source_change_observed = false;
-        for step in &turn.turn_frame.steps {
-            let TurnFrameStep::ToolResult { output, .. } = step else {
+        let mut ids = HashSet::new();
+        let mut ambiguous = HashSet::new();
+        let mut recalled_paths = HashSet::new();
+        for step in steps {
+            match step {
+                TurnFrameStep::AssistantToolCalls { calls, .. } => {
+                    for call in calls {
+                        match call.name.as_str() {
+                            agent_contracts::PROJECT_MEMORY_TOOL
+                                if call.arguments["op"] == "search" =>
+                            {
+                                searched = true
+                            }
+                            "task.notes" if call.arguments["op"] == "list" => {}
+                            "task.notes" | agent_contracts::PROJECT_MEMORY_TOOL => return None,
+                            _ => {}
+                        }
+                    }
+                }
+                TurnFrameStep::ToolResult {
+                    output: result,
+                    facts,
+                    ..
+                } => {
+                    if !ids.insert(result.call_id.as_str()) {
+                        ambiguous.insert(result.call_id.as_str());
+                    }
+                    if result.tool_name == agent_contracts::PROJECT_MEMORY_TOOL {
+                        recalled_paths.clear();
+                        if result.ok
+                            && let Some(facts) = facts
+                        {
+                            recalled_paths.extend(
+                                facts
+                                    .note_dependencies()
+                                    .iter()
+                                    .flat_map(|note| &note.files)
+                                    .map(|file| file.path.as_str()),
+                            );
+                        }
+                    }
+                    if result.ok
+                        && result.tool_name == "verify.run"
+                        && let Some(probe) = facts.as_ref().and_then(|f| f.verification_probe())
+                        && probe.is_valid()
+                    {
+                        verification_runs += 1;
+                        same_recipe_runs += usize::from(probe.recipe_id == *recipe);
+                    }
+                }
+            }
+        }
+        let usable_id = |id: &str| {
+            !id.is_empty()
+                && id.len() <= 128
+                && !id.chars().any(char::is_control)
+                && !ambiguous.contains(id)
+        };
+        if !usable_id(&output.call_id) {
+            return None;
+        }
+        let mut paths = HashSet::new();
+        let mut candidates = Vec::new();
+        for step in steps.iter().rev() {
+            let TurnFrameStep::ToolResult {
+                output,
+                facts: Some(facts),
+                disposition: ToolResultDisposition::PersistObservation,
+                ..
+            } = step
+            else {
                 continue;
             };
-            if output.tool_name != "verify.run" || !output.ok {
-                continue;
-            }
-            verification_runs += 1;
-            if recipe_id.is_some_and(|recipe| {
-                output
-                    .metadata
-                    .get("recipe_id")
-                    .and_then(serde_json::Value::as_str)
-                    == Some(recipe)
-            }) {
-                same_recipe_runs += 1;
-            }
-            source_change_observed |= output
-                .metadata
-                .get("verification_identity_stable")
-                .and_then(serde_json::Value::as_bool)
-                == Some(false);
-        }
-        memory_autonomy_reuse_signal(
-            sources.len(),
-            verification_runs,
-            same_recipe_runs,
-            source_change_observed,
-        )
-        .is_some()
-    }
-
-    fn memory_autonomy_sources(
-        &self,
-        turn: &ActiveTurn,
-    ) -> std::collections::BTreeMap<String, String> {
-        let mut sources = std::collections::BTreeMap::new();
-        for fact in turn
-            .execution
-            .checked_files
-            .iter()
-            .filter(|fact| fact.freshness == ResourceFreshness::Fresh)
-        {
-            sources.insert(fact.path.clone(), fact.digest.clone());
-        }
-        for key in &turn.execution.task_written_versions {
-            if let Some(revision) = &key.revision {
-                sources
-                    .entry(key.path.clone())
-                    .or_insert_with(|| revision.clone());
+            if usable_id(&output.call_id)
+                && let Some((path, revision)) = memory_source(turn, output, facts)
+                && paths.insert(path)
+            {
+                candidates.push((path, revision, &output.call_id));
             }
         }
-        sources
-    }
-
-    /// Build the bounded, source-linked card shown when the memory autonomy
-    /// opportunity is admitted. The runtime supplies identities and a
-    /// verification receipt only. It never invents the lesson text.
-    pub(in crate::actor) fn memory_autonomy_opportunity(&self) -> Option<ModelMessage> {
-        if !self.offer_memory_autonomy() {
-            return None;
-        }
-        let turn = self.state.turn.as_ref()?;
-        let TurnFrameStep::ToolResult { output, .. } = turn.turn_frame.steps.last()? else {
-            return None;
-        };
-        let sources = self.memory_autonomy_sources(turn);
-        let sources: Vec<_> = sources
+        // Prefer current observations of files linked by the last lookup.
+        // The old note can affect ranking but cannot supply a revision or ID.
+        candidates.sort_by_key(|(path, ..)| !recalled_paths.contains(path));
+        let mut sources = Vec::new();
+        let mut evidence = vec![&output.call_id];
+        for (path, revision, id) in candidates
             .into_iter()
-            .take(agent_contracts::MAX_TASK_NOTE_SOURCES)
-            .map(|(path, revision)| serde_json::json!({"path":path,"revision":revision}))
-            .collect();
-        if sources.is_empty() {
-            return None;
+            .take(agent_contracts::MAX_TASK_NOTE_SOURCES - 1)
+        {
+            sources.push(json!({"path":path,"revision":revision,"evidence_index":evidence.len()}));
+            evidence.push(id);
         }
-        let recipe_id = output
-            .metadata
-            .get("recipe_id")
-            .and_then(serde_json::Value::as_str);
-        let verification_runs = turn
-            .turn_frame
-            .steps
-            .iter()
-            .filter(|step| {
-                matches!(
-                    step,
-                    TurnFrameStep::ToolResult { output, .. }
-                        if output.tool_name == "verify.run" && output.ok
-                )
+        let unstable = output.metadata["verification_identity_stable"] == false;
+        // Keep complete bindings, never a clipped id or a partial version.
+        while !sources.is_empty() {
+            let signal = memory_autonomy_reuse_signal(
+                sources.len(),
+                verification_runs,
+                same_recipe_runs,
+                unstable,
+            )?;
+            let content = json!({
+                "memory_opportunity":"optional",
+                "decision":"choose_one_optional_memory_action",
+                "memory_actions":memory_autonomy_action_guidance(searched),
+                "reuse_signal":signal,
+                "verification":{"recipe_id":recipe,"call_id":output.call_id},
+                "sources":sources,
+                "evidence_call_ids":evidence,
+                "lesson_text":"not_provided_by_runtime"
             })
-            .count();
-        let same_recipe_runs = recipe_id.map_or(0, |recipe| {
-            turn.turn_frame
-                .steps
-                .iter()
-                .filter(|step| {
-                    matches!(
-                        step,
-                        TurnFrameStep::ToolResult { output, .. }
-                            if output.tool_name == "verify.run"
-                                && output.ok
-                                && output
-                                    .metadata
-                                    .get("recipe_id")
-                                    .and_then(serde_json::Value::as_str)
-                                    == Some(recipe)
-                    )
-                })
-                .count()
-        });
-        let source_change_observed = turn.turn_frame.steps.iter().any(|step| {
-            matches!(
-                step,
-                TurnFrameStep::ToolResult { output, .. }
-                    if output.tool_name == "verify.run"
-                        && output.metadata.get("verification_identity_stable")
-                            == Some(&serde_json::Value::Bool(false))
-            )
-        });
-        let reuse_signal = memory_autonomy_reuse_signal(
-            sources.len(),
-            verification_runs,
-            same_recipe_runs,
-            source_change_observed,
-        )?;
-        let action_guidance = memory_autonomy_action_guidance(source_change_observed);
-        let mut message = ModelMessage::user(
-            serde_json::json!({
-                "memory_opportunity": "optional",
-                "basis": "verified_source_observation",
-                "decision": "choose_one_optional_memory_action",
-                "memory_actions": action_guidance,
-                "reuse_signal": reuse_signal,
-                "verification": {
-                    "tool": "verify.run",
-                    "call_id": output.call_id,
-                    "recipe_id": recipe_id,
-                    "status": "success"
-                },
-                "sources": sources,
-                "evidence_call_ids": [output.call_id],
-                "lesson_text": "not_provided_by_runtime"
-            })
-            .to_string(),
-        );
-        message.name = Some("memory_opportunity".into());
-        Some(message)
+            .to_string();
+            if content.len() <= MAX_MEMORY_CARD_BYTES {
+                let mut message = ModelMessage::user(content);
+                message.name = Some("memory_opportunity".into());
+                return Some(Box::new(message));
+            }
+            sources.pop();
+            evidence.pop();
+        }
+        None
     }
 
     pub(in crate::actor) async fn unsupported_delivery_claim(
@@ -974,41 +976,37 @@ mod tests {
     #[test]
     fn memory_opportunity_needs_a_reuse_or_change_signal() {
         assert!(memory_autonomy_reuse_signal(1, 1, 1, false).is_none());
-
         let repeated = memory_autonomy_reuse_signal(1, 2, 2, false).unwrap();
         assert_eq!(repeated["reason"], "repeated_verification");
         assert_eq!(repeated["sources"], 1);
         assert_eq!(repeated["runs"], 2);
-
         let changed = memory_autonomy_reuse_signal(1, 1, 1, true).unwrap();
-        assert_eq!(changed["reason"], "verification_identity_changed");
-
+        assert_eq!(changed["reason"], "verification_identity_unstable");
         let multiple = memory_autonomy_reuse_signal(2, 1, 1, false).unwrap();
-        assert_eq!(multiple["reason"], "multiple_verified_sources");
+        assert_eq!(multiple["reason"], "multiple_current_sources");
         assert_eq!(multiple["sources"], 2);
     }
 
     #[test]
-    fn memory_opportunity_names_optional_actions_and_stale_source_handling() {
-        let changed = memory_autonomy_action_guidance(true);
-        assert_eq!(
-            changed["choose_one"],
-            serde_json::json!(["search_existing", "save_lesson", "skip"])
-        );
-        assert_eq!(
-            changed["source_change"],
-            "recheck before reuse; withdraw if stale"
-        );
-        assert!(
-            changed["save_lesson"]
-                .as_str()
-                .unwrap()
-                .contains("evidence_call_ids")
-        );
-
-        let stable = memory_autonomy_action_guidance(false);
-        assert_eq!(stable["source_change"], "recheck before reuse");
-        assert!(serde_json::to_string(&stable).unwrap().len() <= 360);
+    fn memory_opportunity_does_not_repeat_search_or_infer_withdrawal() {
+        for searched in [true, false] {
+            let actions = memory_autonomy_action_guidance(searched);
+            assert_eq!(actions.get("search_existing").is_none(), searched);
+            assert!(
+                actions["save_lesson"]
+                    .as_str()
+                    .unwrap()
+                    .contains("scope=sources")
+            );
+            assert!(
+                actions["publish"]
+                    .as_str()
+                    .unwrap()
+                    .contains("expected_revision")
+            );
+            assert!(actions["reuse"].as_str().unwrap().contains("Recheck"));
+            assert!(actions.get("withdraw").is_none());
+        }
     }
 
     #[test]

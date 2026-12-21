@@ -24,6 +24,8 @@ const RECALL_OBSERVATION_CHARS: usize = 800;
 /// publication text, source freshness, or authorization.
 #[derive(Default)]
 pub(super) struct ProjectRecall {
+    /// Set only if the optional card survived final packing for the parent.
+    pub(super) maintenance_offered: bool,
     directive_revision: Option<u64>,
     examined_steps: usize,
     clues: VecDeque<ContentDigest>,
@@ -114,6 +116,83 @@ fn search_clue_line(line: &str) -> Option<&str> {
     parts.next()?;
     parts.next()?.parse::<u64>().ok()?;
     parts.next()
+}
+
+/// Project only the outgoing clone. Keep the original page and every
+/// dependency for auditing, precise lookup and answer-time revalidation.
+/// Use the same summary on first and subsequent presentations so it does
+/// not rewrite a previously sent prefix.
+pub(super) fn project_stale_memory_pages(frame: &mut TurnFrame) {
+    let mut batch: &[ToolCall] = &[];
+    for step in &mut frame.steps {
+        match step {
+            TurnFrameStep::AssistantToolCalls {
+                calls,
+                response_state,
+                ..
+            } => {
+                batch = if response_state.is_none() { calls } else { &[] };
+            }
+            TurnFrameStep::ToolResult {
+                output,
+                facts: Some(facts),
+                ..
+            } if output.ok
+                && output.tool_name == PROJECT_MEMORY_TOOL
+                && facts.may_mutate_workspace() == Some(false) =>
+            {
+                let mut paired = batch.iter().filter(|call| call.id == output.call_id);
+                if let Some(call) = paired.next()
+                    && paired.next().is_none()
+                    && call.name == PROJECT_MEMORY_TOOL
+                    && let Some(body) = stale_page_summary(call, output)
+                {
+                    output.model_content = body;
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn stale_page_summary(call: &ToolCall, output: &ToolOutput) -> Option<String> {
+    if call.arguments.get("view").is_some() || output.call_id.is_empty() {
+        return None;
+    }
+    let ProjectMemoryRequest::Search(query) =
+        ProjectMemoryRequest::from_tool_arguments(&call.arguments).ok()?
+    else {
+        return None;
+    };
+    if query.cursor.is_some() || query.query.trim().parse::<ContentDigest>().is_ok() {
+        return None;
+    }
+    let native = output.native_execution_facts()?;
+    let mut response: ProjectMemorySearch = serde_json::from_str(&output.model_content).ok()?;
+    let page = response.page.as_ref()?;
+    if !response.advisory_only
+        || response.view != ProjectMemoryView::Full
+        || page.shown < 2
+        || page.shown != response.matches.len()
+        || page.invalidated != page.shown
+        || page.usable != 0
+        || native.note_dependencies().len() < page.shown
+    {
+        return None;
+    }
+    for hit in &mut response.matches {
+        if !matches!(
+            hit.status,
+            ProjectMemoryStatus::SourceChanged | ProjectMemoryStatus::SourceMissing
+        ) {
+            return None;
+        }
+        hit.evidence_count = Some(hit.evidence.len());
+        hit.evidence.clear();
+    }
+    response.view = ProjectMemoryView::Summary;
+    let body = serde_json::to_string(&response).ok()?;
+    (body.len() < output.model_content.len()).then_some(body)
 }
 
 fn project_memory_continuation_message(output: &ToolOutput) -> Option<ModelMessage> {
@@ -477,8 +556,11 @@ impl RuntimeActor {
                 "Project memory requires observed sources. A provisional task hypothesis can be kept in task.notes.".into(),
             ));
         }
-        let decision_checks =
-            self.services.decision_checks || workspace.retains_project_predecessor();
+        // A source-linked opportunity can be acted on in a much later
+        // turn. Recheck the saved revision before staging a shared change.
+        let decision_checks = self.services.decision_checks
+            || self.services.memory_autonomy
+            || workspace.retains_project_predecessor();
         Ok(CapturedProjectMemoryWrite {
             workspace,
             target,

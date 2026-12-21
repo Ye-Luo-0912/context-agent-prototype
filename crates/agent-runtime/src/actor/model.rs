@@ -484,6 +484,7 @@ fn model_request_metadata(
 /// runs; destructured back to the original names so the tail reads
 /// exactly as it did when it ran inline.
 pub(super) struct ModelRoundPlan {
+    memory_opportunity: Option<Box<ModelMessage>>,
     prior_reply_to: Option<ContentDigest>,
     prior_reply_mode: Option<agent_contracts::PriorReplyMode>,
     pub(super) turn_id: TurnId,
@@ -1268,6 +1269,9 @@ impl RuntimeActor {
                     let mut frame = turn.turn_frame.clone();
                     turn.reply_evidence
                         .label_unconfirmed_file_reads(&mut frame, &turn.execution);
+                    if self.services.memory_autonomy {
+                        super::project_memory::project_stale_memory_pages(&mut frame);
+                    }
                     frame
                 },
             )
@@ -1632,7 +1636,8 @@ impl RuntimeActor {
                 }
             }
         }
-        if self.offer_memory_autonomy() {
+        let memory_opportunity = self.memory_autonomy_opportunity();
+        if memory_opportunity.is_some() {
             for name in [
                 "capability.manage",
                 "task.notes",
@@ -1641,7 +1646,9 @@ impl RuntimeActor {
                 if !requirements.iter().any(|r| r.tool_name == name) {
                     requirements.push(ToolSurfaceRequirement {
                         tool_name: name.into(),
-                        demand: ToolSurfaceDemand::MustSurface,
+                        // Load eagerly, but never turn optional learning into a
+                        // reason to refuse the user's primary request.
+                        demand: ToolSurfaceDemand::PreferSurface,
                         reason: "optional durable lesson after verified source observation".into(),
                     });
                 }
@@ -2345,6 +2352,7 @@ impl RuntimeActor {
             },
         };
         let plan = ModelRoundPlan {
+            memory_opportunity,
             prior_reply_to,
             prior_reply_mode,
             turn_id,
@@ -2435,6 +2443,7 @@ impl RuntimeActor {
             None
         };
         let ModelRoundPlan {
+            memory_opportunity,
             prior_reply_to,
             prior_reply_mode,
             turn_id,
@@ -2949,6 +2958,7 @@ impl RuntimeActor {
                 .iter()
                 .any(|spec| spec.name == "verify.run");
             let next_plan = ModelRoundPlan {
+                memory_opportunity,
                 prior_reply_to,
                 prior_reply_mode,
                 turn_id,
@@ -3146,15 +3156,27 @@ impl RuntimeActor {
                 });
             final_inputs.append_priced_state_note(hint, extra_note_limit, wire.as_mut());
         }
-        if let Some(opportunity) = self.memory_autonomy_opportunity() {
+        let memory_included = if let Some(opportunity) = memory_opportunity.as_deref()
+            && ["task.notes", agent_contracts::PROJECT_MEMORY_TOOL]
+                .iter()
+                .all(|name| {
+                    final_inputs
+                        .actual
+                        .input
+                        .tool_schemas
+                        .iter()
+                        .any(|spec| spec.name == *name)
+                }) {
             let opportunity = final_inputs.price_state_note(
-                opportunity,
+                opportunity.clone(),
                 extra_note_limit,
                 wire.as_ref(),
                 |input| self.closeout_body_bytes(input),
             );
-            final_inputs.append_priced_state_note(opportunity, extra_note_limit, wire.as_mut());
-        }
+            final_inputs.append_priced_state_note(opportunity, extra_note_limit, wire.as_mut())
+        } else {
+            false
+        };
         let mut decision_versions = None;
         if self.services.handoff_reserve
             && let Some(turn) = self.state.turn.as_ref()
@@ -3382,6 +3404,7 @@ impl RuntimeActor {
                         .iter()
                         .any(|spec| spec.name == "verify.run");
                     let next_plan = ModelRoundPlan {
+                        memory_opportunity,
                         prior_reply_to,
                         prior_reply_mode,
                         turn_id,
@@ -3811,6 +3834,7 @@ impl RuntimeActor {
             };
             turn.background_roll_seen |= exchanges(&input.turn_frame) < exchanges(&turn.turn_frame);
         }
+        turn.project_recall.maintenance_offered |= memory_included;
         turn.tool_surface = Some(tool_surface);
         turn.model_finalization = model_finalization;
         turn.suite_reply_basis = suite_reply_basis;
