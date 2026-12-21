@@ -23,8 +23,11 @@
 - `cargo fmt --all -- --check`
 - `cargo test --offline -p agent-runtime evidence_review::delivery::tests::memory_opportunity --lib -- --nocapture`
 - `RUST_MIN_STACK=8388608 cargo test --offline -p agent-runtime --lib -- --test-threads=2`
+- `cargo test --offline -p agent-compose --test coding_revision_completion memory_autonomy_action_card_reaches_the_final_model_request -- --nocapture --test-threads=1`
 - Runtime 库测试结果为 930 passed、2 ignored、0 failed
 - 新增动作选择和来源变化处理单元测试 2 passed
+- mock model 集成测试 1 passed，确认动作卡进入最终模型请求
+- WSL2 Ubuntu 的 project-memory 零供应商预检通过，确认失效第一页续接和独立裁判仍可运行
 
 本切片没有产生供应商请求，也没有把真实模型采用率当作已验证事实。
 
