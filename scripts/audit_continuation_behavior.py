@@ -90,7 +90,13 @@ def inspect_tools(events, dispatch, sources, seen):
         check(output["tool_name"] == name, "tool output mismatch")
         meta = output["metadata"]
         if not output["ok"]:
-            failures[name + "/" + meta["failure_class"]] += 1
+            # Native failures carry typed facts. Early surface refusals can
+            # arrive before execution and only have the legacy metadata.
+            facts = (event.get("facts") or {}).get("facts") or {}
+            failure = ((facts.get("failure") or {}).get("class")
+                       or (meta.get("_runtime") or {}).get("failure_class")
+                       or meta.get("failure_class") or "unclassified")
+            failures[name + "/" + failure] += 1
             continue
         if name != "fs.read":
             continue

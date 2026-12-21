@@ -888,9 +888,17 @@ impl RuntimeActor {
             related_paths.push(turn.execution.carried_reads[index].window.path.clone());
             comparison_only = true;
         }
+        // A range preference only schedules version checks. It must not
+        // introduce an artifact candidate or an additional read authority.
+        if has_oracle && self.services.context_blocks && self.services.read_view {
+            super::read_view::recheck_ranges(turn, &mut related_paths);
+        }
         let check_resources = has_oracle
             && (turn.execution.has_pending_file_revalidation()
-                || turn.execution.task_notes.has_resources_for_query(directive)
+                || turn
+                    .execution
+                    .task_notes
+                    .has_resources_for_query(&turn.turn_frame.user_message)
                 || !candidates.is_empty()
                 || !prior_review_paths.is_empty());
         let scopes = turn.execution.recipe_source_scopes(entering);
@@ -904,6 +912,7 @@ impl RuntimeActor {
         }
         debug_assert!(turn.op.is_none() && self.state.revalidation.is_none());
         let mut execution = turn.execution.clone();
+        let retrying = &turn.protocol_bodies.carried_read_retries;
         let observation = observe.then(|| {
             (
                 execution.workspace_baseline.clone(),

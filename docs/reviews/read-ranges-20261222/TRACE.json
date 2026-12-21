@@ -1,0 +1,710 @@
+{
+  "windows": {
+    "trace": {
+      "binary": "681e702bf31f1eb7f643704755e7f83ea833749932409bd7bd33bc01eb5b91a6",
+      "local_requests": 22,
+      "original_reads": 56,
+      "successful_reads": 55,
+      "targets": {
+        "fulfill/region.py": [
+          100,
+          152
+        ]
+      },
+      "target_coverage": [
+        5,
+        8,
+        10,
+        14,
+        16,
+        20
+      ],
+      "first_seen": {
+        "fulfill/region.py": 3,
+        "price/catalog.py": 4
+      },
+      "offered": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        11,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22
+      ],
+      "selected": null,
+      "gap_notices": {},
+      "missing_by_dispatch": [
+        "region shipping entry catalog promotions quote",
+        "region shipping catalog promotions",
+        "catalog promotions quote",
+        "region shipping entry",
+        "catalog",
+        "region shipping promotions quote",
+        "region catalog",
+        "shipping entry promotions quote",
+        "region catalog",
+        "shipping entry promotions quote",
+        "region catalog",
+        "region shipping entry promotions quote",
+        "region shipping promotions",
+        "entry catalog quote",
+        "region shipping promotions",
+        "entry catalog quote",
+        "region shipping promotions",
+        "region catalog quote",
+        "region shipping promotions quote",
+        "entry catalog",
+        "region promotions quote"
+      ],
+      "pair_present": [
+        8,
+        10
+      ],
+      "bytes_by_dispatch": [
+        14207,
+        21217,
+        26335,
+        28339,
+        25294,
+        27477,
+        25680,
+        26376,
+        25913,
+        26377,
+        23657,
+        26087,
+        28002,
+        27936,
+        28431,
+        28503,
+        28431,
+        22648,
+        28340,
+        28360,
+        28219
+      ],
+      "complete_after_first_reads": 0,
+      "bytes_through_proposal": 545829
+    },
+    "natural": {
+      "binary": "681e702bf31f1eb7f643704755e7f83ea833749932409bd7bd33bc01eb5b91a6",
+      "local_requests": 22,
+      "original_reads": 56,
+      "successful_reads": 55,
+      "targets": {
+        "fulfill/region.py": [
+          100,
+          152
+        ]
+      },
+      "target_coverage": [
+        5,
+        8,
+        10,
+        11,
+        13,
+        14,
+        16,
+        18,
+        20
+      ],
+      "first_seen": {
+        "fulfill/region.py": 3,
+        "price/catalog.py": 4
+      },
+      "offered": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        11,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22
+      ],
+      "selected": null,
+      "gap_notices": {},
+      "missing_by_dispatch": [
+        "region shipping entry catalog promotions quote",
+        "region shipping catalog promotions",
+        "catalog promotions quote",
+        "region shipping entry",
+        "catalog",
+        "region shipping promotions quote",
+        "region catalog",
+        "shipping entry promotions quote",
+        "region catalog",
+        "shipping entry promotions quote",
+        "catalog",
+        "region shipping entry promotions quote",
+        "shipping catalog promotions",
+        "entry catalog quote",
+        "region shipping promotions",
+        "entry catalog quote",
+        "region shipping promotions",
+        "catalog quote",
+        "region shipping promotions quote",
+        "entry catalog",
+        "region shipping promotions quote"
+      ],
+      "pair_present": [
+        8,
+        10
+      ],
+      "bytes_by_dispatch": [
+        14207,
+        21217,
+        26335,
+        28339,
+        25294,
+        27477,
+        25680,
+        26376,
+        25913,
+        26377,
+        26481,
+        26087,
+        27358,
+        27936,
+        28431,
+        28503,
+        28431,
+        27988,
+        28340,
+        28360,
+        28029
+      ],
+      "complete_after_first_reads": 0,
+      "bytes_through_proposal": 553159
+    },
+    "prefer": {
+      "binary": "681e702bf31f1eb7f643704755e7f83ea833749932409bd7bd33bc01eb5b91a6",
+      "local_requests": 22,
+      "original_reads": 56,
+      "successful_reads": 55,
+      "targets": {
+        "fulfill/region.py": [
+          100,
+          152
+        ]
+      },
+      "target_coverage": [
+        5,
+        7,
+        8,
+        10,
+        11,
+        13,
+        14,
+        16,
+        18,
+        20
+      ],
+      "first_seen": {
+        "fulfill/region.py": 3,
+        "price/catalog.py": 4
+      },
+      "offered": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        11,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22
+      ],
+      "selected": 5,
+      "gap_notices": {
+        "6": [
+          {
+            "lines": [
+              100,
+              152
+            ],
+            "path": "fulfill/region.py",
+            "reason": "outside_window"
+          }
+        ],
+        "9": [
+          {
+            "lines": [
+              100,
+              152
+            ],
+            "path": "fulfill/region.py",
+            "reason": "outside_window"
+          }
+        ],
+        "12": [
+          {
+            "lines": [
+              100,
+              152
+            ],
+            "path": "fulfill/region.py",
+            "reason": "outside_window"
+          }
+        ],
+        "21": [
+          {
+            "lines": [
+              100,
+              152
+            ],
+            "path": "fulfill/region.py",
+            "reason": "outside_window"
+          }
+        ],
+        "22": [
+          {
+            "lines": [
+              100,
+              152
+            ],
+            "path": "fulfill/region.py",
+            "reason": "outside_window"
+          }
+        ]
+      },
+      "missing_by_dispatch": [
+        "region shipping entry catalog promotions quote",
+        "region shipping catalog promotions",
+        "catalog promotions quote",
+        "region shipping entry",
+        "catalog",
+        "region shipping promotions quote",
+        "catalog",
+        "shipping entry promotions quote",
+        "region catalog",
+        "shipping entry promotions quote",
+        "catalog",
+        "region shipping entry promotions quote",
+        "shipping catalog promotions",
+        "entry catalog quote",
+        "region shipping promotions",
+        "entry catalog quote",
+        "region shipping promotions",
+        "catalog quote",
+        "region shipping promotions quote",
+        "entry catalog",
+        "region shipping promotions quote"
+      ],
+      "pair_present": [
+        8,
+        10
+      ],
+      "bytes_by_dispatch": [
+        14207,
+        21217,
+        26335,
+        28339,
+        25294,
+        28134,
+        27626,
+        26313,
+        26025,
+        26324,
+        26430,
+        26199,
+        24919,
+        27936,
+        28431,
+        27932,
+        28431,
+        25224,
+        28340,
+        28360,
+        28143
+      ],
+      "complete_after_first_reads": 0,
+      "bytes_through_proposal": 550159
+    }
+  },
+  "ubuntu": {
+    "trace": {
+      "binary": "e66b84f419c7d5e15ebbc488f8c05b667c2224b45e033f77fd3f52bd66c11e05",
+      "local_requests": 22,
+      "original_reads": 56,
+      "successful_reads": 55,
+      "targets": {
+        "fulfill/region.py": [
+          100,
+          152
+        ]
+      },
+      "target_coverage": [
+        5,
+        8,
+        10,
+        14,
+        16,
+        20
+      ],
+      "first_seen": {
+        "fulfill/region.py": 3,
+        "price/catalog.py": 4
+      },
+      "offered": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        11,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22
+      ],
+      "selected": null,
+      "gap_notices": {},
+      "missing_by_dispatch": [
+        "region shipping entry catalog promotions quote",
+        "region shipping catalog promotions",
+        "catalog promotions quote",
+        "region shipping entry",
+        "catalog",
+        "region shipping promotions quote",
+        "region catalog",
+        "shipping entry promotions quote",
+        "region catalog",
+        "shipping entry promotions quote",
+        "region catalog",
+        "region shipping entry promotions quote",
+        "region shipping promotions",
+        "entry catalog quote",
+        "region shipping promotions",
+        "entry catalog quote",
+        "region shipping promotions",
+        "region catalog quote",
+        "region shipping promotions quote",
+        "entry catalog",
+        "region promotions quote"
+      ],
+      "pair_present": [
+        8,
+        10
+      ],
+      "bytes_by_dispatch": [
+        14209,
+        21219,
+        26337,
+        28341,
+        25296,
+        27479,
+        25682,
+        26378,
+        25915,
+        26379,
+        23659,
+        26089,
+        28004,
+        27938,
+        28433,
+        28505,
+        28433,
+        22650,
+        28342,
+        28362,
+        28221
+      ],
+      "complete_after_first_reads": 0,
+      "bytes_through_proposal": 545871
+    },
+    "natural": {
+      "binary": "e66b84f419c7d5e15ebbc488f8c05b667c2224b45e033f77fd3f52bd66c11e05",
+      "local_requests": 22,
+      "original_reads": 56,
+      "successful_reads": 55,
+      "targets": {
+        "fulfill/region.py": [
+          100,
+          152
+        ]
+      },
+      "target_coverage": [
+        5,
+        8,
+        10,
+        11,
+        13,
+        14,
+        16,
+        18,
+        20
+      ],
+      "first_seen": {
+        "fulfill/region.py": 3,
+        "price/catalog.py": 4
+      },
+      "offered": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        11,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22
+      ],
+      "selected": null,
+      "gap_notices": {},
+      "missing_by_dispatch": [
+        "region shipping entry catalog promotions quote",
+        "region shipping catalog promotions",
+        "catalog promotions quote",
+        "region shipping entry",
+        "catalog",
+        "region shipping promotions quote",
+        "region catalog",
+        "shipping entry promotions quote",
+        "region catalog",
+        "shipping entry promotions quote",
+        "catalog",
+        "region shipping entry promotions quote",
+        "shipping catalog promotions",
+        "entry catalog quote",
+        "region shipping promotions",
+        "entry catalog quote",
+        "region shipping promotions",
+        "catalog quote",
+        "region shipping promotions quote",
+        "entry catalog",
+        "region shipping promotions quote"
+      ],
+      "pair_present": [
+        8,
+        10
+      ],
+      "bytes_by_dispatch": [
+        14209,
+        21219,
+        26337,
+        28341,
+        25296,
+        27479,
+        25682,
+        26378,
+        25915,
+        26379,
+        26483,
+        26089,
+        27360,
+        27938,
+        28433,
+        28505,
+        28433,
+        27990,
+        28342,
+        28362,
+        28031
+      ],
+      "complete_after_first_reads": 0,
+      "bytes_through_proposal": 553201
+    },
+    "prefer": {
+      "binary": "e66b84f419c7d5e15ebbc488f8c05b667c2224b45e033f77fd3f52bd66c11e05",
+      "local_requests": 22,
+      "original_reads": 56,
+      "successful_reads": 55,
+      "targets": {
+        "fulfill/region.py": [
+          100,
+          152
+        ]
+      },
+      "target_coverage": [
+        5,
+        7,
+        8,
+        10,
+        11,
+        13,
+        14,
+        16,
+        18,
+        20
+      ],
+      "first_seen": {
+        "fulfill/region.py": 3,
+        "price/catalog.py": 4
+      },
+      "offered": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        11,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22
+      ],
+      "selected": 5,
+      "gap_notices": {
+        "6": [
+          {
+            "lines": [
+              100,
+              152
+            ],
+            "path": "fulfill/region.py",
+            "reason": "outside_window"
+          }
+        ],
+        "9": [
+          {
+            "lines": [
+              100,
+              152
+            ],
+            "path": "fulfill/region.py",
+            "reason": "outside_window"
+          }
+        ],
+        "12": [
+          {
+            "lines": [
+              100,
+              152
+            ],
+            "path": "fulfill/region.py",
+            "reason": "outside_window"
+          }
+        ],
+        "21": [
+          {
+            "lines": [
+              100,
+              152
+            ],
+            "path": "fulfill/region.py",
+            "reason": "outside_window"
+          }
+        ],
+        "22": [
+          {
+            "lines": [
+              100,
+              152
+            ],
+            "path": "fulfill/region.py",
+            "reason": "outside_window"
+          }
+        ]
+      },
+      "missing_by_dispatch": [
+        "region shipping entry catalog promotions quote",
+        "region shipping catalog promotions",
+        "catalog promotions quote",
+        "region shipping entry",
+        "catalog",
+        "region shipping promotions quote",
+        "catalog",
+        "shipping entry promotions quote",
+        "region catalog",
+        "shipping entry promotions quote",
+        "catalog",
+        "region shipping entry promotions quote",
+        "shipping catalog promotions",
+        "entry catalog quote",
+        "region shipping promotions",
+        "entry catalog quote",
+        "region shipping promotions",
+        "catalog quote",
+        "region shipping promotions quote",
+        "entry catalog",
+        "region shipping promotions quote"
+      ],
+      "pair_present": [
+        8,
+        10
+      ],
+      "bytes_by_dispatch": [
+        14209,
+        21219,
+        26337,
+        28341,
+        25296,
+        28136,
+        27628,
+        26315,
+        26027,
+        26326,
+        26432,
+        26201,
+        24921,
+        27938,
+        28433,
+        27934,
+        28433,
+        25226,
+        28342,
+        28362,
+        28145
+      ],
+      "complete_after_first_reads": 0,
+      "bytes_through_proposal": 550201
+    }
+  }
+}

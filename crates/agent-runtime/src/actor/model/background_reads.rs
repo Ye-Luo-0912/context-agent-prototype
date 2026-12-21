@@ -123,14 +123,37 @@ impl RuntimeActor {
         materialized: &mut MaterializedContext,
     ) -> std::collections::HashSet<agent_contracts::ContextItemId> {
         let mut projected = std::collections::HashSet::new();
-        let background=frame.steps.iter().any(|step| matches!(step,
-            TurnFrameStep::ToolResult { output, .. } if output.metadata["background_reference_projected"] == true));
         let (Some(turn), Some(task)) = (
             self.state.turn.as_ref(),
             self.state.task_id.and_then(|id| self.state.tasks.get(id)),
         ) else {
             return projected;
         };
+        let background=frame.steps.iter().any(|step| matches!(step,
+            TurnFrameStep::ToolResult { output, .. } if output.metadata["background_reference_projected"] == true
+                && output.metadata["range_view_projected"] != true));
+        // Recover the original bounds from the admitted observation, never
+        // from a path or interval supplied by another tool's metadata.
+        let mut range_originals = std::collections::HashSet::new();
+        if self.services.context_blocks && self.services.read_view {
+            for (step, original) in frame.steps.iter().zip(&turn.turn_frame.steps) {
+                if let TurnFrameStep::ToolResult { output, .. } = step
+                    && output.metadata["range_view_projected"] == true
+                    && let TurnFrameStep::ToolResult {
+                        output: old,
+                        facts: Some(facts),
+                        ..
+                    } = original
+                    && output.call_id == old.call_id
+                    && old.metadata.get("range_view_projected").is_none()
+                    && let Some(w) = crate::actor::evidence_review::admitted_file_window(old, facts)
+                    && let (Some(revision), Some(first), Some(last)) =
+                        (w.revision, w.start_line, w.end_line)
+                {
+                    range_originals.insert((w.path, revision, first, last));
+                }
+            }
+        }
         let (directive, _) = turn.verification_directives(task);
         let during_investigation = self.services.verified_file_context
             && self.services.handoff_reserve
@@ -148,7 +171,12 @@ impl RuntimeActor {
                 .any(|t| t.name == "fs.read")
         });
         let views = self.services.view_evidence() && !turn.investigation_only.is_empty();
-        if !background && !during_investigation && prior.is_none() && !views {
+        if !background
+            && !during_investigation
+            && prior.is_none()
+            && !views
+            && range_originals.is_empty()
+        {
             return projected;
         }
         let protected = turn
@@ -171,6 +199,16 @@ impl RuntimeActor {
                 continue;
             };
             let named = path_exactly_in_directive(directive, path);
+            // Context may also have selected the original whole page. Only
+            // fold an exact optional copy of a projected native result. The
+            // normal descriptor path excludes its ID from the consumption ack.
+            let range_copy = !range_originals.is_empty()
+                && !named
+                && !materialized
+                    .foreground
+                    .iter()
+                    .any(|v| v.item_id == item.item_id)
+                && range_originals.contains(&(path.clone(), revision.clone(), first, last));
             // A prior response permits a smaller representation only for
             // optional matching history. Never shrink current-turn evidence.
             let optional = (views || prior.is_some())
@@ -209,7 +247,9 @@ impl RuntimeActor {
             } else {
                 None
             };
-            let descriptor = if let Some(reference) = view_reference {
+            let descriptor = if range_copy {
+                r#"{"range_view":true,"body_in_this_entry":false}"#.to_owned()
+            } else if let Some(reference) = view_reference {
                 reference
             } else if (named && !during_investigation)
                 || (!named && ((!background && !earlier) || item.content.len() < MIN_BODY_BYTES))

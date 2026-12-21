@@ -1875,7 +1875,11 @@ impl RuntimeActor {
                 .iter_mut()
                 .find(|spec| spec.name == CONTEXT_MANAGE)
         {
-            super::read_view::offer(spec, self.services.named_views());
+            super::read_view::offer(
+                spec,
+                self.services.named_views(),
+                self.services.resource_version_oracle().is_some(),
+            );
         }
         if self.services.context_choices
             && let Some(spec) = candidates
@@ -2454,6 +2458,9 @@ impl RuntimeActor {
                     retained_turn_exchanges = segmented;
                 }
             }
+        }
+        if self.services.context_blocks && self.services.read_view {
+            self.project_ranges(&mut turn_frame);
         }
         // Only shorten old text after a previous packed request actually
         // rolled. The first retained prefix can keep growing unchanged.
@@ -3576,6 +3583,20 @@ impl RuntimeActor {
             && let Some(message) = crate::prompt::context_blocks::rolled_absence(
                 &turn_frame,
                 &final_inputs.actual.input,
+            )
+        {
+            let priced =
+                final_inputs.price_state_note(message, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+        }
+        if self.services.context_blocks
+            && self.services.read_view
+            && let Some(turn) = self.state.turn.as_ref()
+            && let Some(message) = super::read_view::range_gaps(
+                turn,
+                &final_inputs.actual.body_cache_stats.file_body_windows,
             )
         {
             let priced =

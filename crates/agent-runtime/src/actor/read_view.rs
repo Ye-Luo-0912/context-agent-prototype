@@ -1,5 +1,8 @@
 //! Read preferences are not authorization. Named views can retain bounded
 //! references at turn commit, never file bodies or a new artifact lease.
+mod ranges;
+pub(super) use ranges::{range_gaps, recheck_ranges};
+
 use super::{ActiveTurn, RuntimeActor, evidence_review::admitted_file_window, tools};
 use crate::execution::{
     Investigation,
@@ -19,11 +22,12 @@ struct Request {
     op: String,
     focus: Option<Vec<String>>,
     background: Option<Vec<String>>,
+    ranges: Option<Vec<ranges::LineRange>>,
     name: Option<String>,
     question: Option<String>,
 }
 
-pub(super) fn offer(spec: &mut ToolSpec, named: bool) {
+pub(super) fn offer(spec: &mut ToolSpec, named: bool, allow_ranges: bool) {
     let props = &mut spec.input_schema["properties"];
     let Some(ops) = props["op"]["enum"].as_array_mut() else {
         return;
@@ -46,6 +50,11 @@ pub(super) fn offer(spec: &mut ToolSpec, named: bool) {
         props["question"] = json!({"type":"string","maxLength":160,
             "description":"Optional investigation question for a named focus."});
         spec.description="View prior reads by path without rereading. op=view: focus paths, or switch by name. Search and fetch available.".into();
+    }
+    if allow_ranges {
+        props["ranges"] = ranges::schema();
+        spec.description
+            .push_str(" Use view with ranges to keep key lines together across files.");
     }
 }
 
@@ -82,6 +91,7 @@ struct Selection {
     view: ReadView,
     named: Option<Investigation>,
     save: bool,
+    ranges: bool,
 }
 
 pub(super) fn selections(turn: &ActiveTurn) -> &[Investigation] {
@@ -94,6 +104,7 @@ fn bind(
     turn: &ActiveTurn,
     identity: &ToolOperationIdentity,
     source: Option<agent_contracts::RuntimeInputId>,
+    allow_ranges: bool,
 ) -> Result<Selection, &'static str> {
     let steps = &turn.turn_frame.steps;
     let batch = steps
@@ -116,6 +127,18 @@ fn bind(
         serde_json::from_value(call.arguments.clone()).map_err(|_| "Invalid view fields")?;
     if args.op != "view" || (args.question.is_some() && args.name.is_none()) {
         return Err("Invalid view request");
+    }
+    if let Some(ranges) = args.ranges {
+        if !allow_ranges || args.name.is_some() || args.focus.is_some() || args.background.is_some()
+        {
+            return Err("Use ranges alone on an available op=view");
+        }
+        return Ok(Selection {
+            view: ranges::bind(&steps[..batch], &turn.execution, ranges)?,
+            named: None,
+            save: false,
+            ranges: true,
+        });
     }
     if let Some(name) = &args.name {
         if source.is_none() || agent_contracts::validate_note_id(name).is_err() {
@@ -158,6 +181,7 @@ fn bind(
                 view: saved.view.clone(),
                 named: Some(saved.clone()),
                 save: false,
+                ranges: false,
             });
         }
     }
@@ -221,6 +245,7 @@ fn bind(
         view,
         save: named.is_some(),
         named,
+        ranges: false,
     })
 }
 
@@ -339,10 +364,18 @@ impl RuntimeActor {
                 .and_then(|id| self.state.tasks.get(id))
                 .filter(|_| self.services.named_views())
                 .and_then(|t| t.current_directive.as_ref()?.input.input_id);
-            let selected = bind(turn, id, source)?;
+            let allow_ranges = self.services.resource_version_oracle().is_some()
+                && turn.tool_surface.as_ref().is_some_and(|s| {
+                    s.specs.iter().any(|spec| {
+                        spec.name == CONTEXT_MANAGE
+                            && spec.input_schema["properties"].get("ranges").is_some()
+                    })
+                });
+            let selected = bind(turn, id, source, allow_ranges)?;
             let text = match &selected.named {
                 Some(v)=>json!({"name":v.name,"question":v.question,
                     "selection":selected.view, "state":if selected.save {"staged_until_turn_commit"} else {"selected"}}).to_string(),
+                None if selected.ranges => json!({"ranges":selected.view.focus,"scope":"this turn, subject to version and space"}).to_string(),
                 None=>serde_json::to_string(&selected.view).map_err(|_|"Read view too large")?
             };
             if text.len() > 4800 {
@@ -357,6 +390,9 @@ impl RuntimeActor {
                 }
                 output.summary = "Turn-local window preferences accepted".into();
                 output.metadata["read_view"] = json!(selected.view);
+                if selected.ranges {
+                    output.metadata["read_range_view"] = json!(true);
+                }
                 if let Some(v) = selected.named {
                     output.metadata["selected_name"] = json!(v.name);
                     if selected.save {

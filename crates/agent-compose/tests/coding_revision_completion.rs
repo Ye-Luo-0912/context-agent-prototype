@@ -36,6 +36,8 @@ mod project_memory;
 #[cfg(target_os = "linux")]
 #[path = "coding_revision/project_memory_live.rs"]
 mod project_memory_live;
+#[path = "coding_revision/read_ranges.rs"]
+mod read_ranges;
 #[path = "coding_revision/task_notes.rs"]
 mod task_notes;
 const PUBLIC1: &str = include_str!("coding_revision/public_phase1.py");

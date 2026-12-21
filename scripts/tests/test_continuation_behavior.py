@@ -79,6 +79,22 @@ class ContinuationBehaviorTests(unittest.TestCase):
         self.assertEqual(counts["same_range_in_phase"], 2)
         self.assertEqual(counts["same_in_phase_and_in_dispatch"], 1)
 
+    def test_invalid_native_read_is_a_failure_even_without_top_level_failure_class(self):
+        events = [dict(type="model_started", operation_id="round")]
+        for call_id, facts, metadata in (
+            ("bad-range", {"facts": {"failure": {"class": "invalid_request"}}}, {"failure_class": "wrong"}),
+            ("rejected", None, {"_runtime": {"failure_class": "denied"}}),
+            ("not-offered", None, {"failure_class": "surface_unavailable"}),
+            ("unknown", None, {}),
+        ):
+            events.extend([dict(type="tool_started", call=dict(name="fs.read", id=call_id)),
+                           dict(type="tool_finished", facts=facts, output=dict(
+                               call_id=call_id, tool_name="fs.read", ok=False, metadata=metadata))])
+        result = inspect_tools(events, {"round": {}}, {}, set())
+        self.assertEqual(result["failures"], {"fs.read/invalid_request": 1, "fs.read/denied": 1,
+                                              "fs.read/surface_unavailable": 1, "fs.read/unclassified": 1})
+        self.assertEqual(result["counts"]["reads"], 0)
+
     def test_gateway_candidates_do_not_become_id_matches(self):
         provider, model = MODEL.split("/")
         row = dict(attempt=1, requested_model=MODEL, provider=provider, served_model=model, response_id_sha256="id",

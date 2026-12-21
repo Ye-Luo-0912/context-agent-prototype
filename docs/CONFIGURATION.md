@@ -85,6 +85,24 @@ complete verified inventory of retained checkpoints. A missing or corrupt
 protected body prevents deletion. The command cannot be combined with
 an active runtime action or delegated to a remote backend.
 
+## Turn-local read ranges
+
+Set both `FOCUS_AGENT_CONTEXT_BLOCKS=1` and `FOCUS_AGENT_READ_VIEW=1` to
+enable experimental read views. Both default to off. With a resource
+version oracle and the current `context.manage` schema, the model can
+propose `op=view` with `ranges` alone. Each entry contains `path`,
+`start_line` and `end_line` (one-based, inclusive). Use one interval per
+file, at most eight files, 64 lines and 4,096 rendered UTF-8 bytes in
+total. An empty list clears the selection. The latest successful view
+replaces earlier preferences without changing named views or storage.
+
+The runtime binds each interval to an earlier complete native read page
+in the same turn and checks the source version within the existing
+revalidation budget. A successful proposal cannot guarantee inclusion.
+The optional `read_range_status` message reports missing ranges when
+space permits. A later explicit read still returns its own page.
+See the [session example](AGENT_RUNTIME_SESSION.md#让模型一起查看多个文件的关键行).
+
 ## Memory autonomy
 
 `FOCUS_AGENT_MEMORY_AUTONOMY=1` is experimental and off by default. In a named
