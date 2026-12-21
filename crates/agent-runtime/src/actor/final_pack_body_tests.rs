@@ -67,6 +67,38 @@ fn push_exchange(turn: &mut TurnFrame, output: ToolOutput, facts: ToolExecutionF
 }
 
 #[test]
+fn relay_previews_prefer_checks_with_readbacks_and_protect_the_last_exchange() {
+    let (mut frame, _) = complete_edit_turn();
+    for (i, name) in (0..7)
+        .map(|_| "fs.write")
+        .chain(["verify.run", "verify.run", "fs.read"])
+        .enumerate()
+    {
+        push_exchange(
+            &mut frame,
+            ToolOutput {
+                call_id: format!("group-{i}"),
+                tool_name: name.into(),
+                ok: true,
+                summary: "ok".into(),
+                model_content: String::new(),
+                artifact_ref: None,
+                metadata: serde_json::json!({}),
+            },
+            ToolExecutionFacts::default(),
+        );
+    }
+    for autonomous in [false, true] {
+        assert_eq!(next_wire_repack_keep(&frame, 11, 0, autonomous), Some(10));
+        assert_eq!(next_wire_repack_keep(&frame, 10, 1, autonomous), Some(3));
+        assert_eq!(next_wire_repack_keep(&frame, 3, 2, autonomous), Some(1));
+        assert_eq!(next_wire_repack_keep(&frame, 1, 3, autonomous), None);
+    }
+    frame.steps.pop();
+    assert_eq!(next_wire_repack_keep(&frame, 6, 1, false), None);
+}
+
+#[test]
 fn closeout_references_exact_retained_receipts_and_inlines_missing_copies() {
     let reference = "artifact://current-receipt";
     let short = "cases_checked=27\nselected_items=2\nbooked_minutes=8";

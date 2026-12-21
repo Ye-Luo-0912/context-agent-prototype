@@ -1055,6 +1055,17 @@ exit0, including `model_needs_user_input`; always read the typed reason and
 `task_completed` rather than treating exit0 as business acceptance.
 See [TB166 implementation and evidence](reviews/TB166_BOUNDED_AUTONOMOUS_EXECUTION_20261027.md).
 
+### Delivery and cumulative input
+
+Runtime can show a short `delivery_window` in a tool-enabled parent request
+when earlier evidence for a file differs from the task's confirmed write.
+It uses the actual reply dependencies after packing, once a current check
+receipt is available or only one further decision remains. It lists up to
+eight paths and four applicable successful checks, with counts for omitted
+entries. The remaining decision count is an upper bound. It grants no access
+and makes no completion decision. A read requires the usual tool admission.
+The reply still undergoes the final evidence check.
+
 `OPENAI_CUMULATIVE_BUDGET_FEEDBACK=1` enables authenticated, read-only
 `GET <OPENAI_BASE_URL>/budget-status` observations from an explicitly trusted
 private HTTP ledger. The concrete adapter accepts localhost or private IP
@@ -1065,6 +1076,16 @@ unknown reservations and consumed forwards. Input includes cached tokens.
 Main and maintenance providers sharing the same endpoint and credential share
 one observation tracker. Active calls or unavailable metadata yield unknown
 remaining capacity while preserving the last known observation.
+
+For both ordinary and autonomous turns, a trusted ledger can explicitly
+declare a reservation based on serialized body bytes plus overhead. When
+the transport can quote that body, the runtime can repack an oversized
+request within the existing three-preview retry bound. A readback after
+verification gets a preview with adjacent verification exchanges, then a
+smaller fallback. A request that still exceeds the allowance stops locally
+with `RunInputBudget`. A preview does not run tools again or refund unknown
+usage. This byte check currently applies to deterministic Chat requests.
+Other transports keep their existing admission path when no quote is available.
 
 Autonomous decisions receive cumulative numeric feedback and bounded closeout
 guidance when remaining capacity reaches five observed reservation peaks or

@@ -1,0 +1,238 @@
+{
+  "test": "offline_scripted_loopback",
+  "supplier_requests": 0,
+  "baseline": "c3ec4a5a",
+  "baseline_binary_sha256": "bba5b4ee40dd69544ba4b8374abd2cb6c739dc3886ec1a2fc12997e8417ed423",
+  "script_sha256": "35062c74a88bf400611532def3e8704edd50559a11cb883ff660f4766595f6dc",
+  "prompts": [
+    "722bc990d12596065699863cadecab5d734961bd7b043bf594ce0cecab0ef51a",
+    "a79b84531db01f5c0df33952dd3f15181870ec8f627165df607f0d870e971849",
+    "33433369bef74edfaebe29f74478d6362f66ce452192cdab3248bcc0149cba40"
+  ],
+  "judge_sha256": "3e9af5ea050beede8081f8b20baa9945bb61c299653e725086c4836c11388ad7",
+  "candidate_files_sha256": "efe002e2c7095d1b36960c49bd8464cd5f596e7b640709bb51ebcbf9d3016076",
+  "runs": {
+    "OldGuided": {
+      "input_limit": 240000,
+      "action_count": 20,
+      "actions_sha256": "dd446072da75f8d948155381da4635354cdf4018d0bc66edad7a61de08c26dc3",
+      "checks": 8,
+      "delivered": [
+        false
+      ],
+      "windows": [],
+      "replan_after_rejected_final": [
+        12
+      ],
+      "upstream_loopback": 12,
+      "relay_refusals": {},
+      "terminal_failure": [
+        "runtime"
+      ],
+      "request_12": {
+        "quoted_bytes": 60123,
+        "forwarded": true,
+        "paid_requests": 0,
+        "check_output_hash_matches": 2,
+        "readback_hash_matches": 0
+      },
+      "repack_previews": 0,
+      "observation_sha256": "73238fe79fea078791c3b764342cdb25b87262140442160755a101886425165d"
+    },
+    "Old240": {
+      "input_limit": 240000,
+      "action_count": 24,
+      "actions_sha256": "23c902f6ae5cfe3167fa812521d39a698abd464200e1c4d9cfeb013e74d1e5da",
+      "checks": 8,
+      "delivered": [
+        true,
+        true,
+        true
+      ],
+      "windows": [],
+      "replan_after_rejected_final": [],
+      "upstream_loopback": 14,
+      "relay_refusals": {},
+      "terminal_failure": [],
+      "request_12": {
+        "quoted_bytes": 79341,
+        "forwarded": true,
+        "paid_requests": 0,
+        "check_output_hash_matches": 2,
+        "readback_hash_matches": 4
+      },
+      "repack_previews": 0,
+      "observation_sha256": "42aa325d9820e4a16c90f98147111c7182166e73924d2f36a43c753bc334eb99"
+    },
+    "New240": {
+      "input_limit": 240000,
+      "action_count": 24,
+      "actions_sha256": "23c902f6ae5cfe3167fa812521d39a698abd464200e1c4d9cfeb013e74d1e5da",
+      "checks": 8,
+      "delivered": [
+        true,
+        true,
+        true
+      ],
+      "windows": [
+        10,
+        11
+      ],
+      "replan_after_rejected_final": [],
+      "upstream_loopback": 14,
+      "relay_refusals": {},
+      "terminal_failure": [],
+      "request_12": {
+        "quoted_bytes": 79341,
+        "forwarded": true,
+        "paid_requests": 0,
+        "check_output_hash_matches": 2,
+        "readback_hash_matches": 4
+      },
+      "repack_previews": 0,
+      "observation_sha256": "c3e18d107b79826579c6bed02f4c90830bd01e9eb776ada7ed748bac735a506c"
+    },
+    "Old205": {
+      "input_limit": 205000,
+      "action_count": 24,
+      "actions_sha256": "23c902f6ae5cfe3167fa812521d39a698abd464200e1c4d9cfeb013e74d1e5da",
+      "checks": 8,
+      "delivered": [
+        false
+      ],
+      "windows": [],
+      "replan_after_rejected_final": [],
+      "upstream_loopback": 11,
+      "relay_refusals": {
+        "input_limit": 1
+      },
+      "terminal_failure": [
+        "provider_transport"
+      ],
+      "request_12": {
+        "quoted_bytes": 79340,
+        "forwarded": false,
+        "paid_requests": 0,
+        "check_output_hash_matches": 2,
+        "readback_hash_matches": 4
+      },
+      "repack_previews": 0,
+      "observation_sha256": "1ff0ffdce0764ca029440caec2fb95bb6389666c798404039ad90ec3f03adb3d"
+    },
+    "New205": {
+      "input_limit": 205000,
+      "action_count": 24,
+      "actions_sha256": "23c902f6ae5cfe3167fa812521d39a698abd464200e1c4d9cfeb013e74d1e5da",
+      "checks": 8,
+      "delivered": [
+        true,
+        true,
+        true
+      ],
+      "windows": [
+        10,
+        11
+      ],
+      "replan_after_rejected_final": [],
+      "upstream_loopback": 14,
+      "relay_refusals": {},
+      "terminal_failure": [],
+      "request_12": {
+        "quoted_bytes": 48342,
+        "forwarded": true,
+        "paid_requests": 0,
+        "check_output_hash_matches": 2,
+        "readback_hash_matches": 4
+      },
+      "repack_previews": 3,
+      "observation_sha256": "c0413261e62cdfc2974370cf59fe831238921a9f49303439a7d2e59616d4fb79"
+    },
+    "Old187": {
+      "input_limit": 187000,
+      "action_count": 24,
+      "actions_sha256": "23c902f6ae5cfe3167fa812521d39a698abd464200e1c4d9cfeb013e74d1e5da",
+      "checks": 8,
+      "delivered": [
+        false
+      ],
+      "windows": [],
+      "replan_after_rejected_final": [],
+      "upstream_loopback": 11,
+      "relay_refusals": {
+        "input_limit": 1
+      },
+      "terminal_failure": [
+        "provider_transport"
+      ],
+      "request_12": {
+        "quoted_bytes": 79340,
+        "forwarded": false,
+        "paid_requests": 0,
+        "check_output_hash_matches": 2,
+        "readback_hash_matches": 4
+      },
+      "repack_previews": 0,
+      "observation_sha256": "95b982b0b36bdd89874a4c3d2981110ea0284ba2eae21d40d0ddee4100f70f96"
+    },
+    "New187": {
+      "input_limit": 187000,
+      "action_count": 24,
+      "actions_sha256": "23c902f6ae5cfe3167fa812521d39a698abd464200e1c4d9cfeb013e74d1e5da",
+      "checks": 8,
+      "delivered": [
+        true,
+        true,
+        false
+      ],
+      "windows": [
+        10,
+        11
+      ],
+      "replan_after_rejected_final": [],
+      "upstream_loopback": 13,
+      "relay_refusals": {},
+      "terminal_failure": [
+        "run_input_budget"
+      ],
+      "request_12": {
+        "quoted_bytes": 43003,
+        "forwarded": true,
+        "paid_requests": 0,
+        "check_output_hash_matches": 2,
+        "readback_hash_matches": 4
+      },
+      "repack_previews": 5,
+      "observation_sha256": "d754e527f85a1cf6b2f553432eeda906d9518793a483acd9e7d46ea17d2e6c99"
+    },
+    "NewIgnore": {
+      "input_limit": 240000,
+      "action_count": 20,
+      "actions_sha256": "dd446072da75f8d948155381da4635354cdf4018d0bc66edad7a61de08c26dc3",
+      "checks": 8,
+      "delivered": [
+        false
+      ],
+      "windows": [
+        10,
+        11
+      ],
+      "replan_after_rejected_final": [
+        12
+      ],
+      "upstream_loopback": 12,
+      "relay_refusals": {},
+      "terminal_failure": [
+        "runtime"
+      ],
+      "request_12": {
+        "quoted_bytes": 60123,
+        "forwarded": true,
+        "paid_requests": 0,
+        "check_output_hash_matches": 2,
+        "readback_hash_matches": 0
+      },
+      "repack_previews": 0,
+      "observation_sha256": "dea3d7cf0888e778b37a9fae10b71ccec822514127ebe6f2df5db6bdb2e2740a"
+    }
+  }
+}

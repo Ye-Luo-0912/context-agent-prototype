@@ -580,6 +580,49 @@ fn next_budget_repack_keep(frame: &TurnFrame, keep: usize, passes: u8) -> Option
     })
 }
 
+/// When a readback follows verification, try keeping the checks together
+/// with the readbacks before falling back to the latest exchange. The
+/// ordinary window can otherwise halve a large write history twice and
+/// then lose all the readbacks. This only ranks complete protocol groups.
+fn next_wire_repack_keep(
+    frame: &TurnFrame,
+    keep: usize,
+    passes: u8,
+    autonomous: bool,
+) -> Option<usize> {
+    let next = next_budget_repack_keep(frame, keep, passes)?;
+    let mut groups = frame
+        .steps
+        .iter()
+        .rev()
+        .filter_map(|step| match step {
+            TurnFrameStep::AssistantToolCalls { calls, .. } => Some(calls),
+            _ => None,
+        })
+        .take(keep)
+        .peekable();
+    let mut reads = 0;
+    while groups
+        .next_if(|calls| !calls.is_empty() && calls.iter().all(|c| c.name == "fs.read"))
+        .is_some()
+    {
+        reads += 1;
+    }
+    if reads > 0 && passes == 1 {
+        let checks = groups
+            .take_while(|calls| !calls.is_empty() && calls.iter().all(|c| c.name == "verify.run"))
+            .count();
+        if checks > 0 {
+            return Some(reads + checks);
+        }
+    }
+    Some(if !autonomous || reads > 0 {
+        next.max(1)
+    } else {
+        next
+    })
+}
+
 /// The conservative input-token estimate of one assembled request: the wire
 /// form of the final message list plus the wire form of its tool schemas.
 /// Ciphertext continuation is planned using completed-response estimates;
@@ -3156,6 +3199,33 @@ impl RuntimeActor {
                 });
             final_inputs.append_priced_state_note(hint, extra_note_limit, wire.as_mut());
         }
+        // The final file windows and restored note identities are now fixed.
+        // Share the delivery guard's selection with the parent before optional
+        // learning. Subsequent state notes never create file coverage.
+        let mut reply_sources = self.current_reply_sources(
+            &final_inputs.actual.input,
+            &materialized,
+            &final_inputs.actual.body_cache_stats,
+        );
+        let reply_receipts = self.current_reply_receipts(
+            &final_inputs.actual.input,
+            closeout_reference.as_deref(),
+            review_receipt.as_deref().filter(|_| review_included),
+            final_inputs
+                .actual
+                .body_cache_stats
+                .continuation_receipt
+                .as_deref(),
+        );
+        if let Some(window) =
+            self.delivery_window(&final_inputs.actual.input, &reply_sources, &reply_receipts)
+        {
+            let priced =
+                final_inputs.price_state_note(window, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+        }
         let memory_included = if let Some(opportunity) = memory_opportunity.as_deref()
             && ["task.notes", agent_contracts::PROJECT_MEMORY_TOOL]
                 .iter()
@@ -3353,7 +3423,10 @@ impl RuntimeActor {
             let body_bytes = room.body_bytes;
             let reservation = body_bytes.saturating_add(room.overhead);
             let fits = room.admits(body_bytes);
-            if (!fits || retry_for_limits) && budget_repack_passes < MAX_BUDGET_REPACK_PASSES {
+            if (!fits || retry_for_limits)
+                && room.available_body_bytes() > 0
+                && budget_repack_passes < MAX_BUDGET_REPACK_PASSES
+            {
                 let limit_bytes = if retry_for_limits {
                     let note = complete_limits.as_ref().expect("missing complete review");
                     let mut measured = final_inputs.actual.input.clone();
@@ -3368,10 +3441,11 @@ impl RuntimeActor {
                 // native file and verification exchanges still in the view.
                 let next_keep = (!retry_for_limits)
                     .then(|| {
-                        next_budget_repack_keep(
+                        next_wire_repack_keep(
                             &turn_frame,
                             retained_turn_exchanges,
                             budget_repack_passes,
+                            self.autonomous_enabled(),
                         )
                     })
                     .flatten();
@@ -3738,8 +3812,6 @@ impl RuntimeActor {
             .is_empty()
             .then(|| self.current_suite_reply_basis())
             .flatten();
-        let mut reply_sources =
-            self.current_reply_sources(&input, &materialized, &body_cache_stats);
         if let Some(addition) = search_addition {
             reply_sources.attach_search_addition(addition);
         }
@@ -3748,12 +3820,6 @@ impl RuntimeActor {
                 reply_sources.add_file(window);
             }
         }
-        let reply_receipts = self.current_reply_receipts(
-            &input,
-            closeout_reference.as_deref(),
-            review_receipt.as_deref().filter(|_| review_included),
-            body_cache_stats.continuation_receipt.as_deref(),
-        );
         let tool_surface = surface_plan.into_snapshot(surface_revision);
         let operation_id = OperationId::new();
         if let Err(error) = self
@@ -4772,9 +4838,9 @@ impl RuntimeActor {
     }
 
     async fn closeout_wire_room(&self, input: &ModelInput) -> Option<RunInputRoom> {
-        if !self.autonomous_enabled() {
-            return None;
-        }
+        // An explicitly configured relay applies the same input reservation
+        // to ordinary and autonomous replies. Both a trusted ledger and a
+        // deterministic transport quote are required for local repacking.
         let transport = self.services.model_transport();
         let mut feedback = transport.cumulative_budget_feedback()?.sanitized();
         if feedback.state == agent_contracts::CumulativeBudgetState::Unavailable {
@@ -4802,11 +4868,15 @@ impl RuntimeActor {
             return None;
         }
         let snapshot = feedback.snapshot?;
-        if snapshot.exhausted() {
+        let remaining = snapshot.input_remaining()?;
+        // Autonomous exhaustion has its own stop and accounting path. For
+        // ordinary turns a confirmed zero input allowance still has to reach
+        // the local refusal guard, including when all input is reserved.
+        if snapshot.exhausted() && (self.autonomous_enabled() || remaining != 0) {
             return None;
         }
         Some(RunInputRoom {
-            remaining: usize::try_from(snapshot.input_remaining()?).unwrap_or(usize::MAX),
+            remaining: usize::try_from(remaining).unwrap_or(usize::MAX),
             overhead: usize::try_from(snapshot.input_reservation_overhead_bytes?).ok()?,
             body_bytes,
         })

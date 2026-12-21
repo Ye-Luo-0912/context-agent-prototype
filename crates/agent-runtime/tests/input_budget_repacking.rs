@@ -18,6 +18,8 @@ const REQUIRED: &str = "PINNED_REQUIRED_EVIDENCE_KEEP_EXACT";
 
 #[derive(Clone)]
 struct Config {
+    // A separate, byte-priced relay allowance, including one unknown debit.
+    relay_limit: Option<u64>,
     catalog: bool,
     file_reads: bool,
     mismatched_note_result: bool,
@@ -34,6 +36,7 @@ struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
+            relay_limit: None,
             catalog: true,
             file_reads: false,
             mismatched_note_result: false,
@@ -56,6 +59,27 @@ struct Model {
 }
 #[async_trait::async_trait]
 impl ModelTransport for Model {
+    fn cumulative_budget_feedback(&self) -> Option<CumulativeBudgetFeedback> {
+        let limit = self.config.relay_limit?;
+        let used = self.calls.load(Ordering::SeqCst);
+        Some(serde_json::from_value(json!({"state":"current","snapshot":{
+            "schema":CUMULATIVE_BUDGET_SCHEMA,"scope":"7".repeat(32),"sequence":used+1,
+            "request_limit":20,"requests_used":used+1,"input_limit":limit,"output_limit":null,
+            "input_committed":used*100,"output_committed":used*10,
+            "input_reserved":4000,"unknown_input_reserved":4000,"output_reserved":512,
+            "unknown_output_reserved":512,"unknown_requests":1,"input_reservation_overhead_bytes":512,
+            "observed_input_reservation_peak":12000,"observed_output_reservation_peak":1024,
+            "admission_closed":false
+        }})).unwrap())
+    }
+    fn closeout_request_body_bytes(&self, request: &ModelRequest) -> Option<usize> {
+        self.config.relay_limit?;
+        Some(
+            serde_json::to_vec(&(&request.messages, &request.tools))
+                .unwrap()
+                .len(),
+        )
+    }
     fn capabilities(&self) -> ModelCapabilities {
         ModelCapabilities {
             context_window: Some(self.config.window),
@@ -446,6 +470,90 @@ async fn terminal(events: &mut broadcast::Receiver<RuntimeEventEnvelope>) -> Vec
     .await
     .unwrap()
 }
+
+#[tokio::test]
+async fn ordinary_relay_budget_repacks_without_refunding_unknown_usage_or_replaying_tools() {
+    let limit = 20_000;
+    let f = fixture(Config {
+        relay_limit: Some(limit),
+        catalog: false,
+        body_chars: 3800,
+        final_round: 5,
+        window: 32_000,
+        ..Default::default()
+    })
+    .await;
+    let mut events = f.runtime.handle().subscribe();
+    f.runtime
+        .handle()
+        .user_message(DIRECTIVE.into())
+        .await
+        .unwrap();
+    let rows = terminal(&mut events).await;
+    assert!(matches!(rows.last(), Some(RuntimeEvent::TurnCompleted)));
+    assert_eq!(f.model.calls.load(Ordering::SeqCst), 6);
+    assert_eq!(f.tools.calls.lock().unwrap().len(), 5);
+    assert_actual_requests(&f, &rows, true);
+    for (i, request) in f.model.requests.lock().unwrap().iter().enumerate() {
+        let bytes = f.model.closeout_request_body_bytes(request).unwrap() as u64;
+        assert!(
+            bytes + 512 + 4000 + i as u64 * 100 <= limit,
+            "round {i}: {bytes} bytes beyond relay budget"
+        );
+        if i > 0 {
+            let id = format!("read-{}", i - 1);
+            assert!(
+                request
+                    .messages
+                    .iter()
+                    .any(|m| m.tool_call_id.as_ref() == Some(&id))
+            );
+        }
+    }
+    assert!(f.context.queries.lock().unwrap().len() > 6);
+    assert_eq!(f.context.acks.lock().unwrap().len(), 6);
+    f.runtime.shutdown().await.unwrap();
+}
+
+async fn assert_relay_refusal(limit: u64) {
+    let f = fixture(Config {
+        relay_limit: Some(limit),
+        catalog: false,
+        required_chars: 2000,
+        final_round: 0,
+        ..Default::default()
+    })
+    .await;
+    let mut events = f.runtime.handle().subscribe();
+    f.runtime
+        .handle()
+        .user_message(DIRECTIVE.into())
+        .await
+        .unwrap();
+    let rows = terminal(&mut events).await;
+    assert!(matches!(
+        rows.last(),
+        Some(RuntimeEvent::TurnFailed {
+            class: RuntimeFailureClass::RunInputBudget,
+            ..
+        })
+    ));
+    assert_eq!(f.model.calls.load(Ordering::SeqCst), 0);
+    assert!(f.context.acks.lock().unwrap().is_empty());
+    assert!(f.context.queries.lock().unwrap().len() <= 4);
+    f.runtime.shutdown().await.unwrap();
+}
+
+#[tokio::test]
+async fn ordinary_relay_budget_refuses_before_dispatch_if_required_layers_do_not_fit() {
+    assert_relay_refusal(5500).await;
+}
+
+#[tokio::test]
+async fn ordinary_relay_budget_fully_reserved_by_unknown_usage_stays_closed() {
+    assert_relay_refusal(4000).await;
+}
+
 fn assert_actual_requests(f: &Fixture, events: &[RuntimeEvent], require_body: bool) {
     let reports: BTreeMap<u64, usize> = events
         .iter()

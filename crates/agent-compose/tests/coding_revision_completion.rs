@@ -27,6 +27,8 @@ use tool_runtime::{
 const PHASE1: &str = include_str!("coding_revision/phase1.md");
 const PHASE2: &str = include_str!("coding_revision/phase2.md");
 const CHECKER: &str = include_str!("coding_revision/verify.py");
+#[path = "coding_revision/delivery_window.rs"]
+mod delivery_window;
 #[path = "coding_revision/project_memory.rs"]
 mod project_memory;
 #[cfg(target_os = "linux")]
@@ -188,6 +190,22 @@ struct Measured {
     calls: Mutex<Vec<Value>>,
     cache_partition: Option<String>,
 }
+impl Measured {
+    // Use the exact same partition on a local size probe and the actual
+    // stream. Preparing a quote must never record another provider call.
+    fn partition(&self, request: &mut ModelRequest) {
+        if let Some(partition) = &self.cache_partition {
+            let first = request
+                .messages
+                .first_mut()
+                .expect("fixture starts with a system policy");
+            assert_eq!(first.role, ModelRole::System);
+            first
+                .content
+                .insert_str(0, &format!("Evaluation routing nonce {partition}.\n"));
+        }
+    }
+}
 #[async_trait::async_trait]
 impl ModelTransport for Measured {
     fn capabilities(&self) -> ModelCapabilities {
@@ -198,6 +216,17 @@ impl ModelTransport for Measured {
     }
     fn cumulative_budget_feedback(&self) -> Option<CumulativeBudgetFeedback> {
         self.provider.cumulative_budget_feedback()
+    }
+    async fn refresh_closeout_budget(
+        &self,
+        cancel: &CancellationToken,
+    ) -> Option<CumulativeBudgetFeedback> {
+        self.provider.refresh_closeout_budget(cancel).await
+    }
+    fn closeout_request_body_bytes(&self, request: &ModelRequest) -> Option<usize> {
+        let mut quoted = request.clone();
+        self.partition(&mut quoted);
+        self.provider.closeout_request_body_bytes(&quoted)
     }
     fn prepare_request(&self, request: &mut ModelRequest) -> AgentResult<()> {
         self.provider.prepare_request(request)
@@ -210,16 +239,7 @@ impl ModelTransport for Measured {
         mut request: ModelRequest,
         sink: &dyn ModelEventSink,
     ) -> AgentResult<ModelOutput> {
-        if let Some(partition) = &self.cache_partition {
-            let first = request
-                .messages
-                .first_mut()
-                .expect("fixture starts with a system policy");
-            assert_eq!(first.role, ModelRole::System);
-            first
-                .content
-                .insert_str(0, &format!("Evaluation routing nonce {partition}.\n"));
-        }
+        self.partition(&mut request);
         let metadata = request.metadata.clone();
         let memory_discovery_hint = request
             .messages

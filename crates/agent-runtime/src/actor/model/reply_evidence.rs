@@ -1914,6 +1914,124 @@ impl RuntimeActor {
             .collect()
     }
 
+    /// A read-only preview of a specific delivery problem. The dependency
+    /// selection already excluded historical requests, covered ranges and
+    /// writes whose receipt alone answers the question. Never mark anything
+    /// pending or issue a read here. The normal late recheck remains final.
+    pub(super) fn delivery_window(
+        &self,
+        input: &ModelInput,
+        sources: &ReplySources,
+        receipts: &[ReceiptReplyBasis],
+    ) -> Option<ModelMessage> {
+        let turn = self.state.turn.as_ref()?;
+        if sources.files.is_empty()
+            || turn.reply_evidence.is_pending()
+            || !input
+                .tool_schemas
+                .iter()
+                .any(|s| s.name == "fs.read" && s.risk == ToolRisk::ReadOnly)
+        {
+            return None;
+        }
+        let remaining = self
+            .decision_round_limit()
+            .saturating_sub(self.handoff_decisions_used(turn));
+        if remaining == 0 || (remaining > 1 && receipts.is_empty()) {
+            return None;
+        }
+        let mut paths = BTreeSet::new();
+        for step in &turn.turn_frame.steps {
+            let TurnFrameStep::ToolResult {
+                output,
+                facts: Some(facts),
+                ..
+            } = step
+            else {
+                continue;
+            };
+            if !output.ok
+                || facts.may_mutate_workspace() != Some(true)
+                || !matches!(
+                    output.tool_name.as_str(),
+                    "fs.write" | "edit.replace" | "edit.append" | "edit.json" | "edit.patch"
+                )
+            {
+                continue;
+            }
+            let Some(native) = output.native_execution_facts() else {
+                continue;
+            };
+            if native.may_mutate_workspace() != Some(true)
+                || native.resource_touches() != facts.resource_touches()
+            {
+                continue;
+            }
+            for touch in facts.resource_touches() {
+                let path = &touch.path;
+                if let Some(windows) = sources.files.get(path)
+                    && let Some(current) = turn.execution.fact_for(path)
+                    && current.freshness == ResourceFreshness::Fresh
+                    && touch.revision.as_ref() == Some(&current.digest)
+                    && current.digest.parse::<ContentDigest>().is_ok()
+                    && agent_contracts::resource_path_has_exact_identity(path)
+                    && windows.iter().any(|w| {
+                        w.revision
+                            .as_ref()
+                            .is_some_and(|old| old != &current.digest)
+                    })
+                {
+                    paths.insert(path.as_str());
+                }
+            }
+        }
+        if paths.is_empty() {
+            return None;
+        }
+        let current_checks = receipts
+            .iter()
+            .filter_map(|receipt| {
+                let fact = turn.execution.latest_recipe_fact(&receipt.recipe)?;
+                (fact.ok && closeout_fact_supports_delivery(&turn.execution, fact))
+                    .then_some(receipt.recipe.as_str())
+            })
+            .collect::<BTreeSet<_>>();
+        let task = self.state.tasks.get(self.state.task_id?)?;
+        // Never clip identities. A long recipe name must not hide an
+        // actionable path, and one long path must not hide its siblings.
+        let mut shown = Vec::new();
+        let mut checks = Vec::new();
+        let render = |shown: &[&str], checks: &[&str]| {
+            serde_json::json!({
+                "delivery_window": "Earlier evidence differs from the written version. Current contents still need confirmation.",
+                "readback_paths": shown,
+                "other_paths": paths.len() - shown.len(),
+                "current_checks": checks,
+                "other_checks": current_checks.len() - checks.len(),
+                "decisions_after_this": remaining,
+                "task_closure": task.anchor.completion_policy,
+            }).to_string()
+        };
+        for &path in paths.iter().take(8) {
+            shown.push(path);
+            if render(&shown, &checks).len() > 768 {
+                shown.pop();
+            }
+        }
+        if shown.is_empty() {
+            return None;
+        }
+        for &check in current_checks.iter().take(4) {
+            checks.push(check);
+            if render(&shown, &checks).len() > 768 {
+                checks.pop();
+            }
+        }
+        let mut note = ModelMessage::user(render(&shown, &checks));
+        note.name = Some("delivery_window".into());
+        Some(note)
+    }
+
     pub(super) fn indirect_source_unconfirmed_now(
         &self,
         input: &ModelInput,
