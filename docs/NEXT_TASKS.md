@@ -1,5 +1,7 @@
 # 可执行任务队列
 
+**2026-12-21 记忆检索与交付的下一项验收。** 原组首次查找成功，保存和撤回都没有成功实模样本。后续以相同工具、权限和预算对照，优先看修复后动作卡是否真正转发、写后证据是否在最后可操作决策前补齐、用户是否收到答复。保持与反转分别核验，区分模型自行选择与脚本控制。原组已经结算，未安排自动收费复跑。[失败、修复与复现](reviews/memory-autonomy-pair-20261221/REPORT.md)
+
 **2026-12-21 已完成长期记忆自主维护动作卡的第一项接线。** 下一步用同一模型、同一任务和同一预算做四种行为对照，观察模型是否选择查找、保存、跳过或在来源变更后撤回。继续区分卡片出现、工具调用、带证据的任务笔记、项目发布回执和后续任务中的正确复用，暂不默认开启，也不安排无界重试。[本地实现与核验](reviews/memory-autonomy-action-card-20261221/REPORT.md)
 
 **2026-12-20 下一步继续验证 Responses 默认协议。** 默认、Compose、eval 和 coding fixture 已统一到 Responses，显式 Chat 与 `auto` 仍保留兼容回归。直连 OpenAI 的 GPT-6.3 Astra 完整 Runtime autonomy/off 配对已经通过隐藏裁判。Magpie 目录仍可见该模型，但当前本机实时调用返回区域 `403 permission_error`。后续可在可信区域恢复后复跑 Magpie，直连 OpenAI 的 Responses 路径保持可用。[协议切换回执](reviews/responses-default-20261220/REPORT.md)

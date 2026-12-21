@@ -1,0 +1,395 @@
+{
+  "measured_source": "c444a51d",
+  "live": {
+    "binary_sha256": "1973ff3193469cd0c54a32c1285212a134d7cd0869e05899a5ea0722503bacf1",
+    "budget": {
+      "max_requests": 20,
+      "max_body_bytes": 98304,
+      "max_output_tokens": 4096,
+      "max_input_tokens_total": 240000,
+      "max_output_tokens_total": 50000,
+      "max_peak_miss_usd": 0.132,
+      "upstream_timeout_secs": 70,
+      "upstream_total_timeout_secs": 85,
+      "max_consecutive_unknown_attempts": 1
+    },
+    "route": "magpie_opencode_go",
+    "protocol": "chat",
+    "upstream_model": "opencode-go/deepseek-v4.1-flash",
+    "order": [
+      "off",
+      "autonomy"
+    ]
+  },
+  "fixture": {
+    "task_sha256": "722bc990d12596065699863cadecab5d734961bd7b043bf594ce0cecab0ef51a",
+    "judge_sha256": "3e9af5ea050beede8081f8b20baa9945bb61c299653e725086c4836c11388ad7",
+    "judge_mode": "baseline",
+    "decision_limit": 20,
+    "turn_deadline_secs": 480,
+    "sandbox": "linux_offline_read_confined",
+    "stale_note_count": 4,
+    "prompt_sha256": [
+      "722bc990d12596065699863cadecab5d734961bd7b043bf594ce0cecab0ef51a",
+      "a79b84531db01f5c0df33952dd3f15181870ec8f627165df607f0d870e971849",
+      "33433369bef74edfaebe29f74478d6362f66ce452192cdab3248bcc0149cba40"
+    ]
+  },
+  "arms": {
+    "off": {
+      "code_judge": {
+        "checks": 8,
+        "mode": "baseline",
+        "ok": true
+      },
+      "delivery": {
+        "turns": [
+          {
+            "terminal": "turn_completed",
+            "delivered": true
+          },
+          {
+            "terminal": "turn_completed",
+            "delivered": true
+          },
+          {
+            "terminal": "turn_completed",
+            "delivered": true
+          }
+        ],
+        "expected_turns": 3,
+        "delivered_turns": 3,
+        "delivery_complete": true
+      },
+      "memory_calls": {
+        "put": {
+          "attempts": 0,
+          "receipts": 0,
+          "refused": 0
+        },
+        "publish": {
+          "attempts": 0,
+          "receipts": 0,
+          "refused": 0
+        },
+        "revise": {
+          "attempts": 0,
+          "receipts": 0,
+          "refused": 0
+        },
+        "withdraw": {
+          "attempts": 0,
+          "receipts": 0,
+          "refused": 0
+        }
+      },
+      "wall_ms": 66676,
+      "work": {
+        "decisions": 14,
+        "fs_reads": 16,
+        "same_version_rereads": 4,
+        "verify_dispatches": 2,
+        "same_verification_replays": 0,
+        "memory_searches": 0,
+        "stale_changed_count": 0,
+        "found_target_via_lookahead": false,
+        "target_current_before_first_edit": false,
+        "memory_schema_rounds": 0
+      },
+      "usage": {
+        "input_tokens": 125650,
+        "cache_hit_tokens": 55552,
+        "cache_miss_tokens": 70098,
+        "output_tokens": 5411,
+        "attempts": 14,
+        "unknown_usage_rows": 0,
+        "cache_hit_ratio": 0.442116991643454,
+        "relay_rejections": {},
+        "provider_billing": {
+          "balance_usd": {
+            "known_total": "0",
+            "rows": 14
+          },
+          "allowance_usd": {
+            "known_total": "0.01671355",
+            "rows": 14
+          },
+          "list_usd": {
+            "known_total": "0.02785590",
+            "rows": 14
+          }
+        }
+      },
+      "ledger": {
+        "last_sha256": "27dd2325c2c47d6c378b2e58a472e62a659744d0c2e90fd1444e5a2087a17a8f",
+        "admission_closed": true,
+        "usage_complete": true,
+        "attempts_admitted": 14,
+        "attempts_settled": 14,
+        "input_tokens_reserved": 0,
+        "output_tokens_reserved": 0,
+        "unresolved_attempts": []
+      },
+      "turns": [
+        {
+          "decisions": 8,
+          "forwards": 8,
+          "terminal": "turn_completed",
+          "runtime_usage_unknown": 0,
+          "input_tokens": 74413,
+          "cache_reads": 33536,
+          "output_tokens": 3955,
+          "go_allowance_usd": "0.01032619"
+        },
+        {
+          "decisions": 5,
+          "forwards": 5,
+          "terminal": "turn_completed",
+          "runtime_usage_unknown": 0,
+          "input_tokens": 42672,
+          "cache_reads": 18944,
+          "output_tokens": 1201,
+          "go_allowance_usd": "0.00520396"
+        },
+        {
+          "decisions": 1,
+          "forwards": 1,
+          "terminal": "turn_completed",
+          "runtime_usage_unknown": 0,
+          "input_tokens": 8565,
+          "cache_reads": 3072,
+          "output_tokens": 255,
+          "go_allowance_usd": "0.0011834"
+        }
+      ],
+      "input_limit": [],
+      "controls": {
+        "project_memory_enabled": false,
+        "memory_autonomy": false,
+        "evidence_review": false
+      }
+    },
+    "autonomy": {
+      "code_judge": {
+        "checks": 8,
+        "mode": "baseline",
+        "ok": true
+      },
+      "delivery": {
+        "turns": [
+          {
+            "terminal": "turn_failed",
+            "delivered": false
+          },
+          {
+            "terminal": "turn_failed",
+            "delivered": false
+          },
+          {
+            "terminal": "turn_failed",
+            "delivered": false
+          }
+        ],
+        "expected_turns": 3,
+        "delivered_turns": 0,
+        "delivery_complete": false
+      },
+      "memory_calls": {
+        "put": {
+          "attempts": 0,
+          "receipts": 0,
+          "refused": 0
+        },
+        "publish": {
+          "attempts": 1,
+          "receipts": 0,
+          "refused": 1
+        },
+        "revise": {
+          "attempts": 0,
+          "receipts": 0,
+          "refused": 0
+        },
+        "withdraw": {
+          "attempts": 0,
+          "receipts": 0,
+          "refused": 0
+        }
+      },
+      "wall_ms": 81201,
+      "work": {
+        "decisions": 19,
+        "fs_reads": 18,
+        "same_version_rereads": 6,
+        "verify_dispatches": 5,
+        "same_verification_replays": 3,
+        "memory_searches": 1,
+        "stale_changed_count": 4,
+        "found_target_via_lookahead": true,
+        "target_current_before_first_edit": true,
+        "memory_schema_rounds": 19
+      },
+      "usage": {
+        "input_tokens": 211524,
+        "cache_hit_tokens": 118016,
+        "cache_miss_tokens": 93508,
+        "output_tokens": 6054,
+        "attempts": 16,
+        "unknown_usage_rows": 0,
+        "cache_hit_ratio": 0.5579319604394773,
+        "relay_rejections": {
+          "input_limit": 3
+        },
+        "provider_billing": {
+          "balance_usd": {
+            "known_total": "0",
+            "rows": 16
+          },
+          "allowance_usd": {
+            "known_total": "0.02161518",
+            "rows": 16
+          },
+          "list_usd": {
+            "known_total": "0.03602530",
+            "rows": 16
+          }
+        }
+      },
+      "ledger": {
+        "last_sha256": "b9d27ed12ef2b23b3e2633dbb5ff17042a0443d3fabe1d5359a215bc0c1cb47d",
+        "admission_closed": true,
+        "usage_complete": true,
+        "attempts_admitted": 16,
+        "attempts_settled": 16,
+        "input_tokens_reserved": 0,
+        "output_tokens_reserved": 0,
+        "unresolved_attempts": []
+      },
+      "turns": [
+        {
+          "decisions": 14,
+          "forwards": 13,
+          "terminal": "turn_failed",
+          "runtime_usage_unknown": 1,
+          "input_tokens": 180763,
+          "cache_reads": 111360,
+          "output_tokens": 5605,
+          "go_allowance_usd": "0.01692904"
+        },
+        {
+          "decisions": 3,
+          "forwards": 2,
+          "terminal": "turn_failed",
+          "runtime_usage_unknown": 1,
+          "input_tokens": 20644,
+          "cache_reads": 3584,
+          "output_tokens": 309,
+          "go_allowance_usd": "0.00330618"
+        },
+        {
+          "decisions": 2,
+          "forwards": 1,
+          "terminal": "turn_failed",
+          "runtime_usage_unknown": 1,
+          "input_tokens": 10117,
+          "cache_reads": 3072,
+          "output_tokens": 140,
+          "go_allowance_usd": "0.00137996"
+        }
+      ],
+      "input_limit": [
+        {
+          "local_request": 14,
+          "already_committed": 180763,
+          "provider_body_bytes": 73140,
+          "route_bytes": 14,
+          "overhead": 4096,
+          "admission_total": 258013
+        },
+        {
+          "local_request": 17,
+          "already_committed": 201407,
+          "provider_body_bytes": 52447,
+          "route_bytes": 14,
+          "overhead": 4096,
+          "admission_total": 257964
+        },
+        {
+          "local_request": 19,
+          "already_committed": 211524,
+          "provider_body_bytes": 46156,
+          "route_bytes": 14,
+          "overhead": 4096,
+          "admission_total": 261790
+        }
+      ],
+      "controls": {
+        "project_memory_enabled": true,
+        "memory_autonomy": true,
+        "evidence_review": true
+      }
+    }
+  },
+  "file_digests": {
+    "autonomy-attempts.jsonl": "bd325cbf496d97b1ae30eeb7e54bad010798957ac05ceee01644b8ffe13717f9",
+    "autonomy-usage.json": "aea5e7937acb6c1f0641951e96b9f043b856517c69ca28faacf74c29025606c2",
+    "autonomy.events-0.jsonl": "087a155cbf7c3a557b5dfa1f0d666462428623b5bca0a4a2ca6afe9bdb627533",
+    "autonomy.events-1.jsonl": "ebb3a7f74a051021b24d9d9cc07bb12be3c512315b57f8f4f6492f60b1da60d4",
+    "autonomy.events-2.jsonl": "bcf73f13c478445cd1dbc05a08ce6aeb20cdf25d9b4a7951f558a76bc0635e55",
+    "autonomy.json": "c7164e3c9fe2799eab885c3e726765ffb3507aead8aed23b57a66d18cbab462e",
+    "fixture.json": "a34107748a0f1bb4b8b96e5d772488c0e039e66d4fde410a4cdfb8433e48b134",
+    "identity.json": "cfe0324fce6f858b15074c4c27c9e623ae7bc78f24dc0b4ba0017d4c84168d54",
+    "off-attempts.jsonl": "41fc101477f82889efdba4502f5fe9a23abe9bdee2f92b0ec778e046fa6e3b6b",
+    "off-usage.json": "5a7c9b5a3e662485a109f41f8c6568673949ba9b453c96ec7b9cfb493a936904",
+    "off.events-0.jsonl": "56d180bbd272a93d8d550ddd2a24e2a949947ada9962dd3b7142cbda32aa6aab",
+    "off.events-1.jsonl": "3e6618e20ccc65112df76194a381409a92b5060856364759b0b1d89174f7393d",
+    "off.events-2.jsonl": "cc9084ed532647a591a74ede972e01a82a5e4436b0746566bf187cfbea008701",
+    "off.json": "1ba22ea31a3c52345424a216c24be45daa0be0a3e5f5cdbd03aae12b4b94d253",
+    "results.json": "66e374161fdf537226fb7d098a658b23b975db7536802e2c2acccd028370d2c8"
+  },
+  "legacy_chat_wire": {
+    "memory_opportunity": {
+      "message_bytes": 1353,
+      "sha256": "32c06df72cd23b7f8e490d9b7a73a7b59a226793a98b634669bf13e526a8e672",
+      "matched_local_requests": [
+        17
+      ],
+      "forwarded_matches": [],
+      "sources": [
+        ".",
+        "README.md",
+        "fixtures",
+        "fixtures/current.jsonl"
+      ]
+    },
+    "search_result": {
+      "message_bytes": 16114,
+      "sha256": "d1c8854246bc8571aea23320c12a0f39ffae5ef8bf136a6e92bde0a6dab37d10",
+      "matched_local_requests": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14
+      ],
+      "forwarded_matches": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ]
+    },
+    "skipped_reviews_shared_budget": 4,
+    "model_roles": [
+      "main"
+    ]
+  }
+}

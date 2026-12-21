@@ -1,5 +1,7 @@
 # 当前事实与工作范围
 
+**2026-12-21 项目记忆实测暴露了交付失败，实验继续默认关闭。** 修复前同题三轮，两组代码检查都过 8 项，关闭组交付 3/3，开启组 0/3。开启组查询一次、发布被拒一次，唯一一次动作卡被输入预算拦在本机。已修复查询后无法保存、目录挤占文件引用、过期来源仍能发布和评测误报。全失效页在本地回放从 14,679 减至 4,560 字节。修复后仅做本地和回环验证。[逐回合证据与适用范围](reviews/memory-autonomy-pair-20261221/REPORT.md)
+
 **2026-12-21 长期记忆自主维护动作卡已接入，默认关闭。** `memory_opportunity` 现在用一张有界状态卡明确提供 `search_existing`、`save_lesson` 和 `skip` 三个可选动作，保存要求带条件、反例和 `evidence_call_ids`，项目发布仍需要任务笔记和 Core 授权。来源变更时卡片要求先复核，确认失效后再考虑撤回。Runtime 不生成经验正文，也不改变默认请求体。[实现与本地验证](reviews/memory-autonomy-action-card-20261221/REPORT.md)
 
 **2026-12-20 OpenAI-compatible provider 默认协议已切换为 Responses。** 未设置 `OPENAI_API_PROTOCOL` 时生产 Compose、provider 默认和 eval env 都选择 Responses。`auto` 仍需显式选择，Chat 端点继续使用 `OPENAI_API_PROTOCOL=chat`。显式 Chat fixture 保持兼容，provider 258 项和 Compose model selection 16 项通过。直连 OpenAI 的 GPT-6.3 Astra 完整 Runtime autonomy/off 配对均通过隐藏裁判。Magpie 目录能列出同一模型，当前本机实时 Responses 请求受上游区域 `403 permission_error` 阻断。[切换说明与边界](reviews/responses-default-20261220/REPORT.md)

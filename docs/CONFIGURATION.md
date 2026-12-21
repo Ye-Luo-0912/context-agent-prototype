@@ -36,18 +36,27 @@ match. A new turn starts a fresh child investigation.
 
 ## Memory autonomy
 
-`FOCUS_AGENT_MEMORY_AUTONOMY=1` is an experimental opt-in. Runtime may show
-one bounded `memory_opportunity` after a repeated verification, a changed
-verification identity or multiple verified sources. The card lets the model
-choose to search existing project memory, save a source-backed task lesson or
-skip the memory step. It never supplies the lesson text.
+`FOCUS_AGENT_MEMORY_AUTONOMY=1` is experimental and off by default. In a named
+shared workspace, a successful current verification may trigger one optional
+`memory_opportunity` per directive. Signals include repeated checks, an unstable
+verifier identity and multiple current file observations. A prior lookup leaves
+the option to save or skip. The card fits in 1,152 UTF-8 bytes and requires
+both tools in the final request. A text-only decision carries no card.
 
-Saving uses `task.notes` with the verified call ids, conditions and
-counterexamples. Publishing or withdrawing a project record still uses
-`project.memory`, Core approval and current source revisions. When a source
-changed, the card asks the model to recheck it before reuse and to withdraw only
-after the record is confirmed stale. Unset the variable to keep the default
-request shape and memory autonomy disabled.
+For `task.notes put`, the model chooses the claim, scope and relevant
+`evidence_call_ids`. Index 0 holds the verification call. Each file's
+`evidence_index` points into the same array. A file observation records its
+version and does not establish verifier coverage. Sharing a finding requires
+a separate authorized `project.memory publish` with the saved note's `id`
+and `expected_revision`. Runtime rechecks source-bound findings before staging
+publication. A changed source leaves the note local. Withdrawal remains a
+separate authorized action.
+
+For an initial keyword search with no explicit view, Runtime can present a
+summary when at least two matches have all changed or gone missing. The model
+retains the status, changed paths, evidence counts, lookahead and cursor.
+Use `view=full` or search by exact `memory_id` to see the evidence details.
+The original receipt and answer-time dependency checks remain intact.
 
 ## Provider behavior (strict parsing: garbage is a startup error)
 
