@@ -59,6 +59,7 @@ struct SessionOptions {
     jsonl: bool,
     check_only: bool,
     review: bool,
+    gc_checkpoint_bodies: bool,
     failure_review: Option<FailureReview>,
     session: Option<String>,
     isolated: bool,
@@ -83,6 +84,7 @@ impl SessionOptions {
         let mut jsonl = false;
         let mut check_only = false;
         let mut review = false;
+        let mut gc_checkpoint_bodies = false;
         let mut export_failure = None;
         let mut selected_turn = None;
         let mut list_failures = false;
@@ -120,6 +122,8 @@ impl SessionOptions {
                 check_only = true;
             } else if arg == "--review" && !review {
                 review = true;
+            } else if arg == "--gc-checkpoint-bodies" && !gc_checkpoint_bodies {
+                gc_checkpoint_bodies = true;
             } else if arg == "--failures" && !list_failures {
                 list_failures = true;
             } else if let Some(after) = arg.strip_prefix("--failures-after=") {
@@ -241,6 +245,18 @@ impl SessionOptions {
                 || search_sessions.is_some())
         {
             bail!("--continue requires an existing named session and no new instruction");
+        }
+        // Offline store maintenance must never run alongside a session action
+        // or be forwarded as an unrelated thin-client command.
+        if gc_checkpoint_bodies
+            && (session.is_none()
+                || args.iter().any(|arg| {
+                    !matches!(arg.as_str(), "--gc-checkpoint-bodies" | "--jsonl")
+                        && !arg.starts_with("--session=")
+                        && !arg.starts_with("--settings=")
+                }))
+        {
+            bail!("--gc-checkpoint-bodies requires one named session and no other action");
         }
         if instruction_entry && check_only {
             bail!("--check-settings does not take an instruction");
@@ -376,6 +392,7 @@ impl SessionOptions {
             jsonl,
             check_only,
             review,
+            gc_checkpoint_bodies,
             failure_review,
             session: session.or_else(|| instruction_entry.then(new_session_name)),
             isolated,
@@ -1361,6 +1378,9 @@ fn main() -> anyhow::Result<()> {
             "Use --session=<name> --review [--jsonl] to inspect the latest task and read its committed answer offline."
         );
         println!(
+            "Use --session=<name> --gc-checkpoint-bodies [--jsonl] to reclaim unreferenced Rolling bodies while the session is closed."
+        );
+        println!(
             "Add --failures [--failures-after=<cursor>] to page through earlier failures or --turn=<failed ID> to find one. Add --export-failure=<new absolute directory> to a selected turn to export a learning input."
         );
         println!(
@@ -1422,6 +1442,29 @@ fn main() -> anyhow::Result<()> {
         options.session = Some(new_session_name());
     }
     let scope = TaskWorkspaceScope::new(settings.isolation_sources.clone())?;
+    if options.gc_checkpoint_bodies {
+        let name = options
+            .session
+            .as_deref()
+            .context("body collection needs a named session")?;
+        let (checkpoints, report) = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?
+            .block_on(async {
+                let named =
+                    NamedSession::inspect(&settings.workspace, &settings.state_dir, name).await?;
+                named.reclaim_rolling_checkpoint_bodies(&scope).await
+            })?;
+        if options.jsonl {
+            println!("{}", json!({"checkpoints": checkpoints, "bodies": report}));
+        } else {
+            println!(
+                "Verified {checkpoints} retained checkpoints. Reclaimed {} bodies ({} bytes).",
+                report.deleted, report.deleted_bytes
+            );
+        }
+        return Ok(());
+    }
     if options.review {
         let name = options
             .session
@@ -1767,6 +1810,28 @@ fn run_via_backend(options: &SessionOptions, backend_url: &str) -> anyhow::Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn checkpoint_collection_is_offline_and_exclusive() {
+        let gc = "--gc-checkpoint-bodies".to_owned();
+        let session = "--session=review".to_owned();
+        assert!(SessionOptions::parse(std::slice::from_ref(&gc)).is_err());
+        for arg in [
+            "--gc-checkpoint-bodies",
+            "--check",
+            "--review",
+            "--continue",
+            "--list-sessions",
+            "--backend-url=http://127.0.0.1:12345",
+            "work",
+        ] {
+            assert!(
+                SessionOptions::parse(&[session.clone(), gc.clone(), arg.into()]).is_err(),
+                "{arg}"
+            );
+        }
+        let parsed = SessionOptions::parse(&[session, gc, "--jsonl".into()]).unwrap();
+        assert!(parsed.jsonl && parsed.gc_checkpoint_bodies);
+    }
     #[test]
     fn failure_export_requires_explicit_review_and_selection() {
         let turn = TurnId::new();

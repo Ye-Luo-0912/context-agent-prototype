@@ -140,10 +140,9 @@ pub const DEFAULT_MAX_RETAINED_CHECKPOINT_BYTES: u64 = 64 * 1024 * 1024;
 /// Hard row cap for `CheckpointStore::list`; callers may ask for fewer.
 pub const MAX_CHECKPOINT_LIST_ROWS: usize = 64;
 
-/// A store artifact is exactly what the store itself wrote: the
-/// `checkpoint-` naming convention. Foreign `.json` files (manual exports,
-/// editor scratch) sharing the directory are never store state.
-fn is_store_artifact_name(name: &str) -> bool {
+/// Identify files that may own retained checkpoint references.
+/// A matching name requires verification before it can justify deletion.
+pub fn is_store_artifact_name(name: &str) -> bool {
     name.starts_with("checkpoint-") && name.ends_with(".json")
 }
 
@@ -433,11 +432,7 @@ impl CheckpointStore {
     async fn load_stored(&self, artifact: &str) -> AgentResult<Vec<u8>> {
         // The name comes from an ack/event, never from model output; still,
         // refuse anything path-like outright.
-        if artifact.is_empty()
-            || !artifact
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
-        {
+        if !valid_artifact_name(artifact) {
             return Err(AgentError::InvalidRequest(
                 "invalid checkpoint artifact name".into(),
             ));
@@ -457,41 +452,14 @@ impl CheckpointStore {
         &self,
         binding: Option<&agent_workspace::TaskWorkspaceBinding>,
     ) -> AgentResult<Option<RuntimeCheckpoint>> {
-        let listing = self.list_with_status(MAX_CHECKPOINT_LIST_ROWS).await?;
-        if !listing.complete {
-            return Err(AgentError::RecoveryRequired(
-                "session checkpoint listing is incomplete; refusing an empty or stale restart"
-                    .into(),
-            ));
-        }
+        let mut inventory = self.scan_retained().await?;
         let fingerprint = workspace_fingerprint(binding);
-        let mut latest = None::<(ResumeIndex, String, Vec<u8>, usize)>;
+        let mut latest = None::<(ResumeIndex, VerifiedRetainedCheckpoint)>;
         let mut latest_conflicts = false;
-        for row in listing.rows {
-            let metadata = tokio::fs::symlink_metadata(self.dir.join(&row.artifact))
-                .await
-                .map_err(|error| {
-                    AgentError::Storage(format!("stat session checkpoint: {error}"))
-                })?;
-            #[cfg(windows)]
-            {
-                use std::os::windows::fs::MetadataExt as _;
-                if metadata.file_attributes() & 0x400 != 0 {
-                    return Err(AgentError::RecoveryRequired(
-                        "session checkpoint is a reparse point".into(),
-                    ));
-                }
-            }
-            if !metadata.is_file() {
-                return Err(AgentError::RecoveryRequired(
-                    "session checkpoint is not an ordinary file".into(),
-                ));
-            }
-            let stored = self.load_stored(&row.artifact).await?;
-            let envelope = verify_envelope(&row.artifact, &stored)?;
-            let index = match envelope.resume {
-                Some(index) => index,
-                None => ResumeIndex::of(&decode_checkpoint_bytes(envelope.payload)?),
+        while let Some(candidate) = inventory.next_verified().await? {
+            let index = match &candidate.resume {
+                Some(index) => index.clone(),
+                None => ResumeIndex::of(&decode_checkpoint_bytes(candidate.payload())?),
             };
             if index.workspace_fingerprint != fingerprint {
                 return Err(AgentError::RecoveryRequired(
@@ -499,33 +467,31 @@ impl CheckpointStore {
                         .into(),
                 ));
             }
-            if let Some((existing, checksum, retained, offset)) = &latest
+            if let Some((existing, retained)) = &latest
                 && index.order() <= existing.order()
             {
-                // A safe point and an operator shutdown can export exactly
-                // the same state at the same logical clock. Their capture
-                // timestamps and byte checksums can legitimately differ.
+                // Two captures can have the same logical clock and state,
+                // with different metadata timestamps and byte checksums.
                 latest_conflicts |= index.order() == existing.order()
-                    && &envelope.checksum != checksum
+                    && candidate.checksum != retained.checksum
                     && !same_snapshot_at_different_capture_times(
-                        &retained[*offset..],
-                        envelope.payload,
+                        retained.payload(),
+                        candidate.payload(),
                     );
                 continue;
             }
             latest_conflicts = false;
-            let payload_offset = stored.len() - envelope.payload.len();
-            latest = Some((index, envelope.checksum, stored, payload_offset));
+            latest = Some((index, candidate));
         }
         if latest_conflicts {
             return Err(AgentError::RecoveryRequired(
                 "different checkpoints claim the same newest session snapshot sequence".into(),
             ));
         }
-        let Some((index, _, stored, offset)) = latest else {
+        let Some((index, artifact)) = latest else {
             return Ok(None);
         };
-        let checkpoint = decode_checkpoint_bytes(&stored[offset..])?;
+        let checkpoint = decode_checkpoint_bytes(artifact.payload())?;
         if ResumeIndex::of(&checkpoint) != index
             || checkpoint.run_metadata.task_workspace_binding.as_deref() != binding
         {
@@ -536,6 +502,18 @@ impl CheckpointStore {
         Ok(Some(checkpoint))
     }
 
+    /// Stream all retained owners under the caller's existing session lease.
+    /// Consuming this scan to EOF verifies each envelope with bounded storage.
+    pub async fn scan_retained(&self) -> AgentResult<RetainedCheckpointScan> {
+        let directory = agent_workspace::ConfinedDir::open_root(&self.dir).map_err(|error| {
+            AgentError::RecoveryRequired(format!("open retained checkpoint directory: {error}"))
+        })?;
+        let entries = tokio::fs::read_dir(&self.dir).await.map_err(|error| {
+            AgentError::RecoveryRequired(format!("scan retained checkpoint directory: {error}"))
+        })?;
+        Ok(RetainedCheckpointScan { directory, entries })
+    }
+
     /// Bounded newest-first listing of verified store artifacts. Foreign
     /// files and envelope-less lookalikes are skipped rather than surfaced
     /// or failed upon: the listing is discovery, not validation.
@@ -544,7 +522,7 @@ impl CheckpointStore {
     }
 
     /// Available rows and whether every possible retained owner was inspected.
-    /// Display callers may use the rows; deletion must also require completeness.
+    /// This bounded listing is for display. Recovery uses the retained scan.
     pub async fn list_with_status(&self, limit: usize) -> AgentResult<CheckpointListing> {
         let limit = limit.min(MAX_CHECKPOINT_LIST_ROWS);
         let mut complete = true;
@@ -564,6 +542,7 @@ impl CheckpointStore {
                 continue;
             };
             if !metadata.is_file() {
+                complete = false;
                 continue;
             }
             let Some(header) = read_envelope_header(&entry.path()).await else {
@@ -583,6 +562,67 @@ impl CheckpointStore {
         rows.truncate(limit);
         Ok(CheckpointListing { rows, complete })
     }
+}
+
+/// Complete, unsorted inventory used by restore and recovery-root collection.
+pub struct RetainedCheckpointScan {
+    directory: agent_workspace::ConfinedDir,
+    entries: tokio::fs::ReadDir,
+}
+
+pub struct VerifiedRetainedCheckpoint {
+    stored: Vec<u8>,
+    payload_offset: usize,
+    checksum: String,
+    resume: Option<ResumeIndex>,
+}
+
+impl VerifiedRetainedCheckpoint {
+    pub fn payload(&self) -> &[u8] {
+        &self.stored[self.payload_offset..]
+    }
+}
+
+impl RetainedCheckpointScan {
+    pub async fn next_verified(&mut self) -> AgentResult<Option<VerifiedRetainedCheckpoint>> {
+        while let Some(entry) = self.entries.next_entry().await.map_err(|error| {
+            AgentError::RecoveryRequired(format!("read retained checkpoint directory: {error}"))
+        })? {
+            let name = entry.file_name();
+            if !is_store_artifact_name(&name.to_string_lossy()) {
+                continue;
+            }
+            let artifact = name
+                .to_str()
+                .filter(|name| valid_artifact_name(name))
+                .ok_or_else(|| {
+                    AgentError::RecoveryRequired("invalid retained checkpoint artifact name".into())
+                })?;
+            // Open relative to the pinned directory. A symlink, reparse
+            // point or changed file type cannot be a verified owner.
+            let file = self.directory.child_file(&name).map_err(|error| {
+                AgentError::RecoveryRequired(format!(
+                    "open retained checkpoint {artifact}: {error}"
+                ))
+            })?;
+            let stored = read_checkpoint_bounded(tokio::fs::File::from_std(file), artifact).await?;
+            let envelope = verify_envelope(artifact, &stored)?;
+            return Ok(Some(VerifiedRetainedCheckpoint {
+                payload_offset: stored.len() - envelope.payload.len(),
+                checksum: envelope.checksum,
+                resume: envelope.resume,
+                stored,
+            }));
+        }
+        Ok(None)
+    }
+}
+
+fn valid_artifact_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
 }
 
 fn same_snapshot_at_different_capture_times(left: &[u8], right: &[u8]) -> bool {

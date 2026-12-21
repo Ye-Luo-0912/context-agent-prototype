@@ -336,15 +336,26 @@ async fn task_note_checkpoint_failure_does_not_report_success_or_dispatch_again(
     tokio::time::timeout(Duration::from_secs(5), async {
         let mut audited = false;
         let mut checkpoint_failed = false;
+        let mut recovery = false;
+        let mut refused = false;
         loop {
             match events.recv().await.unwrap().event {
                 RuntimeEvent::TaskNoteRecorded { .. } => audited = true,
                 RuntimeEvent::CheckpointWriteFailed { .. } => checkpoint_failed = true,
                 RuntimeEvent::ToolFinished { output, .. } if output.call_id == "note" => {
                     assert!(!output.ok, "{output:?}");
+                    refused = true;
                 }
                 RuntimeEvent::RecoveryRequired => {
                     assert!(audited && checkpoint_failed);
+                    recovery = true;
+                }
+                RuntimeEvent::ModelStarted { .. } if recovery => {
+                    panic!("a failed note checkpoint started another model decision");
+                }
+                RuntimeEvent::TurnCompleted => panic!("a failed checkpoint cannot complete"),
+                RuntimeEvent::TurnFailed { retryable, .. } => {
+                    assert!(recovery && refused && !retryable);
                     break;
                 }
                 _ => {}
@@ -364,6 +375,51 @@ async fn task_note_checkpoint_failure_does_not_report_success_or_dispatch_again(
             .to_string()
             .contains("final safe-point write failed")
     );
+}
+
+#[tokio::test]
+async fn failed_attention_audit_stops_the_turn_without_a_cancel_request() {
+    let (_fixture, runtime, model, journal, mut events) = start_note_write(
+        true,
+        true,
+        Arc::new(SimpleContextEngine::new(SimpleContextConfig::default())),
+    )
+    .await;
+    journal.release.notify_one();
+    tokio::time::timeout(Duration::from_secs(5), async {
+        let mut recovery = false;
+        let mut refused = false;
+        loop {
+            match events.recv().await.unwrap().event {
+                RuntimeEvent::TaskNoteAttentionChanged { .. } | RuntimeEvent::TurnCompleted => {
+                    panic!("unconfirmed attention change was published")
+                }
+                RuntimeEvent::RecoveryRequired => recovery = true,
+                RuntimeEvent::ToolFinished { output, .. }
+                    if output.call_id == "change-attention" =>
+                {
+                    assert!(!output.ok);
+                    refused = true;
+                }
+                RuntimeEvent::ModelStarted { .. } if recovery => {
+                    panic!("model dispatch after recovery")
+                }
+                RuntimeEvent::TurnFailed { retryable, .. } => {
+                    assert!(recovery && refused && !retryable);
+                    break;
+                }
+                _ => {}
+            }
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(model.0.load(Ordering::SeqCst), 3);
+    assert!(matches!(
+        runtime.handle().continue_active_task().await,
+        Err(AgentError::RecoveryRequired(_))
+    ));
+    runtime.shutdown().await.unwrap();
 }
 
 #[tokio::test]

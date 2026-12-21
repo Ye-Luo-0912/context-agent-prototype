@@ -38,7 +38,13 @@ async fn host_config(
     root: &std::path::Path,
     model: Arc<dyn ModelTransport>,
 ) -> anyhow::Result<ComposeConfig> {
-    let workspace = Workspace::open(root).await?;
+    host_config_for_workspace(Workspace::open(root).await?, model).await
+}
+
+async fn host_config_for_workspace(
+    workspace: Workspace,
+    model: Arc<dyn ModelTransport>,
+) -> anyhow::Result<ComposeConfig> {
     let journal = Arc::new(
         agent_storage::FileEventJournal::open(workspace.state_dir().join("traces")).await?,
     );
@@ -233,6 +239,255 @@ async fn restore_latest_resumes_the_saved_task_and_continue_works() -> anyhow::R
     )
     .await;
     composed.shutdown().await?;
+    Ok(())
+}
+
+/// The real host composition can reopen the active task without reading a
+/// suspended body, and only a verified body can re-enter the working set.
+#[tokio::test]
+async fn rolling_host_reopens_and_refocuses_archived_task_history() -> anyhow::Result<()> {
+    let temp = tempfile::tempdir()?;
+    let root = temp.path();
+    let composed = compose(host_config(root, demo_model()).await?).await?;
+    let mut events = composed.subscribe();
+    let handle = composed.handle().clone();
+    composed.instance.start().await?;
+
+    handle
+        .set_focus("inspect first workspace history".into())
+        .await?;
+    handle
+        .user_message("FIRST_ONLY_CONTEXT_RECEIPT".into())
+        .await?;
+    wait_for(
+        &mut events,
+        |event| matches!(event, RuntimeEvent::TurnCompleted),
+        "finish first history turn",
+    )
+    .await;
+    let first = composed
+        .instance
+        .checkpoint()
+        .await?
+        .current_task_id
+        .unwrap();
+    handle.suspend_task().await?;
+    handle
+        .set_focus("inspect second workspace history".into())
+        .await?;
+    handle
+        .user_message("SECOND_ONLY_CONTEXT_RECEIPT".into())
+        .await?;
+    wait_for(
+        &mut events,
+        |event| matches!(event, RuntimeEvent::TurnCompleted),
+        "finish second history turn",
+    )
+    .await;
+    let saved = composed.instance.checkpoint().await?;
+    let second = saved.current_task_id.unwrap();
+    assert_ne!(first, second);
+    let first_key = first.to_string();
+    let second_key = second.to_string();
+    let archived = &saved.context["tasks"][&first_key]["archive"];
+    let digest = archived["digest"]
+        .as_str()
+        .expect("first task is archived at the host safe point");
+    assert!(
+        saved.context["tasks"][&second_key]
+            .to_string()
+            .contains("SECOND_ONLY_CONTEXT_RECEIPT")
+    );
+    assert!(
+        !saved
+            .context
+            .to_string()
+            .contains("FIRST_ONLY_CONTEXT_RECEIPT")
+    );
+    let bodies = composed
+        .workspace
+        .state_dir()
+        .join("context-checkpoint-bodies");
+    let archived_body = bodies.join(digest);
+    let held = bodies.join("test-withheld");
+    let store = CheckpointStore::new(composed.workspace.state_dir().join("checkpoints"));
+    store.write_atomic(&serde_json::to_vec(&saved)?).await?;
+    composed.shutdown().await?;
+
+    // A missing suspended body never turns a restored active task empty.
+    std::fs::rename(&archived_body, &held)?;
+    let composed = compose(host_config(root, demo_model()).await?).await?;
+    composed.instance.start().await?;
+    let (snapshot, _) = agent_host::resolve_latest_verified_checkpoint(
+        &composed.workspace.state_dir().join("checkpoints"),
+    )
+    .await?;
+    composed.instance.restore(snapshot).await?;
+    assert!(composed.handle().activate_task(first).await.is_err());
+    let unchanged = composed.instance.checkpoint().await?;
+    assert_eq!(unchanged.current_task_id, Some(second));
+    assert!(unchanged.context["tasks"][&first_key]["archive"].is_object());
+
+    std::fs::rename(held, archived_body)?;
+    composed.handle().activate_task(first).await?;
+    let refocused = composed.instance.checkpoint().await?;
+    assert_eq!(refocused.current_task_id, Some(first));
+    let active = refocused.context["tasks"][&first_key].to_string();
+    assert!(active.contains("FIRST_ONLY_CONTEXT_RECEIPT"));
+    assert!(!active.contains("SECOND_ONLY_CONTEXT_RECEIPT"));
+    assert!(refocused.context["tasks"][&second_key]["archive"].is_object());
+    composed.shutdown().await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn rolling_body_collection_preserves_every_retained_revision_and_refuses_incomplete_inventory()
+-> anyhow::Result<()> {
+    use agent_compose::sessions::NamedSession;
+    use agent_workspace::TaskWorkspaceScope;
+
+    let project = tempfile::tempdir()?;
+    let operator = tempfile::tempdir()?;
+    let named = NamedSession::open(project.path(), operator.path(), "archive-sweep").await?;
+    let scope = TaskWorkspaceScope::default();
+    let workspace = Workspace::open_with_state_dir(project.path(), named.state_dir()).await?;
+    let composed = compose(host_config_for_workspace(workspace, demo_model()).await?).await?;
+    let mut events = composed.subscribe();
+    let handle = composed.handle().clone();
+    composed.instance.start().await?;
+    handle.set_focus("first task".into()).await?;
+    handle.user_message("first archive revision".into()).await?;
+    wait_for(
+        &mut events,
+        |e| matches!(e, RuntimeEvent::TurnCompleted),
+        "finish first task",
+    )
+    .await;
+    let first = composed
+        .instance
+        .checkpoint()
+        .await?
+        .current_task_id
+        .unwrap();
+    handle.suspend_task().await?;
+    handle.set_focus("second task".into()).await?;
+    handle
+        .user_message("stay focused on the second task".into())
+        .await?;
+    wait_for(
+        &mut events,
+        |e| matches!(e, RuntimeEvent::TurnCompleted),
+        "finish second task",
+    )
+    .await;
+    let old = composed.instance.checkpoint().await?;
+    let second = old.current_task_id.unwrap();
+    let store = CheckpointStore::new(named.state_dir().join("checkpoints"));
+    let old_manifest = store.write_runtime_checkpoint(&old).await?;
+
+    handle.activate_task(first).await?;
+    handle
+        .user_message("second archive revision".into())
+        .await?;
+    wait_for(
+        &mut events,
+        |e| matches!(e, RuntimeEvent::TurnCompleted),
+        "edit the first history",
+    )
+    .await;
+    handle.activate_task(second).await?;
+    let current = composed.instance.checkpoint().await?;
+    store.write_runtime_checkpoint(&current).await?;
+    assert!(
+        named
+            .reclaim_rolling_checkpoint_bodies(&scope)
+            .await
+            .is_err(),
+        "live context store must hold a lease"
+    );
+    composed.shutdown().await?;
+
+    let digest = |snapshot: &RuntimeCheckpoint| -> String {
+        snapshot.context["tasks"][first.to_string()]["archive"]["digest"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let bodies = named.state_dir().join("context-checkpoint-bodies");
+    let old_body = bodies.join(digest(&old));
+    let current_body = bodies.join(digest(&current));
+    assert_ne!(old_body, current_body);
+    let orphan =
+        bodies.join(agent_contracts::ContentDigest::sha256_bytes(b"test orphan").to_string());
+    std::fs::write(&orphan, b"test orphan")?;
+    let extra_orphans = (0..2051)
+        .map(|index| {
+            let body = format!("test body {index}");
+            let name = agent_contracts::ContentDigest::sha256_bytes(body.as_bytes());
+            let path = bodies.join(name.to_string());
+            std::fs::write(&path, body)?;
+            Ok::<_, std::io::Error>(path)
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let unrecognized = bodies.join("operator-note");
+    std::fs::write(&unrecognized, b"not collector-owned")?;
+    let checkpoint_dir = named.state_dir().join("checkpoints");
+    let old_envelope = std::fs::read(checkpoint_dir.join(&old_manifest.artifact))?;
+    for index in 0..65 {
+        let name = format!("checkpoint-{index}-{}.json", RunId::new());
+        std::fs::write(checkpoint_dir.join(name), &old_envelope)?;
+    }
+    let corrupt = named
+        .state_dir()
+        .join("checkpoints")
+        .join(format!("checkpoint-1-{}.json", RunId::new()));
+    std::fs::write(&corrupt, b"invalid retained manifest")?;
+    assert!(
+        named.plan_with_scope(false, scope.clone()).await.is_err(),
+        "a corrupt retained manifest must block reopen, too"
+    );
+    assert!(
+        named
+            .reclaim_rolling_checkpoint_bodies(&scope)
+            .await
+            .is_err()
+    );
+    assert!(orphan.is_file() && old_body.is_file() && current_body.is_file());
+    assert!(extra_orphans.iter().all(|path| path.is_file()));
+
+    std::fs::remove_file(corrupt)?;
+    let original = std::fs::read(&old_body)?;
+    let mut corrupted = original.clone();
+    corrupted[0] ^= 1;
+    std::fs::write(&old_body, corrupted)?;
+    assert!(
+        named
+            .reclaim_rolling_checkpoint_bodies(&scope)
+            .await
+            .is_err()
+    );
+    assert!(orphan.is_file() && extra_orphans.iter().all(|path| path.is_file()));
+    std::fs::write(&old_body, original)?;
+    let (retained, report) = named.reclaim_rolling_checkpoint_bodies(&scope).await?;
+    assert!(retained >= 67 && report.deleted > extra_orphans.len());
+    // The same complete inventory is used by named-session reopen.
+    let reopened = named.plan_with_scope(false, scope.clone()).await?;
+    let restored = reopened
+        .checkpoint
+        .expect("verified checkpoint after sweep");
+    assert_eq!(restored.current_task_id, current.current_task_id);
+    assert_eq!(restored.snapshot_sequence, current.snapshot_sequence);
+    assert!(extra_orphans.iter().all(|path| !path.exists()));
+    assert!(
+        !orphan.exists() && old_body.is_file() && current_body.is_file() && unrecognized.is_file()
+    );
+
+    store
+        .write_atomic_bounded(&serde_json::to_vec(&current)?, 1)
+        .await?;
+    let (retained, report) = named.reclaim_rolling_checkpoint_bodies(&scope).await?;
+    assert_eq!(retained, 1);
+    assert!(report.deleted >= 1 && !old_body.exists() && current_body.is_file());
     Ok(())
 }
 

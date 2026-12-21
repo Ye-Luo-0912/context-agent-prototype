@@ -699,6 +699,74 @@ struct VerifiedCloseoutReceipt {
     reported: Option<agent_contracts::ReportedValidation>,
 }
 
+/// Carry a recent Core decision alongside the current observed receipt. A
+/// later read or a different tool spelling does not settle an earlier refusal.
+fn closeout_refusal(
+    frame: &TurnFrame,
+    last_result: Option<&agent_contracts::DecisionResultView>,
+    workspace_revision: u64,
+) -> Option<String> {
+    use agent_contracts::{ApprovalRefusalKind, ToolFailureClass};
+
+    const ADVICE: &str = "Repeating the same effect through another tool or path requires fresh authorization. If a requirement is still open, use an authorized observation that answers it, or ask for the needed permission.";
+    let valid_tool =
+        |tool: &str| !tool.is_empty() && tool.len() <= 64 && !tool.chars().any(char::is_control);
+
+    let results = frame.steps.iter().rev().filter_map(|step| {
+        if let TurnFrameStep::ToolResult { output, facts, .. } = step {
+            Some((output, facts.as_deref()))
+        } else {
+            None
+        }
+    });
+    for (output, facts) in results.take(8) {
+        let Some(facts) = facts else { continue };
+        if facts.may_mutate_workspace() == Some(true) {
+            return None;
+        }
+        if output.ok
+            || facts.may_mutate_workspace() != Some(false)
+            || !valid_tool(&output.tool_name)
+            || !facts
+                .failure_diagnosis()
+                .is_some_and(|reason| reason.class == ToolFailureClass::ApprovalDenied)
+        {
+            continue;
+        }
+        let Some(refusal) = facts.approval_refusal() else {
+            continue;
+        };
+        let tool = serde_json::json!(output.tool_name);
+        let target = refusal
+            .write_target
+            .as_ref()
+            .filter(|path| path.len() <= 100 && !path.chars().any(char::is_control))
+            .map_or_else(String::new, |path| {
+                format!(" for {}", serde_json::json!(path))
+            });
+        let decision = match refusal.kind {
+            ApprovalRefusalKind::PolicyDenied => "was refused",
+            ApprovalRefusalKind::CheckFailed => "could not be authorized",
+        };
+        return Some(format!(
+            "Recent call to {tool}{target} {decision} before dispatch. {ADVICE}"
+        ));
+    }
+    // A fresh TurnFrame has no prior tool receipts after cold continuation.
+    // The checkpoint carries the typed decision result, but its target set
+    // describes observations, so it cannot provide a refusal's target.
+    let result = last_result.filter(|row| {
+        row.failure == Some(ToolFailureClass::ApprovalDenied)
+            && !row.ok
+            && row.observed_world == workspace_revision
+            && valid_tool(&row.tool)
+    })?;
+    let tool = serde_json::json!(result.tool);
+    Some(format!(
+        "The last retained call to {tool} received an approval refusal. {ADVICE}"
+    ))
+}
+
 fn runner_has_full_execution(
     recipe_id: &str,
     revision: &str,
@@ -3180,6 +3248,30 @@ impl RuntimeActor {
         } else {
             false
         };
+        // A stop or refusal is independent of a successful verification.
+        // Only project the retained decision on a genuine task continuation.
+        if closeout_reference.is_some()
+            && let Some(turn) = self.state.turn.as_ref()
+        {
+            let retained = turn
+                .applied_input
+                .as_ref()
+                .filter(|input| input.kind == agent_contracts::InputKind::TaskContinuation)
+                .and(progress_view.as_ref())
+                .and_then(|p| p.decision_state.as_ref())
+                .and_then(|decision| decision.last_result.as_ref());
+            if let Some(text) =
+                closeout_refusal(&turn_frame, retained, turn.execution.workspace_revision)
+            {
+                let priced = final_inputs.price_state_note(
+                    ModelMessage::user(text),
+                    extra_note_limit,
+                    wire.as_ref(),
+                    |input| self.closeout_body_bytes(input),
+                );
+                final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+            }
+        }
         if let Some(preview) = final_inputs.actual.body_cache_stats.project_preview.take() {
             let (call_id, text) = *preview;
             let priced = final_inputs.price_state_note(

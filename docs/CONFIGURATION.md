@@ -30,9 +30,33 @@ this file list. Its only tool reads bounded pages from those files.
 
 Runtime runs at most five child decisions and leaves a decision for the
 parent. The child and parent draw from the same task allowance and deadline.
-The parent can receive advisory findings throughout the same turn. Before
-each presentation, Runtime checks that the observed source digests still
-match. A new turn starts a fresh child investigation.
+The parent can receive advisory findings throughout the same turn. Runtime
+checks source digests before each presentation. Under input pressure the
+parent may receive just the read coverage, or no handoff. A child that hits
+its decision limit can share verified reads. For an output limit this also
+requires settled usage for the exact dispatch. A partial report contains
+no child conclusion.
+
+With a checkpoint store, an accepted handoff can survive a same-task
+continuation. Runtime checks task identity, instruction digest, directive
+revision, mode and allowed paths. It asks Core to authorize the reads
+again and checks their source versions before reuse. A new user request
+starts a fresh investigation even when its wording is identical.
+
+## Rolling history storage
+
+Rolling engines composed with a state directory may put inactive task
+histories of up to 2 MiB each in `context-checkpoint-bodies` and keep
+owner-bound references in checkpoints. Keep the body directory with its
+checkpoints when backing up a session. Inline checkpoints remain readable.
+Standalone Rolling without a store still produces self-contained snapshots.
+Older binaries without archive support require an inline snapshot.
+
+Use `agent-session --session=<name> --gc-checkpoint-bodies --jsonl`
+for offline reclamation. Reclamation requires exclusive access and a
+complete verified inventory of retained checkpoints. A missing or corrupt
+protected body prevents deletion. The command cannot be combined with
+an active runtime action or delegated to a remote backend.
 
 ## Memory autonomy
 

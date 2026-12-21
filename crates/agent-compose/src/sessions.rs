@@ -372,6 +372,45 @@ impl NamedSession {
     pub fn name(&self) -> &str {
         &self.name
     }
+    /// Offline, name-bound archive sweep. The lock covers both the checkpoint
+    /// enumeration and deletion; an active Rolling store holds a shared lease.
+    pub async fn reclaim_rolling_checkpoint_bodies(
+        &self,
+        scope: &TaskWorkspaceScope,
+    ) -> anyhow::Result<(usize, agent_workspace::ContextCheckpointBodyGcReport)> {
+        let session = self.acquire()?;
+        let binding = self.isolation_binding(scope).await?;
+        let state = binding
+            .as_ref()
+            .map_or(self.state_dir(), |bound| &bound.state_root);
+        let gc = agent_workspace::ContextCheckpointBodyGc::acquire(state)?;
+        let directory = state.join("checkpoints");
+        verified_dir(&directory, false).await?;
+        let store = CheckpointStore::new(&directory);
+        let mut inventory = store.scan_retained().await?;
+        let mut protected = std::collections::BTreeSet::new();
+        let mut checkpoints = 0;
+        while let Some(artifact) = inventory.next_verified().await? {
+            let checkpoint = agent_runtime::decode_checkpoint_bytes(artifact.payload())?;
+            verify_checkpoint_workspace(&checkpoint, binding.as_ref())?;
+            protected.extend(context_baselines::rolling_checkpoint_body_digests(
+                checkpoint.context,
+            )?);
+            checkpoints += 1;
+        }
+        if checkpoints == 0 {
+            bail!("Rolling body collection requires a complete verified checkpoint inventory");
+        }
+        let report = tokio::task::spawn_blocking(move || {
+            // A cancelled async caller can leave the blocking sweep running.
+            // Keep the named-session lease as well as the body-store lease.
+            let _session = session;
+            gc.reclaim(&protected)
+        })
+        .await??;
+        Ok((checkpoints, report))
+    }
+
     pub fn state_dir(&self) -> &Path {
         &self.state_dir
     }

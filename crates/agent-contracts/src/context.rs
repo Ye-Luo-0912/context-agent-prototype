@@ -4012,6 +4012,14 @@ pub struct ContextItemSummary {
     pub selected_current_turn: bool,
 }
 
+/// Storage supplied by a trusted composition root for immutable engine checkpoint bodies.
+/// The engine owns the format, verifies content identity, and bounds every read.
+/// Implementations publish the complete file durably before returning success.
+pub trait ContextCheckpointBlobStore: Send + Sync {
+    fn put(&self, digest: crate::ContentDigest, body: &[u8]) -> AgentResult<()>;
+    fn get(&self, digest: crate::ContentDigest, size: usize) -> AgentResult<Vec<u8>>;
+}
+
 #[async_trait]
 pub trait ContextEngine: Send + Sync {
     /// Runtime may drop UserMessage ingestion and restore its captured

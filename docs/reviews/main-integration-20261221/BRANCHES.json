@@ -1,0 +1,212 @@
+{
+  "before": "326f960b697509aff02d55b3b0b5ea5cd0b3b966",
+  "locals": 136,
+  "remote": 141,
+  "independent_heads": [
+    {
+      "tip": "275447d4d30cefbaa8766c7af4061c6c4df29bc6",
+      "merge_base": "4aaa8bea89336e2ec0fd21c76d04967814b24020",
+      "heads": [
+        "refs/heads/codex/headless-output-budget",
+        "refs/remotes/origin/codex/headless-output-budget"
+      ],
+      "conflict_files": 10,
+      "clean_tree_equals_main": false
+    },
+    {
+      "tip": "2b6f6ca9540b055fe2c92bf9cf546cda008f0629",
+      "merge_base": "72e46aeec1b77ab7a490025504250a2e3a285a12",
+      "heads": [
+        "refs/heads/codex/decision-p0-20261210",
+        "refs/remotes/origin/codex/decision-p0-20261210"
+      ],
+      "conflict_files": 12,
+      "clean_tree_equals_main": false
+    },
+    {
+      "tip": "3754d62222d965fe5f8babf4ec643e477c1c5ec4",
+      "merge_base": "dd7b7046007443356a158692fe6aa989dff7d8dd",
+      "heads": [
+        "refs/heads/codex/closeout-admission-20261201",
+        "refs/remotes/origin/codex/closeout-admission-20261201"
+      ],
+      "conflict_files": 60,
+      "clean_tree_equals_main": false
+    },
+    {
+      "tip": "383e7ece8b70b00d1818235ed5bc400b0dfb1f2a",
+      "merge_base": "584a3398dcd7a29aadee4aff30874d7c992d2122",
+      "heads": [
+        "refs/heads/codex/judgment-revision-20261212",
+        "refs/remotes/origin/codex/judgment-revision-20261212"
+      ],
+      "conflict_files": 6,
+      "clean_tree_equals_main": false
+    },
+    {
+      "tip": "4833e20b471b14453d10b9ac8975ee4058d7669c",
+      "merge_base": "81ed256c3f9195ddc1b279298abf16d3964f8c64",
+      "heads": [
+        "refs/heads/codex/cold-closeout-evidence",
+        "refs/remotes/origin/codex/cold-closeout-evidence"
+      ],
+      "conflict_files": 3,
+      "clean_tree_equals_main": false
+    },
+    {
+      "tip": "483c074be569a6dc5ab2620293826739bc5f0f57",
+      "merge_base": "d6e6e2ee699f3a4f20a140f4e1376ea08912e50d",
+      "heads": [
+        "refs/remotes/origin/codex/delivery-ci-dispatch-20261203"
+      ],
+      "conflict_files": 0,
+      "clean_tree_equals_main": false
+    },
+    {
+      "tip": "6b7a19d50c3ca57b0c7360367d075397a6d40c5b",
+      "merge_base": "584a3398dcd7a29aadee4aff30874d7c992d2122",
+      "heads": [
+        "refs/heads/codex/shift-handoff-20261212",
+        "refs/remotes/origin/codex/shift-handoff-20261212"
+      ],
+      "conflict_files": 7,
+      "clean_tree_equals_main": false
+    },
+    {
+      "tip": "7a6ecdf846b212311706a5aea0f8bdd95c8e863d",
+      "merge_base": "0784520cb7daef28461cd6faaa7c2b0cf1e7c600",
+      "heads": [
+        "refs/remotes/origin/codex/v5-audit-closeout"
+      ],
+      "conflict_files": 0,
+      "clean_tree_equals_main": true
+    },
+    {
+      "tip": "ac29853e0d9e7d3c4fdaea7de449188a76d39df3",
+      "merge_base": "5f35bdfaff764eacaac62c708e49dd649f3f61db",
+      "heads": [
+        "refs/remotes/origin/main"
+      ],
+      "conflict_files": 0,
+      "clean_tree_equals_main": true
+    },
+    {
+      "tip": "bb9ec46813a8b4dca35242f5da80ab2df6aaa004",
+      "merge_base": "f6294702526b7ae36f3461244d21f5312eade2da",
+      "heads": [
+        "refs/remotes/origin/cursor/cloud-agent-environment-82f2"
+      ],
+      "conflict_files": 0,
+      "clean_tree_equals_main": false
+    },
+    {
+      "tip": "e751fa5a4c373198c178352dcec78bf38d048803",
+      "merge_base": "67adc2b64a11e83cface4f58af84e46f303fe384",
+      "heads": [
+        "refs/heads/codex/delivery-workflow-20261202",
+        "refs/heads/codex/delivery-workflow-release-20261202",
+        "refs/remotes/origin/codex/delivery-workflow-20261202",
+        "refs/remotes/origin/codex/delivery-workflow-release-20261202"
+      ],
+      "conflict_files": 31,
+      "clean_tree_equals_main": false
+    },
+    {
+      "tip": "eade5ae19cd1e55fd348e92fb374f0698b4bff5e",
+      "merge_base": "f7899963702b15b6273823503b6705ddffd2769c",
+      "heads": [
+        "refs/heads/codex/workspace-changes-20261219"
+      ],
+      "conflict_files": 13,
+      "clean_tree_equals_main": false
+    }
+  ],
+  "unmerged": {
+    "refs/heads/codex/agent-delivery-eval": "b9482b8e34c9ae0fcc4d9d0ad670b70d11db32ff",
+    "refs/heads/codex/agent-delivery-optimizations": "486f15991cc612c5f1caeab154057a942b7ea044",
+    "refs/heads/codex/agent-roadmap-implementation": "c8b8d881fa4ec56f0d86e445c60a0188f1c872ea",
+    "refs/heads/codex/answered-directions-20261219": "9c0064881bd60216b28bf3aa6e837de40143dc99",
+    "refs/heads/codex/backend-closeout-fixes-20261201": "94cf66a9020ddacdf4e918f6aebc43261c17a9ac",
+    "refs/heads/codex/backend-current-review-20261201": "04dfc9d2545f9289c2f74e0abd27e98ad828ed21",
+    "refs/heads/codex/backend-followup-optimizations": "a41ad8355480d2bff2b89fe3fe610fb26ad4d911",
+    "refs/heads/codex/backend-followup-status-review": "39e0d28e293679abf66817f4fe6078aab179cc48",
+    "refs/heads/codex/backend-longflow-audit-20261201": "1c838102f1fcfb75e5c070967330a4207c98f0bb",
+    "refs/heads/codex/backend-longflow-fixes-20261201": "e0b2bde44bfc98f74cb678014687563b32d07708",
+    "refs/heads/codex/backend-merge-audit-20261201": "55feeedabdcef52ee7a0460e920dc73707757412",
+    "refs/heads/codex/backend-next-optimizations-20261201": "5fccdf537f5780d5db133aad7c2cea60c5f9ebc2",
+    "refs/heads/codex/backend-optimization-20261201": "ecf6470e1aa129d9989be2e95b6f96ff6af685dd",
+    "refs/heads/codex/backend-postopt-audit-20261201": "4f67da39f6d849d025b036f2e01019d291d3f5bb",
+    "refs/heads/codex/backend-proof-recovery-20261201": "828de4ac59b031ca6d000c9013e82017a19b0e02",
+    "refs/heads/codex/backend-readiness-20261201": "8ab62f23e622d180e5b0abe407ff18dd9587b16b",
+    "refs/heads/codex/backend-terminal-and-input-binding": "f041784911981e01b1b9e0d8a79f15dcc860d85f",
+    "refs/heads/codex/backend-verification-audit": "49b48dde111a92075c72f16adb34615508d494a2",
+    "refs/heads/codex/close-current-task-docs": "7bd0da201f72442515754c987545285d3e46dcb8",
+    "refs/heads/codex/closeout-admission-20261201": "3754d62222d965fe5f8babf4ec643e477c1c5ec4",
+    "refs/heads/codex/closeout-tool-evidence": "ed2b830197017ea6a6717f8dfdd8bddb780b97e8",
+    "refs/heads/codex/cold-closeout-evidence": "4833e20b471b14453d10b9ac8975ee4058d7669c",
+    "refs/heads/codex/context-agent-reaudit-fixes": "7a2ca2d9c663144e6f33bd25614221f21e1220d3",
+    "refs/heads/codex/context-verification-consistency": "7a2ca2d9c663144e6f33bd25614221f21e1220d3",
+    "refs/heads/codex/decision-p0-20261210": "2b6f6ca9540b055fe2c92bf9cf546cda008f0629",
+    "refs/heads/codex/delivery-cache-integration-20261202": "611bfba971c8cbac762a1a83fe60e5fdf0b5c7c8",
+    "refs/heads/codex/delivery-integrity-20261202": "25fadfa3dbe1a4fc6b52aff408895d91f9114464",
+    "refs/heads/codex/delivery-workflow-20261202": "e751fa5a4c373198c178352dcec78bf38d048803",
+    "refs/heads/codex/delivery-workflow-release-20261202": "e751fa5a4c373198c178352dcec78bf38d048803",
+    "refs/heads/codex/experience-choice-20261219": "1e7dfc54a2c7d3eac0ec5d66845525936636134b",
+    "refs/heads/codex/headless-output-budget": "275447d4d30cefbaa8766c7af4061c6c4df29bc6",
+    "refs/heads/codex/investigation-recall-20261218": "3af22cb9903e2a583cdc645cea2fe53f836d4f4f",
+    "refs/heads/codex/judgment-citations-20261212": "6579f2f01cce71abb642779082960ec7e8992322",
+    "refs/heads/codex/judgment-revision-20261212": "383e7ece8b70b00d1818235ed5bc400b0dfb1f2a",
+    "refs/heads/codex/product-judgment-audit-20261209": "146d70ab2a851bd3f80c074255473860f16c395f",
+    "refs/heads/codex/shift-handoff-20261212": "6b7a19d50c3ca57b0c7360367d075397a6d40c5b",
+    "refs/heads/codex/subagent-research-trial": "cfd607549f4ba01a38df574084a92dfc06d70609",
+    "refs/heads/codex/subagent-review-closure": "8b1835db89343b68585748f66f0ccffa40596a6f",
+    "refs/heads/codex/subagent-review-optimizations": "091c2efde2723cc377e5d756e79c8359af92ed02",
+    "refs/heads/codex/subagent-verified-delivery": "26427790f360012300493f2ea1da5255f8726699",
+    "refs/heads/codex/task-note-continuation-focus-20261209": "c22058f9f6f9cd2642d680802862aa37e2ea89a7",
+    "refs/heads/codex/task-note-evidence-projection-20261209": "c80c6e592321a1f342e2cb11f0abddeca60b296f",
+    "refs/heads/codex/workspace-changes-20261219": "eade5ae19cd1e55fd348e92fb374f0698b4bff5e",
+    "refs/remotes/origin/codex/agent-delivery-eval": "b9482b8e34c9ae0fcc4d9d0ad670b70d11db32ff",
+    "refs/remotes/origin/codex/agent-delivery-optimizations": "486f15991cc612c5f1caeab154057a942b7ea044",
+    "refs/remotes/origin/codex/agent-roadmap-implementation": "c8b8d881fa4ec56f0d86e445c60a0188f1c872ea",
+    "refs/remotes/origin/codex/backend-closeout-fixes-20261201": "94cf66a9020ddacdf4e918f6aebc43261c17a9ac",
+    "refs/remotes/origin/codex/backend-current-review-20261201": "04dfc9d2545f9289c2f74e0abd27e98ad828ed21",
+    "refs/remotes/origin/codex/backend-followup-optimizations": "a41ad8355480d2bff2b89fe3fe610fb26ad4d911",
+    "refs/remotes/origin/codex/backend-followup-status-review": "39e0d28e293679abf66817f4fe6078aab179cc48",
+    "refs/remotes/origin/codex/backend-longflow-audit-20261201": "1c838102f1fcfb75e5c070967330a4207c98f0bb",
+    "refs/remotes/origin/codex/backend-longflow-fixes-20261201": "e0b2bde44bfc98f74cb678014687563b32d07708",
+    "refs/remotes/origin/codex/backend-merge-audit-20261201": "55feeedabdcef52ee7a0460e920dc73707757412",
+    "refs/remotes/origin/codex/backend-next-optimizations-20261201": "5fccdf537f5780d5db133aad7c2cea60c5f9ebc2",
+    "refs/remotes/origin/codex/backend-optimization-20261201": "ecf6470e1aa129d9989be2e95b6f96ff6af685dd",
+    "refs/remotes/origin/codex/backend-postopt-audit-20261201": "4f67da39f6d849d025b036f2e01019d291d3f5bb",
+    "refs/remotes/origin/codex/backend-proof-recovery-20261201": "828de4ac59b031ca6d000c9013e82017a19b0e02",
+    "refs/remotes/origin/codex/backend-readiness-20261201": "8ab62f23e622d180e5b0abe407ff18dd9587b16b",
+    "refs/remotes/origin/codex/backend-terminal-and-input-binding": "f041784911981e01b1b9e0d8a79f15dcc860d85f",
+    "refs/remotes/origin/codex/backend-verification-audit": "49b48dde111a92075c72f16adb34615508d494a2",
+    "refs/remotes/origin/codex/close-current-task-docs": "7bd0da201f72442515754c987545285d3e46dcb8",
+    "refs/remotes/origin/codex/closeout-admission-20261201": "3754d62222d965fe5f8babf4ec643e477c1c5ec4",
+    "refs/remotes/origin/codex/closeout-tool-evidence": "ed2b830197017ea6a6717f8dfdd8bddb780b97e8",
+    "refs/remotes/origin/codex/cold-closeout-evidence": "4833e20b471b14453d10b9ac8975ee4058d7669c",
+    "refs/remotes/origin/codex/context-agent-reaudit-fixes": "7a2ca2d9c663144e6f33bd25614221f21e1220d3",
+    "refs/remotes/origin/codex/context-verification-consistency": "7a2ca2d9c663144e6f33bd25614221f21e1220d3",
+    "refs/remotes/origin/codex/decision-p0-20261210": "2b6f6ca9540b055fe2c92bf9cf546cda008f0629",
+    "refs/remotes/origin/codex/delivery-cache-integration-20261202": "611bfba971c8cbac762a1a83fe60e5fdf0b5c7c8",
+    "refs/remotes/origin/codex/delivery-ci-dispatch-20261203": "483c074be569a6dc5ab2620293826739bc5f0f57",
+    "refs/remotes/origin/codex/delivery-integrity-20261202": "25fadfa3dbe1a4fc6b52aff408895d91f9114464",
+    "refs/remotes/origin/codex/delivery-workflow-20261202": "e751fa5a4c373198c178352dcec78bf38d048803",
+    "refs/remotes/origin/codex/delivery-workflow-release-20261202": "e751fa5a4c373198c178352dcec78bf38d048803",
+    "refs/remotes/origin/codex/headless-output-budget": "275447d4d30cefbaa8766c7af4061c6c4df29bc6",
+    "refs/remotes/origin/codex/judgment-citations-20261212": "6579f2f01cce71abb642779082960ec7e8992322",
+    "refs/remotes/origin/codex/judgment-revision-20261212": "383e7ece8b70b00d1818235ed5bc400b0dfb1f2a",
+    "refs/remotes/origin/codex/product-judgment-audit-20261209": "146d70ab2a851bd3f80c074255473860f16c395f",
+    "refs/remotes/origin/codex/shift-handoff-20261212": "6b7a19d50c3ca57b0c7360367d075397a6d40c5b",
+    "refs/remotes/origin/codex/subagent-research-trial": "cfd607549f4ba01a38df574084a92dfc06d70609",
+    "refs/remotes/origin/codex/subagent-review-closure": "8b1835db89343b68585748f66f0ccffa40596a6f",
+    "refs/remotes/origin/codex/subagent-review-optimizations": "091c2efde2723cc377e5d756e79c8359af92ed02",
+    "refs/remotes/origin/codex/subagent-verified-delivery": "26427790f360012300493f2ea1da5255f8726699",
+    "refs/remotes/origin/codex/task-note-continuation-focus-20261209": "c22058f9f6f9cd2642d680802862aa37e2ea89a7",
+    "refs/remotes/origin/codex/task-note-evidence-projection-20261209": "c80c6e592321a1f342e2cb11f0abddeca60b296f",
+    "refs/remotes/origin/codex/v5-audit-closeout": "7a6ecdf846b212311706a5aea0f8bdd95c8e863d",
+    "refs/remotes/origin/cursor/cloud-agent-environment-82f2": "bb9ec46813a8b4dca35242f5da80ab2df6aaa004",
+    "refs/remotes/origin/main": "ac29853e0d9e7d3c4fdaea7de449188a76d39df3"
+  }
+}

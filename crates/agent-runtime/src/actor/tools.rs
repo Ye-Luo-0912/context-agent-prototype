@@ -143,6 +143,17 @@ fn not_applied_effect_output(output: ToolOutput, error: &str) -> ToolOutput {
     )
 }
 
+impl OperationCompletion {
+    fn failed_note_settlement(&self) -> bool {
+        self.recovery_required.is_some()
+            && self.kind == OpKind::Tool
+            && self
+                .tool_identity
+                .as_ref()
+                .is_some_and(|tool| tool.tool_name == "task.notes")
+    }
+}
+
 /// The dispatcher or preparation path failed while cleaning staged state.
 /// Core has already installed its recovery fence and deliberately keeps the
 /// operation queryable, so this projection must not preserve proposed
@@ -1354,14 +1365,7 @@ impl RuntimeActor {
         if let Some(reason) = completion.recovery_required.clone() {
             let boundary = match completion.kind {
                 OpKind::Model => "provider attempt accounting",
-                OpKind::Tool
-                    if completion
-                        .tool_identity
-                        .as_ref()
-                        .is_some_and(|tool| tool.tool_name == "task.notes") =>
-                {
-                    "task note settlement"
-                }
+                OpKind::Tool if completion.failed_note_settlement() => "task note settlement",
                 _ => "prepared-effect cleanup",
             };
             self.require_effect_recovery(format!(
@@ -1704,6 +1708,7 @@ impl RuntimeActor {
         op_tx: &mpsc::Sender<OperationCompletion>,
         proof_tx: &mpsc::Sender<turn::DeferredProofRefresh>,
     ) {
+        let note_settlement_failed = completion.failed_note_settlement();
         let op_scope_id = completion.operation.scope_id;
         let context_ack = completion.context_ack;
         let model_role = completion.model_role.unwrap_or_default();
@@ -2471,7 +2476,10 @@ impl RuntimeActor {
                     .await;
                     final_audit_failed = true;
                 }
-                if final_audit_failed {
+                // Publish the failed tool receipt, then settle the input and
+                // batch. RecoveryRequired alone does not stop advance_turn.
+                // An ordinary revision conflict can still return to the model.
+                if final_audit_failed || note_settlement_failed {
                     if let Err(error) = self.close_tool_frames().await {
                         let _ = self
                             .core

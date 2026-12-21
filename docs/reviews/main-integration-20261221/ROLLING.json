@@ -1,0 +1,62 @@
+{
+  "platform": "win32",
+  "protocol": "context-service stdio v1",
+  "binary_sha256": "9bab412f388fed398a88da94568ff7c57cda51ca695d93532a241eb07de9712a",
+  "body_bytes_per_revision": 2048,
+  "samples_per_scale": 3,
+  "archive_controls": {
+    "missing_rejected": true,
+    "changed_rejected": true,
+    "restored_exact_bytes": true,
+    "same_snapshot": {
+      "tasks": 128,
+      "inline_bytes": 326146,
+      "manifest_bytes": 27023,
+      "manifest_sha256": "2afa64596826e504a9da48ff7b0122cd828a57f11aace5020d84841f5fc7b23e",
+      "referenced_bodies": 127,
+      "referenced_body_bytes": 323380,
+      "all_transcripts_equal": true
+    },
+    "legacy_checkpoint_restored": true,
+    "legacy_checkpoint_sha256": "29d969dc46cbde11d4810d6d05f211c2f5e9a5f1cf412c540d5b4685b922035b"
+  },
+  "steady_rewrites": [
+    {
+      "tasks": 1,
+      "cold_transcripts": 0,
+      "hot_workload_tasks": 1,
+      "latest_checkpoint_bytes": 10259,
+      "body_store_objects": 0,
+      "body_store_bytes": 0,
+      "refocus_versions": {
+        "0": 3
+      }
+    },
+    {
+      "tasks": 32,
+      "cold_transcripts": 31,
+      "hot_workload_tasks": 3,
+      "latest_checkpoint_bytes": 11241,
+      "body_store_objects": 33,
+      "body_store_bytes": 96239,
+      "refocus_versions": {
+        "0": 3,
+        "16": 0,
+        "29": 1
+      }
+    },
+    {
+      "tasks": 128,
+      "cold_transcripts": 127,
+      "hot_workload_tasks": 3,
+      "latest_checkpoint_bytes": 29491,
+      "body_store_objects": 131,
+      "body_store_bytes": 353010,
+      "refocus_versions": {
+        "0": 3,
+        "64": 0,
+        "125": 1
+      }
+    }
+  ]
+}

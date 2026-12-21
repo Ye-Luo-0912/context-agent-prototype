@@ -160,7 +160,10 @@ pub async fn build_context_engine(
                 max_compactor_tokens_per_maintain: budget.max_tokens_per_maintain,
                 compact_failure_backoff_maintains: budget.compact_failure_backoff_maintains,
                 ..RollingConfig::default()
-            });
+            })
+            .with_checkpoint_store(Arc::new(
+                agent_workspace::ContextCheckpointFiles::open(state_dir.to_path_buf())?,
+            ));
             Ok(Arc::new(match compactor {
                 Some(compactor) => engine.with_compactor(compactor),
                 None => engine,
@@ -2051,9 +2054,10 @@ mod tests {
         let main = Arc::new(CountingMain {
             calls: Arc::clone(&main_calls),
         });
+        let work = tempfile::tempdir().unwrap();
         let engine = build_context_engine(
             ContextPolicy::Rolling,
-            std::path::Path::new("unused-by-rolling"),
+            work.path(),
             Some(main),
             Some(Arc::new(FailingMaintenance)),
             &MaintenanceBudget::default(),
@@ -2138,9 +2142,10 @@ mod maintenance_budget_tests {
             ..budget
         };
         assert!(!zero.allows_calls());
+        let work = tempfile::tempdir().unwrap();
         let engine = build_context_engine(
             ContextPolicy::Rolling,
-            std::path::Path::new("unused-by-rolling"),
+            work.path(),
             Some(Arc::new(ZeroBudgetModel)),
             None,
             &zero,
