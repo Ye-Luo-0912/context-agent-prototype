@@ -1,0 +1,70 @@
+arm,phase,attempt,role,input_tokens,cached_input_tokens,output_tokens,output_cap,gateway,tools_changed,markers,estimated,budget,research_selected,missing_rules,complete_current_ranges,reads
+choice,initial,1,parent,4383,0,47,3072,response_id_sha256,,scope,3513,7168,1,region shipping entry catalog promotions quote,,entry@1-19
+choice,initial,2,parent,5137,3328,199,3072,response_id_sha256,False,scope,4124,7168,1,region shipping catalog promotions quote,entry@1-19,region@1-152 shipping@1-7 catalog@1-67 quote@1-7 promotions@1-4
+choice,initial,3,parent,8783,1792,81,3072,response_id_sha256,True,,6996,7168,0,entry,promotions@1-4 quote@1-7 catalog@1-67 shipping@1-7 region@1-152,entry@1-19
+choice,initial,4,parent,7638,3584,82,3072,response_id_sha256,False,,5972,7168,0,region,entry@1-19 promotions@1-4 quote@1-7 catalog@1-67 shipping@1-7,region@1-152
+choice,initial,5,parent,7434,4096,154,3072,response_id_sha256,False,,6070,7168,0,shipping catalog,entry@1-19 region@1-152 promotions@1-4 quote@1-7,catalog@1-67 shipping@1-7
+choice,initial,6,parent,8898,3584,297,3072,response_id_sha256,False,,7124,7168,0,entry promotions quote,catalog@1-67 shipping@1-7 region@1-152,entry@1-19 quote@1-7 promotions@1-4 shipping@1-7
+choice,initial,7,parent,8653,6144,82,3072,response_id_sha256,False,,6766,7168,0,region,catalog@1-67 shipping@1-7 entry@1-19 quote@1-7 promotions@1-4 shipping@1-7,region@1-152
+choice,initial,8,parent,8095,3584,81,3072,response_id_sha256,False,,6606,7168,0,catalog,entry@1-19 quote@1-7 promotions@1-4 shipping@1-7 region@1-152,catalog@1-67
+choice,initial,9,parent,8825,3584,224,3072,response_id_sha256,False,,7071,7168,0,entry promotions quote,catalog@1-67 region@1-152 shipping@1-7,entry@1-19 quote@1-7 promotions@1-4
+choice,initial,10,parent,7929,5888,155,3072,response_id_sha256,False,,6264,7168,0,region shipping,catalog@1-67 entry@1-19 quote@1-7 promotions@1-4,shipping@1-7 region@1-152
+choice,initial,11,parent,7906,0,81,3072,response_id_sha256,False,,6467,7168,0,catalog,entry@1-19 quote@1-7 promotions@1-4 shipping@1-7 region@1-152,catalog@1-67
+choice,initial,12,parent,8786,5888,122,3072,response_id_sha256,False,,7065,7168,0,entry promotions quote,catalog@1-67 region@1-152 shipping@1-7,entry@1-19 quote@1-7 promotions@1-4
+choice,initial,13,parent,7827,5888,101,3072,response_id_sha256,False,,6244,7168,0,region shipping,catalog@1-67 entry@1-19 quote@1-7 promotions@1-4,
+choice,initial,14,parent,7945,6912,121,3072,response_id_sha256,False,,6353,7168,0,region shipping,catalog@1-67 entry@1-19 quote@1-7 promotions@1-4,shipping@1-7 region@1-60
+choice,initial,15,parent,8773,3584,264,3072,response_id_sha256,False,,7029,7168,0,region,entry@1-19 quote@1-7 promotions@1-4 shipping@1-7 region@1-60 catalog@1-67,
+choice,reopen,16,parent,7614,3328,440,3072,response_id_sha256,True,scope,6124,7168,1,region shipping catalog promotions quote,entry@1-19,entry@1-19 catalog@1-67 quote@1-7 promotions@1-4 shipping@1-7 region@120-152
+choice,reopen,17,parent,8998,1792,263,3072,response_id_sha256,True,,7113,7168,1,,region@120-152 shipping@1-7 promotions@1-4 quote@1-7 catalog@1-67 entry@1-19,
+choice,correction,18,parent,6810,3328,236,3072,response_id_sha256,True,scope,5498,7168,1,region shipping catalog promotions quote,entry@1-19,catalog@1-67 quote@1-7 promotions@1-4 region@1-152 shipping@1-7 entry@1-19
+choice,correction,19,parent,7385,3328,297,3072,response_id_sha256,True,,6212,7168,0,catalog,entry@1-19 shipping@1-7 region@1-152 promotions@1-4 quote@1-7,catalog@1-20 quote@1-7 promotions@1-4 shipping@1-7
+choice,correction,20,parent,7208,4096,82,3072,response_id_sha256,False,,5926,7168,0,region,catalog@1-20 quote@1-7 promotions@1-4 shipping@1-7 entry@1-19,region@1-152
+choice,correction,21,parent,7743,4096,405,3072,response_id_sha256,False,,6497,7168,0,entry catalog,region@1-152 shipping@1-7 promotions@1-4 quote@1-7,
+solo,initial,1,parent,4135,3328,60,3072,response_id_sha256,,,3294,7168,0,region shipping entry catalog promotions quote,,
+solo,initial,2,parent,4511,3584,110,3072,response_id_sha256,False,,3676,7168,0,region shipping entry catalog promotions quote,,
+solo,initial,3,parent,4962,1792,61,3072,response_id_sha256,True,,4088,7168,0,region shipping entry catalog promotions quote,,
+solo,initial,4,parent,5122,4096,59,3072,response_id_sha256,False,,4251,7168,0,region shipping entry catalog promotions quote,,
+solo,initial,5,parent,5311,4352,161,3072,response_id_sha256,False,,4350,7168,0,region shipping entry catalog promotions quote,,
+solo,initial,6,parent,5936,4352,236,3072,response_id_sha256,False,,4799,7168,0,region shipping entry catalog promotions quote,,entry@1-19 quote@1-7 promotions@1-4 catalog@1-67 shipping@1-7 region@1-152
+solo,initial,7,parent,8783,3584,47,3072,response_id_sha256,True,,6997,7168,0,entry,region@1-152 shipping@1-7 catalog@1-67 promotions@1-4 quote@1-7,entry@1-19
+solo,initial,8,parent,8804,3584,85,3072,response_id_sha256,False,,7063,7168,0,promotions quote,entry@1-19 region@1-152 shipping@1-7 catalog@1-67,quote@1-7 promotions@1-4
+solo,initial,9,parent,7271,4096,47,3072,response_id_sha256,False,,6038,7168,0,catalog,entry@1-19 quote@1-7 promotions@1-4 region@1-152 shipping@1-7,catalog@1-67
+solo,initial,10,parent,7849,4352,104,3072,response_id_sha256,False,,6255,7168,0,region shipping,entry@1-19 quote@1-7 promotions@1-4 catalog@1-67,shipping@1-7 region@1-152
+solo,initial,11,parent,6973,3584,227,3072,response_id_sha256,False,,5738,7168,0,entry catalog promotions quote,shipping@1-7 region@1-152,entry@1-19 quote@1-7 promotions@1-4 catalog@1-67
+solo,initial,12,parent,7892,3584,121,3072,response_id_sha256,False,,6247,7168,0,region shipping,entry@1-19 quote@1-7 promotions@1-4 catalog@1-67,shipping@1-7 region@1-152
+solo,initial,13,parent,6991,3584,227,3072,response_id_sha256,False,,5743,7168,0,entry catalog promotions quote,shipping@1-7 region@1-152,entry@1-19 quote@1-7 promotions@1-4 catalog@1-67
+solo,initial,14,parent,7847,6912,121,3072,response_id_sha256,False,,6238,7168,0,region shipping,entry@1-19 quote@1-7 promotions@1-4 catalog@1-67,shipping@1-7 region@1-152
+solo,initial,15,parent,6953,5888,227,3072,response_id_sha256,False,,5736,7168,0,entry catalog promotions quote,shipping@1-7 region@1-152,entry@1-19 quote@1-7 promotions@1-4 catalog@1-67
+solo,initial,16,parent,7850,6912,66,3072,response_id_sha256,False,,6240,7168,0,region shipping,entry@1-19 quote@1-7 promotions@1-4 catalog@1-67,shipping@1-7
+solo,initial,17,parent,8109,6912,264,3072,response_id_sha256,False,,6429,7168,0,region,entry@1-19 quote@1-7 promotions@1-4 catalog@1-67 shipping@1-7,
+solo,initial,18,parent,8388,7168,264,3072,response_id_sha256,False,,6700,7168,0,region,entry@1-19 quote@1-7 promotions@1-4 catalog@1-67 shipping@1-7,
+solo,reopen,19,parent,8157,3328,162,3072,response_id_sha256,False,,6414,7168,0,region shipping catalog promotions quote,entry@1-19,quote@1-7 shipping@1-7 promotions@1-4 region@1-152
+solo,reopen,20,parent,8733,2304,84,3072,response_id_sha256,True,,7129,7168,0,catalog,quote@1-7 shipping@1-7 promotions@1-4 region@1-152 entry@1-19,catalog@1-67 entry@1-19
+solo,reopen,21,parent,7732,3584,162,3072,response_id_sha256,True,,6106,7168,0,region shipping promotions quote,catalog@1-67 entry@1-19,quote@1-7 shipping@1-7 promotions@1-4 region@1-152
+solo,reopen,22,parent,8061,3584,47,3072,response_id_sha256,False,,6643,7168,0,catalog,quote@1-7 shipping@1-7 promotions@1-4 region@1-152 entry@1-19,catalog@1-67
+solo,reopen,23,parent,7379,3584,161,3072,response_id_sha256,False,,5809,7168,0,region shipping entry promotions quote,catalog@1-67,entry@1-19 quote@1-7 shipping@1-7 promotions@1-4
+solo,reopen,24,parent,8759,512,264,3072,response_id_sha256,True,,6944,7168,0,,catalog@1-67 entry@1-19 quote@1-7 shipping@1-7 promotions@1-4 region@1-152 catalog@1-67 entry@1-19 quote@1-7 shipping@1-7 promotions@1-4,
+automatic,initial,1,child,1230,0,166,768,candidate_by_time_and_tokens,,child_policy child_tool child_tool_original,,,,,,
+automatic,initial,2,child,1872,0,313,768,response_id_sha256,False,child_policy child_tool child_tool_original,,,,,,
+automatic,initial,3,child,4694,0,83,768,response_id_sha256,False,child_policy child_tool child_tool_original,,,,,,
+automatic,initial,4,child,3380,1280,156,768,response_id_sha256,False,child_policy child_tool child_tool_original,,,,,,
+automatic,initial,5,child,4875,2816,156,768,response_id_sha256,False,child_policy child_tool child_tool_original,,,,,,
+automatic,initial,6,parent,4591,3328,194,3072,response_id_sha256,True,handoff,3601,7168,0,region shipping entry catalog promotions quote,,
+automatic,initial,7,parent,5000,3584,236,3072,response_id_sha256,False,handoff,4069,7168,0,region shipping entry catalog promotions quote,,entry@1-19 catalog@1-67 promotions@1-4 quote@1-7 region@1-152 shipping@1-7
+automatic,initial,8,parent,8784,3584,81,3072,response_id_sha256,False,,6997,7168,0,entry,shipping@1-7 region@1-152 quote@1-7 promotions@1-4 catalog@1-67,entry@1-19
+automatic,initial,9,parent,7449,4096,81,3072,response_id_sha256,False,handoff,6019,7168,0,catalog,entry@1-19 shipping@1-7 region@1-152 quote@1-7 promotions@1-4,catalog@1-67
+automatic,initial,10,parent,7903,4096,225,3072,response_id_sha256,False,handoff,6120,7168,0,region promotions quote,entry@1-19 catalog@1-67 shipping@1-7,quote@1-7 promotions@1-4 region@1-152
+automatic,initial,11,parent,7622,3584,225,3072,response_id_sha256,False,handoff,6164,7168,0,shipping entry catalog,quote@1-7 promotions@1-4 region@1-152,catalog@36-67 entry@1-19 shipping@1-7
+automatic,initial,12,parent,8878,3584,81,3072,response_id_sha256,False,handoff,7103,7168,0,catalog,catalog@36-67 entry@1-19 shipping@1-7 region@1-152 promotions@1-4 quote@1-7,catalog@1-30
+automatic,initial,13,parent,7961,5632,225,3072,response_id_sha256,False,handoff,6182,7168,0,region promotions quote,catalog@36-67 entry@1-19 shipping@1-7 catalog@1-30,quote@1-7 promotions@1-4 region@1-152
+automatic,initial,14,parent,8677,3584,81,3072,response_id_sha256,False,,6995,7168,0,entry,catalog@1-30 quote@1-7 promotions@1-4 region@1-152 shipping@1-7,entry@1-19
+automatic,initial,15,parent,8714,7424,83,3072,response_id_sha256,False,,7041,7168,0,shipping,catalog@1-30 quote@1-7 promotions@1-4 region@1-152 entry@1-19,shipping@1-7
+automatic,initial,16,parent,8309,3584,81,3072,response_id_sha256,False,handoff,6705,7168,0,catalog,quote@1-7 promotions@1-4 region@1-152 entry@1-19 shipping@1-7,catalog@1-67
+automatic,initial,17,parent,8061,4096,225,3072,response_id_sha256,False,handoff,6299,7168,0,region promotions quote,entry@1-19 shipping@1-7 catalog@1-67,quote@1-7 promotions@1-4 region@1-40
+automatic,initial,18,parent,9166,6656,82,3072,response_id_sha256,False,handoff,7140,7168,0,region,entry@1-19 shipping@1-7 catalog@1-67 quote@1-7 promotions@1-4 region@1-40,region@139-152
+automatic,initial,19,parent,9064,3584,264,3072,response_id_sha256,False,,7139,7168,0,,shipping@1-7 catalog@1-67 quote@1-7 promotions@1-4 region@1-40 region@139-152 entry@1-19,
+automatic,initial,20,parent,9000,3584,154,3072,response_id_sha256,False,,7131,7168,0,entry,catalog@1-67 quote@1-7 promotions@1-4 region@1-40 region@139-152 shipping@1-7,entry@1-19 shipping@1-7
+automatic,initial,21,parent,7726,3584,264,3072,response_id_sha256,False,handoff,6257,7168,0,catalog,quote@1-7 promotions@1-4 region@1-40 region@139-152 entry@1-19 shipping@1-7,
+automatic,reopen,22,child,1230,1152,166,768,candidate_by_time_and_tokens,True,child_policy child_tool child_tool_original,,,,,,
+automatic,reopen,23,child,1872,1756,305,768,response_id_sha256,False,child_policy child_tool child_tool_original,,,,,,
+automatic,reopen,24,parent,6816,768,264,3072,response_id_sha256,True,,5144,7168,0,region shipping catalog promotions quote,entry@1-19,

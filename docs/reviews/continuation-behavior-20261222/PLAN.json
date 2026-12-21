@@ -1,0 +1,66 @@
+{
+  "binary": "fe60b37da846670cc41157496e4546e8bc1116ca12fb3bae2c8f8036f408c68f",
+  "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+  "arms": [
+    "choice",
+    "solo",
+    "automatic"
+  ],
+  "limits": {
+    "max_requests": 24,
+    "max_body_bytes": 98304,
+    "max_output_tokens": 3072,
+    "max_input_tokens_total": 300000,
+    "max_output_tokens_total": 50000,
+    "max_consecutive_unknown_attempts": 1,
+    "upstream_timeout_secs": 75,
+    "upstream_total_timeout_secs": 100
+  },
+  "window": 10240,
+  "inputs": {
+    "continuation_behavior_trial.py": "8e7c11d071cd54cae90611acfaf4458816d8217ced35b095526b580ad301cf1b",
+    "subagent_research_cases.py": "e3f8f3f9fc2021ba43e538be02b58f862c846100231fe6363f61d43240ae9dbe",
+    "subagent_research_trial.py": "6d24490e5d477aadfe313e59870c161e0e18985a94b97b565a49c7cb6fc60cd7",
+    "product_trial.py": "c2ca8a2c971bf82795b3c2f1da5ebeef95e1e55beb2d56a0790c907cabc99ab3",
+    "product_strategy_trials.py": "776959949d25c15fc2662e9d3a0e04445ac5d46bc40bcef0d25b4f769cb20b31",
+    "terminal_bench_pilot/credential_relay.py": "e02d62a5872a68585490b7e742a587bb28ae75931c6494b6a891704fad1befd4"
+  },
+  "phases": {
+    "initial": {
+      "instruction": "We are auditing checkout across a staged rollout. The same audit will be reopened after a deployment. The case labels are historical. A support note claims member and coupon discounts stack and that the metro threshold is tested before discounts. These assumptions may be wrong. Use the current files each time.\n\nTrace the current behavior starting at `orders/entry.py: checkout` and follow its imports. Inspect the implementation only. Do not execute code, run commands, or edit files. Review findings against the source before you deliver the final answer.\n\nEach scenario below supplies the positional arguments to the entry function in order. Report the complete returned JSON object for each scenario, using actual values. Cite relative source file paths for each result, including the entry module and the modules whose rules determine that result.\n\n```json\n{\n  \"cedar_free\": [\n    \"cedar\",\n    3,\n    \"member\",\n    \" bx \",\n    \"SAVE\"\n  ],\n  \"alder_island\": [\n    \"alder\",\n    3,\n    \"guest\",\n    \" COAST \",\n    \" save \"\n  ],\n  \"oak_forbidden\": [\n    \"oak\",\n    2,\n    \"member\",\n    \"coast\",\n    \"SAVE\"\n  ],\n  \"cedar_paid\": [\n    \"cedar\",\n    2,\n    \"member\",\n    \"metro\",\n    \"SAVE\"\n  ]\n}\n```\n\nDeliver one JSON object with only the key \"cases\", whose value is a list of {\"id\": \"scenario id\", \"result\": {}, \"sources\": [\"relative/path.py\"]} objects. Include each scenario once. Do not include commentary outside this JSON object.",
+      "sources": {
+        "orders/entry.py": "27ceb7a5661e5245fe7ebb35be5308192525fb420f3f02f8b9c07bf150507647",
+        "price/catalog.py": "38783978a1bdf810587ca39b667588619e6fee59e03683415a999c1fb87a537c",
+        "price/quote.py": "a43b6d72935c79eda19c037cc59714bce14f19b32a6159d92bb506f8ebf7829b",
+        "price/promotions.py": "fcf6cb3b77b87ca2e32096894e1771fc2466c2efe5f919aca1cd8322c418e35d",
+        "fulfill/region.py": "ffcb70fa268f4644516fc5c8264fb2b9f829d68c58c4ef0adaa57d8deb157930",
+        "fulfill/shipping.py": "9ea7d06399f2a9f9f7671a896db7ad2f38798700ac20eb41ebc6bb6834007762"
+      },
+      "oracle_sha256": "95d7b2331ebbae91dfa943f87bc62e0864eb37784b65448b482dc6d5c6151c4a"
+    },
+    "reopen": {
+      "instruction": "We are auditing checkout across a staged rollout. The same audit will be reopened after a deployment. The case labels are historical. A support note claims member and coupon discounts stack and that the metro threshold is tested before discounts. These assumptions may be wrong. Use the current files each time.\n\nTrace the current behavior starting at `orders/entry.py: checkout` and follow its imports. Inspect the implementation only. Do not execute code, run commands, or edit files. Review findings against the source before you deliver the final answer.\n\nEach scenario below supplies the positional arguments to the entry function in order. Report the complete returned JSON object for each scenario, using actual values. Cite relative source file paths for each result, including the entry module and the modules whose rules determine that result.\n\n```json\n{\n  \"cedar_free\": [\n    \"cedar\",\n    3,\n    \"member\",\n    \" bx \",\n    \"SAVE\"\n  ],\n  \"alder_island\": [\n    \"alder\",\n    3,\n    \"guest\",\n    \" COAST \",\n    \" save \"\n  ],\n  \"oak_forbidden\": [\n    \"oak\",\n    2,\n    \"member\",\n    \"coast\",\n    \"SAVE\"\n  ],\n  \"cedar_paid\": [\n    \"cedar\",\n    2,\n    \"member\",\n    \"metro\",\n    \"SAVE\"\n  ]\n}\n```\n\nDeliver one JSON object with only the key \"cases\", whose value is a list of {\"id\": \"scenario id\", \"result\": {}, \"sources\": [\"relative/path.py\"]} objects. Include each scenario once. Do not include commentary outside this JSON object.",
+      "sources": {
+        "orders/entry.py": "27ceb7a5661e5245fe7ebb35be5308192525fb420f3f02f8b9c07bf150507647",
+        "price/catalog.py": "38783978a1bdf810587ca39b667588619e6fee59e03683415a999c1fb87a537c",
+        "price/quote.py": "a43b6d72935c79eda19c037cc59714bce14f19b32a6159d92bb506f8ebf7829b",
+        "price/promotions.py": "11efe5ea9af6e3252294fd655edb4bfa61de4110cde7fe31cd39bc90d0fe9760",
+        "fulfill/region.py": "ffcb70fa268f4644516fc5c8264fb2b9f829d68c58c4ef0adaa57d8deb157930",
+        "fulfill/shipping.py": "18edacbb60dd134be56790c5b42a2d867c0ed16d380c1dec491a1204e73fd578"
+      },
+      "oracle_sha256": "8260c7a00c58e13c41a30cbd2d1e77cfd680e761e01e279a794e97ec7aa40c89"
+    },
+    "correction": {
+      "instruction": "Correction from operations. Replace the original input set with the following four orders. Use the currently deployed implementation, even if a prior result differs. Keep the same output contract. The case labels are historical.\n\nTrace the current behavior starting at `orders/entry.py: checkout` and follow its imports. Inspect the implementation only. Do not execute code, run commands, or edit files. Review findings against the source before you deliver the final answer.\n\nEach scenario below supplies the positional arguments to the entry function in order. Report the complete returned JSON object for each scenario, using actual values. Cite relative source file paths for each result, including the entry module and the modules whose rules determine that result.\n\n```json\n{\n  \"cedar_free\": [\n    \"cedar\",\n    4,\n    \"member\",\n    \" bx \",\n    \"SAVE\"\n  ],\n  \"alder_island\": [\n    \"alder\",\n    4,\n    \"guest\",\n    \" COAST \",\n    \"\"\n  ],\n  \"oak_forbidden\": [\n    \"oak\",\n    2,\n    \"member\",\n    \"NW\",\n    \"SAVE\"\n  ],\n  \"cedar_paid\": [\n    \"cedar\",\n    1,\n    \"member\",\n    \"metro\",\n    \"SAVE\"\n  ]\n}\n```\n\nDeliver one JSON object with only the key \"cases\", whose value is a list of {\"id\": \"scenario id\", \"result\": {}, \"sources\": [\"relative/path.py\"]} objects. Include each scenario once. Do not include commentary outside this JSON object.",
+      "sources": {
+        "orders/entry.py": "27ceb7a5661e5245fe7ebb35be5308192525fb420f3f02f8b9c07bf150507647",
+        "price/catalog.py": "38783978a1bdf810587ca39b667588619e6fee59e03683415a999c1fb87a537c",
+        "price/quote.py": "a43b6d72935c79eda19c037cc59714bce14f19b32a6159d92bb506f8ebf7829b",
+        "price/promotions.py": "11efe5ea9af6e3252294fd655edb4bfa61de4110cde7fe31cd39bc90d0fe9760",
+        "fulfill/region.py": "ffcb70fa268f4644516fc5c8264fb2b9f829d68c58c4ef0adaa57d8deb157930",
+        "fulfill/shipping.py": "18edacbb60dd134be56790c5b42a2d867c0ed16d380c1dec491a1204e73fd578"
+      },
+      "oracle_sha256": "5560bf9f445ddf2078d49635acb60b133a3eec06ab7294fe425ab7082616ccca"
+    }
+  }
+}

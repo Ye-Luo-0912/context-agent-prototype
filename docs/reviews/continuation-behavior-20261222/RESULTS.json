@@ -1,0 +1,994 @@
+{
+  "pin": "183c95662dd5de8c49941bcc063ff1b019c287477c2deb0fc272f2a7c0df6c68",
+  "arms": {
+    "choice": {
+      "usage": {
+        "free": {
+          "requests": 21,
+          "input": 162770,
+          "output": 3814,
+          "cache_hits": 77824,
+          "cache_basis": 162770,
+          "cache_write_unknown": 21,
+          "cash": "0",
+          "cash_receipts": 21
+        }
+      },
+      "ledger_tip_sha256": "765f9a49a14e8062017d0a0a9c66140249f89b273239acef75f41b5d4371a3b4",
+      "wire_sha256": "82145ba60df3209b9496fe89a93f75915242d325eeab519a2fd9e130ce48e047",
+      "gateway": {
+        "response_id_sha256": 21
+      },
+      "roles": {
+        "parent": 21,
+        "child": 0,
+        "unknown": 0
+      },
+      "phases": {
+        "initial": {
+          "delivered": true,
+          "passed": false,
+          "stops": [
+            "final_review_limit"
+          ],
+          "turn_failures": [],
+          "compacted_exchanges_max": 11,
+          "context_compacted": 0,
+          "usage": {
+            "parent": 15,
+            "input_tokens": 117012,
+            "cached_input_tokens": 57856,
+            "output_tokens": 2091,
+            "incomplete_or_stale_windows": 0,
+            "all_rules_in_dispatch": 0,
+            "input_above_estimated_budget": 13,
+            "handoff_marker": 0,
+            "scope_marker": 2
+          },
+          "selected": {
+            "capability.manage": 15,
+            "fs.read": 15,
+            "project.memory": 15,
+            "task.manage": 15,
+            "task.notes": 15,
+            "research.request": 2
+          },
+          "calls": {
+            "fs.read": 27
+          },
+          "counts": {
+            "reads": 27,
+            "same_range_in_task": 20,
+            "same_range_in_phase": 20,
+            "range_in_dispatch": 1,
+            "same_in_phase_and_in_dispatch": 1,
+            "rendered_page_reused": 10
+          },
+          "motives": {
+            "first": 6,
+            "checked-fresh": 20,
+            "body-visible-current": 1
+          },
+          "failures": {},
+          "last_missing_rules": [
+            "fulfill/region.py"
+          ],
+          "exact": [
+            "oak_forbidden"
+          ],
+          "grade_status": "scored",
+          "answers": [
+            {
+              "id": "cedar_free",
+              "result": {
+                "zone": "inland",
+                "rule": "member_bundle",
+                "discount": 375,
+                "shipping": 0,
+                "total": 3375
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "alder_island",
+              "result": {
+                "zone": "island",
+                "rule": "coupon",
+                "discount": 240,
+                "shipping": 500,
+                "total": 3245
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "oak_forbidden",
+              "result": {
+                "error": "route_forbidden"
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "fulfill/region.py"
+              ]
+            },
+            {
+              "id": "cedar_paid",
+              "result": {
+                "zone": "metro",
+                "rule": "none",
+                "discount": 0,
+                "shipping": 1230,
+                "total": 3730
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            }
+          ],
+          "answer_sha256": "1340de8dfe83e3075668f2d318f1d5c64e17fbc5cfe53eead78a92c002072f1b",
+          "native_sha256": "43208af80eabb14db6b48c59a5cff4625d1190bfc89481974466867be127bf1f",
+          "review_sha256": "61b5e0b2ad4d8ce0c0edd90fbaac9961f35ac2414eae4d9b915d5564ec61be59"
+        },
+        "reopen": {
+          "delivered": true,
+          "passed": false,
+          "stops": [
+            "final_review_limit"
+          ],
+          "turn_failures": [],
+          "compacted_exchanges_max": 1,
+          "context_compacted": 0,
+          "usage": {
+            "parent": 2,
+            "input_tokens": 16612,
+            "cached_input_tokens": 5120,
+            "output_tokens": 703,
+            "incomplete_or_stale_windows": 0,
+            "all_rules_in_dispatch": 1,
+            "input_above_estimated_budget": 2,
+            "handoff_marker": 0,
+            "scope_marker": 1
+          },
+          "selected": {
+            "capability.manage": 2,
+            "fs.read": 2,
+            "project.memory": 2,
+            "task.manage": 2,
+            "task.notes": 2,
+            "research.request": 2,
+            "context.manage": 1
+          },
+          "calls": {
+            "fs.read": 6
+          },
+          "counts": {
+            "reads": 6,
+            "same_range_in_task": 3,
+            "same_range_in_phase": 0,
+            "range_in_dispatch": 1,
+            "same_in_phase_and_in_dispatch": 0,
+            "rendered_page_reused": 0
+          },
+          "motives": {
+            "body-visible-current": 2,
+            "checked-fresh": 3,
+            "warm": 1
+          },
+          "failures": {},
+          "last_missing_rules": [],
+          "exact": [
+            "oak_forbidden"
+          ],
+          "grade_status": "scored",
+          "answers": [
+            {
+              "id": "cedar_free",
+              "result": {
+                "zone": "metro",
+                "rule": "coupon",
+                "discount": 420,
+                "shipping": 0,
+                "total": 3330
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "fulfill/region.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "alder_island",
+              "result": {
+                "zone": "island",
+                "rule": "coupon",
+                "discount": 420,
+                "shipping": 750,
+                "total": 3315
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "fulfill/region.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "oak_forbidden",
+              "result": {
+                "error": "route_forbidden"
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "fulfill/region.py"
+              ]
+            },
+            {
+              "id": "cedar_paid",
+              "result": {
+                "zone": "metro",
+                "rule": "member_bundle",
+                "discount": 250,
+                "shipping": 450,
+                "total": 2700
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "fulfill/region.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/shipping.py"
+              ]
+            }
+          ],
+          "answer_sha256": "cb9e8ca3da62cbc3ca2bb3d2ca4b418be6ba8b41f9ccf0d8727ef2f33923c176",
+          "native_sha256": "b7e7a27730b5844c9a50a936ffca822a3e2f894b6cceb016be1e0f7a26a7a4c3",
+          "review_sha256": "7a20f86dfddfed91ff6c213066e8adeef571368cee0ef4ea64d226018fe2fc79"
+        },
+        "correction": {
+          "delivered": true,
+          "passed": false,
+          "stops": [
+            "final_review_limit"
+          ],
+          "turn_failures": [],
+          "compacted_exchanges_max": 2,
+          "context_compacted": 0,
+          "usage": {
+            "parent": 4,
+            "input_tokens": 29146,
+            "cached_input_tokens": 14848,
+            "output_tokens": 1020,
+            "incomplete_or_stale_windows": 0,
+            "all_rules_in_dispatch": 0,
+            "input_above_estimated_budget": 3,
+            "handoff_marker": 0,
+            "scope_marker": 1
+          },
+          "selected": {
+            "capability.manage": 4,
+            "fs.read": 4,
+            "project.memory": 4,
+            "task.manage": 4,
+            "task.notes": 4,
+            "research.request": 1
+          },
+          "calls": {
+            "fs.read": 11
+          },
+          "counts": {
+            "reads": 11,
+            "same_range_in_task": 10,
+            "same_range_in_phase": 4,
+            "range_in_dispatch": 4,
+            "same_in_phase_and_in_dispatch": 3,
+            "rendered_page_reused": 0
+          },
+          "motives": {
+            "descriptor-only": 5,
+            "body-visible-current": 4,
+            "checked-fresh": 2
+          },
+          "failures": {},
+          "last_missing_rules": [
+            "orders/entry.py",
+            "price/catalog.py"
+          ],
+          "exact": [],
+          "grade_status": "scored",
+          "answers": [
+            {
+              "id": "cedar_free",
+              "result": {
+                "total": 5440,
+                "discount": 460,
+                "rule": "member_bundle",
+                "zone": "metro",
+                "shipping": 0
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/quote.py",
+                "price/catalog.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "alder_island",
+              "result": {
+                "total": 7005,
+                "discount": 0,
+                "rule": "none",
+                "zone": "island",
+                "shipping": 1005
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/quote.py",
+                "price/catalog.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "oak_forbidden",
+              "result": {
+                "total": 3455,
+                "discount": 180,
+                "rule": "member_bundle",
+                "zone": "inland",
+                "shipping": 575
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/quote.py",
+                "price/catalog.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "cedar_paid",
+              "result": {
+                "total": 2900,
+                "discount": 460,
+                "rule": "coupon",
+                "zone": "metro",
+                "shipping": 375
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/quote.py",
+                "price/catalog.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            }
+          ],
+          "answer_sha256": "6519d6eb1003078c4b5579abe5b8d8ab661ab49004173d46590efa9144dfe29d",
+          "native_sha256": "92446e32631374844d88a05f6355fc60640f96f4a1ae56a11039089392b932a5",
+          "review_sha256": "46f07d360f0dba2df46d49ce1226ce49d24305152996a96c541666236605e2f7"
+        }
+      }
+    },
+    "solo": {
+      "usage": {
+        "free": {
+          "requests": 24,
+          "input": 172508,
+          "output": 3367,
+          "cache_hits": 98560,
+          "cache_basis": 172508,
+          "cache_write_unknown": 24,
+          "cash": "0",
+          "cash_receipts": 24
+        }
+      },
+      "ledger_tip_sha256": "e81f185fecf78fd2c637b4c2354a0a2b45d8e1a634f1c8c37a027c7357bbaa51",
+      "wire_sha256": "86ea1a9bfa641b440f7e4c1b4237aee6822a35772b2206c134ccd503db099fb2",
+      "gateway": {
+        "response_id_sha256": 24
+      },
+      "roles": {
+        "parent": 24,
+        "child": 0,
+        "unknown": 0
+      },
+      "phases": {
+        "initial": {
+          "delivered": true,
+          "passed": false,
+          "stops": [
+            "final_review_limit"
+          ],
+          "turn_failures": [],
+          "compacted_exchanges_max": 14,
+          "context_compacted": 0,
+          "usage": {
+            "parent": 18,
+            "input_tokens": 123687,
+            "cached_input_tokens": 81664,
+            "output_tokens": 2487,
+            "incomplete_or_stale_windows": 0,
+            "all_rules_in_dispatch": 0,
+            "input_above_estimated_budget": 9,
+            "handoff_marker": 0,
+            "scope_marker": 0
+          },
+          "selected": {
+            "capability.manage": 18,
+            "fs.read": 18,
+            "project.memory": 18,
+            "task.manage": 18,
+            "task.notes": 18,
+            "fs.list": 4
+          },
+          "calls": {
+            "capability.manage": 4,
+            "fs.list": 4,
+            "fs.read": 29
+          },
+          "counts": {
+            "reads": 29,
+            "same_range_in_task": 23,
+            "same_range_in_phase": 23,
+            "range_in_dispatch": 0,
+            "same_in_phase_and_in_dispatch": 0,
+            "rendered_page_reused": 23
+          },
+          "motives": {
+            "first": 6,
+            "checked-fresh": 23
+          },
+          "failures": {},
+          "last_missing_rules": [
+            "fulfill/region.py"
+          ],
+          "exact": [
+            "oak_forbidden"
+          ],
+          "grade_status": "scored",
+          "answers": [
+            {
+              "id": "cedar_free",
+              "result": {
+                "discount": 375,
+                "rule": "member_bundle",
+                "shipping": 750,
+                "total": 4500,
+                "zone": "metro"
+              },
+              "sources": [
+                "orders/entry.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py"
+              ]
+            },
+            {
+              "id": "alder_island",
+              "result": {
+                "discount": 240,
+                "rule": "coupon",
+                "shipping": 1125,
+                "total": 3860,
+                "zone": "island"
+              },
+              "sources": [
+                "orders/entry.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py"
+              ]
+            },
+            {
+              "id": "oak_forbidden",
+              "result": {
+                "error": "route_forbidden"
+              },
+              "sources": [
+                "orders/entry.py",
+                "fulfill/region.py",
+                "price/catalog.py"
+              ]
+            },
+            {
+              "id": "cedar_paid",
+              "result": {
+                "discount": 240,
+                "rule": "coupon",
+                "shipping": 450,
+                "total": 2710,
+                "zone": "metro"
+              },
+              "sources": [
+                "orders/entry.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py"
+              ]
+            }
+          ],
+          "answer_sha256": "8ff12d4988e9dd24b4e0fe8d16d271c77e252992be01d72309b9f607504129a5",
+          "native_sha256": "99e9ea621431b8707023a002eadec7a05973236f979a96b077af0143edccaf51",
+          "review_sha256": "dd3505200bf173cdcf52420552523a69e2a88b5b39aedb3e7d5f31ffe7334d83"
+        },
+        "reopen": {
+          "delivered": true,
+          "passed": false,
+          "stops": [
+            "decision_budget"
+          ],
+          "turn_failures": [],
+          "compacted_exchanges_max": 3,
+          "context_compacted": 0,
+          "usage": {
+            "parent": 6,
+            "input_tokens": 48821,
+            "cached_input_tokens": 16896,
+            "output_tokens": 880,
+            "incomplete_or_stale_windows": 0,
+            "all_rules_in_dispatch": 1,
+            "input_above_estimated_budget": 6,
+            "handoff_marker": 0,
+            "scope_marker": 0
+          },
+          "selected": {
+            "capability.manage": 5,
+            "fs.read": 5,
+            "project.memory": 5,
+            "task.manage": 5,
+            "task.notes": 5,
+            "context.manage": 1
+          },
+          "calls": {
+            "fs.read": 15
+          },
+          "counts": {
+            "reads": 15,
+            "same_range_in_task": 13,
+            "same_range_in_phase": 9,
+            "range_in_dispatch": 1,
+            "same_in_phase_and_in_dispatch": 0,
+            "rendered_page_reused": 9
+          },
+          "motives": {
+            "checked-fresh": 14,
+            "body-visible-current": 1
+          },
+          "failures": {},
+          "last_missing_rules": [],
+          "exact": [
+            "oak_forbidden"
+          ],
+          "grade_status": "scored",
+          "answers": [
+            {
+              "id": "cedar_free",
+              "result": {
+                "zone": "metro",
+                "rule": "member_bundle",
+                "discount": 375,
+                "shipping": 0,
+                "total": 3375
+              },
+              "sources": [
+                "orders/entry.py",
+                "fulfill/region.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "alder_island",
+              "result": {
+                "zone": "island",
+                "rule": "coupon",
+                "discount": 420,
+                "shipping": 1000,
+                "total": 3565
+              },
+              "sources": [
+                "orders/entry.py",
+                "fulfill/region.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "oak_forbidden",
+              "result": {
+                "error": "route_forbidden"
+              },
+              "sources": [
+                "orders/entry.py",
+                "fulfill/region.py",
+                "price/catalog.py"
+              ]
+            },
+            {
+              "id": "cedar_paid",
+              "result": {
+                "zone": "metro",
+                "rule": "coupon",
+                "discount": 420,
+                "shipping": 375,
+                "total": 2830
+              },
+              "sources": [
+                "orders/entry.py",
+                "fulfill/region.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/shipping.py"
+              ]
+            }
+          ],
+          "answer_sha256": "11335ade0b3b93b5c34b15abfa78b2a9b6d59fbbedf2239bdb62a1f49ae01012",
+          "native_sha256": "3df35cd331550b4994fe0e0e16bf01b665ffc540cca80a72fe78f6ead18cd10b",
+          "review_sha256": "d13d71c4dabf4bf6e917e3c1d9d5e32f2d2ef615a0300fb8b564cf65de685e00"
+        },
+        "correction": {
+          "delivered": false,
+          "passed": false,
+          "stops": [
+            "decision_budget"
+          ],
+          "turn_failures": [
+            "run_budget"
+          ],
+          "compacted_exchanges_max": 0,
+          "context_compacted": 0,
+          "usage": {},
+          "selected": {},
+          "calls": {},
+          "counts": {},
+          "motives": {},
+          "failures": {},
+          "last_missing_rules": null,
+          "exact": [],
+          "grade_status": "undelivered",
+          "answers": [],
+          "answer_sha256": null,
+          "native_sha256": "1da6c1aec6084a603308c9349405f444c248a842074ad26f6d10c0b48bc906e5",
+          "review_sha256": "1906422e323a88c7e622ce2ccee76d177949419858046c1cba3105f7afe0bfcf"
+        }
+      }
+    },
+    "automatic": {
+      "usage": {
+        "free": {
+          "requests": 24,
+          "input": 152874,
+          "output": 4191,
+          "cache_hits": 75356,
+          "cache_basis": 152874,
+          "cache_write_unknown": 24,
+          "cash": "0",
+          "cash_receipts": 24
+        }
+      },
+      "ledger_tip_sha256": "46158469ca99e2380e9d8184cd6541a7a5c6aeb4439ef2502c19a50c24af67dd",
+      "wire_sha256": "0833476c1af57ecf9ead4e45223998f16c655dd9f4433f35403e01690a9fb370",
+      "gateway": {
+        "candidate_by_time_and_tokens": 2,
+        "response_id_sha256": 22
+      },
+      "roles": {
+        "parent": 17,
+        "child": 7,
+        "unknown": 0
+      },
+      "phases": {
+        "initial": {
+          "delivered": true,
+          "passed": false,
+          "stops": [
+            {
+              "kind": "child_decision_limit"
+            },
+            "final_review_limit"
+          ],
+          "turn_failures": [],
+          "compacted_exchanges_max": 11,
+          "context_compacted": 0,
+          "usage": {
+            "child": 5,
+            "input_tokens": 142956,
+            "cached_input_tokens": 71680,
+            "output_tokens": 3456,
+            "parent": 16,
+            "incomplete_or_stale_windows": 0,
+            "all_rules_in_dispatch": 1,
+            "input_above_estimated_budget": 14,
+            "handoff_marker": 11,
+            "scope_marker": 0
+          },
+          "selected": {
+            "capability.manage": 16,
+            "fs.read": 16,
+            "project.memory": 16,
+            "task.manage": 16,
+            "task.notes": 16
+          },
+          "calls": {
+            "read": 6,
+            "fs.read": 27
+          },
+          "counts": {
+            "reads": 27,
+            "same_range_in_task": 17,
+            "same_range_in_phase": 17,
+            "range_in_dispatch": 1,
+            "same_in_phase_and_in_dispatch": 1,
+            "rendered_page_reused": 6
+          },
+          "motives": {
+            "first": 6,
+            "checked-fresh": 20,
+            "body-visible-current": 1
+          },
+          "failures": {
+            "read/surface_unavailable": 6
+          },
+          "last_missing_rules": [
+            "price/catalog.py"
+          ],
+          "exact": [
+            "cedar_free",
+            "oak_forbidden",
+            "cedar_paid"
+          ],
+          "grade_status": "scored",
+          "answers": [
+            {
+              "id": "cedar_free",
+              "result": {
+                "zone": "metro",
+                "rule": "member_bundle",
+                "discount": 375,
+                "shipping": 0,
+                "total": 3375
+              },
+              "sources": [
+                "orders/entry.py",
+                "fulfill/region.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "alder_island",
+              "result": {
+                "zone": "island",
+                "rule": "coupon",
+                "discount": 240,
+                "shipping": 875,
+                "total": 2615
+              },
+              "sources": [
+                "orders/entry.py",
+                "fulfill/region.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "oak_forbidden",
+              "result": {
+                "error": "route_forbidden"
+              },
+              "sources": [
+                "orders/entry.py",
+                "fulfill/region.py",
+                "price/catalog.py"
+              ]
+            },
+            {
+              "id": "cedar_paid",
+              "result": {
+                "zone": "metro",
+                "rule": "member_bundle",
+                "discount": 250,
+                "shipping": 450,
+                "total": 2700
+              },
+              "sources": [
+                "orders/entry.py",
+                "fulfill/region.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/shipping.py"
+              ]
+            }
+          ],
+          "answer_sha256": "81b27585bab7b19534c3cf6be733d240955004331d3b141bd3b970fcadbc7191",
+          "native_sha256": "8881519c2e3ff4cde848241900f27856b44bf17476842e9e3941db388b312c9c",
+          "review_sha256": "996ce5880107212c6255ef7c779644c2f37d778aad01c3358919554889b81895"
+        },
+        "reopen": {
+          "delivered": true,
+          "passed": false,
+          "stops": [
+            {
+              "kind": "shared_decision_budget"
+            },
+            "decision_budget"
+          ],
+          "turn_failures": [],
+          "compacted_exchanges_max": 0,
+          "context_compacted": 0,
+          "usage": {
+            "child": 2,
+            "input_tokens": 9918,
+            "cached_input_tokens": 3676,
+            "output_tokens": 735,
+            "parent": 1,
+            "incomplete_or_stale_windows": 0,
+            "all_rules_in_dispatch": 0,
+            "input_above_estimated_budget": 0,
+            "handoff_marker": 0,
+            "scope_marker": 0
+          },
+          "selected": {},
+          "calls": {},
+          "counts": {},
+          "motives": {},
+          "failures": {},
+          "last_missing_rules": [
+            "fulfill/region.py",
+            "fulfill/shipping.py",
+            "price/catalog.py",
+            "price/promotions.py",
+            "price/quote.py"
+          ],
+          "exact": [
+            "oak_forbidden"
+          ],
+          "grade_status": "scored",
+          "answers": [
+            {
+              "id": "cedar_free",
+              "result": {
+                "zone": "metro",
+                "rule": "member_bundle",
+                "discount": 375,
+                "shipping": 0,
+                "total": 3375
+              },
+              "sources": [
+                "orders/entry.py",
+                "fulfill/region.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "alder_island",
+              "result": {
+                "zone": "island",
+                "rule": "coupon",
+                "discount": 240,
+                "shipping": 875,
+                "total": 2615
+              },
+              "sources": [
+                "orders/entry.py",
+                "fulfill/region.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "oak_forbidden",
+              "result": {
+                "error": "route_forbidden"
+              },
+              "sources": [
+                "orders/entry.py",
+                "fulfill/region.py",
+                "price/catalog.py"
+              ]
+            },
+            {
+              "id": "cedar_paid",
+              "result": {
+                "zone": "metro",
+                "rule": "member_bundle",
+                "discount": 250,
+                "shipping": 450,
+                "total": 2700
+              },
+              "sources": [
+                "orders/entry.py",
+                "fulfill/region.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/shipping.py"
+              ]
+            }
+          ],
+          "answer_sha256": "81b27585bab7b19534c3cf6be733d240955004331d3b141bd3b970fcadbc7191",
+          "native_sha256": "fd18f6805208620e5f4e898938faf36050f5eb1e6890ad51be3de4b47beef682",
+          "review_sha256": "6c90565e4e5644789ea0d374918950ee858b982a10b27e57dbf376674db0f552"
+        },
+        "correction": {
+          "delivered": false,
+          "passed": false,
+          "stops": [
+            "decision_budget"
+          ],
+          "turn_failures": [
+            "run_budget"
+          ],
+          "compacted_exchanges_max": 0,
+          "context_compacted": 0,
+          "usage": {},
+          "selected": {},
+          "calls": {},
+          "counts": {},
+          "motives": {},
+          "failures": {},
+          "last_missing_rules": null,
+          "exact": [],
+          "grade_status": "undelivered",
+          "answers": [],
+          "answer_sha256": null,
+          "native_sha256": "4fdf0441eef5176e84d27c37d020db8eac74d71beed79f2818cf7c8a8f6fec39",
+          "review_sha256": "76e686d0433ab494751eef5f834bce4f868364b486208fa94762ad2bee7c8911"
+        }
+      }
+    }
+  }
+}
