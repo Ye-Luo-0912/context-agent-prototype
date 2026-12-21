@@ -269,6 +269,15 @@ impl RuntimeActor {
             let (note, changed) = self.prepare_task_note(request)?;
             (note, changed, true)
         };
+        if attention == Some(TaskNoteAttention::Watch)
+            && crate::execution::task_notes::source_paths(&note)
+                .next()
+                .is_none()
+        {
+            return Err(AgentError::InvalidRequest(
+                "watch requires a versioned file or an observed absence".into(),
+            ));
+        }
         let attention_changed = attention.is_some_and(|mode| notes.attention(&note) != mode);
         Ok(NoteChange {
             note,

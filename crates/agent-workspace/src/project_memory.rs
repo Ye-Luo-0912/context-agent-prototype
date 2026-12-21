@@ -231,6 +231,30 @@ impl Workspace {
         self.project_memory.as_ref().map(|scope| scope.project)
     }
 
+    /// A navigation hint for a task's own current publication. Never infer
+    /// a publication just because its stable ID can be computed. A draft,
+    /// withdrawn head, evicted body or another session's note is not a match.
+    pub async fn discover_own_publication(
+        &self,
+        note: TaskNote,
+    ) -> AgentResult<Option<ContentDigest>> {
+        let scope = self.project_memory_scope()?;
+        tokio::task::spawn_blocking(move || {
+            let Some(snapshot) = scope.search_catalog()? else {
+                return Ok(None);
+            };
+            let id = scope.note_id(&scope.session, note.task_id, &note.id);
+            Ok(snapshot
+                .positions
+                .get(&id)
+                .and_then(|&index| snapshot.catalog.entries.get(index))
+                .filter(|entry| entry.session == scope.session && entry.note == note)
+                .map(|_| id))
+        })
+        .await
+        .map_err(|error| storage("publication discovery worker", error))?
+    }
+
     pub async fn search_project_notes(
         &self,
         query: String,

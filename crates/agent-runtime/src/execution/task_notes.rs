@@ -45,6 +45,7 @@ pub(crate) enum NotePreference {
     Background,
     #[default]
     Auto,
+    Watch,
     Focus,
     Requested,
 }
@@ -284,7 +285,10 @@ pub(crate) fn task_note_priority(note: &TaskNote, named: &[&TaskNote]) -> TaskNo
     TaskNotePriority::Background
 }
 
-fn note_applicability(note: &TaskNote, directive_revision: u64) -> TaskNoteApplicability {
+pub(crate) fn note_applicability(
+    note: &TaskNote,
+    directive_revision: u64,
+) -> TaskNoteApplicability {
     if note
         .basis
         .as_ref()
@@ -362,6 +366,14 @@ impl TaskNotes {
         self.attention_enabled && !self.attention.is_empty()
     }
 
+    pub(crate) fn has_watches(&self) -> bool {
+        self.attention_enabled
+            && self
+                .attention
+                .values()
+                .any(|a| a.mode == TaskNoteAttention::Watch)
+    }
+
     /// Only rank the otherwise optional background pool. Explicit note,
     /// source and subject references keep the original selection rules.
     pub(crate) fn preference(&self, note: &TaskNote, query: &TaskNoteQuery) -> NotePreference {
@@ -375,6 +387,7 @@ impl TaskNotes {
             TaskNoteAttention::Auto => NotePreference::Auto,
             TaskNoteAttention::Focus => NotePreference::Focus,
             TaskNoteAttention::Background => NotePreference::Background,
+            TaskNoteAttention::Watch => NotePreference::Watch,
         }
     }
 
@@ -766,7 +779,11 @@ impl TaskNotes {
                 > 1
             || self.attention.iter().any(|(id, pref)| {
                 pref.mode == TaskNoteAttention::Auto
-                    || self.get(id).is_none_or(|n| n.revision != pref.revision)
+                    || self.get(id).is_none_or(|n| {
+                        n.revision != pref.revision
+                            || pref.mode == TaskNoteAttention::Watch
+                                && source_paths(n).next().is_none()
+                    })
             })
         {
             return Err("invalid task note attention or revision".into());
@@ -1197,6 +1214,37 @@ mod tests {
             .unwrap(),
             basis: None,
         }
+    }
+
+    #[test]
+    fn watch_restore_requires_a_bound_source_and_distinguishes_unknown_from_missing() {
+        let task = TaskId::new();
+        let mut ledger = TaskNotes::default();
+        let note = ledger.prepare(proposed(&frame(), task), 0).unwrap();
+        ledger.install(note.clone());
+        ledger.set_attention(&note, TaskNoteAttention::Watch);
+        let saved = serde_json::to_value(&ledger).unwrap();
+        let mut cold: TaskNotes = serde_json::from_value(saved.clone()).unwrap();
+        cold.validate(Some(task)).unwrap();
+        assert!(!cold.has_watches());
+        cold.attention_enabled = true;
+        assert!(cold.has_watches());
+        let (validity, unknown) = cold.revision_assessment(&note, 1);
+        assert_eq!(validity, TaskNoteValidity::NeedsRevalidation);
+        assert!(unknown.missing.is_empty() && unknown.changed.is_empty());
+        cold.source_checks.insert("src/api.rs".into(), None);
+        assert_eq!(
+            cold.revision_assessment(&note, 1).0,
+            TaskNoteValidity::SourceMissing
+        );
+        let mut forged = saved;
+        forged["entries"][0]["kind"] = serde_json::json!("hypothesis");
+        forged["entries"][0]["basis"]["scope"] = serde_json::json!("task");
+        forged["entries"][0]["evidence"] = serde_json::json!([]);
+        let mut orphan: TaskNotes = serde_json::from_value(forged).unwrap();
+        assert!(orphan.validate(Some(task)).is_err());
+        orphan.attention.clear();
+        orphan.validate(Some(task)).unwrap();
     }
 
     #[test]

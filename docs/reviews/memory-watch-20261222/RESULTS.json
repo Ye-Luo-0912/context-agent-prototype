@@ -1,0 +1,507 @@
+{
+  "mode": "local_scripted_chat_sse",
+  "provider_requests": 0,
+  "usage": "synthetic",
+  "arms": {
+    "auto": {
+      "seed": {
+        "completed": true,
+        "continued": false,
+        "note_events": 1,
+        "project_writes": [
+          "published"
+        ],
+        "schema": [
+          "T1",
+          "T1",
+          "T2",
+          "T2",
+          "T3",
+          "T3",
+          "T1",
+          "T1"
+        ],
+        "tool_calls": {
+          "1": "fs.read",
+          "2": "capability.manage",
+          "3": "task.notes",
+          "4": "capability.manage",
+          "5": "project.memory"
+        },
+        "cards": [],
+        "task_note_claim_at": [
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "old_claim_in_messages_at": [
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "request_bytes": {
+          "Windows": [
+            12205,
+            13351,
+            16043,
+            18742,
+            20349,
+            20745,
+            18087,
+            18135
+          ],
+          "WSL2 Ubuntu": [
+            12207,
+            13349,
+            16041,
+            18740,
+            20347,
+            20743,
+            18085,
+            18133
+          ]
+        }
+      },
+      "current": {
+        "completed": true,
+        "continued": false,
+        "note_events": 0,
+        "project_writes": [],
+        "lookup": {
+          "revision": 1,
+          "status": "sources_unchanged",
+          "site": "EU"
+        },
+        "schema": [
+          "T1",
+          "T4",
+          "T4",
+          "T1",
+          "T1"
+        ],
+        "tool_calls": {
+          "1": "capability.manage",
+          "2": "project.memory"
+        },
+        "cards": [],
+        "task_note_claim_at": [],
+        "old_claim_in_messages_at": [
+          3,
+          4,
+          5
+        ],
+        "request_bytes": {
+          "Windows": [
+            12540,
+            14258,
+            15615,
+            14700,
+            14751
+          ],
+          "WSL2 Ubuntu": [
+            12542,
+            14260,
+            15617,
+            14702,
+            14753
+          ]
+        }
+      },
+      "quiet": {
+        "completed": true,
+        "continued": true,
+        "note_events": 0,
+        "project_writes": [],
+        "schema": [
+          "T1"
+        ],
+        "tool_calls": {},
+        "cards": [],
+        "task_note_claim_at": [
+          1
+        ],
+        "old_claim_in_messages_at": [
+          1
+        ],
+        "request_bytes": {
+          "Windows": [
+            14363
+          ],
+          "WSL2 Ubuntu": [
+            14361
+          ]
+        }
+      },
+      "repeat": {
+        "completed": true,
+        "continued": true,
+        "note_events": 0,
+        "project_writes": [],
+        "schema": [
+          "T1"
+        ],
+        "tool_calls": {},
+        "cards": [],
+        "task_note_claim_at": [
+          1
+        ],
+        "old_claim_in_messages_at": [
+          1
+        ],
+        "request_bytes": {
+          "Windows": [
+            14528
+          ],
+          "WSL2 Ubuntu": [
+            14526
+          ]
+        }
+      }
+    },
+    "watch": {
+      "seed": {
+        "completed": true,
+        "continued": false,
+        "note_events": 1,
+        "project_writes": [
+          "published"
+        ],
+        "schema": [
+          "T1",
+          "T1",
+          "T2",
+          "T2",
+          "T3",
+          "T3",
+          "T1",
+          "T1"
+        ],
+        "tool_calls": {
+          "1": "fs.read",
+          "2": "capability.manage",
+          "3": "task.notes",
+          "4": "capability.manage",
+          "5": "project.memory"
+        },
+        "cards": [],
+        "task_note_claim_at": [],
+        "old_claim_in_messages_at": [
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "request_bytes": {
+          "Windows": [
+            12205,
+            13351,
+            16043,
+            18261,
+            19868,
+            20264,
+            17606,
+            17654
+          ],
+          "WSL2 Ubuntu": [
+            12207,
+            13349,
+            16041,
+            18259,
+            19866,
+            20262,
+            17604,
+            17652
+          ]
+        }
+      },
+      "current": {
+        "completed": true,
+        "continued": false,
+        "note_events": 0,
+        "project_writes": [],
+        "lookup": {
+          "revision": 1,
+          "status": "sources_unchanged",
+          "site": "EU"
+        },
+        "schema": [
+          "T1",
+          "T4",
+          "T4",
+          "T1",
+          "T1"
+        ],
+        "tool_calls": {
+          "1": "capability.manage",
+          "2": "project.memory"
+        },
+        "cards": [],
+        "task_note_claim_at": [],
+        "old_claim_in_messages_at": [
+          3,
+          4,
+          5
+        ],
+        "request_bytes": {
+          "Windows": [
+            12540,
+            14258,
+            15615,
+            14700,
+            14751
+          ],
+          "WSL2 Ubuntu": [
+            12542,
+            14260,
+            15617,
+            14702,
+            14753
+          ]
+        }
+      },
+      "quiet": {
+        "completed": true,
+        "continued": true,
+        "note_events": 0,
+        "project_writes": [],
+        "schema": [
+          "T1"
+        ],
+        "tool_calls": {},
+        "cards": [],
+        "task_note_claim_at": [],
+        "old_claim_in_messages_at": [],
+        "request_bytes": {
+          "Windows": [
+            13881
+          ],
+          "WSL2 Ubuntu": [
+            13879
+          ]
+        }
+      },
+      "repeat": {
+        "completed": true,
+        "continued": true,
+        "note_events": 0,
+        "project_writes": [],
+        "schema": [
+          "T1"
+        ],
+        "tool_calls": {},
+        "cards": [],
+        "task_note_claim_at": [],
+        "old_claim_in_messages_at": [],
+        "request_bytes": {
+          "Windows": [
+            14046
+          ],
+          "WSL2 Ubuntu": [
+            14044
+          ]
+        }
+      },
+      "change": {
+        "completed": true,
+        "continued": true,
+        "note_events": 1,
+        "project_writes": [],
+        "schema": [
+          "T3",
+          "T5",
+          "T6",
+          "T6"
+        ],
+        "tool_calls": {
+          "1": "project.memory",
+          "2": "fs.read",
+          "3": "task.notes"
+        },
+        "cards": [
+          {
+            "request": 1,
+            "stage": "inspect_sources",
+            "bytes": 553
+          },
+          {
+            "request": 3,
+            "stage": "review_revision",
+            "bytes": 401
+          }
+        ],
+        "task_note_claim_at": [],
+        "old_claim_in_messages_at": [
+          2,
+          3,
+          4
+        ],
+        "request_bytes": {
+          "Windows": [
+            17819,
+            19111,
+            21612,
+            22632
+          ],
+          "WSL2 Ubuntu": [
+            17817,
+            19109,
+            21610,
+            22630
+          ]
+        }
+      },
+      "stale": {
+        "completed": true,
+        "continued": false,
+        "note_events": 0,
+        "project_writes": [],
+        "lookup": {
+          "revision": 1,
+          "status": "source_changed",
+          "site": "EU"
+        },
+        "schema": [
+          "T1",
+          "T4",
+          "T4",
+          "T1",
+          "T1"
+        ],
+        "tool_calls": {
+          "1": "capability.manage",
+          "2": "project.memory"
+        },
+        "cards": [],
+        "task_note_claim_at": [],
+        "old_claim_in_messages_at": [
+          3,
+          4,
+          5
+        ],
+        "request_bytes": {
+          "Windows": [
+            12540,
+            14252,
+            15617,
+            14700,
+            14749
+          ],
+          "WSL2 Ubuntu": [
+            12542,
+            14254,
+            15619,
+            14702,
+            14751
+          ]
+        }
+      },
+      "share": {
+        "completed": true,
+        "continued": true,
+        "note_events": 0,
+        "project_writes": [
+          "published"
+        ],
+        "schema": [
+          "T1",
+          "T5",
+          "T5"
+        ],
+        "tool_calls": {
+          "1": "capability.manage",
+          "2": "project.memory"
+        },
+        "cards": [],
+        "task_note_claim_at": [],
+        "old_claim_in_messages_at": [],
+        "request_bytes": {
+          "Windows": [
+            13904,
+            18561,
+            18959
+          ],
+          "WSL2 Ubuntu": [
+            13902,
+            18559,
+            18957
+          ]
+        }
+      },
+      "updated": {
+        "completed": true,
+        "continued": false,
+        "note_events": 0,
+        "project_writes": [],
+        "lookup": {
+          "revision": 2,
+          "status": "sources_unchanged",
+          "site": "APAC"
+        },
+        "schema": [
+          "T1",
+          "T4",
+          "T4",
+          "T1",
+          "T1"
+        ],
+        "tool_calls": {
+          "1": "capability.manage",
+          "2": "project.memory"
+        },
+        "cards": [],
+        "task_note_claim_at": [],
+        "old_claim_in_messages_at": [],
+        "request_bytes": {
+          "Windows": [
+            12540,
+            14258,
+            15641,
+            14726,
+            14777
+          ],
+          "WSL2 Ubuntu": [
+            12542,
+            14260,
+            15643,
+            14728,
+            14779
+          ]
+        }
+      },
+      "settled": {
+        "completed": true,
+        "continued": true,
+        "note_events": 0,
+        "project_writes": [],
+        "schema": [
+          "T1"
+        ],
+        "tool_calls": {},
+        "cards": [],
+        "task_note_claim_at": [],
+        "old_claim_in_messages_at": [],
+        "request_bytes": {
+          "Windows": [
+            14785
+          ],
+          "WSL2 Ubuntu": [
+            14783
+          ]
+        }
+      }
+    }
+  },
+  "tools_sha256": {
+    "T1": "3624c612f45a4335a8af86b3c1ea288468a34093ee95b47973792d2d057bd03e",
+    "T2": "5de9206df0d976c87fd2648db61c057efce36b7a59528df324ebce161b14c415",
+    "T3": "49b7f9c6754b5c87f2d67ed3108891396468e155e0836bbf6a9ac548743513a8",
+    "T4": "17a7c527e152aad6a3eebdc04b2dbce6804715731b029de534f98cea9ea53d0e",
+    "T5": "5c6f58cc498a6cc3c5b2805ad6effdeb4d2ebe9fd63835c7c8ed64b9d8c9432a",
+    "T6": "bbfe95c9a523a0eb9511cff0c90eea4240ea3b7861542637a33d83b36481665d"
+  }
+}

@@ -413,6 +413,15 @@ async fn attention_alone_leaves_a_verified_learning_opportunity_available() {
 
 #[tokio::test]
 async fn attention_rechecks_an_unnamed_focus_changed_during_the_answer() {
+    check_late_change("focus").await;
+}
+
+#[tokio::test]
+async fn watch_rechecks_the_observed_change_if_the_file_changes_again_during_delivery() {
+    check_late_change("watch").await;
+}
+
+async fn check_late_change(mode: &str) {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let source = seed_project(root);
@@ -428,10 +437,13 @@ async fn attention_rechecks_an_unnamed_focus_changed_during_the_answer() {
         "owner",
         true,
         "Record a finding.",
-        vec![load_notes(), recorded, put("pivotal", 0, Some("focus"))],
+        vec![load_notes(), recorded, put("pivotal", 0, Some(mode))],
     )
     .await;
     assert!(output(&seed, "pivotal").ok);
+    if mode == "watch" {
+        write(&source.join("rollup/parse.py"), "# interim state\n");
+    }
     let model = Arc::new(Model {
         late_edit: Mutex::new(Some(source.join("rollup/parse.py"))),
         actions: Mutex::new(vec![read()].into()),
@@ -457,7 +469,14 @@ async fn attention_rechecks_an_unnamed_focus_changed_during_the_answer() {
     let rows = finish(&mut events).await;
     runtime.shutdown().await.unwrap();
     let requests = model.requests.lock().unwrap();
-    assert_eq!(notes(&requests[0])[0]["attention"], "focus");
+    if mode == "watch" {
+        assert_eq!(
+            watch_card(&requests[0]).unwrap()["stage"],
+            "inspect_sources"
+        );
+    } else {
+        assert_eq!(notes(&requests[0])[0]["attention"], "focus");
+    }
     assert_eq!(
         requests.len(),
         3,
@@ -472,4 +491,228 @@ async fn attention_rechecks_an_unnamed_focus_changed_during_the_answer() {
                 && m.content.contains("rollup/parse.py"))
     );
     assert!(!rows.iter().any(|e|matches!(e,RuntimeEvent::AssistantMessage{content} if content.contains("obsolete evidence"))));
+}
+
+fn watch_card(request: &ModelRequest) -> Option<Value> {
+    let mut cards = request
+        .messages
+        .iter()
+        .filter(|m| m.name.as_deref() == Some("memory_watch"));
+    let card = cards.next()?;
+    assert!(cards.next().is_none());
+    assert_eq!(card.role, ModelRole::User);
+    assert!(card.content.len() <= 1024);
+    assert!(!card.content.contains("Observation watch-rule edition"));
+    Some(serde_json::from_str(&card.content).unwrap())
+}
+
+#[tokio::test]
+async fn watch_survives_restart_and_waits_for_changed_sources_before_offering_revision() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let source = seed_project(root);
+    let (_, seed) = once(
+        root,
+        "watcher",
+        true,
+        "Check the parser.",
+        vec![
+            load_notes(),
+            read(),
+            put("watch-rule", 0, Some("watch")),
+            call(
+                "capability.manage",
+                "load-project",
+                json!({"op":"load","name":"project.memory"}),
+            ),
+            call(
+                "project.memory",
+                "publish",
+                json!({"op":"publish","id":"watch-rule","expected_revision":1}),
+            ),
+        ],
+    )
+    .await;
+    let saved = output(&seed, "watch-rule");
+    assert!(saved.ok, "{saved:?}");
+    assert_eq!(saved.metadata["attention"], "watch");
+    let published = output(&seed, "publish");
+    assert!(published.ok, "{published:?}");
+    let memory = published.metadata["memory_id"].as_str().unwrap();
+    let (quiet, events) = once(root, "watcher", true, "Continue.", vec![]).await;
+    assert!(watch_card(&quiet[0]).is_none());
+    assert_eq!(notes(&quiet[0]), json!([]));
+    assert_eq!(count(&events, "project.memory"), 0);
+    let (named, _) = once(root, "watcher", true, "Review watch-rule.", vec![]).await;
+    assert_eq!(
+        notes(&named[0])[0]["claim"],
+        "Observation watch-rule edition 0"
+    );
+    write(&source.join("rollup/parse.py"), GOOD[0].1);
+    let (requests, events) = once(
+        root,
+        "watcher",
+        true,
+        "Continue.",
+        vec![
+            call(
+                "task.notes",
+                "check",
+                json!({"op":"list","id":"watch-rule"}),
+            ),
+            read(),
+            put("watch-rule", 1, Some("watch")),
+        ],
+    )
+    .await;
+    let start = watch_card(&requests[0]).unwrap();
+    assert_eq!(start["id"], "watch-rule");
+    assert_eq!(start["expected_revision"], 1);
+    assert_eq!(start["stage"], "inspect_sources");
+    assert_eq!(start["changed"], json!(["rollup/parse.py"]));
+    assert_eq!(start["project_lookup"]["query"], memory);
+    assert!(start.get("evidence_paths").is_none());
+    assert!(requests[0].tools.iter().any(|t| t.name == "project.memory"));
+    assert_eq!(notes(&requests[0]), json!([]));
+    assert!(watch_card(&requests[1]).is_none(), "do not nag after list");
+    let ready = watch_card(&requests[2]).unwrap();
+    assert_eq!(ready["stage"], "review_revision");
+    assert_eq!(ready["evidence_paths"], json!(["rollup/parse.py"]));
+    assert!(watch_card(&requests[3]).is_none());
+    assert_eq!(output(&events, "watch-rule").metadata["revision"], 2);
+    assert_eq!(count(&events, "project.memory"), 0);
+    let (new, _) = once(root, "watcher", true, "Continue.", vec![]).await;
+    assert!(watch_card(&new[0]).is_none());
+    assert_eq!(notes(&new[0]), json!([]));
+    let old = probe(root, &root.join("sessions"), "independent", memory).await;
+    assert_eq!(
+        old.matches[0].note_revision, 1,
+        "a task revision never publishes itself"
+    );
+}
+
+#[tokio::test]
+async fn watch_requires_an_observation_and_rejects_stale_control() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let source = seed_project(root);
+    let (_, rows) = once(root,"owner",true,"Gather observations.",vec![
+        load_notes(),
+        call("task.notes","unbound",json!({"op":"put","id":"tentative","kind":"hypothesis","text":"Maybe the format changed.","attention":"watch","expected_revision":0})),
+        read(),put("watch-rule",0,None),
+        set("watch-rule",1,"watch"),
+    ]).await;
+    assert!(!output(&rows, "unbound").ok);
+    assert!(output(&rows, "watch").ok);
+    assert_eq!(output(&rows, "watch").metadata["revision"], 1);
+    write(&source.join("rollup/parse.py"), GOOD[0].1);
+    let (off, _) = once(root, "owner", false, "Continue.", vec![]).await;
+    assert!(watch_card(&off[0]).is_none());
+    let (other, _) = once(root, "other", true, "Continue.", vec![]).await;
+    assert!(watch_card(&other[0]).is_none());
+    let (requests,rows) = once(root,"owner",true,"Continue.",vec![
+        set("watch-rule",2,"auto"),
+        call("task.notes","clear",json!({"op":"attention","id":"watch-rule","expected_revision":1,"attention":"auto"})),
+    ]).await;
+    let inspect = watch_card(&requests[0]).unwrap();
+    assert!(inspect.get("project_lookup").is_none());
+    assert!(!output(&rows, "auto").ok);
+    assert!(output(&rows, "clear").ok);
+    let (clear, _) = once(root, "owner", true, "Continue.", vec![]).await;
+    assert!(watch_card(&clear[0]).is_none());
+}
+
+#[tokio::test]
+async fn watch_does_not_treat_a_partial_read_or_a_missing_file_as_fresh() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let source = seed_project(root);
+    let (_, rows) = once(
+        root,
+        "owner",
+        true,
+        "Investigate a condition.",
+        vec![load_notes(), read(), put("watch-rule", 0, Some("watch"))],
+    )
+    .await;
+    assert!(output(&rows, "watch-rule").ok);
+    let file = source.join("rollup/parse.py");
+    write(&file, "# first\n# missing part\n# end\n");
+    let (reqs, rows) = once(
+        root,
+        "owner",
+        true,
+        "Continue.",
+        vec![
+            call(
+                "fs.read",
+                "partial",
+                json!({"path":"rollup/parse.py","start_line":1,"end_line":1}),
+            ),
+            read(),
+        ],
+    )
+    .await;
+    assert!(
+        output(&rows, "partial").ok,
+        "{:?}",
+        output(&rows, "partial")
+    );
+    let partial = &output(&rows, "partial").model_content;
+    assert!(partial.contains("# first") && !partial.contains("# missing part"));
+    assert_eq!(watch_card(&reqs[0]).unwrap()["stage"], "inspect_sources");
+    assert!(watch_card(&reqs[1]).is_none());
+    assert_eq!(watch_card(&reqs[2]).unwrap()["stage"], "review_revision");
+    std::fs::remove_file(file).unwrap();
+    let (gone, events) = once(root, "owner", true, "Continue.", vec![]).await;
+    let card = watch_card(&gone[0]).unwrap();
+    assert_eq!(card["missing"], json!(["rollup/parse.py"]));
+    assert!(card.get("evidence_paths").is_none());
+    assert_eq!(count(&events, "fs.read"), 0);
+}
+
+#[tokio::test]
+async fn watch_does_not_offer_withdrawn_or_same_named_foreign_publications() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let source = seed_project(root);
+    for name in ["retired", "publisher"] {
+        let mut actions = vec![
+            load_notes(),
+            read(),
+            put("watch-rule", 0, Some("watch")),
+            call(
+                "capability.manage",
+                "load-project",
+                json!({"op":"load","name":"project.memory"}),
+            ),
+            call(
+                "project.memory",
+                "publish",
+                json!({"op":"publish","id":"watch-rule","expected_revision":1}),
+            ),
+        ];
+        if name == "retired" {
+            actions.push(call(
+                "project.memory",
+                "withdraw",
+                json!({"op":"withdraw","id":"watch-rule","expected_revision":1}),
+            ));
+        }
+        let (_, rows) = once(root, name, true, "Record a shared observation.", actions).await;
+        assert!(output(&rows, "publish").ok);
+        if name == "retired" {
+            assert!(output(&rows, "withdraw").ok);
+        }
+    }
+    write(&source.join("rollup/parse.py"), GOOD[0].1);
+    let (requests, _) = once(root, "retired", true, "Continue.", vec![]).await;
+    assert!(
+        watch_card(&requests[0])
+            .unwrap()
+            .get("project_lookup")
+            .is_none()
+    );
+    let (active, _) = once(root, "publisher", true, "Continue.", vec![]).await;
+    assert!(watch_card(&active[0]).unwrap()["project_lookup"]["query"].is_string());
 }

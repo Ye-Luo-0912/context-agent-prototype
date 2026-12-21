@@ -50,6 +50,9 @@ struct WriteSearch {
 #[derive(Default)]
 pub(super) struct ReplySources {
     view_versions: Vec<(String, String)>,
+    // Status-only observations on this packet or its draft. A watch never
+    // provides a file body or resolves an unrelated file reference.
+    watch_versions: BTreeMap<String, String>,
     view_updates: Vec<FileBodyWindow>,
     files: BTreeMap<String, Vec<FileBodyWindow>>,
     restored_outputs: Vec<FileBodyWindow>,
@@ -62,6 +65,28 @@ pub(super) struct ReplySources {
 }
 
 impl ReplySources {
+    pub(super) fn bind_watch_status(
+        &mut self,
+        checked: agent_contracts::NoteReplyDependency,
+        changed: &[String],
+        missing: &[String],
+        reread: bool,
+    ) {
+        for window in checked.files {
+            if (reread || changed.contains(&window.path))
+                && let Some(version) = window.revision
+            {
+                self.watch_versions.insert(window.path, version);
+            }
+        }
+        self.note_absences.extend(
+            checked
+                .absent_paths
+                .into_iter()
+                .filter(|p| missing.contains(p)),
+        );
+    }
+
     /// A delegated conclusion depends on source versions. It does not give
     /// the parent a file body, a verified read window or permission to read.
     pub(super) fn bind_research_revisions(
@@ -451,6 +476,7 @@ impl ReplyEvidence {
                 .required_bodies
                 .extend(sources.required_bodies);
             self.observed.note_absences.extend(sources.note_absences);
+            self.observed.watch_versions.extend(sources.watch_versions);
             self.observed.observed_absences = sources.observed_absences;
         } else {
             self.observed = sources;
@@ -487,6 +513,7 @@ impl ReplyEvidence {
 
     pub(in crate::actor) fn has_reply_checks(&self) -> bool {
         !self.observed.files.is_empty()
+            || !self.observed.watch_versions.is_empty()
             || !self.observed.searches.is_empty()
             || !self.observed.required_bodies.is_empty()
             || !self.observed.note_absences.is_empty()
@@ -606,7 +633,12 @@ impl ReplyEvidence {
         self.pending_files.retain(|path, _| !absent(path));
         self.pending_file_bodies
             .retain(|path| !confirmed_body(path));
-        for (path, expected) in self.decision_versions.iter().chain(&self.view_versions) {
+        for (path, expected) in self
+            .decision_versions
+            .iter()
+            .chain(&self.view_versions)
+            .chain(&self.observed.watch_versions)
+        {
             if current(path) != Some(expected) {
                 changed |= self.pending_file_bodies.insert(path.clone());
             }
@@ -2624,6 +2656,7 @@ impl RuntimeActor {
         let observed = &turn.reply_evidence.observed;
         if turn.reply_evidence.decision_versions.is_empty()
             && turn.reply_evidence.view_versions.is_empty()
+            && observed.watch_versions.is_empty()
             && observed.files.is_empty()
             && observed.searches.is_empty()
             && observed.required_bodies.is_empty()
@@ -2642,6 +2675,7 @@ impl RuntimeActor {
             .keys()
             .chain(turn.reply_evidence.decision_versions.keys())
             .chain(turn.reply_evidence.view_versions.keys())
+            .chain(observed.watch_versions.keys())
             .chain(observed.searches.values().flat_map(|row| row.files.keys()))
             .chain(observed.addition.iter().map(|a| &a.read.path))
             .chain(observed.required_bodies.iter())

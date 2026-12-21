@@ -14,6 +14,8 @@ use super::*;
 use crate::execution::task_notes::{assess_sources, source_paths};
 use crate::execution::{ResourceRevisionChecks, check_resource_revisions_until};
 
+pub(super) mod watch;
+
 const MAX_SOURCE_CHECKS: usize = MAX_TASK_NOTE_SOURCES * MAX_RESOURCE_TOUCHES;
 const RECALL_DECISIONS: usize = 4;
 const RECENT_RECALL_CLUES: usize = 32;
@@ -26,6 +28,7 @@ const RECALL_OBSERVATION_CHARS: usize = 800;
 pub(super) struct ProjectRecall {
     /// Set only if the optional card survived final packing for the parent.
     pub(super) maintenance_offered: bool,
+    pub(super) watches_shown: Vec<watch::NoticeKey>,
     directive_revision: Option<u64>,
     examined_steps: usize,
     clues: VecDeque<ContentDigest>,

@@ -1673,7 +1673,12 @@ pub(crate) fn task_notes_message(
     let mut ranked = notes
         .iter()
         // Keep the independent stale-source channel even for parked claims.
-        .filter(|row| preference(&row.note) != NotePreference::Background)
+        .filter(|row| {
+            !matches!(
+                preference(&row.note),
+                NotePreference::Background | NotePreference::Watch
+            )
+        })
         .map(|row| (row, hypotheses::priority(group, &row.note, &named)))
         .filter(|(_, priority)| !exact || *priority != TaskNotePriority::Background)
         .collect::<Vec<_>>();
@@ -1762,7 +1767,11 @@ pub(crate) fn task_notes_message(
         if preferred {
             projected["attention"] = serde_json::json!("focus");
         }
-        if (preferred
+        let watched = history.is_some_and(|(ledger, _)| {
+            ledger.uses_attention()
+                && ledger.attention(note) == agent_contracts::TaskNoteAttention::Watch
+        });
+        if ((preferred || watched)
             && matches!(
                 row.validity,
                 TaskNoteValidity::SourceChanged

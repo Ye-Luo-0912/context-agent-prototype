@@ -51,6 +51,9 @@ pub enum TaskNoteAttention {
     Auto,
     Focus,
     Background,
+    /// Keep the claim out of ordinary context until explicitly relevant.
+    /// A confirmed source change can prompt the model to reassess it.
+    Watch,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

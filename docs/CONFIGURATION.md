@@ -124,6 +124,7 @@ its current positive revision. This call moves revision 1 into the background.
 | --- | --- |
 | `focus` | Prefer one judgment for ordinary follow-ups. Choosing another releases the previous focus. |
 | `background` | Leave the optional claim out until a relevant request. Explicit queries and source checks still work. |
+| `watch` | Keep the claim in the background and offer a review when an original source changes, disappears, or appears after a confirmed absence. Requires a versioned file or an observed absence. |
 | `auto` | Clear the preference for this revision. |
 
 The four-note, 4,096-byte projection is still optional. Explicit user
@@ -132,7 +133,24 @@ Use `list` for the recorded preferences. A replacement revision starts in
 `auto` unless the writer selects a mode. The preference stays local even
 when the note is published. Turning the feature off ignores saved choices
 without deleting them. Older versions with strict checkpoint decoders may
-reject checkpoints with the new field or journals containing the new event.
+reject checkpoints with the new field, the `watch` value or journals containing
+the new event. Rust clients matching `TaskNoteAttention` exhaustively must
+handle `Watch`.
+
+Watches reuse the normal per-decision source checks. They do not poll files
+while the session is idle. When `task.notes` fits, an optional user-role
+`memory_watch` message can identify changes without repeating the claim.
+An unknown version alone does not trigger the message. `inspect_sources`
+points to a specific revision. `review_revision` can include complete
+`evidence_paths` only when all bound files have been read in full in this
+turn and their matching windows are still visible. Each message is limited
+to 1,024 UTF-8 bytes. At most one appears in a decision and four per
+directive within a turn. Explicit queries can still retrieve the earlier text.
+
+If the exact task revision is also published by the current named session,
+the message can include an optional `project.memory` search by ID. This is
+an index hint only. Searching, revising, publishing and withdrawing require
+their usual separate tool operations. Release a watch with `attention=auto`.
 
 ## Provider behavior (strict parsing: garbage is a startup error)
 

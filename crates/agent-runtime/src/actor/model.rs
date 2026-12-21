@@ -485,6 +485,7 @@ fn model_request_metadata(
 /// exactly as it did when it ran inline.
 pub(super) struct ModelRoundPlan {
     memory_opportunity: Option<Box<ModelMessage>>,
+    memory_watch: Option<Box<super::project_memory::watch::Offer>>,
     prior_reply_to: Option<ContentDigest>,
     prior_reply_mode: Option<agent_contracts::PriorReplyMode>,
     pub(super) turn_id: TurnId,
@@ -1760,6 +1761,18 @@ impl RuntimeActor {
                 }
             }
         }
+        let memory_watch = Box::pin(self.prepare_memory_watch()).await;
+        if let Some(watch) = &memory_watch {
+            for name in watch.tools() {
+                if !requirements.iter().any(|r| r.tool_name == name) {
+                    requirements.push(ToolSurfaceRequirement {
+                        tool_name: name.into(),
+                        demand: ToolSurfaceDemand::PreferSurface,
+                        reason: "optional reassessment of a watched source".into(),
+                    });
+                }
+            }
+        }
         let memory_opportunity = self.memory_autonomy_opportunity();
         if memory_opportunity.is_some() {
             for name in [
@@ -1832,8 +1845,8 @@ impl RuntimeActor {
         {
             ops.push(serde_json::json!("attention"));
             properties["attention"] = serde_json::json!({
-                "type":"string","enum":["focus","background","auto"],
-                "description":"Optional on put. Change via op=attention with id and expected_revision. Focus prefers one note on resume, background defers until relevant, auto resets. Task only."
+                "type":"string","enum":["focus","background","watch","auto"],
+                "description":"Optional on put. Change via op=attention with id and expected_revision. Focus prefers one note, background defers it, watch flags changes to bound files, auto resets. Task only."
             });
         }
         if offer_view
@@ -2496,6 +2509,7 @@ impl RuntimeActor {
         };
         let plan = ModelRoundPlan {
             memory_opportunity,
+            memory_watch,
             prior_reply_to,
             prior_reply_mode,
             turn_id,
@@ -2587,6 +2601,7 @@ impl RuntimeActor {
         };
         let ModelRoundPlan {
             memory_opportunity,
+            memory_watch,
             prior_reply_to,
             prior_reply_mode,
             turn_id,
@@ -3102,6 +3117,7 @@ impl RuntimeActor {
                 .any(|spec| spec.name == "verify.run");
             let next_plan = ModelRoundPlan {
                 memory_opportunity,
+                memory_watch,
                 prior_reply_to,
                 prior_reply_mode,
                 turn_id,
@@ -3380,6 +3396,19 @@ impl RuntimeActor {
                 });
             final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
         }
+        let watch_shown = memory_watch.as_deref().and_then(|watch| {
+            let (key, notice) = watch.message(
+                &final_inputs.actual.input,
+                &final_inputs.actual.body_cache_stats.file_body_windows,
+            )?;
+            let priced =
+                final_inputs.price_state_note(notice, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            final_inputs
+                .append_priced_state_note(priced, extra_note_limit, wire.as_mut())
+                .then_some(key)
+        });
         let memory_included = if let Some(opportunity) = memory_opportunity.as_deref()
             && ["task.notes", agent_contracts::PROJECT_MEMORY_TOOL]
                 .iter()
@@ -3633,6 +3662,7 @@ impl RuntimeActor {
                         .any(|spec| spec.name == "verify.run");
                     let next_plan = ModelRoundPlan {
                         memory_opportunity,
+                        memory_watch,
                         prior_reply_to,
                         prior_reply_mode,
                         turn_id,
@@ -4008,6 +4038,12 @@ impl RuntimeActor {
         if research_findings && let Some(turn) = &self.state.turn {
             reply_sources.bind_research_revisions(turn.research.delegated_revisions());
         }
+        if let (Some(key), Some(watch), Some(turn)) =
+            (&watch_shown, &memory_watch, &self.state.turn)
+            && let Some(status) = watch.checked_status(&turn.execution.task_notes)
+        {
+            reply_sources.bind_watch_status(status, &watch.changed, &watch.missing, key.reviewed);
+        }
         if research_included
             && let Err(error) = Box::pin(self.retain_selected_research_handoff()).await
         {
@@ -4096,6 +4132,9 @@ impl RuntimeActor {
             turn.background_roll_seen |= exchanges(&input.turn_frame) < exchanges(&turn.turn_frame);
         }
         turn.project_recall.maintenance_offered |= memory_included;
+        if let Some(key) = watch_shown {
+            turn.project_recall.watches_shown.push(key);
+        }
         turn.tool_surface = Some(tool_surface);
         turn.model_finalization = model_finalization;
         turn.suite_reply_basis = suite_reply_basis;
