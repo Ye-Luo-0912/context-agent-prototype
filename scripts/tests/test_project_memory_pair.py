@@ -3,10 +3,12 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "terminal_bench_pilot"))
 from run_project_memory_pair import (
-    REFERENCE_FIELDS, REFERENCE_ROUTE_FIELDS, memory_metrics, totals, verify_reference,
+    REFERENCE_FIELDS, REFERENCE_ROUTE_FIELDS, arm_passed, delivery_metrics, main,
+    maintenance_metrics, memory_metrics, run_arm, totals, verify_reference,
 )
 
 TARGET = "1" * 64
@@ -36,6 +38,84 @@ def search(call_id, query, identifier, status, *, cursor=None, next_cursor=None)
 
 
 class ProjectMemoryMetricsTests(unittest.TestCase):
+    def test_terminal_failure_or_missing_reply_cannot_pass_an_eight_check_judge(self):
+        answer = {"type": "assistant_message", "content": "ok"}
+        done = {"type": "turn_completed"}
+        report = dict(turn_settled=True, turns_settled=[True] * 3, sequence=True)
+        result = dict(judge={"passed": True}, same_fixture=True, accounted=True,
+                      process_exit=0, controls_match=True)
+
+        def score(events):
+            return arm_passed(dict(result, delivery=delivery_metrics(dict(report, events=events))))
+
+        self.assertTrue(score([answer, done] * 3))
+        self.assertFalse(score([answer, done] * 2))
+        self.assertFalse(score([answer, done, done, answer, done]))
+        self.assertFalse(score([{"type": "assistant_message", "content": " "}, done] * 3))
+        for terminal in ("turn_failed", "turn_cancelled", "recovery_required"):
+            self.assertFalse(score([answer, {"type": terminal}] * 3))
+        result["accounted"] = False
+        self.assertFalse(score([answer, done] * 3))
+
+    def test_prepared_card_is_distinct_from_admitted_marker(self):
+        report = {"events": [], "target_memory": TARGET, "model_calls": [
+            {"memory_opportunity": False}, {"memory_opportunity": True},
+        ]}
+        self.assertEqual(memory_metrics(report)["prepared_opportunity_requests"], 1)
+        attempt = {"state": "usage_unknown", "context_marker_presence": {"memory_opportunity": False}}
+        self.assertEqual(totals({"attempts": [attempt]})["forwarded_opportunity_requests"], 0)
+        self.assertIsNone(totals({"attempts": [{"state": "usage_unknown"}]})["forwarded_opportunity_requests"])
+        report["model_calls"].append({})
+        self.assertIsNone(memory_metrics(report)["prepared_opportunity_requests"])
+
+    def test_receipts_are_bound_to_the_action_and_revision(self):
+        note = {"op": "put", "id": "rule", "expected_revision": 0}
+        publish = {"op": "publish", "id": "rule", "expected_revision": 1}
+        shared = {"memory_id": TARGET, "state": "published", "note_revision": 1}
+        refused = tool("project.memory", "bad", {"op": "publish", "query": "text"})
+        refused[1]["output"]["ok"] = False
+        events = [
+            *refused,
+            *tool("task.notes", "local", note, metadata={
+                "note_id": "rule", "storage_scope": "task_local", "changed": True,
+                "persistence": "checkpoint", "checkpoint_sequence": 14, "revision": 1,
+            }),
+            *tool("project.memory", "publish", publish, metadata=shared),
+            *tool("project.memory", "wrong", dict(publish, expected_revision=2), metadata=shared),
+            *tool("project.memory", "revise", dict(publish, op="revise"),
+                  metadata=dict(shared, note_revision=2, replaces_revision=1)),
+            *tool("project.memory", "drop", dict(publish, op="withdraw", expected_revision=2),
+                  metadata=dict(shared, state="withdrawn", note_revision=2)),
+            {"type": "turn_completed"},
+            {"type": "assistant_message", "content": "Stored it."},
+        ]
+        writes = maintenance_metrics({"events": events})
+        self.assertEqual(writes["publish"], dict(attempts=3, receipts=1, refused=1))
+        for op in ("put", "revise", "withdraw"):
+            self.assertEqual(writes[op], dict(attempts=1, receipts=1, refused=0))
+
+    def test_arm_environment_uses_the_same_task_for_preflight_and_both_modes(self):
+        with tempfile.TemporaryDirectory() as directory, patch("run_project_memory_pair.subprocess.run") as run:
+            path = Path(directory)
+            for mode in ("fixture", "off", "autonomy"):
+                run_arm(path / "binary", path, path, mode, autonomy_task=True, sequence=True)
+                env = run.call_args.kwargs["env"]
+                self.assertEqual(env["PROJECT_MEMORY_AUTONOMY_TASK"], "1")
+                self.assertEqual(env["PROJECT_MEMORY_SEQUENCE"], "1")
+                self.assertNotIn("FOCUS_AGENT_EVIDENCE_REVIEW", env)
+            run_arm(path / "binary", path, path, "fixture", autonomy_task=False, sequence=False)
+            self.assertNotIn("PROJECT_MEMORY_AUTONOMY_TASK", run.call_args.kwargs["env"])
+
+    def test_binary_with_zero_matching_tests_stops_before_live_work(self):
+        with tempfile.TemporaryDirectory() as directory, patch("run_project_memory_pair.subprocess.run") as run:
+            output = Path(directory) / "results"
+            run.return_value.stdout = "0 tests, 0 benchmarks"
+            with patch.object(sys, "argv", ["pair", "--binary", sys.executable, "--out", str(output), "--live"]):
+                with self.assertRaisesRegex(SystemExit, "Linux test binary"):
+                    main()
+            self.assertFalse(output.exists())
+            self.assertEqual(run.call_count, 1)
+
     def test_records_successful_loading_and_links_the_actual_stale_cursor(self):
         events = [
             *tool("capability.manage", "load", {"op": "find_load"}, metadata={

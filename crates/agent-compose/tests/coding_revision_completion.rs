@@ -229,6 +229,11 @@ impl ModelTransport for Measured {
             .tools
             .iter()
             .any(|tool| tool.name == PROJECT_MEMORY_TOOL);
+        let memory_opportunity = request
+            .messages
+            .iter()
+            .any(|m| m.role == ModelRole::User && m.name.as_deref() == Some("memory_opportunity"));
+        let note_schema_visible = request.tools.iter().any(|tool| tool.name == "task.notes");
         let observer = Observer::default();
         let started = Instant::now();
         let result = self
@@ -239,6 +244,8 @@ impl ModelTransport for Measured {
         if self.cache_partition.is_some() {
             row["memory_discovery_hint"] = json!(memory_discovery_hint);
             row["memory_schema_visible"] = json!(memory_schema_visible);
+            row["memory_opportunity"] = json!(memory_opportunity);
+            row["note_schema_visible"] = json!(note_schema_visible);
         }
         match &result {
             Ok(output) => {

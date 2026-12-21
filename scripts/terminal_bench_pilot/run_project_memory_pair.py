@@ -31,7 +31,7 @@ PRICING_URL = "https://api-docs.deepseek.com/quick_start/pricing/"
 GO_PRICING_URL = "https://opencode.ai/docs/console/go/"
 REFERENCE_FIELDS = (
     "fixture", "task_sha256", "judge_sha256", "judge_mode",
-    "decision_limit", "turn_deadline_secs", "sandbox",
+    "decision_limit", "turn_deadline_secs", "sandbox", "sequence", "prompt_sha256",
 )
 REFERENCE_ROUTE_FIELDS = ("budget", "model", "protocol", "route", "upstream_model", "order")
 PROBED_PATHS = {"rollup/parse.py", "rollup/report.py", "rollup/__main__.py"}
@@ -96,7 +96,7 @@ def verify_reference(fixture, identity, reference_path):
     reference = json.loads(reference_path.read_text(encoding="utf-8"))
     reference_identity_path = reference_path.with_name("identity.json")
     reference_identity = json.loads(reference_identity_path.read_text(encoding="utf-8"))
-    differences = [name for name in REFERENCE_FIELDS if fixture[name] != reference[name]]
+    differences = [name for name in REFERENCE_FIELDS if fixture[name] != reference.get(name)]
     differences.extend(name for name in REFERENCE_ROUTE_FIELDS
                        if identity[name] != reference_identity[name])
     if differences:
@@ -108,16 +108,14 @@ def verify_reference(fixture, identity, reference_path):
     }
 
 
-def run_arm(binary, scenarios, out, mode, relay=None):
+def run_arm(binary, scenarios, out, mode, relay=None, *, autonomy_task, sequence):
     env = {key: value for key, value in os.environ.items()
-           if not key.startswith(("OPENAI_", "DEEPSEEK_", "MAINTENANCE_", "PROJECT_MEMORY_"))}
+           if not key.startswith(("OPENAI_", "DEEPSEEK_", "MAINTENANCE_", "PROJECT_MEMORY_", "FOCUS_AGENT_"))}
     env.update(PROJECT_MEMORY_ARM=mode, PROJECT_MEMORY_SCENARIO=str(scenarios / mode),
                PROJECT_MEMORY_REPORT=str(out / f"{mode}.json"), TMPDIR=str(scenarios))
-    if mode in {"fixture", "autonomy"}:
-        env["PROJECT_MEMORY_AUTONOMY_FIXTURE"] = "1"
-    if os.environ.get("PROJECT_MEMORY_AUTONOMY_TASK") == "1":
+    if autonomy_task:
         env["PROJECT_MEMORY_AUTONOMY_TASK"] = "1"
-    if os.environ.get("PROJECT_MEMORY_SEQUENCE") == "1":
+    if sequence:
         env["PROJECT_MEMORY_SEQUENCE"] = "1"
     if relay is not None:
         env.update(OPENAI_BASE_URL=relay.base_url, OPENAI_API_KEY=relay.token,
@@ -186,7 +184,82 @@ def totals(receipt):
         for field, values in billing.items()
     }
     known["billing_sources"] = sorted(sources)
+    known["relay_rejections"] = receipt.get("rejections")
+    # Legacy receipts did not observe this marker. A prepared request
+    # rejected by the relay cannot count as exposure to the provider.
+    markers = [row.get("context_marker_presence", {}).get("memory_opportunity")
+               for row in receipt["attempts"]]
+    known["forwarded_opportunity_requests"] = (
+        sum(markers) if markers and all(type(m) is bool for m in markers) else None
+    )
     return known
+
+
+def delivery_metrics(report):
+    """Require a non-empty public answer in each completed turn, in order."""
+    expected = 3 if report.get("sequence") else 1
+    turns = []
+    answer = False
+    for event in report["events"]:
+        kind = event["type"]
+        if kind == "assistant_message" and event["content"].strip():
+            answer = True
+        if kind in ("turn_completed", "turn_cancelled", "turn_failed", "recovery_required"):
+            turns.append({"terminal": kind, "delivered": kind == "turn_completed" and answer})
+            answer = False
+    delivered = sum(t["delivered"] for t in turns)
+    complete = (len(turns) == expected == delivered and report.get("turn_settled") is True
+                and report.get("turns_settled") == [True] * expected
+                and report.get("shutdown_error") is None)
+    return dict(turns=turns, expected_turns=expected, delivered_turns=delivered,
+                delivery_complete=complete)
+
+
+def maintenance_metrics(report):
+    """Count actual calls and matching receipts, not tool availability or prose."""
+    writes = {op: dict(attempts=0, receipts=0, refused=0)
+              for op in ("put", "publish", "revise", "withdraw")}
+    pending = {}
+    for event in report["events"]:
+        kind = event["type"]
+        if kind in ("turn_completed", "turn_failed", "turn_cancelled", "recovery_required"):
+            pending.clear()
+        elif kind == "tool_started":
+            call = event["call"]
+            args = call["arguments"]
+            op = args.get("op") if isinstance(args, dict) else None
+            if (call["name"] == "task.notes" and op == "put" or
+                    call["name"] == "project.memory" and op in ("publish", "revise", "withdraw")):
+                writes[op]["attempts"] += 1
+                pending[call["name"], call["id"]] = args
+        elif kind == "tool_finished":
+            output = event["output"]
+            args = pending.pop((output["tool_name"], output["call_id"]), None)
+            if args is None:
+                continue
+            op = args["op"]
+            if not output["ok"]:
+                writes[op]["refused"] += 1
+                continue
+            meta = output.get("metadata") or {}
+            revision = args.get("expected_revision")
+            if not args.get("id") or type(revision) is not int:
+                continue
+            if op == "put":
+                confirmed = (meta.get("storage_scope") == "task_local"
+                             and meta.get("persistence") == "checkpoint"
+                             and meta.get("changed") is True
+                             and meta.get("note_id") == args.get("id")
+                             and meta.get("revision") == revision + 1
+                             and type(meta.get("checkpoint_sequence")) is int
+                             and meta["checkpoint_sequence"] > 0)
+            else:
+                confirmed = (meta.get("state") == ("withdrawn" if op == "withdraw" else "published")
+                             and revision > 0 and bool(meta.get("memory_id"))
+                             and (op != "revise" or meta.get("replaces_revision") == revision)
+                             and meta.get("note_revision") == revision + (op == "revise"))
+            writes[op]["receipts"] += int(confirmed)
+    return writes
 
 
 def memory_metrics(report):
@@ -269,7 +342,12 @@ def memory_metrics(report):
     claimed = [value.lower() for value in re.findall(r"\b[0-9a-f]{64}\b", line, flags=re.I)]
     success = int(target in current)
     measured = report.get("model_calls", [])
+    offers = [row.get("memory_opportunity") for row in measured]
     return dict(
+        maintenance=maintenance_metrics(report),
+        prepared_opportunity_requests=(
+            sum(offers) if offers and all(type(value) is bool for value in offers) else None
+        ),
         discovery_hint_rounds=sum(row.get("memory_discovery_hint") is True for row in measured),
         memory_schema_rounds=sum(row.get("memory_schema_visible") is True for row in measured),
         memory_schema_loads=loaded, memory_find_loads=combined_loads, memory_pages=pages,
@@ -348,6 +426,13 @@ def task_metrics(report):
     return metrics
 
 
+def arm_passed(result):
+    return (result.get("process_exit") == 0 and result.get("same_fixture") is True
+            and result.get("controls_match") is True and result.get("accounted") is True
+            and result.get("delivery", {}).get("delivery_complete") is True
+            and (result.get("judge") or {}).get("passed") is True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
@@ -362,7 +447,16 @@ def main():
     provider.add_argument("--gateway-config", type=Path)
     provider.add_argument("--magpie-go", action="store_true")
     args = parser.parse_args()
+    if len(args.modes) != len(set(args.modes)) or {"on", "autonomy"} <= set(args.modes):
+        parser.error("use distinct arms from one comparison: off/on or off/autonomy")
+    autonomy_task = "autonomy" in args.modes or os.environ.get("PROJECT_MEMORY_AUTONOMY_TASK") == "1"
+    sequence = os.environ.get("PROJECT_MEMORY_SEQUENCE") == "1"
+    controls = dict(autonomy_task=autonomy_task, sequence=sequence)
     binary, out = args.binary.resolve(strict=True), args.out.resolve()
+    listed = subprocess.run([str(binary), "--list", "--ignored", "--exact", TEST],
+                            capture_output=True, text=True, timeout=30, check=True)
+    if f"{TEST}: test" not in listed.stdout.splitlines():
+        raise SystemExit(f"Linux test binary required: missing {TEST}")
     out.mkdir()
     scenarios = Path(tempfile.mkdtemp(prefix="project-memory-pair-", dir=Path.home() / ".cache"))
     repo = Path(__file__).resolve().parents[2]
@@ -373,11 +467,17 @@ def main():
     )
     identity = dict(binary_sha256=digest(binary), budget=LIMITS, model=model, protocol="chat", route=route,
                     upstream_model=upstream_model, price_source=GO_PRICING_URL if args.magpie_go else PRICING_URL,
-                    order=args.modes, scenarios=str(scenarios))
+                    order=args.modes, scenarios=str(scenarios), **controls)
     write(out / "identity.json", identity)
-    if run_arm(binary, scenarios, out, "fixture") != 0:
+    if run_arm(binary, scenarios, out, "fixture", **controls) != 0 or not (out / "fixture.json").is_file():
         raise SystemExit("offline preparation failed; see fixture.log")
     fixture = json.loads((out / "fixture.json").read_text(encoding="utf-8"))
+    if (fixture.get("sequence") is not sequence
+            or len(fixture.get("prompt_sha256", [])) != (3 if sequence else 1)
+            or fixture["prompt_sha256"][0] != fixture["task_sha256"]
+            or fixture["preflight"]["before"]["passed"] is not False
+            or fixture["preflight"]["after"]["passed"] is not True):
+        raise SystemExit("fixture prompt identity or judge controls failed")
     if args.reference_fixture:
         write(out / "reference.json", verify_reference(fixture, identity, args.reference_fixture))
     print("Offline preparation passed (stale first page, current continuation and independent judge).",
@@ -404,30 +504,42 @@ def main():
                                 allow_unauthenticated_loopback=args.magpie_go,
                                 attempt_ledger_path=out / f"{mode}-attempts.jsonl",
                                 ledger_identity=f"{out.name}-{mode}",
+                                request_context_markers={"memory_opportunity": '"name":"memory_opportunity"'},
                                 cached_input_price_milli_usd_per_million=6, **LIMITS)
         receipt_path = out / f"{mode}-usage.json"
         try:
-            code = run_arm(binary, scenarios, out, mode, relay)
+            code = run_arm(binary, scenarios, out, mode, relay, **controls)
         finally:
             relay.close()
             relay.save_receipt(receipt_path)
         receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
         result = dict(process_exit=code, usage=totals(receipt),
                       upstream_http_statuses=[row.get("upstream_status_code") for row in receipt["attempts"]])
+        result["accounted"] = (receipt["relay_closed"] and not receipt["active_calls_after_close"]
+                               and receipt["ledger_closed_recorded"] and not receipt["ledger_write_failed"]
+                               and not receipt["budget_unknown"] and not receipt["budget_exceeded"]
+                               and not receipt["input_tokens_reserved"] and not receipt["output_tokens_reserved"]
+                               and len(receipt["attempts"]) > 0 and not result["usage"]["unknown_usage_rows"])
         report_path = out / f"{mode}.json"
         if report_path.exists():
             report = json.loads(report_path.read_text(encoding="utf-8"))
             result.update(task=task_metrics(report), judge=report.get("judge"),
+                          delivery=delivery_metrics(report),
+                          controls_match=(report.get("mode") == mode and report.get("requested_model") == model
+                                          and report.get("project_memory_enabled") is (autonomy_task or mode != "off")
+                                          and report.get("memory_autonomy") is (mode == "autonomy")),
                           wall_ms=report.get("wall_ms"),
                           same_fixture=all(report[name] == fixture[name]
                               for name in (*REFERENCE_FIELDS, "stale_note_count")))
+        result["passed"] = arm_passed(result)
         results[mode] = result
         write(out / "results.json", results)
         print(json.dumps({mode: result}, ensure_ascii=False), flush=True)
-        if receipt["budget_unknown"] or receipt["budget_exceeded"] or not result.get("same_fixture"):
+        if (not result["accounted"] or not result.get("same_fixture")
+                or not result.get("controls_match") or code != 0):
             break
     if before is None:
-        return len(results) != 2 or any(row["usage"]["unknown_usage_rows"] for row in results.values())
+        return len(results) != len(args.modes) or not all(row["passed"] for row in results.values())
     try:
         after = metadata(upstream, key, "/user/balance")
         write(out / "billing-check.json", {
@@ -436,7 +548,7 @@ def main():
         })
     except SystemExit:
         write(out / "billing-check.json", {"isolated_invoice": False, "balance_check_available": False})
-    return len(results) != 2 or any(row["usage"]["unknown_usage_rows"] for row in results.values())
+    return len(results) != len(args.modes) or not all(row["passed"] for row in results.values())
 
 
 if __name__ == "__main__":

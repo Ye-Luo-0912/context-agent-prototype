@@ -1,7 +1,5 @@
 //! One arm of the operator-launched, bounded project-memory comparison.
-use super::project_memory::{
-    open_named_with_model, open_named_with_model_features, probe_page, seed_live_corpus,
-};
+use super::project_memory::{open_named_with_model_features, probe_page, seed_live_corpus};
 use super::*;
 use agent_compose::sessions::NamedSession;
 use tool_runtime::{VerificationSandbox, run_delivery_check};
@@ -184,6 +182,16 @@ async fn bounded_live_project_memory_arm() {
     } else {
         task_text()
     };
+    let sequence = std::env::var("PROJECT_MEMORY_SEQUENCE").as_deref() == Ok("1");
+    let prompts = if sequence {
+        sequence_prompts(&task)
+    } else {
+        vec![task.clone()]
+    };
+    let prompt_hashes: Vec<_> = prompts
+        .iter()
+        .map(|p| ContentDigest::sha256_bytes(p.as_bytes()))
+        .collect();
     write(&source.join("README.md"), &task);
     let (target, stale) = seed_live_corpus(&root, &home).await;
     let initial = source_digests(&source);
@@ -192,6 +200,7 @@ async fn bounded_live_project_memory_arm() {
         "judge_sha256":ContentDigest::sha256_bytes(CHECKER.as_bytes()), "judge_mode":"baseline",
         "target_memory":target, "stale_memories":stale, "stale_note_count":stale.len(), "decision_limit":DECISIONS,
         "turn_deadline_secs":WALL.as_secs(), "sandbox":SANDBOX,
+        "sequence":sequence,"prompt_sha256":prompt_hashes,
     });
     // Local preparation exercises the same source/evidence checks and judge.
     if mode == "fixture" {
@@ -263,6 +272,8 @@ async fn bounded_live_project_memory_arm() {
         "turn_deadline_secs",
         "sandbox",
         "stale_note_count",
+        "sequence",
+        "prompt_sha256",
     ] {
         assert_eq!(
             result[field], expected[field],
@@ -296,43 +307,30 @@ async fn bounded_live_project_memory_arm() {
         calls: Mutex::new(Vec::new()),
         cache_partition: Some(nonce),
     });
-    let (runtime, _lock) = if mode == "autonomy" {
-        let features = std::collections::BTreeMap::from([
-            ("FOCUS_AGENT_MEMORY_AUTONOMY".into(), "1".into()),
-            ("FOCUS_AGENT_EVIDENCE_REVIEW".into(), "1".into()),
-        ]);
-        open_named_with_model_features(
-            &root,
-            &home,
-            "implementation",
-            measured.clone(),
-            true,
-            DECISIONS,
-            SANDBOX,
-            &features,
-        )
-        .await
-    } else {
-        open_named_with_model(
-            &root,
-            &home,
-            "implementation",
-            measured.clone(),
-            mode == "on",
-            DECISIONS,
-            SANDBOX,
-        )
-        .await
-    };
+    // In autonomy comparisons both arms have the same project tools and
+    // grants. Preserve the historical off/on tool-availability experiment.
+    let memory_enabled = autonomy_fixture || mode != "off";
+    let features = std::collections::BTreeMap::from([(
+        "FOCUS_AGENT_MEMORY_AUTONOMY".into(),
+        if mode == "autonomy" { "1" } else { "0" }.into(),
+    )]);
+    result["project_memory_enabled"] = json!(memory_enabled);
+    result["memory_autonomy"] = json!(mode == "autonomy");
+    let (runtime, _lock) = open_named_with_model_features(
+        &root,
+        &home,
+        "implementation",
+        measured.clone(),
+        memory_enabled,
+        DECISIONS,
+        SANDBOX,
+        &features,
+    )
+    .await;
     let started = Instant::now();
-    let sequence = std::env::var("PROJECT_MEMORY_SEQUENCE").ok().as_deref() == Some("1");
-    let prompts = if sequence {
-        sequence_prompts(&task)
-    } else {
-        vec![task.clone()]
-    };
     let mut events = Vec::new();
     let mut settled_turns = Vec::new();
+    let mut delivered_turns = Vec::new();
     for (index, prompt) in prompts.iter().enumerate() {
         let (rows, settled) = capture_turn(
             &runtime,
@@ -340,15 +338,22 @@ async fn bounded_live_project_memory_arm() {
             &report.with_extension(format!("events-{index}.jsonl")),
         )
         .await;
+        let delivered = settled && matches!(rows.last(), Some(RuntimeEvent::TurnCompleted))
+            && rows.iter().any(|row| matches!(row, RuntimeEvent::AssistantMessage {content} if !content.trim().is_empty()));
         events.extend(rows);
         settled_turns.push(settled);
+        delivered_turns.push(delivered);
+        if !delivered {
+            break;
+        }
     }
     let workspace = runtime.workspace.clone();
     let shutdown = runtime.shutdown().await;
     result["events"] = json!(events);
-    result["turn_settled"] = json!(settled_turns.iter().all(|settled| *settled));
+    result["turn_settled"] =
+        json!(settled_turns.len() == prompts.len() && settled_turns.iter().all(|settled| *settled));
     result["turns_settled"] = json!(settled_turns);
-    result["sequence"] = json!(sequence);
+    result["turns_delivered"] = json!(delivered_turns);
     result["wall_ms"] = json!(started.elapsed().as_millis());
     result["model_calls"] = json!(*measured.calls.lock().unwrap());
     result["requested_model"] = json!(model);
