@@ -15,6 +15,7 @@ enum Step {
     FindRequestedMemory,
     FindPriorFixes,
     AssertNoDiscoveryHint,
+    AssertMemoryOpportunity,
     ChooseRepairFromRecall,
     ChooseRepairFromLookahead,
 }
@@ -131,6 +132,34 @@ impl ModelTransport for Script {
             }
             Some(Step::AssertNoDiscoveryHint) => {
                 assert!(discovery_hint.is_none());
+                Vec::new()
+            }
+            Some(Step::AssertMemoryOpportunity) => {
+                let message = request
+                    .messages
+                    .iter()
+                    .find(|message| message.name.as_deref() == Some("memory_opportunity"))
+                    .expect("the verified repair must expose the memory opportunity");
+                let card: Value = serde_json::from_str(&message.content).unwrap();
+                assert_eq!(card["decision"], "choose_one_optional_memory_action");
+                assert_eq!(
+                    card["memory_actions"]["choose_one"],
+                    json!(["search_existing", "save_lesson", "skip"])
+                );
+                assert!(
+                    card["memory_actions"]["search_existing"]
+                        .as_str()
+                        .unwrap()
+                        .contains(PROJECT_MEMORY_TOOL)
+                );
+                assert!(
+                    card["memory_actions"]["save_lesson"]
+                        .as_str()
+                        .unwrap()
+                        .contains("evidence_call_ids")
+                );
+                assert_eq!(card["lesson_text"], "not_provided_by_runtime");
+                assert_eq!(card["evidence_call_ids"].as_array().unwrap().len(), 1);
                 Vec::new()
             }
             None => Vec::new(),
@@ -755,6 +784,44 @@ async fn find_load_exposes_cold_project_memory_one_decision_earlier() {
         }
     );
     eprintln!("cold project memory discovery: {before:?} -> {after:?}");
+}
+
+#[tokio::test]
+async fn memory_autonomy_action_card_reaches_the_final_model_request() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("project");
+    let home = dir.path().join("sessions");
+    seed_project(&root);
+    let model = Script::new(
+        diagnose()
+            .into_iter()
+            .chain(repair())
+            .chain([Step::AssertMemoryOpportunity])
+            .collect(),
+    );
+    let features =
+        std::collections::BTreeMap::from([("FOCUS_AGENT_MEMORY_AUTONOMY".into(), "1".into())]);
+    let (runtime, _lock) = open_named_with_model_features(
+        &root,
+        &home,
+        "memory-card",
+        model,
+        true,
+        8,
+        tool_runtime::VerificationSandbox::Host,
+        &features,
+    )
+    .await;
+    let rows = turn(
+        &runtime,
+        "Investigate the rollup baseline, repair the implementation and verify it.",
+    )
+    .await;
+    assert!(
+        rows.iter()
+            .any(|event| matches!(event, RuntimeEvent::TurnCompleted))
+    );
+    runtime.shutdown().await.unwrap();
 }
 
 #[tokio::test]
