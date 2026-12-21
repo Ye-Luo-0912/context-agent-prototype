@@ -12,6 +12,7 @@ mod page;
 mod patch;
 mod process;
 mod project_memory;
+mod research;
 mod search;
 mod session;
 mod shell;
@@ -41,6 +42,7 @@ pub(crate) use process::{
     verification_executable_identity,
 };
 pub(crate) use project_memory::ProjectMemoryTool;
+pub(crate) use research::ResearchRequestTool;
 pub(crate) use search::SearchGrepTool;
 pub(crate) use session::{
     ProcessSessionTool, SessionRegistry, SessionSlot, drain_sessions, session_inventory,

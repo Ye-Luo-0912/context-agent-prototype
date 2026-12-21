@@ -2302,6 +2302,13 @@ impl RuntimeActor {
                                         .into(),
                                 ),
                             ),
+                            RuntimeDirective::RequestResearch(request) => {
+                                self.accept_research_request(
+                                    &mut output,
+                                    completion.tool_identity.as_ref(),
+                                    request,
+                                );
+                            }
                             RuntimeDirective::CounterexampleReview(observation) => {
                                 self.accept_counterexample_review(
                                     &mut output,

@@ -2,9 +2,9 @@
 
 use agent_contracts::{
     AgentError, AgentResult, ContentDigest, ContextEngine, ContextHints, ContextIngress,
-    ContextQuery, ModelInput, ModelMessage, ModelResponseState, ResearchStopReason, ToolCall,
-    ToolExecutionFacts, ToolOutput, ToolResultDisposition, ToolRisk, ToolSpec, TurnFrame,
-    TurnFrameStep,
+    ContextQuery, ModelInput, ModelMessage, ModelResponseState, ResearchRequest,
+    ResearchStopReason, ToolCall, ToolExecutionFacts, ToolOutput, ToolResultDisposition, ToolRisk,
+    ToolSpec, TurnFrame, TurnFrameStep,
 };
 use agent_workspace::Workspace;
 use serde::{Deserialize, Serialize};
@@ -20,7 +20,7 @@ use std::{
 
 const READ_TOOL: &str = "research.read";
 const MAX_SOURCES: usize = 32;
-const MAX_PATH_BYTES: usize = 180;
+const MAX_PATH_BYTES: usize = agent_contracts::MAX_RESEARCH_PATH_BYTES;
 const MAX_GOAL_BYTES: usize = 6_000;
 const MAX_SOURCE_BYTES: usize = 512 * 1024;
 const MAX_PAGE_BYTES: usize = 3_072;
@@ -58,6 +58,7 @@ type DynamicEngineFactory = dyn Fn() -> Arc<dyn ContextEngine> + Send + Sync;
 pub struct ResearchConfig {
     mode: ResearchMode,
     paths: BTreeSet<String>,
+    pub(crate) model_dispatch: bool,
     engine_factory: Option<Arc<DynamicEngineFactory>>,
 }
 
@@ -67,6 +68,7 @@ impl fmt::Debug for ResearchConfig {
             .debug_struct("ResearchConfig")
             .field("mode", &self.mode)
             .field("source_count", &self.paths.len())
+            .field("model_dispatch", &self.model_dispatch)
             .field("dynamic_engine_configured", &self.engine_factory.is_some())
             .finish()
     }
@@ -95,6 +97,7 @@ impl ResearchConfig {
         Ok(Self {
             mode,
             paths: approved,
+            model_dispatch: false,
             engine_factory: None,
         })
     }
@@ -108,6 +111,60 @@ impl ResearchConfig {
     pub(crate) fn mode(&self) -> ResearchMode {
         self.mode
     }
+
+    /// Default dispatch remains operator-directed. In model mode the parent
+    /// must first propose a question and a subset of the operator's paths.
+    pub fn with_model_dispatch(mut self, enabled: bool) -> Self {
+        self.model_dispatch = enabled;
+        self
+    }
+
+    pub(crate) fn scope_message(&self, decisions: usize) -> ModelMessage {
+        let mut message = ModelMessage::user(
+            json!({
+                "tool": agent_contracts::RESEARCH_REQUEST_TOOL,
+                "optional": true, "available_paths":self.paths, "max_child_decisions":decisions,
+            })
+            .to_string(),
+        );
+        message.name = Some("research_scope".into());
+        message
+    }
+
+    fn scope_digest(&self) -> ContentDigest {
+        ContentDigest::sha256_bytes(json!(self.paths).to_string().as_bytes())
+    }
+
+    pub(crate) fn select(&self, request: ResearchRequest) -> Result<ResearchChoice, &'static str> {
+        request.validate().map_err(|_| "invalid_request")?;
+        if !self.model_dispatch || !request.paths.iter().all(|path| self.paths.contains(path)) {
+            return Err("outside_research_scope");
+        }
+        Ok(ResearchChoice {
+            request,
+            scope_digest: self.scope_digest(),
+        })
+    }
+
+    pub(crate) fn scoped(&self, choice: &ResearchChoice) -> Option<Self> {
+        if !self.model_dispatch
+            || self.scope_digest() != choice.scope_digest
+            || !choice.request.paths.iter().all(|p| self.paths.contains(p))
+        {
+            return None;
+        }
+        Some(Self {
+            paths: choice.request.paths.iter().cloned().collect(),
+            ..self.clone()
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ResearchChoice {
+    pub(crate) request: ResearchRequest,
+    scope_digest: ContentDigest,
 }
 
 pub(crate) struct ResearchHistory {
@@ -142,6 +199,8 @@ pub struct RetainedResearchHandoff {
     pub(crate) directive_revision: u64,
     pub(crate) instruction_digest: ContentDigest,
     pub(crate) mode: ResearchMode,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) choice: Option<ResearchChoice>,
     pub(crate) coverage: ResearchCoverage,
     pub(crate) report: ResearchReport,
 }
@@ -150,6 +209,11 @@ impl RetainedResearchHandoff {
     pub(crate) fn is_bounded(&self, directive_revision: u64) -> bool {
         let paths = &self.coverage.allowed_paths;
         self.directive_revision == directive_revision
+            && self.choice.as_ref().is_none_or(|choice| {
+                choice.request.validate().is_ok()
+                    && choice.request.paths.len() == paths.len()
+                    && choice.request.paths.iter().all(|p| paths.contains(p))
+            })
             && self.coverage.has_reads()
             && !paths.is_empty()
             && paths.len() <= MAX_SOURCES
@@ -189,13 +253,28 @@ impl RetainedResearchHandoff {
         self.is_bounded(revision)
             && self.instruction_digest == ContentDigest::sha256_bytes(instruction.as_bytes())
             && self.mode == config.mode
-            && self.coverage.allowed_paths == config.paths
+            && match &self.choice {
+                Some(choice) => config.scoped(choice).is_some(),
+                None => !config.model_dispatch && self.coverage.allowed_paths == config.paths,
+            }
     }
 }
 
 pub(crate) struct ResearchMessages {
     pub(crate) report: ModelMessage,
     pub(crate) compact: Option<ModelMessage>,
+}
+
+impl ResearchMessages {
+    /// A subquestion is model-authored data. Preserve it even when the
+    /// original tool exchange has left the parent context.
+    pub(crate) fn label(&mut self, question: &str) {
+        for message in std::iter::once(&mut self.report).chain(self.compact.iter_mut()) {
+            message
+                .content
+                .push_str(&format!("\nDelegated question: {}", json!(question)));
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -436,6 +515,12 @@ impl ResearchHistory {
 }
 
 impl ResearchCoverage {
+    pub(crate) fn revisions(&self) -> impl Iterator<Item = (String, String)> + '_ {
+        self.sources
+            .iter()
+            .map(|(path, source)| (path.clone(), source.revision.to_string()))
+    }
+
     pub(crate) fn has_reads(&self) -> bool {
         !self.source_changed && !self.sources.is_empty()
     }

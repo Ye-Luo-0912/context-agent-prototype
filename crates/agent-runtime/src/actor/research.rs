@@ -1,24 +1,26 @@
 use super::*;
 use crate::research::{
-    MAX_REPORT_CHARS, ResearchConfig, ResearchCoverage, ResearchHistory, ResearchMessages,
-    ResearchReport, RetainedResearchHandoff,
+    MAX_REPORT_CHARS, ResearchChoice, ResearchConfig, ResearchCoverage, ResearchHistory,
+    ResearchMessages, ResearchReport, RetainedResearchHandoff,
 };
 use agent_contracts::{
-    ContentDigest, CumulativeBudgetState, InputKind, ModelResponseState, ModelUsage,
+    ContentDigest, CumulativeBudgetState, InputKind, MAX_RESEARCH_DECISIONS as MAX_CHILD_DECISIONS,
+    ModelMessage, ModelResponseState, ModelUsage, RESEARCH_REQUEST_TOOL, ResearchRequest,
     ResearchStopReason,
 };
 
-const MAX_CHILD_DECISIONS: usize = 5;
 const MAX_CHILD_OUTPUT_TOKENS: usize = 768;
 const LOCAL_WORK_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[derive(Default)]
 pub(super) struct ResearchState {
+    choice: Option<ResearchChoice>,
     history: Option<Box<ResearchHistory>>,
     decisions: usize,
     operation_id: Option<OperationId>,
     last_operation_id: Option<OperationId>,
     closed: bool,
+    stop_reason: Option<ResearchStopReason>,
     handoff: Option<ResearchHandoff>,
 }
 
@@ -28,6 +30,40 @@ struct ResearchHandoff {
 }
 
 impl ResearchState {
+    /// A tool receipt records the request, not successful execution. Return
+    /// the actual disposition if there is no handoff in this parent packet.
+    pub(super) fn missing_report_notice(&self) -> Option<ModelMessage> {
+        self.choice.as_ref()?;
+        if !self.closed {
+            return None;
+        }
+        let mut note=ModelMessage::user(serde_json::json!({
+            "findings_available":false,
+            "reason": self.stop_reason.map_or_else(||serde_json::json!({"kind":"handoff_omitted"}),|reason|serde_json::json!(reason)),
+            "guidance":"Use your own checked evidence or state the remaining gap."
+        }).to_string());
+        note.name = Some("research_status".into());
+        Some(note)
+    }
+
+    pub(super) fn delegated_revisions(&self) -> impl Iterator<Item = (String, String)> + '_ {
+        self.handoff
+            .iter()
+            .filter(|_| self.choice.is_some())
+            .flat_map(|h| h.coverage.revisions())
+    }
+
+    pub(super) fn requested(&self) -> bool {
+        self.choice.is_some() && !self.closed
+    }
+
+    fn limit(&self) -> usize {
+        self.choice
+            .as_ref()
+            .and_then(|c| c.request.max_decisions)
+            .unwrap_or(MAX_CHILD_DECISIONS)
+    }
+
     fn close(&mut self) {
         self.closed = true;
         self.operation_id = None;
@@ -37,10 +73,176 @@ impl ResearchState {
 }
 
 impl RuntimeActor {
+    fn research_decisions_used(&self) -> usize {
+        let round = self.state.turn.as_ref().map_or(0, |turn| turn.model_round);
+        self.state
+            .task_id
+            .and_then(|id| self.state.autonomous_budgets.get(&id))
+            .map_or(round, |budget| round.max(budget.decisions_used))
+    }
+
+    pub(super) fn research_offer(&self) -> Option<usize> {
+        let config = self.services.research()?;
+        let turn = self.state.turn.as_ref()?;
+        if !config.model_dispatch
+            || turn.research.closed
+            || turn.research.choice.is_some()
+            || self.state.recovery_required
+            || self.state.task_id.is_none()
+        {
+            return None;
+        }
+        // At least one read, one child answer and a parent decision.
+        let spare = self
+            .decision_round_limit()
+            .saturating_sub(self.research_decisions_used())
+            .saturating_sub(1);
+        (spare >= 2).then_some(spare.min(MAX_CHILD_DECISIONS))
+    }
+
+    pub(super) fn accept_research_request(
+        &mut self,
+        output: &mut ToolOutput,
+        identity: Option<&ToolOperationIdentity>,
+        request: ResearchRequest,
+    ) {
+        let result = (|| {
+            super::tools::require_admitted_tool_result(RESEARCH_REQUEST_TOOL, output, identity)
+                .map_err(|_| "unconfirmed_request")?;
+            let identity = identity.ok_or("unconfirmed_request")?;
+            let limit = self.research_offer().ok_or("research_unavailable")?;
+            let config = self.services.research().ok_or("research_unavailable")?;
+            let turn = self.state.turn.as_mut().ok_or("turn_unavailable")?;
+            let offered = turn.tool_surface.as_ref().is_some_and(|surface| {
+                surface
+                    .specs
+                    .iter()
+                    .any(|s| s.name == RESEARCH_REQUEST_TOOL)
+            });
+            let calls = turn
+                .turn_frame
+                .steps
+                .iter()
+                .rev()
+                .find_map(|step| match step {
+                    TurnFrameStep::AssistantToolCalls { calls, .. } => Some(calls.as_slice()),
+                    _ => None,
+                });
+            let Some([call]) = calls else {
+                return Err("call_research_alone");
+            };
+            if !offered
+                || !output.ok
+                || self.state.task_id != identity.task_id
+                || self.core.run_id() != identity.run_id
+                || turn.turn_id != identity.turn_id
+                || identity.generation != self.state.generation
+                || call.id != identity.call_id
+                || call.name != RESEARCH_REQUEST_TOOL
+                || ArgumentDigest::from_json(&call.arguments) != identity.argument_digest
+                || serde_json::from_value::<ResearchRequest>(call.arguments.clone())
+                    .ok()
+                    .as_ref()
+                    != Some(&request)
+            {
+                return Err("unconfirmed_request");
+            }
+            let choice = config.select(request)?;
+            let cap = choice
+                .request
+                .max_decisions
+                .unwrap_or(MAX_CHILD_DECISIONS)
+                .min(limit);
+            turn.research.choice = Some(choice);
+            Ok(cap)
+        })();
+        output.ok = result.is_ok();
+        output.summary = if output.ok {
+            "Read-only research requested"
+        } else {
+            "Research request refused"
+        }
+        .into();
+        output.metadata = match result {
+            Ok(limit) => serde_json::json!({"status":"requested","max_decisions":limit,
+                "guidance":"Only use findings if a checked handoff follows. A request alone supplies no evidence."}),
+            Err(reason) => serde_json::json!({"status":"refused","reason":reason}),
+        };
+        output.model_content = output.metadata.to_string();
+    }
+
     fn research_local_deadline(&self) -> tokio::time::Instant {
         let local = tokio::time::Instant::now() + LOCAL_WORK_TIMEOUT;
         self.active_execution_deadline()
             .map_or(local, |parent| local.min(parent))
+    }
+
+    fn check_research_budget(
+        &self,
+        parent: &ModelInput,
+        parent_limit: usize,
+        child: &ModelInput,
+        output_cap: usize,
+    ) -> Result<(), ResearchStopReason> {
+        let turn = self
+            .state
+            .turn
+            .as_ref()
+            .ok_or(ResearchStopReason::InvalidResearchInput)?;
+        let choice = turn
+            .research
+            .choice
+            .as_ref()
+            .ok_or(ResearchStopReason::InvalidResearchInput)?;
+        let transport = self.services.model_transport();
+        // Reserve space for the bounded coverage and its question. This
+        // placeholder is priced on a clone and never sent to the model.
+        let mut parent = parent.clone();
+        parent.current_state_frame.push(ModelMessage::user(format!(
+            "{}\nDelegated question: {}",
+            "x".repeat(1024),
+            serde_json::json!(choice.request.question)
+        )));
+        if super::model::pack_estimate(&parent, self.services.price_dense_input()) > parent_limit {
+            return Err(ResearchStopReason::ContextWindowExceeded);
+        }
+        let Some(feedback) = transport.cumulative_budget_feedback() else {
+            return Ok(());
+        };
+        let feedback = feedback.sanitized();
+        let refuse = ResearchStopReason::SharedProviderBudget;
+        let ledger = feedback
+            .snapshot
+            .filter(|_| feedback.state == CumulativeBudgetState::Current)
+            .ok_or(refuse)?;
+        let room = super::evidence_review::parent_review_room(
+            &ledger,
+            1,
+            transport.capabilities().max_output_tokens as u64,
+            output_cap as u64,
+            self.closeout_body_bytes(&parent).map(|size| size as u64),
+        )
+        .map_err(|_| refuse)?;
+        if let Some((left, overhead)) = room {
+            let mut request = child
+                .clone()
+                .into_request(Default::default(), CancellationToken::new());
+            request.max_output_tokens = Some(output_cap as u32);
+            if let (Some(routing), Some(task)) = (self.services.cache_routing(), self.state.task_id)
+            {
+                request.prompt_cache_key = Some(routing.key_for(
+                    &task.to_string(),
+                    model::IsolatedModel::ReadOnlyResearch(output_cap as u32).lane(),
+                ));
+            }
+            let bytes = transport
+                .closeout_request_body_bytes(&request)
+                .ok_or(refuse)?;
+            if (bytes as u64).saturating_add(overhead) > left {
+                return Err(refuse);
+            }
+        }
+        Ok(())
     }
 
     pub(super) fn is_first_parent_decision(&self, model_round: usize) -> bool {
@@ -54,6 +256,7 @@ impl RuntimeActor {
 
     pub(super) async fn maybe_dispatch_research(
         &mut self,
+        parent: Option<(&ModelInput, usize)>,
         op_tx: &mpsc::Sender<OperationCompletion>,
     ) -> bool {
         let Some(config) = self.services.research().cloned() else {
@@ -65,7 +268,12 @@ impl RuntimeActor {
         if turn.research.closed {
             return false;
         }
-        if Box::pin(self.restore_research_handoff(&config)).await {
+        if parent.is_none() && Box::pin(self.restore_research_handoff(&config)).await {
+            return false;
+        }
+        // Automatic investigations precede the first parent. Model requests
+        // wait for the exact, repacked parent preview on every child round.
+        if config.model_dispatch != parent.is_some() {
             return false;
         }
         let turn = self.state.turn.as_ref().expect("research turn is active");
@@ -83,9 +291,12 @@ impl RuntimeActor {
         let deadline = self.research_local_deadline();
         // The current decision has already been reserved by the normal turn
         // funnel. Leave at least one subsequent decision for the parent.
-        let stop = if turn.research.decisions >= MAX_CHILD_DECISIONS {
+        let decision_room = self
+            .decision_round_limit()
+            .saturating_sub(self.research_decisions_used());
+        let stop = if turn.research.decisions >= turn.research.limit() {
             Some(ResearchStopReason::ChildDecisionLimit)
-        } else if turn.model_round >= self.decision_round_limit() {
+        } else if decision_room == 0 {
             Some(ResearchStopReason::SharedDecisionBudget)
         } else if self.services.research_workspace().is_none() {
             Some(ResearchStopReason::MissingWorkspace)
@@ -93,11 +304,10 @@ impl RuntimeActor {
             Some(ResearchStopReason::UnsupportedModel)
         } else if remaining.as_ref().is_some_and(|budget| {
             budget.exhausted()
-                || budget
-                    .forward_ceiling
-                    .unwrap_or(budget.request_limit)
-                    .saturating_sub(budget.requests_used)
-                    <= 1
+                || budget.remaining_forwards() <= 1
+                || (parent.is_some()
+                    && turn.research.decisions == 0
+                    && budget.remaining_forwards() < 3)
         }) {
             Some(ResearchStopReason::SharedProviderBudget)
         } else {
@@ -112,7 +322,20 @@ impl RuntimeActor {
         };
         let research = &mut turn.research;
         if research.history.is_none() {
-            let Ok(history) = ResearchHistory::new(config, &turn.turn_frame.user_message) else {
+            let (config, goal) = if config.model_dispatch {
+                let Some(choice) = research.choice.as_ref() else {
+                    return false;
+                };
+                let Some(selected) = config.scoped(choice) else {
+                    self.stop_research(ResearchStopReason::InvalidResearchInput)
+                        .await;
+                    return false;
+                };
+                (selected, &choice.request.question)
+            } else {
+                (config, &turn.turn_frame.user_message)
+            };
+            let Ok(history) = ResearchHistory::new(config, goal) else {
                 self.stop_research(ResearchStopReason::InvalidResearchInput)
                     .await;
                 return false;
@@ -123,7 +346,7 @@ impl RuntimeActor {
             .history
             .as_ref()
             .expect("research history initialized");
-        let input = match tokio::time::timeout_at(deadline, history.input()).await {
+        let mut input = match tokio::time::timeout_at(deadline, history.input()).await {
             Ok(Ok(input)) => input,
             Ok(Err(_)) => {
                 self.stop_research(ResearchStopReason::ContextPreparationFailed)
@@ -136,6 +359,21 @@ impl RuntimeActor {
                 return false;
             }
         };
+        if parent.is_some() {
+            let slots = research
+                .limit()
+                .saturating_sub(research.decisions)
+                .min(decision_room);
+            let slots = remaining.as_ref().map_or(slots, |s| {
+                slots.min(s.remaining_forwards().saturating_sub(1) as usize)
+            });
+            let mut note=ModelMessage::user(serde_json::json!({
+                "decisions_left_including_this":slots,
+                "guidance": if slots == 1 { "Return your findings now, including any unresolved questions." } else {"Finish early when the evidence is sufficient."}
+            }).to_string());
+            note.name = Some("research_budget".into());
+            input.current_state_frame.push(note);
+        }
         let input_tokens = crate::budget::model_message_tokens(&input.into_messages())
             .saturating_add(crate::budget::approx_layer_tokens(&input.tool_schemas));
         if input_tokens.saturating_add(output_cap) > context_window {
@@ -143,6 +381,19 @@ impl RuntimeActor {
                 .await;
             return false;
         }
+        if let Some((parent, limit)) = parent {
+            if let Err(reason) = self.check_research_budget(parent, limit, &input, output_cap) {
+                self.stop_research(reason).await;
+                return false;
+            }
+            if self.yield_to_steering(0, op_tx).await {
+                return true;
+            }
+        }
+        let Some(turn) = self.state.turn.as_mut() else {
+            return false;
+        };
+        let research = &mut turn.research;
         let operation_id = OperationId::new();
         research.operation_id = Some(operation_id);
         research.last_operation_id = Some(operation_id);
@@ -214,6 +465,7 @@ impl RuntimeActor {
         cancel.cancel();
         if reusable {
             turn.research.closed = true;
+            turn.research.choice = retained.choice.clone();
             turn.research.handoff = Some(ResearchHandoff {
                 coverage: retained.coverage.clone(),
                 report: retained.report.clone(),
@@ -243,6 +495,7 @@ impl RuntimeActor {
         };
         let retained = RetainedResearchHandoff {
             task_id,
+            choice: turn.research.choice.clone(),
             directive_revision,
             instruction_digest: ContentDigest::sha256_bytes(
                 turn.turn_frame.user_message.as_bytes(),
@@ -317,6 +570,7 @@ impl RuntimeActor {
                 .then_some(ResearchHandoff { coverage, report })
         });
         research.close();
+        research.stop_reason = Some(reason);
         if let Err(error) = self.core.emit_event_durable(event).await {
             tracing::warn!(%error, ?reason, "could not persist read-only research stop");
         } else {
@@ -371,7 +625,7 @@ impl RuntimeActor {
             }
             return;
         }
-        let last_decision = research.decisions >= MAX_CHILD_DECISIONS;
+        let last_decision = research.decisions >= research.limit();
         let Some(history) = research.history.as_mut() else {
             self.stop_research(ResearchStopReason::InvalidResearchInput)
                 .await;
@@ -427,7 +681,12 @@ impl RuntimeActor {
         )
         .await
         {
-            Ok(Ok(messages)) => return Some(messages),
+            Ok(Ok(mut messages)) => {
+                if let Some(choice) = self.state.turn.as_ref()?.research.choice.as_ref() {
+                    messages.label(&choice.request.question);
+                }
+                return Some(messages);
+            }
             Ok(Err(reason)) => reason,
             Err(_) => ResearchStopReason::RevalidationTimedOut,
         };

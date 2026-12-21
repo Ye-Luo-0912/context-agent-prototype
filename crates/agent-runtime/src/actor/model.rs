@@ -1360,7 +1360,7 @@ impl RuntimeActor {
         op_tx: &mpsc::Sender<OperationCompletion>,
         has_external_context: bool,
     ) {
-        if Box::pin(self.maybe_dispatch_research(op_tx)).await {
+        if Box::pin(self.maybe_dispatch_research(None, op_tx)).await {
             return;
         }
         if self.services.question_context()
@@ -1720,6 +1720,19 @@ impl RuntimeActor {
                 .into(),
             });
         }
+        let offer_research = self.research_offer().is_some()
+            && self
+                .services
+                .tools()
+                .inspect_tool(agent_contracts::RESEARCH_REQUEST_TOOL)
+                .is_some();
+        if offer_research {
+            requirements.push(ToolSurfaceRequirement {
+                tool_name: agent_contracts::RESEARCH_REQUEST_TOOL.into(),
+                demand: ToolSurfaceDemand::PreferSurface,
+                reason: "optional independent read-only investigation".into(),
+            });
+        }
         if self.offer_counterexample_review() {
             requirements.push(ToolSurfaceRequirement {
                 tool_name: agent_contracts::COUNTEREXAMPLE_TOOL.into(),
@@ -1804,6 +1817,11 @@ impl RuntimeActor {
         // set. Runtime owns the sole bounded projection so Task MustSurface
         // can never disappear inside a provider adapter before policy sees it.
         let mut candidates = self.services.tool_snapshot();
+        if !offer_research {
+            candidates
+                .specs
+                .retain(|spec| spec.name != agent_contracts::RESEARCH_REQUEST_TOOL);
+        }
         if self.services.memory_autonomy
             && let Some(spec) = candidates.specs.iter_mut().find(|s| s.name == "task.notes")
             && let Some(properties) = spec.input_schema.get_mut("properties")
@@ -3234,19 +3252,42 @@ impl RuntimeActor {
             .and_then(|(review, note)| review.file_review_handoff(turn_id, &note.message));
         let review_included =
             final_inputs.append_priced_state_note(report, extra_note_limit, wire.as_mut());
+        // Keep operator-selected file names out of the system and tool prefix.
+        if let Some(decisions) = self.research_offer()
+            && surface_plan
+                .specs()
+                .iter()
+                .any(|s| s.name == agent_contracts::RESEARCH_REQUEST_TOOL)
+            && let Some(config) = self.services.research()
+        {
+            let scope = final_inputs.price_state_note(
+                config.scope_message(decisions),
+                extra_note_limit,
+                wire.as_ref(),
+                |input| self.closeout_body_bytes(input),
+            );
+            final_inputs.append_priced_state_note(scope, extra_note_limit, wire.as_mut());
+        }
         // Research competes only for the room left by current parent evidence.
         // Reprice each projection on every repack, including trusted byte limits.
-        let research_included = if let Some(packet) = Box::pin(self.current_research_report()).await
+        let (research_included, research_findings) = if let Some(packet) =
+            Box::pin(self.current_research_report()).await
         {
             let mut price = |message| {
                 final_inputs.price_state_note(message, extra_note_limit, wire.as_ref(), |input| {
                     self.closeout_body_bytes(input)
                 })
             };
-            let selected = price(packet.report).or_else(|| packet.compact.and_then(price));
-            final_inputs.append_priced_state_note(selected, extra_note_limit, wire.as_mut())
+            let primary = price(packet.report);
+            // A final report has a coverage-only fallback. A decision- or
+            // output-limited child supplies coverage alone.
+            let findings = primary.is_some() && packet.compact.is_some();
+            let selected = primary.or_else(|| packet.compact.and_then(price));
+            let included =
+                final_inputs.append_priced_state_note(selected, extra_note_limit, wire.as_mut());
+            (included, included && findings)
         } else {
-            false
+            (false, false)
         };
         // A stop or refusal is independent of a successful verification.
         // Only project the retained decision on a genuine task continuation.
@@ -3628,6 +3669,37 @@ impl RuntimeActor {
                 return;
             }
         }
+        if self
+            .state
+            .turn
+            .as_ref()
+            .is_some_and(|t| t.research.requested())
+        {
+            if !materialized.required_misses.is_empty() {
+                self.stop_research(agent_contracts::ResearchStopReason::ContextPreparationFailed)
+                    .await;
+            } else if Box::pin(self.maybe_dispatch_research(
+                Some((&final_inputs.actual.input, extra_note_limit)),
+                op_tx,
+            ))
+            .await
+            {
+                return;
+            }
+        }
+        if !research_included
+            && let Some(note) = self
+                .state
+                .turn
+                .as_ref()
+                .and_then(|turn| turn.research.missing_report_notice())
+        {
+            let priced =
+                final_inputs.price_state_note(note, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+        }
         // Quote the wire-repacked parent and its minimum advisory only after
         // bounded wire repacking succeeds, so oversized pre-repack frames never
         // poison `skipped_call` or bypass cumulative budget admission.
@@ -3932,6 +4004,9 @@ impl RuntimeActor {
             for window in review.current_files() {
                 reply_sources.add_file(window);
             }
+        }
+        if research_findings && let Some(turn) = &self.state.turn {
+            reply_sources.bind_research_revisions(turn.research.delegated_revisions());
         }
         if research_included
             && let Err(error) = Box::pin(self.retain_selected_research_handoff()).await

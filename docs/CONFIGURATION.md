@@ -21,12 +21,37 @@ The operator can opt in for a session with `FOCUS_AGENT_RESEARCH_MODE` and
 `FOCUS_AGENT_RESEARCH_PATHS`. Set the mode to `sequential` for an isolated
 ordered conversation, or `dynamic` for a fresh in-memory Dynamic Context
 engine with a complete latest tool exchange and selected older observations.
-Unset the mode to disable this investigation.
+Unset the mode and dispatch settings to disable this investigation.
 
 Set the paths to a JSON array of 1–32 distinct workspace-relative text files,
-for example `["src/main.rs","src/pricing.rs","src/shipping.rs"]`. The scope
-supports explicit file names. The child sees the current turn's request and
-this file list. Its only tool reads bounded pages from those files.
+for example `["src/main.rs","src/pricing.rs","src/shipping.rs"]`. Use exact
+relative names of up to 180 bytes each. The child's only tool reads bounded
+pages from those files. All three settings also work in a session profile's
+`environment` object.
+
+| `FOCUS_AGENT_RESEARCH_DISPATCH` | Behavior when a research mode is enabled |
+| --- | --- |
+| `automatic` or omitted | The child starts with the turn's request and the configured list before the first parent decision. |
+| `model` | The parent goes first. It can skip research or call `research.request` alone once per turn, including after its own reads. |
+
+In `model` mode the parent can receive a user-role `research_scope` listing
+the available files. The tool accepts `question` (1–400 characters), `paths`
+(1–8 distinct members of the list) and optional `max_decisions` (2–5,
+default 5). The child receives the question and chosen paths. The parent
+transcript is never copied wholesale. A parent can quote information in the
+question. Each child read still needs Core authorization.
+
+Custom Rust compositions need both `ResearchConfig::with_model_dispatch(true)`
+and a dispatcher that provides `research.request`. For built-in tools, use
+`BuiltinToolDispatcher::with_research_request()`. Normal operator sessions
+configure both from the settings above. Exhaustive matches on
+`RuntimeDirective` must handle `RequestResearch`.
+
+An accepted request is pending until the shared budget check. If there is
+an explicit cumulative ledger, the actor checks current usage and prices
+the packed parent with handoff headroom before spending on the child.
+The child sees its remaining decisions. When no report is available,
+`research_status` can explain the stop if the message fits.
 
 Runtime runs at most five child decisions and leaves a decision for the
 parent. The child and parent draw from the same task allowance and deadline.
@@ -40,8 +65,10 @@ no child conclusion.
 With a checkpoint store, an accepted handoff can survive a same-task
 continuation. Runtime checks task identity, instruction digest, directive
 revision, mode and allowed paths. It asks Core to authorize the reads
-again and checks their source versions before reuse. A new user request
-starts a fresh investigation even when its wording is identical.
+again and checks their source versions before reuse. Model-selected
+handoffs also bind the subquestion, selection and operator scope. A new
+user request starts a fresh decision even when its wording is identical.
+In model mode a stale handoff returns control to the parent.
 
 ## Rolling history storage
 

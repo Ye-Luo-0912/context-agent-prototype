@@ -148,7 +148,25 @@ agent-session --session=review --review --turn=<失败回合ID> --export-failure
 
 ### 续接只读子研究
 
-操作方设置 `FOCUS_AGENT_RESEARCH_MODE=sequential` 或 `dynamic`，并用 `FOCUS_AGENT_RESEARCH_PATHS` 选定 1 至 32 个相对路径时，主任务可以接收子调查的建议。默认关闭。子调查最多使用五次决策，和父任务共享预算并为父答复留出一次决策。子调查内部的会话不会整段复制给父模型。完整建议放不下时，可只给出复核过的读取范围，也可能省略。遇到子决策上限，或者遇到已确认结算的输出上限时，交接只列读取范围和缺口。
+如果希望父模型自行决定是否委派，可在会话配置的 `environment` 中加入下面三项。路径值是 JSON 数组编码后的字符串。
+
+```json
+{
+  "FOCUS_AGENT_RESEARCH_MODE": "dynamic",
+  "FOCUS_AGENT_RESEARCH_DISPATCH": "model",
+  "FOCUS_AGENT_RESEARCH_PATHS": "[\"src/main.rs\",\"src/routes.rs\",\"src/config.rs\"]"
+}
+```
+
+父模型可直接作答，也可先读资料再单独调用一次 `research.request`。例如，把一个判断交给子任务核对。
+
+```json
+{"question":"哪一个配置项决定路由选择？请给出来源和不确定之处。","paths":["src/routes.rs","src/config.rs"],"max_decisions":3}
+```
+
+问题最多 400 字符，一次选 1 至 8 份已允许的文件，子决策上限可选 2 至 5 次。父模型写入问题的文字会交给子模型，父对话和之前的读取结果不会自动转发。工具回执 `requested` 只表示请求已登记。预算不足时可在父请求的 `research_status` 看到原因。只有实际收到的交接才能作为建议。完整结论进入父请求后，Runtime 会在答复前复核所依赖的来源版本。续接时若原交接不可用，由父模型决定是否重新委派。
+
+只读研究默认关闭。操作方设置 `FOCUS_AGENT_RESEARCH_MODE=sequential` 或 `dynamic`，并用 `FOCUS_AGENT_RESEARCH_PATHS` 选定 1 至 32 个相对路径后，省略调度选项或指定 `automatic` 会沿用原有的自动调查。子任务和父任务共享预算，至少为父答复留一次决策。完整建议放不下时，可只给出复核过的读取范围，也可能省略。遇到子决策上限，或者遇到已确认结算的输出上限时，交接只列读取范围和缺口。
 
 检查点可保存已经进入父请求的交接。续接原任务时，任务身份、指令、修订、研究模式、允许路径都要匹配。每个读取范围重新经过 Core 授权，再核对文件版本。用户重新发话，即使文字相同，也会开启新调查。来源失效或授权变化时旧结论不再提供。普通验证收尾可按余量提示近期审批拒绝。拒绝不提供写权限，冷恢复时不会从一般观察路径猜测被拒绝的目标。
 

@@ -1208,8 +1208,26 @@ pub async fn compose_with_prompt_layout_features(
     .await
 }
 
-fn research_from_environment() -> anyhow::Result<Option<ResearchConfig>> {
-    let Some(mode) = std::env::var_os("FOCUS_AGENT_RESEARCH_MODE") else {
+fn model_research_dispatch(env: SessionEnvironment<'_>) -> anyhow::Result<bool> {
+    match env.var_os("FOCUS_AGENT_RESEARCH_DISPATCH").as_deref() {
+        None => Ok(false),
+        Some(value) if value == "automatic" => Ok(false),
+        Some(value) if value == "model" => {
+            anyhow::ensure!(
+                env.var_os("FOCUS_AGENT_RESEARCH_MODE").is_some(),
+                "model research dispatch requires FOCUS_AGENT_RESEARCH_MODE and FOCUS_AGENT_RESEARCH_PATHS"
+            );
+            Ok(true)
+        }
+        _ => anyhow::bail!("FOCUS_AGENT_RESEARCH_DISPATCH expects automatic or model"),
+    }
+}
+
+fn research_from_environment(
+    env: SessionEnvironment<'_>,
+) -> anyhow::Result<Option<ResearchConfig>> {
+    let by_model = model_research_dispatch(env)?;
+    let Some(mode) = env.var_os("FOCUS_AGENT_RESEARCH_MODE") else {
         return Ok(None);
     };
     let mode = match mode.to_str() {
@@ -1217,13 +1235,13 @@ fn research_from_environment() -> anyhow::Result<Option<ResearchConfig>> {
         Some("dynamic") => ResearchMode::Dynamic,
         _ => anyhow::bail!("FOCUS_AGENT_RESEARCH_MODE expects sequential or dynamic"),
     };
-    let paths = std::env::var("FOCUS_AGENT_RESEARCH_PATHS").map_err(|error| {
+    let paths = env.var("FOCUS_AGENT_RESEARCH_PATHS").map_err(|error| {
         anyhow::anyhow!("FOCUS_AGENT_RESEARCH_PATHS requires a JSON array: {error}")
     })?;
     let paths: Vec<String> = serde_json::from_str(&paths).map_err(|error| {
         anyhow::anyhow!("FOCUS_AGENT_RESEARCH_PATHS requires a JSON array: {error}")
     })?;
-    let research = ResearchConfig::new(mode, paths)?;
+    let research = ResearchConfig::new(mode, paths)?.with_model_dispatch(by_model);
     Ok(Some(match mode {
         ResearchMode::Sequential => research,
         ResearchMode::Dynamic => research.with_dynamic_engine_factory(Arc::new(|| {
@@ -1239,7 +1257,7 @@ async fn compose_runtime(
     compact_receipts: bool,
     env: SessionEnvironment<'_>,
 ) -> anyhow::Result<ComposedRuntime> {
-    let research = research_from_environment()?;
+    let research = research_from_environment(env)?;
     let ComposeConfig {
         provider_profile_digest: provider_profile_digest_in,
         cache_routing: cache_routing_in,
@@ -1630,6 +1648,8 @@ async fn compose_runtime(
 
 #[cfg(test)]
 mod tests {
+    mod research_choice;
+
     use super::*;
     use agent_contracts::{
         ApprovalGate, ContextEngine, ContextIngress, ContextMaintenanceTrigger, ModelRequest,

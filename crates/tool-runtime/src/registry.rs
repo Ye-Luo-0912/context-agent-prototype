@@ -203,6 +203,11 @@ impl BuiltinToolDispatcher {
         self
     }
 
+    pub fn with_research_request(mut self) -> Self {
+        self.register_configured_tool(Arc::new(crate::tools::ResearchRequestTool));
+        self
+    }
+
     pub fn with_counterexample_review(mut self) -> Self {
         self.register_configured_tool(Arc::new(CounterexampleTool::new(
             self.workspace.clone(),
@@ -1014,6 +1019,7 @@ impl BuiltinToolDispatcher {
             | "task.notes"
             | PROJECT_MEMORY_TOOL
             | agent_contracts::REVIEW_FILE_TOOL
+            | agent_contracts::RESEARCH_REQUEST_TOOL
             | agent_contracts::COUNTEREXAMPLE_TOOL => ToolExecutionPurpose::Control,
             "git.status" | "git.diff" | "artifact.read" => ToolExecutionPurpose::Observe,
             _ => ToolExecutionPurpose::Unattributed,

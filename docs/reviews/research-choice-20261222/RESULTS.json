@@ -1,0 +1,311 @@
+{
+  "mode": "loopback_scripted_chat_sse",
+  "provider_requests": 0,
+  "usage": "synthetic",
+  "stages": {
+    "24200": {
+      "turn_completed": true,
+      "stop_reasons": [
+        {
+          "kind": "shared_provider_budget"
+        }
+      ],
+      "rejections": {},
+      "unknown_usage": false,
+      "parent_file_reads": 0,
+      "order": "PPPP",
+      "offered": [
+        1
+      ],
+      "scope_shown": [
+        1
+      ],
+      "budget_notice": [
+        2,
+        3,
+        4
+      ],
+      "handoffs": {},
+      "tool_shapes": [
+        "T2",
+        "T1",
+        "T1",
+        "T1"
+      ],
+      "Windows_request_bytes": [
+        13072,
+        14252,
+        14439,
+        14484
+      ],
+      "Windows_reservations": [
+        17168,
+        18348,
+        18535,
+        18580
+      ],
+      "WSL2 Ubuntu_request_bytes": [
+        13074,
+        14254,
+        14441,
+        14486
+      ],
+      "WSL2 Ubuntu_reservations": [
+        17170,
+        18350,
+        18537,
+        18582
+      ]
+    },
+    "30000": {
+      "turn_completed": true,
+      "stop_reasons": [],
+      "rejections": {},
+      "unknown_usage": false,
+      "parent_file_reads": 0,
+      "order": "PCCPPP",
+      "offered": [
+        1
+      ],
+      "scope_shown": [
+        1
+      ],
+      "budget_notice": [],
+      "handoffs": {
+        "4": "APAC",
+        "5": "APAC",
+        "6": "APAC"
+      },
+      "tool_shapes": [
+        "T2",
+        "T3",
+        "T3",
+        "T1",
+        "T1",
+        "T1"
+      ],
+      "Windows_request_bytes": [
+        13072,
+        1490,
+        2274,
+        14570,
+        14766,
+        14824
+      ],
+      "Windows_reservations": [
+        17168,
+        5586,
+        6370,
+        18666,
+        18862,
+        18920
+      ],
+      "WSL2 Ubuntu_request_bytes": [
+        13074,
+        1490,
+        2274,
+        14572,
+        14768,
+        14826
+      ],
+      "WSL2 Ubuntu_reservations": [
+        17170,
+        5586,
+        6370,
+        18668,
+        18864,
+        18922
+      ]
+    },
+    "off": {
+      "turn_completed": true,
+      "reply": "Parent reply.",
+      "requests_accepted": 0,
+      "parent_file_reads": 0,
+      "order": "PPP",
+      "offered": [],
+      "scope_shown": [],
+      "budget_notice": [],
+      "handoffs": {},
+      "tool_shapes": [
+        "T1",
+        "T1",
+        "T1"
+      ],
+      "Windows_request_bytes": [
+        12193,
+        12379,
+        12426
+      ],
+      "WSL2 Ubuntu_request_bytes": [
+        12195,
+        12381,
+        12428
+      ]
+    },
+    "solo": {
+      "turn_completed": true,
+      "reply": "Parent reply.",
+      "requests_accepted": 0,
+      "parent_file_reads": 0,
+      "order": "PPP",
+      "offered": [
+        1,
+        2,
+        3
+      ],
+      "scope_shown": [
+        1,
+        2,
+        3
+      ],
+      "budget_notice": [],
+      "handoffs": {},
+      "tool_shapes": [
+        "T2",
+        "T2",
+        "T2"
+      ],
+      "Windows_request_bytes": [
+        12983,
+        13169,
+        13216
+      ],
+      "WSL2 Ubuntu_request_bytes": [
+        12985,
+        13171,
+        13218
+      ]
+    },
+    "delegate": {
+      "turn_completed": true,
+      "reply": "Parent reply using EU",
+      "requests_accepted": 1,
+      "parent_file_reads": 0,
+      "order": "PCCPPP",
+      "offered": [
+        1
+      ],
+      "scope_shown": [
+        1
+      ],
+      "budget_notice": [],
+      "handoffs": {
+        "4": "EU",
+        "5": "EU",
+        "6": "EU"
+      },
+      "tool_shapes": [
+        "T2",
+        "T3",
+        "T3",
+        "T1",
+        "T1",
+        "T1"
+      ],
+      "Windows_request_bytes": [
+        12983,
+        1490,
+        2272,
+        13623,
+        13817,
+        13872
+      ],
+      "WSL2 Ubuntu_request_bytes": [
+        12985,
+        1490,
+        2272,
+        13625,
+        13819,
+        13874
+      ]
+    },
+    "resume": {
+      "turn_completed": true,
+      "reply": "Parent reply using EU",
+      "requests_accepted": 0,
+      "parent_file_reads": 0,
+      "order": "P",
+      "offered": [],
+      "scope_shown": [],
+      "budget_notice": [],
+      "handoffs": {
+        "1": "EU"
+      },
+      "tool_shapes": [
+        "T1"
+      ],
+      "Windows_request_bytes": [
+        13487
+      ],
+      "WSL2 Ubuntu_request_bytes": [
+        13489
+      ]
+    },
+    "changed": {
+      "turn_completed": true,
+      "reply": "Parent reply using APAC",
+      "requests_accepted": 1,
+      "parent_file_reads": 0,
+      "order": "PCCP",
+      "offered": [
+        1
+      ],
+      "scope_shown": [
+        1
+      ],
+      "budget_notice": [],
+      "handoffs": {
+        "4": "APAC"
+      },
+      "tool_shapes": [
+        "T2",
+        "T3",
+        "T3",
+        "T4"
+      ],
+      "Windows_request_bytes": [
+        13920,
+        1490,
+        2274,
+        16436
+      ],
+      "WSL2 Ubuntu_request_bytes": [
+        13922,
+        1490,
+        2274,
+        16438
+      ]
+    },
+    "new_scope": {
+      "turn_completed": true,
+      "reply": "Parent reply.",
+      "requests_accepted": 0,
+      "parent_file_reads": 0,
+      "order": "P",
+      "offered": [
+        1
+      ],
+      "scope_shown": [
+        1
+      ],
+      "budget_notice": [],
+      "handoffs": {},
+      "tool_shapes": [
+        "T2"
+      ],
+      "Windows_request_bytes": [
+        14075
+      ],
+      "WSL2 Ubuntu_request_bytes": [
+        14077
+      ]
+    }
+  },
+  "tools_sha256": {
+    "T1": "3624c612f45a4335a8af86b3c1ea288468a34093ee95b47973792d2d057bd03e",
+    "T2": "c0ae04332f2b8fa5f7485b8f6f672d9da67e20a366217daad2eb6dc4c4f4ee3f",
+    "T3": "876b0ec1b37fb841f449e7367c09d35d05591e02d7c0f841e35d83cf92b728b4",
+    "T4": "ccf14b1ac02d624ed9a24db002f1e6a21439abfab46e669b98531e2dbe2af6b9"
+  }
+}

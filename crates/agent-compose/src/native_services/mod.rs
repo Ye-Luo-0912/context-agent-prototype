@@ -335,6 +335,9 @@ pub(super) fn install_from_environment(
     if env.var("FOCUS_AGENT_FILE_REVIEW").as_deref() == Ok("1") {
         dispatcher = dispatcher.with_file_review();
     }
+    if super::model_research_dispatch(env)? {
+        dispatcher = dispatcher.with_research_request();
+    }
     dispatcher = match env.var("FOCUS_AGENT_COUNTEREXAMPLE").as_deref() {
         Ok("1") => dispatcher.with_counterexample_review(),
         Ok("explore") => dispatcher.with_counterexample_exploration(),

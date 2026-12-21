@@ -2214,6 +2214,55 @@ pub struct CompletionProposal {
     pub artifacts: Vec<String>,
 }
 
+pub const RESEARCH_REQUEST_TOOL: &str = "research.request";
+pub const MAX_RESEARCH_DECISIONS: usize = 5;
+pub const MAX_RESEARCH_REQUEST_PATHS: usize = 8;
+pub const MAX_RESEARCH_PATH_BYTES: usize = 180;
+pub const MAX_RESEARCH_QUESTION_CHARS: usize = 400;
+
+/// One read-only investigation proposed by the parent. The actor checks
+/// these paths against the operator scope before any child can be admitted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResearchRequest {
+    pub question: String,
+    pub paths: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_decisions: Option<usize>,
+}
+
+impl ResearchRequest {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.question.trim().is_empty()
+            || self.question.chars().count() > MAX_RESEARCH_QUESTION_CHARS
+            || self
+                .question
+                .chars()
+                .any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
+        {
+            return Err("research.request needs a short nonempty question".into());
+        }
+        if self
+            .max_decisions
+            .is_some_and(|n| !(2..=MAX_RESEARCH_DECISIONS).contains(&n))
+        {
+            return Err("research.request max_decisions must be between 2 and 5".into());
+        }
+        if !(1..=MAX_RESEARCH_REQUEST_PATHS).contains(&self.paths.len())
+            || self.paths.iter().enumerate().any(|(i, path)| {
+                path.len() > MAX_RESEARCH_PATH_BYTES
+                    || self.paths[..i].contains(path)
+                    || !crate::resource_path_has_exact_identity(path)
+                    || crate::canonical_workspace_relative_path(path).as_deref()
+                        != Some(path.as_str())
+            })
+        {
+            return Err("research.request needs 1 to 8 distinct exact relative file paths".into());
+        }
+        Ok(())
+    }
+}
+
 pub const REVIEW_FILE_TOOL: &str = "review.file";
 pub const COUNTEREXAMPLE_TOOL: &str = "review.counterexample";
 pub const MAX_COUNTEREXAMPLE_PATHS: usize = 4;
@@ -2361,6 +2410,7 @@ pub enum RuntimeDirective {
     /// goal/constraints 字段，用户权威边界不可能被此指令触碰。
     UpdateTaskProgress(TaskProgressProposal),
     TaskNotes(crate::TaskNoteRequest),
+    RequestResearch(ResearchRequest),
     ReviewFile(FileReviewRequest),
     CounterexampleReview(CounterexampleObservation),
     ProjectMemory(crate::ProjectMemoryRequest),

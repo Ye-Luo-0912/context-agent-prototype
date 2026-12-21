@@ -28,6 +28,7 @@ pub static BUILTIN_TOOL_POLICIES: LazyLock<Vec<HostToolPolicy>> = LazyLock::new(
         readonly("task.complete"),
         readonly("task.notes"),
         readonly(agent_contracts::REVIEW_FILE_TOOL),
+        readonly(agent_contracts::RESEARCH_REQUEST_TOOL),
         readonly(agent_contracts::COUNTEREXAMPLE_TOOL),
         HostToolPolicy {
             tool_name: agent_contracts::PROJECT_MEMORY_TOOL.into(),

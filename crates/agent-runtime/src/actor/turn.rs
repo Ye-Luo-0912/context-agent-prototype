@@ -1220,10 +1220,12 @@ impl RuntimeActor {
                     )
                     .await;
             }
-            RuntimeDirective::ReviewFile(_) | RuntimeDirective::CounterexampleReview(_) => {
+            RuntimeDirective::RequestResearch(_)
+            | RuntimeDirective::ReviewFile(_)
+            | RuntimeDirective::CounterexampleReview(_) => {
                 let _ = self
                     .core
-                    .emit_warning("file review requires an admitted request".into())
+                    .emit_warning("independent investigation requires an admitted request".into())
                     .await;
             }
             RuntimeDirective::ProjectMemory(_) => {

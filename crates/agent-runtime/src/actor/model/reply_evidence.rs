@@ -62,6 +62,15 @@ pub(super) struct ReplySources {
 }
 
 impl ReplySources {
+    /// A delegated conclusion depends on source versions. It does not give
+    /// the parent a file body, a verified read window or permission to read.
+    pub(super) fn bind_research_revisions(
+        &mut self,
+        versions: impl Iterator<Item = (String, String)>,
+    ) {
+        self.view_versions.extend(versions);
+    }
+
     pub(super) fn attach_search_addition(&mut self, addition: Box<super::search_scope::Addition>) {
         if self.searches.get(&addition.search.query) == Some(&addition.search) {
             self.add_file(addition.read.clone());

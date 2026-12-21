@@ -2285,7 +2285,7 @@ fn review_focus(directive: &str, recipe: &str) -> Option<String> {
         .join(" ");
     (!relevant.is_empty()).then(|| agent_contracts::bounded_preview(&relevant, 280))
 }
-fn parent_review_room(
+pub(super) fn parent_review_room(
     snapshot: &agent_contracts::CumulativeBudgetSnapshot,
     parent_dispatches: u64,
     parent_output: u64,
