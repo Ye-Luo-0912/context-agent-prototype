@@ -7,14 +7,17 @@ use serde::{Deserialize, Serialize};
 /// Excludes the replaceable CAS base, includes exact field values. This is
 /// not an effect identity, verification receipt or completion authority.
 pub fn task_progress_argument_identity(arguments: &serde_json::Value) -> String {
-    crate::ArgumentDigest::from_json(&serde_json::json!({
+    let mut fields = serde_json::json!({
         "current_interpretation":arguments.get("current_interpretation"),
         "plan_progress":arguments.get("plan_progress"),
         "open_loops":arguments.get("open_loops"),
         "next_action":arguments.get("next_action"),
         "validation_checks":arguments.get("validation_checks"),
-    }))
-    .to_string()
+    });
+    if let Some(links) = arguments.get("resume_notes").filter(|v| !v.is_null()) {
+        fields["resume_notes"] = links.clone();
+    }
+    crate::ArgumentDigest::from_json(&fields).to_string()
 }
 
 use crate::{

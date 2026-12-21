@@ -452,6 +452,7 @@ impl ToolDispatcher for CompletionProgressDispatcher {
             },
             directive: agent_contracts::RuntimeDirective::UpdateTaskProgress(
                 agent_contracts::TaskProgressProposal {
+                    resume_notes: None,
                     validation_checks: None,
                     base_anchor_revision,
                     current_interpretation,

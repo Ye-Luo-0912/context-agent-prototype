@@ -1764,6 +1764,13 @@ pub(crate) fn task_notes_message(
             "source_validity":row.validity,"applicability":row.applicability,"coverage":row.coverage,
             "changed_resources":row.changed_resources,"sources":sources});
         let preferred = preference(note) == NotePreference::Focus;
+        let resuming = match preference(note) {
+            NotePreference::Resume(rank) | NotePreference::Requested(Some(rank)) => {
+                projected["resume_order"] = serde_json::json!(rank.0 + 1);
+                true
+            }
+            _ => false,
+        };
         if preferred {
             projected["attention"] = serde_json::json!("focus");
         }
@@ -1771,14 +1778,15 @@ pub(crate) fn task_notes_message(
             ledger.uses_attention()
                 && ledger.attention(note) == agent_contracts::TaskNoteAttention::Watch
         });
-        if ((preferred || watched)
-            && matches!(
-                row.validity,
-                TaskNoteValidity::SourceChanged
-                    | TaskNoteValidity::SourceMissing
-                    | TaskNoteValidity::NeedsRevalidation
-                    | TaskNoteValidity::InstructionChanged
-            ))
+        if (resuming && row.validity != TaskNoteValidity::SourcesUnchanged)
+            || ((preferred || watched)
+                && matches!(
+                    row.validity,
+                    TaskNoteValidity::SourceChanged
+                        | TaskNoteValidity::SourceMissing
+                        | TaskNoteValidity::NeedsRevalidation
+                        | TaskNoteValidity::InstructionChanged
+                ))
             || refreshed_path.is_some_and(|path| {
                 row.changed_resources
                     .iter()
@@ -1787,7 +1795,7 @@ pub(crate) fn task_notes_message(
         {
             projected["earlier_claim_available_by_id"] = serde_json::json!(true);
         } else {
-            let limit = if preferred {
+            let limit = if preferred || resuming {
                 agent_contracts::MAX_TASK_NOTE_TEXT
             } else {
                 200
@@ -1825,7 +1833,8 @@ pub(crate) fn task_notes_message(
             let matched =
                 together(note) || !exact && selected.is_some_and(|(head, _)| head.id == note.id);
             let mut projection = ProjectedNoteRevision::head(note, matched);
-            projection.model_focus = row["attention"] == "focus";
+            projection.model_focus =
+                row["attention"] == "focus" || row.get("resume_order").is_some();
             projected_revisions.push(projection);
         }
     }

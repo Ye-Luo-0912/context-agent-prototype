@@ -421,6 +421,11 @@ async fn watch_rechecks_the_observed_change_if_the_file_changes_again_during_del
     check_late_change("watch").await;
 }
 
+#[tokio::test]
+async fn resume_notes_recheck_the_selected_source_during_delivery() {
+    check_late_change("handoff").await;
+}
+
 async fn check_late_change(mode: &str) {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
@@ -432,14 +437,17 @@ async fn check_late_change(mode: &str) {
         "read-parser",
         json!({"path":"rollup/parse.py","content":"# original state\n"}),
     );
-    let (_, seed) = once(
-        root,
-        "owner",
-        true,
-        "Record a finding.",
-        vec![load_notes(), recorded, put("pivotal", 0, Some(mode))],
-    )
-    .await;
+    let actions = if mode == "handoff" {
+        vec![
+            load_notes(),
+            recorded,
+            put("pivotal", 0, None),
+            handoff("tie", 0, json!([{"id":"pivotal","revision":1}])),
+        ]
+    } else {
+        vec![load_notes(), recorded, put("pivotal", 0, Some(mode))]
+    };
+    let (_, seed) = once(root, "owner", true, "Record a finding.", actions).await;
     assert!(output(&seed, "pivotal").ok);
     if mode == "watch" {
         write(&source.join("rollup/parse.py"), "# interim state\n");
@@ -461,15 +469,24 @@ async fn check_late_change(mode: &str) {
     )
     .await;
     let mut events = runtime.subscribe();
-    runtime
-        .handle()
-        .user_message("Continue.".into())
-        .await
-        .unwrap();
+    if mode == "handoff" {
+        runtime.handle().continue_active_task().await.unwrap();
+    } else {
+        runtime
+            .handle()
+            .user_message("Continue.".into())
+            .await
+            .unwrap();
+    }
     let rows = finish(&mut events).await;
     runtime.shutdown().await.unwrap();
     let requests = model.requests.lock().unwrap();
-    if mode == "watch" {
+    if mode == "handoff" {
+        assert_eq!(
+            handoff_card(&requests[0]).unwrap()["resume_notes"][0]["claim_in_task_notes"],
+            true
+        );
+    } else if mode == "watch" {
         assert_eq!(
             watch_card(&requests[0]).unwrap()["stage"],
             "inspect_sources"
@@ -715,4 +732,237 @@ async fn watch_does_not_offer_withdrawn_or_same_named_foreign_publications() {
     );
     let (active, _) = once(root, "publisher", true, "Continue.", vec![]).await;
     assert!(watch_card(&active[0]).unwrap()["project_lookup"]["query"].is_string());
+}
+
+const NEXT: &str = "Compare the contract and the regression before editing.";
+
+fn handoff(id: &str, base: u64, links: Value) -> Vec<ToolCall> {
+    call(
+        "task.manage",
+        id,
+        json!({"base_anchor_revision":base, "next_action":NEXT,"resume_notes":links}),
+    )
+}
+
+fn handoff_card(request: &ModelRequest) -> Option<Value> {
+    let card = request
+        .messages
+        .iter()
+        .find(|m| m.name.as_deref() == Some("task_handoff"))?;
+    assert_eq!(card.role, ModelRole::User);
+    assert!(card.content.len() <= 1024);
+    Some(serde_json::from_str(&card.content).unwrap())
+}
+
+async fn resume(
+    root: &Path,
+    enabled: bool,
+    actions: Vec<Vec<ToolCall>>,
+) -> (Vec<ModelRequest>, Vec<RuntimeEvent>) {
+    let model = Arc::new(Model {
+        actions: Mutex::new(actions.into()),
+        ..Default::default()
+    });
+    let mut flags = std::collections::BTreeMap::new();
+    if enabled {
+        flags.insert("FOCUS_AGENT_MEMORY_AUTONOMY".into(), "1".into());
+    }
+    let (runtime, _lock) = open_named_with_model_features(
+        root,
+        &root.join("sessions"),
+        "owner",
+        model.clone(),
+        true,
+        16,
+        tool_runtime::VerificationSandbox::Host,
+        &flags,
+    )
+    .await;
+    let mut events = runtime.subscribe();
+    runtime.handle().continue_active_task().await.unwrap();
+    let rows = finish(&mut events).await;
+    runtime.shutdown().await.unwrap();
+    let requests = std::mem::take(&mut *model.requests.lock().unwrap());
+    (requests, rows)
+}
+
+#[tokio::test]
+async fn resume_notes_prioritize_the_selected_pair_only_on_the_first_parent_after_restart() {
+    check_resume_order("Investigate the behavior.").await;
+}
+
+#[tokio::test]
+async fn resume_notes_break_ties_among_notes_for_the_same_requested_file() {
+    check_resume_order("Investigate rollup/parse.py.").await;
+}
+
+async fn check_resume_order(goal: &str) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    seed_project(root);
+    let mut actions = vec![load_notes(), read()];
+    for id in ["rule", "risk", "one", "two", "three", "four", "five"] {
+        actions.push(put(id, 0, None));
+    }
+    actions.push(handoff(
+        "save",
+        0,
+        json!([{"id":"risk","revision":1},{"id":"rule","revision":1}]),
+    ));
+    let (requests, events) = once(root, "owner", true, goal, actions).await;
+    let saved = output(&events, "save");
+    assert!(saved.ok, "{saved:?}");
+    assert_eq!(saved.metadata["anchor_revision"], 1);
+    assert!(requests.iter().all(|r| handoff_card(r).is_none()));
+    let (cold, rows) = resume(root, true, vec![load_notes()]).await;
+    let first = &cold[0];
+    let card = handoff_card(first).unwrap();
+    assert_eq!(card["needs_review"], false);
+    assert_eq!(card["resume_notes"][0]["id"], "risk");
+    assert_eq!(card["resume_notes"][1]["id"], "rule");
+    assert_eq!(notes(first)[0]["id"], "risk");
+    assert_eq!(notes(first)[1]["id"], "rule");
+    assert!(
+        first
+            .messages
+            .iter()
+            .any(|m| m.role == ModelRole::User && m.content.contains(NEXT))
+    );
+    assert_eq!(count(&rows, "fs.read"), 0);
+    assert!(handoff_card(&cold[1]).is_none());
+    assert_eq!(notes(&cold[1])[0]["id"], "five");
+    let (disabled, _) = resume(root, false, vec![]).await;
+    assert!(handoff_card(&disabled[0]).is_none());
+    assert_eq!(notes(&disabled[0])[0]["id"], "five");
+    let (new_user, _) = once(root, "owner", true, "Handle a different question.", vec![]).await;
+    assert!(handoff_card(&new_user[0]).is_none());
+    let (later, _) = resume(root, true, vec![]).await;
+    assert!(handoff_card(&later[0]).is_none());
+}
+
+#[tokio::test]
+async fn resume_notes_reject_invalid_pairs_and_change_order_with_one_anchor_cas() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    seed_project(root);
+    let first = json!([{"id":"rule","revision":1}]);
+    let (_,rows)=once(root,"owner",true,"Investigate the behavior.",vec![
+        load_notes(),read(),put("rule",0,None),put("risk",0,None),
+        handoff("save",0,first.clone()),
+        handoff("retry",1,first.clone()),
+        call("task.manage","bad",json!({"base_anchor_revision":1,"next_action":"Never install this","open_loops":["bad loop"],"resume_notes":[{"id":"rule","revision":1},{"id":"risk","revision":2}]})),
+        handoff("unknown",1,json!([{"id":"missing","revision":1}])),
+        handoff("stale",0,first),
+        handoff("reorder",1,json!([{"id":"risk","revision":1},{"id":"rule","revision":1}])),
+        call("task.manage","progress",json!({"base_anchor_revision":2,"plan_progress":["phase 1"]})),
+    ]).await;
+    for name in ["bad", "unknown", "stale"] {
+        assert!(!output(&rows, name).ok, "{name}");
+    }
+    assert_eq!(output(&rows, "retry").metadata["anchor_revision"], 1);
+    assert_eq!(
+        output(&rows, "reorder").metadata["changed"],
+        json!(["resume_notes"])
+    );
+    assert_eq!(output(&rows, "progress").metadata["anchor_revision"], 3);
+    let (cold, events) = resume(
+        root,
+        true,
+        vec![call(
+            "task.manage",
+            "replace",
+            json!({"base_anchor_revision":3,"next_action":"A new step."}),
+        )],
+    )
+    .await;
+    assert_eq!(
+        handoff_card(&cold[0]).unwrap()["resume_notes"][0]["id"],
+        "risk"
+    );
+    assert!(
+        cold[0]
+            .messages
+            .iter()
+            .all(|m| !m.content.contains("bad loop") && !m.content.contains("Never install this"))
+    );
+    assert!(output(&events, "replace").ok);
+    let (cleared, _) = resume(root, true, vec![]).await;
+    assert!(handoff_card(&cleared[0]).is_none());
+    assert!(
+        cleared[0]
+            .messages
+            .iter()
+            .any(|m| m.content.contains("A new step."))
+    );
+}
+
+#[tokio::test]
+async fn resume_notes_never_substitute_a_new_revision_or_leak_a_changed_claim() {
+    for supersede in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let source = seed_project(root);
+        let mut actions = vec![
+            load_notes(),
+            read(),
+            put("rule", 0, None),
+            handoff("save", 0, json!([{"id":"rule","revision":1}])),
+        ];
+        if supersede {
+            actions.push(put("rule", 1, None));
+        }
+        let (_, seed) = once(root, "owner", true, "Investigate the behavior.", actions).await;
+        assert!(output(&seed, "save").ok);
+        if !supersede {
+            write(&source.join("rollup/parse.py"), GOOD[0].1);
+        }
+        let (reqs, _) = resume(root, true, vec![]).await;
+        let first = &reqs[0];
+        let card = handoff_card(first).unwrap();
+        assert_eq!(card["needs_review"], true);
+        let bound = &card["resume_notes"][0];
+        assert_eq!(bound["revision"], 1);
+        if supersede {
+            assert_eq!(bound["status"], "superseded");
+            assert_eq!(bound["current_revision"], 2);
+        } else {
+            assert_eq!(bound["status"], "source_changed");
+        }
+        assert!(!notes(first).to_string().contains("Observation rule"));
+        assert!(first.messages.iter().any(|m| m.role == ModelRole::User
+            && m.content.contains("Earlier next action")
+            && m.content.contains(NEXT)));
+    }
+}
+
+#[tokio::test]
+async fn resume_notes_leave_an_explicit_watch_in_the_background() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    seed_project(root);
+    let (_, seed) = once(
+        root,
+        "owner",
+        true,
+        "Investigate the behavior.",
+        vec![
+            load_notes(),
+            read(),
+            put("rule", 0, Some("watch")),
+            handoff("save", 0, json!([{"id":"rule","revision":1}])),
+        ],
+    )
+    .await;
+    assert!(output(&seed, "save").ok);
+    let (cold, events) = resume(root, true, vec![]).await;
+    let card = handoff_card(&cold[0]).unwrap();
+    assert_eq!(card["resume_notes"][0]["claim_in_task_notes"], false);
+    assert_eq!(card["resume_notes"][0]["status"], "sources_unchanged");
+    assert_eq!(notes(&cold[0]), json!([]));
+    assert_eq!(count(&events, "fs.read"), 0);
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e, RuntimeEvent::TaskCompleted { .. }))
+    );
 }

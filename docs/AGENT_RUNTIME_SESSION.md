@@ -125,6 +125,27 @@ agent-host --workdir D:/work/project --sessions-root D:/agent-state --search-ses
 
 两个入口打开同一命名会话时使用同一把锁。重开会话先验证并恢复检查点，再接收新输入。已有会话不接受 `--goal`，避免在重连时重新提交任务；用返回的任务 ID 发 `steer` 或 `continue`。普通模型回答仍不等同于持久任务完成。历史记录、待恢复状态或检查点损坏会给出错误，不能据此静默建立一条新会话。
 
+### 为下次续接选择笔记
+
+开启 `FOCUS_AGENT_MEMORY_AUTONOMY=1` 后，模型可在 `task.manage` 中把一至两条任务笔记和下一步一起提交。例如，假设当前任务锚点是第 4 版，例外条件和主规则分别保存在笔记的第 2 版与第 1 版。
+
+```json
+{
+  "base_anchor_revision": 4,
+  "next_action": "改动解析器之前，先对照例外条件和主规则。",
+  "resume_notes": [
+    {"id": "exception", "revision": 2},
+    {"id": "rule", "revision": 1}
+  ]
+}
+```
+
+笔记 ID 不能重复。版本可通过 `task.notes` 的 `list` 查询。任一引用无效或任务锚点版本落后，整次进度提案都会被拒绝。仅更新其他进度字段会保留交班选择。提交新的 `next_action` 时须重新指定引用，省略 `resume_notes` 即清除选择。
+
+在允许提交最终答复的自主执行会话中，可以把这两个字段放入同一条独立的 `task.manage` 调用，与 `execution_disposition` 和 `final_answer` 一起提交。仍须通过原有交付检查。该建议不会自动执行，也不阻止任务完成。
+
+通过 `agent-session --session=review --continue` 续接原任务时，首个父请求可以收到用户角色的 `task_handoff`。它给出选定顺序、版本状态和 `needs_review`。具体内容尽量使用已有的四个笔记位置，显式问题、来源复核和输入预算仍然优先。来源变化、未确认或笔记已经换版时，模型需要重新判断下一步。新用户指令不会沿用旧的交班排序。详见[实际请求与回归](reviews/task-handoff-20261222/REPORT.md)。
+
 ### 失败后审阅和继续
 
 用 `agent-session --session=review --review` 离线检查命名会话。首屏显示最近回合是否交付、最后一份已提交答复的回合和源码依据，以及下一步恢复动作。源码摘要来自该答复回合里可归属的验证观测。记录不足时显示待确认。

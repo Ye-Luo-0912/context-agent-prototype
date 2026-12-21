@@ -402,12 +402,66 @@ pub struct TaskAnchor {
     /// remaining-work state.
     #[serde(default)]
     pub next_action: String,
+    /// Presentation choices tied to this exact action. Neither proof nor
+    /// retention roots. Replacing the action also replaces its references.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resume_notes: Option<Box<ResumeNotes>>,
     /// Typed root claims that must stay resident (or recallable) while this
     /// task is active.
     pub working_refs: Vec<ContextRootClaim>,
     /// Typed retention claims that must survive in storage but are not
     /// automatic prompt/residency roots for unrelated tasks.
     pub evidence_refs: Vec<ContextRootClaim>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResumeNotes {
+    task_id: TaskId,
+    action_digest: agent_contracts::ContentDigest,
+    pub(crate) notes: Vec<agent_contracts::TaskResumeNote>,
+}
+
+impl ResumeNotes {
+    fn validate(&self, owner: TaskId, next_action: &str) -> AgentResult<()> {
+        if self.task_id != owner
+            || self.action_digest
+                != agent_contracts::ContentDigest::sha256_bytes(next_action.as_bytes())
+        {
+            return Err(AgentError::InvalidRequest(
+                "resume notes belong to a different task or action".into(),
+            ));
+        }
+        agent_contracts::validate_resume_notes(Some(next_action), &self.notes)
+            .map_err(AgentError::InvalidRequest)
+    }
+
+    /// An older reference remains a useful warning after a note is revised,
+    /// even after its historical text leaves the bounded ledger.
+    pub(crate) fn validate_ledger(
+        &self,
+        ledger: &crate::execution::task_notes::TaskNotes,
+        allow_older: bool,
+    ) -> Result<(), String> {
+        for link in &self.notes {
+            let note = ledger
+                .get(&link.id)
+                .filter(|note| note.task_id == self.task_id)
+                .ok_or_else(|| {
+                    format!(
+                        "resume_notes requires a current task note named {}",
+                        link.id
+                    )
+                })?;
+            if note.revision != link.revision && !(allow_older && note.revision > link.revision) {
+                return Err(format!(
+                    "resume note {} has revision {}, requested {}",
+                    link.id, note.revision, link.revision
+                ));
+            }
+        }
+        Ok(())
+    }
 }
 
 /// A bounded, field-level patch to one task's anchor. `None` fields are
@@ -491,6 +545,7 @@ impl AnchorPatch {
         }
         if let Some(value) = &self.next_action {
             next.next_action = value.clone();
+            next.resume_notes = None;
         }
         if let Some(value) = &self.working_refs {
             next.working_refs = value.clone();
@@ -2198,6 +2253,14 @@ impl TaskManager {
                     .into(),
             ));
         }
+        if anchor.resume_notes.is_some() && anchor.resume_notes != task.anchor.resume_notes {
+            return Err(AgentError::InvalidRequest(
+                "resume notes require a current task.manage proposal".into(),
+            ));
+        }
+        if anchor.next_action != task.anchor.next_action {
+            anchor.resume_notes = None;
+        }
         normalize_anchor(&mut anchor)?;
         let changed_fields = anchor_changed_fields(&task.anchor, &anchor);
         let authority_changed = changed_fields.iter().any(|field| is_authority_field(field));
@@ -2251,6 +2314,16 @@ impl TaskManager {
         base_revision: u64,
         patch: &AnchorPatch,
     ) -> AgentResult<(TaskTxn, u64, Vec<String>, AnchorPatchKind)> {
+        self.prepare_progress_anchor(task_id, base_revision, patch, None)
+    }
+
+    pub(crate) fn prepare_progress_anchor(
+        &self,
+        task_id: TaskId,
+        base_revision: u64,
+        patch: &AnchorPatch,
+        links: Option<&[agent_contracts::TaskResumeNote]>,
+    ) -> AgentResult<(TaskTxn, u64, Vec<String>, AnchorPatchKind)> {
         let task = self.get(task_id).ok_or_else(|| {
             AgentError::InvalidRequest(format!("task {task_id} is not registered"))
         })?;
@@ -2273,6 +2346,21 @@ impl TaskManager {
         }
         let kind = patch.kind();
         let mut replacement = patch.apply_to(&task.anchor);
+        if let Some(links) = links {
+            agent_contracts::validate_resume_notes(patch.next_action.as_deref(), links)
+                .map_err(AgentError::InvalidRequest)?;
+            let selected = ResumeNotes {
+                task_id,
+                action_digest: agent_contracts::ContentDigest::sha256_bytes(
+                    replacement.next_action.as_bytes(),
+                ),
+                notes: links.to_vec(),
+            };
+            selected
+                .validate_ledger(&task.resume.task_notes, false)
+                .map_err(AgentError::InvalidRequest)?;
+            replacement.resume_notes = Some(Box::new(selected));
+        }
         let acceptance_boundary_changed = replacement.completion_policy
             != task.anchor.completion_policy
             || replacement.acceptance_criteria != task.anchor.acceptance_criteria;
@@ -2863,6 +2951,11 @@ pub(crate) fn anchor_changed_fields(old: &TaskAnchor, new: &TaskAnchor) -> Vec<S
         &mut changed,
     );
     consider(
+        "resume_notes",
+        old.resume_notes != new.resume_notes,
+        &mut changed,
+    );
+    consider(
         "working_refs",
         old.working_refs != new.working_refs,
         &mut changed,
@@ -2958,6 +3051,9 @@ pub(crate) fn validate_tool_requirement_set(
 /// zero-revision anchor that pretends to have evolved content.
 pub(crate) fn validate_anchor(task_id: TaskId, anchor: &TaskAnchor) -> AgentResult<()> {
     normalize_anchor(&mut anchor.clone())?;
+    if let Some(selection) = &anchor.resume_notes {
+        selection.validate(task_id, &anchor.next_action)?;
+    }
     if anchor.completion_policy == TaskCompletionPolicy::EvidenceRequired
         && anchor
             .acceptance_coverage
@@ -3590,6 +3686,7 @@ mod tests {
             plan_progress: vec!["done".into()],
             open_loops: vec!["loop".into()],
             next_action: "next step".into(),
+            resume_notes: None,
             working_refs: vec![claim(
                 RootClaimRole::ActiveDecision,
                 RootClaimStrength::ResidentRequired,
@@ -4223,6 +4320,7 @@ mod tests {
             plan_progress: vec!["read the module".into()],
             open_loops: vec!["verify edge cases".into()],
             next_action: "patch the second caller".into(),
+            resume_notes: None,
             working_refs: vec![ContextRootClaim {
                 item_ref: "item:auth".into(),
                 role: RootClaimRole::ActiveDecision,

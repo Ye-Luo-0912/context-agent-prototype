@@ -723,9 +723,11 @@ impl RuntimeActor {
                 )
             })
             .is_some();
+        let order = self.resume_note_order();
         let Some(turn) = self.state.turn.as_mut() else {
             return;
         };
+        turn.execution.task_notes.resume_order = order;
         let carried_paths = turn
             .execution
             .carried_reads

@@ -2324,8 +2324,13 @@ impl RuntimeActor {
                                 );
                             }
                             RuntimeDirective::UpdateTaskProgress(proposal) => {
-                                self.apply_task_progress_proposal(&mut output, proposal, false)
-                                    .await;
+                                self.apply_task_progress_proposal(
+                                    &mut output,
+                                    proposal,
+                                    false,
+                                    completion.tool_identity.as_ref(),
+                                )
+                                .await;
                             }
                             RuntimeDirective::ReportExecutionDisposition {
                                 base_anchor_revision,

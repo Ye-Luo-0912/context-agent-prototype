@@ -50,8 +50,8 @@ struct WriteSearch {
 #[derive(Default)]
 pub(super) struct ReplySources {
     view_versions: Vec<(String, String)>,
-    // Status-only observations on this packet or its draft. A watch never
-    // provides a file body or resolves an unrelated file reference.
+    // Status-only observations on this packet or its draft. A reminder
+    // or handoff does not supply a body or resolve unrelated references.
     watch_versions: BTreeMap<String, String>,
     view_updates: Vec<FileBodyWindow>,
     files: BTreeMap<String, Vec<FileBodyWindow>>,
@@ -67,24 +67,25 @@ pub(super) struct ReplySources {
 impl ReplySources {
     pub(super) fn bind_watch_status(
         &mut self,
-        checked: agent_contracts::NoteReplyDependency,
+        mut checked: agent_contracts::NoteReplyDependency,
         changed: &[String],
         missing: &[String],
         reread: bool,
     ) {
+        checked
+            .files
+            .retain(|window| reread || changed.contains(&window.path));
+        checked.absent_paths.retain(|p| missing.contains(p));
+        self.bind_note_status(checked);
+    }
+
+    pub(super) fn bind_note_status(&mut self, checked: agent_contracts::NoteReplyDependency) {
         for window in checked.files {
-            if (reread || changed.contains(&window.path))
-                && let Some(version) = window.revision
-            {
+            if let Some(version) = window.revision {
                 self.watch_versions.insert(window.path, version);
             }
         }
-        self.note_absences.extend(
-            checked
-                .absent_paths
-                .into_iter()
-                .filter(|p| missing.contains(p)),
-        );
+        self.note_absences.extend(checked.absent_paths);
     }
 
     /// A delegated conclusion depends on source versions. It does not give

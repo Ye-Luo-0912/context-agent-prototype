@@ -1,0 +1,405 @@
+{
+  "mode": "loopback_scripted_chat_sse",
+  "provider_requests": 0,
+  "usage": "synthetic",
+  "arms": {
+    "off": {
+      "seed": {
+        "requests": 11,
+        "file_reads": 2,
+        "turn_completed": true,
+        "first": {
+          "resume_notes_available": false,
+          "notes": [],
+          "claims": [],
+          "has_action": false,
+          "old_action": false,
+          "handoff": null,
+          "tools": "T1"
+        },
+        "model_rounds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "first_request_bytes": {
+          "Windows": 12170,
+          "WSL2 Ubuntu": 12172
+        }
+      },
+      "resume": {
+        "requests": 3,
+        "file_reads": 0,
+        "turn_completed": true,
+        "first": {
+          "resume_notes_available": false,
+          "notes": [
+            "a5",
+            "a4",
+            "a3",
+            "a2"
+          ],
+          "claims": [
+            "a5",
+            "a4",
+            "a3",
+            "a2"
+          ],
+          "has_action": true,
+          "old_action": false,
+          "handoff": null,
+          "tools": "T1"
+        },
+        "model_rounds": [
+          12,
+          13,
+          14
+        ],
+        "first_request_bytes": {
+          "Windows": 16608,
+          "WSL2 Ubuntu": 16602
+        }
+      },
+      "changed": {
+        "requests": 1,
+        "file_reads": 0,
+        "turn_completed": true,
+        "first": {
+          "resume_notes_available": false,
+          "notes": [
+            "a5",
+            "a4",
+            "a3",
+            "a2"
+          ],
+          "claims": [
+            "a5",
+            "a4",
+            "a3",
+            "a2"
+          ],
+          "has_action": true,
+          "old_action": false,
+          "handoff": null,
+          "tools": "T1"
+        },
+        "model_rounds": [
+          15
+        ],
+        "first_request_bytes": {
+          "Windows": 16879,
+          "WSL2 Ubuntu": 16873
+        }
+      }
+    },
+    "control": {
+      "seed": {
+        "requests": 11,
+        "file_reads": 2,
+        "turn_completed": true,
+        "first": {
+          "resume_notes_available": true,
+          "notes": [],
+          "claims": [],
+          "has_action": false,
+          "old_action": false,
+          "handoff": null,
+          "tools": "T2"
+        },
+        "model_rounds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "first_request_bytes": {
+          "Windows": 12599,
+          "WSL2 Ubuntu": 12601
+        }
+      },
+      "resume": {
+        "requests": 3,
+        "file_reads": 0,
+        "turn_completed": true,
+        "first": {
+          "resume_notes_available": true,
+          "notes": [
+            "a5",
+            "a4",
+            "a3",
+            "a2"
+          ],
+          "claims": [
+            "a5",
+            "a4",
+            "a3",
+            "a2"
+          ],
+          "has_action": true,
+          "old_action": false,
+          "handoff": null,
+          "tools": "T2"
+        },
+        "model_rounds": [
+          12,
+          13,
+          14
+        ],
+        "first_request_bytes": {
+          "Windows": 17037,
+          "WSL2 Ubuntu": 17031
+        }
+      },
+      "changed": {
+        "requests": 1,
+        "file_reads": 0,
+        "turn_completed": true,
+        "first": {
+          "resume_notes_available": true,
+          "notes": [
+            "a5",
+            "a4",
+            "a3",
+            "a2"
+          ],
+          "claims": [
+            "a5",
+            "a4",
+            "a3",
+            "a2"
+          ],
+          "has_action": true,
+          "old_action": false,
+          "handoff": null,
+          "tools": "T2"
+        },
+        "model_rounds": [
+          15
+        ],
+        "first_request_bytes": {
+          "Windows": 17308,
+          "WSL2 Ubuntu": 17302
+        }
+      }
+    },
+    "selected": {
+      "seed": {
+        "requests": 11,
+        "file_reads": 2,
+        "turn_completed": true,
+        "first": {
+          "resume_notes_available": true,
+          "notes": [],
+          "claims": [],
+          "has_action": false,
+          "old_action": false,
+          "handoff": null,
+          "tools": "T2"
+        },
+        "model_rounds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "first_request_bytes": {
+          "Windows": 12599,
+          "WSL2 Ubuntu": 12601
+        }
+      },
+      "resume": {
+        "requests": 3,
+        "file_reads": 0,
+        "turn_completed": true,
+        "first": {
+          "resume_notes_available": true,
+          "notes": [
+            "exception",
+            "rule",
+            "a5",
+            "a4"
+          ],
+          "claims": [
+            "exception",
+            "rule",
+            "a5",
+            "a4"
+          ],
+          "has_action": true,
+          "old_action": false,
+          "handoff": {
+            "advisory_only": true,
+            "guidance": "Check the proposed next action against current evidence. Replaced notes cannot support it.",
+            "needs_review": false,
+            "resume_notes": [
+              {
+                "claim_in_task_notes": true,
+                "id": "exception",
+                "revision": 1,
+                "status": "sources_unchanged"
+              },
+              {
+                "claim_in_task_notes": true,
+                "id": "rule",
+                "revision": 1,
+                "status": "sources_unchanged"
+              }
+            ]
+          },
+          "tools": "T2"
+        },
+        "model_rounds": [
+          12,
+          13,
+          14
+        ],
+        "first_request_bytes": {
+          "Windows": 17505,
+          "WSL2 Ubuntu": 17499
+        }
+      },
+      "changed": {
+        "requests": 1,
+        "file_reads": 0,
+        "turn_completed": true,
+        "first": {
+          "resume_notes_available": true,
+          "notes": [
+            "exception",
+            "rule",
+            "a5",
+            "a4"
+          ],
+          "claims": [
+            "rule",
+            "a5",
+            "a4"
+          ],
+          "has_action": true,
+          "old_action": true,
+          "handoff": {
+            "advisory_only": true,
+            "guidance": "Check the proposed next action against current evidence. Replaced notes cannot support it.",
+            "needs_review": true,
+            "resume_notes": [
+              {
+                "claim_in_task_notes": false,
+                "id": "exception",
+                "revision": 1,
+                "status": "source_changed"
+              },
+              {
+                "claim_in_task_notes": true,
+                "id": "rule",
+                "revision": 1,
+                "status": "sources_unchanged"
+              }
+            ]
+          },
+          "tools": "T2"
+        },
+        "model_rounds": [
+          15
+        ],
+        "first_request_bytes": {
+          "Windows": 17898,
+          "WSL2 Ubuntu": 17892
+        }
+      }
+    }
+  },
+  "invalid": {
+    "requests": 5,
+    "rejected_bad_selection": true,
+    "rejected_answer_published": false,
+    "anchor_changed": false
+  },
+  "metered": {
+    "Windows": {
+      "53750": {
+        "requests": 12,
+        "remaining_before_resume": 21750,
+        "reservation": 21503,
+        "body_bytes": 17407,
+        "handoff": false,
+        "old_action": true,
+        "claims": [
+          "rule",
+          "a5",
+          "a4"
+        ],
+        "turn_completed": true
+      },
+      "54200": {
+        "requests": 12,
+        "remaining_before_resume": 22200,
+        "reservation": 21920,
+        "body_bytes": 17824,
+        "handoff": true,
+        "old_action": true,
+        "claims": [
+          "rule",
+          "a5",
+          "a4"
+        ],
+        "turn_completed": true
+      }
+    },
+    "WSL2 Ubuntu": {
+      "53750": {
+        "requests": 12,
+        "remaining_before_resume": 21750,
+        "reservation": 21497,
+        "body_bytes": 17401,
+        "handoff": false,
+        "old_action": true,
+        "claims": [
+          "rule",
+          "a5",
+          "a4"
+        ],
+        "turn_completed": true
+      },
+      "54200": {
+        "requests": 12,
+        "remaining_before_resume": 22200,
+        "reservation": 21914,
+        "body_bytes": 17818,
+        "handoff": true,
+        "old_action": true,
+        "claims": [
+          "rule",
+          "a5",
+          "a4"
+        ],
+        "turn_completed": true
+      }
+    }
+  },
+  "tools_sha256": {
+    "T1": "3624c612f45a4335a8af86b3c1ea288468a34093ee95b47973792d2d057bd03e",
+    "T2": "794333a45a4d9b71e872fa067c5e01319da5e7b0bb6cf40c5dd99276757c3b7a"
+  }
+}

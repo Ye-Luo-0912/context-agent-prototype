@@ -152,6 +152,27 @@ the message can include an optional `project.memory` search by ID. This is
 an index hint only. Searching, revising, publishing and withdrawing require
 their usual separate tool operations. Release a watch with `attention=auto`.
 
+### Next action and note selection
+
+With `FOCUS_AGENT_MEMORY_AUTONOMY=1`, the model can include `resume_notes`
+in an available `task.manage` call. The field takes one or two distinct
+`{"id":"rule","revision":1}` objects and requires a nonblank `next_action`
+in the same call. All references must match current notes of the active
+task. A rejected reference rejects the entire progress update. Supplying
+`next_action` replaces its selection. Omitting both preserves it.
+
+The first parent request on a typed continuation of the same directive
+can receive a bounded user-role `task_handoff` message. It reports the
+selected revisions and whether the prior suggestion needs review.
+The ordinary note projection still has at most four entries and 4,096
+bytes. Explicit questions and source validity take precedence. This
+selection grants no authority and adds no completion requirement.
+
+Checkpoints without a selection keep the previous behavior. Older readers
+may drop the new field. Rust clients constructing `TaskProgressProposal`
+or `TaskAnchor` with full struct literals must provide `resume_notes: None`
+when no selection is intended.
+
 ## Provider behavior (strict parsing: garbage is a startup error)
 
 Prompt layout is a provider-independent runtime composition choice. The

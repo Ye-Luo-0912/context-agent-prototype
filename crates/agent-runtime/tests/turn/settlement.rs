@@ -340,6 +340,7 @@ impl ToolDispatcher for SettlementToolDispatcher {
                     metadata: json!({}),
                 },
                 directive: RuntimeDirective::UpdateTaskProgress(TaskProgressProposal {
+                    resume_notes: None,
                     validation_checks: None,
                     base_anchor_revision: request.call.arguments["base_anchor_revision"]
                         .as_u64()

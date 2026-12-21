@@ -12,6 +12,36 @@ pub const MAX_TASK_NOTES: usize = 16;
 pub const MAX_TASK_NOTE_TEXT: usize = 400;
 pub const MAX_TASK_NOTE_SOURCES: usize = 4;
 pub const MAX_TASK_NOTE_BYTES: usize = 8192;
+pub const MAX_RESUME_NOTES: usize = 2;
+
+/// A reference within the active task. The actor resolves it against the
+/// current note ledger before committing the associated next action.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskResumeNote {
+    pub id: String,
+    pub revision: u64,
+}
+
+pub fn validate_resume_notes(action: Option<&str>, notes: &[TaskResumeNote]) -> Result<(), String> {
+    if action.is_none_or(|v| v.trim().is_empty()) || !(1..=MAX_RESUME_NOTES).contains(&notes.len())
+    {
+        return Err(
+            "resume_notes requires a nonempty next_action and one or two task note references"
+                .into(),
+        );
+    }
+    for (index, note) in notes.iter().enumerate() {
+        validate_note_id(&note.id)?;
+        if note.revision == 0 || notes[..index].iter().any(|other| other.id == note.id) {
+            return Err(
+                "resume_notes requires distinct note IDs and their current positive revisions"
+                    .into(),
+            );
+        }
+    }
+    Ok(())
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

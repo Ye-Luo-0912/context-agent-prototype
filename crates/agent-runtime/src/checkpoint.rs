@@ -1100,6 +1100,14 @@ impl RuntimeCheckpoint {
                 .and_then(|()| task.resume.validate_validation_task_identity(task.id))
                 .and_then(|()| task.resume.task_notes.validate(Some(task.id)))
                 .and_then(|()| {
+                    task.anchor
+                        .resume_notes
+                        .as_ref()
+                        .map_or(Ok(()), |selection| {
+                            selection.validate_ledger(&task.resume.task_notes, true)
+                        })
+                })
+                .and_then(|()| {
                     if task
                         .resume
                         .research_handoff
@@ -1641,6 +1649,112 @@ mod tests {
             snapshot.snapshot_sequence
         );
         assert!(store.load_verified(&newer.artifact).await.is_ok());
+    }
+
+    #[test]
+    fn resume_notes_bind_the_saved_action_owner_and_bounded_history() {
+        use agent_contracts::{
+            TaskNote, TaskNoteBasis, TaskNoteKind, TaskNoteScope, TaskResumeNote,
+        };
+        let mut tasks = task_manager_with_requirements();
+        let task = tasks.active().unwrap();
+        let note = TaskNote {
+            task_id: task,
+            id: "hypothesis".into(),
+            revision: 1,
+            kind: TaskNoteKind::Hypothesis,
+            text: "Possibly a regression.".into(),
+            directive_revision: 0,
+            evidence: vec![],
+            basis: Some(TaskNoteBasis {
+                scope: TaskNoteScope::Task,
+                directive_id: None,
+                directive_digest: None,
+            }),
+        };
+        let legacy = serde_json::to_value(checkpoint(&tasks)).unwrap();
+        assert!(
+            legacy["tasks"]["tasks"][0]["anchor"]
+                .get("resume_notes")
+                .is_none()
+        );
+        serde_json::from_value::<RuntimeCheckpoint>(legacy)
+            .unwrap()
+            .validate()
+            .unwrap();
+        tasks
+            .get_mut(task)
+            .unwrap()
+            .resume
+            .task_notes
+            .install(note.clone());
+        let links = [TaskResumeNote {
+            id: note.id.clone(),
+            revision: 1,
+        }];
+        let (txn, rev, _, _) = tasks
+            .prepare_progress_anchor(
+                task,
+                0,
+                &crate::AnchorPatch {
+                    next_action: Some("Check this hypothesis.".into()),
+                    ..Default::default()
+                },
+                Some(&links),
+            )
+            .unwrap();
+        assert_eq!(rev, 1);
+        tasks.commit(txn);
+        assert_eq!(tasks.get(task).unwrap().anchor.verification_revision, 0);
+        let valid = checkpoint(&tasks);
+        valid.validate().unwrap();
+        let raw = serde_json::to_value(&valid).unwrap();
+        for (path, bad) in [
+            ("/next_action", serde_json::json!("Replaced action.")),
+            (
+                "/resume_notes/task_id",
+                serde_json::json!(agent_contracts::TaskId::new()),
+            ),
+            ("/resume_notes/notes/0/id", serde_json::json!("other")),
+            ("/resume_notes/notes/0/revision", serde_json::json!(2)),
+            (
+                "/resume_notes/notes",
+                serde_json::json!([links[0], links[0]]),
+            ),
+        ] {
+            let mut forged = raw.clone();
+            *forged["tasks"]["tasks"][0]["anchor"]
+                .pointer_mut(path)
+                .unwrap() = bad;
+            assert!(
+                serde_json::from_value::<RuntimeCheckpoint>(forged)
+                    .unwrap()
+                    .validate()
+                    .is_err(),
+                "{path}"
+            );
+        }
+        // Retiring old bodies cannot break restoration of the task.
+        for revision in 2..=5 {
+            tasks
+                .get_mut(task)
+                .unwrap()
+                .resume
+                .task_notes
+                .install(TaskNote {
+                    revision,
+                    ..note.clone()
+                });
+        }
+        let later = checkpoint(&tasks);
+        later.validate().unwrap();
+        assert!(
+            tasks
+                .get(task)
+                .unwrap()
+                .resume
+                .resume_notes_need_review(&links)
+        );
     }
 
     #[tokio::test]

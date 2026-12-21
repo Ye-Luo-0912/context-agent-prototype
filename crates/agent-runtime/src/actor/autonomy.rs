@@ -1708,7 +1708,7 @@ impl RuntimeActor {
         match checked {
             Ok((mut bound, progress)) => {
                 if let Some(proposal) = progress {
-                    self.apply_task_progress_proposal(output, proposal, true)
+                    self.apply_task_progress_proposal(output, proposal, true, admitted)
                         .await;
                     if !output.ok {
                         output.metadata["execution_disposition_accepted"] = false.into();

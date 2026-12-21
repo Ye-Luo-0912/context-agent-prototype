@@ -1,5 +1,7 @@
 # 当前事实与工作范围
 
+**2026-12-22 模型可在交付时为下次续接选择两条笔记，默认关闭。** 开启 `FOCUS_AGENT_MEMORY_AUTONOMY=1` 后，`task.manage` 可随 `next_action` 原子提交一至两条带修订号的笔记引用。续接时仅首个父请求优先呈现，来源变化后标记建议待复核。Windows 与 Ubuntu 脚本回环中，七条笔记竞争四个位置时，选定的例外和规则均排在前两位，原任务续接没有额外文件读取。相比同开关下未指定笔记的续接，首包多了 468 字节。[调用示例](AGENT_RUNTIME_SESSION.md#为下次续接选择笔记)和[核验记录](reviews/task-handoff-20261222/REPORT.md)
+
 **2026-12-22 模型可让任务笔记在来源变化时再提醒，默认关闭。** 通过 `FOCUS_AGENT_MEMORY_AUTONOMY=1` 和 `task.notes` 的 `attention=watch` 启用。文件变化先提示核对，本轮完整读回全部关联文件后再给出可用于修订的路径。匹配到自己的同版项目发布时可提供精确查询入口。任务修订不会自动覆盖共享记录。Windows 和 Ubuntu 的脚本对照中，改动无关文件后连续两次冷续接均比 `auto` 少 482 字节，未测真实模型采纳、缓存或费用。[用法](AGENT_RUNTIME_SESSION.md#只在记忆依据变化时提醒)与[逐请求记录](reviews/memory-watch-20261222/REPORT.md)
 
 **2026-12-22 父模型可按需发起只读子研究，默认关闭。** 在研究模式与允许文件已配置的会话中设置 `FOCUS_AGENT_RESEARCH_DISPATCH=model`，父模型可以自己回答，也可通过 `research.request` 选择子问题、文件子集和决策上限。实际交接进入父请求后复核来源，跨重启复用仍需重新授权。Windows 与 Ubuntu 脚本回环均观察到相同任务续接只发一次父请求，来源变化后重新委派。两文件样例开启但未委派的首包增加 790 字节。[用法](AGENT_RUNTIME_SESSION.md#续接只读子研究)和[逐请求对照](reviews/research-choice-20261222/REPORT.md)

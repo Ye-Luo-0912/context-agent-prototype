@@ -2430,6 +2430,8 @@ pub enum RuntimeDirective {
 pub struct TaskProgressProposal {
     pub base_anchor_revision: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resume_notes: Option<Vec<crate::TaskResumeNote>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub validation_checks: Option<Vec<crate::ValidationCheckProposal>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub current_interpretation: Option<String>,

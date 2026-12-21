@@ -38,6 +38,8 @@ impl TaskManageTool {
 struct ManageArgs {
     base_anchor_revision: u64,
     #[serde(default)]
+    resume_notes: Option<Vec<agent_contracts::TaskResumeNote>>,
+    #[serde(default)]
     execution_disposition: Option<agent_contracts::ExecutionDispositionReport>,
     #[serde(default)]
     final_answer: Option<String>,
@@ -56,6 +58,10 @@ struct ManageArgs {
 /// Fail fast on the same bounds the runtime re-validates during the CAS, so
 /// a malformed proposal never reaches the task transaction.
 fn validate_proposal(args: &ManageArgs) -> AgentResult<()> {
+    if let Some(links) = &args.resume_notes {
+        agent_contracts::validate_resume_notes(args.next_action.as_deref(), links)
+            .map_err(AgentError::InvalidRequest)?;
+    }
     if let Some(answer) = &args.final_answer {
         args.execution_disposition
             .as_ref()
@@ -213,6 +219,7 @@ impl Tool for TaskManageTool {
         .count();
         let proposal = TaskProgressProposal {
             base_anchor_revision: args.base_anchor_revision,
+            resume_notes: args.resume_notes,
             validation_checks: args.validation_checks,
             current_interpretation: args.current_interpretation,
             plan_progress: args.plan_progress,
@@ -273,6 +280,30 @@ mod tests {
                 assert!(profile.validate(&value).is_ok());
                 assert!(serde_json::from_value::<ManageArgs>(value).is_ok());
             }
+        }
+    }
+
+    #[tokio::test]
+    async fn resume_notes_are_bounded_and_cannot_be_submitted_as_a_report_alone() {
+        let link = json!({"id":"risk","revision":1});
+        let tool = TaskManageTool::new();
+        for fields in [
+            json!({"resume_notes":[link]}),
+            json!({"next_action":" ","resume_notes":[link]}),
+            json!({"next_action":"inspect","resume_notes":[]}),
+            json!({"next_action":"inspect","resume_notes":[link,link]}),
+            json!({"next_action":"inspect","resume_notes":[link,{"id":"b","revision":1},{"id":"c","revision":1}]}),
+            json!({"next_action":"inspect","resume_notes":[{"id":"risk","revision":0}]}),
+            json!({"next_action":"inspect","resume_notes":[{"id":"risk","revision":1,"text":"untrusted"}]}),
+            json!({"next_action":"inspect","resume_notes":[link],"execution_disposition":{"kind":"needs_user_input","reason":"unresolved"}}),
+        ] {
+            let mut args = fields;
+            args["base_anchor_revision"] = json!(0);
+            assert!(
+                tool.execute(RunId::new(), "test", args, None, CancellationToken::new())
+                    .await
+                    .is_err()
+            );
         }
     }
 

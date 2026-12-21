@@ -1859,6 +1859,7 @@ impl RuntimeActor {
         output: &mut ToolOutput,
         proposal: TaskProgressProposal,
         before_final_answer: bool,
+        admitted: Option<&ToolOperationIdentity>,
     ) {
         let Some(task_id) = self.state.tasks.active() else {
             output.ok = false;
@@ -1880,6 +1881,7 @@ impl RuntimeActor {
                 "plan_progress":proposal.plan_progress,
                 "open_loops":proposal.open_loops,
                 "next_action":proposal.next_action,
+                "resume_notes":proposal.resume_notes,
                 "validation_checks":proposal.validation_checks,
             }));
         let evidence_capacity = proposal
@@ -1895,9 +1897,13 @@ impl RuntimeActor {
                     .map_err(AgentError::InvalidRequest)
             });
         let prepared = evidence_capacity.and_then(|()| {
-            self.state
-                .tasks
-                .prepare_patch_anchor(task_id, proposal.base_anchor_revision, &patch)
+            self.validate_resume_selection(output, &proposal, admitted)?;
+            self.state.tasks.prepare_progress_anchor(
+                task_id,
+                proposal.base_anchor_revision,
+                &patch,
+                proposal.resume_notes.as_deref(),
+            )
         });
         let (txn, revision, changed_fields, kind) = match prepared {
             Ok(prepared) => prepared,
@@ -2023,6 +2029,9 @@ impl RuntimeActor {
         } else {
             output.summary = format!("task progress already current at anchor revision {revision}");
             output.metadata = serde_json::json!({"anchor_revision":revision,"changed":0});
+        }
+        if let Some(notes) = proposal.resume_notes {
+            output.metadata["resume_notes"] = serde_json::json!(notes);
         }
     }
 

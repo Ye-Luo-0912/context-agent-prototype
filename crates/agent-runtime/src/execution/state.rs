@@ -1005,6 +1005,28 @@ impl ExecutionState {
         self.next_action_basis = Some(self.next_action_basis());
     }
 
+    pub(crate) fn action_matches_directive(&self) -> bool {
+        self.next_action_basis
+            .as_ref()
+            .is_some_and(|basis| basis.directive_revision == self.directive_revision)
+    }
+
+    pub(crate) fn resume_notes_need_review(
+        &self,
+        links: &[agent_contracts::TaskResumeNote],
+    ) -> bool {
+        links.iter().any(|link| {
+            self.task_notes.get(&link.id).is_none_or(|note| {
+                note.revision != link.revision
+                    || self
+                        .task_notes
+                        .revision_assessment(note, self.directive_revision)
+                        .0
+                        != agent_contracts::TaskNoteValidity::SourcesUnchanged
+            })
+        })
+    }
+
     pub(crate) fn next_action_needs_review(&self) -> bool {
         if let Some(accepted) = &self.next_action_basis {
             return accepted != &self.next_action_basis();
@@ -1020,9 +1042,11 @@ impl ExecutionState {
     pub(crate) fn continuation_view(
         &self,
         has_next_action: bool,
+        resume_notes: &[agent_contracts::TaskResumeNote],
         directive: Option<&str>,
     ) -> Option<Box<agent_contracts::TaskContinuationView>> {
-        let next_action_needs_review = has_next_action && self.next_action_needs_review();
+        let next_action_needs_review = has_next_action
+            && (self.next_action_needs_review() || self.resume_notes_need_review(resume_notes));
         let recent_edits = self
             .checked_files
             .iter()

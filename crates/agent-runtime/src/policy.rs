@@ -213,6 +213,7 @@ mod tests {
             verification_revision: 0,
             original_goal: "goal".into(),
             next_action: String::new(),
+            resume_notes: None,
             current_interpretation: "goal".into(),
             constraints: Vec::new(),
             completion_policy: crate::task::TaskCompletionPolicy::OperatorClosureOnly,

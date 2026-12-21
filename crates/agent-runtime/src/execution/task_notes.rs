@@ -47,7 +47,8 @@ pub(crate) enum NotePreference {
     Auto,
     Watch,
     Focus,
-    Requested,
+    Resume(std::cmp::Reverse<usize>),
+    Requested(Option<std::cmp::Reverse<usize>>),
 }
 
 pub(crate) struct EarlierTaskNote {
@@ -322,6 +323,9 @@ pub struct TaskNotes {
     attention: BTreeMap<String, Attention>,
     #[serde(skip)]
     pub(crate) attention_enabled: bool,
+    /// One continuation's ordered selection, derived from TaskAnchor.
+    #[serde(skip)]
+    pub(crate) resume_order: Vec<agent_contracts::TaskResumeNote>,
     #[serde(skip)]
     source_checks: HashMap<String, Option<String>>,
     // Rebuilt from public task records at the start of each decision.
@@ -363,7 +367,7 @@ impl TaskNotes {
     }
 
     pub(crate) fn uses_attention(&self) -> bool {
-        self.attention_enabled && !self.attention.is_empty()
+        self.attention_enabled && (!self.attention.is_empty() || !self.resume_order.is_empty())
     }
 
     pub(crate) fn has_watches(&self) -> bool {
@@ -380,8 +384,29 @@ impl TaskNotes {
         if !self.uses_attention() {
             return NotePreference::Auto;
         }
+        let link = self
+            .resume_order
+            .iter()
+            .enumerate()
+            .find(|(_, link)| link.id == note.id);
+        if link.is_some_and(|(_, link)| link.revision != note.revision) && !query.names(note) {
+            return NotePreference::Background;
+        }
+        let rank = link
+            .filter(|(_, link)| link.revision == note.revision)
+            .map(|(rank, _)| Reverse(rank));
+        // Explicit subjects still outrank unrelated handoff notes. Several
+        // notes about the very same file can share the subject match.
         if query.names(note) || query.relevance(note).1 > 0 || query.concerns_claim(note, false) {
-            return NotePreference::Requested;
+            return NotePreference::Requested(rank);
+        }
+        if let Some(rank) = rank
+            && matches!(
+                self.attention(note),
+                TaskNoteAttention::Auto | TaskNoteAttention::Focus
+            )
+        {
+            return NotePreference::Resume(rank);
         }
         match self.attention(note) {
             TaskNoteAttention::Auto => NotePreference::Auto,

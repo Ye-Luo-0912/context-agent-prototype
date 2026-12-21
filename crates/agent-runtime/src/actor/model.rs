@@ -8,6 +8,7 @@ mod continuation;
 mod decision_sources;
 mod project_basis;
 mod reply_evidence;
+mod resume_notes;
 mod search_scope;
 mod suite_sequence;
 pub(super) use decision_sources::decision_records;
@@ -1830,6 +1831,25 @@ impl RuntimeActor {
         // set. Runtime owns the sole bounded projection so Task MustSurface
         // can never disappear inside a provider adapter before policy sees it.
         let mut candidates = self.services.tool_snapshot();
+        if self.services.memory_autonomy
+            && let Some(spec) = candidates
+                .specs
+                .iter_mut()
+                .find(|s| s.name == "task.manage")
+            && let Some(properties) = spec
+                .input_schema
+                .get_mut("properties")
+                .and_then(serde_json::Value::as_object_mut)
+        {
+            properties.insert("resume_notes".into(),serde_json::json!({
+                "type":"array","minItems":1,"maxItems":agent_contracts::MAX_RESUME_NOTES,
+                "description":"Optional with next_action. Select current task notes in reading order for the next continuation. New next_action replaces this list.",
+                "items":{"type":"object","additionalProperties":false,"required":["id","revision"],"properties":{
+                    "id":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[A-Za-z0-9_-]+$"},
+                    "revision":{"type":"integer","minimum":1}
+                }}
+            }));
+        }
         if !offer_research {
             candidates
                 .specs
@@ -3395,6 +3415,15 @@ impl RuntimeActor {
                     self.closeout_body_bytes(input)
                 });
             final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+        }
+        if let Some(handoff) = self.handoff_message(&final_inputs.actual.body_cache_stats) {
+            let priced =
+                final_inputs.price_state_note(handoff, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            if final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut()) {
+                self.bind_handoff_status(&mut reply_sources);
+            }
         }
         let watch_shown = memory_watch.as_deref().and_then(|watch| {
             let (key, notice) = watch.message(
@@ -5770,6 +5799,10 @@ impl RuntimeActor {
             .unwrap_or(&task.resume)
             .continuation_view(
                 !task.anchor.next_action.is_empty(),
+                task.anchor
+                    .resume_notes
+                    .as_ref()
+                    .map_or(&[], |selection| selection.notes.as_slice()),
                 task.current_directive.as_ref().and_then(|d| {
                     d.inline_body.as_deref().or_else(|| {
                         let body = self.state.turn.as_ref()?.turn_frame.user_message.as_str();
