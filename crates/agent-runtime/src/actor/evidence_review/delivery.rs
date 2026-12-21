@@ -55,6 +55,20 @@ fn memory_autonomy_reuse_signal(
     }))
 }
 
+fn memory_autonomy_action_guidance(source_changed: bool) -> serde_json::Value {
+    json!({
+        "choose_one": ["search_existing", "save_lesson", "skip"],
+        "search_existing": "project.memory search, then check source status and applicability",
+        "save_lesson": "task.notes with lesson, conditions, counterexamples and evidence_call_ids",
+        "publish": "project.memory requires the saved task note and Core approval",
+        "source_change": if source_changed {
+            "recheck before reuse; withdraw if stale"
+        } else {
+            "recheck before reuse"
+        }
+    })
+}
+
 struct Receipt<'a> {
     path: &'a str,
     previous: &'a str,
@@ -838,10 +852,13 @@ impl RuntimeActor {
             same_recipe_runs,
             source_change_observed,
         )?;
+        let action_guidance = memory_autonomy_action_guidance(source_change_observed);
         let mut message = ModelMessage::user(
             serde_json::json!({
                 "memory_opportunity": "optional",
                 "basis": "verified_source_observation",
+                "decision": "choose_one_optional_memory_action",
+                "memory_actions": action_guidance,
                 "reuse_signal": reuse_signal,
                 "verification": {
                     "tool": "verify.run",
@@ -850,12 +867,8 @@ impl RuntimeActor {
                     "status": "success"
                 },
                 "sources": sources,
-                "task_note_hint": {
-                    "scope": "sources",
-                    "evidence_call_ids": [output.call_id],
-                    "claim": "model must formulate the lesson from the verified sources"
-                },
-                "project_scope": "requires_separate_authorized_publication"
+                "evidence_call_ids": [output.call_id],
+                "lesson_text": "not_provided_by_runtime"
             })
             .to_string(),
         );
@@ -973,6 +986,29 @@ mod tests {
         let multiple = memory_autonomy_reuse_signal(2, 1, 1, false).unwrap();
         assert_eq!(multiple["reason"], "multiple_verified_sources");
         assert_eq!(multiple["sources"], 2);
+    }
+
+    #[test]
+    fn memory_opportunity_names_optional_actions_and_stale_source_handling() {
+        let changed = memory_autonomy_action_guidance(true);
+        assert_eq!(
+            changed["choose_one"],
+            serde_json::json!(["search_existing", "save_lesson", "skip"])
+        );
+        assert_eq!(
+            changed["source_change"],
+            "recheck before reuse; withdraw if stale"
+        );
+        assert!(
+            changed["save_lesson"]
+                .as_str()
+                .unwrap()
+                .contains("evidence_call_ids")
+        );
+
+        let stable = memory_autonomy_action_guidance(false);
+        assert_eq!(stable["source_change"], "recheck before reuse");
+        assert!(serde_json::to_string(&stable).unwrap().len() <= 360);
     }
 
     #[test]

@@ -1,5 +1,7 @@
 # 当前事实与工作范围
 
+**2026-12-21 长期记忆自主维护动作卡已接入，默认关闭。** `memory_opportunity` 现在用一张有界状态卡明确提供 `search_existing`、`save_lesson` 和 `skip` 三个可选动作，保存要求带条件、反例和 `evidence_call_ids`，项目发布仍需要任务笔记和 Core 授权。来源变更时卡片要求先复核，确认失效后再考虑撤回。Runtime 不生成经验正文，也不改变默认请求体。[实现与本地验证](reviews/memory-autonomy-action-card-20261221/REPORT.md)
+
 **2026-12-20 OpenAI-compatible provider 默认协议已切换为 Responses。** 未设置 `OPENAI_API_PROTOCOL` 时生产 Compose、provider 默认和 eval env 都选择 Responses。`auto` 仍需显式选择，Chat 端点继续使用 `OPENAI_API_PROTOCOL=chat`。显式 Chat fixture 保持兼容，provider 258 项和 Compose model selection 16 项通过。直连 OpenAI 的 GPT-6.3 Astra 完整 Runtime autonomy/off 配对均通过隐藏裁判。Magpie 目录能列出同一模型，当前本机实时 Responses 请求受上游区域 `403 permission_error` 阻断。[切换说明与边界](reviews/responses-default-20261220/REPORT.md)
 
 **2026-12-20 长期记忆自主维护候选已接入，默认关闭。** `FOCUS_AGENT_MEMORY_AUTONOMY=1` 只在重复验证、验证身份变化或多个来源共同出现时给模型一次可选的 source-linked 记忆机会，卡片携带验证调用、来源路径、revision 和 `reuse_signal`，不预填模型结论。模型仍需通过 `task.notes` 提出带证据的候选，再由 Core 授权 `project.memory` 的发布、修订或撤回。项目记忆继续使用有界 catalog、证据回执、来源新鲜度和 revision 链。新增的 `project_memory_continuation` 状态卡只在失效且截断的第一页有下一游标时出现，提醒模型仍可继续查找并重新核验来源。Windows/Ubuntu clippy、Runtime 全量回归、Linux live fixture 和文档检查通过。Magpie 低频候选配对两臂都通过隐藏裁判，模型仍能发现一条 `source_changed` 旧记忆，但没有写入经验，autonomy 输入高于 off，候选保持实验状态。[设计、实现、实际结果与限制](reviews/memory-autonomy-20261220/REPORT.md)

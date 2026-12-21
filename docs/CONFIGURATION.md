@@ -34,6 +34,21 @@ The parent can receive advisory findings throughout the same turn. Before
 each presentation, Runtime checks that the observed source digests still
 match. A new turn starts a fresh child investigation.
 
+## Memory autonomy
+
+`FOCUS_AGENT_MEMORY_AUTONOMY=1` is an experimental opt-in. Runtime may show
+one bounded `memory_opportunity` after a repeated verification, a changed
+verification identity or multiple verified sources. The card lets the model
+choose to search existing project memory, save a source-backed task lesson or
+skip the memory step. It never supplies the lesson text.
+
+Saving uses `task.notes` with the verified call ids, conditions and
+counterexamples. Publishing or withdrawing a project record still uses
+`project.memory`, Core approval and current source revisions. When a source
+changed, the card asks the model to recheck it before reuse and to withdraw only
+after the record is confirmed stale. Unset the variable to keep the default
+request shape and memory autonomy disabled.
+
 ## Provider behavior (strict parsing: garbage is a startup error)
 
 Prompt layout is a provider-independent runtime composition choice. The
