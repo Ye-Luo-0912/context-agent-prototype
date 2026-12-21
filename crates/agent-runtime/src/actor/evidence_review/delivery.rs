@@ -768,7 +768,13 @@ impl RuntimeActor {
                             {
                                 searched = true
                             }
-                            "task.notes" if call.arguments["op"] == "list" => {}
+                            // Inspecting or rearranging an existing note
+                            // does not record a lesson from the new work.
+                            "task.notes"
+                                if matches!(
+                                    call.arguments["op"].as_str(),
+                                    Some("list" | "attention")
+                                ) => {}
                             "task.notes" | agent_contracts::PROJECT_MEMORY_TOOL => return None,
                             _ => {}
                         }

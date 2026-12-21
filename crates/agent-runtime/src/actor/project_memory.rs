@@ -520,6 +520,7 @@ impl RuntimeActor {
                 })?;
             let (next, changed) =
                 self.prepare_task_note(agent_contracts::TaskNoteRequest::Put {
+                    attention: None,
                     id,
                     expected_revision,
                     text,

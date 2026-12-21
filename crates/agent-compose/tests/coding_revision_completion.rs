@@ -29,6 +29,8 @@ const PHASE2: &str = include_str!("coding_revision/phase2.md");
 const CHECKER: &str = include_str!("coding_revision/verify.py");
 #[path = "coding_revision/delivery_window.rs"]
 mod delivery_window;
+#[path = "coding_revision/note_attention.rs"]
+mod note_attention;
 #[path = "coding_revision/project_memory.rs"]
 mod project_memory;
 #[cfg(target_os = "linux")]

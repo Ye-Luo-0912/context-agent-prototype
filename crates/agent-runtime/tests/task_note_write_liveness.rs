@@ -29,7 +29,7 @@ impl ModelTransport for NoteModel {
         }
     }
 
-    async fn complete(&self, _: ModelRequest) -> AgentResult<ModelOutput> {
+    async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
         let (name, id, arguments) = match self.0.fetch_add(1, Ordering::SeqCst) {
             0 => ("fs.read", "read", json!({"path":"source.txt"})),
             1 => (
@@ -40,6 +40,16 @@ impl ModelTransport for NoteModel {
                     "kind":"finding", "text":"Retain this source finding.", "evidence_paths":["source.txt"]
                 }),
             ),
+            2 if request.tools.iter().any(|s| {
+                s.name == "task.notes" && s.input_schema["properties"].get("attention").is_some()
+            }) =>
+            {
+                (
+                    "task.notes",
+                    "change-attention",
+                    json!({"op":"attention","id":"source-finding","expected_revision":1,"attention":"focus"}),
+                )
+            }
             _ => {
                 return Ok(ModelOutput {
                     content: "Ready for review.".into(),
@@ -66,6 +76,7 @@ struct SlowNoteJournal {
     disk: agent_storage::FileEventJournal,
     pending_note: AtomicBool,
     fail_note: bool,
+    wait_for_attention: bool,
     entered: Notify,
     release: Notify,
 }
@@ -74,7 +85,11 @@ struct SlowNoteJournal {
 impl EventJournal for SlowNoteJournal {
     async fn append(&self, envelope: &RuntimeEventEnvelope) -> AgentResult<()> {
         self.disk.append(envelope).await?;
-        if matches!(envelope.event, RuntimeEvent::TaskNoteRecorded { .. }) {
+        if matches!(
+            (&envelope.event, self.wait_for_attention),
+            (RuntimeEvent::TaskNoteRecorded { .. }, false)
+                | (RuntimeEvent::TaskNoteAttentionChanged { .. }, true)
+        ) {
             self.pending_note.store(true, Ordering::SeqCst);
         }
         Ok(())
@@ -151,12 +166,18 @@ impl ContextEngine for SlowCheckpoint {
 
 #[tokio::test]
 async fn status_and_interrupt_stay_live_until_the_note_is_durable() {
-    check_note_commit(false).await;
+    check_note_commit(false, false).await;
 }
 
 #[tokio::test]
 async fn failed_task_note_flush_fences_the_unconfirmed_result() {
-    check_note_commit(true).await;
+    check_note_commit(true, false).await;
+}
+
+#[tokio::test]
+async fn attention_flush_keeps_cancellation_live_and_fences_unconfirmed_changes() {
+    check_note_commit(false, true).await;
+    check_note_commit(true, true).await;
 }
 
 #[tokio::test]
@@ -165,6 +186,7 @@ async fn steering_can_be_received_and_withdrawn_during_a_note_flush() {
     use agent_platform_protocol::{InputDelivery, WorkInputAction, WorkInputRequest};
 
     let (_fixture, runtime, model, journal, mut events) = start_note_write(
+        false,
         false,
         Arc::new(SimpleContextEngine::new(SimpleContextConfig::default())),
     )
@@ -238,6 +260,7 @@ async fn steering_can_be_received_and_withdrawn_during_a_note_flush() {
 
 async fn start_note_write(
     fail_note: bool,
+    wait_for_attention: bool,
     context: Arc<dyn ContextEngine>,
 ) -> (
     tempfile::TempDir,
@@ -262,6 +285,7 @@ async fn start_note_write(
             .unwrap(),
         pending_note: AtomicBool::new(false),
         fail_note,
+        wait_for_attention,
         entered: Notify::new(),
         release: Notify::new(),
     });
@@ -276,6 +300,7 @@ async fn start_note_write(
         Arc::new(PolicyApprovalGate::permissive()),
         Some(journal.clone()),
     )
+    .with_memory_autonomy(wait_for_attention)
     .with_artifact_workspace(workspace);
     let mut modules = ModuleHost::new();
     modules.start().await.unwrap();
@@ -300,6 +325,7 @@ async fn start_note_write(
 #[tokio::test]
 async fn task_note_checkpoint_failure_does_not_report_success_or_dispatch_again() {
     let (fixture, runtime, model, journal, mut events) = start_note_write(
+        false,
         false,
         Arc::new(SimpleContextEngine::new(SimpleContextConfig::default())),
     )
@@ -344,7 +370,7 @@ async fn task_note_checkpoint_failure_does_not_report_success_or_dispatch_again(
 async fn note_checkpoint_preparation_keeps_status_and_cancel_serviceable() {
     let context = Arc::new(SlowCheckpoint::default());
     let (fixture, runtime, model, journal, mut events) =
-        start_note_write(false, context.clone()).await;
+        start_note_write(false, false, context.clone()).await;
     context.block_once.store(true, Ordering::SeqCst);
     journal.release.notify_one();
     tokio::time::timeout(Duration::from_secs(5), context.entered.notified())
@@ -382,9 +408,10 @@ async fn note_checkpoint_preparation_keeps_status_and_cancel_serviceable() {
     runtime.shutdown().await.unwrap();
 }
 
-async fn check_note_commit(fail_note: bool) {
+async fn check_note_commit(fail_note: bool, wait_for_attention: bool) {
     let (_fixture, runtime, model, journal, mut events) = start_note_write(
         fail_note,
+        wait_for_attention,
         Arc::new(SimpleContextEngine::new(SimpleContextConfig::default())),
     )
     .await;
@@ -419,7 +446,10 @@ async fn check_note_commit(fail_note: bool) {
             let event = events.recv().await.unwrap().event;
             rows.push(event.clone());
             match event {
-                RuntimeEvent::TaskNoteRecorded { .. } => durable = true,
+                RuntimeEvent::TaskNoteRecorded { .. } if !wait_for_attention => durable = true,
+                RuntimeEvent::TaskNoteAttentionChanged { .. } if wait_for_attention => {
+                    durable = true
+                }
                 RuntimeEvent::RecoveryRequired if fail_note => {
                     assert!(!durable);
                     break;
@@ -437,7 +467,10 @@ async fn check_note_commit(fail_note: bool) {
     })
     .await
     .unwrap();
-    assert_eq!(model.0.load(Ordering::SeqCst), 2);
+    assert_eq!(
+        model.0.load(Ordering::SeqCst),
+        if wait_for_attention { 3 } else { 2 }
+    );
     if fail_note {
         assert!(matches!(
             handle.user_message("another decision".into()).await,
@@ -445,6 +478,13 @@ async fn check_note_commit(fail_note: bool) {
         ));
     } else {
         let checkpoint = serde_json::to_value(runtime.checkpoint().await.unwrap()).unwrap();
+        if wait_for_attention {
+            assert_eq!(
+                checkpoint["tasks"]["tasks"][0]["resume"]["task_notes"]["attention"]["source-finding"]
+                    ["mode"],
+                "focus"
+            );
+        }
         assert!(
             checkpoint
                 .to_string()

@@ -2144,10 +2144,11 @@ impl RuntimeActor {
                 .chain(notes.earlier_revisions(&projection.id))
                 .find(|note| note.revision == projection.revision)
             {
-                // An inferred historical match or explicit note lookup has
-                // its own scope. Other heads are follow-up evidence only
-                // when their subject actually belongs to this question.
+                // A focused claim that survived packing may be used on an
+                // unnamed continuation. Recheck its sources without treating
+                // the model preference as a user request for this subject.
                 if !projection.matched
+                    && !projection.model_focus
                     && !query.names(note)
                     && (note.directive_revision >= execution.directive_revision
                         || !query.concerns_claim(note, followup))

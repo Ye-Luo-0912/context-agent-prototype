@@ -1,7 +1,7 @@
 use super::*;
 use crate::checkpoint::CheckpointDebtReason;
 use crate::execution::task_notes::TaskNotes;
-use agent_contracts::{TaskNote, TaskNoteBasis, TaskNoteRequest};
+use agent_contracts::{TaskNote, TaskNoteAttention, TaskNoteBasis, TaskNoteRequest};
 use std::sync::atomic::{AtomicU8, Ordering};
 use tokio::time::Instant;
 
@@ -11,6 +11,7 @@ pub(super) struct TaskNoteListing {
     id: Option<String>,
     revision: Option<u64>,
     available_revisions: Vec<u64>,
+    attention: std::collections::BTreeMap<String, TaskNoteAttention>,
     notes: TaskNotes,
     services: Arc<RuntimeServices>,
 }
@@ -49,8 +50,18 @@ pub(super) struct PendingTaskNote {
 
 struct TaskNoteCheckpoint {
     completion: Box<OperationCompletion>,
-    note: TaskNote,
+    change: NoteChange,
     sequence: Option<u64>,
+}
+
+/// A note and its optional task-local preference use the same admission,
+/// cancellation gate and checkpoint. A preference alone never revises text.
+pub(super) struct NoteChange {
+    note: TaskNote,
+    put: bool,
+    note_changed: bool,
+    attention: Option<TaskNoteAttention>,
+    attention_changed: bool,
 }
 
 impl PendingTaskNote {
@@ -77,7 +88,22 @@ impl RuntimeActor {
                 .map(|row| row.revision)
                 .collect()
         });
+        let attention = execution
+            .task_notes
+            .entries
+            .iter()
+            .filter(|note| {
+                self.services.memory_autonomy
+                    && id.is_none_or(|id| id == note.id)
+                    && revision.is_none_or(|r| r == note.revision)
+            })
+            .filter_map(|note| {
+                let mode = execution.task_notes.attention(note);
+                (mode != TaskNoteAttention::Auto).then(|| (note.id.clone(), mode))
+            })
+            .collect();
         Some(TaskNoteListing {
+            attention,
             task_id,
             directive_revision: execution.directive_revision,
             id: id.map(str::to_owned),
@@ -102,10 +128,11 @@ impl RuntimeActor {
             AgentError::InvalidRequest("task notes require an active turn".into())
         })?;
         match request {
-            TaskNoteRequest::List { .. } => Err(AgentError::InvalidRequest(
-                "task note listings require a captured query".into(),
-            )),
+            TaskNoteRequest::Attention { .. } | TaskNoteRequest::List { .. } => Err(
+                AgentError::InvalidRequest("creating a task note requires a put operation".into()),
+            ),
             TaskNoteRequest::Put {
+                attention: _,
                 id,
                 expected_revision,
                 kind,
@@ -166,6 +193,92 @@ impl RuntimeActor {
         }
     }
 
+    fn prepare_note_change(
+        &self,
+        request: TaskNoteRequest,
+        identity: &ToolOperationIdentity,
+    ) -> AgentResult<NoteChange> {
+        let turn = self
+            .state
+            .turn
+            .as_ref()
+            .ok_or_else(|| AgentError::InvalidRequest("no active note turn".into()))?;
+        let notes = &turn.execution.task_notes;
+        let attention = match &request {
+            TaskNoteRequest::Attention { attention, .. } => Some(*attention),
+            TaskNoteRequest::Put { attention, .. } => *attention,
+            TaskNoteRequest::List { .. } => None,
+        };
+        // Check both directions. A dispatcher cannot turn an attention-only
+        // operation into a content write by dropping the optional field.
+        if self.services.memory_autonomy || attention.is_some() {
+            let offered = turn.tool_surface.as_ref().is_some_and(|surface| {
+                surface.specs.iter().any(|spec| {
+                    spec.name == "task.notes"
+                        && spec.input_schema["properties"].get("attention").is_some()
+                })
+            });
+            let calls = turn
+                .turn_frame
+                .steps
+                .iter()
+                .rev()
+                .find_map(|step| match step {
+                    TurnFrameStep::AssistantToolCalls { calls, .. } => Some(calls),
+                    _ => None,
+                })
+                .ok_or_else(|| AgentError::InvalidRequest("missing note operation".into()))?;
+            let mut matched = calls.iter().filter(|c| c.id == identity.call_id);
+            let bound = matched.next().is_some_and(|call| {
+                call.name == "task.notes"
+                    && ArgumentDigest::from_json(&call.arguments) == identity.argument_digest
+                    && TaskNoteRequest::from_tool_arguments(&call.arguments)
+                        .is_ok_and(|decoded| decoded == request)
+            }) && matched.next().is_none();
+            if (attention.is_some() && (!self.services.memory_autonomy || !offered))
+                || !bound
+                || identity.task_id.is_none()
+                || identity.task_id != self.state.tasks.active()
+                || identity.turn_id != turn.turn_id
+                || identity.run_id != self.core.run_id()
+            {
+                return Err(AgentError::InvalidRequest(
+                    "note change does not match its admitted operation and surface".into(),
+                ));
+            }
+        }
+        let (note, note_changed, put) = if let TaskNoteRequest::Attention {
+            ref id,
+            expected_revision,
+            ..
+        } = request
+        {
+            request.validate().map_err(AgentError::InvalidRequest)?;
+            let current = notes
+                .get(id)
+                .filter(|note| Some(note.task_id) == identity.task_id)
+                .ok_or_else(|| AgentError::InvalidRequest("unknown task note".into()))?;
+            if current.revision != expected_revision {
+                return Err(AgentError::InvalidRequest(format!(
+                    "note {id} has revision {}; expected {expected_revision}",
+                    current.revision
+                )));
+            }
+            (current.clone(), false, false)
+        } else {
+            let (note, changed) = self.prepare_task_note(request)?;
+            (note, changed, true)
+        };
+        let attention_changed = attention.is_some_and(|mode| notes.attention(&note) != mode);
+        Ok(NoteChange {
+            note,
+            note_changed,
+            put,
+            attention,
+            attention_changed,
+        })
+    }
+
     /// Park an admitted tool while it checks the note's evidence and waits
     /// for the Core journal. The Actor alone applies a confirmed note.
     pub(super) fn park_task_note_write(
@@ -184,14 +297,18 @@ impl RuntimeActor {
             output,
             completion.tool_identity.as_ref(),
         )
-        .and_then(|()| self.prepare_task_note(request));
-        let note = match prepared {
-            Ok((note, true)) => note,
-            Ok((note, false)) => {
-                format_note_response(
+        .and_then(|()| {
+            self.prepare_note_change(
+                request,
+                completion.tool_identity.as_ref().expect("admitted note"),
+            )
+        });
+        let change = match prepared {
+            Ok(change) if change.note_changed || change.attention_changed => change,
+            Ok(change) => {
+                format_change_response(
                     output,
-                    &note,
-                    false,
+                    &change,
                     self.checkpoint_store().is_some(),
                     None,
                     self.services.project_memory_workspace().is_some(),
@@ -223,7 +340,11 @@ impl RuntimeActor {
         let op_tx = op_tx.clone();
         tokio::spawn(async move {
             let verify = async {
-                let references = note
+                if !change.note_changed {
+                    return Ok(());
+                }
+                let references = change
+                    .note
                     .evidence
                     .iter()
                     .filter_map(|source| source.artifact_ref.as_deref())
@@ -239,13 +360,13 @@ impl RuntimeActor {
                 Err(error) => Err(error),
                 Ok(()) if !gate.begin_write() => Err(AgentError::Cancelled),
                 Ok(()) => {
-                    let written = persist_task_note(core, &mut completion, &note).await;
+                    let written = persist_task_note(core, &mut completion, &change).await;
                     if let Err(error) = &written {
                         completion.recovery_required = Some(crate::output::bound_error_message(
                             format!("task note audit failed: {error}"),
                         ));
                     }
-                    written.map(|()| note)
+                    written.map(|()| change)
                 }
             };
             completion.task_note_write = Some(Box::new(result));
@@ -291,22 +412,34 @@ impl RuntimeActor {
             return Some((completion, pending.interrupt));
         };
         match *result {
-            Ok(note) => {
-                self.install_task_note(&note);
+            Ok(change) => {
+                if change.note_changed {
+                    self.install_task_note(&change.note);
+                }
+                if let Some(mode) = change.attention {
+                    let turn = self.state.turn.as_mut().expect("current note turn");
+                    turn.execution.task_notes.set_attention(&change.note, mode);
+                    self.state
+                        .tasks
+                        .get_mut(change.note.task_id)
+                        .expect("current note task")
+                        .resume
+                        .task_notes
+                        .set_attention(&change.note, mode);
+                }
                 if self.checkpoint_store().is_some() {
                     self.accrue_checkpoint_debt(CheckpointDebtReason::TaskNotesChanged);
                     pending.checkpoint = Some(Box::new(TaskNoteCheckpoint {
                         completion,
-                        note,
+                        change,
                         sequence: None,
                     }));
                     self.state.pending_task_note = Some(pending);
                     return self.continue_task_note_checkpoint(Ok(())).await;
                 }
-                format_note_response(
+                format_change_response(
                     output,
-                    &note,
-                    true,
+                    &change,
                     false,
                     None,
                     self.services.project_memory_workspace().is_some(),
@@ -395,17 +528,16 @@ impl RuntimeActor {
         });
         let TaskNoteCheckpoint {
             mut completion,
-            note,
+            change,
             ..
         } = *checkpoint;
         let OperationOutcome::ToolOutput(output) = &mut completion.operation.outcome else {
             unreachable!("parked note has a tool response")
         };
         match disposition {
-            Ok(sequence) => format_note_response(
+            Ok(sequence) => format_change_response(
                 output,
-                &note,
-                true,
+                &change,
                 true,
                 Some(sequence),
                 self.services.project_memory_workspace().is_some(),
@@ -460,7 +592,7 @@ impl RuntimeActor {
 async fn persist_task_note(
     core: Arc<dyn CorePort>,
     completion: &mut OperationCompletion,
-    note: &TaskNote,
+    change: &NoteChange,
 ) -> AgentResult<()> {
     if completion.value_completion_pending {
         completion.value_completion_pending = false;
@@ -473,6 +605,17 @@ async fn persist_task_note(
             completion.operation.generation,
         )?;
     }
+    let note = &change.note;
+    if !change.note_changed {
+        return core
+            .emit_event_durable(RuntimeEvent::TaskNoteAttentionChanged {
+                task_id: note.task_id,
+                note_id: note.id.clone(),
+                revision: note.revision,
+                attention: change.attention.expect("changed presentation"),
+            })
+            .await;
+    }
     core.emit_event_durable(RuntimeEvent::TaskNoteRecorded {
         task_id: note.task_id,
         note_id: note.id.clone(),
@@ -481,16 +624,28 @@ async fn persist_task_note(
     .await
 }
 
-fn format_note_response(
+fn format_change_response(
     output: &mut ToolOutput,
-    note: &TaskNote,
-    changed: bool,
+    change: &NoteChange,
     durable: bool,
     checkpoint_sequence: Option<u64>,
     project_memory_available: bool,
     decision_checks: bool,
 ) {
+    let note = &change.note;
+    let changed = change.note_changed;
     let persistence = if durable { "checkpoint" } else { "memory_only" };
+    if !change.put {
+        output.summary = format!(
+            "Task-local attention for {} at revision {}",
+            note.id, note.revision
+        );
+        output.metadata = serde_json::json!({"note_id":note.id,"revision":note.revision,
+            "attention":change.attention, "attention_changed":change.attention_changed,
+            "changed":false,"storage_scope":"task_local","persistence":persistence,"checkpoint_sequence":checkpoint_sequence});
+        output.model_content = output.metadata.to_string();
+        return;
+    }
     output.summary = format!("task note {} at revision {}", note.id, note.revision);
     let mut body = serde_json::json!({
         "note":note,"changed":changed,"note_text_is_model_claim":true,
@@ -519,12 +674,18 @@ fn format_note_response(
             "requires_project_authorization": true,
         });
     }
-    output.model_content = body.to_string();
     output.metadata = serde_json::json!({
         "note_id":note.id,"revision":note.revision,"changed":changed,
         "persistence":persistence,"checkpoint_sequence":checkpoint_sequence,
         "storage_scope":"task_local",
     });
+    if let Some(mode) = change.attention {
+        for data in [&mut body, &mut output.metadata] {
+            data["attention"] = serde_json::json!(mode);
+            data["attention_changed"] = serde_json::json!(change.attention_changed);
+        }
+    }
+    output.model_content = body.to_string();
 }
 
 /// Read-only query on the admitted tool operation. The actor still fences
@@ -599,6 +760,9 @@ async fn render_task_note_listing(
     let mut response = serde_json::json!({
         "task_id":listing.task_id,"notes":rows,"note_text_is_model_claim":true,
     });
+    if !listing.attention.is_empty() {
+        response["attention"] = serde_json::json!(listing.attention);
+    }
     let active_revision = listing.available_revisions.first().copied();
     if revision.is_some() {
         response["revision_status"] = serde_json::json!(if views.is_empty() {

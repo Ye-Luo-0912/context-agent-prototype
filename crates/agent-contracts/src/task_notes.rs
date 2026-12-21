@@ -4,8 +4,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ContentDigest, FileBodyWindow, ResourceKey, RunId, RuntimeInputId, TaskId, ToolFailureClass,
-    TurnId, VerificationProbe,
+    AgentError, AgentResult, ContentDigest, FileBodyWindow, ResourceKey, RunId, RuntimeInputId,
+    TaskId, ToolFailureClass, TurnId, VerificationProbe,
 };
 
 pub const MAX_TASK_NOTES: usize = 16;
@@ -42,6 +42,17 @@ pub struct TaskNoteBasis {
     pub directive_digest: Option<ContentDigest>,
 }
 
+/// Task-local presentation preference. It never travels with a published
+/// claim and carries no evidence, authorization or retention guarantee.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TaskNoteAttention {
+    #[default]
+    Auto,
+    Focus,
+    Background,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum TaskNoteRequest {
@@ -51,9 +62,16 @@ pub enum TaskNoteRequest {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         revision: Option<u64>,
     },
+    Attention {
+        id: String,
+        expected_revision: u64,
+        attention: TaskNoteAttention,
+    },
     Put {
         id: String,
         expected_revision: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        attention: Option<TaskNoteAttention>,
         kind: TaskNoteKind,
         #[serde(default)]
         scope: TaskNoteScope,
@@ -67,9 +85,100 @@ pub enum TaskNoteRequest {
     },
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TaskNoteArguments {
+    op: String,
+    id: Option<String>,
+    expected_revision: Option<u64>,
+    attention: Option<TaskNoteAttention>,
+    kind: Option<TaskNoteKind>,
+    scope: Option<TaskNoteScope>,
+    text: Option<String>,
+    evidence_call_ids: Option<Vec<String>>,
+    evidence_paths: Option<Vec<String>>,
+}
+
+impl TaskNoteArguments {
+    fn request(self) -> AgentResult<TaskNoteRequest> {
+        let required = || {
+            AgentError::InvalidRequest(
+                "task.notes put requires id, expected_revision, kind, text and a source selector"
+                    .into(),
+            )
+        };
+        match self.op.as_str() {
+            "put" => Ok(TaskNoteRequest::Put {
+                attention: self.attention,
+                id: self.id.ok_or_else(required)?,
+                expected_revision: self.expected_revision.ok_or_else(required)?,
+                kind: self.kind.ok_or_else(required)?,
+                scope: self.scope.unwrap_or_default(),
+                text: self.text.ok_or_else(required)?,
+                evidence_call_ids: self.evidence_call_ids.unwrap_or_default(),
+                evidence_paths: self.evidence_paths.unwrap_or_default(),
+            }),
+            "attention"
+                if self.kind.is_none()
+                    && self.scope.is_none()
+                    && self.text.is_none()
+                    && self.evidence_call_ids.is_none()
+                    && self.evidence_paths.is_none() =>
+            {
+                let required = || {
+                    AgentError::InvalidRequest(
+                        "task.notes attention requires id, expected_revision and attention".into(),
+                    )
+                };
+                Ok(TaskNoteRequest::Attention {
+                    id: self.id.ok_or_else(required)?,
+                    expected_revision: self.expected_revision.ok_or_else(required)?,
+                    attention: self.attention.ok_or_else(required)?,
+                })
+            }
+            "list"
+                if self.kind.is_none()
+                    && self.attention.is_none()
+                    && self.scope.is_none()
+                    && self.text.is_none()
+                    && self.evidence_call_ids.is_none()
+                    && self.evidence_paths.is_none() =>
+            {
+                Ok(TaskNoteRequest::List {
+                    id: self.id,
+                    revision: self.expected_revision,
+                })
+            }
+            _ => Err(AgentError::InvalidRequest(
+                "task.notes requires list, put or attention with matching arguments".into(),
+            )),
+        }
+    }
+}
+
 impl TaskNoteRequest {
+    /// The tool and Runtime use the same decoder when matching the
+    /// admitted arguments to a note operation, including nullable fields.
+    pub fn from_tool_arguments(arguments: &serde_json::Value) -> AgentResult<Self> {
+        let args = TaskNoteArguments::deserialize(arguments)
+            .map_err(|error| AgentError::InvalidRequest(format!("task.notes: {error}")))?;
+        let request = args.request()?;
+        request.validate().map_err(AgentError::InvalidRequest)?;
+        Ok(request)
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         match self {
+            Self::Attention {
+                id,
+                expected_revision,
+                ..
+            } => {
+                validate_note_id(id)?;
+                if *expected_revision == 0 {
+                    return Err("attention requires the current positive note revision".into());
+                }
+            }
             Self::List { id, revision } => {
                 if let Some(id) = id {
                     validate_note_id(id)?;

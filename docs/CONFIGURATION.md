@@ -58,6 +58,31 @@ retains the status, changed paths, evidence counts, lookahead and cursor.
 Use `view=full` or search by exact `memory_id` to see the evidence details.
 The original receipt and answer-time dependency checks remain intact.
 
+### Task note attention
+
+The same opt-in adds `attention` when `task.notes` is available, including
+in tasks without project memory. On `put`, an optional `attention` applies
+to the resulting revision. To adjust a saved note without editing it, use
+its current positive revision. This call moves revision 1 into the background.
+
+```json
+{"op":"attention","id":"routing-rule","expected_revision":1,"attention":"background"}
+```
+
+| Value | Effect within this task |
+| --- | --- |
+| `focus` | Prefer one judgment for ordinary follow-ups. Choosing another releases the previous focus. |
+| `background` | Leave the optional claim out until a relevant request. Explicit queries and source checks still work. |
+| `auto` | Clear the preference for this revision. |
+
+The four-note, 4,096-byte projection is still optional. Explicit user
+references, related evidence, source status and input limits still apply.
+Use `list` for the recorded preferences. A replacement revision starts in
+`auto` unless the writer selects a mode. The preference stays local even
+when the note is published. Turning the feature off ignores saved choices
+without deleting them. Older versions with strict checkpoint decoders may
+reject checkpoints with the new field or journals containing the new event.
+
 ## Provider behavior (strict parsing: garbage is a startup error)
 
 Prompt layout is a provider-independent runtime composition choice. The

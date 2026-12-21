@@ -192,6 +192,7 @@ impl ProjectMemoryRequest {
                     return Err("revise requires an existing revision with a successor".into());
                 }
                 crate::TaskNoteRequest::Put {
+                    attention: None,
                     id: id.clone(),
                     expected_revision: *expected_revision,
                     text: text.clone(),

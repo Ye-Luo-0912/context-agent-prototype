@@ -1063,7 +1063,8 @@ impl AppState {
             | RuntimeEvent::AutonomousUsageGapResumeAuthorized { .. }
             | RuntimeEvent::AutonomousModelChangeAuthorized { .. }
             | RuntimeEvent::ModelAttempt { .. }
-            | RuntimeEvent::TaskNoteRecorded { .. } => {}
+            | RuntimeEvent::TaskNoteRecorded { .. }
+            | RuntimeEvent::TaskNoteAttentionChanged { .. } => {}
             RuntimeEvent::RunStarted => self.status = "ready".into(),
             // EXEC-3 (E07): restore succeeded, but some protected evidence
             // references could not be admitted — surfaced, never inferred.

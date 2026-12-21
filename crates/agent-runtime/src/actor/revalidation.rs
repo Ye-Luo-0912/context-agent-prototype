@@ -732,6 +732,7 @@ impl RuntimeActor {
             .iter()
             .map(|read| read.window.path.as_str());
         let directive = &turn.turn_frame.user_message;
+        turn.execution.task_notes.attention_enabled = self.services.memory_autonomy;
         turn.execution
             .task_notes
             .prepare_hypotheses(directive, self.services.hypothesis_context);

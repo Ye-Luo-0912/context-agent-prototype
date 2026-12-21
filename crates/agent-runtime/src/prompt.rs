@@ -1598,6 +1598,8 @@ pub(crate) struct ProjectedNoteRevision {
     pub(crate) id: String,
     pub(crate) revision: u64,
     pub(crate) matched: bool,
+    /// A model preference cannot narrow the user's selection to this note.
+    pub(crate) model_focus: bool,
     pub(crate) status_shown: bool,
 }
 
@@ -1607,6 +1609,7 @@ impl ProjectedNoteRevision {
             id: note.id.clone(),
             revision: note.revision,
             matched,
+            model_focus: false,
             status_shown: true,
         }
     }
@@ -1620,7 +1623,7 @@ pub(crate) fn task_notes_message(
     history: Option<(&crate::execution::task_notes::TaskNotes, u64)>,
 ) -> Option<TaskNotesMessage> {
     use crate::execution::task_notes::{
-        TaskNotePriority, TaskNoteQuery, hypotheses, task_note_priority,
+        NotePreference, TaskNotePriority, TaskNoteQuery, hypotheses, task_note_priority,
     };
     use agent_contracts::TaskNoteValidity;
 
@@ -1650,8 +1653,27 @@ pub(crate) fn task_notes_message(
         .filter(|group| group.applies(directive, notes));
     let together = |note: &agent_contracts::TaskNote| group.is_some_and(|g| g.includes(note));
     let focused = !named.is_empty() || group.is_some();
+    // Selection, sorting and rendering share one bounded subject match.
+    // With no stored choices the empty map allocates nothing.
+    let preferences = history
+        .iter()
+        .filter(|(ledger, _)| !focused && ledger.uses_attention())
+        .flat_map(|(ledger, _)| {
+            notes
+                .iter()
+                .map(|row| (row.note.id.as_str(), ledger.preference(&row.note, &query)))
+        })
+        .collect::<std::collections::BTreeMap<_, _>>();
+    let preference = |note: &agent_contracts::TaskNote| {
+        preferences
+            .get(note.id.as_str())
+            .copied()
+            .unwrap_or_default()
+    };
     let mut ranked = notes
         .iter()
+        // Keep the independent stale-source channel even for parked claims.
+        .filter(|row| preference(&row.note) != NotePreference::Background)
         .map(|row| (row, hypotheses::priority(group, &row.note, &named)))
         .filter(|(_, priority)| !exact || *priority != TaskNotePriority::Background)
         .collect::<Vec<_>>();
@@ -1667,7 +1689,14 @@ pub(crate) fn task_notes_message(
         // known change may overturn it, even if other sources are newer.
         let changed =
             *priority != TaskNotePriority::Background && !row.changed_resources.is_empty();
-        std::cmp::Reverse((*priority, changed, current, query.relevance(&row.note)))
+        let prefer = preference(&row.note);
+        std::cmp::Reverse((
+            *priority,
+            changed,
+            prefer,
+            current,
+            query.relevance(&row.note),
+        ))
     });
     const NOTE_SLOTS: usize = 4;
     if let Some(group) = group {
@@ -1729,14 +1758,32 @@ pub(crate) fn task_notes_message(
         let mut projected = serde_json::json!({"id":note.id,"revision":note.revision,"kind":note.kind,
             "source_validity":row.validity,"applicability":row.applicability,"coverage":row.coverage,
             "changed_resources":row.changed_resources,"sources":sources});
-        if refreshed_path.is_some_and(|path| {
-            row.changed_resources
-                .iter()
-                .any(|resource| resource == path)
-        }) {
+        let preferred = preference(note) == NotePreference::Focus;
+        if preferred {
+            projected["attention"] = serde_json::json!("focus");
+        }
+        if (preferred
+            && matches!(
+                row.validity,
+                TaskNoteValidity::SourceChanged
+                    | TaskNoteValidity::SourceMissing
+                    | TaskNoteValidity::NeedsRevalidation
+                    | TaskNoteValidity::InstructionChanged
+            ))
+            || refreshed_path.is_some_and(|path| {
+                row.changed_resources
+                    .iter()
+                    .any(|resource| resource == path)
+            })
+        {
             projected["earlier_claim_available_by_id"] = serde_json::json!(true);
         } else {
-            projected["claim"] = serde_json::json!(bounded_text_chars(&note.text, 200));
+            let limit = if preferred {
+                agent_contracts::MAX_TASK_NOTE_TEXT
+            } else {
+                200
+            };
+            projected["claim"] = serde_json::json!(bounded_text_chars(&note.text, limit));
         }
         rows.push(projected);
     }
@@ -1768,7 +1815,9 @@ pub(crate) fn task_notes_message(
         {
             let matched =
                 together(note) || !exact && selected.is_some_and(|(head, _)| head.id == note.id);
-            projected_revisions.push(ProjectedNoteRevision::head(note, matched));
+            let mut projection = ProjectedNoteRevision::head(note, matched);
+            projection.model_focus = row["attention"] == "focus";
+            projected_revisions.push(projection);
         }
     }
     if let Some((history, directive_revision)) = history.filter(|_| focused) {
@@ -1881,6 +1930,7 @@ pub(crate) fn task_notes_message(
                     id: note.id.clone(),
                     revision: prior.revision,
                     matched,
+                    model_focus: false,
                     status_shown,
                 });
             }

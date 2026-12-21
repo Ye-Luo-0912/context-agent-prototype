@@ -21,6 +21,7 @@ fn optional_note(
         id: id.into(),
         revision,
         matched,
+        model_focus: false,
         status_shown,
     });
     FinalPackView::new(input, stats)

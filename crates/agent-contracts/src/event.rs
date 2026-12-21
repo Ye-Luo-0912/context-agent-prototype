@@ -194,6 +194,13 @@ pub enum RuntimeEvent {
         note_id: String,
         revision: u64,
     },
+    /// A presentation-only change to a saved revision. No new claim.
+    TaskNoteAttentionChanged {
+        task_id: TaskId,
+        note_id: String,
+        revision: u64,
+        attention: crate::TaskNoteAttention,
+    },
     /// 用户输入入账。`input.lifecycle` 区分 Applied（已 ingest）与
     /// Rejected（忙/非法，未 ingest）。事件名保留兼容；不是“一律成功”。
     UserMessageAccepted {

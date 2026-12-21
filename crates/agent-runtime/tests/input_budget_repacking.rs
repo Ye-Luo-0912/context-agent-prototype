@@ -181,6 +181,7 @@ impl ToolDispatcher for Observations {
                     metadata: json!({}),
                 },
                 directive: RuntimeDirective::TaskNotes(TaskNoteRequest::Put {
+                    attention: None,
                     id: "mismatched-result".into(),
                     expected_revision: 0,
                     kind: TaskNoteKind::Finding,

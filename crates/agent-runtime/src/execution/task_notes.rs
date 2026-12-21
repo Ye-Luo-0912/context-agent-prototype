@@ -1,16 +1,16 @@
 //! Task-local notes retain exact historical observations across context
 //! compaction. Current source checks are ephemeral and never authorize work.
 use std::cmp::Reverse;
-use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::panic::AssertUnwindSafe;
 
 use agent_contracts::{
     ArtifactLocator, ContentDigest, MAX_RESOURCE_TOUCHES, MAX_TASK_NOTE_SOURCES,
     MAX_TASK_NOTE_TEXT, MAX_TASK_NOTES, ResourceKey, ResourceVersionOracle, RunId, TaskId,
-    TaskNote, TaskNoteApplicability, TaskNoteCoverage, TaskNoteEvidence, TaskNoteKind,
-    TaskNoteScope, TaskNoteValidity, TaskNoteView, ToolFailureClass, ToolResultDisposition,
-    TurnFrame, TurnFrameStep, TurnId, bounded_text_chars, canonical_workspace_relative_path,
-    resource_path_has_exact_identity,
+    TaskNote, TaskNoteApplicability, TaskNoteAttention, TaskNoteCoverage, TaskNoteEvidence,
+    TaskNoteKind, TaskNoteScope, TaskNoteValidity, TaskNoteView, ToolFailureClass,
+    ToolResultDisposition, TurnFrame, TurnFrameStep, TurnId, bounded_text_chars,
+    canonical_workspace_relative_path, resource_path_has_exact_identity,
 };
 use futures_util::FutureExt as _;
 use serde::{Deserialize, Serialize};
@@ -37,6 +37,16 @@ pub(crate) enum TaskNotePriority {
     Background,
     Related,
     Named,
+}
+
+/// A secondary key used only for notes competing for optional space.
+#[derive(Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum NotePreference {
+    Background,
+    #[default]
+    Auto,
+    Focus,
+    Requested,
 }
 
 pub(crate) struct EarlierTaskNote {
@@ -288,6 +298,13 @@ fn note_applicability(note: &TaskNote, directive_revision: u64) -> TaskNoteAppli
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Attention {
+    revision: u64,
+    mode: TaskNoteAttention,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TaskNotes {
@@ -296,6 +313,11 @@ pub struct TaskNotes {
     /// Superseded versions are excluded from active-source checks and views.
     #[serde(default, skip_serializing_if = "VecDeque::is_empty")]
     previous_revisions: VecDeque<TaskNote>,
+    // Preferences belong to the owning task, never to TaskNote itself.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    attention: BTreeMap<String, Attention>,
+    #[serde(skip)]
+    pub(crate) attention_enabled: bool,
     #[serde(skip)]
     source_checks: HashMap<String, Option<String>>,
     // Rebuilt from public task records at the start of each decision.
@@ -306,7 +328,54 @@ pub struct TaskNotes {
 
 impl TaskNotes {
     pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
+        self.entries.is_empty() && self.attention.is_empty()
+    }
+
+    pub(crate) fn attention(&self, note: &TaskNote) -> TaskNoteAttention {
+        self.attention
+            .get(&note.id)
+            .filter(|entry| entry.revision == note.revision)
+            .map(|entry| entry.mode)
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn set_attention(&mut self, note: &TaskNote, mode: TaskNoteAttention) {
+        debug_assert_eq!(self.get(&note.id), Some(note));
+        if mode == TaskNoteAttention::Focus {
+            self.attention
+                .retain(|_, entry| entry.mode != TaskNoteAttention::Focus);
+        }
+        if mode == TaskNoteAttention::Auto {
+            self.attention.remove(&note.id);
+        } else {
+            self.attention.insert(
+                note.id.clone(),
+                Attention {
+                    revision: note.revision,
+                    mode,
+                },
+            );
+        }
+    }
+
+    pub(crate) fn uses_attention(&self) -> bool {
+        self.attention_enabled && !self.attention.is_empty()
+    }
+
+    /// Only rank the otherwise optional background pool. Explicit note,
+    /// source and subject references keep the original selection rules.
+    pub(crate) fn preference(&self, note: &TaskNote, query: &TaskNoteQuery) -> NotePreference {
+        if !self.uses_attention() {
+            return NotePreference::Auto;
+        }
+        if query.names(note) || query.relevance(note).1 > 0 || query.concerns_claim(note, false) {
+            return NotePreference::Requested;
+        }
+        match self.attention(note) {
+            TaskNoteAttention::Auto => NotePreference::Auto,
+            TaskNoteAttention::Focus => NotePreference::Focus,
+            TaskNoteAttention::Background => NotePreference::Background,
+        }
     }
 
     pub(crate) fn clear_checks(&mut self) {
@@ -432,8 +501,14 @@ impl TaskNotes {
         }
         let mut candidates = self.entries.iter().rev().collect::<Vec<_>>();
         candidates.sort_by_cached_key(|note| {
+            let attention = if named.is_empty() {
+                self.preference(note, &query)
+            } else {
+                NotePreference::Auto
+            };
             Reverse((
                 hypotheses::priority(self.hypotheses.as_ref(), note, &named),
+                attention,
                 note_applicability(note, directive_revision)
                     != TaskNoteApplicability::InstructionChanged,
                 query.relevance(note),
@@ -620,6 +695,9 @@ impl TaskNotes {
 
     pub(crate) fn install(&mut self, note: TaskNote) {
         self.hypotheses = None;
+        if self.get(&note.id) != Some(&note) {
+            self.attention.remove(&note.id);
+        }
         if let Some(index) = self.entries.iter().position(|old| old.id == note.id) {
             let old = self.entries.remove(index);
             if old.task_id == note.task_id && old.revision.checked_add(1) == Some(note.revision) {
@@ -678,6 +756,20 @@ impl TaskNotes {
             {
                 return Err("task note owner or ID is inconsistent".into());
             }
+        }
+        if self.attention.len() > self.entries.len()
+            || self
+                .attention
+                .values()
+                .filter(|pref| pref.mode == TaskNoteAttention::Focus)
+                .count()
+                > 1
+            || self.attention.iter().any(|(id, pref)| {
+                pref.mode == TaskNoteAttention::Auto
+                    || self.get(id).is_none_or(|n| n.revision != pref.revision)
+            })
+        {
+            return Err("invalid task note attention or revision".into());
         }
         if self.previous_revisions.len() > MAX_TASK_NOTES * MAX_PREVIOUS_REVISIONS_PER_NOTE
             || self.history_exceeds_budget()
@@ -1105,6 +1197,47 @@ mod tests {
             .unwrap(),
             basis: None,
         }
+    }
+
+    #[test]
+    fn attention_is_revision_local_bounded_and_validated_on_restore() {
+        use TaskNoteAttention::{Auto, Background, Focus};
+        let owner = TaskId::new();
+        let mut notes = TaskNotes::default();
+        let a = notes.prepare(proposed(&frame(), owner), 0).unwrap();
+        let b = TaskNote {
+            id: "other".into(),
+            ..a.clone()
+        };
+        notes.install(a.clone());
+        notes.install(b.clone());
+        let legacy = serde_json::to_value(&notes).unwrap();
+        assert!(legacy.get("attention").is_none());
+        notes.set_attention(&a, Focus);
+        notes.set_attention(&b, Focus);
+        assert_eq!(notes.attention(&a), Auto);
+        assert_eq!(notes.attention(&b), Focus);
+        notes.set_attention(&a, Background);
+        let saved = serde_json::to_value(&notes).unwrap();
+        let mut restored: TaskNotes = serde_json::from_value(saved.clone()).unwrap();
+        restored.validate(Some(owner)).unwrap();
+        assert!(restored.validate(Some(TaskId::new())).is_err());
+        assert_eq!(restored.attention(&a), Background);
+        assert_eq!(restored.attention(&b), Focus);
+        for (id, mode, revision) in [
+            ("api", "focus", 1),
+            ("missing", "focus", 1),
+            ("api", "auto", 1),
+            ("api", "background", 2),
+        ] {
+            let mut tampered = saved.clone();
+            tampered["attention"][id] = serde_json::json!({"mode":mode,"revision":revision});
+            let ledger: TaskNotes = serde_json::from_value(tampered).unwrap();
+            assert!(ledger.validate(Some(owner)).is_err());
+        }
+        restored.set_attention(&a, Auto);
+        restored.set_attention(&b, Auto);
+        assert_eq!(serde_json::to_value(&restored).unwrap(), legacy);
     }
 
     fn history_fixture() -> TaskNotes {

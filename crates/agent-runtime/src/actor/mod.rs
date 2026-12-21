@@ -1383,7 +1383,7 @@ pub(crate) struct OperationCompletion {
     /// instead of the turn fence.
     gc: Option<maintenance::GcOutcome>,
     /// Receipt from the same admitted tool after asynchronous note I/O.
-    task_note_write: Option<Box<AgentResult<agent_contracts::TaskNote>>>,
+    task_note_write: Option<Box<AgentResult<task_notes::NoteChange>>>,
 }
 
 /// Actor-side restore data that cannot be published until the host has

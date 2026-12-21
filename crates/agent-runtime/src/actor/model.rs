@@ -1736,6 +1736,20 @@ impl RuntimeActor {
         // set. Runtime owns the sole bounded projection so Task MustSurface
         // can never disappear inside a provider adapter before policy sees it.
         let mut candidates = self.services.tool_snapshot();
+        if self.services.memory_autonomy
+            && let Some(spec) = candidates.specs.iter_mut().find(|s| s.name == "task.notes")
+            && let Some(properties) = spec.input_schema.get_mut("properties")
+            && let Some(ops) = properties
+                .get_mut("op")
+                .and_then(|op| op.get_mut("enum"))
+                .and_then(serde_json::Value::as_array_mut)
+        {
+            ops.push(serde_json::json!("attention"));
+            properties["attention"] = serde_json::json!({
+                "type":"string","enum":["focus","background","auto"],
+                "description":"Optional on put. Change via op=attention with id and expected_revision. Focus prefers one note on resume, background defers until relevant, auto resets. Task only."
+            });
+        }
         if offer_view
             && let Some(spec) = candidates
                 .specs
