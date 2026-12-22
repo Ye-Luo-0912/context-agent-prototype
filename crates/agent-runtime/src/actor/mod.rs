@@ -966,7 +966,11 @@ mod edit_attempt_tests {
     use super::*;
     use agent_contracts::ToolFailureClass;
 
-    fn turn_with_fact(path: &str, digest: &str, freshness: ResourceFreshness) -> ActiveTurn {
+    pub(super) fn turn_with_fact(
+        path: &str,
+        digest: &str,
+        freshness: ResourceFreshness,
+    ) -> ActiveTurn {
         let mut turn = ActiveTurn {
             initial_handoff: false,
             background_roll_seen: false,

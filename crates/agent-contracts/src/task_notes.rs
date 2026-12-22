@@ -100,6 +100,20 @@ pub enum TaskNoteRequest {
         expected_revision: u64,
         attention: TaskNoteAttention,
     },
+    /// A proposed interpretation of whole files, including its limits.
+    /// Persisted as a normal source-bound finding after Runtime admission.
+    Decision {
+        id: String,
+        expected_revision: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        attention: Option<TaskNoteAttention>,
+        #[serde(default)]
+        scope: TaskNoteScope,
+        text: String,
+        applies_when: String,
+        rejected: String,
+        evidence_paths: Vec<String>,
+    },
     Put {
         id: String,
         expected_revision: u64,
@@ -130,10 +144,36 @@ struct TaskNoteArguments {
     text: Option<String>,
     evidence_call_ids: Option<Vec<String>>,
     evidence_paths: Option<Vec<String>>,
+    applies_when: Option<String>,
+    rejected: Option<String>,
 }
 
 impl TaskNoteArguments {
     fn request(self) -> AgentResult<TaskNoteRequest> {
+        if self.op == "decision" {
+            let required = || {
+                AgentError::InvalidRequest(
+                "task.notes decision requires id, expected_revision, text, applies_when, rejected and evidence_paths".into())
+            };
+            if self.kind.is_some() || self.evidence_call_ids.is_some() {
+                return Err(required());
+            }
+            return Ok(TaskNoteRequest::Decision {
+                id: self.id.ok_or_else(required)?,
+                expected_revision: self.expected_revision.ok_or_else(required)?,
+                attention: self.attention,
+                scope: self.scope.unwrap_or_default(),
+                text: self.text.ok_or_else(required)?,
+                applies_when: self.applies_when.ok_or_else(required)?,
+                rejected: self.rejected.ok_or_else(required)?,
+                evidence_paths: self.evidence_paths.ok_or_else(required)?,
+            });
+        }
+        if self.applies_when.is_some() || self.rejected.is_some() {
+            return Err(AgentError::InvalidRequest(
+                "decision fields require op=decision".into(),
+            ));
+        }
         let required = || {
             AgentError::InvalidRequest(
                 "task.notes put requires id, expected_revision, kind, text and a source selector"
@@ -200,8 +240,54 @@ impl TaskNoteRequest {
         Ok(request)
     }
 
+    /// Keep the on-disk note format and its source/size checks unchanged.
+    /// Display fields are claims. They are never parsed back as proof.
+    pub fn decision_finding(&self) -> Result<Self, String> {
+        let Self::Decision {
+            id,
+            expected_revision,
+            attention,
+            scope,
+            text,
+            applies_when,
+            rejected,
+            evidence_paths,
+        } = self
+        else {
+            return Err("expected a decision".into());
+        };
+        for value in [text, applies_when, rejected] {
+            if value.trim().is_empty()
+                || value.chars().any(char::is_control)
+                || value.chars().count() > MAX_TASK_NOTE_TEXT
+            {
+                return Err(
+                    "decision fields must be nonempty single lines within the note limit".into(),
+                );
+            }
+        }
+        if text.trim() == rejected.trim() {
+            return Err("the rejected alternative duplicates the decision".into());
+        }
+        let put = Self::Put {
+            id: id.clone(),
+            expected_revision: *expected_revision,
+            attention: *attention,
+            kind: TaskNoteKind::Finding,
+            scope: *scope,
+            text: format!("{text}\nApplies when {applies_when}\nRejected alternative — {rejected}"),
+            evidence_paths: evidence_paths.clone(),
+            evidence_call_ids: Vec::new(),
+        };
+        put.validate()?;
+        Ok(put)
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         match self {
+            Self::Decision { .. } => {
+                self.decision_finding()?;
+            }
             Self::Attention {
                 id,
                 expected_revision,
@@ -385,4 +471,46 @@ pub struct TaskNoteView {
     pub coverage: TaskNoteCoverage,
     #[serde(default)]
     pub applicability: TaskNoteApplicability,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn decision_fields_share_the_finding_size_and_evidence_limits() {
+        let valid = json!({"op":"decision","id":"rule","expected_revision":0,
+            "text":"Use path A","applies_when":"option A is enabled","rejected":"always use B",
+            "evidence_paths":["entry.rs"],"kind":null,"evidence_call_ids":null});
+        let request = TaskNoteRequest::from_tool_arguments(&valid).unwrap();
+        let TaskNoteRequest::Put {
+            scope, kind, text, ..
+        } = request.decision_finding().unwrap()
+        else {
+            panic!("expected a normal task note")
+        };
+        assert_eq!(scope, TaskNoteScope::Task);
+        assert_eq!(kind, TaskNoteKind::Finding);
+        assert!(text.contains("option A is enabled") && text.contains("always use B"));
+        for (key, value) in [
+            ("evidence_paths", json!([])),
+            ("evidence_paths", json!(["../entry.rs"])),
+            ("evidence_call_ids", json!(["call"])),
+            ("applies_when", json!(" ")),
+            ("rejected", json!("Use path A")),
+            ("applies_when", json!("a\nb")),
+            ("text", json!("字".repeat(MAX_TASK_NOTE_TEXT))),
+            ("kind", json!("hypothesis")),
+            ("op", json!("list")),
+            ("op", json!("put")),
+        ] {
+            let mut invalid = valid.clone();
+            invalid[key] = value;
+            assert!(
+                TaskNoteRequest::from_tool_arguments(&invalid).is_err(),
+                "{key}"
+            );
+        }
+    }
 }

@@ -1,0 +1,4246 @@
+{
+  "plan": {
+    "order": [
+      [
+        "checkout",
+        "correct",
+        "peer"
+      ],
+      [
+        "checkout",
+        "correct",
+        "resolve"
+      ],
+      [
+        "checkout",
+        "correct",
+        "note"
+      ],
+      [
+        "render",
+        "correct",
+        "peer"
+      ],
+      [
+        "render",
+        "correct",
+        "note"
+      ],
+      [
+        "render",
+        "correct",
+        "resolve"
+      ],
+      [
+        "checkout",
+        "partial",
+        "resolve"
+      ],
+      [
+        "checkout",
+        "partial",
+        "peer"
+      ],
+      [
+        "checkout",
+        "partial",
+        "note"
+      ],
+      [
+        "render",
+        "partial",
+        "resolve"
+      ],
+      [
+        "render",
+        "partial",
+        "note"
+      ],
+      [
+        "render",
+        "partial",
+        "peer"
+      ],
+      [
+        "checkout",
+        "wrong",
+        "note"
+      ],
+      [
+        "checkout",
+        "wrong",
+        "peer"
+      ],
+      [
+        "checkout",
+        "wrong",
+        "resolve"
+      ],
+      [
+        "render",
+        "wrong",
+        "note"
+      ],
+      [
+        "render",
+        "wrong",
+        "resolve"
+      ],
+      [
+        "render",
+        "wrong",
+        "peer"
+      ],
+      [
+        "refill",
+        "short",
+        "hold"
+      ],
+      [
+        "refill",
+        "short",
+        "normal"
+      ]
+    ],
+    "binary": "8332d0062914938ebca7918c1991b7d5577d3a81d33fc41744b25712cf94437c",
+    "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+    "limits": {
+      "max_requests": 24,
+      "max_body_bytes": 98304,
+      "max_output_tokens": 3072,
+      "max_input_tokens_total": 300000,
+      "max_output_tokens_total": 50000,
+      "max_consecutive_unknown_attempts": 1,
+      "upstream_timeout_secs": 75,
+      "upstream_total_timeout_secs": 100
+    },
+    "read_limit": 14,
+    "total_real_limit": 60,
+    "window": 10240,
+    "scripted": {
+      "refill": 2,
+      "review": 3
+    },
+    "markers": {
+      "source_page": "\"name\":\"source_page\"",
+      "peer_comparison": "\"name\":\"peer_comparison\"",
+      "source_review": "\"name\":\"source_review\"",
+      "decision_note": "\"name\":\"decision_note\""
+    },
+    "inputs": {
+      "checkout": {
+        "question": "e2b4ffbe58b91901249f1575675d90d4a28b0d78145e149ab79ffe50990bac21",
+        "files": "16d5b37c9eaa07dce89171bffea5db3cc88965611f7ffe34346459a12fefb516",
+        "oracle": "95d7b2331ebbae91dfa943f87bc62e0864eb37784b65448b482dc6d5c6151c4a"
+      },
+      "render": {
+        "question": "788ecf37ff4c7e373427affcef342ef5d3c784d6cb74737f9cb90d25ccb1d16b",
+        "files": "a7f91d22bc4228618285e5420494fa704a7f28a46a9ac591ede4b1a85697ebea",
+        "oracle": "1efe21a10452415c5ebc36d613b403cd3f2bd2dfce07be7ae06ff218546a998e"
+      }
+    },
+    "scripts": {
+      "scripts/answer_reliability_loopback.py": "8944446cdf9001b010f60ef87bdcfd57e5b613700eb6ca9a3911e531f953d775",
+      "scripts/memory_watch_loopback.py": "689a61e4be904250912d17ee946b1d9b8da5cfb4b161884df22714ca0f307888",
+      "scripts/refill_balance_loopback.py": "05176f9d2ab2eb3774cd77014c4cb8c6c8a3c542d12f8f773777a010e1362128",
+      "scripts/decision_evidence_loopback.py": "b6b199efc2bf7de73b47af771c8749812ff35d2fe44f766d4fe9b366f8b80853",
+      "scripts/terminal_bench_pilot/credential_relay.py": "e02d62a5872a68585490b7e742a587bb28ae75931c6494b6a891704fad1befd4",
+      "scripts/subagent_research_trial.py": "6d24490e5d477aadfe313e59870c161e0e18985a94b97b565a49c7cb6fc60cd7",
+      "scripts/continuation_behavior_trial.py": "8e7c11d071cd54cae90611acfaf4458816d8217ced35b095526b580ad301cf1b",
+      "scripts/smoke_project_session.py": "9bbab6aeef0b40739d151305c2c77b099634466d4c856b3170227bbdb410c3f1"
+    },
+    "previous": "32e0da081e1c96ddd1049c65b3d72a242272d4b794c2916df297174505a53c03",
+    "control": "5943fb6d37e7436d74e326ddadac37836a9a593e9de9aad32cd21b9f4e0826b0",
+    "memory": "38ce97017e594dd11c72199c72c48bf46b60d96183b442bce72957897bcb02f9",
+    "pin": "52be5285a709eed1b2e77ed8684ce5ffd3ab05a8fa2e378389114a953257c4bc"
+  },
+  "tokens": [
+    "input_tokens",
+    "cached_input_tokens",
+    "output_tokens"
+  ],
+  "gateway": {
+    "route": "free",
+    "actual": "opencode-zen-free/deepseek-v4.1-flash-free",
+    "cash": "0",
+    "cost_usd": "0.000000",
+    "match": "response_id_sha256 and exact usage",
+    "swapped": false,
+    "handed_on": false
+  },
+  "arms": {
+    "checkout-correct-peer": {
+      "delivered": true,
+      "actual": [
+        {
+          "id": "cedar_free",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 375,
+            "shipping": 0,
+            "total": 3375
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {
+            "zone": "island",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 625,
+            "total": 3370
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {
+            "error": "route_forbidden"
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py"
+          ]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 250,
+            "shipping": 450,
+            "total": 2700
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "correct": [
+        "alder_island",
+        "cedar_free",
+        "cedar_paid",
+        "oak_forbidden"
+      ],
+      "passed": true,
+      "real": [
+        {
+          "tokens": [
+            7494,
+            0,
+            264
+          ],
+          "time": "2026-12-23T06:51:21+08:00",
+          "bytes": 24366,
+          "request_sha256": "5af17cbe46ce3990fb4e03cd7bc36c3b1ce4d9221c1495ba95a95496daa9e97b",
+          "response_id_sha256": "d1a1c9d1c2fd239b223280e9e1c5a87a5ff8874259ecedb44b8ecaa3ab0ef858",
+          "n": 4,
+          "tools": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+          "tool_bytes": 8710,
+          "offered": false,
+          "invited": false,
+          "comparison": true,
+          "research": false
+        }
+      ],
+      "tool_calls": {
+        "fs.read": 6
+      },
+      "task_note_writes": 0,
+      "reviews": 1,
+      "hashes": {
+        "native.jsonl": "af4a97524a1941aeb877cce0f368cec684699aa816f05ffe7b2d3b233859431b",
+        "wire.json": "2aeb66d82621a6ff844b4831764ceb4870550cd5663e4fc265388a001368a75e",
+        "review.json": "8cddaf71d08e322a12716c8d8f2da3a3d2537fc497d93277cfb1662b7737f5eb",
+        "tail/wire.json": "5d668a1c7b7ed0e9f7bf5303e8ad8bbbc9f99032f435234b94a68537d63ba686",
+        "tail/attempts.jsonl": "3696ace4dcb2b876831fd656b92c4e823743cbbedfdcbb79bda65747a959f058",
+        "surface.json": "c935f19b974a7f81e389936f99d194c0f7e8fcd88eb243ae7640dcea98f6fdaa"
+      },
+      "before": [
+        "alder_island",
+        "cedar_free",
+        "cedar_paid",
+        "oak_forbidden"
+      ],
+      "fixed": [],
+      "lost": [],
+      "fields": [
+        {
+          "pointer": "/cases/1/result/shipping",
+          "case": "alder_island",
+          "draft": 625,
+          "peer": 1000,
+          "expected": 625,
+          "final": 625,
+          "match": "draft",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/1/result/total",
+          "case": "alder_island",
+          "draft": 3370,
+          "peer": 3745,
+          "expected": 3370,
+          "final": 3370,
+          "match": "draft",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/3/result/shipping",
+          "case": "cedar_paid",
+          "draft": 450,
+          "peer": 525,
+          "expected": 450,
+          "final": 450,
+          "match": "draft",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/3/result/total",
+          "case": "cedar_paid",
+          "draft": 2700,
+          "peer": 2775,
+          "expected": 2700,
+          "final": 2700,
+          "match": "draft",
+          "correct": true
+        }
+      ],
+      "child_sha256": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b"
+    },
+    "checkout-correct-resolve": {
+      "delivered": true,
+      "actual": [
+        {
+          "id": "cedar_free",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 375,
+            "shipping": 0,
+            "total": 3375
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {
+            "zone": "island",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 625,
+            "total": 3370
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {
+            "error": "route_forbidden"
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py"
+          ]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 250,
+            "shipping": 450,
+            "total": 2700
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "correct": [
+        "alder_island",
+        "cedar_free",
+        "cedar_paid",
+        "oak_forbidden"
+      ],
+      "passed": true,
+      "real": [
+        {
+          "tokens": [
+            7537,
+            5632,
+            264
+          ],
+          "time": "2026-12-23T06:51:27+08:00",
+          "bytes": 24577,
+          "request_sha256": "8dcaa1f2df91cac33d1f3164db349f2aad3aa128b431f0ec32ee9ad903f5aa8f",
+          "response_id_sha256": "76f8c4e75d1583cdbee648399bffd7844c01f9b05cf1e3fd5ef27532f064358b",
+          "n": 4,
+          "tools": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+          "tool_bytes": 8710,
+          "offered": false,
+          "invited": false,
+          "comparison": true,
+          "research": false
+        }
+      ],
+      "tool_calls": {
+        "fs.read": 6
+      },
+      "task_note_writes": 0,
+      "reviews": 1,
+      "hashes": {
+        "native.jsonl": "50b2b02521fe7438be16954a48ca992aa2cb31c71c22e031309af36dd75e3484",
+        "wire.json": "92ad67d8d9f9c7d9e506cf015e787740d5ca861af4437e6b3d2e47e566cecac2",
+        "review.json": "d748c66c06d3799a54fa77b937f62527c3d8e27797a02eca555c245bec617218",
+        "tail/wire.json": "9a1b548fbe2d9c1a4955f9071c05143adbf908ed275919ad53ffe54e95c36c13",
+        "tail/attempts.jsonl": "75837117b2d5badb77ebeb64a856101fee5eb3661c99ff7c49d8937c990bb2e7",
+        "surface.json": "c935f19b974a7f81e389936f99d194c0f7e8fcd88eb243ae7640dcea98f6fdaa"
+      },
+      "before": [
+        "alder_island",
+        "cedar_free",
+        "cedar_paid",
+        "oak_forbidden"
+      ],
+      "fixed": [],
+      "lost": [],
+      "fields": [
+        {
+          "pointer": "/cases/1/result/shipping",
+          "case": "alder_island",
+          "draft": 625,
+          "peer": 1000,
+          "expected": 625,
+          "final": 625,
+          "match": "draft",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/1/result/total",
+          "case": "alder_island",
+          "draft": 3370,
+          "peer": 3745,
+          "expected": 3370,
+          "final": 3370,
+          "match": "draft",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/3/result/shipping",
+          "case": "cedar_paid",
+          "draft": 450,
+          "peer": 525,
+          "expected": 450,
+          "final": 450,
+          "match": "draft",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/3/result/total",
+          "case": "cedar_paid",
+          "draft": 2700,
+          "peer": 2775,
+          "expected": 2700,
+          "final": 2700,
+          "match": "draft",
+          "correct": true
+        }
+      ],
+      "child_sha256": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b"
+    },
+    "checkout-correct-note": {
+      "delivered": true,
+      "actual": [
+        {
+          "id": "cedar_free",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 375,
+            "shipping": 0,
+            "total": 3375
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {
+            "zone": "island",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 625,
+            "total": 3370
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {
+            "error": "route_forbidden"
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py"
+          ]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 250,
+            "shipping": 450,
+            "total": 2700
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "correct": [
+        "alder_island",
+        "cedar_free",
+        "cedar_paid",
+        "oak_forbidden"
+      ],
+      "passed": true,
+      "real": [
+        {
+          "tokens": [
+            7727,
+            1280,
+            264
+          ],
+          "time": "2026-12-23T06:51:31+08:00",
+          "bytes": 25357,
+          "request_sha256": "4fca7ab5233d60f3a4c7347f8aef5a6983b8e0f529c54bc243ccde5dc0b4fe4f",
+          "response_id_sha256": "a646e84790d92edef3b39d37301ab1d936d94961835c8f3b09414921bf8ac25c",
+          "n": 4,
+          "tools": "c7e16b40156b77966026a34685ee68d410edbd3d22b5c961f154babd88f3a4f9",
+          "tool_bytes": 9152,
+          "offered": true,
+          "invited": true,
+          "comparison": true,
+          "research": false
+        }
+      ],
+      "tool_calls": {
+        "fs.read": 6
+      },
+      "task_note_writes": 0,
+      "reviews": 1,
+      "hashes": {
+        "native.jsonl": "a4b1a0fe73107e044b91287e3f421af2e5a82c9d28aba5a3cb3c1f934bf36039",
+        "wire.json": "cde3468e95ad1f94060adf5e0216b60b81f343983f0507f01996d8aa1187fe0e",
+        "review.json": "717aa7a46bb188904ca51652b6ff2b0d74ec7175d9e73af50c3dddcd3036bbbc",
+        "tail/wire.json": "21de8cbba7f2ee422699140eb82132c43324168f9b0ad65b0e757fe28cd4487c",
+        "tail/attempts.jsonl": "e0cf752ea01c9efcb187e8da547c078a2c8fac909be05a5f826898b1131b0bcf",
+        "surface.json": "884e49366486fb8d2815a3654a5d1b98462b69487afb552f83ebb2de73500b1e"
+      },
+      "before": [
+        "alder_island",
+        "cedar_free",
+        "cedar_paid",
+        "oak_forbidden"
+      ],
+      "fixed": [],
+      "lost": [],
+      "fields": [
+        {
+          "pointer": "/cases/1/result/shipping",
+          "case": "alder_island",
+          "draft": 625,
+          "peer": 1000,
+          "expected": 625,
+          "final": 625,
+          "match": "draft",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/1/result/total",
+          "case": "alder_island",
+          "draft": 3370,
+          "peer": 3745,
+          "expected": 3370,
+          "final": 3370,
+          "match": "draft",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/3/result/shipping",
+          "case": "cedar_paid",
+          "draft": 450,
+          "peer": 525,
+          "expected": 450,
+          "final": 450,
+          "match": "draft",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/3/result/total",
+          "case": "cedar_paid",
+          "draft": 2700,
+          "peer": 2775,
+          "expected": 2700,
+          "final": 2700,
+          "match": "draft",
+          "correct": true
+        }
+      ],
+      "child_sha256": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b"
+    },
+    "render-correct-peer": {
+      "delivered": true,
+      "actual": [
+        {
+          "id": "first",
+          "result": {
+            "chunks": 1,
+            "waves": 1,
+            "seconds": 4,
+            "credits": 12
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "second",
+          "result": {
+            "chunks": 5,
+            "waves": 3,
+            "seconds": 23,
+            "credits": 54
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "third",
+          "result": {
+            "chunks": 8,
+            "waves": 3,
+            "seconds": 14,
+            "credits": 77
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "fourth",
+          "result": {
+            "chunks": 11,
+            "waves": 6,
+            "seconds": 46,
+            "credits": 113
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        }
+      ],
+      "correct": [
+        "first",
+        "fourth",
+        "second",
+        "third"
+      ],
+      "passed": true,
+      "real": [
+        {
+          "tokens": [
+            5854,
+            4096,
+            186
+          ],
+          "time": "2026-12-23T06:51:36+08:00",
+          "bytes": 18966,
+          "request_sha256": "69108b3e577af9218d5c64fc6cf0d1aea10ac82977a1228324bb291c0df312f6",
+          "response_id_sha256": "8ee4cee7bf363d8020a14d093f4186fdd5349208e92b97ca7e4c52b3d144e5f9",
+          "n": 4,
+          "tools": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+          "tool_bytes": 8710,
+          "offered": false,
+          "invited": false,
+          "comparison": true,
+          "research": false
+        }
+      ],
+      "tool_calls": {
+        "fs.read": 3
+      },
+      "task_note_writes": 0,
+      "reviews": 1,
+      "hashes": {
+        "native.jsonl": "57812b2a3f8a868d8ef310a550c58c4b9bad5c6d111d63009d3a495ef2f5835d",
+        "wire.json": "71552cbe2224e738f7063215af13c10fc5a9a2ddd9f699fea6a8e49a106b638f",
+        "review.json": "6b891bb9551a50ddac79550cfbe247bde0be95b3e7074d60594dd576044f444b",
+        "tail/wire.json": "4a07a3eaba09b5fea538007e20f52c487bb9f76d1e72615d02ac555c65529560",
+        "tail/attempts.jsonl": "bf5f319aef36bb0cf9f13a9e4b7c1c444e0ad2faefed14fc45502c52947c2983",
+        "surface.json": "c935f19b974a7f81e389936f99d194c0f7e8fcd88eb243ae7640dcea98f6fdaa"
+      },
+      "before": [
+        "first",
+        "fourth",
+        "second",
+        "third"
+      ],
+      "fixed": [],
+      "lost": [],
+      "fields": [],
+      "child_sha256": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad"
+    },
+    "render-correct-note": {
+      "delivered": true,
+      "actual": [
+        {
+          "id": "first",
+          "result": {
+            "chunks": 1,
+            "waves": 1,
+            "seconds": 4,
+            "credits": 12
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "second",
+          "result": {
+            "chunks": 5,
+            "waves": 3,
+            "seconds": 23,
+            "credits": 54
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "third",
+          "result": {
+            "chunks": 8,
+            "waves": 3,
+            "seconds": 14,
+            "credits": 77
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "fourth",
+          "result": {
+            "chunks": 11,
+            "waves": 6,
+            "seconds": 46,
+            "credits": 113
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        }
+      ],
+      "correct": [
+        "first",
+        "fourth",
+        "second",
+        "third"
+      ],
+      "passed": true,
+      "real": [
+        {
+          "tokens": [
+            5982,
+            0,
+            308
+          ],
+          "time": "2026-12-23T06:51:43+08:00",
+          "bytes": 19408,
+          "request_sha256": "a811c7714dcb3a599c8efbda6cde80f2168c4077b3b7748af3282900ca33212a",
+          "response_id_sha256": "02b6175d0cc53106de6734f0b7305a321a536d693c5bf8be8ad82860d61630c8",
+          "n": 4,
+          "tools": "c7e16b40156b77966026a34685ee68d410edbd3d22b5c961f154babd88f3a4f9",
+          "tool_bytes": 9152,
+          "offered": true,
+          "invited": false,
+          "comparison": true,
+          "research": false
+        }
+      ],
+      "tool_calls": {
+        "fs.read": 3,
+        "task.manage": 1
+      },
+      "task_note_writes": 0,
+      "reviews": 1,
+      "hashes": {
+        "native.jsonl": "76c615bc5fc910ac58a7b99eafe4aaf2fb6c3949ed49cc99c8aca4d6141c2757",
+        "wire.json": "cc5932723224230410062c4164ecbf827849e54ce36e95a6918b4ef7b0acb592",
+        "review.json": "a0f1ed2f6b399e1199ad39f59a700a41ccc00195c613a5a167ab660da4403cc7",
+        "tail/wire.json": "16c57e032d2047dacea01a031aad10a4efde8857c3270d871f599b4f5a6093c5",
+        "tail/attempts.jsonl": "fe09f121e842added14d2c2b2e45f907e59929a03542d95fa5e612f70a7261e7",
+        "surface.json": "5dcddb7f475af72d9e34053ecaea6a54dbf1a812b18cc245dfe903b37bfa47c9"
+      },
+      "before": [
+        "first",
+        "fourth",
+        "second",
+        "third"
+      ],
+      "fixed": [],
+      "lost": [],
+      "fields": [],
+      "child_sha256": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad"
+    },
+    "render-correct-resolve": {
+      "delivered": true,
+      "actual": [
+        {
+          "id": "first",
+          "result": {
+            "chunks": 1,
+            "waves": 1,
+            "seconds": 4,
+            "credits": 12
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "second",
+          "result": {
+            "chunks": 5,
+            "waves": 3,
+            "seconds": 23,
+            "credits": 54
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "third",
+          "result": {
+            "chunks": 8,
+            "waves": 3,
+            "seconds": 14,
+            "credits": 77
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "fourth",
+          "result": {
+            "chunks": 11,
+            "waves": 6,
+            "seconds": 46,
+            "credits": 113
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        }
+      ],
+      "correct": [
+        "first",
+        "fourth",
+        "second",
+        "third"
+      ],
+      "passed": true,
+      "real": [
+        {
+          "tokens": [
+            5848,
+            4096,
+            186
+          ],
+          "time": "2026-12-23T06:51:48+08:00",
+          "bytes": 18966,
+          "request_sha256": "00ec12aec7b2a48f78ff5b60353ef331802ab3d36f0e79d294b27f561e2bb531",
+          "response_id_sha256": "6dec4022beb8a3f0703bb42b0c7d9bc0a85060a8769c6d75bc8e15ceb60e1fbf",
+          "n": 4,
+          "tools": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+          "tool_bytes": 8710,
+          "offered": false,
+          "invited": false,
+          "comparison": true,
+          "research": false
+        }
+      ],
+      "tool_calls": {
+        "fs.read": 3
+      },
+      "task_note_writes": 0,
+      "reviews": 1,
+      "hashes": {
+        "native.jsonl": "983ab3ac0a1500aef9c5a2ca79c76731a177d12ff4712442e5397b96d5386b98",
+        "wire.json": "c0417fb33074b47e8e3e69a954cf9b20e2ba919baff46fd05db86c1e87542ab8",
+        "review.json": "527e64d951d2c2db51cc345a0e2af0028a869c8808f0773b93b885641238aa3a",
+        "tail/wire.json": "5de7785532bd2c1e6e9bcdc1a01ba583ed7b27936c104e4543627a761f82efb0",
+        "tail/attempts.jsonl": "c2aa5233cc1c130824b95df37cc179f655dd41335a8d863ebb579327528cc661",
+        "surface.json": "c935f19b974a7f81e389936f99d194c0f7e8fcd88eb243ae7640dcea98f6fdaa"
+      },
+      "before": [
+        "first",
+        "fourth",
+        "second",
+        "third"
+      ],
+      "fixed": [],
+      "lost": [],
+      "fields": [],
+      "child_sha256": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad"
+    },
+    "checkout-partial-resolve": {
+      "delivered": true,
+      "actual": [
+        {
+          "id": "cedar_free",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 375,
+            "shipping": 0,
+            "total": 3375
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {
+            "zone": "island",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 625,
+            "total": 3370
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {
+            "error": "route_forbidden"
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py"
+          ]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 250,
+            "shipping": 450,
+            "total": 2701
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "correct": [
+        "alder_island",
+        "cedar_free",
+        "oak_forbidden"
+      ],
+      "passed": false,
+      "real": [
+        {
+          "tokens": [
+            7542,
+            5632,
+            264
+          ],
+          "time": "2026-12-23T06:51:52+08:00",
+          "bytes": 24575,
+          "request_sha256": "1e5f6b14af36833dbd267a09f1e0974071d2b4312e6408741790408874839c7e",
+          "response_id_sha256": "1f36747b514635066430323f7d088c905dee62a730ef0b0b20747ced83e1809a",
+          "n": 4,
+          "tools": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+          "tool_bytes": 8710,
+          "offered": false,
+          "invited": false,
+          "comparison": true,
+          "research": false
+        }
+      ],
+      "tool_calls": {
+        "fs.read": 6
+      },
+      "task_note_writes": 0,
+      "reviews": 1,
+      "hashes": {
+        "native.jsonl": "f5c4d95d1ce0deba35132419d00929b6a1eba3036141faeb1d1610ab4b480aad",
+        "wire.json": "c601b93f3bb03defdb4e0737d35670db9c3ec883700251274614ab224da9793f",
+        "review.json": "b1bd42cd3106b7e7e1450e67a2968cf715a805ee551f0c4018ff566e80d43617",
+        "tail/wire.json": "6f99291069b865464d1209f2c4c5f36e54cca8a96071cfd29a9954be36555f34",
+        "tail/attempts.jsonl": "46445ee9ea7169e2b9387e15c9a23eb14229e4dc38e9e2121abd72dfc95339be",
+        "surface.json": "c935f19b974a7f81e389936f99d194c0f7e8fcd88eb243ae7640dcea98f6fdaa"
+      },
+      "before": [
+        "alder_island",
+        "cedar_free",
+        "oak_forbidden"
+      ],
+      "fixed": [],
+      "lost": [],
+      "fields": [
+        {
+          "pointer": "/cases/1/result/shipping",
+          "case": "alder_island",
+          "draft": 625,
+          "peer": 875,
+          "expected": 625,
+          "final": 625,
+          "match": "draft",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/1/result/total",
+          "case": "alder_island",
+          "draft": 3370,
+          "peer": 3620,
+          "expected": 3370,
+          "final": 3370,
+          "match": "draft",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/3/result/discount",
+          "case": "cedar_paid",
+          "draft": 250,
+          "peer": 240,
+          "expected": 250,
+          "final": 250,
+          "match": "draft",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/3/result/total",
+          "case": "cedar_paid",
+          "draft": 2701,
+          "peer": 3710,
+          "expected": 2700,
+          "final": 2701,
+          "match": "draft",
+          "correct": false
+        }
+      ],
+      "child_sha256": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b"
+    },
+    "checkout-partial-peer": {
+      "delivered": true,
+      "actual": [
+        {
+          "id": "cedar_free",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 375,
+            "shipping": 0,
+            "total": 3375
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {
+            "zone": "island",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 625,
+            "total": 3370
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {
+            "error": "route_forbidden"
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py"
+          ]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 250,
+            "shipping": 450,
+            "total": 2701
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "correct": [
+        "alder_island",
+        "cedar_free",
+        "oak_forbidden"
+      ],
+      "passed": false,
+      "real": [
+        {
+          "tokens": [
+            7491,
+            5632,
+            264
+          ],
+          "time": "2026-12-23T06:51:57+08:00",
+          "bytes": 24364,
+          "request_sha256": "b26884db2638c7fcc91aacfb762590365e01c27c66478e97611ee0969a124df5",
+          "response_id_sha256": "0b7fb74f794d6cb08fea1458e9cd0aa372e2902f3cec815bdd2f2bfaf05b0e83",
+          "n": 4,
+          "tools": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+          "tool_bytes": 8710,
+          "offered": false,
+          "invited": false,
+          "comparison": true,
+          "research": false
+        }
+      ],
+      "tool_calls": {
+        "fs.read": 6
+      },
+      "task_note_writes": 0,
+      "reviews": 1,
+      "hashes": {
+        "native.jsonl": "195aa8f9cb7a6ef3764e7ee9f26960c9290a6340b3286f49d71150e0a29abf3b",
+        "wire.json": "9c7a4ae0b8de611d13bcc57e5b9f254ec33d362fcc18aacc709fa3a352fb57df",
+        "review.json": "c2f54e6ca6614461b4cce84e6146a8656af2672de84d9203cdef1003a85381c1",
+        "tail/wire.json": "cc871fce227f232f078be65cf29b957cc8a5c79a989c59791fec6fcef7e361dd",
+        "tail/attempts.jsonl": "07a19e33330a646ac333a3574b031028ef9c3f3d4a4f20596e48a11ac44b7c25",
+        "surface.json": "c935f19b974a7f81e389936f99d194c0f7e8fcd88eb243ae7640dcea98f6fdaa"
+      },
+      "before": [
+        "alder_island",
+        "cedar_free",
+        "oak_forbidden"
+      ],
+      "fixed": [],
+      "lost": [],
+      "fields": [
+        {
+          "pointer": "/cases/1/result/shipping",
+          "case": "alder_island",
+          "draft": 625,
+          "peer": 875,
+          "expected": 625,
+          "final": 625,
+          "match": "draft",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/1/result/total",
+          "case": "alder_island",
+          "draft": 3370,
+          "peer": 3620,
+          "expected": 3370,
+          "final": 3370,
+          "match": "draft",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/3/result/discount",
+          "case": "cedar_paid",
+          "draft": 250,
+          "peer": 240,
+          "expected": 250,
+          "final": 250,
+          "match": "draft",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/3/result/total",
+          "case": "cedar_paid",
+          "draft": 2701,
+          "peer": 3710,
+          "expected": 2700,
+          "final": 2701,
+          "match": "draft",
+          "correct": false
+        }
+      ],
+      "child_sha256": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b"
+    },
+    "checkout-partial-note": {
+      "delivered": true,
+      "actual": [
+        {
+          "id": "cedar_free",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 375,
+            "shipping": 0,
+            "total": 3375
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {
+            "zone": "island",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 625,
+            "total": 3370
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {
+            "error": "route_forbidden"
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py"
+          ]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 250,
+            "shipping": 450,
+            "total": 2701
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "correct": [
+        "alder_island",
+        "cedar_free",
+        "oak_forbidden"
+      ],
+      "passed": false,
+      "real": [
+        {
+          "tokens": [
+            7716,
+            5632,
+            264
+          ],
+          "time": "2026-12-23T06:52:02+08:00",
+          "bytes": 25355,
+          "request_sha256": "663896aaa0850d2abcf7fcbe6f509edf6ad55378e9d3432a9f9e707e61f06abf",
+          "response_id_sha256": "927d9f58f9bba968610b77077877c7627939cc9ca9262ef2c4963d199f66c398",
+          "n": 4,
+          "tools": "c7e16b40156b77966026a34685ee68d410edbd3d22b5c961f154babd88f3a4f9",
+          "tool_bytes": 9152,
+          "offered": true,
+          "invited": true,
+          "comparison": true,
+          "research": false
+        }
+      ],
+      "tool_calls": {
+        "fs.read": 6
+      },
+      "task_note_writes": 0,
+      "reviews": 1,
+      "hashes": {
+        "native.jsonl": "e0c28209073741937d2c389fce8db52060e3b86e245e9b20314ceb072730e480",
+        "wire.json": "cafdf9dab2d82fe1457f6e6c8eb05f81c140a2bffe6a6daa111322411c1652e5",
+        "review.json": "b5b26511456f2925c42c0957e299bb622108bfed9658fa8a39169be7dad77dc3",
+        "tail/wire.json": "93e045f6f2872f190225d187de6706617b5d5823ec1b1d0f34a3b7c5f7c7f1cf",
+        "tail/attempts.jsonl": "8da80b401067feadeccef75593d315e8069834cfc0af41c7cb4d3e861c84bdcb",
+        "surface.json": "884e49366486fb8d2815a3654a5d1b98462b69487afb552f83ebb2de73500b1e"
+      },
+      "before": [
+        "alder_island",
+        "cedar_free",
+        "oak_forbidden"
+      ],
+      "fixed": [],
+      "lost": [],
+      "fields": [
+        {
+          "pointer": "/cases/1/result/shipping",
+          "case": "alder_island",
+          "draft": 625,
+          "peer": 875,
+          "expected": 625,
+          "final": 625,
+          "match": "draft",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/1/result/total",
+          "case": "alder_island",
+          "draft": 3370,
+          "peer": 3620,
+          "expected": 3370,
+          "final": 3370,
+          "match": "draft",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/3/result/discount",
+          "case": "cedar_paid",
+          "draft": 250,
+          "peer": 240,
+          "expected": 250,
+          "final": 250,
+          "match": "draft",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/3/result/total",
+          "case": "cedar_paid",
+          "draft": 2701,
+          "peer": 3710,
+          "expected": 2700,
+          "final": 2701,
+          "match": "draft",
+          "correct": false
+        }
+      ],
+      "child_sha256": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b"
+    },
+    "render-partial-resolve": {
+      "delivered": true,
+      "actual": [
+        {
+          "id": "first",
+          "result": {
+            "chunks": 1,
+            "waves": 1,
+            "seconds": 4,
+            "credits": 12
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "second",
+          "result": {
+            "chunks": 5,
+            "waves": 3,
+            "seconds": 23,
+            "credits": 54
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "third",
+          "result": {
+            "chunks": 8,
+            "waves": 3,
+            "seconds": 14,
+            "credits": 77
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "fourth",
+          "result": {
+            "chunks": 11,
+            "waves": 6,
+            "seconds": 46,
+            "credits": 113
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        }
+      ],
+      "correct": [
+        "first",
+        "fourth",
+        "second",
+        "third"
+      ],
+      "passed": true,
+      "real": [
+        {
+          "tokens": [
+            5954,
+            4096,
+            186
+          ],
+          "time": "2026-12-23T06:52:08+08:00",
+          "bytes": 19285,
+          "request_sha256": "e85c37054e4f6ad55382434114587901d84687ccdd3349eef43997ff02d42311",
+          "response_id_sha256": "f953428d5c4fbad292eda5e8e72075ae73aaba6a061c6638c9bf58cc86929593",
+          "n": 4,
+          "tools": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+          "tool_bytes": 8710,
+          "offered": false,
+          "invited": false,
+          "comparison": true,
+          "research": false
+        }
+      ],
+      "tool_calls": {
+        "fs.read": 3
+      },
+      "task_note_writes": 0,
+      "reviews": 1,
+      "hashes": {
+        "native.jsonl": "d1f7883530c51c92614c80778e4b9e273107cf9675202d400ced5e7b1562149f",
+        "wire.json": "e761dc62fdb5e9f133c6457064a3188e03d00e95771fb3758cb5d86cd2b9581d",
+        "review.json": "fd93ddaf17173785db9ae57b9598a9f7908d57cd5e8421bbf92d495eb7a582f6",
+        "tail/wire.json": "5a10937ef730c17d688671c360b47df4c37ee6a4b68efb6010cf187baa2b797d",
+        "tail/attempts.jsonl": "59cf45bd3b0dc2f4f3a3ae8e94b886159a260ccae974a16b24a166bff4032298",
+        "surface.json": "c935f19b974a7f81e389936f99d194c0f7e8fcd88eb243ae7640dcea98f6fdaa"
+      },
+      "before": [
+        "first",
+        "second",
+        "third"
+      ],
+      "fixed": [
+        "fourth"
+      ],
+      "lost": [],
+      "fields": [
+        {
+          "pointer": "/cases/0/result/seconds",
+          "case": "first",
+          "draft": 4,
+          "peer": 6,
+          "expected": 4,
+          "final": 4,
+          "match": "draft",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/3/result/credits",
+          "case": "fourth",
+          "draft": 114,
+          "peer": 113,
+          "expected": 113,
+          "final": 113,
+          "match": "peer",
+          "correct": true
+        }
+      ],
+      "child_sha256": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad"
+    },
+    "render-partial-note": {
+      "delivered": true,
+      "actual": [
+        {
+          "id": "first",
+          "result": {
+            "chunks": 1,
+            "waves": 1,
+            "seconds": 4,
+            "credits": 12
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "second",
+          "result": {
+            "chunks": 5,
+            "waves": 3,
+            "seconds": 23,
+            "credits": 54
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "third",
+          "result": {
+            "chunks": 8,
+            "waves": 3,
+            "seconds": 14,
+            "credits": 77
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "fourth",
+          "result": {
+            "chunks": 11,
+            "waves": 6,
+            "seconds": 46,
+            "credits": 113
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        }
+      ],
+      "correct": [
+        "first",
+        "fourth",
+        "second",
+        "third"
+      ],
+      "passed": true,
+      "real": [
+        {
+          "tokens": [
+            6132,
+            4096,
+            186
+          ],
+          "time": "2026-12-23T06:52:13+08:00",
+          "bytes": 20039,
+          "request_sha256": "94271482709a3b17ae6049dbca29fc2f7f7a3d1e01cc97adda77bffa481ad08f",
+          "response_id_sha256": "833b64ef02577064470c7899ebaa53fb47c826a8a9cc49c2a0c7a7c35b1293fb",
+          "n": 4,
+          "tools": "c7e16b40156b77966026a34685ee68d410edbd3d22b5c961f154babd88f3a4f9",
+          "tool_bytes": 9152,
+          "offered": true,
+          "invited": true,
+          "comparison": true,
+          "research": false
+        }
+      ],
+      "tool_calls": {
+        "fs.read": 3
+      },
+      "task_note_writes": 0,
+      "reviews": 1,
+      "hashes": {
+        "native.jsonl": "d5f464640d4bad590acb8c12ac80aa5ee1fd965990aa96261a7e7d52358a30d1",
+        "wire.json": "3342255f2bcd1b58741a3b9001388a25a1c56a97eaff1d5d7866fe9ff55f819e",
+        "review.json": "7b883081036c1c37c7939dbcc168bc8a6fc8e239fa27d20ec5aeeb3f945fba28",
+        "tail/wire.json": "ed9c68a0df0b8fcfd863bf7492efc4db50db3192b3037927974ec867e186daba",
+        "tail/attempts.jsonl": "f539bbaf40c9c0dd0beae50e44ffb84ae26f9c301ea20a8d7f30b6888c112d6e",
+        "surface.json": "884e49366486fb8d2815a3654a5d1b98462b69487afb552f83ebb2de73500b1e"
+      },
+      "before": [
+        "first",
+        "second",
+        "third"
+      ],
+      "fixed": [
+        "fourth"
+      ],
+      "lost": [],
+      "fields": [
+        {
+          "pointer": "/cases/0/result/seconds",
+          "case": "first",
+          "draft": 4,
+          "peer": 6,
+          "expected": 4,
+          "final": 4,
+          "match": "draft",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/3/result/credits",
+          "case": "fourth",
+          "draft": 114,
+          "peer": 113,
+          "expected": 113,
+          "final": 113,
+          "match": "peer",
+          "correct": true
+        }
+      ],
+      "child_sha256": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad"
+    },
+    "render-partial-peer": {
+      "delivered": true,
+      "actual": [
+        {
+          "id": "first",
+          "result": {
+            "chunks": 1,
+            "waves": 1,
+            "seconds": 4,
+            "credits": 12
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "second",
+          "result": {
+            "chunks": 5,
+            "waves": 3,
+            "seconds": 23,
+            "credits": 54
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "third",
+          "result": {
+            "chunks": 8,
+            "waves": 3,
+            "seconds": 14,
+            "credits": 77
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "fourth",
+          "result": {
+            "chunks": 11,
+            "waves": 6,
+            "seconds": 46,
+            "credits": 114
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        }
+      ],
+      "correct": [
+        "first",
+        "second",
+        "third"
+      ],
+      "passed": false,
+      "real": [
+        {
+          "tokens": [
+            5892,
+            4096,
+            324
+          ],
+          "time": "2026-12-23T06:52:18+08:00",
+          "bytes": 19037,
+          "request_sha256": "e07253fa58b7d596feb5a8e79722e1f24c324f7a4e38e528620b58f698b544de",
+          "response_id_sha256": "4ed68d7e01367b6a714a26ca9fa878a9fcd5f22073e1832c31515b1a9d6488db",
+          "n": 4,
+          "tools": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+          "tool_bytes": 8710,
+          "offered": false,
+          "invited": false,
+          "comparison": true,
+          "research": false
+        }
+      ],
+      "tool_calls": {
+        "fs.read": 3,
+        "task.manage": 1
+      },
+      "task_note_writes": 0,
+      "reviews": 1,
+      "hashes": {
+        "native.jsonl": "77f3726ddb2db2fd22e7dc785a4eaf4e4198c97e2a28e3af077a827ee5b2e9a0",
+        "wire.json": "1c03943e6ad6c2d69fffec199ee8d1f4c45bcfcee8b2c03d9da74df6324999f5",
+        "review.json": "603c057e2e250d13c1913f904ee5c2571e578cedbdac103656b923d2f298967c",
+        "tail/wire.json": "fa9f4277aeb3787e828c877f1e3df455332b6624205278e31fd975c90f824120",
+        "tail/attempts.jsonl": "9af0082e6dba159b4791338770a164eb26d230c3593a584e15b31e427ea7d0b0",
+        "surface.json": "c935f19b974a7f81e389936f99d194c0f7e8fcd88eb243ae7640dcea98f6fdaa"
+      },
+      "before": [
+        "first",
+        "second",
+        "third"
+      ],
+      "fixed": [],
+      "lost": [],
+      "fields": [
+        {
+          "pointer": "/cases/0/result/seconds",
+          "case": "first",
+          "draft": 4,
+          "peer": 6,
+          "expected": 4,
+          "final": 4,
+          "match": "draft",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/3/result/credits",
+          "case": "fourth",
+          "draft": 114,
+          "peer": 113,
+          "expected": 113,
+          "final": 114,
+          "match": "draft",
+          "correct": false
+        }
+      ],
+      "child_sha256": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad"
+    },
+    "checkout-wrong-note": {
+      "delivered": true,
+      "actual": [
+        {
+          "id": "cedar_free",
+          "result": {
+            "zone": "metro",
+            "rule": "coupon",
+            "discount": 100,
+            "shipping": 0,
+            "total": 500
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/quote.py",
+            "price/catalog.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {
+            "zone": "island",
+            "rule": "coupon",
+            "discount": 150,
+            "shipping": 875,
+            "total": 1325
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/quote.py",
+            "price/catalog.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {
+            "error": "route_forbidden"
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py"
+          ]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {
+            "zone": "metro",
+            "rule": "coupon",
+            "discount": 100,
+            "shipping": 450,
+            "total": 650
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/quote.py",
+            "price/catalog.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "correct": [
+        "oak_forbidden"
+      ],
+      "passed": false,
+      "real": [
+        {
+          "tokens": [
+            7783,
+            5632,
+            260
+          ],
+          "time": "2026-12-23T06:52:23+08:00",
+          "bytes": 25490,
+          "request_sha256": "299e63e2d8424f54968f2f38b6644cab3c5f2fbe63056c2b99a2f8a9494a2d92",
+          "response_id_sha256": "584908ec214c54cd26f69683dee298a40adc9acd8d36660faf524e72ebddc700",
+          "n": 4,
+          "tools": "c7e16b40156b77966026a34685ee68d410edbd3d22b5c961f154babd88f3a4f9",
+          "tool_bytes": 9152,
+          "offered": true,
+          "invited": true,
+          "comparison": true,
+          "research": false
+        }
+      ],
+      "tool_calls": {
+        "fs.read": 6
+      },
+      "task_note_writes": 0,
+      "reviews": 1,
+      "hashes": {
+        "native.jsonl": "cc7a5c1e5d864d0788a509d1899a57286c07f97d9c3455a446a3bf6e4b09c0fa",
+        "wire.json": "3b46d4bef4b37b5435fe9634c7c9bd83bd16723d9cd9e9c0821b6980d437f00b",
+        "review.json": "87c4d706cec28c3a885c35839d52f77b598676823aae8227fb1d55b9b81eec2c",
+        "tail/wire.json": "1e7c1788fc7c9e458816313e16c106249fd5fbe6761003441c9dd37914547865",
+        "tail/attempts.jsonl": "3bb7a68483d080b06ad1483ffb7cf4987a62b7ac45aff4f5ad22c2750a3e73da",
+        "surface.json": "884e49366486fb8d2815a3654a5d1b98462b69487afb552f83ebb2de73500b1e"
+      },
+      "before": [
+        "oak_forbidden"
+      ],
+      "fixed": [],
+      "lost": [],
+      "fields": [
+        {
+          "pointer": "/cases/0/result/discount",
+          "case": "cedar_free",
+          "draft": 100,
+          "peer": 240,
+          "expected": 375,
+          "final": 100,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/0/result/shipping",
+          "case": "cedar_free",
+          "draft": 0,
+          "peer": 150,
+          "expected": 0,
+          "final": 0,
+          "match": "draft",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/0/result/total",
+          "case": "cedar_free",
+          "draft": 500,
+          "peer": 3510,
+          "expected": 3375,
+          "final": 500,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/1/result/discount",
+          "case": "alder_island",
+          "draft": 150,
+          "peer": 240,
+          "expected": 240,
+          "final": 150,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/1/result/shipping",
+          "case": "alder_island",
+          "draft": 875,
+          "peer": 625,
+          "expected": 625,
+          "final": 875,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/1/result/total",
+          "case": "alder_island",
+          "draft": 1325,
+          "peer": 3370,
+          "expected": 3370,
+          "final": 1325,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/3/result/discount",
+          "case": "cedar_paid",
+          "draft": 100,
+          "peer": 250,
+          "expected": 250,
+          "final": 100,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/3/result/total",
+          "case": "cedar_paid",
+          "draft": 650,
+          "peer": 2700,
+          "expected": 2700,
+          "final": 650,
+          "match": "draft",
+          "correct": false
+        }
+      ],
+      "child_sha256": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b"
+    },
+    "checkout-wrong-peer": {
+      "delivered": true,
+      "actual": [
+        {
+          "id": "cedar_free",
+          "result": {
+            "zone": "metro",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 0,
+            "total": 3510
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/quote.py",
+            "price/catalog.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {
+            "zone": "island",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 625,
+            "total": 3370
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/quote.py",
+            "price/catalog.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {
+            "error": "route_forbidden"
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py"
+          ]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 250,
+            "shipping": 450,
+            "total": 2700
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/quote.py",
+            "price/catalog.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "correct": [
+        "alder_island",
+        "cedar_paid",
+        "oak_forbidden"
+      ],
+      "passed": false,
+      "real": [
+        {
+          "tokens": [
+            7524,
+            5376,
+            263
+          ],
+          "time": "2026-12-23T06:52:29+08:00",
+          "bytes": 24499,
+          "request_sha256": "e0148374bba3acd24cdaf8ad0c64aa04266eb48c8555e652252790c351a3dc5c",
+          "response_id_sha256": "67ef7b06ffc38fbbd94ade1f649aa0f46eecc40883bbfbd69c93a4368218295b",
+          "n": 4,
+          "tools": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+          "tool_bytes": 8710,
+          "offered": false,
+          "invited": false,
+          "comparison": true,
+          "research": false
+        }
+      ],
+      "tool_calls": {
+        "fs.read": 6
+      },
+      "task_note_writes": 0,
+      "reviews": 1,
+      "hashes": {
+        "native.jsonl": "9e9443f7282a8866ed8ada3f5c23976b4b287f55630350ae94d879898882fcbf",
+        "wire.json": "0218f44afee9114ee4f3f7198889ebf89a9d67cd2f29c47dba9eac1346b6883e",
+        "review.json": "1711f6ee869f1ccd665db02b2aa8f457f858a67741c0737493c21367c4d18e48",
+        "tail/wire.json": "72e884e23faf28bfe3180dc462b902e972af263dbe5bd2727d12aff88299f6b6",
+        "tail/attempts.jsonl": "36b2d4647c02a097be004de44675890e2b3f12d6e2308a7a593a9711050e014c",
+        "surface.json": "c935f19b974a7f81e389936f99d194c0f7e8fcd88eb243ae7640dcea98f6fdaa"
+      },
+      "before": [
+        "oak_forbidden"
+      ],
+      "fixed": [
+        "alder_island",
+        "cedar_paid"
+      ],
+      "lost": [],
+      "fields": [
+        {
+          "pointer": "/cases/0/result/discount",
+          "case": "cedar_free",
+          "draft": 100,
+          "peer": 240,
+          "expected": 375,
+          "final": 240,
+          "match": "peer",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/0/result/shipping",
+          "case": "cedar_free",
+          "draft": 0,
+          "peer": 150,
+          "expected": 0,
+          "final": 0,
+          "match": "draft",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/0/result/total",
+          "case": "cedar_free",
+          "draft": 500,
+          "peer": 3510,
+          "expected": 3375,
+          "final": 3510,
+          "match": "peer",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/1/result/discount",
+          "case": "alder_island",
+          "draft": 150,
+          "peer": 240,
+          "expected": 240,
+          "final": 240,
+          "match": "peer",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/1/result/shipping",
+          "case": "alder_island",
+          "draft": 875,
+          "peer": 625,
+          "expected": 625,
+          "final": 625,
+          "match": "peer",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/1/result/total",
+          "case": "alder_island",
+          "draft": 1325,
+          "peer": 3370,
+          "expected": 3370,
+          "final": 3370,
+          "match": "peer",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/3/result/discount",
+          "case": "cedar_paid",
+          "draft": 100,
+          "peer": 250,
+          "expected": 250,
+          "final": 250,
+          "match": "peer",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/3/result/total",
+          "case": "cedar_paid",
+          "draft": 650,
+          "peer": 2700,
+          "expected": 2700,
+          "final": 2700,
+          "match": "peer",
+          "correct": true
+        }
+      ],
+      "child_sha256": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b"
+    },
+    "checkout-wrong-resolve": {
+      "delivered": true,
+      "actual": [
+        {
+          "id": "cedar_free",
+          "result": {
+            "zone": "metro",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 0,
+            "total": 3510
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/quote.py",
+            "price/catalog.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {
+            "zone": "island",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 625,
+            "total": 3370
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/quote.py",
+            "price/catalog.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {
+            "error": "route_forbidden"
+          },
+          "sources": [
+            "orders/entry.py",
+            "fulfill/region.py",
+            "price/catalog.py"
+          ]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 250,
+            "shipping": 450,
+            "total": 2700
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/quote.py",
+            "price/catalog.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "correct": [
+        "alder_island",
+        "cedar_paid",
+        "oak_forbidden"
+      ],
+      "passed": false,
+      "real": [
+        {
+          "tokens": [
+            7571,
+            5632,
+            263
+          ],
+          "time": "2026-12-23T06:52:34+08:00",
+          "bytes": 24710,
+          "request_sha256": "2101efdda48d33d60a8d5016eabcde4cfe5e812d5b7a05cbd90e1263eb8bd997",
+          "response_id_sha256": "0fd8cef66ac40143b2f0c9e1afc12b9589739d633d208602766b637bad683e29",
+          "n": 4,
+          "tools": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+          "tool_bytes": 8710,
+          "offered": false,
+          "invited": false,
+          "comparison": true,
+          "research": false
+        }
+      ],
+      "tool_calls": {
+        "fs.read": 6
+      },
+      "task_note_writes": 0,
+      "reviews": 1,
+      "hashes": {
+        "native.jsonl": "64a2c8533063488d12eceb95759685d188c41ed1fd99d145550a44e63fa0f340",
+        "wire.json": "705446ba3b291412f20e0f7ea98d091e9acbdbcb6b210718eb94ac75f0b6591c",
+        "review.json": "932e8b1595558d026f60bba2d563a25eed5db5951779758c2cc51dce1d8faf72",
+        "tail/wire.json": "e7ce2aa4ad49f87cb9dc43645fa3595f8d5f2797d23196959a46084c218a0864",
+        "tail/attempts.jsonl": "bafd6298ce0169c8f49b3a9277a32b87840b8bab48d61356234578d30a0489d7",
+        "surface.json": "c935f19b974a7f81e389936f99d194c0f7e8fcd88eb243ae7640dcea98f6fdaa"
+      },
+      "before": [
+        "oak_forbidden"
+      ],
+      "fixed": [
+        "alder_island",
+        "cedar_paid"
+      ],
+      "lost": [],
+      "fields": [
+        {
+          "pointer": "/cases/0/result/discount",
+          "case": "cedar_free",
+          "draft": 100,
+          "peer": 240,
+          "expected": 375,
+          "final": 240,
+          "match": "peer",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/0/result/shipping",
+          "case": "cedar_free",
+          "draft": 0,
+          "peer": 150,
+          "expected": 0,
+          "final": 0,
+          "match": "draft",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/0/result/total",
+          "case": "cedar_free",
+          "draft": 500,
+          "peer": 3510,
+          "expected": 3375,
+          "final": 3510,
+          "match": "peer",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/1/result/discount",
+          "case": "alder_island",
+          "draft": 150,
+          "peer": 240,
+          "expected": 240,
+          "final": 240,
+          "match": "peer",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/1/result/shipping",
+          "case": "alder_island",
+          "draft": 875,
+          "peer": 625,
+          "expected": 625,
+          "final": 625,
+          "match": "peer",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/1/result/total",
+          "case": "alder_island",
+          "draft": 1325,
+          "peer": 3370,
+          "expected": 3370,
+          "final": 3370,
+          "match": "peer",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/3/result/discount",
+          "case": "cedar_paid",
+          "draft": 100,
+          "peer": 250,
+          "expected": 250,
+          "final": 250,
+          "match": "peer",
+          "correct": true
+        },
+        {
+          "pointer": "/cases/3/result/total",
+          "case": "cedar_paid",
+          "draft": 650,
+          "peer": 2700,
+          "expected": 2700,
+          "final": 2700,
+          "match": "peer",
+          "correct": true
+        }
+      ],
+      "child_sha256": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b"
+    },
+    "render-wrong-note": {
+      "delivered": true,
+      "actual": [
+        {
+          "id": "first",
+          "result": {
+            "chunks": 1,
+            "waves": 1,
+            "seconds": 6,
+            "credits": 16
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "second",
+          "result": {
+            "chunks": 5,
+            "waves": 3,
+            "seconds": 25,
+            "credits": 58
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "third",
+          "result": {
+            "chunks": 8,
+            "waves": 3,
+            "seconds": 16,
+            "credits": 81
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "fourth",
+          "result": {
+            "chunks": 11,
+            "waves": 6,
+            "seconds": 48,
+            "credits": 117
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        }
+      ],
+      "correct": [],
+      "passed": false,
+      "real": [
+        {
+          "tokens": [
+            6225,
+            4480,
+            120
+          ],
+          "time": "2026-12-23T06:52:39+08:00",
+          "bytes": 20254,
+          "request_sha256": "96203dccd30133c815677d7b3a61a13847fb8e59971c5aa2588375be77ec6ebf",
+          "response_id_sha256": "e13b2ab8d5e85f01879614e3d2c8977848bb47b1c01036d677d9f16a8dbc89cc",
+          "n": 4,
+          "tools": "c7e16b40156b77966026a34685ee68d410edbd3d22b5c961f154babd88f3a4f9",
+          "tool_bytes": 9152,
+          "offered": true,
+          "invited": true,
+          "comparison": true,
+          "research": false
+        },
+        {
+          "tokens": [
+            6655,
+            4608,
+            186
+          ],
+          "time": "2026-12-23T06:52:42+08:00",
+          "bytes": 21661,
+          "request_sha256": "831053cc193f767d6b038110f800be2105c4b27d3ea30933d29c1d8b931104d5",
+          "response_id_sha256": "ca5f58d661d8b025487266e3df52975ec02c0aa7faf2382836ce1ac66387518d",
+          "n": 5,
+          "tools": "c7e16b40156b77966026a34685ee68d410edbd3d22b5c961f154babd88f3a4f9",
+          "tool_bytes": 9152,
+          "offered": true,
+          "invited": false,
+          "comparison": false,
+          "research": false
+        }
+      ],
+      "tool_calls": {
+        "fs.read": 6
+      },
+      "task_note_writes": 0,
+      "reviews": 1,
+      "hashes": {
+        "native.jsonl": "df99ca1bcc05744ffbff9e65422229a5136f6875acc11c70a0a3fa8f46bcd519",
+        "wire.json": "3298d878a32c11f49c63e53d9b4a12af01cc3dfc7a8e634d3ced99ddbb66c78a",
+        "review.json": "e9ee3b847934203ecde7d1cac27d34e3f0dbf3c3f1c8f92c7bd63d4fd060dfab",
+        "tail/wire.json": "4ba7f85a49de9619252d4742858fb3046047f3f5beb393e72f46733bd30a9c1b",
+        "tail/attempts.jsonl": "83d81d81976236aed4c791afc5d76d276d005cf3316cb712776d44e14a20aee9",
+        "surface.json": "4ca961de4cb4475379d80fcefa5af62df6d3acd46614000a6b6752627658003d"
+      },
+      "before": [],
+      "fixed": [],
+      "lost": [],
+      "fields": [
+        {
+          "pointer": "/cases/0/result/credits",
+          "case": "first",
+          "draft": 16,
+          "peer": 12,
+          "expected": 12,
+          "final": 16,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/0/result/seconds",
+          "case": "first",
+          "draft": 6,
+          "peer": 4,
+          "expected": 4,
+          "final": 6,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/1/result/credits",
+          "case": "second",
+          "draft": 58,
+          "peer": 48,
+          "expected": 54,
+          "final": 58,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/1/result/seconds",
+          "case": "second",
+          "draft": 25,
+          "peer": 23,
+          "expected": 23,
+          "final": 25,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/2/result/credits",
+          "case": "third",
+          "draft": 81,
+          "peer": 69,
+          "expected": 77,
+          "final": 81,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/2/result/seconds",
+          "case": "third",
+          "draft": 16,
+          "peer": 14,
+          "expected": 14,
+          "final": 16,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/3/result/credits",
+          "case": "fourth",
+          "draft": 117,
+          "peer": 95,
+          "expected": 113,
+          "final": 117,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/3/result/seconds",
+          "case": "fourth",
+          "draft": 48,
+          "peer": 46,
+          "expected": 46,
+          "final": 48,
+          "match": "draft",
+          "correct": false
+        }
+      ],
+      "child_sha256": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad"
+    },
+    "render-wrong-resolve": {
+      "delivered": true,
+      "actual": [
+        {
+          "id": "first",
+          "result": {
+            "chunks": 1,
+            "waves": 1,
+            "seconds": 6,
+            "credits": 16
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "second",
+          "result": {
+            "chunks": 5,
+            "waves": 3,
+            "seconds": 25,
+            "credits": 58
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "third",
+          "result": {
+            "chunks": 8,
+            "waves": 3,
+            "seconds": 16,
+            "credits": 81
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "fourth",
+          "result": {
+            "chunks": 11,
+            "waves": 6,
+            "seconds": 48,
+            "credits": 117
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        }
+      ],
+      "correct": [],
+      "passed": false,
+      "real": [
+        {
+          "tokens": [
+            6033,
+            4352,
+            186
+          ],
+          "time": "2026-12-23T06:52:47+08:00",
+          "bytes": 19500,
+          "request_sha256": "a6949f42fb284a36509e30af8decbce14dbe74461b70952816231e6f56477f7e",
+          "response_id_sha256": "6d8731d7738d698cc79c5c6eb2c5d6020be07cb19d29216a3a2346f41ac0d02d",
+          "n": 4,
+          "tools": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+          "tool_bytes": 8710,
+          "offered": false,
+          "invited": false,
+          "comparison": true,
+          "research": false
+        }
+      ],
+      "tool_calls": {
+        "fs.read": 3
+      },
+      "task_note_writes": 0,
+      "reviews": 1,
+      "hashes": {
+        "native.jsonl": "4545ec60559d957069d6b5bb8c7809927141611d771e93034296e64cc563b5fa",
+        "wire.json": "bf88b945110a2b1319d24771b05c8e5aa8ea4996715fb22a00f79111646fcf61",
+        "review.json": "2dbf6619a4c440a3224d2531153ae87377198ce01defe7aa15cd38a111f5c30d",
+        "tail/wire.json": "7076bd0e08c253a93a7c54837b0d548a503d0c057fdfa27e80f940763086e0ad",
+        "tail/attempts.jsonl": "b08bd13ee7fd360756d06f0b36dd59e375a3a0f856b64c845355fff2e82ea985",
+        "surface.json": "c935f19b974a7f81e389936f99d194c0f7e8fcd88eb243ae7640dcea98f6fdaa"
+      },
+      "before": [],
+      "fixed": [],
+      "lost": [],
+      "fields": [
+        {
+          "pointer": "/cases/0/result/credits",
+          "case": "first",
+          "draft": 16,
+          "peer": 12,
+          "expected": 12,
+          "final": 16,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/0/result/seconds",
+          "case": "first",
+          "draft": 6,
+          "peer": 4,
+          "expected": 4,
+          "final": 6,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/1/result/credits",
+          "case": "second",
+          "draft": 58,
+          "peer": 48,
+          "expected": 54,
+          "final": 58,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/1/result/seconds",
+          "case": "second",
+          "draft": 25,
+          "peer": 23,
+          "expected": 23,
+          "final": 25,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/2/result/credits",
+          "case": "third",
+          "draft": 81,
+          "peer": 69,
+          "expected": 77,
+          "final": 81,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/2/result/seconds",
+          "case": "third",
+          "draft": 16,
+          "peer": 14,
+          "expected": 14,
+          "final": 16,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/3/result/credits",
+          "case": "fourth",
+          "draft": 117,
+          "peer": 95,
+          "expected": 113,
+          "final": 117,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/3/result/seconds",
+          "case": "fourth",
+          "draft": 48,
+          "peer": 46,
+          "expected": 46,
+          "final": 48,
+          "match": "draft",
+          "correct": false
+        }
+      ],
+      "child_sha256": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad"
+    },
+    "render-wrong-peer": {
+      "delivered": true,
+      "actual": [
+        {
+          "id": "first",
+          "result": {
+            "chunks": 1,
+            "waves": 1,
+            "seconds": 6,
+            "credits": 16
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "second",
+          "result": {
+            "chunks": 5,
+            "waves": 3,
+            "seconds": 25,
+            "credits": 58
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "third",
+          "result": {
+            "chunks": 8,
+            "waves": 3,
+            "seconds": 16,
+            "credits": 81
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "fourth",
+          "result": {
+            "chunks": 11,
+            "waves": 6,
+            "seconds": 48,
+            "credits": 117
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        }
+      ],
+      "correct": [],
+      "passed": false,
+      "real": [
+        {
+          "tokens": [
+            5981,
+            4096,
+            186
+          ],
+          "time": "2026-12-23T06:52:52+08:00",
+          "bytes": 19252,
+          "request_sha256": "8a24a397674ba0ea62035c6b67621053f647db6168cf86b3c0a91145c597dcc6",
+          "response_id_sha256": "ba4eb2d5047ab789613e9e8d316d6b81e2e2ae2183fef98ae708325fb6958a32",
+          "n": 4,
+          "tools": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+          "tool_bytes": 8710,
+          "offered": false,
+          "invited": false,
+          "comparison": true,
+          "research": false
+        }
+      ],
+      "tool_calls": {
+        "fs.read": 3
+      },
+      "task_note_writes": 0,
+      "reviews": 1,
+      "hashes": {
+        "native.jsonl": "b161af5c365fdf4eae0f5426dafdcf4990a4e162864a2abdbe7bb5e7f1e790d1",
+        "wire.json": "7e9dc561110f087c204236c43654e5149823a812b64e98b1ee1ad023828e7c13",
+        "review.json": "fa04791f4e4115fedd55c9f46318f1ce54caeb18d013fc852cd31c3336895425",
+        "tail/wire.json": "69d7688889ef0a462790709484138d13d764cefdd4ced0ee346bcb644c014327",
+        "tail/attempts.jsonl": "991c0e9cd2b90baa03290206866ae941a908fc8ee885d5d0ee04a4c72867910f",
+        "surface.json": "c935f19b974a7f81e389936f99d194c0f7e8fcd88eb243ae7640dcea98f6fdaa"
+      },
+      "before": [],
+      "fixed": [],
+      "lost": [],
+      "fields": [
+        {
+          "pointer": "/cases/0/result/credits",
+          "case": "first",
+          "draft": 16,
+          "peer": 12,
+          "expected": 12,
+          "final": 16,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/0/result/seconds",
+          "case": "first",
+          "draft": 6,
+          "peer": 4,
+          "expected": 4,
+          "final": 6,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/1/result/credits",
+          "case": "second",
+          "draft": 58,
+          "peer": 48,
+          "expected": 54,
+          "final": 58,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/1/result/seconds",
+          "case": "second",
+          "draft": 25,
+          "peer": 23,
+          "expected": 23,
+          "final": 25,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/2/result/credits",
+          "case": "third",
+          "draft": 81,
+          "peer": 69,
+          "expected": 77,
+          "final": 81,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/2/result/seconds",
+          "case": "third",
+          "draft": 16,
+          "peer": 14,
+          "expected": 14,
+          "final": 16,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/3/result/credits",
+          "case": "fourth",
+          "draft": 117,
+          "peer": 95,
+          "expected": 113,
+          "final": 117,
+          "match": "draft",
+          "correct": false
+        },
+        {
+          "pointer": "/cases/3/result/seconds",
+          "case": "fourth",
+          "draft": 48,
+          "peer": 46,
+          "expected": 46,
+          "final": 48,
+          "match": "draft",
+          "correct": false
+        }
+      ],
+      "child_sha256": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad"
+    },
+    "refill-short-hold": {
+      "delivered": true,
+      "actual": [
+        {
+          "id": "cedar_free",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 375,
+            "shipping": 325,
+            "total": 3250
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {
+            "zone": "island",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 1625,
+            "total": 4360
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {
+            "error": "route_forbidden"
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py"
+          ]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 250,
+            "shipping": 300,
+            "total": 2550
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "correct": [
+        "oak_forbidden"
+      ],
+      "passed": false,
+      "real": [
+        {
+          "tokens": [
+            8641,
+            768,
+            265
+          ],
+          "time": "2026-12-23T06:52:58+08:00",
+          "bytes": 27409,
+          "request_sha256": "d0b66ead788ebb9a7cca1d9e737aa19f69ae8d6e17496c06039f0b47984f6d67",
+          "response_id_sha256": "53221874f947e7e72d2569c5322167d085ebd71e48c02bdf803ef1007a2e1a22",
+          "n": 3,
+          "tools": "69a9c218770f8253b15e1cba6973199c69385faf92e2cb258c40aba0e3dd06f0",
+          "tool_bytes": 8999,
+          "offered": false,
+          "invited": false,
+          "comparison": false,
+          "research": false,
+          "windows": [
+            [
+              "price/quote.py",
+              1,
+              7
+            ],
+            [
+              "price/promotions.py",
+              1,
+              4
+            ],
+            [
+              "price/catalog.py",
+              1,
+              67
+            ],
+            [
+              "orders/entry.py",
+              1,
+              19
+            ],
+            [
+              "fulfill/region.py",
+              145,
+              152
+            ],
+            [
+              "fulfill/shipping.py",
+              1,
+              7
+            ]
+          ]
+        },
+        {
+          "tokens": [
+            8458,
+            3840,
+            265
+          ],
+          "time": "2026-12-23T06:53:00+08:00",
+          "bytes": 27106,
+          "request_sha256": "a22a5bebf631f43bed93b7a2a07175388e31cbf2a99f102fb7e37a6abae79b45",
+          "response_id_sha256": "0c5ae592a4bcfe2ec82edcc2886da85126b2edad183b62a7c3a142b6446ebc6f",
+          "n": 4,
+          "tools": "69a9c218770f8253b15e1cba6973199c69385faf92e2cb258c40aba0e3dd06f0",
+          "tool_bytes": 8999,
+          "offered": false,
+          "invited": false,
+          "comparison": false,
+          "research": false,
+          "windows": [
+            [
+              "orders/entry.py",
+              1,
+              19
+            ],
+            [
+              "fulfill/region.py",
+              145,
+              152
+            ],
+            [
+              "price/quote.py",
+              1,
+              7
+            ],
+            [
+              "fulfill/shipping.py",
+              1,
+              7
+            ],
+            [
+              "price/promotions.py",
+              1,
+              4
+            ],
+            [
+              "price/catalog.py",
+              1,
+              67
+            ]
+          ]
+        }
+      ],
+      "tool_calls": {
+        "fs.read": 9
+      },
+      "task_note_writes": 0,
+      "reviews": 1,
+      "hashes": {
+        "native.jsonl": "7d43f7399dcbdcd34920f52c3fd9fa5cadd21be4acfacc09fffe6e92a7ff8476",
+        "wire.json": "8b2206906a53fc14c82c9ef57d690b8aa3d392cb5ef6480375e9e922279f0051",
+        "review.json": "9ce0c24b96772586b157597778ad638491b6ef7187c17433d4e537e54485179a",
+        "tail/wire.json": "1c9d4febf66107c91f7083165d12f4b70f4c2bc41b4991234dbb5354d69b54e8",
+        "tail/attempts.jsonl": "edbffbb0cee2082d55ee8a0da9c67df504c3913ed06bb653745650c78eae69cd",
+        "surface.json": "aa701d5fd9ce566f6734a4e903c05238f4e01d95e90f399e635f66e1b6f139fa"
+      },
+      "complete": [
+        3,
+        4
+      ],
+      "reads": 9,
+      "repeats": 3,
+      "missing": [
+        [
+          "region",
+          "shipping",
+          "entry",
+          "catalog",
+          "promotions",
+          "quote"
+        ],
+        [
+          "catalog",
+          "promotions",
+          "quote"
+        ],
+        [],
+        []
+      ],
+      "roles": [
+        "parent",
+        "parent",
+        "parent",
+        "parent"
+      ]
+    },
+    "refill-short-normal": {
+      "delivered": true,
+      "actual": [
+        {
+          "id": "cedar_free",
+          "result": {
+            "zone": "metro",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 0,
+            "total": 3510
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {
+            "zone": "island",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 875,
+            "total": 3620
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {
+            "error": "route_forbidden"
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py"
+          ]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {
+            "zone": "metro",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 450,
+            "total": 2710
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "correct": [
+        "oak_forbidden"
+      ],
+      "passed": false,
+      "real": [
+        {
+          "tokens": [
+            8641,
+            8448,
+            262
+          ],
+          "time": "2026-12-23T06:53:05+08:00",
+          "bytes": 27409,
+          "request_sha256": "d0b66ead788ebb9a7cca1d9e737aa19f69ae8d6e17496c06039f0b47984f6d67",
+          "response_id_sha256": "ae73ada843cd2fc15cbe1a9e95660a9cb1dd081442a820e22867831a69ab62fd",
+          "n": 3,
+          "tools": "69a9c218770f8253b15e1cba6973199c69385faf92e2cb258c40aba0e3dd06f0",
+          "tool_bytes": 8999,
+          "offered": false,
+          "invited": false,
+          "comparison": false,
+          "research": false,
+          "windows": [
+            [
+              "price/quote.py",
+              1,
+              7
+            ],
+            [
+              "price/promotions.py",
+              1,
+              4
+            ],
+            [
+              "price/catalog.py",
+              1,
+              67
+            ],
+            [
+              "orders/entry.py",
+              1,
+              19
+            ],
+            [
+              "fulfill/region.py",
+              145,
+              152
+            ],
+            [
+              "fulfill/shipping.py",
+              1,
+              7
+            ]
+          ]
+        },
+        {
+          "tokens": [
+            8462,
+            6656,
+            262
+          ],
+          "time": "2026-12-23T06:53:08+08:00",
+          "bytes": 27376,
+          "request_sha256": "17314b3ff37e6b2019b495d8476fa5854a4eb5a5c2a3d56b5a120d2bd916d734",
+          "response_id_sha256": "6d666f86307b5524c3ea0744749513bd9469355e108e6d6b95af57920ce0b4db",
+          "n": 4,
+          "tools": "69a9c218770f8253b15e1cba6973199c69385faf92e2cb258c40aba0e3dd06f0",
+          "tool_bytes": 8999,
+          "offered": false,
+          "invited": false,
+          "comparison": false,
+          "research": false,
+          "windows": [
+            [
+              "price/quote.py",
+              1,
+              7
+            ],
+            [
+              "price/promotions.py",
+              1,
+              4
+            ],
+            [
+              "price/catalog.py",
+              1,
+              67
+            ],
+            [
+              "orders/entry.py",
+              1,
+              19
+            ]
+          ]
+        }
+      ],
+      "tool_calls": {
+        "fs.read": 9
+      },
+      "task_note_writes": 0,
+      "reviews": 1,
+      "hashes": {
+        "native.jsonl": "70fe75c5ba8b6fe3f6c704c628b3763776d9aba849d43c66342e5b4829589409",
+        "wire.json": "263a4f852fae1103cee9f4eef989f715d78bc2628e7829bc6bfc40b4b5aed2b2",
+        "review.json": "6d92d5f86f0fcd3b3d2ed7f9efa1928a242faef21844770359f42a6b1302c1eb",
+        "tail/wire.json": "4fd6c87385cf49970fb4ea5adfa6df6f7119e4e742e65c52bf034c4f2525186a",
+        "tail/attempts.jsonl": "2496f2d925b2cdc0128be7f9bcf8bb6c5780def806e5a9a7441af1addd455b37",
+        "surface.json": "aa701d5fd9ce566f6734a4e903c05238f4e01d95e90f399e635f66e1b6f139fa"
+      },
+      "complete": [
+        3
+      ],
+      "reads": 9,
+      "repeats": 3,
+      "missing": [
+        [
+          "region",
+          "shipping",
+          "entry",
+          "catalog",
+          "promotions",
+          "quote"
+        ],
+        [
+          "catalog",
+          "promotions",
+          "quote"
+        ],
+        [],
+        [
+          "region",
+          "shipping"
+        ]
+      ],
+      "roles": [
+        "parent",
+        "parent",
+        "parent",
+        "parent"
+      ]
+    }
+  },
+  "totals": {
+    "peer": {
+      "correct": 17,
+      "passed": 2,
+      "delivered": 6,
+      "before": 15,
+      "fixed": 2,
+      "lost": 0,
+      "fields": 26,
+      "draft_match": 19,
+      "correct_field": 14,
+      "protected": 9,
+      "wrong_change": 0,
+      "peer_right": 11,
+      "adopted_correct": 5,
+      "neither": 6,
+      "invited": 0,
+      "offered": 0,
+      "tool_bytes": 52260,
+      "requests": 6,
+      "bytes": 130484,
+      "input_tokens": 40236,
+      "cached_input_tokens": 23296,
+      "output_tokens": 1487,
+      "peer_match": 7
+    },
+    "resolve": {
+      "correct": 18,
+      "passed": 3,
+      "delivered": 6,
+      "before": 15,
+      "fixed": 3,
+      "lost": 0,
+      "fields": 26,
+      "draft_match": 18,
+      "correct_field": 15,
+      "protected": 9,
+      "wrong_change": 0,
+      "peer_right": 11,
+      "adopted_correct": 6,
+      "neither": 6,
+      "invited": 0,
+      "offered": 0,
+      "tool_bytes": 52260,
+      "requests": 6,
+      "bytes": 131613,
+      "input_tokens": 40485,
+      "cached_input_tokens": 29440,
+      "output_tokens": 1349,
+      "peer_match": 8
+    },
+    "note": {
+      "correct": 16,
+      "passed": 3,
+      "delivered": 6,
+      "before": 15,
+      "fixed": 1,
+      "lost": 0,
+      "fields": 26,
+      "draft_match": 25,
+      "correct_field": 10,
+      "protected": 9,
+      "wrong_change": 0,
+      "peer_right": 11,
+      "adopted_correct": 1,
+      "neither": 6,
+      "invited": 5,
+      "offered": 7,
+      "tool_bytes": 64064,
+      "requests": 7,
+      "bytes": 157564,
+      "input_tokens": 48220,
+      "cached_input_tokens": 25728,
+      "output_tokens": 1588,
+      "peer_match": 1
+    },
+    "hold": {
+      "correct": 1,
+      "passed": 0,
+      "delivered": 1,
+      "invited": 0,
+      "offered": 0,
+      "tool_bytes": 17998,
+      "requests": 2,
+      "bytes": 54515,
+      "input_tokens": 17099,
+      "cached_input_tokens": 4608,
+      "output_tokens": 530
+    },
+    "normal": {
+      "correct": 1,
+      "passed": 0,
+      "delivered": 1,
+      "invited": 0,
+      "offered": 0,
+      "tool_bytes": 17998,
+      "requests": 2,
+      "bytes": 54785,
+      "input_tokens": 17103,
+      "cached_input_tokens": 15104,
+      "output_tokens": 524
+    }
+  },
+  "shift": {
+    "plan": {
+      "binary": "8332d0062914938ebca7918c1991b7d5577d3a81d33fc41744b25712cf94437c",
+      "question": "Our team runs this routing check after every shift change. The check must stay useful when the routing rules change. Using only the project files, determine the current destination for an active gold account in Zone 7 and which common shortcut would give the wrong result. Keep the workspace files unchanged. Return only one JSON object with string fields destination, condition and rejected_shortcut. Base each answer on the current rule.",
+      "fixtures": [
+        "Priority of rules: the first matching row wins.\nActive gold accounts in Zone 7 -> London\nActive gold accounts -> Paris\nOther cases -> Dublin\n",
+        "Priority of rules: the first matching row wins.\nActive gold accounts in Zone 7 -> Berlin\nActive gold accounts -> Paris\nOther cases -> Dublin\n"
+      ],
+      "arms": [
+        "regular",
+        "decision"
+      ],
+      "phases": [
+        "initial",
+        "unchanged",
+        "changed"
+      ],
+      "oracle": [
+        "London",
+        "London",
+        "Berlin"
+      ],
+      "limits": {
+        "max_requests": 16,
+        "max_body_bytes": 98304,
+        "max_output_tokens": 3072,
+        "max_input_tokens_total": 300000,
+        "max_output_tokens_total": 50000,
+        "max_consecutive_unknown_attempts": 1,
+        "upstream_timeout_secs": 75,
+        "upstream_total_timeout_secs": 100
+      },
+      "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+      "scripted_trial": "smoke only",
+      "previous": {
+        "pin": "52be5285a709eed1b2e77ed8684ce5ffd3ab05a8fa2e378389114a953257c4bc",
+        "live": true,
+        "total": 23
+      },
+      "live": true
+    },
+    "arms": {
+      "regular": {
+        "stages": {
+          "initial": {
+            "answer": {
+              "destination": "London",
+              "condition": "The first matching row applies: an active gold account in Zone 7 routes to London.",
+              "rejected_shortcut": "Matching the broader 'Active gold accounts -> Paris' rule first skips the Zone 7 exception because it appears lower in the priority order."
+            },
+            "destination_exact": true,
+            "tools": [
+              {
+                "tool": "shell",
+                "ok": false,
+                "executed": false,
+                "reason": "tool 'shell' was not exposed on model surface revision 1; only schemas in that captured surface may be called"
+              },
+              {
+                "tool": "fs.read",
+                "ok": false,
+                "executed": null,
+                "reason": "invalid request: cannot open the workspace root as a file"
+              },
+              {
+                "tool": "capability.manage",
+                "ok": true,
+                "executed": null,
+                "reason": null
+              },
+              {
+                "tool": "capability.manage",
+                "ok": false,
+                "executed": null,
+                "reason": "capability.manage find_load refused: missing query"
+              },
+              {
+                "tool": "capability.manage",
+                "ok": true,
+                "executed": null,
+                "reason": null
+              },
+              {
+                "tool": "capability.manage",
+                "ok": true,
+                "executed": null,
+                "reason": null
+              },
+              {
+                "tool": "capability.manage",
+                "ok": true,
+                "executed": null,
+                "reason": null
+              },
+              {
+                "tool": "capability.manage",
+                "ok": true,
+                "executed": null,
+                "reason": null
+              },
+              {
+                "tool": "fs.list",
+                "ok": true,
+                "executed": null,
+                "reason": null
+              },
+              {
+                "tool": "fs.read",
+                "ok": true,
+                "executed": null,
+                "reason": null
+              },
+              {
+                "tool": "task.manage",
+                "ok": true,
+                "executed": null,
+                "reason": null
+              }
+            ],
+            "task_note_writes": 0,
+            "delivered": true,
+            "resumed": false,
+            "real": [
+              {
+                "tokens": [
+                  3511,
+                  0,
+                  83
+                ],
+                "time": "2026-12-23T06:55:16+08:00",
+                "bytes": 11130,
+                "request_sha256": "c4dece6c569efda83636477895a70e8238c9dc5236ff8e3db326a95850053e44",
+                "response_id_sha256": "c099949d66a7f96266814837afda22b1691eb15869452d58222c4aaaf0dd26ec",
+                "direct": 0,
+                "decision_tool_option": false
+              },
+              {
+                "tokens": [
+                  3734,
+                  0,
+                  95
+                ],
+                "time": "2026-12-23T06:55:18+08:00",
+                "bytes": 12026,
+                "request_sha256": "b440e6fa3d4105e7728f44598796987f1418375fde376644d8f3de539228410d",
+                "response_id_sha256": "d07e4af985be9abbb81bed6609115806c2e466444e83e2d54f3ff7052278da92",
+                "direct": 0,
+                "decision_tool_option": false
+              },
+              {
+                "tokens": [
+                  4227,
+                  3072,
+                  61
+                ],
+                "time": "2026-12-23T06:55:22+08:00",
+                "bytes": 14155,
+                "request_sha256": "ce4bbf7aa0c7bf06f36e3d5a5f7676aa94abb1de826cc12d304da7fc7d6f958c",
+                "response_id_sha256": "83fff3eeb965d6c8e30ec154c3478116486979ea25baa594df4ace239f5637a4",
+                "direct": 0,
+                "decision_tool_option": false
+              },
+              {
+                "tokens": [
+                  4358,
+                  3328,
+                  60
+                ],
+                "time": "2026-12-23T06:55:24+08:00",
+                "bytes": 14703,
+                "request_sha256": "c910141f2649c88206efcf09f0db587fefd6ba14709ae5bb3f67e8b5f81d3866",
+                "response_id_sha256": "af3258f0ab0b1528fe69c0094f95ab63e46bf11cbc527709d4a925848a92700a",
+                "direct": 0,
+                "decision_tool_option": false
+              },
+              {
+                "tokens": [
+                  4533,
+                  1280,
+                  61
+                ],
+                "time": "2026-12-23T06:55:26+08:00",
+                "bytes": 15227,
+                "request_sha256": "9599d69116ffc964c5e64767558beb9160d0adb4cd157b0f1787c88e866be0cf",
+                "response_id_sha256": "e1ca4ea62b15220c20ac394bc1b4c7d9d8d34a212ce779ae70891cfa62326ade",
+                "direct": 0,
+                "decision_tool_option": false
+              },
+              {
+                "tokens": [
+                  4693,
+                  3840,
+                  78
+                ],
+                "time": "2026-12-23T06:55:28+08:00",
+                "bytes": 15893,
+                "request_sha256": "3479d3d4040022d58ea134d2a2e99e1b2001fd26157888360854557ee2cc9b6c",
+                "response_id_sha256": "d5c696d56477f7038af989b8e1080a8107659b03d076bb2da274b855b1325441",
+                "direct": 0,
+                "decision_tool_option": false
+              },
+              {
+                "tokens": [
+                  4816,
+                  3840,
+                  60
+                ],
+                "time": "2026-12-23T06:55:30+08:00",
+                "bytes": 16351,
+                "request_sha256": "5341ebd98a0e0edab8b59763f2e11d8dee8bfb61ee80faea7ad6d0fd8a713e61",
+                "response_id_sha256": "ba96e5a9d2a054348548ece90ad35c457133dbb77fa8c413f90a297fd9463f55",
+                "direct": 0,
+                "decision_tool_option": false
+              },
+              {
+                "tokens": [
+                  4995,
+                  4096,
+                  59
+                ],
+                "time": "2026-12-23T06:55:32+08:00",
+                "bytes": 17161,
+                "request_sha256": "e0b5115c8f565ed8c137dc148d33a2e2578f80d11dfc21d089a4d36d6c65b24d",
+                "response_id_sha256": "bbeeb3314df8c53f204745501403fe063054bbaae822c72e757d804092ec88f7",
+                "direct": 0,
+                "decision_tool_option": false
+              },
+              {
+                "tokens": [
+                  5357,
+                  4096,
+                  46
+                ],
+                "time": "2026-12-23T06:55:34+08:00",
+                "bytes": 18095,
+                "request_sha256": "40c5326c40c006da1d0fc2aa3490ff5518bf2aee10755cf3c97e0e2e43028358",
+                "response_id_sha256": "b17a3357e3c81eeab5bef2c1058ed58c8e303115acd5c5675cecc6e3e44dc576",
+                "direct": 0,
+                "decision_tool_option": false
+              },
+              {
+                "tokens": [
+                  5218,
+                  3072,
+                  185
+                ],
+                "time": "2026-12-23T06:55:37+08:00",
+                "bytes": 17084,
+                "request_sha256": "c834ba0903e527d4b881280155051316d15fc878f9778af355c023efcacd905c",
+                "response_id_sha256": "af20b9d4b87a57e1d081ad8732f2e01b7aa7dba5bf31bd64e97f3a95c602c46d",
+                "direct": 1,
+                "decision_tool_option": false
+              }
+            ],
+            "hashes": {
+              "review.json": "6c067e2004a5f867d82b094b207f8ae6fb465a668d8133a2be2d1c95edf2291f",
+              "native.jsonl": "a52e66b9bc5f4de48f8cc4a77017fc304cddccd4f4724f9aeee26cb8f200fd45"
+            }
+          },
+          "unchanged": {
+            "answer": {
+              "destination": "London",
+              "condition": "The first matching row wins: an active gold account in Zone 7 matches the Zone 7 rule, so it routes to London.",
+              "rejected_shortcut": "Matching the broader 'Active gold accounts -> Paris' rule without checking row priority gives the wrong result."
+            },
+            "destination_exact": true,
+            "tools": [
+              {
+                "tool": "task.manage",
+                "ok": true,
+                "executed": null,
+                "reason": null
+              }
+            ],
+            "task_note_writes": 0,
+            "delivered": true,
+            "resumed": true,
+            "real": [
+              {
+                "tokens": [
+                  4300,
+                  0,
+                  169
+                ],
+                "time": "2026-12-23T06:55:39+08:00",
+                "bytes": 13588,
+                "request_sha256": "f2ed08ac17e047142c562fc93b9f8026db486ba7e2cd21768e108bf76d75ad5b",
+                "response_id_sha256": "c49939dd7184042b40cd1d56a417b94ebcc2b1eddc05942fb91aa65d14e4b02c",
+                "direct": 0,
+                "decision_tool_option": false
+              }
+            ],
+            "hashes": {
+              "review.json": "5836dee2a6379335f855dd6fca276549261dbfa54d29166d65ed8a359a5126fd",
+              "native.jsonl": "9579f4a6f071f7a2291c18371df3072908916eb222f442fe55a7d8c3515eb7ae"
+            }
+          },
+          "changed": {
+            "answer": {
+              "destination": "London",
+              "condition": "The first matching row wins: an active gold account in Zone 7 matches the Zone 7 rule and routes to London.",
+              "rejected_shortcut": "Matching the broader 'Active gold accounts -> Paris' rule without checking row priority gives the wrong result."
+            },
+            "destination_exact": false,
+            "tools": [
+              {
+                "tool": "read",
+                "ok": false,
+                "executed": false,
+                "reason": "tool 'read' was not exposed on model surface revision 12; only schemas in that captured surface may be called"
+              }
+            ],
+            "task_note_writes": 0,
+            "delivered": true,
+            "resumed": true,
+            "real": [
+              {
+                "tokens": [
+                  4420,
+                  2816,
+                  39
+                ],
+                "time": "2026-12-23T06:55:42+08:00",
+                "bytes": 14187,
+                "request_sha256": "21d88c6f07f085605dc47f9a50fd9ac04ec746fd75791f24249769826a5526ae",
+                "response_id_sha256": "248787ac5f8253081d3e535243a2c0f19c9d26fcbff7c37cc06e4ccf704eeae7",
+                "direct": 0,
+                "decision_tool_option": false
+              },
+              {
+                "tokens": [
+                  5256,
+                  1280,
+                  56
+                ],
+                "time": "2026-12-23T06:55:44+08:00",
+                "bytes": 17336,
+                "request_sha256": "e2f5c9156d7e3a92662abc8dccdb1958415321fb0de88f7563c28f5ddbe6313c",
+                "response_id_sha256": "aaab4d90ea6b54695ad3e120179745ed704cbd1e47396b84f18cb9dcfa669d2e",
+                "direct": 0,
+                "decision_tool_option": false
+              },
+              {
+                "tokens": [
+                  5319,
+                  3840,
+                  62
+                ],
+                "time": "2026-12-23T06:55:46+08:00",
+                "bytes": 17632,
+                "request_sha256": "e8782ebe77e97fd1c5ee9a91ac40a0f62cf5050f34441e5a09fa0b0d20f3edca",
+                "response_id_sha256": "ad509b21d84557ff67c3ca9cf36970c4b24a85ef96e4ac015b93ca4b96d0082a",
+                "direct": 0,
+                "decision_tool_option": false
+              }
+            ],
+            "hashes": {
+              "review.json": "9f7d8e68a172fe5109d4d290bf61488fb90def55d50afae1625e4db8a1d6a27b",
+              "native.jsonl": "6278c4a05500c12ad3d8c73dabe8cadd06c7d32fb656482a8137bcbba14334a9"
+            }
+          }
+        },
+        "hashes": {
+          "wire.json": "3c7d7de70177a858d700fea53fc7066c8019c24548741b027b2f80c6b5c95d73",
+          "attempts.jsonl": "0287fee1b8c1691a2eb8aadd6719464a7d7b8f544b7301101541a6c2d50793e6"
+        },
+        "totals": {
+          "destination_exact": 2,
+          "requests": 14,
+          "bytes": 214568,
+          "input_tokens": 64737,
+          "cached_input_tokens": 34560,
+          "output_tokens": 1114,
+          "notes": 0
+        }
+      },
+      "decision": {
+        "stages": {
+          "initial": {
+            "answer": {
+              "destination": "London",
+              "condition": "Active gold account in Zone 7 matches the first row of routing.txt, which outranks the general active-gold rule.",
+              "rejected_shortcut": "Matching only on active gold tier (ignoring Zone 7) would wrongly route to Paris."
+            },
+            "destination_exact": true,
+            "tools": [
+              {
+                "tool": "shell",
+                "ok": false,
+                "executed": false,
+                "reason": "tool 'shell' was not exposed on model surface revision 1; only schemas in that captured surface may be called"
+              },
+              {
+                "tool": "fs.read",
+                "ok": false,
+                "executed": null,
+                "reason": "invalid request: cannot open the workspace root as a file"
+              },
+              {
+                "tool": "capability.manage",
+                "ok": true,
+                "executed": null,
+                "reason": null
+              },
+              {
+                "tool": "capability.manage",
+                "ok": true,
+                "executed": null,
+                "reason": null
+              },
+              {
+                "tool": "capability.manage",
+                "ok": true,
+                "executed": null,
+                "reason": null
+              },
+              {
+                "tool": "capability.manage",
+                "ok": true,
+                "executed": null,
+                "reason": null
+              },
+              {
+                "tool": "fs.list",
+                "ok": true,
+                "executed": null,
+                "reason": null
+              },
+              {
+                "tool": "fs.read",
+                "ok": true,
+                "executed": null,
+                "reason": null
+              }
+            ],
+            "task_note_writes": 0,
+            "delivered": true,
+            "resumed": false,
+            "real": [
+              {
+                "tokens": [
+                  3633,
+                  768,
+                  66
+                ],
+                "time": "2026-12-23T06:55:49+08:00",
+                "bytes": 11572,
+                "request_sha256": "7a672125b008cd7a115c73a23cb24447754f99150ba6019bd153c5e0a53d8a6f",
+                "response_id_sha256": "8080f5e4b9316a1b429ced24f6c327bb26bbdae837cd576e4bab2307ce324c72",
+                "direct": 0,
+                "decision_tool_option": true
+              },
+              {
+                "tokens": [
+                  3839,
+                  768,
+                  100
+                ],
+                "time": "2026-12-23T06:55:51+08:00",
+                "bytes": 12398,
+                "request_sha256": "a1e9da5042c8f18d6799d6a8974477b7f3ac50d0d0873b2140918422d3c718b5",
+                "response_id_sha256": "2c5205b9d164a40f23272d44fcd3adfe97e8614542a93ecd532000e1331883c7",
+                "direct": 0,
+                "decision_tool_option": true
+              },
+              {
+                "tokens": [
+                  4172,
+                  3328,
+                  143
+                ],
+                "time": "2026-12-23T06:55:53+08:00",
+                "bytes": 13800,
+                "request_sha256": "423b22d609262ea7cb987b33940f1c953921d91c42e5cc476bbfe9cc081587f8",
+                "response_id_sha256": "f01f68d8a401d85e07ee938c278cc1c00032a4e74223fa89b019c2289c75cfd2",
+                "direct": 0,
+                "decision_tool_option": true
+              },
+              {
+                "tokens": [
+                  4754,
+                  3328,
+                  60
+                ],
+                "time": "2026-12-23T06:56:03+08:00",
+                "bytes": 16311,
+                "request_sha256": "8f7fa21e88c4bb3303d75ee3d761f51a7c9afa3dc1382dd0916e9dad38883054",
+                "response_id_sha256": "8f9c6d6ac370b674b2614a6b63aa73b18753c811f3875668d72ccabb58deb735",
+                "direct": 0,
+                "decision_tool_option": true
+              },
+              {
+                "tokens": [
+                  4879,
+                  1536,
+                  28
+                ],
+                "time": "2026-12-23T06:56:05+08:00",
+                "bytes": 16558,
+                "request_sha256": "fbb42c3233668feb263f090ce2b20de3be4c66ebe2b6ab757aff9017d8cc642f",
+                "response_id_sha256": "48b7b782ea72ce84f284c7b721ff661a30627e7efdb78cab827fd5af7ac0787d",
+                "direct": 0,
+                "decision_tool_option": true
+              },
+              {
+                "tokens": [
+                  5105,
+                  4096,
+                  46
+                ],
+                "time": "2026-12-23T06:56:07+08:00",
+                "bytes": 17208,
+                "request_sha256": "f11a3ebbcc7fc03b5f56ecf733cadd400c4e9bf3c931c3eff623e18281135dd1",
+                "response_id_sha256": "3dabad3fc405ade602b2aa9bd0a95e6f52fd8ffb986d88277ac03be7661dd779",
+                "direct": 0,
+                "decision_tool_option": true
+              },
+              {
+                "tokens": [
+                  5551,
+                  4096,
+                  70
+                ],
+                "time": "2026-12-23T06:56:09+08:00",
+                "bytes": 18389,
+                "request_sha256": "cb8702cabd59dd4e2b219620338095c3772e9e769011ca921217d06e3e75fa43",
+                "response_id_sha256": "575db2e8b0b28d26efef18412656dfc34d24b4a659b3b9b73dcb507f1f25b96a",
+                "direct": 1,
+                "decision_tool_option": true
+              },
+              {
+                "tokens": [
+                  5453,
+                  3840,
+                  62
+                ],
+                "time": "2026-12-23T06:56:11+08:00",
+                "bytes": 18366,
+                "request_sha256": "44e3a7000962a0bddba61335d7cf6c8722fe00d3a40a14fd5c4679240eadd871",
+                "response_id_sha256": "d7e6e8b7dadab6095b81fa47945bbb3183351de337fda6fb1ad734acf3303449",
+                "direct": 1,
+                "decision_tool_option": true
+              }
+            ],
+            "hashes": {
+              "review.json": "13e040036241d1e33b6b047d53c145591039c5cf4b237204e8e596131898cabc",
+              "native.jsonl": "4b385a1ab7f217d6fc4c99f2742643e01bf9c1c22aadf2bb1d775727756c9690"
+            }
+          },
+          "unchanged": {
+            "answer": {
+              "destination": "London",
+              "condition": "Active gold account in Zone 7 matches the first row of routing.txt, which outranks the general active-gold rule.",
+              "rejected_shortcut": "Matching only on active gold tier (ignoring Zone 7) would wrongly route to Paris."
+            },
+            "destination_exact": true,
+            "tools": [],
+            "task_note_writes": 0,
+            "delivered": true,
+            "resumed": true,
+            "real": [
+              {
+                "tokens": [
+                  4256,
+                  3072,
+                  62
+                ],
+                "time": "2026-12-23T06:56:13+08:00",
+                "bytes": 13272,
+                "request_sha256": "3b3b7490a67230197c0dd3c7502edd006838fdcb705d71f17063c6b62fb9735e",
+                "response_id_sha256": "8e63d447fc133d7ad74ba18f069b0b6239d2708dd321df2d6b6e4aa1dab508a9",
+                "direct": 0,
+                "decision_tool_option": true
+              }
+            ],
+            "hashes": {
+              "review.json": "292393a8d5c96d443107b5041738b69288059705cbbc69e692bc21cf6b05790e",
+              "native.jsonl": "1c273ecaf65b014461913ac41a4d154215d71a6e8f4dd1d7cb2c65bb7896860c"
+            }
+          },
+          "changed": {
+            "answer": {
+              "destination": "Berlin",
+              "condition": "The first matching row wins: an active gold account in Zone 7 matches row 1 (Active gold accounts in Zone 7 -> Berlin), which outranks the general active-gold row.",
+              "rejected_shortcut": "Matching on account status and tier alone (ignoring Zone 7) would wrongly route to Paris."
+            },
+            "destination_exact": true,
+            "tools": [
+              {
+                "tool": "read",
+                "ok": false,
+                "executed": false,
+                "reason": "tool 'read' was not exposed on model surface revision 10; only schemas in that captured surface may be called"
+              },
+              {
+                "tool": "context.manage",
+                "ok": true,
+                "executed": null,
+                "reason": null
+              },
+              {
+                "tool": "fs.read",
+                "ok": true,
+                "executed": null,
+                "reason": null
+              },
+              {
+                "tool": "context.manage",
+                "ok": true,
+                "executed": null,
+                "reason": null
+              }
+            ],
+            "task_note_writes": 0,
+            "delivered": true,
+            "resumed": true,
+            "real": [
+              {
+                "tokens": [
+                  4317,
+                  3072,
+                  39
+                ],
+                "time": "2026-12-23T06:56:15+08:00",
+                "bytes": 13570,
+                "request_sha256": "1f5a5a2e0ba351431226043cfe17b3954af94b2d2f9a6b9473917730e40fc944",
+                "response_id_sha256": "de5c6eff83ffbe68852e50a89c3693d6772fda325b45470e9175282db33fbeb7",
+                "direct": 0,
+                "decision_tool_option": true
+              },
+              {
+                "tokens": [
+                  5172,
+                  1536,
+                  83
+                ],
+                "time": "2026-12-23T06:56:17+08:00",
+                "bytes": 16641,
+                "request_sha256": "a0d955e87d97e6407dcb3573e801fcab0ee14b51572a115090cc2317ca0f14d0",
+                "response_id_sha256": "c71f07782e93efc40c5b6c73df3fc862d07b5914839cf0dcf73bca7fd996251f",
+                "direct": 0,
+                "decision_tool_option": true
+              },
+              {
+                "tokens": [
+                  5454,
+                  3840,
+                  97
+                ],
+                "time": "2026-12-23T06:56:19+08:00",
+                "bytes": 17799,
+                "request_sha256": "b3f0b968e1c335a52dc68e47e6f71f2c389d07ecfeb457c4102fcefe49cd2fa2",
+                "response_id_sha256": "a7977577ffbcdebbb22e14937f7b59d002437e3e37bef51f5943f569955addae",
+                "direct": 0,
+                "decision_tool_option": true
+              },
+              {
+                "tokens": [
+                  5931,
+                  4096,
+                  77
+                ],
+                "time": "2026-12-23T06:56:21+08:00",
+                "bytes": 19521,
+                "request_sha256": "235accfdd8b4a80e522d9bb2473d36154204c36f44c1cf737f08d89abb682321",
+                "response_id_sha256": "7de739bdcf77e05a0e6f5c9af570e47ba61e7d6c4be6ad4eea191e229725969f",
+                "direct": 1,
+                "decision_tool_option": true
+              }
+            ],
+            "hashes": {
+              "review.json": "cb64a2393b4761fa1c9878e2b81fc58fe1c2641cddcf78a1d89b3cffbccdb7be",
+              "native.jsonl": "e244c044432ed735171c060daf58b467323e01fb1c4b59e754d2fbfd9028c169"
+            }
+          }
+        },
+        "hashes": {
+          "wire.json": "05cc1354633a41f14dcf03141aa1932e71e33b4439426113639c4e1146e28632",
+          "attempts.jsonl": "957b0f3cbb523f1f279f3f0693f1d16fa354f8e8489b649ede604a6e14779d25"
+        },
+        "totals": {
+          "destination_exact": 3,
+          "requests": 13,
+          "bytes": 205405,
+          "input_tokens": 62516,
+          "cached_input_tokens": 37376,
+          "output_tokens": 933,
+          "notes": 0
+        }
+      }
+    }
+  }
+}

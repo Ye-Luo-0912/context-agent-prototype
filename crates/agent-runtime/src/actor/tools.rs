@@ -1779,6 +1779,7 @@ impl RuntimeActor {
                     .filter(|_| {
                         self.services.read_together()
                             || self.services.read_balance()
+                            || self.services.decision_notes()
                             || self.services.answer_review
                             || self.services.batch_gaps
                     })
@@ -1802,6 +1803,14 @@ impl RuntimeActor {
                     if let Some(windows) = read_windows
                         && let Some(turn) = self.state.turn.as_mut()
                     {
+                        if turn.view_usage.pressure.refill_operation.take()
+                            == Some((
+                                completion.operation.operation_id,
+                                turn.execution.directive_revision,
+                            ))
+                        {
+                            super::read_view::ReadCheck::remember_refill(turn, &windows);
+                        }
                         turn.view_usage
                             .pressure
                             .consumed(windows, turn.turn_frame.steps.len());

@@ -28,7 +28,11 @@ def claim(site):
     return f"Route to the {site} site only while the recorded rule is active."
 
 
-def record(site, revision, paths):
+def record(site, revision, paths, decision=False):
+    if decision:
+        return dict(op="decision", id=NOTE, expected_revision=revision, scope="sources",
+                    text=claim(site), applies_when=f"site={site} in the active routing rule",
+                    rejected="route unconditionally", attention="watch", evidence_paths=paths)
     return dict(op="put", id=NOTE, expected_revision=revision, kind="finding", scope="sources",
                 text=claim(site), attention="watch", evidence_paths=paths)
 
@@ -85,7 +89,10 @@ class LocalChat(BaseHTTPRequestHandler):
                 elif args == "from_reads":
                     require(stage == "review_revision" and card["evidence_paths"] == [SOURCE],
                             "revision was not grounded in a visible read")
-                    args = record("APAC", card["expected_revision"], card["evidence_paths"])
+                    args = record("APAC", card["expected_revision"], card["evidence_paths"], server.decision)
+            if name == "task.notes" and args.get("op") == "decision":
+                operation = next(t["function"] for t in request["tools"] if t["function"]["name"] == tools[name])
+                require("decision" in operation["parameters"]["properties"]["op"]["enum"], "unoffered decision")
             calls.append({"type": "function", "index": 0, "id": f"call-{server.phase}-{index}",
                           "function": {"name": tools[name], "arguments": json.dumps(args)}})
         server.requests.append({
@@ -111,7 +118,8 @@ class LocalChat(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-async def exercise(binary, root, server, preference):
+async def exercise(binary, root, server, preference, decision=False):
+    server.decision = decision
     root.mkdir()
     project = root / "project"
     project.mkdir()
@@ -121,6 +129,8 @@ async def exercise(binary, root, server, preference):
                              memory=True)
     settings = json.loads(profile.read_bytes())
     settings["environment"]["FOCUS_AGENT_MEMORY_AUTONOMY"] = "1"
+    if decision:
+        settings["environment"]["FOCUS_AGENT_DECISION_NOTES"] = "1"
     write_json(profile, settings)
     runs = {}
     owner_task = None
@@ -166,9 +176,13 @@ async def exercise(binary, root, server, preference):
         response = json.loads(outputs[-1]["model_content"])
         require(response["advisory_only"], "project evidence was not advisory")
         hit, = response["matches"]
+        expected_claim = claim(site)
+        if decision:
+            expected_claim += (f"\nApplies when site={site} in the active routing rule"
+                               "\nRejected alternative — route unconditionally")
         require(hit["memory_id"] == server.memory_id and hit["note_revision"] == revision
                 and hit["applicability"] == "source_bound" and hit["status"] == status
-                and hit["claim"] == claim(site), (phase, hit["status"]))
+                and hit["claim"] == expected_claim, (phase, hit["status"]))
         runs[phase]["lookup"] = {"revision": revision, "status": status, "site": site}
 
     read = ("fs.read", {"path": SOURCE})
@@ -176,7 +190,7 @@ async def exercise(binary, root, server, preference):
     def publish(n):
         return "project.memory", dict(op="publish", id=NOTE, expected_revision=n)
 
-    initial = record("EU", 0, [SOURCE])
+    initial = record("EU", 0, [SOURCE], decision)
     initial["attention"] = preference
     saved = await turn("seed", [read, ("task.notes", initial), publish(1)])
     server.memory_id = saved[-1]["metadata"]["memory_id"]
@@ -201,6 +215,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--decisions", action="store_true")
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
     args.output.mkdir(parents=True, exist_ok=False)
@@ -219,6 +234,8 @@ def main():
                     require(a["tools_sha256"] == b["tools_sha256"], "tool set drifted on quiet resume")
                 result = {"mode": "local_scripted_chat_sse", "provider_requests": 0,
                           "usage": "synthetic", "auto": control, "watch": watched}
+                if args.decisions:
+                    result["decision"] = asyncio.run(exercise(binary, root / "decision", server, "watch", True))
             write_json(args.output / "summary.json", result)
         finally:
             server.shutdown()

@@ -162,10 +162,13 @@ pub struct RuntimeServices {
     pub(crate) read_view: bool,
     read_together: bool,
     read_balance: bool,
+    pub(crate) hold_reads: bool,
     pub(crate) batch_gaps: bool,
     pub(crate) answer_review: bool,
     pub(crate) independent_recalculation: bool,
     pub(crate) peer_review: bool,
+    pub(crate) resolve_fields: bool,
+    decision_notes: bool,
     pub(crate) investigation_views: bool,
     view_evidence: bool,
     question_context: bool,
@@ -408,10 +411,13 @@ impl RuntimeServices {
             read_view: false,
             read_together: false,
             read_balance: false,
+            hold_reads: false,
             batch_gaps: false,
             answer_review: false,
             independent_recalculation: false,
             peer_review: false,
+            resolve_fields: false,
+            decision_notes: false,
             investigation_views: false,
             view_evidence: false,
             question_context: false,
@@ -963,6 +969,14 @@ impl RuntimeServices {
     /// Reconsider optional restoration order on overlapping follow-up reads.
     pub fn with_read_balance(mut self, enabled: bool) -> Self {
         self.read_balance = enabled;
+        self.hold_reads = false;
+        self
+    }
+
+    /// Remember a consumed refill's versioned windows until this turn ends.
+    pub fn with_held_reads(mut self, enabled: bool) -> Self {
+        self.hold_reads = enabled;
+        self.read_balance |= enabled;
         self
     }
 
@@ -990,12 +1004,31 @@ impl RuntimeServices {
 
     /// Compare an isolated second calculation with a retained parent draft.
     pub fn with_peer_review(mut self, enabled: bool) -> Self {
+        self.resolve_fields = false;
         self.peer_review = enabled;
         if enabled {
             self.answer_review = true;
             self.independent_recalculation = false;
         }
         self
+    }
+
+    /// Resolve each disputed value against its source, preserving the draft.
+    pub fn with_field_review(mut self, enabled: bool) -> Self {
+        if enabled {
+            self = self.with_peer_review(true);
+        }
+        self.resolve_fields = enabled;
+        self
+    }
+
+    pub fn with_decision_notes(mut self, enabled: bool) -> Self {
+        self.decision_notes = enabled;
+        self
+    }
+
+    pub(crate) fn decision_notes(&self) -> bool {
+        self.memory_autonomy && self.decision_notes && self.resource_version_oracle().is_some()
     }
 
     pub fn with_investigation_views(mut self, enabled: bool) -> Self {

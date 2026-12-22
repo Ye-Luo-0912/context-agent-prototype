@@ -893,6 +893,9 @@ impl RuntimeActor {
         if has_oracle && self.services.range_views() {
             super::read_view::recheck_ranges(turn, &mut related_paths);
         }
+        if has_oracle && self.services.hold_reads {
+            super::read_view::ReadCheck::recheck_held(turn, &mut related_paths);
+        }
         if has_oracle
             && let Some(reads) = super::read_view::ReadCheck::collect(
                 turn,

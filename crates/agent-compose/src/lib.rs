@@ -1508,12 +1508,15 @@ async fn compose_runtime(
         )
         .with_read_together(env.var("FOCUS_AGENT_READ_TOGETHER").as_deref() == Ok("1"))
         .with_read_balance(env.var("FOCUS_AGENT_READ_BALANCE").as_deref() == Ok("1"))
+        .with_held_reads(env.var("FOCUS_AGENT_READ_BALANCE").as_deref() == Ok("hold"))
         .with_read_review(
             env.var("FOCUS_AGENT_BATCH_GAPS").as_deref() == Ok("1"),
             answer_review.as_deref() == Ok("1"),
             answer_review.as_deref() == Ok("independent"),
         )
         .with_peer_review(answer_review.as_deref() == Ok("peer"))
+        .with_field_review(answer_review.as_deref() == Ok("resolve"))
+        .with_decision_notes(env.var("FOCUS_AGENT_DECISION_NOTES").as_deref() == Ok("1"))
         .with_investigation_views(env.var("FOCUS_AGENT_INVESTIGATION_VIEWS").as_deref() == Ok("1"))
         .with_view_evidence(env.var("FOCUS_AGENT_VIEW_EVIDENCE").as_deref() == Ok("1"))
         .with_question_context(env.var("FOCUS_AGENT_QUESTION_CONTEXT").as_deref() == Ok("1"))

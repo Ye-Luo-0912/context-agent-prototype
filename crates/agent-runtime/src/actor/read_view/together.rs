@@ -17,6 +17,8 @@ pub(in crate::actor) struct Pressure {
     /// Only the preceding consumed parent request, never a packing preview.
     before: Vec<FileBodyWindow>,
     consumed_steps: usize,
+    pub(in crate::actor) refill_operation: Option<(agent_contracts::OperationId, u64)>,
+    pub(super) held: Option<(u64, Vec<FileBodyWindow>)>,
     offered: bool,
     hints: u8,
 }
@@ -40,11 +42,11 @@ pub(super) fn requested(turn: &ActiveTurn) -> bool {
 }
 
 impl Pressure {
-    pub(super) fn consumed_steps(&self) -> usize {
+    pub(in crate::actor) fn consumed_steps(&self) -> usize {
         self.consumed_steps
     }
 
-    pub(super) fn previous(&self) -> &[FileBodyWindow] {
+    pub(in crate::actor) fn previous(&self) -> &[FileBodyWindow] {
         &self.before
     }
 

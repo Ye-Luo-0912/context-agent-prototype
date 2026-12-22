@@ -36,6 +36,7 @@ pub(super) struct EvidenceReview {
     requested_counterexample: Option<(String, u64, Arc<CounterexampleObservation>)>,
     exploration: Option<Exploration>,
     decision_draft: Option<FileBodyWindow>,
+    peer_disagreement: bool,
     original_outputs: BTreeMap<String, String>,
     file_review_notice: Option<String>,
     included_with: Option<PackedParentReview>,
@@ -1722,7 +1723,16 @@ impl RuntimeActor {
                         };
                     report
                 }
-                None if basis.is_peer() => peer::compare(&turn.turn_frame, basis, content),
+                None if basis.is_peer() => {
+                    let (text, disputed) = peer::compare(
+                        &turn.turn_frame,
+                        basis,
+                        content,
+                        self.services.resolve_fields,
+                    );
+                    turn.evidence_review.peer_disagreement = disputed;
+                    text
+                }
                 None => ReviewText::from_model(content),
             };
             if !basis.is_file_based()

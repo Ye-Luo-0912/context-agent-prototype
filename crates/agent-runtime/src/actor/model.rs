@@ -1864,6 +1864,17 @@ impl RuntimeActor {
                 .and_then(serde_json::Value::as_array_mut)
         {
             ops.push(serde_json::json!("attention"));
+            if self.services.decision_notes() {
+                ops.push(serde_json::json!("decision"));
+                properties["applies_when"] = serde_json::json!({
+                    "type":"string","minLength":1,"maxLength":agent_contracts::MAX_TASK_NOTE_TEXT,
+                    "description":"For op=decision only. Save a useful rule with id, expected_revision, text, applies_when, rejected and evidence_paths from whole files visible now. Use single lines, up to 400 characters including labels. Task-local."
+                });
+                properties["rejected"] = serde_json::json!({
+                    "type":"string","minLength":1,"maxLength":agent_contracts::MAX_TASK_NOTE_TEXT,
+                    "description":"For decision only. The alternative ruled out by the sources."
+                });
+            }
             properties["attention"] = serde_json::json!({
                 "type":"string","enum":["focus","background","watch","auto"],
                 "description":"Optional on put. Change via op=attention with id and expected_revision. Focus prefers one note, background defers it, watch flags changes to bound files, auto resets. Task only."
@@ -3123,6 +3134,7 @@ impl RuntimeActor {
                 ),
             );
         }
+        let mut seed_refill = false;
         // Try a bounded alternative only after pricing the ordinary pack.
         // Keep the latest batch intact. Older pure reads may be restored as
         // exact pages if this adds coverage without losing any existing page.
@@ -3143,28 +3155,14 @@ impl RuntimeActor {
             let original = &final_inputs.actual.body_cache_stats.file_body_windows;
             let missing = reads.missing(turn, original);
             let tail = &final_inputs.actual.input.turn_frame;
-            let only_reads = tail.steps.iter().all(|step| match step {
-                TurnFrameStep::AssistantToolCalls {
-                    calls,
-                    content,
-                    response_state,
-                } => {
-                    content.is_empty()
-                        && response_state.is_none()
-                        && !calls.is_empty()
-                        && calls.iter().all(|c| c.name == "fs.read")
-                }
-                TurnFrameStep::ToolResult {
-                    output,
-                    facts: Some(facts),
-                    ..
-                } => super::evidence_review::admitted_file_window(output, facts).is_some(),
-                _ => false,
-            });
-            if !missing.is_empty() && only_reads {
+            let holding = super::read_view::ReadCheck::held(turn).is_some();
+            if !missing.is_empty()
+                && let Some(keep) = super::read_view::refill::keep_tail(tail, holding)
+            {
                 let assembler = self.assembler.clone().with_read_balance(true);
                 let mut alternative = turn_frame.clone();
-                let excerpts = self.refill_excerpts(turn, &mut alternative, original, &missing);
+                let excerpts =
+                    self.refill_excerpts(turn, &mut alternative, original, &missing, keep);
                 for limit in (1..=8.min(original.len() + missing.len())).rev() {
                     let (input, stats) = self.assemble_model_input(
                         &assembler,
@@ -3173,7 +3171,7 @@ impl RuntimeActor {
                         progress_view.as_ref(),
                         &materialized,
                         &alternative,
-                        1,
+                        keep,
                         surface_plan.specs().to_vec(),
                         include_read_feedback,
                         include_task_note_claims,
@@ -3192,7 +3190,8 @@ impl RuntimeActor {
                         FinalPackView::priced(input, stats, self.services.price_dense_input());
                     if candidate.total <= packing_target {
                         final_inputs.actual = candidate;
-                        retained_turn_exchanges = 1;
+                        retained_turn_exchanges = keep;
+                        seed_refill = self.services.hold_reads && !holding;
                         break;
                     }
                 }
@@ -3767,6 +3766,17 @@ impl RuntimeActor {
                 final_inputs.actual.input.turn_frame.steps.push(draft);
                 final_inputs.actual.total = original_total;
             }
+        }
+        if self.services.decision_notes()
+            && review_included
+            && let Some(review) = evidence_review.as_ref()
+            && let Some(note) = self.decision_note_hint(review, &final_inputs.actual.input)
+        {
+            let priced =
+                final_inputs.price_state_note(note, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
         }
         if self.services.context_blocks
             && !mapped_reads
@@ -4354,6 +4364,9 @@ impl RuntimeActor {
             turn.view_usage
                 .pressure
                 .dispatched(&tool_surface.specs, read_hint_included);
+        }
+        if self.services.hold_reads {
+            super::read_view::ReadCheck::dispatch_refill(turn, seed_refill.then_some(operation_id));
         }
         turn.tool_surface = Some(tool_surface);
         turn.model_finalization = model_finalization;

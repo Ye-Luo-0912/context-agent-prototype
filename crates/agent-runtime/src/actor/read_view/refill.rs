@@ -5,6 +5,41 @@ use crate::execution::body_cache::{compact_whole_read, covers_read_window};
 use agent_contracts::{TurnFrame, path_exactly_in_directive};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Keep the latest batch and every still-visible draft. In particular the
+/// parent may ask for another read *after* drafting the proposed answer.
+pub(in crate::actor) fn keep_tail(tail: &TurnFrame, holding: bool) -> Option<usize> {
+    let mut groups = 0;
+    let mut keep = 1;
+    for step in tail.steps.iter().rev() {
+        match step {
+            TurnFrameStep::AssistantToolCalls {
+                calls,
+                content,
+                response_state: None,
+            } => {
+                groups += 1;
+                if holding && calls.is_empty() && !content.is_empty() {
+                    keep = groups;
+                } else if !content.is_empty()
+                    || calls.is_empty()
+                    || calls.iter().any(|c| c.name != "fs.read")
+                {
+                    return None;
+                }
+            }
+            TurnFrameStep::ToolResult {
+                output,
+                facts: Some(facts),
+                ..
+            } => {
+                super::admitted_file_window(output, facts)?;
+            }
+            _ => return None,
+        }
+    }
+    (groups > 0).then_some(keep)
+}
+
 fn literals(text: &str) -> impl Iterator<Item = String> + '_ {
     text.split('"').skip(1).step_by(2).filter_map(|word| {
         let s = word.trim();
@@ -54,6 +89,7 @@ impl super::RuntimeActor {
         frame: &mut TurnFrame,
         original: &[FileBodyWindow],
         missing: &[&FileBodyWindow],
+        keep: usize,
     ) -> Vec<FileBodyWindow> {
         let mut added = Vec::new();
         let Some(task) = self.state.task_id.and_then(|id| self.state.tasks.get(id)) else {
@@ -81,7 +117,11 @@ impl super::RuntimeActor {
         let Some(end) = frame
             .steps
             .iter()
-            .rposition(|s| matches!(s, TurnFrameStep::AssistantToolCalls { .. }))
+            .enumerate()
+            .rev()
+            .filter(|(_, s)| matches!(s, TurnFrameStep::AssistantToolCalls { .. }))
+            .nth(keep - 1)
+            .map(|(index, _)| index)
         else {
             return added;
         };

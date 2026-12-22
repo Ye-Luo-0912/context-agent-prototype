@@ -16,7 +16,7 @@ from terminal_bench_pilot.credential_relay import CredentialRelay
 TRACE = SOURCE.parent / "batch-review-20261223" / "LIVE.json"
 
 
-async def replay(binary, folder, enabled, delegate=None, decisions=LIMITS["max_requests"]):
+async def replay(binary, folder, enabled, delegate=None, decisions=LIMITS["max_requests"], *, hold=False):
     case, spec, sample, first, _ = fixture(False)
     record = read(TRACE)["arms"]["batch-gaps"]
     project = folder / "project"
@@ -71,7 +71,7 @@ async def replay(binary, folder, enabled, delegate=None, decisions=LIMITS["max_r
             settings["max_decisions"] = decisions
             settings["environment"].update(TOGETHER, FOCUS_AGENT_BATCH_GAPS="1")
             if enabled:
-                settings["environment"]["FOCUS_AGENT_READ_BALANCE"] = "1"
+                settings["environment"]["FOCUS_AGENT_READ_BALANCE"] = "hold" if hold else "1"
             write_json(profile, settings)
             turn = await native_turn(binary, folder, project, profile, relay.token, "audit", spec["instruction"],
                                      lambda name, _: name in ("fs.read", "project.memory", "research.request",

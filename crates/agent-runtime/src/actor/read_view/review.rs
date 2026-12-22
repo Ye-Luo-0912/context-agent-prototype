@@ -124,6 +124,58 @@ impl ReadCheck {
         Self::inventory(turn, review)
     }
 
+    pub(in crate::actor) fn dispatch_refill(
+        turn: &mut ActiveTurn,
+        next: Option<agent_contracts::OperationId>,
+    ) {
+        if Self::held(turn).is_none() {
+            turn.view_usage.pressure.held = None;
+        }
+        turn.view_usage.pressure.refill_operation =
+            next.map(|op| (op, turn.execution.directive_revision));
+    }
+
+    pub(in crate::actor) fn recheck_held(turn: &mut ActiveTurn, priority: &mut Vec<String>) {
+        if let Some(pages) = Self::held(turn).map(<[_]>::to_vec) {
+            ranges::recheck(turn, priority, &pages);
+        }
+    }
+
+    pub(in crate::actor) fn remember_refill(turn: &mut ActiveTurn, windows: &[FileBodyWindow]) {
+        // A locator may refer to a smaller excerpt. Never cache its text or
+        // admit a checkpoint-only source into this turn's read preferences.
+        let mut pages = Vec::new();
+        for w in windows {
+            if pages.len() >= LIMIT || turn.turn_frame.steps.len() > 128 {
+                break;
+            }
+            if ranges::current(&turn.execution, w)
+                && turn
+                    .turn_frame
+                    .steps
+                    .iter()
+                    .filter_map(accepted_window)
+                    .any(|page| crate::execution::body_cache::covers_read_window(&page, w))
+                && !pages.contains(w)
+            {
+                pages.push(w.clone());
+            }
+        }
+        if pages.windows(2).any(|pair| pair[0].path != pair[1].path) {
+            turn.view_usage.pressure.held = Some((turn.execution.directive_revision, pages));
+        }
+    }
+
+    pub(in crate::actor) fn held(turn: &ActiveTurn) -> Option<&[FileBodyWindow]> {
+        let (rev, windows) = turn.view_usage.pressure.held.as_ref()?;
+        (*rev == turn.execution.directive_revision
+            && turn.turn_frame.steps.len() <= 128
+            && super::last_selection(turn).is_none()
+            && read_only(&turn.turn_frame.steps)
+            && windows.iter().all(|w| ranges::current(&turn.execution, w)))
+        .then_some(windows)
+    }
+
     pub(in crate::actor) fn refill(turn: &ActiveTurn) -> Option<Self> {
         if turn.turn_frame.steps.len() > 128
             || turn.turn_frame.steps.len() <= turn.view_usage.pressure.consumed_steps()
@@ -137,11 +189,19 @@ impl ReadCheck {
                     }
                 )
             })
-            || super::together::competing(turn, None).is_none()
             || !read_only(&turn.turn_frame.steps)
         {
             return None;
         }
+        if turn.view_usage.pressure.held.is_some() {
+            let held = Self::held(turn)?;
+            return Some(Self {
+                windows: held.to_vec(),
+                review: false,
+                more: false,
+            });
+        }
+        super::together::competing(turn, None)?;
         Self::inventory(turn, false)
     }
 
@@ -334,5 +394,42 @@ impl ReadCheck {
             .into(),
         );
         Some(message)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn consumed_refill_is_retired_on_new_instruction_version_or_missing_confirmation() {
+        use super::ReadCheck;
+        use crate::actor::edit_attempt_tests::turn_with_fact;
+        use agent_contracts::ResourceFreshness;
+        let mut turn = turn_with_fact("a.rs", "v1", ResourceFreshness::Fresh);
+        let page = agent_contracts::FileBodyWindow {
+            path: "a.rs".into(),
+            revision: Some("v1".into()),
+            complete: true,
+            covers_file: false,
+            start_line: Some(2),
+            end_line: Some(7),
+        };
+        let rev = turn.execution.directive_revision;
+        for reason in ["instruction", "replaced", "unknown"] {
+            turn.view_usage.pressure.held = Some((rev, vec![page.clone()]));
+            assert!(ReadCheck::held(&turn).is_some());
+            match reason {
+                "instruction" => turn.execution.directive_revision += 1,
+                "replaced" => turn.execution.checked_files[0].digest = "v2".into(),
+                _ => {
+                    turn.execution.checked_files[0].freshness = ResourceFreshness::NeedsRevalidation
+                }
+            }
+            assert!(ReadCheck::held(&turn).is_none());
+            ReadCheck::dispatch_refill(&mut turn, None);
+            turn.execution.directive_revision = rev;
+            turn.execution.checked_files[0].digest = "v1".into();
+            turn.execution.checked_files[0].freshness = ResourceFreshness::Fresh;
+            assert!(ReadCheck::held(&turn).is_none());
+        }
     }
 }

@@ -103,7 +103,7 @@ def validate_fixtures():
             check(len(exact(case, draft_for(name, q))) == count, "wrong starting score")
 
 
-async def run(binary, folder, name, quality, mode, delegate=None, caps=None):
+async def run(binary, folder, name, quality, mode, delegate=None, caps=None, *, decision_notes=False):
     case, instruction, batch = task(name)
     draft = draft_for(name, quality)
     project = folder / "project"
@@ -125,7 +125,7 @@ async def run(binary, folder, name, quality, mode, delegate=None, caps=None):
             check([m["content"] for m in messages[1:] if m.get("name") != "source_page"] == [instruction],
                   "wrong independent task")
         notes = {m["name"]: json.loads(m["content"]) for m in messages
-                 if m.get("name") in {"source_review", "peer_comparison"} and m["role"] == "user"}
+                 if m.get("name") in {"source_review", "peer_comparison", "decision_note"} and m["role"] == "user"}
         check(i == len(captured), "unexpected request ordering")
         captured.append(dict(child=child, draft=draft_seen, notes=notes,
                              raw_pages=[m["content"] for m in messages if m.get("name") == "source_page"]))
@@ -157,7 +157,10 @@ async def run(binary, folder, name, quality, mode, delegate=None, caps=None):
                                      extra_tools=("fs.read", "task.notes", "project.memory"))
             configure(profile, "choice")
             settings = read(profile)
-            settings["environment"].update(TOGETHER, FOCUS_AGENT_ANSWER_REVIEW=MODES[mode])
+            settings["environment"].update(TOGETHER, FOCUS_AGENT_ANSWER_REVIEW=(
+                "resolve" if mode == "resolve" else MODES[mode]))
+            if decision_notes:
+                settings["environment"]["FOCUS_AGENT_DECISION_NOTES"] = "1"
             settings["max_decisions"] = limits["max_requests"]
             write_json(profile, settings)
             outcome = await native_turn(binary, folder, project, profile, relay.token, "audit", instruction,

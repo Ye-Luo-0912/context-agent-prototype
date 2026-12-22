@@ -1561,6 +1561,15 @@ fn observed_run_recipe<'a>(
     requested_report_recipe(&format!("{action} and report the results"), probes)
 }
 
+// A current question may refer to a set of project files even when a
+// single retained observation supplies the relevant rule.
+fn file_word(word: &str) -> bool {
+    matches!(
+        word.strip_suffix('s').unwrap_or(word),
+        "file" | "source" | "module" | "script" | "config"
+    )
+}
+
 /// Recognize a file-valued current clause even when its reference is a
 /// paraphrase. A known path in the same clause already names the dependency.
 /// Historical-only comma segments never create a new current-file dependency.
@@ -1585,7 +1594,7 @@ fn asks_for_unnamed_current_source(directive: &str, paths: &BTreeSet<&str>) -> b
             has_current_qualifier(clause)
                 && (clause
                     .split(|c: char| !c.is_ascii_alphanumeric())
-                    .any(|word| matches!(word, "file" | "source" | "module" | "script" | "config"))
+                    .any(file_word)
                     || ["文件", "源码", "脚本", "配置", "模块"]
                         .iter()
                         .any(|word| clause.contains(word)))
@@ -1645,9 +1654,9 @@ fn asks_for_indirect_current_file(directive: &str) -> bool {
             {
                 return true;
             }
-            let file_word = clause
+            let has_file = clause
                 .split(|c: char| !c.is_ascii_alphanumeric())
-                .any(|word| matches!(word, "file" | "source" | "module" | "script" | "config"));
+                .any(file_word);
             let reference = [
                 "this file",
                 "that file",
@@ -1669,7 +1678,7 @@ fn asks_for_indirect_current_file(directive: &str) -> bool {
             ]
             .iter()
             .any(|cue| clause.contains(cue));
-            file_word && reference
+            has_file && reference
         })
 }
 
@@ -3239,6 +3248,29 @@ mod tests {
         assert!(!super::asks_only_for_history(
             "the historical review recorded an exception. recommend a decision for this shipment."
         ));
+    }
+
+    #[test]
+    fn current_source_clauses_match_plural_words_but_not_history_or_substrings() {
+        use super::*;
+        let none = BTreeSet::new();
+        for noun in ["file", "files", "sources", "modules", "scripts", "configs"] {
+            assert!(asks_for_unnamed_current_source(
+                &format!("Using the project {noun}, determine the current destination."),
+                &none
+            ));
+        }
+        assert!(asks_for_indirect_current_file(
+            "What do the files you read say now?"
+        ));
+        for text in [
+            "Summarize the files as they were yesterday.",
+            "How many profiles are active now?",
+            "Which resources are current?",
+            "What is the current status?",
+        ] {
+            assert!(!asks_for_unnamed_current_source(text, &none), "{text}");
+        }
     }
 
     #[test]

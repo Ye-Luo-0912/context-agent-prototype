@@ -69,6 +69,11 @@ impl ModelTransport for Model {
         let mut tool_calls = self.actions.lock().unwrap().pop_front().unwrap_or_default();
         let mut drafted = self.drafted.lock().unwrap();
         let mut content = String::new();
+        if tool_calls.iter().any(|call| call.id == "changed-decision")
+            && let Some(path) = &self.after_draft
+        {
+            write(path, "modified before note admission\n");
+        }
         if peer {
             if let Some(path) = &self.after_draft {
                 write(path, "new_value\n");
@@ -103,6 +108,77 @@ impl ModelTransport for Model {
             usage: Default::default(),
             response_state,
         })
+    }
+}
+
+#[tokio::test]
+async fn decision_needs_a_visible_whole_page_and_current_revision() {
+    let flags = ["FOCUS_AGENT_MEMORY_AUTONOMY", "FOCUS_AGENT_DECISION_NOTES"];
+    for case in [
+        "current",
+        "partial",
+        "changed-decision",
+        "conflict",
+        "hidden",
+    ] {
+        let mut read = json!({"path":FILES[0]});
+        if case == "partial" {
+            read["end_line"] = json!(2);
+        }
+        let input = json!({"op":"decision","id":"rule","text":"Use the current value",
+                "applies_when":"the routing rule is active","rejected":"reuse a previous value",
+                "scope":"sources","evidence_paths":[FILES[0]],
+                "expected_revision":if case=="conflict"{1}else{0}});
+        let (requests, rows) = with_draft(
+            if case == "hidden" {
+                &flags[..1]
+            } else {
+                &flags
+            },
+            32000,
+            9,
+            false,
+            vec![
+                call(
+                    "capability.manage",
+                    "load",
+                    json!({"op":"load","name":"task.notes"}),
+                ),
+                call("fs.read", "read", read),
+                call("task.notes", case, input),
+            ],
+            case == "changed-decision",
+            NUMERIC,
+        )
+        .await;
+        let offered = requests[2].tools.iter().any(|spec| {
+            spec.name == "task.notes"
+                && spec.input_schema["properties"]
+                    .get("applies_when")
+                    .is_some()
+        });
+        assert_eq!(offered, case != "hidden", "{case}");
+        let result = super::task_notes::output(&rows, case);
+        assert_eq!(result.ok, case == "current", "{case}: {}", result.summary);
+        assert_eq!(count(&rows, "project.memory"), 0);
+        if result.ok {
+            let saved: Value = serde_json::from_str(&result.model_content).unwrap();
+            assert_eq!(saved["note"]["revision"], 1);
+            assert_eq!(saved["note"]["evidence"][0]["call_id"], "read");
+            assert_eq!(saved["interpretation_verified"], false);
+            assert!(
+                saved["note"]["text"]
+                    .as_str()
+                    .unwrap()
+                    .contains("reuse a previous value")
+            );
+        } else {
+            assert!(
+                !rows
+                    .iter()
+                    .any(|row| matches!(row, RuntimeEvent::TaskNoteRecorded { .. }))
+            );
+        }
     }
 }
 

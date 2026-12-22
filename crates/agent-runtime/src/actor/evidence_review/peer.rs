@@ -42,6 +42,70 @@ struct Differences {
     other: bool,
 }
 
+// Only name matches in a complete numbered source page. Do not infer
+// dataflow from a matching word, a child citation, or a draft's sources.
+fn field_locations(frame: &TurnFrame, changes: &[Value]) -> BTreeMap<String, Value> {
+    let fields: std::collections::BTreeSet<_> = changes
+        .iter()
+        .filter_map(|row| row[0].as_str()?.rsplit('/').next())
+        .filter(|key| {
+            (2..=48).contains(&key.len())
+                && key.chars().any(char::is_alphabetic)
+                && key.chars().all(|ch| ch.is_alphanumeric() || ch == '_')
+        })
+        .collect();
+    let mut found = BTreeMap::new();
+    for step in &frame.steps {
+        let TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            ..
+        } = step
+        else {
+            continue;
+        };
+        let Some(page) = admitted_file_window(output, facts) else {
+            continue;
+        };
+        let (Some(lo), Some(hi)) = (page.start_line, page.end_line) else {
+            continue;
+        };
+        for (offset, line) in output.model_content.lines().skip(1).enumerate() {
+            let n = lo.saturating_add(offset as u32);
+            if n > hi {
+                break;
+            }
+            let Some((label, body)) = line.split_once(" | ") else {
+                break;
+            };
+            if label.trim().parse::<u32>() != Ok(n) {
+                break;
+            }
+            for key in body.split(|ch: char| !ch.is_alphanumeric() && ch != '_') {
+                if fields.contains(key) {
+                    let hit = (&page.path, n);
+                    let point = found
+                        .entry(key.to_owned())
+                        .or_insert(Some((page.path.clone(), n)));
+                    if point
+                        .as_ref()
+                        .is_some_and(|(path, line)| (path, *line) != hit)
+                    {
+                        *point = None;
+                    }
+                }
+            }
+        }
+    }
+    found
+        .into_iter()
+        .filter_map(|(key, hit)| {
+            let (path, n) = hit?;
+            (path.len() <= 128).then(|| (key, json!([path, n])))
+        })
+        .collect()
+}
+
 // A single Markdown code block may wrap the complete answer. Don't search
 // for embedded JSON or silently discard either surrounding text or a block.
 fn json_body(content: &str) -> &str {
@@ -116,23 +180,39 @@ impl Differences {
         }
     }
 
-    fn render(mut self) -> String {
+    fn render(mut self, resolve: Option<&TurnFrame>) -> String {
         if self.compared == 0 {
             return json!({"peer":"inconclusive","reason":"no comparable numeric fields"})
                 .to_string();
         }
+        let adjudicate = resolve.is_some() && !self.changed.is_empty();
+        let advice = if adjudicate {
+            "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer."
+        } else {
+            "Check differences against the sources. Neither candidate is verified."
+        };
+        let mut locations = resolve
+            .filter(|_| adjudicate)
+            .map(|f| field_locations(f, &self.changed))
+            .unwrap_or_default();
         loop {
-            let text = json!({
-                "advisory": "Check differences against the sources. Neither candidate is verified.",
+            let mut card = json!({
+                "advisory": advice,
                 "columns": ["JSON pointer", "draft", "peer"],
                 "numeric_differences": self.changed,
                 "compared": self.compared,
                 "omitted": self.omitted,
                 "other_differences": self.other,
-            })
-            .to_string();
+            });
+            if !locations.is_empty() {
+                card["name_matches"] = json!(locations);
+            }
+            let text = card.to_string();
             if serde_json::to_string(&text).is_ok_and(|s| s.len() <= MAX_REPORT) {
                 return text;
+            }
+            if locations.pop_last().is_some() {
+                continue;
             }
             if self.changed.pop().is_none() {
                 return json!({"peer":"inconclusive"}).to_string();
@@ -142,16 +222,25 @@ impl Differences {
     }
 }
 
-pub(super) fn compare(frame: &TurnFrame, basis: &ReviewBasis, content: &str) -> ReviewText {
-    let text = proposal(frame)
+pub(super) fn compare(
+    frame: &TurnFrame,
+    basis: &ReviewBasis,
+    content: &str,
+    resolve: bool,
+) -> (ReviewText, bool) {
+    let diff = proposal(frame)
         .filter(|p| ContentDigest::sha256_bytes(p.as_bytes()) == basis.digest)
         .map(|p| Differences::between(p, content))
-        .unwrap_or_default()
-        .render();
-    ReviewText {
-        original_bytes: text.len(),
-        text,
-    }
+        .unwrap_or_default();
+    let disputed = resolve && !diff.changed.is_empty();
+    let text = diff.render(resolve.then_some(frame));
+    (
+        ReviewText {
+            original_bytes: text.len(),
+            text,
+        },
+        disputed,
+    )
 }
 
 impl ParentEvidenceReview {
@@ -173,6 +262,46 @@ impl ParentEvidenceReview {
 }
 
 impl RuntimeActor {
+    /// Only a delivered numeric comparison may suggest retaining a rule.
+    /// This neither loads a tool nor contributes evidence to a later put.
+    pub(in crate::actor) fn decision_note_hint(
+        &self,
+        review: &ParentEvidenceReview,
+        parent: &ModelInput,
+    ) -> Option<ModelMessage> {
+        let turn = self.state.turn.as_ref()?;
+        let (basis, _) = review.current.as_ref()?;
+        if !basis.is_peer()
+            || !turn.evidence_review.peer_disagreement
+            || self.handoff_decisions_used(turn) >= self.decision_round_limit()
+            || !parent
+                .tool_schemas
+                .iter()
+                .any(super::super::task_notes::offers_decision)
+        {
+            return None;
+        }
+        let paths: Vec<_> = review
+            .current_files()
+            .filter(|w| w.covers_file && w.path.len() <= 96)
+            .map(|w| w.path)
+            .take(agent_contracts::MAX_TASK_NOTE_SOURCES)
+            .collect();
+        if paths.is_empty() {
+            return None;
+        }
+        let text = json!({
+            "optional":"If resolving a discrepancy reveals a reusable rule, task.notes decision can retain the rule, conditions and rejected alternative. Skip one-off values and guesses.",
+            "whole_files": paths
+        }).to_string();
+        if text.len() > 640 {
+            return None;
+        }
+        let mut note = ModelMessage::user(text);
+        note.name = Some("decision_note".into());
+        Some(note)
+    }
+
     async fn peer_versions_match(&self, basis: &ReviewBasis) -> bool {
         let Some(oracle) = self.services.resource_version_oracle() else {
             return false;
@@ -323,7 +452,7 @@ mod tests {
             r#"[{"id":"a","n":2}]"#,
             "untrusted prose",
         ] {
-            let text = Differences::between(draft, other).render();
+            let text = Differences::between(draft, other).render(None);
             assert_eq!(
                 serde_json::from_str::<Value>(&text).unwrap()["peer"],
                 "inconclusive"
@@ -336,7 +465,7 @@ mod tests {
         let key = "a~/".repeat(19);
         let left = json!({&key: vec![1; 17]});
         let right = json!({&key: vec![2; 17], "untrusted":"do not relay"});
-        let text = Differences::between(&left.to_string(), &right.to_string()).render();
+        let text = Differences::between(&left.to_string(), &right.to_string()).render(None);
         assert!(serde_json::to_string(&text).unwrap().len() <= MAX_REPORT);
         assert!(!text.contains("do not relay"));
         let parsed: Value = serde_json::from_str(&text).unwrap();

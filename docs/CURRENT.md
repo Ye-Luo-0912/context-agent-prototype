@@ -1,5 +1,7 @@
 # 当前事实与工作范围
 
+**2026-12-23 已接入同回合证据保留、逐项复核和带条件的判断笔记。** 三项均需显式开启。固定回放中，`FOCUS_AGENT_READ_BALANCE=hold` 把一次补读集齐的六份关键行保留到了最终请求。新实模配对两组均只答对 1/4。固定同一草稿和子答复时，`FOCUS_AGENT_ANSWER_REVIEW=resolve` 在 24 个场景中答对 18 个，原 `peer` 为 17 个。加上 `FOCUS_AGENT_DECISION_NOTES=1` 的组答对 16 个，五次邀请都没有产生主动记录。判断笔记的写入、换版、跨重启修订和独立发布已通过本地流程验证。另修复了英文复数来源在跨重启复验中的遗漏，沿用原有复验规则，实模成绩没有重算。[报告与反例](reviews/decision-evidence-20261223/REPORT.md) · [运行配置](CONFIGURATION.md#batch-read-gaps-and-answer-review)
+
 **2026-12-23 已接入补读后的证据调整和独立子复核，默认关闭。** 同一题固定两批读取后，在一对各 14 次决策的试验中，开启 `FOCUS_AGENT_READ_BALANCE=1` 后，后续同版同区间重读从 17 次降到 1 次，两组都答对 2/4。两题三种草稿下，普通复核、独立重算、`FOCUS_AGENT_ANSWER_REVIEW=peer` 分别答对 15、18、17 个场景，共 24 个场景。独立重算纠正 6 个、改错 3 个。每格仅一次，实模比较后另修了子答复代码块解析，仅做了离线复验。[使用条件](AGENT_RUNTIME_SESSION.md#首次批读后的缺口和答复复核)和[原始结果、脚本中断与限制](reviews/read-balance-peer-20261223/REPORT.md)
 
 **2026-12-23 首次批读缺口和自主答复复核已接入，默认关闭。** `FOCUS_AGENT_BATCH_GAPS=1` 提示未完整装入的已读页面。`FOCUS_AGENT_ANSWER_REVIEW=1` 在已有复核额度内核对依据，`independent` 可在证据齐全时暂时移出数字型 JSON 草稿。受控初审的批读提示组答对 3/4 单，对照组 1/4，真实请求也从 7 次增至 16 次。固定错误草稿的另一项对照中，独立重算答对 4/4，另外两组均为 1/4。每组只有一个样本。[使用条件](AGENT_RUNTIME_SESSION.md#首次批读后的缺口和答复复核)和[原始口径及验证](reviews/batch-review-20261223/REPORT.md)

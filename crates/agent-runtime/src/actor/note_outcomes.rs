@@ -20,6 +20,10 @@ fn put(call: &ToolCall) -> bool {
     call.name == "task.notes" && call.arguments["op"] == "put"
 }
 
+fn note_write(call: &ToolCall) -> bool {
+    put(call) || call.name == "task.notes" && call.arguments["op"] == "decision"
+}
+
 fn revise(call: &ToolCall) -> bool {
     call.name == PROJECT_MEMORY_TOOL && call.arguments["op"] == "revise"
 }
@@ -185,7 +189,7 @@ impl NoteOutcome<'_> {
                 ) && n.directive_revision == turn.execution.directive_revision
             })
             && recent(&turn.turn_frame)
-                .filter(|(c, _)| put(c) || revise(c))
+                .filter(|(c, _)| note_write(c) || revise(c))
                 .all(|(c, _)| note_id(c) == Some(self.id))
     }
 
@@ -206,7 +210,7 @@ impl NoteOutcome<'_> {
 
 pub(super) fn outcome(turn: &ActiveTurn) -> Option<NoteOutcome<'_>> {
     let (call, _) = recent(&turn.turn_frame).find(|(c, _)| {
-        put(c)
+        note_write(c)
             || c.name == PROJECT_MEMORY_TOOL
                 && matches!(
                     c.arguments["op"].as_str(),
@@ -229,7 +233,7 @@ pub(super) fn outcome(turn: &ActiveTurn) -> Option<NoteOutcome<'_>> {
         {
             result.project = state;
         }
-        if !put(c) && !revise(c) {
+        if !note_write(c) && !revise(c) {
             continue;
         }
         let stored = if revise(c) {

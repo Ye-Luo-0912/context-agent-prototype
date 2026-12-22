@@ -99,6 +99,11 @@ version oracle. Configure them separately in the operator environment.
   additional direct coverage within the current packing budget. A numbered
   excerpt from an earlier whole page covers only the indicated lines.
   Explicit view selections take precedence.
+- `FOCUS_AGENT_READ_BALANCE=hold` includes the same repack and remembers
+  up to eight consumed page references for subsequent decisions in this
+  turn. It preserves visible drafts and the latest batch. New instructions,
+  a changed or unconfirmed version, an explicit view or release, or leaving
+  the read-only flow ends this preference. It creates no storage lease.
 - `FOCUS_AGENT_ANSWER_REVIEW=1` adds `source_review` to an existing
   autonomous review of a read-only draft. With `FOCUS_AGENT_CONTEXT_BLOCKS=1`,
   a constrained review of a single batch can restore shorter normal-priority
@@ -115,6 +120,10 @@ version oracle. Configure them separately in the operator environment.
   up to 512 output tokens and a reserved parent decision. The parent may
   receive a bounded `peer_comparison` with numeric differences. No child
   prose is forwarded. Missing pages or changed versions suppress the comparison.
+- `FOCUS_AGENT_ANSWER_REVIEW=resolve` uses the same isolated review and
+  asks the parent to assess each disputed field independently. Optional
+  `name_matches` point to unique identifier occurrences in the numbered
+  pages. They do not prove which calculation produced the value.
 
 Optional messages share the existing token and wire limits. The independent
 mode restores the draft if the note cannot fit. These switches do not raise
@@ -186,6 +195,20 @@ summary when at least two matches have all changed or gone missing. The model
 retains the status, changed paths, evidence counts, lookahead and cursor.
 Use `view=full` or search by exact `memory_id` to see the evidence details.
 The original receipt and answer-time dependency checks remain intact.
+
+### Decision notes
+
+Enable both `FOCUS_AGENT_MEMORY_AUTONOMY=1` and `FOCUS_AGENT_DECISION_NOTES=1`
+to offer `task.notes` operation `decision` when the tool and version oracle
+are available. Supply `id`, `expected_revision`, `text`, `applies_when`,
+`rejected` and `evidence_paths`. Scope and attention are optional. The
+one to four files must have been read in full in this turn and visible
+to the deciding request. Runtime checks versions again before writing.
+All three single-line fields and their labels share the existing 400-character
+limit. The saved finding is advisory and task-local. Project publication
+still needs its own authorization and receipt. With `resolve`, a delivered
+comparison may also offer a one-time `decision_note` message. The model
+can skip saving. See the [example](AGENT_RUNTIME_SESSION.md#保留有适用条件的判断).
 
 ### Task note attention
 

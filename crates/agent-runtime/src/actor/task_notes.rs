@@ -5,6 +5,16 @@ use agent_contracts::{TaskNote, TaskNoteAttention, TaskNoteBasis, TaskNoteReques
 use std::sync::atomic::{AtomicU8, Ordering};
 use tokio::time::Instant;
 
+pub(super) fn offers_decision(spec: &agent_contracts::ToolSpec) -> bool {
+    let properties = &spec.input_schema["properties"];
+    spec.name == "task.notes"
+        && properties["op"]["enum"]
+            .as_array()
+            .is_some_and(|ops| ops.iter().any(|op| op == "decision"))
+        && properties.get("applies_when").is_some()
+        && properties.get("rejected").is_some()
+}
+
 pub(super) struct TaskNoteListing {
     task_id: TaskId,
     directive_revision: u64,
@@ -58,6 +68,7 @@ struct TaskNoteCheckpoint {
 /// cancellation gate and checkpoint. A preference alone never revises text.
 pub(super) struct NoteChange {
     note: TaskNote,
+    decision: bool,
     put: bool,
     note_changed: bool,
     attention: Option<TaskNoteAttention>,
@@ -128,9 +139,11 @@ impl RuntimeActor {
             AgentError::InvalidRequest("task notes require an active turn".into())
         })?;
         match request {
-            TaskNoteRequest::Attention { .. } | TaskNoteRequest::List { .. } => Err(
-                AgentError::InvalidRequest("creating a task note requires a put operation".into()),
-            ),
+            TaskNoteRequest::Decision { .. }
+            | TaskNoteRequest::Attention { .. }
+            | TaskNoteRequest::List { .. } => Err(AgentError::InvalidRequest(
+                "creating a task note requires a put operation".into(),
+            )),
             TaskNoteRequest::Put {
                 attention: _,
                 id,
@@ -204,9 +217,22 @@ impl RuntimeActor {
             .as_ref()
             .ok_or_else(|| AgentError::InvalidRequest("no active note turn".into()))?;
         let notes = &turn.execution.task_notes;
+        let decision = matches!(&request, TaskNoteRequest::Decision { .. });
+        if decision
+            && (!self.services.decision_notes()
+                || !turn
+                    .tool_surface
+                    .as_ref()
+                    .is_some_and(|surface| surface.specs.iter().any(offers_decision)))
+        {
+            return Err(AgentError::InvalidRequest(
+                "decision was not offered for this operation".into(),
+            ));
+        }
         let attention = match &request {
             TaskNoteRequest::Attention { attention, .. } => Some(*attention),
-            TaskNoteRequest::Put { attention, .. } => *attention,
+            TaskNoteRequest::Decision { attention, .. }
+            | TaskNoteRequest::Put { attention, .. } => *attention,
             TaskNoteRequest::List { .. } => None,
         };
         // Check both directions. A dispatcher cannot turn an attention-only
@@ -247,6 +273,13 @@ impl RuntimeActor {
                 ));
             }
         }
+        let request = if decision {
+            request
+                .decision_finding()
+                .map_err(AgentError::InvalidRequest)?
+        } else {
+            request
+        };
         let (note, note_changed, put) = if let TaskNoteRequest::Attention {
             ref id,
             expected_revision,
@@ -278,9 +311,32 @@ impl RuntimeActor {
                 "watch requires a versioned file or an observed absence".into(),
             ));
         }
+        if decision {
+            let seen = &turn.view_usage.pressure;
+            let steps = turn
+                .turn_frame
+                .steps
+                .get(..seen.consumed_steps())
+                .unwrap_or(&[]);
+            for source in &note.evidence {
+                let visible = source.observed_body.as_ref().is_some_and(|w| {
+                    w.complete && w.covers_file && seen.previous().contains(w)
+                        && steps.iter().any(|step|matches!(step,
+                            TurnFrameStep::ToolResult {output, facts:Some(facts),..}
+                            if output.call_id == source.call_id &&
+                               super::evidence_review::admitted_file_window(output, facts).as_ref() == Some(w)))
+                });
+                if !visible {
+                    return Err(AgentError::InvalidRequest(
+                        "decision requires complete current-turn files visible at the deciding request".into(),
+                    ));
+                }
+            }
+        }
         let attention_changed = attention.is_some_and(|mode| notes.attention(&note) != mode);
         Ok(NoteChange {
             note,
+            decision,
             note_changed,
             put,
             attention,
@@ -346,19 +402,23 @@ impl RuntimeActor {
         let cancel = operation.cancel.clone();
         let core = self.core.clone();
         let workspace = self.services.artifact_workspace().cloned();
+        let services = self.services.clone();
         let op_tx = op_tx.clone();
         tokio::spawn(async move {
             let verify = async {
-                if !change.note_changed {
-                    return Ok(());
+                if change.note_changed {
+                    let references = change
+                        .note
+                        .evidence
+                        .iter()
+                        .filter_map(|source| source.artifact_ref.as_deref())
+                        .collect::<Vec<_>>();
+                    verify_note_artifacts(workspace.as_ref(), core.run_id(), &references).await?;
                 }
-                let references = change
-                    .note
-                    .evidence
-                    .iter()
-                    .filter_map(|source| source.artifact_ref.as_deref())
-                    .collect::<Vec<_>>();
-                verify_note_artifacts(workspace.as_ref(), core.run_id(), &references).await
+                if change.decision {
+                    confirm_decision_sources(&services, &change.note).await?;
+                }
+                Ok(())
             };
             let verified = tokio::select! {
                 biased;
@@ -598,6 +658,36 @@ impl RuntimeActor {
     }
 }
 
+async fn confirm_decision_sources(services: &RuntimeServices, note: &TaskNote) -> AgentResult<()> {
+    let unavailable = || {
+        AgentError::InvalidRequest(
+            "decision source changed or was not confirmed. Read current sources before revising."
+                .into(),
+        )
+    };
+    let oracle = services.resource_version_oracle().ok_or_else(unavailable)?;
+    let pages = note
+        .evidence
+        .iter()
+        .map(|e| e.observed_body.as_ref().ok_or_else(unavailable))
+        .collect::<AgentResult<Vec<_>>>()?;
+    let checks = crate::execution::check_resource_revisions_until(
+        oracle,
+        pages.iter().map(|w| w.path.clone()).collect(),
+        Instant::now() + super::revalidation::REVALIDATION_TIMEOUT,
+    )
+    .await;
+    if pages.is_empty()
+        || pages.iter().any(|w| {
+            !matches!(checks.get(&w.path),
+        Some(Ok(Some(digest))) if Some(digest) == w.revision.as_ref())
+        })
+    {
+        return Err(unavailable());
+    }
+    Ok(())
+}
+
 async fn persist_task_note(
     core: Arc<dyn CorePort>,
     completion: &mut OperationCompletion,
@@ -670,11 +760,11 @@ fn format_change_response(
             .basis
             .as_ref()
             .is_some_and(|basis| basis.scope == agent_contracts::TaskNoteScope::Sources);
-    if decision_checks {
+    if decision_checks || change.decision {
         body["reusable_candidate"] = serde_json::json!(candidate);
         body["interpretation_verified"] = serde_json::json!(false);
     }
-    if project_memory_available && (!decision_checks || candidate) {
+    if project_memory_available && ((!decision_checks && !change.decision) || candidate) {
         body["project_publication"] = serde_json::json!({
             "performed_by_this_call": false,
             "guidance": "Cross-task visibility requires a separate publication receipt for this exact note revision.",

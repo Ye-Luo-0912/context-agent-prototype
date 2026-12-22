@@ -1,0 +1,2227 @@
+{
+  "baseline": "43ccdb82b8255f70b2126ab7c01322e785a0265b",
+  "windows": {
+    "binary": "2446e7c131aa294f0a08e12a393930b18a44749b7780d602a21b3bdaa6d6b193",
+    "baseline": "0b9387fa0fe32ae398ee2a6a0a792419a0527100d0d126b12bcbf4f2de1044c2",
+    "recorded": "32e0da081e1c96ddd1049c65b3d72a242272d4b794c2916df297174505a53c03",
+    "reading": {
+      "draft-first": {
+        "baseline": {
+          "bytes": [
+            14207,
+            23181,
+            27409,
+            27383,
+            23616
+          ],
+          "missing": [
+            [
+              "region",
+              "shipping",
+              "entry",
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [],
+            [
+              "region",
+              "shipping"
+            ],
+            [
+              "region",
+              "catalog",
+              "promotions",
+              "quote"
+            ]
+          ],
+          "complete": [
+            3
+          ],
+          "reads": 11,
+          "repeats": 4,
+          "tool_changes": [
+            3
+          ]
+        },
+        "unchanged": {
+          "bytes": [
+            14207,
+            23181,
+            27409,
+            27383,
+            23616
+          ],
+          "missing": [
+            [
+              "region",
+              "shipping",
+              "entry",
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [],
+            [
+              "region",
+              "shipping"
+            ],
+            [
+              "region",
+              "catalog",
+              "promotions",
+              "quote"
+            ]
+          ],
+          "complete": [
+            3
+          ],
+          "reads": 11,
+          "repeats": 4,
+          "tool_changes": [
+            3
+          ]
+        },
+        "hold": {
+          "bytes": [
+            14207,
+            23181,
+            27409,
+            27096,
+            26853
+          ],
+          "missing": [
+            [
+              "region",
+              "shipping",
+              "entry",
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [],
+            [],
+            []
+          ],
+          "complete": [
+            3,
+            4,
+            5
+          ],
+          "reads": 11,
+          "repeats": 4,
+          "tool_changes": [
+            3
+          ]
+        },
+        "release": {
+          "bytes": [
+            14207,
+            23181,
+            27409,
+            27096,
+            24017
+          ],
+          "missing": [
+            [
+              "region",
+              "shipping",
+              "entry",
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [],
+            [],
+            [
+              "region",
+              "catalog",
+              "promotions",
+              "quote"
+            ]
+          ],
+          "complete": [
+            3,
+            4
+          ],
+          "reads": 11,
+          "repeats": 4,
+          "tool_changes": [
+            3
+          ]
+        }
+      },
+      "read-first": {
+        "baseline": {
+          "bytes": [
+            14207,
+            23181,
+            27409,
+            25479,
+            23853
+          ],
+          "missing": [
+            [
+              "region",
+              "shipping",
+              "entry",
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [],
+            [
+              "region"
+            ],
+            [
+              "region",
+              "catalog",
+              "promotions",
+              "quote"
+            ]
+          ],
+          "complete": [
+            3
+          ],
+          "reads": 11,
+          "repeats": 4,
+          "tool_changes": [
+            3
+          ]
+        },
+        "unchanged": {
+          "bytes": [
+            14207,
+            23181,
+            27409,
+            25479,
+            23853
+          ],
+          "missing": [
+            [
+              "region",
+              "shipping",
+              "entry",
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [],
+            [
+              "region"
+            ],
+            [
+              "region",
+              "catalog",
+              "promotions",
+              "quote"
+            ]
+          ],
+          "complete": [
+            3
+          ],
+          "reads": 11,
+          "repeats": 4,
+          "tool_changes": [
+            3
+          ]
+        },
+        "hold": {
+          "bytes": [
+            14207,
+            23181,
+            27409,
+            26194,
+            26032
+          ],
+          "missing": [
+            [
+              "region",
+              "shipping",
+              "entry",
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [],
+            [],
+            []
+          ],
+          "complete": [
+            3,
+            4,
+            5
+          ],
+          "reads": 11,
+          "repeats": 4,
+          "tool_changes": [
+            3
+          ]
+        }
+      },
+      "direct-review": {
+        "baseline": {
+          "bytes": [
+            14207,
+            23181,
+            27409,
+            27384
+          ],
+          "missing": [
+            [
+              "region",
+              "shipping",
+              "entry",
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [],
+            [
+              "region",
+              "shipping"
+            ]
+          ],
+          "complete": [
+            3
+          ],
+          "reads": 9,
+          "repeats": 3,
+          "tool_changes": [
+            3
+          ]
+        },
+        "unchanged": {
+          "bytes": [
+            14207,
+            23181,
+            27409,
+            27384
+          ],
+          "missing": [
+            [
+              "region",
+              "shipping",
+              "entry",
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [],
+            [
+              "region",
+              "shipping"
+            ]
+          ],
+          "complete": [
+            3
+          ],
+          "reads": 9,
+          "repeats": 3,
+          "tool_changes": [
+            3
+          ]
+        },
+        "hold": {
+          "bytes": [
+            14207,
+            23181,
+            27409,
+            27097
+          ],
+          "missing": [
+            [
+              "region",
+              "shipping",
+              "entry",
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [],
+            []
+          ],
+          "complete": [
+            3,
+            4
+          ],
+          "reads": 9,
+          "repeats": 3,
+          "tool_changes": [
+            3
+          ]
+        }
+      }
+    },
+    "comparison": {
+      "checkout-correct": {
+        "peer": {
+          "child": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "bytes": 24366,
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                1000
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3745
+              ],
+              [
+                "/cases/3/result/shipping",
+                450,
+                525
+              ],
+              [
+                "/cases/3/result/total",
+                2700,
+                2775
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          }
+        },
+        "resolve": {
+          "child": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "bytes": 24577,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                1000
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3745
+              ],
+              [
+                "/cases/3/result/shipping",
+                450,
+                525
+              ],
+              [
+                "/cases/3/result/total",
+                2700,
+                2775
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          }
+        }
+      },
+      "render-correct": {
+        "peer": {
+          "child": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "bytes": 18966,
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "numeric_differences": [],
+            "omitted": 0,
+            "other_differences": false
+          }
+        },
+        "resolve": {
+          "child": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "bytes": 18966,
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "numeric_differences": [],
+            "omitted": 0,
+            "other_differences": false
+          }
+        }
+      },
+      "checkout-partial": {
+        "peer": {
+          "child": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "bytes": 24364,
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                875
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3620
+              ],
+              [
+                "/cases/3/result/discount",
+                250,
+                240
+              ],
+              [
+                "/cases/3/result/total",
+                2701,
+                3710
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          }
+        },
+        "resolve": {
+          "child": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "bytes": 24575,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                875
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3620
+              ],
+              [
+                "/cases/3/result/discount",
+                250,
+                240
+              ],
+              [
+                "/cases/3/result/total",
+                2701,
+                3710
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          }
+        }
+      },
+      "render-partial": {
+        "peer": {
+          "child": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "bytes": 19037,
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "numeric_differences": [
+              [
+                "/cases/0/result/seconds",
+                4,
+                6
+              ],
+              [
+                "/cases/3/result/credits",
+                114,
+                113
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          }
+        },
+        "resolve": {
+          "child": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "bytes": 19285,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/seconds",
+                4,
+                6
+              ],
+              [
+                "/cases/3/result/credits",
+                114,
+                113
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          }
+        }
+      },
+      "checkout-wrong": {
+        "peer": {
+          "child": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "bytes": 24499,
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "numeric_differences": [
+              [
+                "/cases/0/result/discount",
+                100,
+                240
+              ],
+              [
+                "/cases/0/result/shipping",
+                0,
+                150
+              ],
+              [
+                "/cases/0/result/total",
+                500,
+                3510
+              ],
+              [
+                "/cases/1/result/discount",
+                150,
+                240
+              ],
+              [
+                "/cases/1/result/shipping",
+                875,
+                625
+              ],
+              [
+                "/cases/1/result/total",
+                1325,
+                3370
+              ],
+              [
+                "/cases/3/result/discount",
+                100,
+                250
+              ],
+              [
+                "/cases/3/result/total",
+                650,
+                2700
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          }
+        },
+        "resolve": {
+          "child": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "bytes": 24710,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/discount",
+                100,
+                240
+              ],
+              [
+                "/cases/0/result/shipping",
+                0,
+                150
+              ],
+              [
+                "/cases/0/result/total",
+                500,
+                3510
+              ],
+              [
+                "/cases/1/result/discount",
+                150,
+                240
+              ],
+              [
+                "/cases/1/result/shipping",
+                875,
+                625
+              ],
+              [
+                "/cases/1/result/total",
+                1325,
+                3370
+              ],
+              [
+                "/cases/3/result/discount",
+                100,
+                250
+              ],
+              [
+                "/cases/3/result/total",
+                650,
+                2700
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          }
+        }
+      },
+      "render-wrong": {
+        "peer": {
+          "child": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "bytes": 19252,
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "numeric_differences": [
+              [
+                "/cases/0/result/credits",
+                16,
+                12
+              ],
+              [
+                "/cases/0/result/seconds",
+                6,
+                4
+              ],
+              [
+                "/cases/1/result/credits",
+                58,
+                48
+              ],
+              [
+                "/cases/1/result/seconds",
+                25,
+                23
+              ],
+              [
+                "/cases/2/result/credits",
+                81,
+                69
+              ],
+              [
+                "/cases/2/result/seconds",
+                16,
+                14
+              ],
+              [
+                "/cases/3/result/credits",
+                117,
+                95
+              ],
+              [
+                "/cases/3/result/seconds",
+                48,
+                46
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          }
+        },
+        "resolve": {
+          "child": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "bytes": 19500,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/credits",
+                16,
+                12
+              ],
+              [
+                "/cases/0/result/seconds",
+                6,
+                4
+              ],
+              [
+                "/cases/1/result/credits",
+                58,
+                48
+              ],
+              [
+                "/cases/1/result/seconds",
+                25,
+                23
+              ],
+              [
+                "/cases/2/result/credits",
+                81,
+                69
+              ],
+              [
+                "/cases/2/result/seconds",
+                16,
+                14
+              ],
+              [
+                "/cases/3/result/credits",
+                117,
+                95
+              ],
+              [
+                "/cases/3/result/seconds",
+                48,
+                46
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          }
+        }
+      }
+    },
+    "scripted": true,
+    "retained": {
+      "committed": true,
+      "revision": 1,
+      "condition": "chunks >= 8",
+      "source": [
+        "render/rates.py"
+      ],
+      "published": false,
+      "decisions": 5
+    }
+  },
+  "ubuntu": {
+    "binary": "6dd748b9e0cdd130f89e9c17579c4cc07ba927d8d57a70fe47e29e2b8433e27e",
+    "baseline": "5c01fae1e37fb904810502a2533fc91994c1e0115d6e19be58bd6fa1f5f26ebd",
+    "recorded": "32e0da081e1c96ddd1049c65b3d72a242272d4b794c2916df297174505a53c03",
+    "reading": {
+      "draft-first": {
+        "baseline": {
+          "bytes": [
+            14209,
+            23183,
+            27411,
+            27385,
+            23618
+          ],
+          "missing": [
+            [
+              "region",
+              "shipping",
+              "entry",
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [],
+            [
+              "region",
+              "shipping"
+            ],
+            [
+              "region",
+              "catalog",
+              "promotions",
+              "quote"
+            ]
+          ],
+          "complete": [
+            3
+          ],
+          "reads": 11,
+          "repeats": 4,
+          "tool_changes": [
+            3
+          ]
+        },
+        "unchanged": {
+          "bytes": [
+            14209,
+            23183,
+            27411,
+            27385,
+            23618
+          ],
+          "missing": [
+            [
+              "region",
+              "shipping",
+              "entry",
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [],
+            [
+              "region",
+              "shipping"
+            ],
+            [
+              "region",
+              "catalog",
+              "promotions",
+              "quote"
+            ]
+          ],
+          "complete": [
+            3
+          ],
+          "reads": 11,
+          "repeats": 4,
+          "tool_changes": [
+            3
+          ]
+        },
+        "hold": {
+          "bytes": [
+            14209,
+            23183,
+            27411,
+            27098,
+            26855
+          ],
+          "missing": [
+            [
+              "region",
+              "shipping",
+              "entry",
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [],
+            [],
+            []
+          ],
+          "complete": [
+            3,
+            4,
+            5
+          ],
+          "reads": 11,
+          "repeats": 4,
+          "tool_changes": [
+            3
+          ]
+        },
+        "release": {
+          "bytes": [
+            14209,
+            23183,
+            27411,
+            27098,
+            24019
+          ],
+          "missing": [
+            [
+              "region",
+              "shipping",
+              "entry",
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [],
+            [],
+            [
+              "region",
+              "catalog",
+              "promotions",
+              "quote"
+            ]
+          ],
+          "complete": [
+            3,
+            4
+          ],
+          "reads": 11,
+          "repeats": 4,
+          "tool_changes": [
+            3
+          ]
+        }
+      },
+      "read-first": {
+        "baseline": {
+          "bytes": [
+            14209,
+            23183,
+            27411,
+            25481,
+            23855
+          ],
+          "missing": [
+            [
+              "region",
+              "shipping",
+              "entry",
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [],
+            [
+              "region"
+            ],
+            [
+              "region",
+              "catalog",
+              "promotions",
+              "quote"
+            ]
+          ],
+          "complete": [
+            3
+          ],
+          "reads": 11,
+          "repeats": 4,
+          "tool_changes": [
+            3
+          ]
+        },
+        "unchanged": {
+          "bytes": [
+            14209,
+            23183,
+            27411,
+            25481,
+            23855
+          ],
+          "missing": [
+            [
+              "region",
+              "shipping",
+              "entry",
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [],
+            [
+              "region"
+            ],
+            [
+              "region",
+              "catalog",
+              "promotions",
+              "quote"
+            ]
+          ],
+          "complete": [
+            3
+          ],
+          "reads": 11,
+          "repeats": 4,
+          "tool_changes": [
+            3
+          ]
+        },
+        "hold": {
+          "bytes": [
+            14209,
+            23183,
+            27411,
+            26196,
+            26034
+          ],
+          "missing": [
+            [
+              "region",
+              "shipping",
+              "entry",
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [],
+            [],
+            []
+          ],
+          "complete": [
+            3,
+            4,
+            5
+          ],
+          "reads": 11,
+          "repeats": 4,
+          "tool_changes": [
+            3
+          ]
+        }
+      },
+      "direct-review": {
+        "baseline": {
+          "bytes": [
+            14209,
+            23183,
+            27411,
+            27386
+          ],
+          "missing": [
+            [
+              "region",
+              "shipping",
+              "entry",
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [],
+            [
+              "region",
+              "shipping"
+            ]
+          ],
+          "complete": [
+            3
+          ],
+          "reads": 9,
+          "repeats": 3,
+          "tool_changes": [
+            3
+          ]
+        },
+        "unchanged": {
+          "bytes": [
+            14209,
+            23183,
+            27411,
+            27386
+          ],
+          "missing": [
+            [
+              "region",
+              "shipping",
+              "entry",
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [],
+            [
+              "region",
+              "shipping"
+            ]
+          ],
+          "complete": [
+            3
+          ],
+          "reads": 9,
+          "repeats": 3,
+          "tool_changes": [
+            3
+          ]
+        },
+        "hold": {
+          "bytes": [
+            14209,
+            23183,
+            27411,
+            27099
+          ],
+          "missing": [
+            [
+              "region",
+              "shipping",
+              "entry",
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [
+              "catalog",
+              "promotions",
+              "quote"
+            ],
+            [],
+            []
+          ],
+          "complete": [
+            3,
+            4
+          ],
+          "reads": 9,
+          "repeats": 3,
+          "tool_changes": [
+            3
+          ]
+        }
+      }
+    },
+    "comparison": {
+      "checkout-correct": {
+        "peer": {
+          "child": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "bytes": 24368,
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                1000
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3745
+              ],
+              [
+                "/cases/3/result/shipping",
+                450,
+                525
+              ],
+              [
+                "/cases/3/result/total",
+                2700,
+                2775
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          }
+        },
+        "resolve": {
+          "child": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "bytes": 24579,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                1000
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3745
+              ],
+              [
+                "/cases/3/result/shipping",
+                450,
+                525
+              ],
+              [
+                "/cases/3/result/total",
+                2700,
+                2775
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          }
+        }
+      },
+      "render-correct": {
+        "peer": {
+          "child": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "bytes": 18968,
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "numeric_differences": [],
+            "omitted": 0,
+            "other_differences": false
+          }
+        },
+        "resolve": {
+          "child": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "bytes": 18968,
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "numeric_differences": [],
+            "omitted": 0,
+            "other_differences": false
+          }
+        }
+      },
+      "checkout-partial": {
+        "peer": {
+          "child": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "bytes": 24366,
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                875
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3620
+              ],
+              [
+                "/cases/3/result/discount",
+                250,
+                240
+              ],
+              [
+                "/cases/3/result/total",
+                2701,
+                3710
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          }
+        },
+        "resolve": {
+          "child": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "bytes": 24577,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                875
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3620
+              ],
+              [
+                "/cases/3/result/discount",
+                250,
+                240
+              ],
+              [
+                "/cases/3/result/total",
+                2701,
+                3710
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          }
+        }
+      },
+      "render-partial": {
+        "peer": {
+          "child": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "bytes": 19039,
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "numeric_differences": [
+              [
+                "/cases/0/result/seconds",
+                4,
+                6
+              ],
+              [
+                "/cases/3/result/credits",
+                114,
+                113
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          }
+        },
+        "resolve": {
+          "child": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "bytes": 19287,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/seconds",
+                4,
+                6
+              ],
+              [
+                "/cases/3/result/credits",
+                114,
+                113
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          }
+        }
+      },
+      "checkout-wrong": {
+        "peer": {
+          "child": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "bytes": 24501,
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "numeric_differences": [
+              [
+                "/cases/0/result/discount",
+                100,
+                240
+              ],
+              [
+                "/cases/0/result/shipping",
+                0,
+                150
+              ],
+              [
+                "/cases/0/result/total",
+                500,
+                3510
+              ],
+              [
+                "/cases/1/result/discount",
+                150,
+                240
+              ],
+              [
+                "/cases/1/result/shipping",
+                875,
+                625
+              ],
+              [
+                "/cases/1/result/total",
+                1325,
+                3370
+              ],
+              [
+                "/cases/3/result/discount",
+                100,
+                250
+              ],
+              [
+                "/cases/3/result/total",
+                650,
+                2700
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          }
+        },
+        "resolve": {
+          "child": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "bytes": 24712,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/discount",
+                100,
+                240
+              ],
+              [
+                "/cases/0/result/shipping",
+                0,
+                150
+              ],
+              [
+                "/cases/0/result/total",
+                500,
+                3510
+              ],
+              [
+                "/cases/1/result/discount",
+                150,
+                240
+              ],
+              [
+                "/cases/1/result/shipping",
+                875,
+                625
+              ],
+              [
+                "/cases/1/result/total",
+                1325,
+                3370
+              ],
+              [
+                "/cases/3/result/discount",
+                100,
+                250
+              ],
+              [
+                "/cases/3/result/total",
+                650,
+                2700
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          }
+        }
+      },
+      "render-wrong": {
+        "peer": {
+          "child": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "bytes": 19254,
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "numeric_differences": [
+              [
+                "/cases/0/result/credits",
+                16,
+                12
+              ],
+              [
+                "/cases/0/result/seconds",
+                6,
+                4
+              ],
+              [
+                "/cases/1/result/credits",
+                58,
+                48
+              ],
+              [
+                "/cases/1/result/seconds",
+                25,
+                23
+              ],
+              [
+                "/cases/2/result/credits",
+                81,
+                69
+              ],
+              [
+                "/cases/2/result/seconds",
+                16,
+                14
+              ],
+              [
+                "/cases/3/result/credits",
+                117,
+                95
+              ],
+              [
+                "/cases/3/result/seconds",
+                48,
+                46
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          }
+        },
+        "resolve": {
+          "child": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "bytes": 19502,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/credits",
+                16,
+                12
+              ],
+              [
+                "/cases/0/result/seconds",
+                6,
+                4
+              ],
+              [
+                "/cases/1/result/credits",
+                58,
+                48
+              ],
+              [
+                "/cases/1/result/seconds",
+                25,
+                23
+              ],
+              [
+                "/cases/2/result/credits",
+                81,
+                69
+              ],
+              [
+                "/cases/2/result/seconds",
+                16,
+                14
+              ],
+              [
+                "/cases/3/result/credits",
+                117,
+                95
+              ],
+              [
+                "/cases/3/result/seconds",
+                48,
+                46
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          }
+        }
+      }
+    },
+    "scripted": true,
+    "retained": {
+      "committed": true,
+      "revision": 1,
+      "condition": "chunks >= 8",
+      "source": [
+        "render/rates.py"
+      ],
+      "published": false,
+      "decisions": 5
+    }
+  },
+  "decision_memory": {
+    "seed": {
+      "completed": true,
+      "continued": false,
+      "note_events": 1,
+      "project_writes": [
+        "published"
+      ],
+      "stages": [],
+      "requests": 8
+    },
+    "current": {
+      "completed": true,
+      "continued": false,
+      "note_events": 0,
+      "project_writes": [],
+      "lookup": {
+        "revision": 1,
+        "status": "sources_unchanged",
+        "site": "EU"
+      },
+      "stages": [],
+      "requests": 5
+    },
+    "quiet": {
+      "completed": true,
+      "continued": true,
+      "note_events": 0,
+      "project_writes": [],
+      "stages": [],
+      "requests": 1
+    },
+    "repeat": {
+      "completed": true,
+      "continued": true,
+      "note_events": 0,
+      "project_writes": [],
+      "stages": [],
+      "requests": 1
+    },
+    "change": {
+      "completed": true,
+      "continued": true,
+      "note_events": 1,
+      "project_writes": [],
+      "stages": [
+        "inspect_sources",
+        "review_revision"
+      ],
+      "requests": 4
+    },
+    "stale": {
+      "completed": true,
+      "continued": false,
+      "note_events": 0,
+      "project_writes": [],
+      "lookup": {
+        "revision": 1,
+        "status": "source_changed",
+        "site": "EU"
+      },
+      "stages": [],
+      "requests": 5
+    },
+    "share": {
+      "completed": true,
+      "continued": true,
+      "note_events": 0,
+      "project_writes": [
+        "published"
+      ],
+      "stages": [],
+      "requests": 3
+    },
+    "updated": {
+      "completed": true,
+      "continued": false,
+      "note_events": 0,
+      "project_writes": [],
+      "lookup": {
+        "revision": 2,
+        "status": "sources_unchanged",
+        "site": "APAC"
+      },
+      "stages": [],
+      "requests": 5
+    },
+    "settled": {
+      "completed": true,
+      "continued": true,
+      "note_events": 0,
+      "project_writes": [],
+      "stages": [],
+      "requests": 1
+    }
+  },
+  "resume": {
+    "baseline": {
+      "initial": {
+        "delivered": true,
+        "answer": "London",
+        "requests": 3,
+        "direct": [
+          0,
+          1,
+          1
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ]
+        ]
+      },
+      "unchanged": {
+        "delivered": true,
+        "answer": "London",
+        "requests": 1,
+        "direct": [
+          0
+        ],
+        "tools": []
+      },
+      "changed": {
+        "delivered": true,
+        "answer": "London",
+        "requests": 2,
+        "direct": [
+          0,
+          0
+        ],
+        "tools": [
+          [
+            "read",
+            false
+          ]
+        ]
+      }
+    },
+    "singular": {
+      "initial": {
+        "delivered": true,
+        "answer": "London",
+        "requests": 3,
+        "direct": [
+          0,
+          1,
+          1
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ]
+        ]
+      },
+      "unchanged": {
+        "delivered": true,
+        "answer": "London",
+        "requests": 1,
+        "direct": [
+          1
+        ],
+        "tools": []
+      },
+      "changed": {
+        "delivered": false,
+        "answer": null,
+        "requests": 3,
+        "direct": [
+          0,
+          0,
+          0
+        ],
+        "tools": [
+          [
+            "read",
+            false
+          ]
+        ]
+      }
+    },
+    "named": {
+      "initial": {
+        "delivered": true,
+        "answer": "London",
+        "requests": 3,
+        "direct": [
+          0,
+          1,
+          1
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ]
+        ]
+      },
+      "unchanged": {
+        "delivered": true,
+        "answer": "London",
+        "requests": 1,
+        "direct": [
+          1
+        ],
+        "tools": []
+      },
+      "changed": {
+        "delivered": false,
+        "answer": null,
+        "requests": 3,
+        "direct": [
+          0,
+          0,
+          0
+        ],
+        "tools": [
+          [
+            "read",
+            false
+          ]
+        ]
+      }
+    },
+    "plural": {
+      "initial": {
+        "delivered": true,
+        "answer": "London",
+        "requests": 3,
+        "direct": [
+          0,
+          1,
+          1
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ]
+        ]
+      },
+      "unchanged": {
+        "delivered": true,
+        "answer": "London",
+        "requests": 1,
+        "direct": [
+          1
+        ],
+        "tools": []
+      },
+      "changed": {
+        "delivered": false,
+        "answer": null,
+        "requests": 3,
+        "direct": [
+          0,
+          0,
+          0
+        ],
+        "tools": [
+          [
+            "read",
+            false
+          ]
+        ]
+      }
+    },
+    "recover": {
+      "initial": {
+        "delivered": true,
+        "answer": "London",
+        "requests": 3,
+        "direct": [
+          0,
+          1,
+          1
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ]
+        ]
+      },
+      "unchanged": {
+        "delivered": true,
+        "answer": "London",
+        "requests": 1,
+        "direct": [
+          1
+        ],
+        "tools": []
+      },
+      "changed": {
+        "delivered": true,
+        "answer": "Berlin",
+        "requests": 3,
+        "direct": [
+          0,
+          0,
+          1
+        ],
+        "tools": [
+          [
+            "read",
+            false
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ]
+      }
+    }
+  },
+  "initial_program": "8332d0062914938ebca7918c1991b7d5577d3a81d33fc41744b25712cf94437c",
+  "previous_trace": {
+    "initial_baseline": {
+      "last_native_event": 395,
+      "review_position": 396,
+      "outcome": "incomplete capture",
+      "native": "d449d75593d96ecc4503e221e88f553bddff0f34bd1082bbad9c53d2a953f049"
+    },
+    "replay": {
+      "baseline": [
+        17
+      ],
+      "off": [
+        17
+      ],
+      "balance": [
+        3,
+        6,
+        9,
+        17
+      ]
+    }
+  },
+  "sources": {
+    "crates/agent-compose/src/lib.rs": "bf1e9397b1e10308d36b0cb582c5892b35af8463192dd21fa0568da8fc6612e0",
+    "crates/agent-runtime/src/services.rs": "2bffbb7f4de8ba4d4908ffed079b4b4092348ce2a3740cdeec3d30d52c6245d3",
+    "crates/agent-runtime/src/actor/model.rs": "e0d25268d193181d5897a73ff4f2b84524b621cec3adebe46614ac2857b4c903",
+    "crates/agent-runtime/src/actor/tools.rs": "a3cdc468808ed4a943bfb3b213afd9f3ae7d339cd0f565d554d35cf743875f34",
+    "crates/agent-runtime/src/actor/revalidation.rs": "ffab0c06960a60c5b07163ee439c513035fb39d67ec669067280b7b353854de2",
+    "crates/agent-runtime/src/actor/read_view/together.rs": "307d5fae8750c59373df2b18781da3987c08d7785c849bfb0367ab7949cbe5e3",
+    "crates/agent-runtime/src/actor/read_view/review.rs": "264397a71a8836479bddc853f119defff40e3f8d88f1cdde1359006eb0f64e97",
+    "crates/agent-runtime/src/actor/read_view/refill.rs": "9848bec22374c9fe358d2a4578702bf72e05bcf65e32795481676d526788bf71",
+    "crates/agent-compose/src/operator_settings.rs": "7f3584c6743a4fa1e368a5986b5923c2595f5c27fd41cccdf7c67eab283700e1",
+    "crates/agent-contracts/src/task_notes.rs": "c7c3c722a01d2cec8ab4f4a7abfaa0b61d39a86d9ac4aa8be03ef05d48324bf6",
+    "crates/agent-runtime/src/actor/task_notes.rs": "adfe3f0bb2c9196dddfa82c42611a1ccc59d757690ef33b7b136e5daf01d3c80",
+    "crates/agent-runtime/src/actor/note_outcomes.rs": "3bb017fb29bd454e0dc709c6a2f1f2da993c6b8f7cbfcc21315eb3f335b4ddc7",
+    "crates/agent-runtime/src/actor/evidence_review.rs": "7429a265a7e6dbee5b9c6ef7527e21c7b15d42e8c97d6960f0f341c011d6059a",
+    "crates/agent-runtime/src/actor/evidence_review/peer.rs": "b22af214d1a5951ba55a31a0dd028870a36cc85c4d846ad702014874657de841",
+    "crates/agent-runtime/src/actor/mod.rs": "442cb5a08c449de700346d987ecb11a7c964dd7b929de0497ee1f032dfe82cef",
+    "crates/agent-compose/tests/coding_revision/batch_review.rs": "e82c825d588405fcc29eab71cef3988dc1e50d3aeed0f6dc514f0227f5f391f9",
+    "crates/agent-runtime/src/actor/model/reply_evidence.rs": "bf3d188d7aa99e5a88e304eccec7b41e17a1f1e34e8f1833ee8bcd3f7e134e99",
+    "scripts/answer_reliability_loopback.py": "8944446cdf9001b010f60ef87bdcfd57e5b613700eb6ca9a3911e531f953d775",
+    "scripts/memory_watch_loopback.py": "689a61e4be904250912d17ee946b1d9b8da5cfb4b161884df22714ca0f307888",
+    "scripts/refill_balance_loopback.py": "05176f9d2ab2eb3774cd77014c4cb8c6c8a3c542d12f8f773777a010e1362128",
+    "scripts/decision_evidence_loopback.py": "705fc634d092f22898b024e77b4fc45c39ebb53b0df97c92c4c1d804c265471e",
+    "scripts/decision_resume_loopback.py": "f53f3c98138f7567fc2ce8911d05fa7501e53aa22641df85ab5d556b37940677"
+  },
+  "wire_experiment_script": {
+    "scripts/decision_evidence_loopback.py": "b6b199efc2bf7de73b47af771c8749812ff35d2fe44f766d4fe9b366f8b80853"
+  }
+}
