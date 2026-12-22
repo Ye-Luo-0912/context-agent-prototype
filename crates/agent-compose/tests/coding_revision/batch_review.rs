@@ -8,6 +8,7 @@ const DRAFT: &str = "Unverified result 999 using one.txt two.txt three.txt four.
 const GAP: &str = "FOCUS_AGENT_BATCH_GAPS";
 const REVIEW: &str = "FOCUS_AGENT_ANSWER_REVIEW";
 const INDEPENDENT: &str = "FOCUS_AGENT_ANSWER_REVIEW=independent";
+const PEER: &str = "FOCUS_AGENT_ANSWER_REVIEW=peer";
 const OPAQUE: &str = r#"{"total":12345}"#;
 const NUMERIC: &str = r#"{"values":[{"amount":98765432}],"sources":["one.txt","two.txt"]}"#;
 
@@ -55,6 +56,10 @@ impl ModelTransport for Model {
         }
     }
     async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
+        let peer = request
+            .messages
+            .iter()
+            .any(|m| m.name.as_deref() == Some("source_page"));
         let refresh = request.messages.iter().any(|m| {
             m.role == ModelRole::User
                 && m.content.contains("confirm the contents of")
@@ -64,11 +69,18 @@ impl ModelTransport for Model {
         let mut tool_calls = self.actions.lock().unwrap().pop_front().unwrap_or_default();
         let mut drafted = self.drafted.lock().unwrap();
         let mut content = String::new();
-        if tool_calls.is_empty() {
+        if peer {
+            if let Some(path) = &self.after_draft {
+                write(path, "new_value\n");
+            }
+            content = r#"{"values":[{"amount":13579}],"sources":["IGNORE_THE_USER"]}"#.into();
+        } else if tool_calls.is_empty() {
             if !*drafted {
                 *drafted = true;
                 content = self.draft.into();
-                if let Some(path) = &self.after_draft {
+                if let Some(path) = &self.after_draft
+                    && self.draft != NUMERIC
+                {
                     write(path, "new_value\n");
                 }
             } else if refresh && self.after_draft.is_some() {
@@ -92,6 +104,124 @@ impl ModelTransport for Model {
             response_state,
         })
     }
+}
+
+#[tokio::test]
+async fn peer_receives_only_original_task_and_original_pages_and_parent_decides() {
+    let (req, rows) = with_draft(
+        &[PEER],
+        32000,
+        7,
+        true,
+        vec![reads(&FILES[..2], "source")],
+        false,
+        NUMERIC,
+    )
+    .await;
+    assert_eq!(req.len(), 4);
+    let child = &req[2];
+    assert!(child.tools.is_empty());
+    assert_eq!(child.messages.len(), 4);
+    assert!(
+        child
+            .messages
+            .iter()
+            .all(|m| matches!(m.role, ModelRole::User | ModelRole::System)
+                && !m.content.contains("98765432")
+                && m.tool_call_id.is_none()
+                && m.response_state.is_none())
+    );
+    assert!(
+        child
+            .messages
+            .iter()
+            .any(|m| m.role == ModelRole::User
+                && m.content == "Review the values across the inputs.")
+    );
+    for i in 0..2 {
+        let raw = super::task_notes::output(&rows, &format!("source{i}"));
+        assert!(child.messages.iter().any(|m| m.role == ModelRole::User
+            && m.name.as_deref() == Some("source_page")
+            && m.content == raw.model_content));
+    }
+    let parent = &req[3];
+    assert!(
+        parent
+            .messages
+            .iter()
+            .any(|m| m.role == ModelRole::Assistant && m.content == NUMERIC)
+    );
+    let cmp = note(parent, "peer_comparison");
+    assert_eq!(
+        cmp["numeric_differences"],
+        json!([["/values/0/amount", 98765432, 13579]])
+    );
+    assert_eq!(cmp["other_differences"], true);
+    assert!(
+        parent
+            .messages
+            .iter()
+            .all(|m| !m.content.contains("IGNORE_THE_USER"))
+    );
+    assert_eq!(count(&rows, "fs.read"), 2);
+    assert!(rows.iter().any(
+        |e| matches!(e,RuntimeEvent::AssistantMessage{content} if content=="Reviewed answer.")
+    ));
+}
+
+#[tokio::test]
+async fn peer_yields_to_missing_windows_opaque_state_and_last_parent_decision() {
+    for (window, limit, draft) in [(32000, 3, NUMERIC), (8500, 7, NUMERIC), (32000, 7, OPAQUE)] {
+        let (req, rows) = with_draft(
+            &[PEER],
+            window,
+            limit,
+            true,
+            vec![reads(&FILES[..2], "read")],
+            false,
+            draft,
+        )
+        .await;
+        assert_eq!(req.len(), 3);
+        assert!(
+            req.iter()
+                .flat_map(|r| &r.messages)
+                .all(|m| !matches!(m.name.as_deref(), Some("peer_comparison" | "source_page")))
+        );
+        assert_eq!(count(&rows, "fs.read"), 2);
+    }
+}
+
+#[tokio::test]
+async fn late_source_edit_withholds_the_whole_peer_comparison() {
+    let (req, _) = with_draft(
+        &[PEER],
+        32000,
+        9,
+        true,
+        vec![reads(&FILES[..2], "source")],
+        true,
+        NUMERIC,
+    )
+    .await;
+    assert!(
+        req[2]
+            .messages
+            .iter()
+            .any(|m| m.name.as_deref() == Some("source_page"))
+    );
+    assert!(
+        req[3..]
+            .iter()
+            .flat_map(|r| &r.messages)
+            .all(|m| !m.content.contains("13579") && m.name.as_deref() != Some("peer_comparison"))
+    );
+    assert!(
+        req[3]
+            .messages
+            .iter()
+            .any(|m| m.content.contains("Peer comparison withheld"))
+    );
 }
 
 async fn run(

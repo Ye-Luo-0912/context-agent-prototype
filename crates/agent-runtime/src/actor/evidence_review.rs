@@ -20,6 +20,7 @@ mod delivery;
 mod explore;
 mod independent;
 mod pair;
+mod peer;
 use explore::Exploration;
 
 const REVIEW_OUTPUT_TOKENS: usize = 512;
@@ -366,6 +367,10 @@ impl ParentEvidenceReview {
             .current
             .as_ref()
             .filter(|(basis, _)| basis.is_file_based())?;
+        if basis.is_peer() {
+            // A numeric comparison belongs only to its pending answer.
+            return None;
+        }
         // A failed independent citation check is a live status notice.
         // There is no assessment to carry into another turn.
         if matches!(
@@ -430,6 +435,9 @@ impl ParentEvidenceReview {
     }
 
     fn minimum_note(basis: &ReviewBasis) -> ModelMessage {
+        if basis.is_peer() {
+            return peer::reservation();
+        }
         let placeholder = Self::from_current_report(
             basis,
             &ReviewReport::Full(ReviewText {
@@ -473,6 +481,9 @@ impl ParentEvidenceReview {
 
     pub(super) fn complete_limits_note(&self) -> Option<ModelMessage> {
         let (basis, report) = self.current.as_ref()?;
+        if basis.is_peer() {
+            return None;
+        }
         let limits = match report {
             ReviewReport::Limits { unverified, .. } => unverified.as_str(),
             ReviewReport::Full(report) => report.sections()?.unverified?,
@@ -537,6 +548,9 @@ impl ParentEvidenceReview {
                 };
             }
         };
+        if basis.is_peer() {
+            return admit(peer::advice(&report.text));
+        }
         let message = |text: &str, partial, unverified: Option<&str>, omitted| {
             self.full_message(basis, text, partial, unverified, omitted)
         };
@@ -648,7 +662,12 @@ impl RuntimeActor {
         review.complete_parent_reservation = packed.reservation;
         // One comparison at the editable decision. Do not inject the old
         // draft's review again after the parent takes action.
-        if review.decision_draft.is_some() {
+        if review.decision_draft.is_some()
+            || review
+                .started
+                .as_ref()
+                .is_some_and(|(_, basis)| basis.is_peer())
+        {
             review.report = None;
         }
         if review
@@ -973,6 +992,24 @@ impl RuntimeActor {
                         let _ = self
                             .core
                             .emit_warning(format!("File review skipped for {call}: {reason}"))
+                            .await;
+                        None
+                    }
+                };
+            }
+            if self.services.peer_review
+                && let Some(result) = self
+                    .peer_packet(packed_parent, stats, parent_context_limit)
+                    .await
+            {
+                return match result {
+                    Ok(packet) => Some(packet),
+                    Err(reason) => {
+                        let _ = self
+                            .core
+                            .emit_warning(format!(
+                                "Independent answer comparison skipped: {reason}"
+                            ))
                             .await;
                         None
                     }
@@ -1685,6 +1722,7 @@ impl RuntimeActor {
                         };
                     report
                 }
+                None if basis.is_peer() => peer::compare(&turn.turn_frame, basis, content),
                 None => ReviewText::from_model(content),
             };
             if !basis.is_file_based()
@@ -1756,6 +1794,11 @@ impl RuntimeActor {
 
     pub(super) async fn refreshed_evidence_review_report(&self) -> Option<ParentEvidenceReview> {
         let report = self.current_evidence_review_report()?;
+        if let Some((basis, _)) = &report.current
+            && basis.is_peer()
+        {
+            return self.refreshed_peer(report).await;
+        }
         if let Some(w) = self
             .state
             .turn

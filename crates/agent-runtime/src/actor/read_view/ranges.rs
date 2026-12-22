@@ -40,7 +40,7 @@ pub(super) fn current(execution: &ExecutionState, w: &FileBodyWindow) -> bool {
 
 /// Only copy numbered lines inside a complete native observation. The footer
 /// (continuation arguments, page bounds) belongs to the original page.
-fn excerpt(
+pub(super) fn excerpt(
     output: &ToolOutput,
     source: &FileBodyWindow,
     wanted: &FileBodyWindow,

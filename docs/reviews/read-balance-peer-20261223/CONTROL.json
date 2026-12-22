@@ -1,0 +1,1676 @@
+{
+  "windows": {
+    "balance": {
+      "baseline": {
+        "binary": "a4df95cfbe51742732280d8fb71316f2a543e5b80a79a915fb413fac84a5f200",
+        "delivered": true,
+        "reads": 37,
+        "repeats": 26,
+        "missing": [
+          [
+            "region",
+            "shipping",
+            "entry",
+            "catalog",
+            "promotions",
+            "quote"
+          ],
+          [
+            "catalog",
+            "promotions",
+            "quote"
+          ],
+          [
+            "region",
+            "shipping"
+          ],
+          [
+            "entry"
+          ],
+          [
+            "quote"
+          ],
+          [
+            "catalog"
+          ],
+          [
+            "region",
+            "shipping"
+          ],
+          [
+            "entry",
+            "promotions",
+            "quote"
+          ],
+          [
+            "catalog"
+          ],
+          [
+            "catalog"
+          ],
+          [
+            "catalog"
+          ],
+          [
+            "region",
+            "shipping",
+            "quote"
+          ],
+          [
+            "catalog",
+            "promotions"
+          ],
+          [
+            "entry"
+          ],
+          [
+            "region"
+          ],
+          [
+            "region",
+            "shipping",
+            "catalog",
+            "quote"
+          ],
+          []
+        ],
+        "complete": [
+          17
+        ],
+        "roles": [
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent"
+        ],
+        "bytes": [
+          14207,
+          23181,
+          26721,
+          28058,
+          27771,
+          24143,
+          27893,
+          28141,
+          23274,
+          24354,
+          24242,
+          27872,
+          27310,
+          28301,
+          26645,
+          23367,
+          27585
+        ],
+        "total_bytes": 433065,
+        "schema_bytes": [
+          8710,
+          8710,
+          8999,
+          8999,
+          8999,
+          8999,
+          8392,
+          8392,
+          8999,
+          8999,
+          8999,
+          8999,
+          8999,
+          8999,
+          8999,
+          8999,
+          8392
+        ],
+        "tool_changes": [
+          3,
+          7,
+          9,
+          17
+        ],
+        "first_draft": 9
+      },
+      "off": {
+        "binary": "0b9387fa0fe32ae398ee2a6a0a792419a0527100d0d126b12bcbf4f2de1044c2",
+        "delivered": true,
+        "reads": 37,
+        "repeats": 26,
+        "missing": [
+          [
+            "region",
+            "shipping",
+            "entry",
+            "catalog",
+            "promotions",
+            "quote"
+          ],
+          [
+            "catalog",
+            "promotions",
+            "quote"
+          ],
+          [
+            "region",
+            "shipping"
+          ],
+          [
+            "entry"
+          ],
+          [
+            "quote"
+          ],
+          [
+            "catalog"
+          ],
+          [
+            "region",
+            "shipping"
+          ],
+          [
+            "entry",
+            "promotions",
+            "quote"
+          ],
+          [
+            "catalog"
+          ],
+          [
+            "catalog"
+          ],
+          [
+            "catalog"
+          ],
+          [
+            "region",
+            "shipping",
+            "quote"
+          ],
+          [
+            "catalog",
+            "promotions"
+          ],
+          [
+            "entry"
+          ],
+          [
+            "region"
+          ],
+          [
+            "region",
+            "shipping",
+            "catalog",
+            "quote"
+          ],
+          []
+        ],
+        "complete": [
+          17
+        ],
+        "roles": [
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent"
+        ],
+        "bytes": [
+          14207,
+          23181,
+          26721,
+          28058,
+          27771,
+          24143,
+          27893,
+          28141,
+          23274,
+          24354,
+          24242,
+          27872,
+          27310,
+          28301,
+          26645,
+          23367,
+          27585
+        ],
+        "total_bytes": 433065,
+        "schema_bytes": [
+          8710,
+          8710,
+          8999,
+          8999,
+          8999,
+          8999,
+          8392,
+          8392,
+          8999,
+          8999,
+          8999,
+          8999,
+          8999,
+          8999,
+          8999,
+          8999,
+          8392
+        ],
+        "tool_changes": [
+          3,
+          7,
+          9,
+          17
+        ],
+        "first_draft": 9
+      },
+      "balance": {
+        "binary": "0b9387fa0fe32ae398ee2a6a0a792419a0527100d0d126b12bcbf4f2de1044c2",
+        "delivered": true,
+        "reads": 37,
+        "repeats": 26,
+        "missing": [
+          [
+            "region",
+            "shipping",
+            "entry",
+            "catalog",
+            "promotions",
+            "quote"
+          ],
+          [
+            "catalog",
+            "promotions",
+            "quote"
+          ],
+          [],
+          [
+            "entry"
+          ],
+          [
+            "promotions",
+            "quote"
+          ],
+          [],
+          [
+            "region"
+          ],
+          [
+            "entry",
+            "promotions",
+            "quote"
+          ],
+          [],
+          [
+            "catalog"
+          ],
+          [
+            "catalog"
+          ],
+          [
+            "region",
+            "shipping",
+            "quote"
+          ],
+          [
+            "catalog",
+            "promotions"
+          ],
+          [
+            "entry"
+          ],
+          [
+            "region"
+          ],
+          [
+            "region"
+          ],
+          []
+        ],
+        "complete": [
+          3,
+          6,
+          9,
+          17
+        ],
+        "roles": [
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent"
+        ],
+        "bytes": [
+          14207,
+          23181,
+          27409,
+          27940,
+          27993,
+          24334,
+          27362,
+          28197,
+          26351,
+          24885,
+          24803,
+          27872,
+          27310,
+          28301,
+          26645,
+          25158,
+          27585
+        ],
+        "total_bytes": 439533,
+        "schema_bytes": [
+          8710,
+          8710,
+          8999,
+          8392,
+          8999,
+          8999,
+          8999,
+          8392,
+          8999,
+          8999,
+          8999,
+          8999,
+          8999,
+          8999,
+          8999,
+          8999,
+          8392
+        ],
+        "tool_changes": [
+          3,
+          4,
+          5,
+          8,
+          9,
+          17
+        ],
+        "first_draft": 9
+      }
+    },
+    "blind": {
+      "checkout-correct-guided": {
+        "bytes": [
+          14207,
+          22402,
+          23936
+        ],
+        "draft": true,
+        "compared": null
+      },
+      "checkout-correct-independent": {
+        "bytes": [
+          14207,
+          22402,
+          22942
+        ],
+        "draft": false,
+        "compared": null
+      },
+      "checkout-correct-peer": {
+        "bytes": [
+          14207,
+          22402,
+          6139,
+          24249
+        ],
+        "draft": true,
+        "compared": 9,
+        "child_sha256": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b"
+      },
+      "render-correct-guided": {
+        "bytes": [
+          13685,
+          17542,
+          18689
+        ],
+        "draft": true,
+        "compared": null
+      },
+      "render-correct-peer": {
+        "bytes": [
+          13685,
+          17542,
+          2819,
+          19003
+        ],
+        "draft": true,
+        "compared": 16,
+        "child_sha256": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad"
+      },
+      "render-correct-independent": {
+        "bytes": [
+          13685,
+          17542,
+          18013
+        ],
+        "draft": false,
+        "compared": null
+      },
+      "checkout-partial-independent": {
+        "bytes": [
+          14207,
+          22402,
+          22942
+        ],
+        "draft": false,
+        "compared": null
+      },
+      "checkout-partial-guided": {
+        "bytes": [
+          14207,
+          22402,
+          23936
+        ],
+        "draft": true,
+        "compared": null
+      },
+      "checkout-partial-peer": {
+        "bytes": [
+          14207,
+          22402,
+          6139,
+          24212
+        ],
+        "draft": true,
+        "compared": 9,
+        "child_sha256": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b"
+      },
+      "render-partial-independent": {
+        "bytes": [
+          13685,
+          17542,
+          18013
+        ],
+        "draft": false,
+        "compared": null
+      },
+      "render-partial-peer": {
+        "bytes": [
+          13685,
+          17542,
+          2819,
+          18966
+        ],
+        "draft": true,
+        "compared": 16,
+        "child_sha256": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad"
+      },
+      "render-partial-guided": {
+        "bytes": [
+          13685,
+          17542,
+          18689
+        ],
+        "draft": true,
+        "compared": null
+      },
+      "checkout-wrong-peer": {
+        "bytes": [
+          14207,
+          22402,
+          6139,
+          24462
+        ],
+        "draft": true,
+        "compared": 9,
+        "child_sha256": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b"
+      },
+      "checkout-wrong-guided": {
+        "bytes": [
+          14207,
+          22402,
+          23920
+        ],
+        "draft": true,
+        "compared": null
+      },
+      "checkout-wrong-independent": {
+        "bytes": [
+          14207,
+          22402,
+          22942
+        ],
+        "draft": false,
+        "compared": null
+      },
+      "render-wrong-peer": {
+        "bytes": [
+          13685,
+          17542,
+          2819,
+          19253
+        ],
+        "draft": true,
+        "compared": 16,
+        "child_sha256": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad"
+      },
+      "render-wrong-independent": {
+        "bytes": [
+          13685,
+          17542,
+          18013
+        ],
+        "draft": false,
+        "compared": null
+      },
+      "render-wrong-guided": {
+        "bytes": [
+          13685,
+          17542,
+          18689
+        ],
+        "draft": true,
+        "compared": null
+      }
+    },
+    "parent_reserved": {
+      "decisions": {
+        "caps": {
+          "max_requests": 3
+        },
+        "reason": "parent_decision_reserved",
+        "delivered": true,
+        "requests": 3
+      },
+      "input": {
+        "caps": {
+          "max_input_tokens_total": 27000
+        },
+        "reason": "parent_input_reserved",
+        "delivered": true,
+        "requests": 3
+      }
+    }
+  },
+  "ubuntu": {
+    "balance": {
+      "baseline": {
+        "binary": "346a1a65583c1cb76d97148402f5c04ab1f3e3ab4cc37eaa53c18d956ab72f4f",
+        "delivered": true,
+        "reads": 37,
+        "repeats": 26,
+        "missing": [
+          [
+            "region",
+            "shipping",
+            "entry",
+            "catalog",
+            "promotions",
+            "quote"
+          ],
+          [
+            "catalog",
+            "promotions",
+            "quote"
+          ],
+          [
+            "region",
+            "shipping"
+          ],
+          [
+            "entry"
+          ],
+          [
+            "quote"
+          ],
+          [
+            "catalog"
+          ],
+          [
+            "region",
+            "shipping"
+          ],
+          [
+            "entry",
+            "promotions",
+            "quote"
+          ],
+          [
+            "catalog"
+          ],
+          [
+            "catalog"
+          ],
+          [
+            "catalog"
+          ],
+          [
+            "region",
+            "shipping",
+            "quote"
+          ],
+          [
+            "catalog",
+            "promotions"
+          ],
+          [
+            "entry"
+          ],
+          [
+            "region"
+          ],
+          [
+            "region",
+            "shipping",
+            "catalog",
+            "quote"
+          ],
+          []
+        ],
+        "complete": [
+          17
+        ],
+        "roles": [
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent"
+        ],
+        "bytes": [
+          14209,
+          23183,
+          26723,
+          28060,
+          27773,
+          24145,
+          27895,
+          28143,
+          23276,
+          24356,
+          24244,
+          27874,
+          27312,
+          28303,
+          26647,
+          23369,
+          27587
+        ],
+        "total_bytes": 433099,
+        "schema_bytes": [
+          8710,
+          8710,
+          8999,
+          8999,
+          8999,
+          8999,
+          8392,
+          8392,
+          8999,
+          8999,
+          8999,
+          8999,
+          8999,
+          8999,
+          8999,
+          8999,
+          8392
+        ],
+        "tool_changes": [
+          3,
+          7,
+          9,
+          17
+        ],
+        "first_draft": 9
+      },
+      "off": {
+        "binary": "13139155762c01ce11b680b6f42d070a76e74ced033d46f9ccbdaa66e75eca0e",
+        "delivered": true,
+        "reads": 37,
+        "repeats": 26,
+        "missing": [
+          [
+            "region",
+            "shipping",
+            "entry",
+            "catalog",
+            "promotions",
+            "quote"
+          ],
+          [
+            "catalog",
+            "promotions",
+            "quote"
+          ],
+          [
+            "region",
+            "shipping"
+          ],
+          [
+            "entry"
+          ],
+          [
+            "quote"
+          ],
+          [
+            "catalog"
+          ],
+          [
+            "region",
+            "shipping"
+          ],
+          [
+            "entry",
+            "promotions",
+            "quote"
+          ],
+          [
+            "catalog"
+          ],
+          [
+            "catalog"
+          ],
+          [
+            "catalog"
+          ],
+          [
+            "region",
+            "shipping",
+            "quote"
+          ],
+          [
+            "catalog",
+            "promotions"
+          ],
+          [
+            "entry"
+          ],
+          [
+            "region"
+          ],
+          [
+            "region",
+            "shipping",
+            "catalog",
+            "quote"
+          ],
+          []
+        ],
+        "complete": [
+          17
+        ],
+        "roles": [
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent"
+        ],
+        "bytes": [
+          14209,
+          23183,
+          26723,
+          28060,
+          27773,
+          24145,
+          27895,
+          28143,
+          23276,
+          24356,
+          24244,
+          27874,
+          27312,
+          28303,
+          26647,
+          23369,
+          27587
+        ],
+        "total_bytes": 433099,
+        "schema_bytes": [
+          8710,
+          8710,
+          8999,
+          8999,
+          8999,
+          8999,
+          8392,
+          8392,
+          8999,
+          8999,
+          8999,
+          8999,
+          8999,
+          8999,
+          8999,
+          8999,
+          8392
+        ],
+        "tool_changes": [
+          3,
+          7,
+          9,
+          17
+        ],
+        "first_draft": 9
+      },
+      "balance": {
+        "binary": "13139155762c01ce11b680b6f42d070a76e74ced033d46f9ccbdaa66e75eca0e",
+        "delivered": true,
+        "reads": 37,
+        "repeats": 26,
+        "missing": [
+          [
+            "region",
+            "shipping",
+            "entry",
+            "catalog",
+            "promotions",
+            "quote"
+          ],
+          [
+            "catalog",
+            "promotions",
+            "quote"
+          ],
+          [],
+          [
+            "entry"
+          ],
+          [
+            "promotions",
+            "quote"
+          ],
+          [],
+          [
+            "region"
+          ],
+          [
+            "entry",
+            "promotions",
+            "quote"
+          ],
+          [],
+          [
+            "catalog"
+          ],
+          [
+            "catalog"
+          ],
+          [
+            "region",
+            "shipping",
+            "quote"
+          ],
+          [
+            "catalog",
+            "promotions"
+          ],
+          [
+            "entry"
+          ],
+          [
+            "region"
+          ],
+          [
+            "region"
+          ],
+          []
+        ],
+        "complete": [
+          3,
+          6,
+          9,
+          17
+        ],
+        "roles": [
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent",
+          "parent"
+        ],
+        "bytes": [
+          14209,
+          23183,
+          27411,
+          27942,
+          27995,
+          24336,
+          27364,
+          28199,
+          26353,
+          24887,
+          24805,
+          27874,
+          27312,
+          28303,
+          26647,
+          25160,
+          27587
+        ],
+        "total_bytes": 439567,
+        "schema_bytes": [
+          8710,
+          8710,
+          8999,
+          8392,
+          8999,
+          8999,
+          8999,
+          8392,
+          8999,
+          8999,
+          8999,
+          8999,
+          8999,
+          8999,
+          8999,
+          8999,
+          8392
+        ],
+        "tool_changes": [
+          3,
+          4,
+          5,
+          8,
+          9,
+          17
+        ],
+        "first_draft": 9
+      }
+    },
+    "blind": {
+      "checkout-correct-guided": {
+        "bytes": [
+          14209,
+          22404,
+          23938
+        ],
+        "draft": true,
+        "compared": null
+      },
+      "checkout-correct-independent": {
+        "bytes": [
+          14209,
+          22404,
+          22944
+        ],
+        "draft": false,
+        "compared": null
+      },
+      "checkout-correct-peer": {
+        "bytes": [
+          14209,
+          22404,
+          6139,
+          24251
+        ],
+        "draft": true,
+        "compared": 9,
+        "child_sha256": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b"
+      },
+      "render-correct-guided": {
+        "bytes": [
+          13687,
+          17544,
+          18691
+        ],
+        "draft": true,
+        "compared": null
+      },
+      "render-correct-peer": {
+        "bytes": [
+          13687,
+          17544,
+          2819,
+          19005
+        ],
+        "draft": true,
+        "compared": 16,
+        "child_sha256": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad"
+      },
+      "render-correct-independent": {
+        "bytes": [
+          13687,
+          17544,
+          18015
+        ],
+        "draft": false,
+        "compared": null
+      },
+      "checkout-partial-independent": {
+        "bytes": [
+          14209,
+          22404,
+          22944
+        ],
+        "draft": false,
+        "compared": null
+      },
+      "checkout-partial-guided": {
+        "bytes": [
+          14209,
+          22404,
+          23938
+        ],
+        "draft": true,
+        "compared": null
+      },
+      "checkout-partial-peer": {
+        "bytes": [
+          14209,
+          22404,
+          6139,
+          24214
+        ],
+        "draft": true,
+        "compared": 9,
+        "child_sha256": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b"
+      },
+      "render-partial-independent": {
+        "bytes": [
+          13687,
+          17544,
+          18015
+        ],
+        "draft": false,
+        "compared": null
+      },
+      "render-partial-peer": {
+        "bytes": [
+          13687,
+          17544,
+          2819,
+          18968
+        ],
+        "draft": true,
+        "compared": 16,
+        "child_sha256": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad"
+      },
+      "render-partial-guided": {
+        "bytes": [
+          13687,
+          17544,
+          18691
+        ],
+        "draft": true,
+        "compared": null
+      },
+      "checkout-wrong-peer": {
+        "bytes": [
+          14209,
+          22404,
+          6139,
+          24464
+        ],
+        "draft": true,
+        "compared": 9,
+        "child_sha256": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b"
+      },
+      "checkout-wrong-guided": {
+        "bytes": [
+          14209,
+          22404,
+          23922
+        ],
+        "draft": true,
+        "compared": null
+      },
+      "checkout-wrong-independent": {
+        "bytes": [
+          14209,
+          22404,
+          22944
+        ],
+        "draft": false,
+        "compared": null
+      },
+      "render-wrong-peer": {
+        "bytes": [
+          13687,
+          17544,
+          2819,
+          19255
+        ],
+        "draft": true,
+        "compared": 16,
+        "child_sha256": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad"
+      },
+      "render-wrong-independent": {
+        "bytes": [
+          13687,
+          17544,
+          18015
+        ],
+        "draft": false,
+        "compared": null
+      },
+      "render-wrong-guided": {
+        "bytes": [
+          13687,
+          17544,
+          18691
+        ],
+        "draft": true,
+        "compared": null
+      }
+    },
+    "parent_reserved": {
+      "decisions": {
+        "caps": {
+          "max_requests": 3
+        },
+        "reason": "parent_decision_reserved",
+        "delivered": true,
+        "requests": 3
+      },
+      "input": {
+        "caps": {
+          "max_input_tokens_total": 27000
+        },
+        "reason": "parent_input_reserved",
+        "delivered": true,
+        "requests": 3
+      }
+    }
+  },
+  "review_replay": {
+    "checkout-correct-peer": {
+      "before": {
+        "peer": "inconclusive",
+        "reason": "no comparable numeric fields"
+      },
+      "after": {
+        "advisory": "Check differences against the sources. Neither candidate is verified.",
+        "columns": [
+          "JSON pointer",
+          "draft",
+          "peer"
+        ],
+        "compared": 9,
+        "numeric_differences": [
+          [
+            "/cases/1/result/shipping",
+            625,
+            1000
+          ],
+          [
+            "/cases/1/result/total",
+            3370,
+            3745
+          ],
+          [
+            "/cases/3/result/shipping",
+            450,
+            525
+          ],
+          [
+            "/cases/3/result/total",
+            2700,
+            2775
+          ]
+        ],
+        "omitted": 0,
+        "other_differences": true
+      },
+      "input": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+      "response": "ba89242a9665b0aab3e3be269740dc1ea16c57570cb7f9e6fff3ebef87e294f9"
+    },
+    "render-correct-peer": {
+      "before": {
+        "advisory": "Check differences against the sources. Neither candidate is verified.",
+        "columns": [
+          "JSON pointer",
+          "draft",
+          "peer"
+        ],
+        "compared": 16,
+        "numeric_differences": [],
+        "omitted": 0,
+        "other_differences": false
+      },
+      "after": {
+        "advisory": "Check differences against the sources. Neither candidate is verified.",
+        "columns": [
+          "JSON pointer",
+          "draft",
+          "peer"
+        ],
+        "compared": 16,
+        "numeric_differences": [],
+        "omitted": 0,
+        "other_differences": false
+      },
+      "input": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+      "response": "8c02341cf501e9b09c12fb0ed228224e87bbbaa7d8176766a4a822efc33f4d93"
+    },
+    "checkout-partial-peer": {
+      "before": {
+        "advisory": "Check differences against the sources. Neither candidate is verified.",
+        "columns": [
+          "JSON pointer",
+          "draft",
+          "peer"
+        ],
+        "compared": 9,
+        "numeric_differences": [
+          [
+            "/cases/1/result/shipping",
+            625,
+            875
+          ],
+          [
+            "/cases/1/result/total",
+            3370,
+            3620
+          ],
+          [
+            "/cases/3/result/discount",
+            250,
+            240
+          ],
+          [
+            "/cases/3/result/total",
+            2701,
+            3710
+          ]
+        ],
+        "omitted": 0,
+        "other_differences": true
+      },
+      "after": {
+        "advisory": "Check differences against the sources. Neither candidate is verified.",
+        "columns": [
+          "JSON pointer",
+          "draft",
+          "peer"
+        ],
+        "compared": 9,
+        "numeric_differences": [
+          [
+            "/cases/1/result/shipping",
+            625,
+            875
+          ],
+          [
+            "/cases/1/result/total",
+            3370,
+            3620
+          ],
+          [
+            "/cases/3/result/discount",
+            250,
+            240
+          ],
+          [
+            "/cases/3/result/total",
+            2701,
+            3710
+          ]
+        ],
+        "omitted": 0,
+        "other_differences": true
+      },
+      "input": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+      "response": "f3f72fb54cb7bedc35e4b11083d1dc1b8c5e0bedb11bcb17b434495da8423e06"
+    },
+    "render-partial-peer": {
+      "before": {
+        "advisory": "Check differences against the sources. Neither candidate is verified.",
+        "columns": [
+          "JSON pointer",
+          "draft",
+          "peer"
+        ],
+        "compared": 16,
+        "numeric_differences": [
+          [
+            "/cases/0/result/seconds",
+            4,
+            6
+          ],
+          [
+            "/cases/3/result/credits",
+            114,
+            113
+          ]
+        ],
+        "omitted": 0,
+        "other_differences": false
+      },
+      "after": {
+        "advisory": "Check differences against the sources. Neither candidate is verified.",
+        "columns": [
+          "JSON pointer",
+          "draft",
+          "peer"
+        ],
+        "compared": 16,
+        "numeric_differences": [
+          [
+            "/cases/0/result/seconds",
+            4,
+            6
+          ],
+          [
+            "/cases/3/result/credits",
+            114,
+            113
+          ]
+        ],
+        "omitted": 0,
+        "other_differences": false
+      },
+      "input": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+      "response": "292c5ebfeb796aeac7352be22e8de25ea298d2fed73c085ebfa4300e49622f02"
+    },
+    "checkout-wrong-peer": {
+      "before": {
+        "advisory": "Check differences against the sources. Neither candidate is verified.",
+        "columns": [
+          "JSON pointer",
+          "draft",
+          "peer"
+        ],
+        "compared": 9,
+        "numeric_differences": [
+          [
+            "/cases/0/result/discount",
+            100,
+            240
+          ],
+          [
+            "/cases/0/result/shipping",
+            0,
+            150
+          ],
+          [
+            "/cases/0/result/total",
+            500,
+            3510
+          ],
+          [
+            "/cases/1/result/discount",
+            150,
+            240
+          ],
+          [
+            "/cases/1/result/shipping",
+            875,
+            625
+          ],
+          [
+            "/cases/1/result/total",
+            1325,
+            3370
+          ],
+          [
+            "/cases/3/result/discount",
+            100,
+            250
+          ],
+          [
+            "/cases/3/result/total",
+            650,
+            2700
+          ]
+        ],
+        "omitted": 0,
+        "other_differences": true
+      },
+      "after": {
+        "advisory": "Check differences against the sources. Neither candidate is verified.",
+        "columns": [
+          "JSON pointer",
+          "draft",
+          "peer"
+        ],
+        "compared": 9,
+        "numeric_differences": [
+          [
+            "/cases/0/result/discount",
+            100,
+            240
+          ],
+          [
+            "/cases/0/result/shipping",
+            0,
+            150
+          ],
+          [
+            "/cases/0/result/total",
+            500,
+            3510
+          ],
+          [
+            "/cases/1/result/discount",
+            150,
+            240
+          ],
+          [
+            "/cases/1/result/shipping",
+            875,
+            625
+          ],
+          [
+            "/cases/1/result/total",
+            1325,
+            3370
+          ],
+          [
+            "/cases/3/result/discount",
+            100,
+            250
+          ],
+          [
+            "/cases/3/result/total",
+            650,
+            2700
+          ]
+        ],
+        "omitted": 0,
+        "other_differences": true
+      },
+      "input": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+      "response": "fdf3bf99338a8922d491d7f67b3eaccaae91bca7854dd57f3bf63f45129e44e9"
+    },
+    "render-wrong-peer": {
+      "before": {
+        "advisory": "Check differences against the sources. Neither candidate is verified.",
+        "columns": [
+          "JSON pointer",
+          "draft",
+          "peer"
+        ],
+        "compared": 16,
+        "numeric_differences": [
+          [
+            "/cases/0/result/credits",
+            16,
+            12
+          ],
+          [
+            "/cases/0/result/seconds",
+            6,
+            4
+          ],
+          [
+            "/cases/1/result/credits",
+            58,
+            48
+          ],
+          [
+            "/cases/1/result/seconds",
+            25,
+            23
+          ],
+          [
+            "/cases/2/result/credits",
+            81,
+            69
+          ],
+          [
+            "/cases/2/result/seconds",
+            16,
+            14
+          ],
+          [
+            "/cases/3/result/credits",
+            117,
+            95
+          ],
+          [
+            "/cases/3/result/seconds",
+            48,
+            46
+          ]
+        ],
+        "omitted": 0,
+        "other_differences": false
+      },
+      "after": {
+        "advisory": "Check differences against the sources. Neither candidate is verified.",
+        "columns": [
+          "JSON pointer",
+          "draft",
+          "peer"
+        ],
+        "compared": 16,
+        "numeric_differences": [
+          [
+            "/cases/0/result/credits",
+            16,
+            12
+          ],
+          [
+            "/cases/0/result/seconds",
+            6,
+            4
+          ],
+          [
+            "/cases/1/result/credits",
+            58,
+            48
+          ],
+          [
+            "/cases/1/result/seconds",
+            25,
+            23
+          ],
+          [
+            "/cases/2/result/credits",
+            81,
+            69
+          ],
+          [
+            "/cases/2/result/seconds",
+            16,
+            14
+          ],
+          [
+            "/cases/3/result/credits",
+            117,
+            95
+          ],
+          [
+            "/cases/3/result/seconds",
+            48,
+            46
+          ]
+        ],
+        "omitted": 0,
+        "other_differences": false
+      },
+      "input": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+      "response": "bcc18d89a21b31ce0aa151ff32bd53c1ad0f38d3ca56891073e961f51e1e4f45"
+    }
+  },
+  "build_inputs": {
+    "baseline": "7a1e264263e0ad065c55a1f68f8eb670b73a1959",
+    "rust_sha256": {
+      "crates/agent-compose/src/lib.rs": "698259e40d9ea84f5db0a81a19aa1233103d045b4f339d323d85dc1a9bc03807",
+      "crates/agent-compose/src/operator_settings.rs": "fe1b5c86fb90dcbda96cbe9acb96900c45357ded926fd98c93ae5570f0378a8c",
+      "crates/agent-runtime/src/services.rs": "310b5e31110ff83729ff52f9d0c7169c868f81d1587c4c866ebf78baeb427da0",
+      "crates/agent-runtime/src/actor/model.rs": "02cd0e7537fa0a12ebc37578bfd0823d2eca570f66608c2c92b1454dc3ccdde1",
+      "crates/agent-runtime/src/actor/revalidation.rs": "c0562529360b2c98963984a4ec44e2db0c3c578002963f85f6f4b7f3a6c6ae20",
+      "crates/agent-runtime/src/actor/read_view/review.rs": "1c20d7013a943c0425eb5884cd4177928e91b235c0f28b73829f8f2972b087b0",
+      "crates/agent-runtime/src/prompt.rs": "e4f91be28e25a791f8e665abdb831061d94a8160e1b2a15d80e237545cb74ce0",
+      "crates/agent-runtime/src/prompt/context_blocks.rs": "68049fe2b2b332cfaad1cfc98e9675c58aa65a5aea3753761e1b4e61a2e2de83",
+      "crates/agent-runtime/src/actor/evidence_review.rs": "7efa635206d9bd8147a0e0c8f0924560b209a45b17c0556a2c71e5955048a23d",
+      "crates/agent-runtime/src/actor/evidence_review/peer.rs": "e71d5ee69257342f5efb88506fc5f92e7b68ca9b7487a5472b589b54d6b65244",
+      "crates/agent-runtime/src/actor/read_view.rs": "8c1f347410bc42a94ec951fd983ab8d729b64dfc6269b3ce4e94b97a8bacff79",
+      "crates/agent-runtime/src/actor/read_view/ranges.rs": "3113be76aa9e776740baaba2c2bfbc73a8e2a974a92d948246725f610f5e155d",
+      "crates/agent-runtime/src/actor/read_view/refill.rs": "61dcf9b54ccc0809ea60b298a14d7819fc07f93b4e3e5f7e6c54aa4797ca1920",
+      "crates/agent-compose/tests/coding_revision/batch_review.rs": "9cf9089f4c861f6e30e61809c3f809093d38b55d070ee8ba83b40f16f13a1edf",
+      "crates/agent-runtime/src/actor/tools.rs": "f5b29963aaa2e74e13c03720e6a24e9495f7b2530eded2b50243cb3022faa3b5",
+      "crates/agent-runtime/src/actor/read_view/together.rs": "76a31451c6107a6fb0f122aea3cf30b17296d1887cafce8085452cb762a01c6f"
+    },
+    "earlier_run": {
+      "binary": "62deb1b7ffd9987366ef153cb41489349d9ae98d2fc0a3ecfa7e34c4c6d1cfbf",
+      "peer_module": "30393c58a2dc7f9ab29a966e7bfc5940812f69b34ac5af8b870e81dbe0667662"
+    }
+  }
+}

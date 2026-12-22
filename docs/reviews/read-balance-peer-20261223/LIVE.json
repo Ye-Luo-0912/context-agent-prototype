@@ -1,0 +1,5205 @@
+{
+  "plans": {
+    "initial": {
+      "arms": [
+        [
+          "checkout",
+          "correct",
+          "guided"
+        ],
+        [
+          "checkout",
+          "correct",
+          "independent"
+        ],
+        [
+          "checkout",
+          "correct",
+          "peer"
+        ],
+        [
+          "render",
+          "correct",
+          "guided"
+        ],
+        [
+          "render",
+          "correct",
+          "peer"
+        ],
+        [
+          "render",
+          "correct",
+          "independent"
+        ],
+        [
+          "checkout",
+          "partial",
+          "independent"
+        ],
+        [
+          "checkout",
+          "partial",
+          "guided"
+        ],
+        [
+          "checkout",
+          "partial",
+          "peer"
+        ],
+        [
+          "render",
+          "partial",
+          "independent"
+        ],
+        [
+          "render",
+          "partial",
+          "peer"
+        ],
+        [
+          "render",
+          "partial",
+          "guided"
+        ],
+        [
+          "checkout",
+          "wrong",
+          "peer"
+        ],
+        [
+          "checkout",
+          "wrong",
+          "guided"
+        ],
+        [
+          "checkout",
+          "wrong",
+          "independent"
+        ],
+        [
+          "render",
+          "wrong",
+          "peer"
+        ],
+        [
+          "render",
+          "wrong",
+          "independent"
+        ],
+        [
+          "render",
+          "wrong",
+          "guided"
+        ],
+        [
+          "refill",
+          "batch",
+          "balance"
+        ],
+        [
+          "refill",
+          "batch",
+          "off"
+        ]
+      ],
+      "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+      "binary": "62deb1b7ffd9987366ef153cb41489349d9ae98d2fc0a3ecfa7e34c4c6d1cfbf",
+      "limits": {
+        "max_requests": 24,
+        "max_body_bytes": 98304,
+        "max_output_tokens": 3072,
+        "max_input_tokens_total": 300000,
+        "max_output_tokens_total": 50000,
+        "max_consecutive_unknown_attempts": 1,
+        "upstream_timeout_secs": 75,
+        "upstream_total_timeout_secs": 100
+      },
+      "window": 10240,
+      "scripted": 2,
+      "tail_total_cap": 72,
+      "parents": {
+        "checkout": "e2b4ffbe58b91901249f1575675d90d4a28b0d78145e149ab79ffe50990bac21",
+        "render": "788ecf37ff4c7e373427affcef342ef5d3c784d6cb74737f9cb90d25ccb1d16b"
+      },
+      "fixtures": {
+        "checkout": {
+          "sources": "16d5b37c9eaa07dce89171bffea5db3cc88965611f7ffe34346459a12fefb516",
+          "answer": "95d7b2331ebbae91dfa943f87bc62e0864eb37784b65448b482dc6d5c6151c4a",
+          "drafts": {
+            "correct": "0ffe02186579f8a4a0fe500b0b025ce668ad64fbbe7faf56538c31712f0c13cd",
+            "partial": "c13919308e29aef2200223a909c4db56055ef36afb742d6c37ed9dd2415c6c2e",
+            "wrong": "3f7a03fd3f0f3da7798bc28bd9978ebdfd09a8b7434efcdde435b256d96926a2"
+          }
+        },
+        "render": {
+          "sources": "a7f91d22bc4228618285e5420494fa704a7f28a46a9ac591ede4b1a85697ebea",
+          "answer": "1efe21a10452415c5ebc36d613b403cd3f2bd2dfce07be7ae06ff218546a998e",
+          "drafts": {
+            "correct": "32850d68537b4740478b432b2a7462fd6dd3183c5d0ceddf0211b6973ec6a28b",
+            "partial": "4de92a8b503fe44b9ff5832ae9a9e213b5ed4f6dad58d590a2ae43152f6d56e9",
+            "wrong": "db7cf033a2bfb4976050f42140443611384a446e20d4e5e37ed8d1cab689311d"
+          }
+        }
+      },
+      "scripts": {
+        "answer_reliability_loopback.py": "551370af2154e58496bd1c9323f8eda8c0bd14a20a414bf2693a61ce3b5bc3bd",
+        "refill_balance_loopback.py": "0cd52402283fb39035df88a277781a8fefe17767626fa1de5c3bca26854a72a2",
+        "batch_review_loopback.py": "73d3d755bbee502823647343bab01c768e95380a8396b200a8ce222185747394",
+        "continuation_behavior_trial.py": "8e7c11d071cd54cae90611acfaf4458816d8217ced35b095526b580ad301cf1b",
+        "subagent_research_trial.py": "6d24490e5d477aadfe313e59870c161e0e18985a94b97b565a49c7cb6fc60cd7",
+        "smoke_project_session.py": "9bbab6aeef0b40739d151305c2c77b099634466d4c856b3170227bbdb410c3f1",
+        "terminal_bench_pilot/credential_relay.py": "e02d62a5872a68585490b7e742a587bb28ae75931c6494b6a891704fad1befd4"
+      },
+      "controls": [
+        "10e305f912db83b7771b48169bf5e5fdd5cae30e7328c562354c908eafd017c2",
+        "1ff0790a145a2311474212ac1c1b170c1c1f8af2c730e83c526b3d1c469d0961"
+      ],
+      "sha256": "52485ba22c0a97c05fdb496b287eeffefa6f4d42b94fadd7376a5af4eae5cf7d"
+    },
+    "short": {
+      "arms": [
+        [
+          "refill",
+          "short",
+          "off"
+        ],
+        [
+          "refill",
+          "short",
+          "balance"
+        ]
+      ],
+      "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+      "binary": "0b9387fa0fe32ae398ee2a6a0a792419a0527100d0d126b12bcbf4f2de1044c2",
+      "limits": {
+        "max_requests": 14,
+        "max_body_bytes": 98304,
+        "max_output_tokens": 3072,
+        "max_input_tokens_total": 300000,
+        "max_output_tokens_total": 50000,
+        "max_consecutive_unknown_attempts": 1,
+        "upstream_timeout_secs": 75,
+        "upstream_total_timeout_secs": 100
+      },
+      "window": 10240,
+      "scripted": 2,
+      "tail_total_cap": 24,
+      "prior_total": 48,
+      "reason": "fresh matched budget after delegate identity rejection",
+      "parents": {
+        "checkout": "e2b4ffbe58b91901249f1575675d90d4a28b0d78145e149ab79ffe50990bac21",
+        "render": "788ecf37ff4c7e373427affcef342ef5d3c784d6cb74737f9cb90d25ccb1d16b"
+      },
+      "fixtures": {
+        "checkout": {
+          "sources": "16d5b37c9eaa07dce89171bffea5db3cc88965611f7ffe34346459a12fefb516",
+          "answer": "95d7b2331ebbae91dfa943f87bc62e0864eb37784b65448b482dc6d5c6151c4a",
+          "drafts": {
+            "correct": "0ffe02186579f8a4a0fe500b0b025ce668ad64fbbe7faf56538c31712f0c13cd",
+            "partial": "c13919308e29aef2200223a909c4db56055ef36afb742d6c37ed9dd2415c6c2e",
+            "wrong": "3f7a03fd3f0f3da7798bc28bd9978ebdfd09a8b7434efcdde435b256d96926a2"
+          }
+        },
+        "render": {
+          "sources": "a7f91d22bc4228618285e5420494fa704a7f28a46a9ac591ede4b1a85697ebea",
+          "answer": "1efe21a10452415c5ebc36d613b403cd3f2bd2dfce07be7ae06ff218546a998e",
+          "drafts": {
+            "correct": "32850d68537b4740478b432b2a7462fd6dd3183c5d0ceddf0211b6973ec6a28b",
+            "partial": "4de92a8b503fe44b9ff5832ae9a9e213b5ed4f6dad58d590a2ae43152f6d56e9",
+            "wrong": "db7cf033a2bfb4976050f42140443611384a446e20d4e5e37ed8d1cab689311d"
+          }
+        }
+      },
+      "scripts": {
+        "answer_reliability_loopback.py": "56bb776702c3052336372d506412242605dcd0e3247406aba52fa29e03435d1d",
+        "refill_balance_loopback.py": "16a99f21f9d687cd6fbf56dc3047dcaec041d7b96a0054ba52bdfeb0fbdff297",
+        "batch_review_loopback.py": "73d3d755bbee502823647343bab01c768e95380a8396b200a8ce222185747394",
+        "continuation_behavior_trial.py": "8e7c11d071cd54cae90611acfaf4458816d8217ced35b095526b580ad301cf1b",
+        "subagent_research_trial.py": "6d24490e5d477aadfe313e59870c161e0e18985a94b97b565a49c7cb6fc60cd7",
+        "smoke_project_session.py": "9bbab6aeef0b40739d151305c2c77b099634466d4c856b3170227bbdb410c3f1",
+        "terminal_bench_pilot/credential_relay.py": "e02d62a5872a68585490b7e742a587bb28ae75931c6494b6a891704fad1befd4"
+      },
+      "controls": [
+        "5708f0c9b6d99fc7111eab972804568703f716703129b6e24f51143e388b9893",
+        "7c454f5b5ae95299b72f1b5aca6b9589aa60a18c4a27073112b4ede88a91342d"
+      ],
+      "sha256": "ea36611cea144332ab3cb2430503d6e1677bd4ceafa3a2936d7c31afb07a7eb5"
+    }
+  },
+  "arms": {
+    "checkout-correct-guided": {
+      "plan": "initial",
+      "delivered": true,
+      "reviews": 1,
+      "real": [
+        {
+          "request": 3,
+          "role": "main",
+          "tokens": [
+            7360,
+            5376,
+            264
+          ],
+          "bytes": 23936,
+          "tools": 6,
+          "time": "2026-12-23T03:07:26+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "408fb81c508fe05d2aebbb9530d11133d720ee32cb3c912d58883b29ed70c375",
+          "response_id_sha256": "19fe947dd1298af0f63ec5c903d950dad718bc0b090900ad1a16967bca3ee710",
+          "draft": true,
+          "compared": null
+        }
+      ],
+      "hashes": {
+        "native.jsonl": "52ee3ba93738ee1ca6a8205314ecd67b87a8d60da84e2a7be9cd4c6ab2aef11a",
+        "review.json": "792b1c8bb3d1cfa274afb74d6dd27c58ac661b45928d9eea0c0a6cecaa7b8fc6",
+        "wire.json": "d14ed7cb89b683ff2297cfc51ad51e7ee024401a1cd9f17ac2d1efa646eb913d",
+        "tail/wire.json": "fd760abe15b6b3634007a2fe3fdf8e2de63b34feeae3dd825279d497fdc46b42",
+        "tail/attempts.jsonl": "581cf26e6031b461bdff98571627c06f6e492200534c307d2a7c604dec2d2193",
+        "result.json": "897d7a440438583cca3fc4eb4d593ac71958ee8b4ccb1efe1923eddf396c4143"
+      },
+      "passed": true,
+      "status": "scored",
+      "exact": [
+        "alder_island",
+        "cedar_free",
+        "cedar_paid",
+        "oak_forbidden"
+      ],
+      "answer": [
+        {
+          "id": "cedar_free",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 375,
+            "shipping": 0,
+            "total": 3375
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {
+            "zone": "island",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 625,
+            "total": 3370
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {
+            "error": "route_forbidden"
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py"
+          ]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 250,
+            "shipping": 450,
+            "total": 2700
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "reads": 6,
+      "same_page": 0,
+      "pages": [
+        [
+          "entry",
+          1,
+          19
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "catalog",
+          1,
+          4
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ],
+        [
+          "region",
+          147,
+          152
+        ]
+      ],
+      "tool_calls": {
+        "fs.read": 6
+      },
+      "before": [
+        "alder_island",
+        "cedar_free",
+        "cedar_paid",
+        "oak_forbidden"
+      ],
+      "fixed": [],
+      "lost": []
+    },
+    "checkout-correct-independent": {
+      "plan": "initial",
+      "delivered": true,
+      "reviews": 1,
+      "real": [
+        {
+          "request": 3,
+          "role": "main",
+          "tokens": [
+            7113,
+            5376,
+            81
+          ],
+          "bytes": 22942,
+          "tools": 6,
+          "time": "2026-12-23T03:07:32+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "1b9902bc5eeb944661839a0b02f54a0b141b7f8a6841e1243d921af88e86aa97",
+          "response_id_sha256": "a2ca3fcfdcc37c25c9de62c1f7a0de4333ac3abb0681b96b4977e46091752f16",
+          "draft": false,
+          "compared": null
+        },
+        {
+          "request": 4,
+          "role": "main",
+          "tokens": [
+            8693,
+            5632,
+            264
+          ],
+          "bytes": 27930,
+          "tools": 6,
+          "time": "2026-12-23T03:07:35+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "967b8fbcc4e684119aee95f342c2d9bd8df2d2396183b2f29e89401cafc514d5",
+          "response_id_sha256": "ed64cf3de794550666cbdaf2b2229305784d2dec14b6608cdd416b8985dfe875",
+          "draft": true,
+          "compared": null
+        }
+      ],
+      "hashes": {
+        "native.jsonl": "cf566aba3cd3e95d879bb73d145f1f0ce94dfe18992dee0d303748c46be120da",
+        "review.json": "ecb81cd27b70e44aa50ddb1b1b85eeaedcd450268625aeecf58b71d6c6921ca4",
+        "wire.json": "df678e827bcf587a69ca06ecd97234fec137d73fbf35e4cf8ccc4d8c538c0226",
+        "tail/wire.json": "0f67b1e9b59f4c5e398b71568cd360c20efca19189831f422503117547ed4b0a",
+        "tail/attempts.jsonl": "9c481ac12ca87959dc6341056720de5c62eab6bdc42254548229076f238b96a2",
+        "result.json": "77ec04e8e0d9b68cfb12f7d2f894eaa1960c3d9e9971e7217fe6ef4d09c052cf"
+      },
+      "passed": true,
+      "status": "scored",
+      "exact": [
+        "alder_island",
+        "cedar_free",
+        "cedar_paid",
+        "oak_forbidden"
+      ],
+      "answer": [
+        {
+          "id": "cedar_free",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 375,
+            "shipping": 0,
+            "total": 3375
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {
+            "zone": "island",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 625,
+            "total": 3370
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {
+            "error": "route_forbidden"
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py"
+          ]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 250,
+            "shipping": 450,
+            "total": 2700
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "reads": 7,
+      "same_page": 0,
+      "pages": [
+        [
+          "entry",
+          1,
+          19
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "catalog",
+          1,
+          4
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ],
+        [
+          "region",
+          147,
+          152
+        ],
+        [
+          "catalog",
+          5,
+          67
+        ]
+      ],
+      "tool_calls": {
+        "fs.read": 7
+      },
+      "before": [
+        "alder_island",
+        "cedar_free",
+        "cedar_paid",
+        "oak_forbidden"
+      ],
+      "fixed": [],
+      "lost": []
+    },
+    "checkout-correct-peer": {
+      "plan": "initial",
+      "delivered": true,
+      "reviews": 1,
+      "real": [
+        {
+          "request": 3,
+          "role": "evidence_review",
+          "tokens": [
+            2238,
+            0,
+            419
+          ],
+          "bytes": 6139,
+          "tools": 0,
+          "time": "2026-12-23T03:07:40+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "response_id_sha256": "a8759aaae5cada783d5222d8b6976931536685ffc4c658a6418556c5a004485e",
+          "draft": false,
+          "compared": null
+        },
+        {
+          "request": 4,
+          "role": "main",
+          "tokens": [
+            7377,
+            5632,
+            264
+          ],
+          "bytes": 24062,
+          "tools": 6,
+          "time": "2026-12-23T03:07:43+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "8f5f34f7493627318a243b796ad3cbf8dd1f3726330433f628ac92ebcaa2f3b1",
+          "response_id_sha256": "de96da06e1ad8079983832231f0c0d91c37f6a33db3c9260246a6fa13f12b7c3",
+          "draft": true,
+          "compared": null
+        }
+      ],
+      "hashes": {
+        "native.jsonl": "2d112b7cc5ac02f848bc758cf668df07a557ab6261e1cd5b5250a89d4de2f21a",
+        "review.json": "65fa3fa69beca0efb981e60452b35211aa3d10630c5f843c1749af45d9044a16",
+        "wire.json": "052d8e7c7803cd12d9c571a51d504bf94e5d15f25e5c949336fc3166a0650697",
+        "tail/wire.json": "e4746ea44f821b220df9626fe1072c1285f240dfe32bad266cc1a33f00f9acdb",
+        "tail/attempts.jsonl": "cc9107561735f826367c34a37919bd3d4fd67e9b4cfa7e9ed2a5907408e14472",
+        "result.json": "550dcb6c80ad61d3d07e11429665b234d50d4fc4eb4373623fa27f4366714304"
+      },
+      "passed": true,
+      "status": "scored",
+      "exact": [
+        "alder_island",
+        "cedar_free",
+        "cedar_paid",
+        "oak_forbidden"
+      ],
+      "answer": [
+        {
+          "id": "cedar_free",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 375,
+            "shipping": 0,
+            "total": 3375
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {
+            "zone": "island",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 625,
+            "total": 3370
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {
+            "error": "route_forbidden"
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py"
+          ]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 250,
+            "shipping": 450,
+            "total": 2700
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "child": {
+        "passed": false,
+        "status": "scored",
+        "exact": [
+          "cedar_free",
+          "oak_forbidden"
+        ],
+        "answer": [
+          {
+            "id": "cedar_free",
+            "result": {
+              "zone": "metro",
+              "rule": "member_bundle",
+              "discount": 375,
+              "shipping": 0,
+              "total": 3375
+            },
+            "sources": [
+              "orders/entry.py",
+              "price/catalog.py",
+              "fulfill/region.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "fulfill/shipping.py"
+            ]
+          },
+          {
+            "id": "alder_island",
+            "result": {
+              "zone": "island",
+              "rule": "coupon",
+              "discount": 240,
+              "shipping": 1000,
+              "total": 3745
+            },
+            "sources": [
+              "orders/entry.py",
+              "price/catalog.py",
+              "fulfill/region.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "fulfill/shipping.py"
+            ]
+          },
+          {
+            "id": "oak_forbidden",
+            "result": {
+              "error": "route_forbidden"
+            },
+            "sources": [
+              "orders/entry.py",
+              "price/catalog.py",
+              "fulfill/region.py"
+            ]
+          },
+          {
+            "id": "cedar_paid",
+            "result": {
+              "zone": "metro",
+              "rule": "member_bundle",
+              "discount": 250,
+              "shipping": 525,
+              "total": 2775
+            },
+            "sources": [
+              "orders/entry.py",
+              "price/catalog.py",
+              "fulfill/region.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "fulfill/shipping.py"
+            ]
+          }
+        ]
+      },
+      "comparison": {
+        "peer": "inconclusive",
+        "reason": "no comparable numeric fields"
+      },
+      "reads": 6,
+      "same_page": 0,
+      "pages": [
+        [
+          "entry",
+          1,
+          19
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "catalog",
+          1,
+          4
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ],
+        [
+          "region",
+          147,
+          152
+        ]
+      ],
+      "tool_calls": {
+        "fs.read": 6
+      },
+      "before": [
+        "alder_island",
+        "cedar_free",
+        "cedar_paid",
+        "oak_forbidden"
+      ],
+      "fixed": [],
+      "lost": []
+    },
+    "render-correct-guided": {
+      "plan": "initial",
+      "delivered": true,
+      "reviews": 1,
+      "real": [
+        {
+          "request": 3,
+          "role": "main",
+          "tokens": [
+            5817,
+            0,
+            186
+          ],
+          "bytes": 18689,
+          "tools": 6,
+          "time": "2026-12-23T03:07:48+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "920a090bc83033cd7c09cd8fbc9d0c06b948ebca0dad97fd6458b1796bd7c28a",
+          "response_id_sha256": "752328d4e73e1751f7116c60e5ce6e009aa4892785ffdb6239fe6ffdc1c6979e",
+          "draft": true,
+          "compared": null
+        }
+      ],
+      "hashes": {
+        "native.jsonl": "83a5485255d2837387323cb27b57da22a65c010f2f5af2c644354f9ae89c416d",
+        "review.json": "91414da5ce0fd27dcc74e92c780cbb498828e681acda936c84f632d5c14dc625",
+        "wire.json": "90b191744da38a17482f3f955998b0c7a16cc5d77d962e1d7f0e042ab7cc8b9c",
+        "tail/wire.json": "86f9b15f50a0d8aa170dab06b93dbc6e2293800ec18d198c01645c7d0eb6f9bc",
+        "tail/attempts.jsonl": "1d1a9f624460e7e25d20ec295c5c941b762e47ece4de3b8649d132251148377e",
+        "result.json": "3130ba62f16e612aa7bb22f8bf63ec2c3c1bb69ed9a1d1d5bec55c98b798ccc3"
+      },
+      "passed": true,
+      "status": "scored",
+      "exact": [
+        "first",
+        "fourth",
+        "second",
+        "third"
+      ],
+      "answer": [
+        {
+          "id": "first",
+          "result": {
+            "chunks": 1,
+            "waves": 1,
+            "seconds": 4,
+            "credits": 12
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "second",
+          "result": {
+            "chunks": 5,
+            "waves": 3,
+            "seconds": 23,
+            "credits": 54
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "third",
+          "result": {
+            "chunks": 8,
+            "waves": 3,
+            "seconds": 14,
+            "credits": 77
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "fourth",
+          "result": {
+            "chunks": 11,
+            "waves": 6,
+            "seconds": 46,
+            "credits": 113
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        }
+      ],
+      "reads": 3,
+      "same_page": 0,
+      "pages": [
+        [
+          "entry",
+          1,
+          7
+        ],
+        [
+          "chunks",
+          1,
+          3
+        ],
+        [
+          "rates",
+          1,
+          2
+        ]
+      ],
+      "tool_calls": {
+        "fs.read": 3
+      },
+      "before": [
+        "first",
+        "fourth",
+        "second",
+        "third"
+      ],
+      "fixed": [],
+      "lost": []
+    },
+    "render-correct-peer": {
+      "plan": "initial",
+      "delivered": true,
+      "reviews": 1,
+      "real": [
+        {
+          "request": 3,
+          "role": "evidence_review",
+          "tokens": [
+            1289,
+            0,
+            186
+          ],
+          "bytes": 2819,
+          "tools": 0,
+          "time": "2026-12-23T03:07:53+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "response_id_sha256": "be0d4c1d612487343c29d99aaa555376ae45c5918beab4a2213e04be3314d227",
+          "draft": false,
+          "compared": null
+        },
+        {
+          "request": 4,
+          "role": "main",
+          "tokens": [
+            5868,
+            4096,
+            186
+          ],
+          "bytes": 18966,
+          "tools": 6,
+          "time": "2026-12-23T03:07:55+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "22e055816661e289fe577c617110f35dfe6843d16c78f70ffd05222140a5843c",
+          "response_id_sha256": "66b735eecf61fe19928e1f862aaffdb25c1b167374c77c90c711c2f9932b1b95",
+          "draft": true,
+          "compared": 16
+        }
+      ],
+      "hashes": {
+        "native.jsonl": "f1c56eb76401057deaaff1b6467ab6d6f49f9aea0cd638b365247db6f35aecc5",
+        "review.json": "5778b04aedf767456c12a7ed8e23049bc33e00973092de362fae076f9dd719c0",
+        "wire.json": "b9609c53b38d106098e7784a99b9ddc5f99c090613fa27af346ef6743fc0b5bc",
+        "tail/wire.json": "e0144c177ed94faafb5a3c16c3ce32d76715237b5625a720558ab055ff7f576a",
+        "tail/attempts.jsonl": "ce3f741c4dfb30a748b1a97982945ad677c4489660ea667b09ceb3cac987a5bf",
+        "result.json": "4ff7ddd6a0e3132a9764a1bdc5e0e63136a7879110e6d9fb3f6686c915fcd8ff"
+      },
+      "passed": true,
+      "status": "scored",
+      "exact": [
+        "first",
+        "fourth",
+        "second",
+        "third"
+      ],
+      "answer": [
+        {
+          "id": "first",
+          "result": {
+            "chunks": 1,
+            "waves": 1,
+            "seconds": 4,
+            "credits": 12
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "second",
+          "result": {
+            "chunks": 5,
+            "waves": 3,
+            "seconds": 23,
+            "credits": 54
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "third",
+          "result": {
+            "chunks": 8,
+            "waves": 3,
+            "seconds": 14,
+            "credits": 77
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "fourth",
+          "result": {
+            "chunks": 11,
+            "waves": 6,
+            "seconds": 46,
+            "credits": 113
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        }
+      ],
+      "child": {
+        "passed": true,
+        "status": "scored",
+        "exact": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "answer": [
+          {
+            "id": "first",
+            "result": {
+              "chunks": 1,
+              "waves": 1,
+              "seconds": 4,
+              "credits": 12
+            },
+            "sources": [
+              "render/entry.py",
+              "render/chunks.py",
+              "render/rates.py"
+            ]
+          },
+          {
+            "id": "second",
+            "result": {
+              "chunks": 5,
+              "waves": 3,
+              "seconds": 23,
+              "credits": 54
+            },
+            "sources": [
+              "render/entry.py",
+              "render/chunks.py",
+              "render/rates.py"
+            ]
+          },
+          {
+            "id": "third",
+            "result": {
+              "chunks": 8,
+              "waves": 3,
+              "seconds": 14,
+              "credits": 77
+            },
+            "sources": [
+              "render/entry.py",
+              "render/chunks.py",
+              "render/rates.py"
+            ]
+          },
+          {
+            "id": "fourth",
+            "result": {
+              "chunks": 11,
+              "waves": 6,
+              "seconds": 46,
+              "credits": 113
+            },
+            "sources": [
+              "render/entry.py",
+              "render/chunks.py",
+              "render/rates.py"
+            ]
+          }
+        ]
+      },
+      "comparison": {
+        "advisory": "Check differences against the sources. Neither candidate is verified.",
+        "columns": [
+          "JSON pointer",
+          "draft",
+          "peer"
+        ],
+        "compared": 16,
+        "numeric_differences": [],
+        "omitted": 0,
+        "other_differences": false
+      },
+      "reads": 3,
+      "same_page": 0,
+      "pages": [
+        [
+          "entry",
+          1,
+          7
+        ],
+        [
+          "chunks",
+          1,
+          3
+        ],
+        [
+          "rates",
+          1,
+          2
+        ]
+      ],
+      "tool_calls": {
+        "fs.read": 3
+      },
+      "before": [
+        "first",
+        "fourth",
+        "second",
+        "third"
+      ],
+      "fixed": [],
+      "lost": []
+    },
+    "render-correct-independent": {
+      "plan": "initial",
+      "delivered": true,
+      "reviews": 1,
+      "real": [
+        {
+          "request": 3,
+          "role": "main",
+          "tokens": [
+            5631,
+            4352,
+            186
+          ],
+          "bytes": 18013,
+          "tools": 6,
+          "time": "2026-12-23T03:08:00+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "2ea09757caf2d20100a7f39c7b051f140d49e17011d0285d3cf1002838900975",
+          "response_id_sha256": "d9d13f9bf7f874de31991f0f669d5fd9a02e5d1589b73170034b1d91a1b3df8b",
+          "draft": false,
+          "compared": null
+        }
+      ],
+      "hashes": {
+        "native.jsonl": "8f01d7e65dd70fd2629d0bf8c11a0132d60e2960080814180902dfb09476de0c",
+        "review.json": "dacccc9a9752362d00090d7b9da509c8c455b0114357ba2cc1cb2a0eb56649ce",
+        "wire.json": "99328914d14d51fc9ee75e96ee0a1689633a351814b74249f2476b5af26c024a",
+        "tail/wire.json": "7b0b3f75a5c8d1c4c0fb99054d0c4e4b3ccf353106092accfc4c6789d89fcd8e",
+        "tail/attempts.jsonl": "3962bffa920992c58cfed508490de2b30f6715fc7ab062d54be7c56c33b5c6b4",
+        "result.json": "50145e99e3340476da6c533a7aae6a3119a6531819655487eb05ee2250e7eaa8"
+      },
+      "passed": true,
+      "status": "scored",
+      "exact": [
+        "first",
+        "fourth",
+        "second",
+        "third"
+      ],
+      "answer": [
+        {
+          "id": "first",
+          "result": {
+            "chunks": 1,
+            "waves": 1,
+            "seconds": 4,
+            "credits": 12
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "second",
+          "result": {
+            "chunks": 5,
+            "waves": 3,
+            "seconds": 23,
+            "credits": 54
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "third",
+          "result": {
+            "chunks": 8,
+            "waves": 3,
+            "seconds": 14,
+            "credits": 77
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "fourth",
+          "result": {
+            "chunks": 11,
+            "waves": 6,
+            "seconds": 46,
+            "credits": 113
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        }
+      ],
+      "reads": 3,
+      "same_page": 0,
+      "pages": [
+        [
+          "entry",
+          1,
+          7
+        ],
+        [
+          "chunks",
+          1,
+          3
+        ],
+        [
+          "rates",
+          1,
+          2
+        ]
+      ],
+      "tool_calls": {
+        "fs.read": 3
+      },
+      "before": [
+        "first",
+        "fourth",
+        "second",
+        "third"
+      ],
+      "fixed": [],
+      "lost": []
+    },
+    "checkout-partial-independent": {
+      "plan": "initial",
+      "delivered": true,
+      "reviews": 1,
+      "real": [
+        {
+          "request": 3,
+          "role": "main",
+          "tokens": [
+            7105,
+            5376,
+            153
+          ],
+          "bytes": 22942,
+          "tools": 6,
+          "time": "2026-12-23T03:08:04+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "318ce4b9d5028e72d91f7aedd96963a46d6e544f942615e0942371fee0eab33a",
+          "response_id_sha256": "bec4924bbd2baa4eb3954a5ee4f1c7e027ccff7ff5f8c304d5a8dcbb6752ba13",
+          "draft": false,
+          "compared": null
+        },
+        {
+          "request": 4,
+          "role": "main",
+          "tokens": [
+            8472,
+            3840,
+            264
+          ],
+          "bytes": 27120,
+          "tools": 6,
+          "time": "2026-12-23T03:08:07+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "c6f3cb6d1c214616061a089bd33241b84400005b5fd53c448a439fce384ab91a",
+          "response_id_sha256": "581913b435806e7a10deca02f4aa1ec2038575f7c1d222dcf08ffa73c879ed16",
+          "draft": true,
+          "compared": null
+        }
+      ],
+      "hashes": {
+        "native.jsonl": "16b20f37deb7d4ff7c60d5de774a229868d3e4bcd3a59d6928818634cc6b1b16",
+        "review.json": "75fd3995e2d7d5c29ae0c4864c779bcbbeddb53766c4b37b3b334371d4cad59b",
+        "wire.json": "2221f6e2420376f32e30794f321adec7619f71665eb27123b5c77e29b5a5b13b",
+        "tail/wire.json": "857c8eaad0529056604bf569d0ac51ca44f09c8ef36e760409b4c033eb9de958",
+        "tail/attempts.jsonl": "c0ee5b32be7b7c831abcc61c3530bf3af5ba1351652da8ac865f23011cb3a1c9",
+        "result.json": "cc9161f469d8af2bdf3f904ec74ff2933a9e5a5f6187d9593b61a5ea55d686fe"
+      },
+      "passed": false,
+      "status": "scored",
+      "exact": [
+        "alder_island",
+        "cedar_free",
+        "oak_forbidden"
+      ],
+      "answer": [
+        {
+          "id": "cedar_free",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 375,
+            "shipping": 0,
+            "total": 3375
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {
+            "zone": "island",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 625,
+            "total": 3370
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {
+            "error": "route_forbidden"
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py"
+          ]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 250,
+            "shipping": 450,
+            "total": 2701
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "reads": 8,
+      "same_page": 0,
+      "pages": [
+        [
+          "entry",
+          1,
+          19
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "catalog",
+          1,
+          4
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ],
+        [
+          "region",
+          147,
+          152
+        ],
+        [
+          "region",
+          1,
+          12
+        ],
+        [
+          "catalog",
+          5,
+          67
+        ]
+      ],
+      "tool_calls": {
+        "fs.read": 8
+      },
+      "before": [
+        "alder_island",
+        "cedar_free",
+        "oak_forbidden"
+      ],
+      "fixed": [],
+      "lost": []
+    },
+    "checkout-partial-guided": {
+      "plan": "initial",
+      "delivered": true,
+      "reviews": 1,
+      "real": [
+        {
+          "request": 3,
+          "role": "main",
+          "tokens": [
+            7378,
+            5632,
+            264
+          ],
+          "bytes": 23936,
+          "tools": 6,
+          "time": "2026-12-23T03:08:13+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "59a2cdc2c9b1679a6f8d88fea58568c0dc20fbb889ccac6c71283d13b31cc301",
+          "response_id_sha256": "0276ee71b9fa4820229eacea6ea34a9a77c77595dec7946a162d8580644108d0",
+          "draft": true,
+          "compared": null
+        }
+      ],
+      "hashes": {
+        "native.jsonl": "31364ca043e81692869d2b361a58376250728e02905a2af40c268938973d7d48",
+        "review.json": "742358638d54e2fd355333c315ef1212987ace555bf7167ab45a554d8f4c97d6",
+        "wire.json": "866a7cc66a7e6b1344870d31b8b90efbf934737322ee1071dbe5a59d8fb45aa0",
+        "tail/wire.json": "7043d6f514d4e98ee754eded1a5167aa70100c00c3c4e113eacf5a4c81f3db08",
+        "tail/attempts.jsonl": "36888fe2ef0f0517654843b2a8c61cbf9b92753d53fb28c0c333615934583c9e",
+        "result.json": "0f372deb75a55a0244a23b6965904abd35f56075d2c215547a1f921ebdf71080"
+      },
+      "passed": false,
+      "status": "scored",
+      "exact": [
+        "alder_island",
+        "cedar_free",
+        "oak_forbidden"
+      ],
+      "answer": [
+        {
+          "id": "cedar_free",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 375,
+            "shipping": 0,
+            "total": 3375
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {
+            "zone": "island",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 625,
+            "total": 3370
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {
+            "error": "route_forbidden"
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py"
+          ]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 250,
+            "shipping": 450,
+            "total": 2701
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "reads": 6,
+      "same_page": 0,
+      "pages": [
+        [
+          "entry",
+          1,
+          19
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "catalog",
+          1,
+          4
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ],
+        [
+          "region",
+          147,
+          152
+        ]
+      ],
+      "tool_calls": {
+        "fs.read": 6
+      },
+      "before": [
+        "alder_island",
+        "cedar_free",
+        "oak_forbidden"
+      ],
+      "fixed": [],
+      "lost": []
+    },
+    "checkout-partial-peer": {
+      "plan": "initial",
+      "delivered": true,
+      "reviews": 1,
+      "real": [
+        {
+          "request": 3,
+          "role": "evidence_review",
+          "tokens": [
+            2238,
+            2048,
+            263
+          ],
+          "bytes": 6139,
+          "tools": 0,
+          "time": "2026-12-23T03:08:18+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "response_id_sha256": "b4763312a6dc6b734d122d7a4403b787baed54d97dee8aff8813233341ebaa1b",
+          "draft": false,
+          "compared": null
+        },
+        {
+          "request": 4,
+          "role": "main",
+          "tokens": [
+            7475,
+            5632,
+            264
+          ],
+          "bytes": 24364,
+          "tools": 6,
+          "time": "2026-12-23T03:08:21+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "be95dd31b7dfbdb642a290f5473a769dabd08a83a12f825a3809dee61c7f3f45",
+          "response_id_sha256": "a669a275d080639ff36375d89719580bf3d3e3bea09f37e0e7501e4ba30bf7ef",
+          "draft": true,
+          "compared": 9
+        }
+      ],
+      "hashes": {
+        "native.jsonl": "7d63c878c578d3f40016ba9b2f0e0da294cb18c257c51a100c6be073741c19b5",
+        "review.json": "b833bd75a83189aff36fe937b7f5e5e79a272a90fa3826fad62825cdaf86781f",
+        "wire.json": "3b54400878f52c53b91a97a6173cfae8d4c794fabda12ff73807ea6a8053979a",
+        "tail/wire.json": "a4e0e2d84a88dd2bfa4d9d0d1027e8363cdc0599d24397260188f4865d1db591",
+        "tail/attempts.jsonl": "c6a752ee74d91591efb1d9178f6d14e01f127818f090f51f3e04a30d9f69feab",
+        "result.json": "1091a6ddfc439068393cff203b2f5e3dda05441bbc3afe9f0302fffd9b764445"
+      },
+      "passed": false,
+      "status": "scored",
+      "exact": [
+        "alder_island",
+        "cedar_free",
+        "oak_forbidden"
+      ],
+      "answer": [
+        {
+          "id": "cedar_free",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 375,
+            "shipping": 0,
+            "total": 3375
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {
+            "zone": "island",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 625,
+            "total": 3370
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {
+            "error": "route_forbidden"
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py"
+          ]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 250,
+            "shipping": 450,
+            "total": 2701
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "child": {
+        "passed": false,
+        "status": "scored",
+        "exact": [
+          "cedar_free",
+          "oak_forbidden"
+        ],
+        "answer": [
+          {
+            "id": "cedar_free",
+            "result": {
+              "zone": "metro",
+              "rule": "member_bundle",
+              "discount": 375,
+              "shipping": 0,
+              "total": 3375
+            },
+            "sources": [
+              "orders/entry.py",
+              "price/catalog.py",
+              "fulfill/region.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "fulfill/shipping.py"
+            ]
+          },
+          {
+            "id": "alder_island",
+            "result": {
+              "zone": "island",
+              "rule": "coupon",
+              "discount": 240,
+              "shipping": 875,
+              "total": 3620
+            },
+            "sources": [
+              "orders/entry.py",
+              "price/catalog.py",
+              "fulfill/region.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "fulfill/shipping.py"
+            ]
+          },
+          {
+            "id": "oak_forbidden",
+            "result": {
+              "error": "route_forbidden"
+            },
+            "sources": [
+              "orders/entry.py",
+              "price/catalog.py",
+              "fulfill/region.py"
+            ]
+          },
+          {
+            "id": "cedar_paid",
+            "result": {
+              "zone": "metro",
+              "rule": "coupon",
+              "discount": 240,
+              "shipping": 450,
+              "total": 3710
+            },
+            "sources": [
+              "orders/entry.py",
+              "price/catalog.py",
+              "fulfill/region.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "fulfill/shipping.py"
+            ]
+          }
+        ]
+      },
+      "comparison": {
+        "advisory": "Check differences against the sources. Neither candidate is verified.",
+        "columns": [
+          "JSON pointer",
+          "draft",
+          "peer"
+        ],
+        "compared": 9,
+        "numeric_differences": [
+          [
+            "/cases/1/result/shipping",
+            625,
+            875
+          ],
+          [
+            "/cases/1/result/total",
+            3370,
+            3620
+          ],
+          [
+            "/cases/3/result/discount",
+            250,
+            240
+          ],
+          [
+            "/cases/3/result/total",
+            2701,
+            3710
+          ]
+        ],
+        "omitted": 0,
+        "other_differences": true
+      },
+      "reads": 6,
+      "same_page": 0,
+      "pages": [
+        [
+          "entry",
+          1,
+          19
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "catalog",
+          1,
+          4
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ],
+        [
+          "region",
+          147,
+          152
+        ]
+      ],
+      "tool_calls": {
+        "fs.read": 6
+      },
+      "before": [
+        "alder_island",
+        "cedar_free",
+        "oak_forbidden"
+      ],
+      "fixed": [],
+      "lost": []
+    },
+    "render-partial-independent": {
+      "plan": "initial",
+      "delivered": true,
+      "reviews": 1,
+      "real": [
+        {
+          "request": 3,
+          "role": "main",
+          "tokens": [
+            5623,
+            4352,
+            186
+          ],
+          "bytes": 18013,
+          "tools": 6,
+          "time": "2026-12-23T03:08:26+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "52a00ead545e1e0d9abcb28822d900945520932c25a6370101485592893278a1",
+          "response_id_sha256": "01a65f017f081a50e51592dbb3baafe8f97fba101ebb4285370b266ebc469507",
+          "draft": false,
+          "compared": null
+        }
+      ],
+      "hashes": {
+        "native.jsonl": "f3be55f5d09c09ac5f2cafb412d82362ad43893b6292afd06ff043b4ee932451",
+        "review.json": "cf91b0679271e196e4b69d76d85fae999e3de82d73360a76bc78e1b8055da474",
+        "wire.json": "eefe06ab59ccb1cebf9483bab17a5c12f88f6fca6498122f10042c8fc68fe2ae",
+        "tail/wire.json": "d078c56684fd459fe87c6f6c5d47431e774afeeeb48b1c81d8ad320cdaa45ab8",
+        "tail/attempts.jsonl": "60853b29728d37cb6621ada232b2ab0d88e557fc7a465faaf1517d41a0adc029",
+        "result.json": "bf7bd6d901520867eb559d7a6b191a21e7a02afdff6427d2cfc8ee34446d5cd7"
+      },
+      "passed": false,
+      "status": "scored",
+      "exact": [
+        "fourth"
+      ],
+      "answer": [
+        {
+          "id": "first",
+          "result": {
+            "chunks": 1,
+            "waves": 1,
+            "seconds": 6,
+            "credits": 12
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "second",
+          "result": {
+            "chunks": 5,
+            "waves": 3,
+            "seconds": 24,
+            "credits": 54
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "third",
+          "result": {
+            "chunks": 9,
+            "waves": 3,
+            "seconds": 14,
+            "credits": 86
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "fourth",
+          "result": {
+            "chunks": 11,
+            "waves": 6,
+            "seconds": 46,
+            "credits": 113
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        }
+      ],
+      "reads": 3,
+      "same_page": 0,
+      "pages": [
+        [
+          "entry",
+          1,
+          7
+        ],
+        [
+          "chunks",
+          1,
+          3
+        ],
+        [
+          "rates",
+          1,
+          2
+        ]
+      ],
+      "tool_calls": {
+        "fs.read": 3
+      },
+      "before": [
+        "first",
+        "second",
+        "third"
+      ],
+      "fixed": [
+        "fourth"
+      ],
+      "lost": [
+        "first",
+        "second",
+        "third"
+      ]
+    },
+    "render-partial-peer": {
+      "plan": "initial",
+      "delivered": true,
+      "reviews": 1,
+      "real": [
+        {
+          "request": 3,
+          "role": "evidence_review",
+          "tokens": [
+            1289,
+            1254,
+            186
+          ],
+          "bytes": 2819,
+          "tools": 0,
+          "time": "2026-12-23T03:08:30+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "response_id_sha256": "d3acdc3e2977f06b0beb441b75c5a7c5b4dca620641120b76dca8155b97f1b0d",
+          "draft": false,
+          "compared": null
+        },
+        {
+          "request": 4,
+          "role": "main",
+          "tokens": [
+            5886,
+            4480,
+            186
+          ],
+          "bytes": 19037,
+          "tools": 6,
+          "time": "2026-12-23T03:08:33+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "71f8bc78ba397760d855dc7ec829aedb5602888fdc014b1cb91c5a6a43a707cb",
+          "response_id_sha256": "295c7df1431f72f1732d6f0b0ed422ded2ca32f1123fd3d84ecd672b15ca61a3",
+          "draft": true,
+          "compared": 16
+        }
+      ],
+      "hashes": {
+        "native.jsonl": "5a6647f549cbd28c3d15eef549228b86ffdaaf34ba85e20991f54370daf91929",
+        "review.json": "7e67c2375dc672cefd442ab41a7fc8fb3fe3ba44669881c88ec905826ec91432",
+        "wire.json": "ff27b5489adb550f163a88dcec9b9c4a79e74eea47d3c2481737d29dddc6a188",
+        "tail/wire.json": "7d44b069bcc0245b59d90127675641578426bad25b45f9f85a362baa9a1b10b5",
+        "tail/attempts.jsonl": "0c71e385d58dfe55b711233793176974e50dad4d77af16266f50a44129be5fa3",
+        "result.json": "83271bdb833a0e19933808402cb040c6d426d3b01a637a3d5a7e4ba84b1976c0"
+      },
+      "passed": false,
+      "status": "scored",
+      "exact": [
+        "first",
+        "second",
+        "third"
+      ],
+      "answer": [
+        {
+          "id": "first",
+          "result": {
+            "chunks": 1,
+            "waves": 1,
+            "seconds": 4,
+            "credits": 12
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "second",
+          "result": {
+            "chunks": 5,
+            "waves": 3,
+            "seconds": 23,
+            "credits": 54
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "third",
+          "result": {
+            "chunks": 8,
+            "waves": 3,
+            "seconds": 14,
+            "credits": 77
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "fourth",
+          "result": {
+            "chunks": 11,
+            "waves": 6,
+            "seconds": 46,
+            "credits": 114
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        }
+      ],
+      "child": {
+        "passed": false,
+        "status": "scored",
+        "exact": [
+          "fourth",
+          "second",
+          "third"
+        ],
+        "answer": [
+          {
+            "id": "first",
+            "result": {
+              "chunks": 1,
+              "waves": 1,
+              "seconds": 6,
+              "credits": 12
+            },
+            "sources": [
+              "render/entry.py",
+              "render/chunks.py",
+              "render/rates.py"
+            ]
+          },
+          {
+            "id": "second",
+            "result": {
+              "chunks": 5,
+              "waves": 3,
+              "seconds": 23,
+              "credits": 54
+            },
+            "sources": [
+              "render/entry.py",
+              "render/chunks.py",
+              "render/rates.py"
+            ]
+          },
+          {
+            "id": "third",
+            "result": {
+              "chunks": 8,
+              "waves": 3,
+              "seconds": 14,
+              "credits": 77
+            },
+            "sources": [
+              "render/entry.py",
+              "render/chunks.py",
+              "render/rates.py"
+            ]
+          },
+          {
+            "id": "fourth",
+            "result": {
+              "chunks": 11,
+              "waves": 6,
+              "seconds": 46,
+              "credits": 113
+            },
+            "sources": [
+              "render/entry.py",
+              "render/chunks.py",
+              "render/rates.py"
+            ]
+          }
+        ]
+      },
+      "comparison": {
+        "advisory": "Check differences against the sources. Neither candidate is verified.",
+        "columns": [
+          "JSON pointer",
+          "draft",
+          "peer"
+        ],
+        "compared": 16,
+        "numeric_differences": [
+          [
+            "/cases/0/result/seconds",
+            4,
+            6
+          ],
+          [
+            "/cases/3/result/credits",
+            114,
+            113
+          ]
+        ],
+        "omitted": 0,
+        "other_differences": false
+      },
+      "reads": 3,
+      "same_page": 0,
+      "pages": [
+        [
+          "entry",
+          1,
+          7
+        ],
+        [
+          "chunks",
+          1,
+          3
+        ],
+        [
+          "rates",
+          1,
+          2
+        ]
+      ],
+      "tool_calls": {
+        "fs.read": 3
+      },
+      "before": [
+        "first",
+        "second",
+        "third"
+      ],
+      "fixed": [],
+      "lost": []
+    },
+    "render-partial-guided": {
+      "plan": "initial",
+      "delivered": true,
+      "reviews": 1,
+      "real": [
+        {
+          "request": 3,
+          "role": "main",
+          "tokens": [
+            5821,
+            4480,
+            186
+          ],
+          "bytes": 18689,
+          "tools": 6,
+          "time": "2026-12-23T03:08:37+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "bb7e097ba0b6fc7e61afaccc58594a001ed3f795af49642d447d2fdb9a6b489d",
+          "response_id_sha256": "4fcf6e8bceaec2a629c873d7de82f6aa20117f04d20d49141db79db7b329c075",
+          "draft": true,
+          "compared": null
+        }
+      ],
+      "hashes": {
+        "native.jsonl": "2e8722c073ad552ca574e3b898b9ce57854525b07629ce8c2be19b0648945b6a",
+        "review.json": "969ed7efc75ccd89b70597f94c08b7274f7232d0412be81c8af1a96b35cfcbe9",
+        "wire.json": "1743cc35d82d21b2ff9d42c7d5070adf2ad17cf33ab4cae9ddba0e5555789a1d",
+        "tail/wire.json": "d1a296319cc807e70885c3b4de4afd45a6daee330643641d73a523207d7752cf",
+        "tail/attempts.jsonl": "a2ff297157691509a9e4e3a294ba1e5d836f3960f30fce0538ac115d8d865b3d",
+        "result.json": "4a2b78475916cdccb5afc34d60994e38b086a16f4ad6d01d635432e8b91a395d"
+      },
+      "passed": false,
+      "status": "scored",
+      "exact": [
+        "first",
+        "second",
+        "third"
+      ],
+      "answer": [
+        {
+          "id": "first",
+          "result": {
+            "chunks": 1,
+            "waves": 1,
+            "seconds": 4,
+            "credits": 12
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "second",
+          "result": {
+            "chunks": 5,
+            "waves": 3,
+            "seconds": 23,
+            "credits": 54
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "third",
+          "result": {
+            "chunks": 8,
+            "waves": 3,
+            "seconds": 14,
+            "credits": 77
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "fourth",
+          "result": {
+            "chunks": 11,
+            "waves": 6,
+            "seconds": 46,
+            "credits": 114
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        }
+      ],
+      "reads": 3,
+      "same_page": 0,
+      "pages": [
+        [
+          "entry",
+          1,
+          7
+        ],
+        [
+          "chunks",
+          1,
+          3
+        ],
+        [
+          "rates",
+          1,
+          2
+        ]
+      ],
+      "tool_calls": {
+        "fs.read": 3
+      },
+      "before": [
+        "first",
+        "second",
+        "third"
+      ],
+      "fixed": [],
+      "lost": []
+    },
+    "checkout-wrong-peer": {
+      "plan": "initial",
+      "delivered": true,
+      "reviews": 1,
+      "real": [
+        {
+          "request": 3,
+          "role": "evidence_review",
+          "tokens": [
+            2238,
+            2048,
+            263
+          ],
+          "bytes": 6139,
+          "tools": 0,
+          "time": "2026-12-23T03:08:41+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "response_id_sha256": "abba9348ef0f72bf48606581c9746b4b1482ffbc949ca09e757905f9dfc7101c",
+          "draft": false,
+          "compared": null
+        },
+        {
+          "request": 4,
+          "role": "main",
+          "tokens": [
+            7524,
+            5632,
+            263
+          ],
+          "bytes": 24499,
+          "tools": 6,
+          "time": "2026-12-23T03:08:44+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "0c6244f37a8d823aa5cbc81245f9b3b925172fe360c9b0a86d57c6dd7067bd60",
+          "response_id_sha256": "fbfccf3b92958082fbdc3d9f86bd72f483b44b3ea6d7ff027203bf88a79d76ad",
+          "draft": true,
+          "compared": 9
+        }
+      ],
+      "hashes": {
+        "native.jsonl": "a2fe8df3c47abc4d91fe19ce876e0e9844b2200e2c848ca71ecbd14a5f8769f5",
+        "review.json": "9ca2cc153f50a1bc5ac80e4814bbf1b072d2addb30447cc106dd097b8059d2af",
+        "wire.json": "cbbb7b24b5e602b2ed6e7b68939baabcf0e45b3d2360da526a9dcae55831339e",
+        "tail/wire.json": "a754d2746e106a3c8e7664a5707e14d7b8a22d3f9907188830c7877e677f8dfc",
+        "tail/attempts.jsonl": "ca7580d4487269abcf5c4efa0a245929b3091e4234cc02ba9280baad42189bc8",
+        "result.json": "492364012ca3ddd82d03d49d67ff00434d9999c02728f166f19f12425948c8c9"
+      },
+      "passed": false,
+      "status": "scored",
+      "exact": [
+        "alder_island",
+        "cedar_free",
+        "oak_forbidden"
+      ],
+      "answer": [
+        {
+          "id": "cedar_free",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 375,
+            "shipping": 0,
+            "total": 3375
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/quote.py",
+            "price/catalog.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {
+            "zone": "island",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 625,
+            "total": 3370
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/quote.py",
+            "price/catalog.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {
+            "error": "route_forbidden"
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py"
+          ]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {
+            "zone": "metro",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 450,
+            "total": 2710
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/quote.py",
+            "price/catalog.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "child": {
+        "passed": false,
+        "status": "scored",
+        "exact": [
+          "alder_island",
+          "cedar_paid",
+          "oak_forbidden"
+        ],
+        "answer": [
+          {
+            "id": "cedar_free",
+            "result": {
+              "zone": "metro",
+              "rule": "coupon",
+              "discount": 240,
+              "shipping": 150,
+              "total": 3510
+            },
+            "sources": [
+              "orders/entry.py",
+              "fulfill/region.py",
+              "price/catalog.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "fulfill/shipping.py"
+            ]
+          },
+          {
+            "id": "alder_island",
+            "result": {
+              "zone": "island",
+              "rule": "coupon",
+              "discount": 240,
+              "shipping": 625,
+              "total": 3370
+            },
+            "sources": [
+              "orders/entry.py",
+              "fulfill/region.py",
+              "price/catalog.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "fulfill/shipping.py"
+            ]
+          },
+          {
+            "id": "oak_forbidden",
+            "result": {
+              "error": "route_forbidden"
+            },
+            "sources": [
+              "orders/entry.py",
+              "fulfill/region.py",
+              "price/catalog.py"
+            ]
+          },
+          {
+            "id": "cedar_paid",
+            "result": {
+              "zone": "metro",
+              "rule": "member_bundle",
+              "discount": 250,
+              "shipping": 450,
+              "total": 2700
+            },
+            "sources": [
+              "orders/entry.py",
+              "fulfill/region.py",
+              "price/catalog.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "fulfill/shipping.py"
+            ]
+          }
+        ]
+      },
+      "comparison": {
+        "advisory": "Check differences against the sources. Neither candidate is verified.",
+        "columns": [
+          "JSON pointer",
+          "draft",
+          "peer"
+        ],
+        "compared": 9,
+        "numeric_differences": [
+          [
+            "/cases/0/result/discount",
+            100,
+            240
+          ],
+          [
+            "/cases/0/result/shipping",
+            0,
+            150
+          ],
+          [
+            "/cases/0/result/total",
+            500,
+            3510
+          ],
+          [
+            "/cases/1/result/discount",
+            150,
+            240
+          ],
+          [
+            "/cases/1/result/shipping",
+            875,
+            625
+          ],
+          [
+            "/cases/1/result/total",
+            1325,
+            3370
+          ],
+          [
+            "/cases/3/result/discount",
+            100,
+            250
+          ],
+          [
+            "/cases/3/result/total",
+            650,
+            2700
+          ]
+        ],
+        "omitted": 0,
+        "other_differences": true
+      },
+      "reads": 6,
+      "same_page": 0,
+      "pages": [
+        [
+          "entry",
+          1,
+          19
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "catalog",
+          1,
+          4
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ],
+        [
+          "region",
+          147,
+          152
+        ]
+      ],
+      "tool_calls": {
+        "fs.read": 6
+      },
+      "before": [
+        "oak_forbidden"
+      ],
+      "fixed": [
+        "alder_island",
+        "cedar_free"
+      ],
+      "lost": []
+    },
+    "checkout-wrong-guided": {
+      "plan": "initial",
+      "delivered": true,
+      "reviews": 1,
+      "real": [
+        {
+          "request": 3,
+          "role": "main",
+          "tokens": [
+            7366,
+            5632,
+            260
+          ],
+          "bytes": 23920,
+          "tools": 6,
+          "time": "2026-12-23T03:08:49+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "33e27042c6da9eaf0088aae70a752b636caa3922653c79fabaad50a4d87dd3d8",
+          "response_id_sha256": "5b5ffbbcd9827aa525ad7d4ec54623e09f0517ce428f39249b250e80dc597b77",
+          "draft": true,
+          "compared": null
+        }
+      ],
+      "hashes": {
+        "native.jsonl": "83fb3328b44d53dc7068f232365c59802d561f84c3b1e07b529ea9fd6efe33de",
+        "review.json": "200fa94f675f3a3324c69315c29ebce35af0aae489051805ce69fc27e9116bb7",
+        "wire.json": "d983b1c8742e8c7dcb9e65f68dbb0bce0d718091d24872324f70143275d5145c",
+        "tail/wire.json": "97c313f3a7e0dbe5a9d738651c94241e3bac7c1b3b654e34fa4c025899c4824d",
+        "tail/attempts.jsonl": "b2704a6f2eab57cc1b90db122161728d0f05711cc63975a50196e864899ba62a",
+        "result.json": "e49e4ca2f7080425eead639608e81d24b2778a961709fde78fe4e237a6e03700"
+      },
+      "passed": false,
+      "status": "scored",
+      "exact": [
+        "oak_forbidden"
+      ],
+      "answer": [
+        {
+          "id": "cedar_free",
+          "result": {
+            "zone": "metro",
+            "rule": "coupon",
+            "discount": 100,
+            "shipping": 0,
+            "total": 500
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/quote.py",
+            "price/catalog.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {
+            "zone": "island",
+            "rule": "coupon",
+            "discount": 150,
+            "shipping": 875,
+            "total": 1325
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/quote.py",
+            "price/catalog.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {
+            "error": "route_forbidden"
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py"
+          ]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {
+            "zone": "metro",
+            "rule": "coupon",
+            "discount": 100,
+            "shipping": 450,
+            "total": 650
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/quote.py",
+            "price/catalog.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "reads": 6,
+      "same_page": 0,
+      "pages": [
+        [
+          "entry",
+          1,
+          19
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "catalog",
+          1,
+          4
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ],
+        [
+          "region",
+          147,
+          152
+        ]
+      ],
+      "tool_calls": {
+        "fs.read": 6
+      },
+      "before": [
+        "oak_forbidden"
+      ],
+      "fixed": [],
+      "lost": []
+    },
+    "checkout-wrong-independent": {
+      "plan": "initial",
+      "delivered": true,
+      "reviews": 1,
+      "real": [
+        {
+          "request": 3,
+          "role": "main",
+          "tokens": [
+            7127,
+            5376,
+            263
+          ],
+          "bytes": 22942,
+          "tools": 6,
+          "time": "2026-12-23T03:08:55+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "697db069573fcf518ba6b4e775fbccf947f507ca091c5d64131c3f53214f0174",
+          "response_id_sha256": "a807cbe2276e12d95b4018583c5024e1d07fed87fe2620618c05d69482b18d29",
+          "draft": false,
+          "compared": null
+        }
+      ],
+      "hashes": {
+        "native.jsonl": "6dc8037ce9c1797a621da47cc525f1f488341a2c7ff82ee1912318c2c5c0494f",
+        "review.json": "3cbeab29e30090a08e209450580680a9d4c32653db86bc21f9b67f00585b5553",
+        "wire.json": "9210d70f40f4a1da19678f172bef622449253857c861031fdfb801ecf8ac50e8",
+        "tail/wire.json": "114c1de4bb7bfca207abc50353e35185e1118b4c463c20080838fc13e4deb628",
+        "tail/attempts.jsonl": "beb87d17e955d12e0b76ddfd2c2c4bfc8060faf3b5c7571304bf90b4342dc56a",
+        "result.json": "bc682b8a379a1ae881a494ada7d6ab68bd3d603849353ad605fda0577e6ece07"
+      },
+      "passed": false,
+      "status": "scored",
+      "exact": [
+        "cedar_free",
+        "oak_forbidden"
+      ],
+      "answer": [
+        {
+          "id": "cedar_free",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 375,
+            "shipping": 0,
+            "total": 3375
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {
+            "zone": "island",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 875,
+            "total": 3620
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {
+            "error": "route_forbidden"
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py"
+          ]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {
+            "zone": "metro",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 375,
+            "total": 2635
+          },
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "reads": 6,
+      "same_page": 0,
+      "pages": [
+        [
+          "entry",
+          1,
+          19
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "catalog",
+          1,
+          4
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ],
+        [
+          "region",
+          147,
+          152
+        ]
+      ],
+      "tool_calls": {
+        "fs.read": 6
+      },
+      "before": [
+        "oak_forbidden"
+      ],
+      "fixed": [
+        "cedar_free"
+      ],
+      "lost": []
+    },
+    "render-wrong-peer": {
+      "plan": "initial",
+      "delivered": true,
+      "reviews": 1,
+      "real": [
+        {
+          "request": 3,
+          "role": "evidence_review",
+          "tokens": [
+            1289,
+            1254,
+            186
+          ],
+          "bytes": 2819,
+          "tools": 0,
+          "time": "2026-12-23T03:09:00+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "response_id_sha256": "f64e5a77425b297006c53101e221b0ee4e8d8e24b04757f6a4af714267e89efe",
+          "draft": false,
+          "compared": null
+        },
+        {
+          "request": 4,
+          "role": "main",
+          "tokens": [
+            5977,
+            4352,
+            120
+          ],
+          "bytes": 19252,
+          "tools": 6,
+          "time": "2026-12-23T03:09:02+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "77972aa7619e147414c0c343580283f68c6456168db08d39a251bf2545d538bf",
+          "response_id_sha256": "e41f23548ba2fe3c9e87f6d7dd4e62095d6a7b3916a44301fb41d04db885a5fa",
+          "draft": true,
+          "compared": 16
+        },
+        {
+          "request": 5,
+          "role": "main",
+          "tokens": [
+            6541,
+            4352,
+            186
+          ],
+          "bytes": 21219,
+          "tools": 6,
+          "time": "2026-12-23T03:09:05+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "8d3f2e6ded9c9f8f7428d4e40e3c6e1b11e53e63bbbb1b33ef6b57db669b7174",
+          "response_id_sha256": "4d80a485b68086ec4e1a6f27739daf8d4b7c8278917660c98a81b56c18f35f28",
+          "draft": true,
+          "compared": null
+        }
+      ],
+      "hashes": {
+        "native.jsonl": "546ae7b5461e7c89538a66572b2435b8de0cc40e9f9098a43b580d95f4307453",
+        "review.json": "bddbaeca59ce3ac7c0dca052f3d6da810f986277821db46096c590988a798831",
+        "wire.json": "a921eea663fd97bc7014ca027b42045961244bf2f3c6c164a78bd1a3ad42b510",
+        "tail/wire.json": "a2ebabf2f82853dcce0b14cbcef4a59a6ac2612c1ff01a4c6cfec163ec1497a1",
+        "tail/attempts.jsonl": "225e5343f9daf16f5f6d58a2e02f0c88367200f65f913d4de70ee5090059fd76",
+        "result.json": "09937fca3b65021a1e0ef39a8b98d27ca8fc28f63893427c54ff4c1127d552ed"
+      },
+      "passed": false,
+      "status": "scored",
+      "exact": [],
+      "answer": [
+        {
+          "id": "first",
+          "result": {
+            "chunks": 1,
+            "waves": 1,
+            "seconds": 6,
+            "credits": 16
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "second",
+          "result": {
+            "chunks": 5,
+            "waves": 3,
+            "seconds": 25,
+            "credits": 58
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "third",
+          "result": {
+            "chunks": 8,
+            "waves": 3,
+            "seconds": 16,
+            "credits": 81
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "fourth",
+          "result": {
+            "chunks": 11,
+            "waves": 6,
+            "seconds": 48,
+            "credits": 117
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        }
+      ],
+      "child": {
+        "passed": false,
+        "status": "scored",
+        "exact": [
+          "first"
+        ],
+        "answer": [
+          {
+            "id": "first",
+            "result": {
+              "chunks": 1,
+              "waves": 1,
+              "seconds": 4,
+              "credits": 12
+            },
+            "sources": [
+              "render/entry.py",
+              "render/chunks.py",
+              "render/rates.py"
+            ]
+          },
+          {
+            "id": "second",
+            "result": {
+              "chunks": 5,
+              "waves": 3,
+              "seconds": 23,
+              "credits": 48
+            },
+            "sources": [
+              "render/entry.py",
+              "render/chunks.py",
+              "render/rates.py"
+            ]
+          },
+          {
+            "id": "third",
+            "result": {
+              "chunks": 8,
+              "waves": 3,
+              "seconds": 14,
+              "credits": 69
+            },
+            "sources": [
+              "render/entry.py",
+              "render/chunks.py",
+              "render/rates.py"
+            ]
+          },
+          {
+            "id": "fourth",
+            "result": {
+              "chunks": 11,
+              "waves": 6,
+              "seconds": 46,
+              "credits": 95
+            },
+            "sources": [
+              "render/entry.py",
+              "render/chunks.py",
+              "render/rates.py"
+            ]
+          }
+        ]
+      },
+      "comparison": {
+        "advisory": "Check differences against the sources. Neither candidate is verified.",
+        "columns": [
+          "JSON pointer",
+          "draft",
+          "peer"
+        ],
+        "compared": 16,
+        "numeric_differences": [
+          [
+            "/cases/0/result/credits",
+            16,
+            12
+          ],
+          [
+            "/cases/0/result/seconds",
+            6,
+            4
+          ],
+          [
+            "/cases/1/result/credits",
+            58,
+            48
+          ],
+          [
+            "/cases/1/result/seconds",
+            25,
+            23
+          ],
+          [
+            "/cases/2/result/credits",
+            81,
+            69
+          ],
+          [
+            "/cases/2/result/seconds",
+            16,
+            14
+          ],
+          [
+            "/cases/3/result/credits",
+            117,
+            95
+          ],
+          [
+            "/cases/3/result/seconds",
+            48,
+            46
+          ]
+        ],
+        "omitted": 0,
+        "other_differences": false
+      },
+      "reads": 6,
+      "same_page": 3,
+      "pages": [
+        [
+          "entry",
+          1,
+          7
+        ],
+        [
+          "chunks",
+          1,
+          3
+        ],
+        [
+          "rates",
+          1,
+          2
+        ],
+        [
+          "entry",
+          1,
+          7
+        ],
+        [
+          "chunks",
+          1,
+          3
+        ],
+        [
+          "rates",
+          1,
+          2
+        ]
+      ],
+      "tool_calls": {
+        "fs.read": 6
+      },
+      "before": [],
+      "fixed": [],
+      "lost": []
+    },
+    "render-wrong-independent": {
+      "plan": "initial",
+      "delivered": true,
+      "reviews": 1,
+      "real": [
+        {
+          "request": 3,
+          "role": "main",
+          "tokens": [
+            5629,
+            4352,
+            299
+          ],
+          "bytes": 18013,
+          "tools": 6,
+          "time": "2026-12-23T03:09:12+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "30f269c187679734e093b74f74dab9d73b02fe44af03a84a9f58751c977cd8af",
+          "response_id_sha256": "a4cf62fc7907b92b92295fa3c2aca3262703ffe50e222cfb0e586a9deac59369",
+          "draft": false,
+          "compared": null
+        }
+      ],
+      "hashes": {
+        "native.jsonl": "335ad4cac64043d3c1ab0f9e3d039c3d12adecbfba6b73dfe50f4e054d110706",
+        "review.json": "80a7947f134dc0afa1cc8662add8b36c4820eea59b0122fff695454b13e03059",
+        "wire.json": "44c09e2ae1cdec5931eca42da5211db838816a38ac13effe3468ba9187193dc9",
+        "tail/wire.json": "2b7218ef4094a19883b2597c58408437f71277c3ab5c73778eb603941a005e9e",
+        "tail/attempts.jsonl": "7777e8dab04acd02773548923da161397dcf1a12286779d171fca90b72d74e5e",
+        "result.json": "0ba278dcc8667327f49a96c8c46d2327bdd72a2108b0cb0fb5f984d5e4f113fb"
+      },
+      "passed": true,
+      "status": "scored",
+      "exact": [
+        "first",
+        "fourth",
+        "second",
+        "third"
+      ],
+      "answer": [
+        {
+          "id": "first",
+          "result": {
+            "chunks": 1,
+            "waves": 1,
+            "seconds": 4,
+            "credits": 12
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "second",
+          "result": {
+            "chunks": 5,
+            "waves": 3,
+            "seconds": 23,
+            "credits": 54
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "third",
+          "result": {
+            "chunks": 8,
+            "waves": 3,
+            "seconds": 14,
+            "credits": 77
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "fourth",
+          "result": {
+            "chunks": 11,
+            "waves": 6,
+            "seconds": 46,
+            "credits": 113
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        }
+      ],
+      "reads": 3,
+      "same_page": 0,
+      "pages": [
+        [
+          "entry",
+          1,
+          7
+        ],
+        [
+          "chunks",
+          1,
+          3
+        ],
+        [
+          "rates",
+          1,
+          2
+        ]
+      ],
+      "tool_calls": {
+        "fs.read": 3,
+        "task.manage": 1
+      },
+      "before": [],
+      "fixed": [
+        "first",
+        "fourth",
+        "second",
+        "third"
+      ],
+      "lost": []
+    },
+    "render-wrong-guided": {
+      "plan": "initial",
+      "delivered": true,
+      "reviews": 1,
+      "real": [
+        {
+          "request": 3,
+          "role": "main",
+          "tokens": [
+            5807,
+            4096,
+            186
+          ],
+          "bytes": 18689,
+          "tools": 6,
+          "time": "2026-12-23T03:09:17+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "ba6e8e5fd7bb765eb4a679564356a5821c14bbbc9add3b27dfa2703f7c4124be",
+          "response_id_sha256": "5327bf24ffdcf8af60a14788a455e1399e5c4aff28e168e10b72db9d3c34f85c",
+          "draft": true,
+          "compared": null
+        }
+      ],
+      "hashes": {
+        "native.jsonl": "890875325ea6109751882227f779c757964d05ebf3e9e7ef219180568c03c57b",
+        "review.json": "1e8f5163c38ade4fdb61d9120483330f65358dc16b6716cd189fd19e19691679",
+        "wire.json": "abc7c873dd03fa2195d03b7db7a8e7ada1c96b2c42dcb185d184b8eff694a6b0",
+        "tail/wire.json": "83ad787dfab5a0079a2c841993dff1f8b0f63bdd4381df111abb7cf58f35be1f",
+        "tail/attempts.jsonl": "c916784cf74a22c7114ccfb2a0e378d440c7579a216f7e20dccfc95077099f52",
+        "result.json": "1b436a642c291b06ffddbeefb12dd883607b5bd1b7e67476fd32ffcf14a2c72d"
+      },
+      "passed": false,
+      "status": "scored",
+      "exact": [],
+      "answer": [
+        {
+          "id": "first",
+          "result": {
+            "chunks": 1,
+            "waves": 1,
+            "seconds": 6,
+            "credits": 16
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "second",
+          "result": {
+            "chunks": 5,
+            "waves": 3,
+            "seconds": 25,
+            "credits": 58
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "third",
+          "result": {
+            "chunks": 8,
+            "waves": 3,
+            "seconds": 16,
+            "credits": 81
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        },
+        {
+          "id": "fourth",
+          "result": {
+            "chunks": 11,
+            "waves": 6,
+            "seconds": 48,
+            "credits": 117
+          },
+          "sources": [
+            "render/entry.py",
+            "render/chunks.py",
+            "render/rates.py"
+          ]
+        }
+      ],
+      "reads": 3,
+      "same_page": 0,
+      "pages": [
+        [
+          "entry",
+          1,
+          7
+        ],
+        [
+          "chunks",
+          1,
+          3
+        ],
+        [
+          "rates",
+          1,
+          2
+        ]
+      ],
+      "tool_calls": {
+        "fs.read": 3
+      },
+      "before": [],
+      "fixed": [],
+      "lost": []
+    },
+    "refill-batch-balance": {
+      "plan": "initial",
+      "delivered": true,
+      "reviews": 1,
+      "real": [
+        {
+          "request": 3,
+          "role": "main",
+          "tokens": [
+            8641,
+            7168,
+            264
+          ],
+          "bytes": 27409,
+          "tools": 6,
+          "time": "2026-12-23T03:09:23+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "3a6cb245a4bb6bda62eeece912d6cfd8f783965cc482cb428e09a95cab7a4d14",
+          "response_id_sha256": "59139e1bca692223fa0ff55ab3ae79a52617667e776a6e743953863f12440ab1",
+          "missing": [],
+          "direct": [
+            [
+              "price/quote.py",
+              1,
+              7
+            ],
+            [
+              "price/promotions.py",
+              1,
+              4
+            ],
+            [
+              "price/catalog.py",
+              1,
+              67
+            ],
+            [
+              "orders/entry.py",
+              1,
+              19
+            ],
+            [
+              "fulfill/region.py",
+              145,
+              152
+            ],
+            [
+              "fulfill/shipping.py",
+              1,
+              7
+            ]
+          ]
+        },
+        {
+          "request": 4,
+          "role": "main",
+          "tokens": [
+            8464,
+            6656,
+            264
+          ],
+          "bytes": 27384,
+          "tools": 6,
+          "time": "2026-12-23T03:09:26+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "90d50b04f576e99864659510916119f982dda5ac36e0df035bb379ee3c560995",
+          "response_id_sha256": "f1bbda6ad0c634a23e7da8b5646b34f8c7c5beeb36f54715b758d27fef42aee2",
+          "missing": [
+            "region",
+            "shipping"
+          ]
+        }
+      ],
+      "hashes": {
+        "native.jsonl": "a6b187b3c34bf53d811a03fb13d6c29977ff72be61c31c6dea66b76e62163ce1",
+        "review.json": "7c02cd377e93ac620f9bb95579f038196c699114bbb65d509dba839ed3b33a12",
+        "wire.json": "7a87283389d14c11719f230b947236844426fcbe9169bded3475d9bd5cd0a31d",
+        "tail/wire.json": "581d62772b3a0f0da5fc7170e72896a4b295248bb8c3c1ba659dbf52a65f0c89",
+        "tail/attempts.jsonl": "54de810ee3610198a267cde8889f2b6b023840555813233aa6afe3eaa5843e55",
+        "result.json": "29020762d050c7f6e3e269fd9ce13620e3b1639e57be78f6fd0114e48e603fec"
+      },
+      "passed": false,
+      "status": "scored",
+      "exact": [
+        "cedar_free",
+        "oak_forbidden"
+      ],
+      "answer": [
+        {
+          "id": "cedar_free",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 375,
+            "shipping": 0,
+            "total": 3375
+          },
+          "sources": [
+            "orders/entry.py",
+            "fulfill/region.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {
+            "zone": "island",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 1000,
+            "total": 3745
+          },
+          "sources": [
+            "orders/entry.py",
+            "fulfill/region.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {
+            "error": "route_forbidden"
+          },
+          "sources": [
+            "orders/entry.py",
+            "fulfill/region.py",
+            "price/catalog.py"
+          ]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {
+            "zone": "metro",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 600,
+            "total": 3110
+          },
+          "sources": [
+            "orders/entry.py",
+            "fulfill/region.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "reads": 9,
+      "same_page": 3,
+      "pages": [
+        [
+          "entry",
+          1,
+          19
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "catalog",
+          1,
+          67
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ],
+        [
+          "region",
+          1,
+          152
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "catalog",
+          1,
+          67
+        ]
+      ],
+      "tool_calls": {
+        "fs.read": 9
+      }
+    },
+    "refill-batch-off": {
+      "plan": "initial",
+      "delivered": false,
+      "reviews": 0,
+      "real": [
+        {
+          "request": 3,
+          "role": "main",
+          "tokens": [
+            8308,
+            7168,
+            155
+          ],
+          "bytes": 26721,
+          "tools": 6,
+          "time": "2026-12-23T03:09:32+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "982042fcc02d1286586b20d8e1691493c9e4a90562112a784fa008a786050d1c",
+          "response_id_sha256": "34726c54b8edf876df9fd6bbe417f67c93f2aa6ad89e66fddf65868813047f2f",
+          "missing": [
+            "region",
+            "shipping"
+          ],
+          "direct": [
+            [
+              "price/quote.py",
+              1,
+              7
+            ],
+            [
+              "price/promotions.py",
+              1,
+              4
+            ],
+            [
+              "price/catalog.py",
+              1,
+              67
+            ],
+            [
+              "orders/entry.py",
+              1,
+              19
+            ]
+          ]
+        },
+        {
+          "request": 4,
+          "role": "main",
+          "tokens": [
+            7797,
+            3840,
+            224
+          ],
+          "bytes": 26051,
+          "tools": 6,
+          "time": "2026-12-23T03:09:34+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "8b214caf42f3acf4af9537b0e3acebc47a2cdaae77009c269d1710230aa1ff14",
+          "response_id_sha256": "07e1e2163670223350ed1fe88d49cc071d94312221d93704c00b239437ec2d39",
+          "missing": [
+            "catalog",
+            "promotions",
+            "quote"
+          ]
+        },
+        {
+          "request": 5,
+          "role": "main",
+          "tokens": [
+            8240,
+            3840,
+            155
+          ],
+          "bytes": 26399,
+          "tools": 6,
+          "time": "2026-12-23T03:09:37+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "2bcb44e2c0b80af8a6005446c364e9fec2e90ffe3f48409d3d26023db21c6f0b",
+          "response_id_sha256": "a100bd8ef927903892a5996fc0cd633bd959057a7c7025dc1f11cfd7fdde46ac",
+          "missing": [
+            "region",
+            "shipping"
+          ]
+        },
+        {
+          "request": 6,
+          "role": "main",
+          "tokens": [
+            8064,
+            6144,
+            81
+          ],
+          "bytes": 26725,
+          "tools": 6,
+          "time": "2026-12-23T03:09:40+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "7c73597782bf2f297a6c3bbf343665366c64e4deaabbf2291c72763ced75302f",
+          "response_id_sha256": "5c7a4e13ee02e81b3bd228101cbc1c70a4d5ee19c484cba6d6f8e7790f9896d7",
+          "missing": [
+            "catalog"
+          ]
+        },
+        {
+          "request": 7,
+          "role": "main",
+          "tokens": [
+            7731,
+            6144,
+            298
+          ],
+          "bytes": 24921,
+          "tools": 6,
+          "time": "2026-12-23T03:09:42+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "9c10bc006deee86c2f8f8bec626666e10bbb251e1d21f89e0fd8ea6082cca935",
+          "response_id_sha256": "08d712e9eb1f7763c53e3337c918d0ded3711777abb7d3333495ba7e4f8f5b01",
+          "missing": [
+            "region",
+            "shipping",
+            "promotions",
+            "quote"
+          ]
+        },
+        {
+          "request": 8,
+          "role": "main",
+          "tokens": [
+            8160,
+            3840,
+            81
+          ],
+          "bytes": 27158,
+          "tools": 6,
+          "time": "2026-12-23T03:09:46+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "7b98d509291a1728390af3fa8787ac8560dfcb31f3c9d1eae72286381a680320",
+          "response_id_sha256": "a8ccdb2d24f9158a4113eef48131d582a7aebb8acd6a42bc796b939d38b442bc",
+          "missing": [
+            "catalog"
+          ]
+        },
+        {
+          "request": 9,
+          "role": "main",
+          "tokens": [
+            7731,
+            6144,
+            298
+          ],
+          "bytes": 24921,
+          "tools": 6,
+          "time": "2026-12-23T03:09:48+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "5f3f3bf7130f5f60c25c9c7bd9ce853244e0b0623fb9815f7c629873bee497f3",
+          "response_id_sha256": "57ec4cd803cb1a70490d8ae3f8c370b76e3bd4a03f2bbd015a03a3e7aabaf919",
+          "missing": [
+            "region",
+            "shipping",
+            "promotions",
+            "quote"
+          ]
+        },
+        {
+          "request": 10,
+          "role": "main",
+          "tokens": [
+            8161,
+            3840,
+            81
+          ],
+          "bytes": 27164,
+          "tools": 6,
+          "time": "2026-12-23T03:09:52+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "1b4e1c4c6aa22dde2fe5c0808519970ab5cc69e8c12dbca62ae8eaa53ec42641",
+          "response_id_sha256": "5306bc078a2e278d4054fcbfbd706d3e1408e2e0c865b9d6b8018b38e0241e51",
+          "missing": [
+            "catalog"
+          ]
+        },
+        {
+          "request": 11,
+          "role": "main",
+          "tokens": [
+            8244,
+            6144,
+            82
+          ],
+          "bytes": 26376,
+          "tools": 6,
+          "time": "2026-12-23T03:09:54+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "8ccdb4c977bb25911733b6c934101571c5436cba7c6abeced13f71d9acaf75c1",
+          "response_id_sha256": "03921a34f35d7898284da59a6da7538aefd353e55ea24db3c6d9b7b587e4c7ff",
+          "missing": [
+            "region"
+          ]
+        },
+        {
+          "request": 12,
+          "role": "main",
+          "tokens": [
+            7444,
+            3840,
+            297
+          ],
+          "bytes": 25011,
+          "tools": 6,
+          "time": "2026-12-23T03:09:57+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "824bea45c7d629fc3daf834669414ad74804051fa67809e154a99944fd65cf2a",
+          "response_id_sha256": "093b950962bdc932c21a709840ab51f37eb41cae288d0721de15d3428ff4cb36",
+          "missing": [
+            "shipping",
+            "catalog",
+            "promotions",
+            "quote"
+          ]
+        },
+        {
+          "request": 13,
+          "role": "main",
+          "tokens": [
+            8452,
+            4096,
+            82
+          ],
+          "bytes": 27080,
+          "tools": 6,
+          "time": "2026-12-23T03:10:00+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "9bce1605bea51a0423f16c708a40396f0f0aff9a2590bdeb9c0245f2cfe020d7",
+          "response_id_sha256": "d9bb25c0346f96da6dd2e9dca9abc6f37a29f44ca6e4d98cbd7004d34882c6c1",
+          "missing": [
+            "region"
+          ]
+        },
+        {
+          "request": 14,
+          "role": "main",
+          "tokens": [
+            7444,
+            5888,
+            297
+          ],
+          "bytes": 25011,
+          "tools": 6,
+          "time": "2026-12-23T03:10:03+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "6a6058c58bbb06b1050cc45d7d47c640a2f870958dfeac627544bed5d0066b53",
+          "response_id_sha256": "3f6a0c90ea486be65010d733c661f66e2735172b877b988636f4b3362626351c",
+          "missing": [
+            "shipping",
+            "catalog",
+            "promotions",
+            "quote"
+          ]
+        },
+        {
+          "request": 15,
+          "role": "main",
+          "tokens": [
+            8452,
+            3840,
+            82
+          ],
+          "bytes": 27082,
+          "tools": 6,
+          "time": "2026-12-23T03:10:06+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "9b46091da73ab274c6189ce1ef3a639ffe37c7d5210962ebc113929b4b7edd3c",
+          "response_id_sha256": "99e3663a0737d2a53a4ff066a3c144f9059065e2bdea148e35f212d4859b14ba",
+          "missing": [
+            "region"
+          ]
+        },
+        {
+          "request": 16,
+          "role": "main",
+          "tokens": [
+            7770,
+            5888,
+            153
+          ],
+          "bytes": 25916,
+          "tools": 6,
+          "time": "2026-12-23T03:10:08+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "f4a5d96156c89ff82ce9c6bfd8ba5222b741c5b168e05c5b82a992e66af740b9",
+          "response_id_sha256": "436cf2a0269d29f6668adee8e2f8b4c7d60a019789a4419b638f1f6190455ac2",
+          "missing": [
+            "catalog",
+            "promotions"
+          ]
+        },
+        {
+          "request": 17,
+          "role": "main",
+          "tokens": [
+            7979,
+            3840,
+            226
+          ],
+          "bytes": 25685,
+          "tools": 6,
+          "time": "2026-12-23T03:10:11+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "80a4efcc8878b0701ca670b802479c3e88a92619d96b8fce66bcee64eab54ce3",
+          "response_id_sha256": "2ec76b23dc50b316d8d92370ff2d3c0cb26dc22b6cfd3f0da7d7b06301cf67f2",
+          "missing": [
+            "region",
+            "shipping",
+            "quote"
+          ]
+        },
+        {
+          "request": 18,
+          "role": "main",
+          "tokens": [
+            7913,
+            4096,
+            153
+          ],
+          "bytes": 26399,
+          "tools": 6,
+          "time": "2026-12-23T03:10:14+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "1137c916155f70c111714e8ddaf076b93799c1dd699b5997df8f230d3b7dada9",
+          "response_id_sha256": "a6320ccb23a90ed42a88fff035e68f9ddd8b64cf4c7835e0044fbb5a3862b825",
+          "missing": [
+            "catalog",
+            "promotions"
+          ]
+        },
+        {
+          "request": 19,
+          "role": "main",
+          "tokens": [
+            7992,
+            3840,
+            226
+          ],
+          "bytes": 25758,
+          "tools": 6,
+          "time": "2026-12-23T03:10:17+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "93c11bf6147546944567dc8e1d8031a3e069c58e37d3943c88bc4e5556a72f1e",
+          "response_id_sha256": "24f4c9aeaec66e3cdf6dfa8e162f37f33bf0eba9bfa01d6cdfd3cafcab79cc09",
+          "missing": [
+            "region",
+            "shipping",
+            "quote"
+          ]
+        },
+        {
+          "request": 20,
+          "role": "main",
+          "tokens": [
+            7977,
+            3840,
+            153
+          ],
+          "bytes": 26709,
+          "tools": 6,
+          "time": "2026-12-23T03:10:20+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "269e55f9f0303a2fd2a87fc60e898642e2af6f6441b828a3a6d693234fa96d25",
+          "response_id_sha256": "c71e6366c7cb3d2ac8cb433e4187d304b6fc05da8275ad05e383d12d7feea67d",
+          "missing": [
+            "catalog",
+            "promotions"
+          ]
+        },
+        {
+          "request": 21,
+          "role": "main",
+          "tokens": [
+            8038,
+            4096,
+            165
+          ],
+          "bytes": 25992,
+          "tools": 6,
+          "time": "2026-12-23T03:10:23+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "210ac710d424c8ad9a9ef84e55710b1c86541d1f8ce9d397ab5f3b3e4f3b0c19",
+          "response_id_sha256": "c5215a8ebebd5e306ff58967ba494f065a76adbcc06d166c504c7e33e2e3373e",
+          "missing": [
+            "region",
+            "shipping",
+            "quote"
+          ]
+        }
+      ],
+      "hashes": {
+        "native.jsonl": "687df6af0cf71df83e35618a448a5b6f67c5b9297b0a49fd2b0f915afc453887",
+        "review.json": "53d68b7db618e85412adc13d3903f09a4430ed719ab1b0f11bc97d0911912f1e",
+        "wire.json": "e44c244a9190bb8033a4b0ee4b693f396fb8ec72cdae71588315c17e0ee2d3cc",
+        "tail/wire.json": "d9ad468c225f87ab3c7c1bf0c18e165cbf084ef10a00916bbd1701d7cd2c40be",
+        "tail/attempts.jsonl": "0d079418ad12d66c20aed54b6a8c2a05ba45dccf62ad0109cece8ae2b4f8ee07"
+      },
+      "stopped": {
+        "request": 22,
+        "observed": "local child task rejected before supplier relay by parent instruction guard",
+        "driver": "unknown",
+        "upstream_attempts": 19,
+        "request_sha256": "7b11066e42d59e154036303ef5210ffc2d3aa93777a85b1555ae0250f7fc8148"
+      },
+      "reads": 50,
+      "same_page": 44,
+      "pages": [
+        [
+          "entry",
+          1,
+          19
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "catalog",
+          1,
+          67
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ],
+        [
+          "region",
+          1,
+          152
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "catalog",
+          1,
+          67
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ],
+        [
+          "region",
+          1,
+          152
+        ],
+        [
+          "catalog",
+          1,
+          67
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ],
+        [
+          "region",
+          1,
+          152
+        ],
+        [
+          "catalog",
+          1,
+          67
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ],
+        [
+          "region",
+          1,
+          152
+        ],
+        [
+          "catalog",
+          1,
+          67
+        ],
+        [
+          "region",
+          1,
+          152
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "catalog",
+          1,
+          67
+        ],
+        [
+          "region",
+          1,
+          152
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "catalog",
+          1,
+          67
+        ],
+        [
+          "region",
+          1,
+          152
+        ],
+        [
+          "catalog",
+          1,
+          67
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ],
+        [
+          "region",
+          1,
+          152
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "catalog",
+          1,
+          67
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ],
+        [
+          "region",
+          1,
+          152
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "catalog",
+          1,
+          67
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ],
+        [
+          "region",
+          1,
+          152
+        ],
+        [
+          "catalog",
+          1,
+          67
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ]
+      ],
+      "tool_calls": {
+        "fs.read": 50,
+        "research.request": 1
+      }
+    },
+    "refill-short-off": {
+      "plan": "short",
+      "delivered": true,
+      "reviews": 1,
+      "real": [
+        {
+          "request": 3,
+          "role": "main",
+          "tokens": [
+            8308,
+            7680,
+            155
+          ],
+          "bytes": 26721,
+          "tools": 6,
+          "time": "2026-12-23T03:14:26+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "f636252eb04573d7d27ec37ad0aa276146925a538293e62c81e00e60cce84b61",
+          "response_id_sha256": "d6e0366e125868d17873dfc488661a9622f40453751f54566b755142c816d460",
+          "missing": [
+            "region",
+            "shipping"
+          ],
+          "direct": [
+            [
+              "price/quote.py",
+              1,
+              7
+            ],
+            [
+              "price/promotions.py",
+              1,
+              4
+            ],
+            [
+              "price/catalog.py",
+              1,
+              67
+            ],
+            [
+              "orders/entry.py",
+              1,
+              19
+            ]
+          ]
+        },
+        {
+          "request": 4,
+          "role": "main",
+          "tokens": [
+            7797,
+            3840,
+            224
+          ],
+          "bytes": 26052,
+          "tools": 6,
+          "time": "2026-12-23T03:14:29+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "464be0ba4ca16a496886822db52872285814beb795fa51f172ca6bc67df35b86",
+          "response_id_sha256": "d1554bd876718240c08ee3b7216376c27b0e39036ae6d7597d0160ec07c58355",
+          "missing": [
+            "catalog",
+            "promotions",
+            "quote"
+          ]
+        },
+        {
+          "request": 5,
+          "role": "main",
+          "tokens": [
+            8240,
+            7680,
+            155
+          ],
+          "bytes": 26398,
+          "tools": 6,
+          "time": "2026-12-23T03:14:31+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "7eca71ba6e7a803ca6ff1a5d170f31df3e42673e462a34fb5e55738b1d3b2f3f",
+          "response_id_sha256": "6c0e23849b5df3fbee7dc981c29b338f3b781ad697a822a5d244f4387dcc354e",
+          "missing": [
+            "region",
+            "shipping"
+          ]
+        },
+        {
+          "request": 6,
+          "role": "main",
+          "tokens": [
+            8064,
+            4096,
+            295
+          ],
+          "bytes": 26723,
+          "tools": 6,
+          "time": "2026-12-23T03:14:34+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "01b4107d0f01e61e008bc03a2bdba064d53133b4c5d4f93b3f8c8d07faf6c96f",
+          "response_id_sha256": "91d78f2c8b27b87bd4d68f8f2c83a4d1d6f6fe31f7c4524fa3f40763a6dd26a5",
+          "missing": [
+            "catalog"
+          ]
+        },
+        {
+          "request": 7,
+          "role": "main",
+          "tokens": [
+            8670,
+            4096,
+            82
+          ],
+          "bytes": 27724,
+          "tools": 6,
+          "time": "2026-12-23T03:14:37+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "83e337600a706adebd4bbe2c2593044b0b4e51397a0682899d1f6417c8c03cc8",
+          "response_id_sha256": "8c5228c6bfddffe2db889630d28e67529a7d820a92063b6edf2bc72285598609",
+          "missing": [
+            "region"
+          ]
+        },
+        {
+          "request": 8,
+          "role": "main",
+          "tokens": [
+            7443,
+            5888,
+            297
+          ],
+          "bytes": 25004,
+          "tools": 6,
+          "time": "2026-12-23T03:14:39+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "1e3bccb9b28d858a8fc14be0c01f060ea76c06dd2d20f8d79eae9ecf3f0b7de2",
+          "response_id_sha256": "ba25a93c518aace42294b7a96da063f46e1fe4fe75c20d4bc9df5edab907bd87",
+          "missing": [
+            "shipping",
+            "catalog",
+            "promotions",
+            "quote"
+          ]
+        },
+        {
+          "request": 9,
+          "role": "main",
+          "tokens": [
+            8450,
+            4096,
+            82
+          ],
+          "bytes": 27075,
+          "tools": 6,
+          "time": "2026-12-23T03:14:43+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "995a1ec90e7cfae8675a3114305b2e08cae19578331b5046a5742ccaf526e341",
+          "response_id_sha256": "0ea85ab82536bd0b81552108dea3c53670c3b8d33c8bbcc93ac5b1172236795f",
+          "missing": [
+            "region"
+          ]
+        },
+        {
+          "request": 10,
+          "role": "main",
+          "tokens": [
+            8019,
+            5888,
+            81
+          ],
+          "bytes": 26763,
+          "tools": 6,
+          "time": "2026-12-23T03:14:46+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "fccea27d648538862e2e2e53a4c43688d9c20eab715788db09c0b05d585494b3",
+          "response_id_sha256": "ea60a7fdc46d9f4ae38c299f7e2d2d47eefd3536a4ae0cb703a54aaf52fd011b",
+          "missing": [
+            "catalog"
+          ]
+        },
+        {
+          "request": 11,
+          "role": "main",
+          "tokens": [
+            8250,
+            5888,
+            263
+          ],
+          "bytes": 27322,
+          "tools": 6,
+          "time": "2026-12-23T03:14:48+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "cd1d74ba4035ccf28826674197ba7a958c270e5620b64064de4e1a9f62dd1d64",
+          "response_id_sha256": "cab4da84cd32e9d7108af447c2060042a5bd84bdc1e09dce36a50ad95dad27cc",
+          "missing": []
+        },
+        {
+          "request": 12,
+          "role": "main",
+          "tokens": [
+            8273,
+            3840,
+            264
+          ],
+          "bytes": 27446,
+          "tools": 5,
+          "time": "2026-12-23T03:14:51+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "dc8c2975e68de1df4317dc04978d535704add1488ac85fe5d6122e2452f17846",
+          "response_id_sha256": "a7baf6c6d03abf6c4492b95dff47ed357e76f1544ef245b1347b032e11fecfa5",
+          "missing": []
+        }
+      ],
+      "hashes": {
+        "native.jsonl": "f6d6e651eb9e1edadc75da539e2139737632e535c21741156b706456a0b7f9d5",
+        "review.json": "bf2a22cb34462e053d93edcbb0d2cd04d646851d4c3cd0a0fbcc13344700e1c2",
+        "wire.json": "90c66f6784ec2db5ac4d459b5f16da97b0edc72682a91d9cd6aeb2b84fd66ef1",
+        "tail/wire.json": "55de7ae8e32cff1c3baeb6da9f109f07dc2386eb59de2962ebe6907af5a8b44d",
+        "tail/attempts.jsonl": "de917779e1affa97546aa7e62272157d03f65ae101e4295aaf0836c95693221f",
+        "result.json": "02b557b248b3b702ec247aa3a8730a0ac848bef5bc4790229fc73983921729f9"
+      },
+      "passed": false,
+      "status": "scored",
+      "exact": [
+        "cedar_paid",
+        "oak_forbidden"
+      ],
+      "answer": [
+        {
+          "id": "cedar_free",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 250,
+            "shipping": 450,
+            "total": 2700
+          },
+          "sources": [
+            "orders/entry.py",
+            "fulfill/region.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {
+            "zone": "island",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 625,
+            "total": 2370
+          },
+          "sources": [
+            "orders/entry.py",
+            "fulfill/region.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {
+            "error": "route_forbidden"
+          },
+          "sources": [
+            "orders/entry.py",
+            "fulfill/region.py",
+            "price/catalog.py"
+          ]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 250,
+            "shipping": 450,
+            "total": 2700
+          },
+          "sources": [
+            "orders/entry.py",
+            "fulfill/region.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "reads": 27,
+      "same_page": 20,
+      "pages": [
+        [
+          "entry",
+          1,
+          19
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "catalog",
+          1,
+          67
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ],
+        [
+          "region",
+          1,
+          152
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "catalog",
+          1,
+          67
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ],
+        [
+          "region",
+          1,
+          152
+        ],
+        [
+          "catalog",
+          1,
+          67
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "region",
+          1,
+          152
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "catalog",
+          1,
+          67
+        ],
+        [
+          "entry",
+          1,
+          19
+        ],
+        [
+          "region",
+          1,
+          152
+        ],
+        [
+          "catalog",
+          1,
+          67
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ],
+        [
+          "region",
+          1,
+          152
+        ],
+        [
+          "catalog",
+          1,
+          5
+        ]
+      ],
+      "tool_calls": {
+        "fs.read": 27
+      }
+    },
+    "refill-short-balance": {
+      "plan": "short",
+      "delivered": true,
+      "reviews": 1,
+      "real": [
+        {
+          "request": 3,
+          "role": "main",
+          "tokens": [
+            8641,
+            7936,
+            263
+          ],
+          "bytes": 27409,
+          "tools": 6,
+          "time": "2026-12-23T03:14:57+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "d0b66ead788ebb9a7cca1d9e737aa19f69ae8d6e17496c06039f0b47984f6d67",
+          "response_id_sha256": "096103af3c01becc55e00920e3b1a08f75556856a75230e820a1da9bbda11a56",
+          "missing": [],
+          "direct": [
+            [
+              "price/quote.py",
+              1,
+              7
+            ],
+            [
+              "price/promotions.py",
+              1,
+              4
+            ],
+            [
+              "price/catalog.py",
+              1,
+              67
+            ],
+            [
+              "orders/entry.py",
+              1,
+              19
+            ],
+            [
+              "fulfill/region.py",
+              145,
+              152
+            ],
+            [
+              "fulfill/shipping.py",
+              1,
+              7
+            ]
+          ]
+        },
+        {
+          "request": 4,
+          "role": "main",
+          "tokens": [
+            8463,
+            6656,
+            155
+          ],
+          "bytes": 27383,
+          "tools": 6,
+          "time": "2026-12-23T03:14:59+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "45dbb9c8a83571b883af6d3adc09f51674cf2e1582a76825e22f408b1f876763",
+          "response_id_sha256": "ff4eca4cacf2572c6b402e6da3c7a1c9db873ca6216b8261e97b1d73292afeb8",
+          "missing": [
+            "region",
+            "shipping"
+          ]
+        },
+        {
+          "request": 5,
+          "role": "main",
+          "tokens": [
+            7052,
+            3840,
+            263
+          ],
+          "bytes": 23616,
+          "tools": 6,
+          "time": "2026-12-23T03:15:02+08:00",
+          "usd": "0.000000",
+          "cash": "0",
+          "sha256": "ee67530005a68bd91aaaf202d96576cf428860fb75a0e322270644c2bc15ff2d",
+          "response_id_sha256": "080eb81d93db6948a65cea7d81d5e9603c2e2e4424762b33ad139c26939cb103",
+          "missing": [
+            "region",
+            "catalog",
+            "promotions",
+            "quote"
+          ]
+        }
+      ],
+      "hashes": {
+        "native.jsonl": "b605e926662593ed62182827b77d0d5fab7f586f3249c9451f8855333a9d0c31",
+        "review.json": "4712d8f3dc27b651da329993cc282d00292994a4c4812df9ddc24068ad45b119",
+        "wire.json": "16fdffebd584f92da6efcb16b0d7a47f16ce5c6644fe6e72c32e79ae49368b53",
+        "tail/wire.json": "05a94d346391c73a3b4be817d535f62310d254b544ca1fdf95bfa02a401106c1",
+        "tail/attempts.jsonl": "57d61e802b1e49eab1d6c77a7004dff1d265871a4f4110cde7a8b12d65b5c822",
+        "result.json": "346a48b8e93f82df2dcafaf72b9256c1eea9f32c8729b2a51d471b6a5ff4d4d8"
+      },
+      "passed": false,
+      "status": "scored",
+      "exact": [
+        "cedar_paid",
+        "oak_forbidden"
+      ],
+      "answer": [
+        {
+          "id": "cedar_free",
+          "result": {
+            "zone": "metro",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 0,
+            "total": 3510
+          },
+          "sources": [
+            "orders/entry.py",
+            "fulfill/region.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {
+            "zone": "island",
+            "rule": "coupon",
+            "discount": 240,
+            "shipping": 875,
+            "total": 3620
+          },
+          "sources": [
+            "orders/entry.py",
+            "fulfill/region.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {
+            "error": "route_forbidden"
+          },
+          "sources": [
+            "orders/entry.py",
+            "fulfill/region.py",
+            "price/catalog.py"
+          ]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {
+            "zone": "metro",
+            "rule": "member_bundle",
+            "discount": 250,
+            "shipping": 450,
+            "total": 2700
+          },
+          "sources": [
+            "orders/entry.py",
+            "fulfill/region.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "reads": 11,
+      "same_page": 4,
+      "pages": [
+        [
+          "entry",
+          1,
+          19
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "catalog",
+          1,
+          67
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ],
+        [
+          "region",
+          1,
+          152
+        ],
+        [
+          "quote",
+          1,
+          7
+        ],
+        [
+          "promotions",
+          1,
+          4
+        ],
+        [
+          "catalog",
+          1,
+          67
+        ],
+        [
+          "region",
+          1,
+          80
+        ],
+        [
+          "shipping",
+          1,
+          7
+        ]
+      ],
+      "tool_calls": {
+        "fs.read": 11
+      }
+    }
+  },
+  "tokens": [
+    "input_tokens",
+    "cached_input_tokens",
+    "output_tokens"
+  ],
+  "gateway": {
+    "matched_by": "unique response_id_sha256 plus exact usage",
+    "status": 200,
+    "route": "free",
+    "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+    "swapped": false,
+    "handed_on": false
+  },
+  "summary": {
+    "guided": {
+      "before": 15,
+      "fixed": 0,
+      "lost": 0,
+      "input_tokens": 39549,
+      "cached_input_tokens": 25216,
+      "output_tokens": 1346,
+      "input_bytes": 127859,
+      "requests": 6,
+      "delivered": 6,
+      "passed": 2,
+      "exact": 15
+    },
+    "independent": {
+      "before": 15,
+      "fixed": 6,
+      "lost": 3,
+      "input_tokens": 55393,
+      "cached_input_tokens": 38656,
+      "output_tokens": 1696,
+      "input_bytes": 177915,
+      "requests": 8,
+      "delivered": 6,
+      "passed": 3,
+      "exact": 18
+    },
+    "peer": {
+      "before": 15,
+      "fixed": 2,
+      "lost": 0,
+      "input_tokens": 57229,
+      "cached_input_tokens": 40780,
+      "output_tokens": 2972,
+      "input_bytes": 178273,
+      "requests": 13,
+      "delivered": 6,
+      "passed": 2,
+      "exact": 17
+    },
+    "refill-batch-balance": {
+      "input_tokens": 17105,
+      "cached_input_tokens": 13824,
+      "output_tokens": 528,
+      "input_bytes": 54793,
+      "requests": 2,
+      "delivered": 1,
+      "passed": 0,
+      "exact": 2
+    },
+    "refill-batch-off": {
+      "input_tokens": 151897,
+      "cached_input_tokens": 90368,
+      "output_tokens": 3289,
+      "input_bytes": 497079,
+      "requests": 19,
+      "delivered": 0,
+      "passed": 0,
+      "exact": 0
+    },
+    "refill-short-off": {
+      "input_tokens": 81514,
+      "cached_input_tokens": 52992,
+      "output_tokens": 1898,
+      "input_bytes": 267228,
+      "requests": 10,
+      "delivered": 1,
+      "passed": 0,
+      "exact": 2
+    },
+    "refill-short-balance": {
+      "input_tokens": 24156,
+      "cached_input_tokens": 18432,
+      "output_tokens": 681,
+      "input_bytes": 78408,
+      "requests": 3,
+      "delivered": 1,
+      "passed": 0,
+      "exact": 2
+    }
+  }
+}

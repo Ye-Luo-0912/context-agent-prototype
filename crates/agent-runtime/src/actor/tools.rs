@@ -1778,6 +1778,7 @@ impl RuntimeActor {
                     .as_ref()
                     .filter(|_| {
                         self.services.read_together()
+                            || self.services.read_balance()
                             || self.services.answer_review
                             || self.services.batch_gaps
                     })

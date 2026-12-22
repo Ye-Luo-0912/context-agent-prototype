@@ -40,6 +40,7 @@ pub(super) enum Priority {
     Source,
     Focus,
     Related,
+    Refill,
     #[default]
     Normal,
     // Natural selection deliberately skips the frequency boost for scans.
@@ -307,6 +308,20 @@ pub(crate) fn index(
 /// The receipt carries only already-admitted version/range identities. It
 /// is transient, replaces the previous view and cannot materialize data.
 pub(crate) use crate::execution::read_views::ReadView;
+
+/// Allocate the first optional slots across distinct recent file identities.
+/// A focused or otherwise protected window keeps its original priority.
+pub(super) fn balance(sources: &mut [ProtocolBodySource<'_>]) {
+    let mut seen = std::collections::HashSet::new();
+    for row in sources.iter_mut().take_while(|r| r.age < 128) {
+        if !row.needed.complete || !seen.insert(&row.identity) {
+            continue;
+        }
+        if matches!(row.priority, Priority::Normal | Priority::Unweighted) && seen.len() <= 8 {
+            row.priority = Priority::Refill;
+        }
+    }
+}
 
 pub(crate) fn single_batch_review(full: &TurnFrame) -> bool {
     let [
@@ -600,8 +615,10 @@ pub(super) fn supersedes_older_scan(
     }
     preferred.iter().any(|s| {
         let w = &s.needed;
-        matches!(s.priority, Priority::Related | Priority::Focus)
-            && s.age < older.age
+        matches!(
+            s.priority,
+            Priority::Related | Priority::Focus | Priority::Refill
+        ) && s.age < older.age
             && !w.covers_file
             && w.complete
             && crate::execution::body_cache::covers_read_window(&older.needed, w)

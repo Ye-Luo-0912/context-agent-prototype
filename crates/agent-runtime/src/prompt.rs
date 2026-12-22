@@ -114,6 +114,7 @@ impl ProtocolBodyRow {
 /// Current State        - TaskAnchor + TaskProgress + Focus
 /// Active Tool Schemas  - compacted tool definitions for this request
 /// ```
+#[derive(Clone)]
 pub struct PromptAssembler {
     system_prompt: String,
     runtime_facts: RuntimeFactsView,
@@ -124,6 +125,7 @@ pub struct PromptAssembler {
     verified_file_context: bool,
     goal_outcomes: bool,
     context_blocks: bool,
+    read_balance: bool,
     answer_review: bool,
     read_signals: context_blocks::Signals,
 }
@@ -300,6 +302,7 @@ impl PromptAssembler {
             verified_file_context: false,
             goal_outcomes: false,
             context_blocks: false,
+            read_balance: false,
             answer_review: false,
             read_signals: context_blocks::Signals::default(),
         }
@@ -340,6 +343,11 @@ impl PromptAssembler {
 
     pub(crate) fn with_answer_review(mut self, enabled: bool) -> Self {
         self.answer_review = enabled;
+        self
+    }
+
+    pub(crate) fn with_read_balance(mut self, enabled: bool) -> Self {
+        self.read_balance = enabled;
         self
     }
 
@@ -575,13 +583,17 @@ impl PromptAssembler {
                         .as_ref()
                         .is_some_and(|r| r.final_review_pending)
                     && context_blocks::single_batch_review(turn);
+                if self.read_balance {
+                    context_blocks::balance(&mut sources);
+                }
                 sources.sort_by_key(|source| {
-                    let bytes =
-                        if compact_review && source.priority == context_blocks::Priority::Normal {
-                            source.body.len()
-                        } else {
-                            0
-                        };
+                    let bytes = if source.priority == context_blocks::Priority::Refill
+                        || (compact_review && source.priority == context_blocks::Priority::Normal)
+                    {
+                        source.body.len()
+                    } else {
+                        0
+                    };
                     (source.priority, bytes)
                 });
             }

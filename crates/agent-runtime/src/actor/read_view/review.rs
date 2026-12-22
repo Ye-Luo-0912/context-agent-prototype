@@ -121,6 +121,32 @@ impl ReadCheck {
         if !read_only(steps) {
             return None;
         }
+        Self::inventory(turn, review)
+    }
+
+    pub(in crate::actor) fn refill(turn: &ActiveTurn) -> Option<Self> {
+        if turn.turn_frame.steps.len() > 128
+            || turn.turn_frame.steps.len() <= turn.view_usage.pressure.consumed_steps()
+            || super::last_selection(turn).is_some()
+            || turn.turn_frame.steps.iter().any(|step| {
+                matches!(
+                    step,
+                    TurnFrameStep::AssistantToolCalls {
+                        response_state: Some(_),
+                        ..
+                    }
+                )
+            })
+            || super::together::competing(turn, None).is_none()
+            || !read_only(&turn.turn_frame.steps)
+        {
+            return None;
+        }
+        Self::inventory(turn, false)
+    }
+
+    fn inventory(turn: &ActiveTurn, review: bool) -> Option<Self> {
+        let steps = &turn.turn_frame.steps;
         let selected = ranges::active(turn)
             .map(|(_, windows)| windows)
             .unwrap_or_default();
@@ -158,6 +184,17 @@ impl ReadCheck {
 
     pub(in crate::actor) fn complete_map(&self) -> bool {
         !self.more
+    }
+
+    pub(in crate::actor) fn missing<'a>(
+        &'a self,
+        turn: &ActiveTurn,
+        visible: &[FileBodyWindow],
+    ) -> Vec<&'a FileBodyWindow> {
+        self.windows
+            .iter()
+            .filter(|w| ranges::current(&turn.execution, w) && !covered(visible, w))
+            .collect()
     }
 
     /// Recompute a structured numeric answer without an anchor only when

@@ -85,7 +85,7 @@ fn latest_batch(turn: &ActiveTurn) -> Option<(usize, &[agent_contracts::ToolCall
 /// A repeated interval was missing when the model asked for it, and a
 /// different earlier read was present. At final packing also require the
 /// reverse transition before announcing a competition for space.
-fn competing(
+pub(super) fn competing(
     turn: &ActiveTurn,
     after: Option<&[FileBodyWindow]>,
 ) -> Option<(FileBodyWindow, FileBodyWindow)> {

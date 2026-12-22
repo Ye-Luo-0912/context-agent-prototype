@@ -2416,6 +2416,7 @@ impl RuntimeActor {
         let headroom_retention = retained_turn_exchanges;
         while retained_turn_exchanges > 0 {
             let (minimal_input, _) = self.assemble_model_input(
+                &self.assembler,
                 runtime_focus.as_ref(),
                 task_view.as_ref(),
                 budget_progress_view.as_ref(),
@@ -2451,6 +2452,7 @@ impl RuntimeActor {
                 // the full proposal: checkpoint receipts/body-cache views
                 // need not get cheaper merely because fewer groups remain.
                 let (candidate, _) = self.assemble_model_input(
+                    &self.assembler,
                     runtime_focus.as_ref(),
                     task_view.as_ref(),
                     budget_progress_view.as_ref(),
@@ -3121,6 +3123,81 @@ impl RuntimeActor {
                 ),
             );
         }
+        // Try a bounded alternative only after pricing the ordinary pack.
+        // Keep the latest batch intact. Older pure reads may be restored as
+        // exact pages if this adds coverage without losing any existing page.
+        if self.services.read_balance()
+            && budget_repack_passes == 0
+            && final_inputs.counterfactual.is_none()
+            && !settlement_candidate
+            && !settlement_projection_diagnostics
+            && materialized.required_misses.is_empty()
+            && deferred_notes.is_none()
+            && verified_closeout.is_none()
+            && evidence_review.is_none()
+            && retained_turn_exchanges > 0
+            && final_inputs.actual.input.turn_checkpoint.is_some()
+            && let Some(turn) = self.state.turn.as_ref()
+            && let Some(reads) = super::read_view::ReadCheck::refill(turn)
+        {
+            let original = &final_inputs.actual.body_cache_stats.file_body_windows;
+            let missing = reads.missing(turn, original);
+            let tail = &final_inputs.actual.input.turn_frame;
+            let only_reads = tail.steps.iter().all(|step| match step {
+                TurnFrameStep::AssistantToolCalls {
+                    calls,
+                    content,
+                    response_state,
+                } => {
+                    content.is_empty()
+                        && response_state.is_none()
+                        && !calls.is_empty()
+                        && calls.iter().all(|c| c.name == "fs.read")
+                }
+                TurnFrameStep::ToolResult {
+                    output,
+                    facts: Some(facts),
+                    ..
+                } => super::evidence_review::admitted_file_window(output, facts).is_some(),
+                _ => false,
+            });
+            if !missing.is_empty() && only_reads {
+                let assembler = self.assembler.clone().with_read_balance(true);
+                let mut alternative = turn_frame.clone();
+                let excerpts = self.refill_excerpts(turn, &mut alternative, original, &missing);
+                for limit in (1..=8.min(original.len() + missing.len())).rev() {
+                    let (input, stats) = self.assemble_model_input(
+                        &assembler,
+                        runtime_focus.as_ref(),
+                        task_view.as_ref(),
+                        progress_view.as_ref(),
+                        &materialized,
+                        &alternative,
+                        1,
+                        surface_plan.specs().to_vec(),
+                        include_read_feedback,
+                        include_task_note_claims,
+                        external_refs_kept,
+                        limit,
+                    );
+                    if !super::read_view::refill::improves(
+                        original,
+                        &stats.file_body_windows,
+                        &missing,
+                        &excerpts,
+                    ) {
+                        continue;
+                    }
+                    let candidate =
+                        FinalPackView::priced(input, stats, self.services.price_dense_input());
+                    if candidate.total <= packing_target {
+                        final_inputs.actual = candidate;
+                        retained_turn_exchanges = 1;
+                        break;
+                    }
+                }
+            }
+        }
         // The empty-frame estimate preceding materialization cannot price
         // an engine's auxiliary catalog, required-miss notices, or changed
         // body restoration. If that actual frame still does not fit, shrink
@@ -3247,6 +3324,12 @@ impl RuntimeActor {
             }
         }
         let mut wire = Box::pin(self.closeout_wire_room(&final_inputs.actual.input)).await;
+        let evidence_review = evidence_review.filter(|review| {
+            review.matches_parent(
+                &final_inputs.actual.input,
+                &final_inputs.actual.body_cache_stats.file_body_windows,
+            )
+        });
         let has_review = evidence_review.is_some();
         let review_source_current = evidence_review
             .as_ref()
@@ -4053,6 +4136,7 @@ impl RuntimeActor {
             let (baseline_input, treatment_input) = if project_settlement {
                 baseline_counterfactual = self
                     .assemble_model_input(
+                        &self.assembler,
                         runtime_focus.as_ref(),
                         task_view.as_ref(),
                         base_progress_view.as_ref(),
@@ -4766,6 +4850,7 @@ impl RuntimeActor {
     #[allow(clippy::too_many_arguments)]
     fn assemble_model_input(
         &self,
+        assembler: &crate::prompt::PromptAssembler,
         focus: Option<&FocusState>,
         task: Option<&TaskAnchorView>,
         progress: Option<&TaskProgressView>,
@@ -4827,7 +4912,7 @@ impl RuntimeActor {
             Some(notes)
         });
         let protocol_bodies = self.eligible_protocol_bodies();
-        let (mut input, mut stats) = self.assembler.assemble_with_protocol_body_limit(
+        let (mut input, mut stats) = assembler.assemble_with_protocol_body_limit(
             focus,
             task,
             prompt_progress,
@@ -5351,6 +5436,7 @@ impl RuntimeActor {
     ) -> FinalPackInputs {
         let counterfactual_specs = assemble_counterfactual.then(|| tool_specs.clone());
         let (input, body_cache_stats) = self.assemble_model_input(
+            &self.assembler,
             runtime_focus,
             task_view,
             progress_view,
@@ -5367,6 +5453,7 @@ impl RuntimeActor {
             FinalPackView::priced(input, body_cache_stats, self.services.price_dense_input());
         let counterfactual = counterfactual_specs.map(|specs| {
             let (input, stats) = self.assemble_model_input(
+                &self.assembler,
                 runtime_focus,
                 task_view,
                 packing_progress_view,

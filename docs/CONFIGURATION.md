@@ -87,12 +87,18 @@ an active runtime action or delegated to a remote backend.
 
 ## Batch read gaps and answer review
 
-Both options are experimental, default to off and require a resource
+These options are experimental, default to off and require a resource
 version oracle. Configure them separately in the operator environment.
 
 - `FOCUS_AGENT_BATCH_GAPS=1` enables a bounded `read_batch` message
   after the first successful multi-file read batch in a turn. It needs
   a missing or unconfirmed direct window and an available `fs.read` tool.
+- `FOCUS_AGENT_READ_BALANCE=1` with `FOCUS_AGENT_CONTEXT_BLOCKS=1` tries
+  a bounded repack when the model rereads an interval displaced from the
+  last consumed request. It preserves the latest batch and accepts only
+  additional direct coverage within the current packing budget. A numbered
+  excerpt from an earlier whole page covers only the indicated lines.
+  Explicit view selections take precedence.
 - `FOCUS_AGENT_ANSWER_REVIEW=1` adds `source_review` to an existing
   autonomous review of a read-only draft. With `FOCUS_AGENT_CONTEXT_BLOCKS=1`,
   a constrained review of a single batch can restore shorter normal-priority
@@ -102,10 +108,17 @@ version oracle. Configure them separately in the operator environment.
   This requires a single successful batch over 2–8 distinct files, all
   pages available at both decisions, current versions, intact history
   and no provider continuation state. Otherwise the ordinary review applies.
+- `FOCUS_AGENT_ANSWER_REVIEW=peer` keeps the parent draft under the same
+  single-batch constraints. For a self-contained question, one tool-free
+  evidence review can receive the question and original source pages
+  without the draft. It uses the shared decision and token budgets, with
+  up to 512 output tokens and a reserved parent decision. The parent may
+  receive a bounded `peer_comparison` with numeric differences. No child
+  prose is forwarded. Missing pages or changed versions suppress the comparison.
 
 Optional messages share the existing token and wire limits. The independent
-mode restores the draft if the note cannot fit. These switches do not add
-reviews or tools, grant access, attest a result or close a task. See the
+mode restores the draft if the note cannot fit. These switches do not raise
+review limits, grant access, attest a result or close a task. See the
 [session guide](AGENT_RUNTIME_SESSION.md#首次批读后的缺口和答复复核).
 
 ## Turn-local read ranges

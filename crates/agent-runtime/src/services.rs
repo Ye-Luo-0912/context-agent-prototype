@@ -161,9 +161,11 @@ pub struct RuntimeServices {
     pub(crate) natural_focus: bool,
     pub(crate) read_view: bool,
     read_together: bool,
+    read_balance: bool,
     pub(crate) batch_gaps: bool,
     pub(crate) answer_review: bool,
     pub(crate) independent_recalculation: bool,
+    pub(crate) peer_review: bool,
     pub(crate) investigation_views: bool,
     view_evidence: bool,
     question_context: bool,
@@ -405,9 +407,11 @@ impl RuntimeServices {
             natural_focus: false,
             read_view: false,
             read_together: false,
+            read_balance: false,
             batch_gaps: false,
             answer_review: false,
             independent_recalculation: false,
+            peer_review: false,
             investigation_views: false,
             view_evidence: false,
             question_context: false,
@@ -956,6 +960,16 @@ impl RuntimeServices {
         self.context_blocks && self.read_together && self.resource_version_oracle().is_some()
     }
 
+    /// Reconsider optional restoration order on overlapping follow-up reads.
+    pub fn with_read_balance(mut self, enabled: bool) -> Self {
+        self.read_balance = enabled;
+        self
+    }
+
+    pub(crate) fn read_balance(&self) -> bool {
+        self.read_balance && self.context_blocks && self.resource_version_oracle().is_some()
+    }
+
     /// Optional observations on existing decisions. Neither switch grants
     /// tool access or creates a review, retry, or completion requirement.
     pub fn with_read_review(
@@ -972,6 +986,16 @@ impl RuntimeServices {
 
     pub(crate) fn range_views(&self) -> bool {
         (self.context_blocks && self.read_view) || self.read_together()
+    }
+
+    /// Compare an isolated second calculation with a retained parent draft.
+    pub fn with_peer_review(mut self, enabled: bool) -> Self {
+        self.peer_review = enabled;
+        if enabled {
+            self.answer_review = true;
+            self.independent_recalculation = false;
+        }
+        self
     }
 
     pub fn with_investigation_views(mut self, enabled: bool) -> Self {

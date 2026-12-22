@@ -899,6 +899,12 @@ impl RuntimeActor {
                 self.services.batch_gaps,
                 self.services.answer_review,
             )
+            .or_else(|| {
+                self.services
+                    .read_balance()
+                    .then(|| super::read_view::ReadCheck::refill(turn))
+                    .flatten()
+            })
         {
             reads.recheck(turn, &mut related_paths);
         }
