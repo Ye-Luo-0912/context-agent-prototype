@@ -16,6 +16,12 @@ from terminal_bench_pilot.credential_relay import CredentialRelay
 SOURCE = Path(__file__).resolve().parents[1] / "docs/reviews/continuation-behavior-20261222"
 TARGETS = {"price/catalog.py": (1, 4), "fulfill/region.py": (147, 152)}
 FLAGS = {"FOCUS_AGENT_CONTEXT_BLOCKS": "1", "FOCUS_AGENT_READ_VIEW": "1"}
+BLOCKS = {"FOCUS_AGENT_CONTEXT_BLOCKS": "1"}
+TOGETHER = dict(BLOCKS, FOCUS_AGENT_READ_TOGETHER="1")
+COMPARISONS = {
+    "before": BLOCKS, "blocks": BLOCKS, "inferred": dict(BLOCKS, FOCUS_AGENT_NATURAL_FOCUS="1"),
+    "view_idle": FLAGS, "view_pick": FLAGS, "inline_idle": TOGETHER, "inline_pick": TOGETHER,
+}
 
 
 def has_lines(case, name, text, bounds):
@@ -61,9 +67,13 @@ async def run(binary, root, mode, sample=None):
         earliest, targets = 0, TARGETS
     else:
         rows, batches, (earliest, targets) = sample_batches(sample, case)
-    actions = [[("fs_read", call) for call in batch] for batch in batches]
+    if mode in COMPARISONS:
+        earliest, targets = 0, TARGETS
+    actions = [[("fs_read", dict(call)) for call in batch] for batch in batches]
     plans = {"repair": ([batch[0] for batch in actions], "Scripted end of read sequence.")}
     offered, status, literal, first_seen = [], {}, [], {}
+    hints, receipts, added_bytes = {}, {}, []
+    inline = mode in ("inline_idle", "inline_pick")
     chosen = None
 
     def observe(_, i, request):
@@ -75,17 +85,30 @@ async def run(binary, root, mode, sample=None):
             first_seen.setdefault(p, i+1)
         literal.append(present)
         for m in messages:
+            if m.get("name") in ("read_pressure", "read_selection"):
+                dest = hints if m["name"] == "read_pressure" else receipts
+                check(inline and m["role"] == "user" and i+1 not in dest, "unexpected inline note")
+                dest[i+1] = json.loads(m["content"])
             if m.get("name") == "read_range_status":
                 check(m["role"] == "user" and i+1 not in status, "unexpected range status")
                 status[i+1] = json.loads(m["content"])["selected_read_gaps"]
         specs = {t["function"]["name"]: t["function"] for t in request.get("tools", [])}
+        read_props = specs.get("fs_read", {}).get("parameters", {}).get("properties", {})
+        if "keep_lines" in read_props:
+            check(inline, "unexpected inline choice")
+            offered.append(i+1)
+            added_bytes.append(len(json.dumps({"keep_lines": read_props["keep_lines"]},
+                                              separators=(",", ":"), ensure_ascii=False).encode()) - 1)
+            if mode == "inline_pick" and chosen is None and i < len(actions) and len(first_seen) == len(TARGETS):
+                chosen = i+1
+                actions[i][0][1]["keep_lines"] = [f"{p}:{lo}-{hi}" for p, (lo, hi) in targets.items()]
         props = specs.get("context_manage", {}).get("parameters", {}).get("properties", {})
         if "ranges" not in props:
             return
         offered.append(i+1)
         # Only add a view after the desired lines actually appeared. The
         # second control uses the first successful narrower read verbatim.
-        eligible = (mode == "selected" and len(first_seen) == len(TARGETS)) or (
+        eligible = (mode in ("selected", "view_pick") and len(first_seen) == len(TARGETS)) or (
             mode == "prefer" and i == earliest
             and all(has_lines(case, p, body, bounds) for p, bounds in targets.items()))
         if eligible and chosen is None and i < len(actions):
@@ -107,15 +130,16 @@ async def run(binary, root, mode, sample=None):
     with local_model(plans, inspect_request=observe, additional_calls_for_request=lambda i, _: actions[i][1:],
                      usage_for_request=synthetic_usage,
                      tool_call_id=synthetic_id if sample else None) as (_, endpoint):
-        relay = CredentialRelay(upstream=endpoint, credential="scripted", model=MODEL,
-                                attempt_ledger_path=folder / "attempts.jsonl", ledger_identity=mode, **LIMITS)
+        identity = f"{root.name}-{mode.replace('_', '-')}" if mode in COMPARISONS else mode
+        relay = CredentialRelay(upstream=endpoint, credential="scripted", model=MODEL, trace_wire_prefix=True,
+                                attempt_ledger_path=folder / "attempts.jsonl", ledger_identity=identity, **LIMITS)
         try:
             profile = native_profile(folder, project, relay.base_url, MODEL, memory=True,
                                      extra_tools=("fs.read", "task.notes", "project.memory"))
             configure(profile, "choice")
             if mode != "off":
                 settings = read(profile)
-                settings["environment"].update(FLAGS)
+                settings["environment"].update(COMPARISONS.get(mode, FLAGS))
                 if mode == "natural":
                     settings["environment"]["FOCUS_AGENT_NATURAL_FOCUS"] = "1"
                 write_json(profile, settings)
@@ -137,7 +161,9 @@ async def run(binary, root, mode, sample=None):
                    else [True] * sum(map(len, batches)))
     check([o["ok"] for o in reads] == expected_ok and all(o["ok"] for o in outputs if o["tool_name"] != "fs.read"),
           "unexpected tool failure or success")
-    check([e["call"]["arguments"] for e in events if e["type"] == "tool_started" and e["call"]["name"] == "fs.read"]
+    reads_sent = [e["call"]["arguments"] for e in events if e["type"] == "tool_started" and e["call"]["name"] == "fs.read"]
+    check(sum("keep_lines" in args for args in reads_sent) == int(mode == "inline_pick"), "wrong selection count")
+    check([{k: v for k, v in args.items() if k != "keep_lines"} for args in reads_sent]
           == [call for batch in batches for call in batch], "read arguments changed")
     for o, call in zip(reads, (call for batch in batches for call in batch), strict=True):
         if not o["ok"]:
@@ -149,8 +175,13 @@ async def run(binary, root, mode, sample=None):
               and meta["start_line"] == call.get("start_line", 1)
               and meta["end_line"] == min(call.get("end_line", length), length), "original read changed")
     views = [o for o in outputs if o["metadata"].get("read_range_view")]
-    check(len(views) == int(mode in {"selected", "prefer"}) and bool(offered) == (mode not in {"off", "previous"}),
+    choosing = mode in {"selected", "prefer", "view_pick", "inline_pick"}
+    check(len(views) == int(choosing) and bool(offered) == (mode not in {"off", "previous", "before", "blocks", "inferred"}),
           "range tool surface or acceptance mismatch")
+    if choosing:
+        check({w["path"]: (w["start_line"], w["end_line"]) for w in views[0]["metadata"]["read_view"]["focus"]}
+              == targets, "wrong ranges selected")
+    check(len(hints) <= 2 and all(n in offered for n in hints), "unexpected pressure hint")
     contexts = [e["context"] for e in events if e["type"] == "model_dispatch_recorded_v1"]
     consumed = [e["ack"] for e in events if e["type"] == "context_consumed"]
     check(len(contexts) == len(literal) == len(relay.attempts) == usage["requests"] and contexts == consumed,
@@ -174,7 +205,17 @@ async def run(binary, root, mode, sample=None):
         if len(visible) == 2:
             pair.append(i+1)
         sizes.append(a["input_bytes"])
-    return dict(binary=digest(binary), local_requests=len(contexts), original_reads=len(reads),
+    for n, hint in hints.items():
+        check(n >= 2, "pressure before observation")
+        for key, prior in (("returned", False), ("no_longer_fully_covered", True)):
+            path, (lo, hi) = hint[key]["path"], hint[key]["lines"]
+            for offset, expected in ((2, prior), (1, not prior)):
+                check(covered(contexts[n-offset]["file_body_windows"], path, revisions[path], range(lo, hi+1))
+                      == expected, "pressure claim disagrees with consumed windows")
+    extra = dict(hints=hints, selection_receipts=receipts, schema_bytes=sorted(set(added_bytes)),
+                 updated_tools=[a["attempt"] for a in relay.attempts if a["wire_prefix"].get("tools_changed")],
+                 context_calls=len(outputs)-len(reads)) if mode in COMPARISONS else {}
+    return dict(binary=digest(binary), local_requests=len(contexts), original_reads=len(reads), **extra,
                 successful_reads=sum(expected_ok), targets=targets, target_coverage=selected_visible,
                 first_seen=first_seen, offered=offered, selected=chosen, gap_notices=status,
                 missing_by_dispatch=missing, pair_present=pair, bytes_by_dispatch=sizes,
@@ -185,6 +226,20 @@ async def main(args):
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
     results = {}
+    if args.together:
+        check(args.sample, "--together requires the recorded --sample")
+        for label, sample in (("original", None), ("followup", read(args.sample))):
+            modes = results[label] = {}
+            for mode in COMPARISONS:
+                binary = (args.baseline if mode == "before" else args.binary).resolve(strict=True)
+                row = modes[mode] = await run(binary, out / label, mode, sample)
+                print(label, mode, row["complete_after_first_reads"], row["bytes_through_proposal"],
+                      row["selected"], list(row["hints"]), flush=True)
+            for k in ("missing_by_dispatch", "pair_present", "bytes_by_dispatch"):
+                check(modes["before"][k] == modes["blocks"][k], "disabled path drift")
+            check(modes["inline_idle"]["hints"] and modes["inline_pick"]["hints"], "no actual pressure hint")
+        write_json(out / "TOGETHER.json", results)
+        return
     for mode in ("off", "previous", "available", "selected"):
         binary = (args.baseline if mode == "previous" else args.binary).resolve(strict=True)
         result = await run(binary, out, mode)
@@ -213,4 +268,5 @@ if __name__ == "__main__":
     for flag in ("--baseline", "--binary", "--output"):
         parser.add_argument(flag, type=Path, required=True)
     parser.add_argument("--sample", type=Path, help="Additional offline comparison using an audited INITIAL.json")
+    parser.add_argument("--together", action="store_true", help="Compare standalone and inline choices under pressure")
     asyncio.run(main(parser.parse_args()))

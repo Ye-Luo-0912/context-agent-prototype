@@ -1881,6 +1881,15 @@ impl RuntimeActor {
                 self.services.resource_version_oracle().is_some(),
             );
         }
+        if self.services.read_together()
+            && let Some(turn) = self.state.turn.as_ref()
+            && let Some(spec) = candidates
+                .specs
+                .iter_mut()
+                .find(|spec| spec.name == "fs.read")
+        {
+            super::read_view::offer_on_read(turn, spec);
+        }
         if self.services.context_choices
             && let Some(spec) = candidates
                 .specs
@@ -2459,7 +2468,7 @@ impl RuntimeActor {
                 }
             }
         }
-        if self.services.context_blocks && self.services.read_view {
+        if self.services.range_views() {
             self.project_ranges(&mut turn_frame);
         }
         // Only shorten old text after a previous packed request actually
@@ -3591,8 +3600,7 @@ impl RuntimeActor {
                 });
             final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
         }
-        if self.services.context_blocks
-            && self.services.read_view
+        if self.services.range_views()
             && let Some(turn) = self.state.turn.as_ref()
             && let Some(message) = super::read_view::range_gaps(
                 turn,
@@ -3604,6 +3612,23 @@ impl RuntimeActor {
                     self.closeout_body_bytes(input)
                 });
             final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+        }
+        let mut read_hint_included = false;
+        if self.services.read_together()
+            && let Some(turn) = self.state.turn.as_ref()
+            && let Some((message, hint)) = super::read_view::read_note(
+                turn,
+                &final_inputs.actual.input.tool_schemas,
+                &final_inputs.actual.body_cache_stats.file_body_windows,
+            )
+        {
+            let priced =
+                final_inputs.price_state_note(message, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            read_hint_included =
+                final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut())
+                    && hint;
         }
         if self.services.context_blocks
             && let Some(message) = crate::prompt::context_blocks::index(
@@ -4184,6 +4209,11 @@ impl RuntimeActor {
         turn.project_recall.maintenance_offered |= memory_included;
         if let Some(key) = watch_shown {
             turn.project_recall.watches_shown.push(key);
+        }
+        if self.services.read_together() {
+            turn.view_usage
+                .pressure
+                .dispatched(&tool_surface.specs, read_hint_included);
         }
         turn.tool_surface = Some(tool_surface);
         turn.model_finalization = model_finalization;

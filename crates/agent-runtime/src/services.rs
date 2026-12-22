@@ -160,6 +160,7 @@ pub struct RuntimeServices {
     pub(crate) dense_input: bool,
     pub(crate) natural_focus: bool,
     pub(crate) read_view: bool,
+    read_together: bool,
     pub(crate) investigation_views: bool,
     view_evidence: bool,
     question_context: bool,
@@ -400,6 +401,7 @@ impl RuntimeServices {
             dense_input: false,
             natural_focus: false,
             read_view: false,
+            read_together: false,
             investigation_views: false,
             view_evidence: false,
             question_context: false,
@@ -935,6 +937,21 @@ impl RuntimeServices {
         self.natural_focus = natural;
         self.read_view = explicit;
         self
+    }
+
+    /// Allow a read to replace the turn's line selection after displacement.
+    /// This does not request or load the separate context control tool.
+    pub fn with_read_together(mut self, enabled: bool) -> Self {
+        self.read_together = enabled;
+        self
+    }
+
+    pub(crate) fn read_together(&self) -> bool {
+        self.context_blocks && self.read_together && self.resource_version_oracle().is_some()
+    }
+
+    pub(crate) fn range_views(&self) -> bool {
+        (self.context_blocks && self.read_view) || self.read_together()
     }
 
     pub fn with_investigation_views(mut self, enabled: bool) -> Self {

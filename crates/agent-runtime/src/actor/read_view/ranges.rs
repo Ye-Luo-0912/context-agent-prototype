@@ -3,7 +3,7 @@
 //! and assemble this request, never the observation, cache or retention state.
 use super::{
     ActiveTurn, FileBodyWindow, LIMIT, ReadView, ResourceFreshness, RuntimeActor, TurnFrameStep,
-    accepted_window, last_selection,
+    accepted_window,
 };
 use crate::execution::ExecutionState;
 use agent_contracts::{ToolOutput, TurnFrame, path_exactly_in_directive};
@@ -17,22 +17,22 @@ const MAX_BYTES: usize = 4096;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct LineRange {
-    path: String,
-    start_line: u32,
-    end_line: u32,
+    pub(super) path: String,
+    pub(super) start_line: u32,
+    pub(super) end_line: u32,
 }
 
 pub(super) fn schema() -> serde_json::Value {
     json!({
         "type":"array", "maxItems":LIMIT,
-        "description":"op=view with ranges alone replaces this turn's preferences. One inclusive interval per path from the latest earlier complete fs.read. 64 lines and 4096 bytes total. [] clears.",
+        "description":"op=view with ranges alone replaces this turn's preferences. One inclusive interval per path within one complete same-version fs.read page. 64 lines and 4096 bytes total. [] clears.",
         "items":{"type":"object","additionalProperties":false,"required":["path","start_line","end_line"],
           "properties":{"path":{"type":"string","minLength":1,"maxLength":agent_contracts::MAX_RESOURCE_PATH_CHARS},
                         "start_line":{"type":"integer","minimum":1},"end_line":{"type":"integer","minimum":1}}}
     })
 }
 
-fn current(execution: &ExecutionState, w: &FileBodyWindow) -> bool {
+pub(super) fn current(execution: &ExecutionState, w: &FileBodyWindow) -> bool {
     execution.fact_for(&w.path).is_some_and(|f| {
         f.freshness == ResourceFreshness::Fresh && Some(&f.digest) == w.revision.as_ref()
     })
@@ -88,10 +88,46 @@ fn excerpt(
     Some(text)
 }
 
+/// The latest read may be a different page. A single earlier native page
+/// must cover the entire choice. Stop at the first change of version.
+fn source_page<'a>(
+    previous: &'a [TurnFrameStep],
+    execution: &ExecutionState,
+    range: &LineRange,
+    own_read: Option<(&'a ToolOutput, &FileBodyWindow)>,
+) -> Result<(&'a ToolOutput, FileBodyWindow), &'static str> {
+    let covers = |w: &FileBodyWindow| {
+        w.start_line.is_some_and(|first| first <= range.start_line)
+            && w.end_line.is_some_and(|last| range.end_line <= last)
+    };
+    let own = own_read.filter(|(_, w)| w.path == range.path);
+    if let Some((output, w)) = own
+        && covers(w)
+    {
+        return Ok((output, w.clone()));
+    }
+    for step in previous.iter().rev() {
+        let TurnFrameStep::ToolResult { output, .. } = step else {
+            continue;
+        };
+        let Some(w) = accepted_window(step).filter(|w| w.path == range.path) else {
+            continue;
+        };
+        if !current(execution, &w) || own.is_some_and(|(_, now)| now.revision != w.revision) {
+            return Err("Read version is no longer confirmed");
+        }
+        if covers(&w) {
+            return Ok((output, w));
+        }
+    }
+    Err("Choose lines within a single complete read page of the current version")
+}
+
 pub(super) fn bind(
     previous: &[TurnFrameStep],
     execution: &ExecutionState,
     ranges: Vec<LineRange>,
+    own_read: Option<(&ToolOutput, &FileBodyWindow)>,
 ) -> Result<ReadView, &'static str> {
     if ranges.len() > LIMIT {
         return Err("At most eight file ranges");
@@ -112,20 +148,9 @@ pub(super) fn bind(
         if lines > MAX_LINES {
             return Err("Select at most 64 lines total");
         }
-        let (output, source) = previous
-            .iter()
-            .rev()
-            .find_map(|step| {
-                let TurnFrameStep::ToolResult { output, .. } = step else {
-                    return None;
-                };
-                let w = accepted_window(step)?;
-                (w.path == r.path).then_some((output, w))
-            })
-            .ok_or("Range requires an earlier complete fs.read")?;
-        if !current(execution, &source) {
-            return Err("Read version is no longer confirmed");
-        }
+        // A successful read may select its own result before the fact is
+        // installed. Every other path must predate the entire current batch.
+        let (output, source) = source_page(previous, execution, &r, own_read)?;
         let selected = FileBodyWindow {
             start_line: Some(r.start_line),
             end_line: Some(r.end_line),
@@ -135,7 +160,7 @@ pub(super) fn bind(
             ..source.clone()
         };
         bytes += excerpt(output, &source, &selected)
-            .ok_or("Select a smaller interval within the latest complete native read")?
+            .ok_or("Choose a smaller interval within one complete native read page")?
             .len();
         if bytes > MAX_BYTES {
             return Err("Selected read excerpts exceed 4096 bytes");
@@ -145,13 +170,13 @@ pub(super) fn bind(
     Ok(view)
 }
 
-fn active(turn: &ActiveTurn) -> Option<Vec<FileBodyWindow>> {
-    let output = last_selection(turn)?;
+fn active(turn: &ActiveTurn) -> Option<(usize, Vec<FileBodyWindow>)> {
+    let (at, output) = crate::prompt::context_blocks::last_view_receipt(&turn.turn_frame)?;
     if output.metadata["read_range_view"] != true {
         return None;
     }
     let view: ReadView = serde_json::from_value(output.metadata.get("read_view")?.clone()).ok()?;
-    (!view.focus.is_empty()).then_some(view.focus)
+    (!view.focus.is_empty()).then_some((at, view.focus))
 }
 
 /// An accepted preference may lose a packing contest. Only the final
@@ -161,7 +186,8 @@ pub(in crate::actor) fn range_gaps(
     visible: &[FileBodyWindow],
 ) -> Option<agent_contracts::ModelMessage> {
     let mut missing = Vec::new();
-    for w in active(turn)? {
+    let (_, windows) = active(turn)?;
+    for w in windows {
         let status = if !current(&turn.execution, &w) {
             "version_unconfirmed"
         } else if !agent_contracts::visible_body_windows_cover(
@@ -190,7 +216,9 @@ pub(in crate::actor) fn range_gaps(
 }
 
 pub(in crate::actor) fn recheck_ranges(turn: &mut ActiveTurn, priority: &mut Vec<String>) {
-    let Some(windows) = active(turn) else { return };
+    let Some((_, windows)) = active(turn) else {
+        return;
+    };
     for window in windows {
         if let Some(fact) = turn.execution.checked_files.iter_mut().find(|f| {
             f.path == window.path
@@ -210,14 +238,36 @@ impl RuntimeActor {
         let Some(turn) = self.state.turn.as_ref() else {
             return;
         };
-        let Some(windows) = active(turn) else { return };
+        let Some((at, windows)) = active(turn) else {
+            return;
+        };
+        let Some(selection_batch) = frame.steps.get(..at).and_then(|steps| {
+            steps
+                .iter()
+                .rposition(|s| matches!(s, TurnFrameStep::AssistantToolCalls { .. }))
+        }) else {
+            return;
+        };
         let Some(task) = self.state.task_id.and_then(|id| self.state.tasks.get(id)) else {
             return;
         };
         let (directive, _) = turn.verification_directives(task);
-        let protected = turn
+        let mut protected = turn
             .execution
             .validation_source_paths(&task.anchor.validation_checks, turn.model_round);
+        // An earlier version may still be a reply dependency. Replacing
+        // the fresh whole read by a smaller excerpt could strand the old
+        // coverage, even after an explicit refresh. Preserve the original
+        // replacement scope and leave supersession to reply evidence.
+        for prior in frame.steps.iter().filter_map(accepted_window) {
+            if windows
+                .iter()
+                .any(|w| w.path == prior.path && w.revision != prior.revision)
+                && !protected.contains(&prior.path)
+            {
+                protected.push(prior.path);
+            }
+        }
         let opaque = frame.steps.iter().any(|step| matches!(step,
             TurnFrameStep::AssistantToolCalls { response_state: Some(state), .. } if !state.items.is_empty()));
         // The latest batch must always deliver its own requested read. Only
@@ -229,7 +279,7 @@ impl RuntimeActor {
         else {
             return;
         };
-        for step in &mut frame.steps[..batch] {
+        for (i, step) in frame.steps[..batch].iter_mut().enumerate() {
             let Some(source) = accepted_window(step) else {
                 continue;
             };
@@ -264,6 +314,30 @@ impl RuntimeActor {
                 continue;
             }
             let Some(text) = excerpt(output, &source, wanted) else {
+                // A more recent, disjoint page from before the choice can
+                // crowd out the selected older page. Shorten only its optional
+                // protocol copy. Never credit a descriptor as a body.
+                if i < selection_batch
+                    && !source.covers_file
+                    && output.artifact_ref.is_none()
+                    && let (Some(lo), Some(hi), Some(first), Some(last)) = (
+                        source.start_line,
+                        source.end_line,
+                        wanted.start_line,
+                        wanted.end_line,
+                    )
+                    && (hi < first || last < lo)
+                {
+                    let descriptor = json!({"path":source.path, "revision":source.revision,
+                        "earlier_lines":[lo,hi],"body_in_this_entry":false})
+                    .to_string();
+                    if descriptor.len() < output.model_content.len() {
+                        output.model_content = descriptor;
+                        output.metadata["window_truncated"] = json!(true);
+                        output.metadata["background_reference_projected"] = json!(true);
+                        output.metadata["range_view_projected"] = json!(true);
+                    }
+                }
                 continue;
             };
             output.model_content = text;

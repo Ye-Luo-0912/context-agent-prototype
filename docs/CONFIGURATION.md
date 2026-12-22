@@ -103,6 +103,30 @@ The optional `read_range_status` message reports missing ranges when
 space permits. A later explicit read still returns its own page.
 See the [session example](AGENT_RUNTIME_SESSION.md#让模型一起查看多个文件的关键行).
 
+### Selecting lines on a read
+
+Set `FOCUS_AGENT_CONTEXT_BLOCKS=1` and `FOCUS_AGENT_READ_TOGETHER=1`
+to enable the optional `fs.read.keep_lines` parameter. The latter defaults
+to off and does not require `FOCUS_AGENT_READ_VIEW`. It requires a resource
+version oracle. The parameter can appear after a read returns to an interval
+missing from the last consumed request while another file was visible.
+Once offered, it stays on available read schemas for the rest of this turn.
+
+Use strings such as `["src/a.py:4-8","src/b.py:12"]` on one read per batch.
+Each interval must fit in a single complete native page of the same version,
+either this successful read or a read from an earlier batch. A different
+page read later does not invalidate a matching version. The same aggregate
+limits and replacement rules apply as for standalone read ranges. Omit the
+parameter to keep the existing preference. Pass `[]` on a successful read
+to release it. Invalid choices leave earlier preferences and read results
+intact. Avoid mixing a choice with another selection in the same batch.
+
+The bounded `read_pressure` message reports a change in visible windows
+at most twice per turn. Optional `read_selection` feedback reports the
+selection outcome. Inspect `keep_lines_status` on the tool receipt and
+the final dispatch windows separately. See the
+[read example](AGENT_RUNTIME_SESSION.md#在读取时选择要一起看的行).
+
 ## Memory autonomy
 
 `FOCUS_AGENT_MEMORY_AUTONOMY=1` is experimental and off by default. In a named

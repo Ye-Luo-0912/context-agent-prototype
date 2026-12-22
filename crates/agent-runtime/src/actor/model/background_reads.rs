@@ -59,7 +59,7 @@ impl RuntimeActor {
             frame,
             &turn.execution,
             self.services.context_blocks && self.services.natural_focus,
-            self.services.context_blocks && self.services.read_view,
+            self.services.range_views(),
         );
         for step in &mut frame.steps[..older] {
             let TurnFrameStep::ToolResult {
@@ -135,7 +135,7 @@ impl RuntimeActor {
         // Recover the original bounds from the admitted observation, never
         // from a path or interval supplied by another tool's metadata.
         let mut range_originals = std::collections::HashSet::new();
-        if self.services.context_blocks && self.services.read_view {
+        if self.services.range_views() {
             for (step, original) in frame.steps.iter().zip(&turn.turn_frame.steps) {
                 if let TurnFrameStep::ToolResult { output, .. } = step
                     && output.metadata["range_view_projected"] == true

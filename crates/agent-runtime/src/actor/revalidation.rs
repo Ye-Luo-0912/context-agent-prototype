@@ -890,7 +890,7 @@ impl RuntimeActor {
         }
         // A range preference only schedules version checks. It must not
         // introduce an artifact candidate or an additional read authority.
-        if has_oracle && self.services.context_blocks && self.services.read_view {
+        if has_oracle && self.services.range_views() {
             super::read_view::recheck_ranges(turn, &mut related_paths);
         }
         let check_resources = has_oracle

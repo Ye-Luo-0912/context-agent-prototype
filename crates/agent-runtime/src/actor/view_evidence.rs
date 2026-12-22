@@ -16,6 +16,7 @@ mod question;
 
 #[derive(Default)]
 pub(super) struct ViewUsage {
+    pub(super) pressure: read_view::Pressure,
     // This is a list of full windows in one admitted request, not cached bodies.
     shown: Vec<FileBodyWindow>,
     pub(super) acknowledged: bool,
@@ -23,6 +24,15 @@ pub(super) struct ViewUsage {
     changes: Vec<Change>,
     // Computed once after the version check, not per packing attempt.
     question: Option<question::Match>,
+}
+
+impl ViewUsage {
+    pub(super) fn reset_selection(&mut self) {
+        *self = Self {
+            pressure: std::mem::take(&mut self.pressure),
+            ..Self::default()
+        };
+    }
 }
 
 // Transient proof for a particular native read. No new whole-file exposure,

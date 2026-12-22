@@ -1,7 +1,9 @@
 //! Read preferences are not authorization. Named views can retain bounded
 //! references at turn commit, never file bodies or a new artifact lease.
 mod ranges;
+mod together;
 pub(super) use ranges::{range_gaps, recheck_ranges};
+pub(super) use together::{Pressure, offer_on_read, read_note};
 
 use super::{ActiveTurn, RuntimeActor, evidence_review::admitted_file_window, tools};
 use crate::execution::{
@@ -67,6 +69,13 @@ fn accepted_window(step: &TurnFrameStep) -> Option<FileBodyWindow> {
     else {
         return None;
     };
+    exact_read_window(output, facts)
+}
+
+fn exact_read_window(
+    output: &ToolOutput,
+    facts: &agent_contracts::ToolExecutionFacts,
+) -> Option<FileBodyWindow> {
     let w = admitted_file_window(output, facts)?;
     if !agent_contracts::resource_path_has_exact_identity(&w.path)
         || w.path.len() > agent_contracts::MAX_RESOURCE_PATH_CHARS
@@ -134,7 +143,7 @@ fn bind(
             return Err("Use ranges alone on an available op=view");
         }
         return Ok(Selection {
-            view: ranges::bind(&steps[..batch], &turn.execution, ranges)?,
+            view: ranges::bind(&steps[..batch], &turn.execution, ranges, None)?,
             named: None,
             save: false,
             ranges: true,
@@ -252,25 +261,7 @@ fn bind(
 /// Resolve only the last accepted view. An anonymous view (including
 /// reset) ends the active selection without deleting saved references.
 pub(super) fn last_selection(turn: &ActiveTurn) -> Option<&ToolOutput> {
-    turn.turn_frame
-        .steps
-        .iter()
-        .rev()
-        .find_map(|step| match step {
-            TurnFrameStep::ToolResult {
-                output,
-                facts: Some(facts),
-                ..
-            } if output.tool_name == CONTEXT_MANAGE
-                && output.ok
-                && facts.may_mutate_workspace() == Some(false)
-                && output.native_execution_facts().is_some()
-                && output.metadata.get("read_view").is_some() =>
-            {
-                Some(output)
-            }
-            _ => None,
-        })
+    crate::prompt::context_blocks::last_view_receipt(&turn.turn_frame).map(|(_, output)| output)
 }
 
 pub(super) fn active(turn: &ActiveTurn) -> Option<&Investigation> {
@@ -371,6 +362,9 @@ impl RuntimeActor {
                             && spec.input_schema["properties"].get("ranges").is_some()
                     })
                 });
+            if self.services.read_together() && together::requested(turn) {
+                return Err("Use one view selection per batch");
+            }
             let selected = bind(turn, id, source, allow_ranges)?;
             let text = match &selected.named {
                 Some(v)=>json!({"name":v.name,"question":v.question,
@@ -386,7 +380,7 @@ impl RuntimeActor {
         match accepted {
             Ok((selected, text)) => {
                 if let Some(turn) = self.state.turn.as_mut() {
-                    turn.view_usage = Default::default();
+                    turn.view_usage.reset_selection();
                 }
                 output.summary = "Turn-local window preferences accepted".into();
                 output.metadata["read_view"] = json!(selected.view);

@@ -1,0 +1,128 @@
+{
+  "windows": {
+    "before": {
+      "binary": "548c9444611d477eb741eb2f206bb760a82f8bf9db840682f5d70cd399dd3cd2",
+      "requests": 23,
+      "calls": 52,
+      "proposals": [
+        {
+          "round": 21,
+          "requested": [
+            {"end_line": 7, "path": "price/quote.py", "start_line": 1},
+            {"end_line": 4, "path": "price/promotions.py", "start_line": 1},
+            {"end_line": 152, "path": "fulfill/region.py", "start_line": 140}
+          ],
+          "accepted": false,
+          "summary": "Read view unchanged. Select a smaller interval within the latest complete native read.",
+          "later": [{"round": 22, "present": [], "literal": []}, {"round": 23, "present": [], "literal": []}]
+        },
+        {
+          "round": 21,
+          "requested": [{"end_line": 67, "path": "price/catalog.py", "start_line": 1}],
+          "accepted": false,
+          "summary": "Read view unchanged. Use one positive inclusive interval per file, at most 64 lines total.",
+          "later": [{"round": 22, "present": [], "literal": []}, {"round": 23, "present": [], "literal": []}]
+        }
+      ]
+    },
+    "after": {
+      "binary": "93d0f6332950db53e8f205dc2aecc77084804aced1b365e5f3f01f4c85bb7afc",
+      "requests": 23,
+      "calls": 52,
+      "proposals": [
+        {
+          "round": 21,
+          "requested": [
+            {"end_line": 7, "path": "price/quote.py", "start_line": 1},
+            {"end_line": 4, "path": "price/promotions.py", "start_line": 1},
+            {"end_line": 152, "path": "fulfill/region.py", "start_line": 140}
+          ],
+          "accepted": true,
+          "summary": "Turn-local window preferences accepted",
+          "later": [
+            {
+              "round": 22,
+              "present": ["price/quote.py", "price/promotions.py", "fulfill/region.py"],
+              "literal": ["price/quote.py", "price/promotions.py", "fulfill/region.py"]
+            },
+            {
+              "round": 23,
+              "present": ["price/quote.py", "price/promotions.py", "fulfill/region.py"],
+              "literal": ["price/quote.py", "price/promotions.py", "fulfill/region.py"]
+            }
+          ]
+        },
+        {
+          "round": 21,
+          "requested": [{"end_line": 67, "path": "price/catalog.py", "start_line": 1}],
+          "accepted": false,
+          "summary": "Read view unchanged. Use one positive inclusive interval per file, at most 64 lines total.",
+          "later": [{"round": 22, "present": [], "literal": []}, {"round": 23, "present": [], "literal": []}]
+        }
+      ]
+    }
+  },
+  "ubuntu": {
+    "before": {
+      "binary": "f2cab59bcb0dda3e57a6945beb5b51f17c94a48fe7942b316930b80a59477e2d",
+      "requests": 23,
+      "calls": 52,
+      "proposals": [
+        {
+          "round": 21,
+          "requested": [
+            {"end_line": 7, "path": "price/quote.py", "start_line": 1},
+            {"end_line": 4, "path": "price/promotions.py", "start_line": 1},
+            {"end_line": 152, "path": "fulfill/region.py", "start_line": 140}
+          ],
+          "accepted": false,
+          "summary": "Read view unchanged. Select a smaller interval within the latest complete native read.",
+          "later": [{"round": 22, "present": [], "literal": []}, {"round": 23, "present": [], "literal": []}]
+        },
+        {
+          "round": 21,
+          "requested": [{"end_line": 67, "path": "price/catalog.py", "start_line": 1}],
+          "accepted": false,
+          "summary": "Read view unchanged. Use one positive inclusive interval per file, at most 64 lines total.",
+          "later": [{"round": 22, "present": [], "literal": []}, {"round": 23, "present": [], "literal": []}]
+        }
+      ]
+    },
+    "after": {
+      "binary": "7d83559b962ab50a8218289961333884136154c9e5919e211a99bc9a4882fcd8",
+      "requests": 23,
+      "calls": 52,
+      "proposals": [
+        {
+          "round": 21,
+          "requested": [
+            {"end_line": 7, "path": "price/quote.py", "start_line": 1},
+            {"end_line": 4, "path": "price/promotions.py", "start_line": 1},
+            {"end_line": 152, "path": "fulfill/region.py", "start_line": 140}
+          ],
+          "accepted": true,
+          "summary": "Turn-local window preferences accepted",
+          "later": [
+            {
+              "round": 22,
+              "present": ["price/quote.py", "price/promotions.py", "fulfill/region.py"],
+              "literal": ["price/quote.py", "price/promotions.py", "fulfill/region.py"]
+            },
+            {
+              "round": 23,
+              "present": ["price/quote.py", "price/promotions.py", "fulfill/region.py"],
+              "literal": ["price/quote.py", "price/promotions.py", "fulfill/region.py"]
+            }
+          ]
+        },
+        {
+          "round": 21,
+          "requested": [{"end_line": 67, "path": "price/catalog.py", "start_line": 1}],
+          "accepted": false,
+          "summary": "Read view unchanged. Use one positive inclusive interval per file, at most 64 lines total.",
+          "later": [{"round": 22, "present": [], "literal": []}, {"round": 23, "present": [], "literal": []}]
+        }
+      ]
+    }
+  }
+}

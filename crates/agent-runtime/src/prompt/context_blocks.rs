@@ -309,6 +309,11 @@ pub(crate) fn index(
 pub(crate) use crate::execution::read_views::ReadView;
 
 pub(crate) fn last_view(full: &TurnFrame) -> Option<ReadView> {
+    let (_, output) = last_view_receipt(full)?;
+    serde_json::from_value(output.metadata.get("read_view")?.clone()).ok()
+}
+
+pub(crate) fn last_view_receipt(full: &TurnFrame) -> Option<(usize, &ToolOutput)> {
     full.steps.iter().enumerate().rev().find_map(|(i, s)| {
         let TurnFrameStep::ToolResult {
             output,
@@ -318,15 +323,24 @@ pub(crate) fn last_view(full: &TurnFrame) -> Option<ReadView> {
         else {
             return None;
         };
-        if output.tool_name != agent_contracts::CONTEXT_MANAGE
-            || !output.ok
+        if !output.ok
+            || output.metadata.get("read_view").is_none()
             || output.native_execution_facts().is_none()
             || facts.may_mutate_workspace() != Some(false)
-            || matching_call(&full.steps[..i], output)?.arguments["op"] != "view"
         {
             return None;
         }
-        serde_json::from_value(output.metadata.get("read_view")?.clone()).ok()
+        let call = matching_call(&full.steps[..i], output)?;
+        match output.tool_name.as_str() {
+            agent_contracts::CONTEXT_MANAGE if call.arguments["op"] == "view" => Some((i, output)),
+            "fs.read"
+                if call.arguments.get("keep_lines").is_some()
+                    && output.metadata["read_range_view"] == true =>
+            {
+                Some((i, output))
+            }
+            _ => None,
+        }
     })
 }
 

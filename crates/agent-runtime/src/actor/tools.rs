@@ -1774,6 +1774,10 @@ impl RuntimeActor {
                     self.services.verified_file_context && context_ack.is_some();
                 let acknowledge_search = self.services.search_scope && context_ack.is_some();
                 let acknowledge_view = self.services.view_evidence() && context_ack.is_some();
+                let read_windows = context_ack
+                    .as_ref()
+                    .filter(|_| self.services.read_together())
+                    .map(|ack| ack.file_body_windows.clone());
                 if let Some(ack) = context_ack
                     && let Err(error) = self.core.acknowledge_context_consumption(ack).await
                 {
@@ -1790,6 +1794,11 @@ impl RuntimeActor {
                     return;
                 }
                 if !structurally_empty {
+                    if let Some(windows) = read_windows
+                        && let Some(turn) = self.state.turn.as_mut()
+                    {
+                        turn.view_usage.pressure.consumed(windows);
+                    }
                     if acknowledge_view && let Some(turn) = self.state.turn.as_mut() {
                         turn.view_usage.acknowledged = true;
                     }
@@ -2355,6 +2364,22 @@ impl RuntimeActor {
                     }
                 }
                 let disposition = settled_tool_disposition(&output, completion.disposition);
+                if output.tool_name == "fs.read" {
+                    // Only this runtime may attach a selection receipt. A
+                    // producer's fields cannot install a view or a status.
+                    if let Some(meta) = output.metadata.as_object_mut() {
+                        meta.remove("read_view");
+                        meta.remove("read_range_view");
+                        meta.remove("keep_lines_status");
+                    }
+                    if output.ok
+                        && !self.state.recovery_required
+                        && disposition == ToolResultDisposition::PersistObservation
+                        && self.services.read_together()
+                    {
+                        self.accept_read_lines(&mut output, completion.tool_identity.as_ref());
+                    }
+                }
                 if output.ok
                     && matches!(
                         output.tool_name.as_str(),

@@ -1783,7 +1783,7 @@ impl RuntimeActor {
                     .with_layout(services.prompt_layout())
                     .with_goal_outcomes(services.goal_outcomes)
                     .with_context_blocks(services.context_blocks, services.context_choices)
-                    .with_read_focus(services.natural_focus, services.read_view)
+                    .with_read_focus(services.natural_focus, services.range_views())
                     .with_stable_optional_order(services.compact_background_reads)
                     .with_verified_file_context(
                         services.verified_file_context

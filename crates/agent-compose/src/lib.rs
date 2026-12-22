@@ -1505,6 +1505,7 @@ async fn compose_runtime(
             env.var("FOCUS_AGENT_NATURAL_FOCUS").as_deref() == Ok("1"),
             env.var("FOCUS_AGENT_READ_VIEW").as_deref() == Ok("1"),
         )
+        .with_read_together(env.var("FOCUS_AGENT_READ_TOGETHER").as_deref() == Ok("1"))
         .with_investigation_views(env.var("FOCUS_AGENT_INVESTIGATION_VIEWS").as_deref() == Ok("1"))
         .with_view_evidence(env.var("FOCUS_AGENT_VIEW_EVIDENCE").as_deref() == Ok("1"))
         .with_question_context(env.var("FOCUS_AGENT_QUESTION_CONTEXT").as_deref() == Ok("1"))
