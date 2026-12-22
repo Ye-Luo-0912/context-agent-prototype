@@ -193,6 +193,8 @@ fn provider_key(name: &str) -> bool {
                 | "FOCUS_AGENT_NATURAL_FOCUS"
                 | "FOCUS_AGENT_READ_VIEW"
                 | "FOCUS_AGENT_READ_TOGETHER"
+                | "FOCUS_AGENT_BATCH_GAPS"
+                | "FOCUS_AGENT_ANSWER_REVIEW"
                 | "FOCUS_AGENT_INVESTIGATION_VIEWS"
                 | "FOCUS_AGENT_VIEW_EVIDENCE"
                 | "FOCUS_AGENT_QUESTION_CONTEXT"

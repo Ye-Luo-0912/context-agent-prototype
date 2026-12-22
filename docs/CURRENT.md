@@ -1,5 +1,7 @@
 # 当前事实与工作范围
 
+**2026-12-23 首次批读缺口和自主答复复核已接入，默认关闭。** `FOCUS_AGENT_BATCH_GAPS=1` 提示未完整装入的已读页面。`FOCUS_AGENT_ANSWER_REVIEW=1` 在已有复核额度内核对依据，`independent` 可在证据齐全时暂时移出数字型 JSON 草稿。受控初审的批读提示组答对 3/4 单，对照组 1/4，真实请求也从 7 次增至 16 次。固定错误草稿的另一项对照中，独立重算答对 4/4，另外两组均为 1/4。每组只有一个样本。[使用条件](AGENT_RUNTIME_SESSION.md#首次批读后的缺口和答复复核)和[原始口径及验证](reviews/batch-review-20261223/REPORT.md)
+
 **2026-12-23 可以在重读文件时选择一起保留的行，默认关闭。** 同时启用 `FOCUS_AGENT_CONTEXT_BLOCKS=1` 和 `FOCUS_AGENT_READ_TOGETHER=1`，出现跨文件重读时 `fs.read` 可提供 `keep_lines`。两份固定序列中，脚本按相同行号选择后，六份关键依据齐全的次数从独立视图的 3/11、6/19 变为 6/11、8/19。真实初审三组均只答对 1/4 单，读取时选择组未触发入口，另两次实际看到提示的单决策探测均选择继续读取。独立视图组发现的同版旧页问题已修复，离线复放确认选中的三段原文进入最后两次请求。[用法](AGENT_RUNTIME_SESSION.md#在读取时选择要一起看的行)和[证据与边界](reviews/read-together-20261223/REPORT.md)
 
 **2026-12-22 阅读视图可以按行选择同一回合的多份源码，默认关闭。** 同时启用 `FOCUS_AGENT_CONTEXT_BLOCKS=1` 和 `FOCUS_AGENT_READ_VIEW=1`，模型可用 `context.manage` 的 `op=view`、`ranges` 选择已读区间。Windows 固定序列回放中，脚本选取两段后，六份文件关键行齐全的请求从 0/11 增至 3/11，请求体总字节增加 2.72%。另一次真实初审的 22 次请求中，18 次提供区间参数，模型没有选用，答对 1/4 单。没有实模提质或降本结论。[调用示例](AGENT_RUNTIME_SESSION.md#让模型一起查看多个文件的关键行)和[回放与单次实模记录](reviews/read-ranges-20261222/REPORT.md)

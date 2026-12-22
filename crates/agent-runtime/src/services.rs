@@ -161,6 +161,9 @@ pub struct RuntimeServices {
     pub(crate) natural_focus: bool,
     pub(crate) read_view: bool,
     read_together: bool,
+    pub(crate) batch_gaps: bool,
+    pub(crate) answer_review: bool,
+    pub(crate) independent_recalculation: bool,
     pub(crate) investigation_views: bool,
     view_evidence: bool,
     question_context: bool,
@@ -402,6 +405,9 @@ impl RuntimeServices {
             natural_focus: false,
             read_view: false,
             read_together: false,
+            batch_gaps: false,
+            answer_review: false,
+            independent_recalculation: false,
             investigation_views: false,
             view_evidence: false,
             question_context: false,
@@ -948,6 +954,20 @@ impl RuntimeServices {
 
     pub(crate) fn read_together(&self) -> bool {
         self.context_blocks && self.read_together && self.resource_version_oracle().is_some()
+    }
+
+    /// Optional observations on existing decisions. Neither switch grants
+    /// tool access or creates a review, retry, or completion requirement.
+    pub fn with_read_review(
+        mut self,
+        batch_gaps: bool,
+        answer_review: bool,
+        independent: bool,
+    ) -> Self {
+        self.batch_gaps = batch_gaps;
+        self.answer_review = answer_review || independent;
+        self.independent_recalculation = independent;
+        self
     }
 
     pub(crate) fn range_views(&self) -> bool {

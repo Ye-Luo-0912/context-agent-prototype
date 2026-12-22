@@ -27,6 +27,8 @@ use tool_runtime::{
 const PHASE1: &str = include_str!("coding_revision/phase1.md");
 const PHASE2: &str = include_str!("coding_revision/phase2.md");
 const CHECKER: &str = include_str!("coding_revision/verify.py");
+#[path = "coding_revision/batch_review.rs"]
+mod batch_review;
 #[path = "coding_revision/delivery_window.rs"]
 mod delivery_window;
 #[path = "coding_revision/note_attention.rs"]

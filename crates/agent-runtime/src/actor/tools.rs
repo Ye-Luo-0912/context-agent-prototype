@@ -1776,7 +1776,11 @@ impl RuntimeActor {
                 let acknowledge_view = self.services.view_evidence() && context_ack.is_some();
                 let read_windows = context_ack
                     .as_ref()
-                    .filter(|_| self.services.read_together())
+                    .filter(|_| {
+                        self.services.read_together()
+                            || self.services.answer_review
+                            || self.services.batch_gaps
+                    })
                     .map(|ack| ack.file_body_windows.clone());
                 if let Some(ack) = context_ack
                     && let Err(error) = self.core.acknowledge_context_consumption(ack).await
@@ -1797,7 +1801,9 @@ impl RuntimeActor {
                     if let Some(windows) = read_windows
                         && let Some(turn) = self.state.turn.as_mut()
                     {
-                        turn.view_usage.pressure.consumed(windows);
+                        turn.view_usage
+                            .pressure
+                            .consumed(windows, turn.turn_frame.steps.len());
                     }
                     if acknowledge_view && let Some(turn) = self.state.turn.as_mut() {
                         turn.view_usage.acknowledged = true;

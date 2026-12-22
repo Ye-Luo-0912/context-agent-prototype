@@ -16,6 +16,7 @@ const HISTORY_STEPS: usize = 128;
 pub(in crate::actor) struct Pressure {
     /// Only the preceding consumed parent request, never a packing preview.
     before: Vec<FileBodyWindow>,
+    consumed_steps: usize,
     offered: bool,
     hints: u8,
 }
@@ -39,8 +40,17 @@ pub(super) fn requested(turn: &ActiveTurn) -> bool {
 }
 
 impl Pressure {
-    pub(in crate::actor) fn consumed(&mut self, windows: Vec<FileBodyWindow>) {
+    pub(super) fn consumed_steps(&self) -> usize {
+        self.consumed_steps
+    }
+
+    pub(super) fn previous(&self) -> &[FileBodyWindow] {
+        &self.before
+    }
+
+    pub(in crate::actor) fn consumed(&mut self, windows: Vec<FileBodyWindow>, steps: usize) {
         self.before = windows;
+        self.consumed_steps = steps;
     }
 
     pub(in crate::actor) fn dispatched(&mut self, specs: &[ToolSpec], hint: bool) {

@@ -124,6 +124,7 @@ pub struct PromptAssembler {
     verified_file_context: bool,
     goal_outcomes: bool,
     context_blocks: bool,
+    answer_review: bool,
     read_signals: context_blocks::Signals,
 }
 
@@ -299,6 +300,7 @@ impl PromptAssembler {
             verified_file_context: false,
             goal_outcomes: false,
             context_blocks: false,
+            answer_review: false,
             read_signals: context_blocks::Signals::default(),
         }
     }
@@ -333,6 +335,11 @@ impl PromptAssembler {
     pub(crate) fn with_context_blocks(mut self, enabled: bool, choices: bool) -> Self {
         self.context_blocks = enabled;
         self.read_signals.on_read = enabled && choices;
+        self
+    }
+
+    pub(crate) fn with_answer_review(mut self, enabled: bool) -> Self {
+        self.answer_review = enabled;
         self
     }
 
@@ -557,7 +564,26 @@ impl PromptAssembler {
                     self.read_signals,
                     execution,
                 );
-                sources.sort_by_key(|source| source.priority);
+                // On a constrained review of one read-only batch, fit short
+                // rules before another large scan of equal priority. Preserve
+                // named, required and model-selected lanes, as well as the
+                // original order when the full restoration already fits.
+                let compact_review = self.answer_review
+                    && restored_body_limit < sources.len()
+                    && progress
+                        .autonomous_execution
+                        .as_ref()
+                        .is_some_and(|r| r.final_review_pending)
+                    && context_blocks::single_batch_review(turn);
+                sources.sort_by_key(|source| {
+                    let bytes =
+                        if compact_review && source.priority == context_blocks::Priority::Normal {
+                            source.body.len()
+                        } else {
+                            0
+                        };
+                    (source.priority, bytes)
+                });
             }
             let projected_windows = background_reference_windows(turn);
             let protocol_bodies = if projected_windows.is_empty() {

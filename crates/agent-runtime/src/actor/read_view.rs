@@ -1,8 +1,10 @@
 //! Read preferences are not authorization. Named views can retain bounded
 //! references at turn commit, never file bodies or a new artifact lease.
 mod ranges;
+mod review;
 mod together;
 pub(super) use ranges::{range_gaps, recheck_ranges};
+pub(super) use review::ReadCheck;
 pub(super) use together::{Pressure, offer_on_read, read_note};
 
 use super::{ActiveTurn, RuntimeActor, evidence_review::admitted_file_window, tools};

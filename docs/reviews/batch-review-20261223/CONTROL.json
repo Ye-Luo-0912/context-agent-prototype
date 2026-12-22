@@ -1,0 +1,1784 @@
+{
+  "windows": {
+    "binary": "a4df95cfbe51742732280d8fb71316f2a543e5b80a79a915fb413fac84a5f200",
+    "baseline": "93d0f6332950db53e8f205dc2aecc77084804aced1b365e5f3f01f4c85bb7afc",
+    "sample": "f2c90ec25bccecc2ee89296274e5bd06058d51a1ced47aa7ff577f74bd7d32fe",
+    "batch": {
+      "baseline": {
+        "delivered": true,
+        "requests": [
+          {
+            "notes": {},
+            "literal": [],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [],
+            "n": 1,
+            "role": "parent",
+            "request_bytes": 14207,
+            "missing_rules": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ]
+          },
+          {
+            "notes": {},
+            "literal": ["orders/entry.py", "fulfill/shipping.py", "fulfill/region.py"],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": ["fulfill/region.py", "fulfill/shipping.py", "orders/entry.py"],
+            "n": 2,
+            "role": "parent",
+            "request_bytes": 23015,
+            "missing_rules": ["price/catalog.py", "price/promotions.py", "price/quote.py"]
+          },
+          {
+            "notes": {},
+            "literal": ["orders/entry.py", "fulfill/shipping.py", "fulfill/region.py"],
+            "original_draft": true,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": ["fulfill/region.py", "fulfill/shipping.py", "orders/entry.py"],
+            "n": 3,
+            "role": "parent",
+            "request_bytes": 23991,
+            "missing_rules": ["price/catalog.py", "price/promotions.py", "price/quote.py"]
+          }
+        ],
+        "tool_calls": 6,
+        "reviews": 1
+      },
+      "off": {
+        "delivered": true,
+        "requests": [
+          {
+            "notes": {},
+            "literal": [],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [],
+            "n": 1,
+            "role": "parent",
+            "request_bytes": 14207,
+            "missing_rules": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ]
+          },
+          {
+            "notes": {},
+            "literal": ["orders/entry.py", "fulfill/shipping.py", "fulfill/region.py"],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": ["fulfill/region.py", "fulfill/shipping.py", "orders/entry.py"],
+            "n": 2,
+            "role": "parent",
+            "request_bytes": 23015,
+            "missing_rules": ["price/catalog.py", "price/promotions.py", "price/quote.py"]
+          },
+          {
+            "notes": {},
+            "literal": ["orders/entry.py", "fulfill/shipping.py", "fulfill/region.py"],
+            "original_draft": true,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": ["fulfill/region.py", "fulfill/shipping.py", "orders/entry.py"],
+            "n": 3,
+            "role": "parent",
+            "request_bytes": 23991,
+            "missing_rules": ["price/catalog.py", "price/promotions.py", "price/quote.py"]
+          }
+        ],
+        "tool_calls": 6,
+        "reviews": 1
+      },
+      "gaps": {
+        "delivered": true,
+        "requests": [
+          {
+            "notes": {},
+            "literal": [],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [],
+            "n": 1,
+            "role": "parent",
+            "request_bytes": 14207,
+            "missing_rules": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ]
+          },
+          {
+            "notes": {
+              "read_batch": {
+                "content": {
+                  "option": "If a gap could change the answer, read just the needed lines. Otherwise finish from the evidence available.",
+                  "outside": [["price/quote.py", 1, 7], ["price/promotions.py", 1, 4], ["price/catalog.py", 1, 67]],
+                  "present": [["orders/entry.py", 1, 19], ["fulfill/shipping.py", 1, 7], ["fulfill/region.py", 1, 152]],
+                  "scope": "direct read pages [path,first,last]"
+                },
+                "bytes": 420
+              }
+            },
+            "literal": ["orders/entry.py", "fulfill/shipping.py", "fulfill/region.py"],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": ["fulfill/region.py", "fulfill/shipping.py", "orders/entry.py"],
+            "n": 2,
+            "role": "parent",
+            "request_bytes": 23181,
+            "missing_rules": ["price/catalog.py", "price/promotions.py", "price/quote.py"]
+          },
+          {
+            "notes": {},
+            "literal": ["orders/entry.py", "fulfill/shipping.py", "fulfill/region.py"],
+            "original_draft": true,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": ["fulfill/region.py", "fulfill/shipping.py", "orders/entry.py"],
+            "n": 3,
+            "role": "parent",
+            "request_bytes": 23991,
+            "missing_rules": ["price/catalog.py", "price/promotions.py", "price/quote.py"]
+          }
+        ],
+        "tool_calls": 6,
+        "reviews": 1
+      },
+      "review": {
+        "delivered": true,
+        "requests": [
+          {
+            "notes": {},
+            "literal": [],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [],
+            "n": 1,
+            "role": "parent",
+            "request_bytes": 14207,
+            "missing_rules": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ]
+          },
+          {
+            "notes": {},
+            "literal": ["orders/entry.py", "fulfill/shipping.py", "fulfill/region.py"],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": ["fulfill/region.py", "fulfill/shipping.py", "orders/entry.py"],
+            "n": 2,
+            "role": "parent",
+            "request_bytes": 23015,
+            "missing_rules": ["price/catalog.py", "price/promotions.py", "price/quote.py"]
+          },
+          {
+            "notes": {
+              "source_review": {
+                "content": {
+                  "back_for_review": [["price/quote.py", 1, 7], ["price/promotions.py", 1, 4], ["price/catalog.py", 1, 67]],
+                  "check": "Trace each result from the original inputs and current sources. Recompute quantities, units and branch conditions independently, then compare with the draft. Correct discrepancies and preserve the requested format.",
+                  "draft_in_request": true,
+                  "draft_mentions_gaps": ["fulfill/region.py"],
+                  "option": "If a gap could change the answer, read just the needed lines. Otherwise finish from the evidence available.",
+                  "outside": [["fulfill/region.py", 1, 152]],
+                  "present": [["orders/entry.py", 1, 19], ["fulfill/shipping.py", 1, 7]],
+                  "scope": "direct read pages [path,first,last]"
+                },
+                "bytes": 748
+              }
+            },
+            "literal": ["orders/entry.py", "price/quote.py", "price/promotions.py", "price/catalog.py", "fulfill/shipping.py"],
+            "original_draft": true,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": ["fulfill/shipping.py", "orders/entry.py", "price/catalog.py", "price/promotions.py", "price/quote.py"],
+            "n": 3,
+            "role": "parent",
+            "request_bytes": 26259,
+            "missing_rules": ["fulfill/region.py"]
+          }
+        ],
+        "tool_calls": 6,
+        "reviews": 1
+      },
+      "both": {
+        "delivered": true,
+        "requests": [
+          {
+            "notes": {},
+            "literal": [],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [],
+            "n": 1,
+            "role": "parent",
+            "request_bytes": 14207,
+            "missing_rules": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ]
+          },
+          {
+            "notes": {
+              "read_batch": {
+                "content": {
+                  "option": "If a gap could change the answer, read just the needed lines. Otherwise finish from the evidence available.",
+                  "outside": [["price/quote.py", 1, 7], ["price/promotions.py", 1, 4], ["price/catalog.py", 1, 67]],
+                  "present": [["orders/entry.py", 1, 19], ["fulfill/shipping.py", 1, 7], ["fulfill/region.py", 1, 152]],
+                  "scope": "direct read pages [path,first,last]"
+                },
+                "bytes": 420
+              }
+            },
+            "literal": ["orders/entry.py", "fulfill/shipping.py", "fulfill/region.py"],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": ["fulfill/region.py", "fulfill/shipping.py", "orders/entry.py"],
+            "n": 2,
+            "role": "parent",
+            "request_bytes": 23181,
+            "missing_rules": ["price/catalog.py", "price/promotions.py", "price/quote.py"]
+          },
+          {
+            "notes": {
+              "source_review": {
+                "content": {
+                  "back_for_review": [["price/quote.py", 1, 7], ["price/promotions.py", 1, 4], ["price/catalog.py", 1, 67]],
+                  "check": "Trace each result from the original inputs and current sources. Recompute quantities, units and branch conditions independently, then compare with the draft. Correct discrepancies and preserve the requested format.",
+                  "draft_in_request": true,
+                  "draft_mentions_gaps": ["fulfill/region.py"],
+                  "option": "If a gap could change the answer, read just the needed lines. Otherwise finish from the evidence available.",
+                  "outside": [["fulfill/region.py", 1, 152]],
+                  "present": [["orders/entry.py", 1, 19], ["fulfill/shipping.py", 1, 7]],
+                  "scope": "direct read pages [path,first,last]"
+                },
+                "bytes": 748
+              }
+            },
+            "literal": ["orders/entry.py", "price/quote.py", "price/promotions.py", "price/catalog.py", "fulfill/shipping.py"],
+            "original_draft": true,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": ["fulfill/shipping.py", "orders/entry.py", "price/catalog.py", "price/promotions.py", "price/quote.py"],
+            "n": 3,
+            "role": "parent",
+            "request_bytes": 26259,
+            "missing_rules": ["fulfill/region.py"]
+          }
+        ],
+        "tool_calls": 6,
+        "reviews": 1
+      },
+      "independent": {
+        "delivered": true,
+        "requests": [
+          {
+            "notes": {},
+            "literal": [],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [],
+            "n": 1,
+            "role": "parent",
+            "request_bytes": 14207,
+            "missing_rules": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ]
+          },
+          {
+            "notes": {},
+            "literal": ["orders/entry.py", "fulfill/shipping.py", "fulfill/region.py"],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": ["fulfill/region.py", "fulfill/shipping.py", "orders/entry.py"],
+            "n": 2,
+            "role": "parent",
+            "request_bytes": 23015,
+            "missing_rules": ["price/catalog.py", "price/promotions.py", "price/quote.py"]
+          },
+          {
+            "notes": {
+              "source_review": {
+                "content": {
+                  "back_for_review": [["price/quote.py", 1, 7], ["price/promotions.py", 1, 4], ["price/catalog.py", 1, 67]],
+                  "check": "Trace each result from the original inputs and current sources. Recompute quantities, units and branch conditions independently, then compare with the draft. Correct discrepancies and preserve the requested format.",
+                  "draft_in_request": true,
+                  "draft_mentions_gaps": ["fulfill/region.py"],
+                  "option": "If a gap could change the answer, read just the needed lines. Otherwise finish from the evidence available.",
+                  "outside": [["fulfill/region.py", 1, 152]],
+                  "present": [["orders/entry.py", 1, 19], ["fulfill/shipping.py", 1, 7]],
+                  "scope": "direct read pages [path,first,last]"
+                },
+                "bytes": 748
+              }
+            },
+            "literal": ["orders/entry.py", "price/quote.py", "price/promotions.py", "price/catalog.py", "fulfill/shipping.py"],
+            "original_draft": true,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": ["fulfill/shipping.py", "orders/entry.py", "price/catalog.py", "price/promotions.py", "price/quote.py"],
+            "n": 3,
+            "role": "parent",
+            "request_bytes": 26259,
+            "missing_rules": ["fulfill/region.py"]
+          }
+        ],
+        "tool_calls": 6,
+        "reviews": 1
+      }
+    },
+    "complete": {
+      "baseline": {
+        "delivered": true,
+        "requests": [
+          {
+            "notes": {},
+            "literal": [],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [],
+            "n": 1,
+            "role": "parent",
+            "request_bytes": 14207,
+            "missing_rules": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ]
+          },
+          {
+            "notes": {},
+            "literal": [
+              "orders/entry.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "price/catalog.py",
+              "fulfill/shipping.py",
+              "fulfill/region.py"
+            ],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ],
+            "n": 2,
+            "role": "parent",
+            "request_bytes": 22402,
+            "missing_rules": []
+          },
+          {
+            "notes": {},
+            "literal": [
+              "orders/entry.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "price/catalog.py",
+              "fulfill/shipping.py",
+              "fulfill/region.py"
+            ],
+            "original_draft": true,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ],
+            "n": 3,
+            "role": "parent",
+            "request_bytes": 23378,
+            "missing_rules": []
+          }
+        ],
+        "tool_calls": 6,
+        "reviews": 1
+      },
+      "off": {
+        "delivered": true,
+        "requests": [
+          {
+            "notes": {},
+            "literal": [],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [],
+            "n": 1,
+            "role": "parent",
+            "request_bytes": 14207,
+            "missing_rules": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ]
+          },
+          {
+            "notes": {},
+            "literal": [
+              "orders/entry.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "price/catalog.py",
+              "fulfill/shipping.py",
+              "fulfill/region.py"
+            ],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ],
+            "n": 2,
+            "role": "parent",
+            "request_bytes": 22402,
+            "missing_rules": []
+          },
+          {
+            "notes": {},
+            "literal": [
+              "orders/entry.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "price/catalog.py",
+              "fulfill/shipping.py",
+              "fulfill/region.py"
+            ],
+            "original_draft": true,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ],
+            "n": 3,
+            "role": "parent",
+            "request_bytes": 23378,
+            "missing_rules": []
+          }
+        ],
+        "tool_calls": 6,
+        "reviews": 1
+      },
+      "gaps": {
+        "delivered": true,
+        "requests": [
+          {
+            "notes": {},
+            "literal": [],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [],
+            "n": 1,
+            "role": "parent",
+            "request_bytes": 14207,
+            "missing_rules": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ]
+          },
+          {
+            "notes": {},
+            "literal": [
+              "orders/entry.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "price/catalog.py",
+              "fulfill/shipping.py",
+              "fulfill/region.py"
+            ],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ],
+            "n": 2,
+            "role": "parent",
+            "request_bytes": 22402,
+            "missing_rules": []
+          },
+          {
+            "notes": {},
+            "literal": [
+              "orders/entry.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "price/catalog.py",
+              "fulfill/shipping.py",
+              "fulfill/region.py"
+            ],
+            "original_draft": true,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ],
+            "n": 3,
+            "role": "parent",
+            "request_bytes": 23378,
+            "missing_rules": []
+          }
+        ],
+        "tool_calls": 6,
+        "reviews": 1
+      },
+      "review": {
+        "delivered": true,
+        "requests": [
+          {
+            "notes": {},
+            "literal": [],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [],
+            "n": 1,
+            "role": "parent",
+            "request_bytes": 14207,
+            "missing_rules": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ]
+          },
+          {
+            "notes": {},
+            "literal": [
+              "orders/entry.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "price/catalog.py",
+              "fulfill/shipping.py",
+              "fulfill/region.py"
+            ],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ],
+            "n": 2,
+            "role": "parent",
+            "request_bytes": 22402,
+            "missing_rules": []
+          },
+          {
+            "notes": {
+              "source_review": {
+                "content": {
+                  "check": "Trace each result from the original inputs and current sources. Recompute quantities, units and branch conditions independently, then compare with the draft. Correct discrepancies and preserve the requested format.",
+                  "draft_in_request": true,
+                  "present": [
+                    ["orders/entry.py", 1, 19],
+                    ["price/quote.py", 1, 7],
+                    ["price/promotions.py", 1, 4],
+                    ["price/catalog.py", 1, 4],
+                    ["fulfill/shipping.py", 1, 7],
+                    ["fulfill/region.py", 147, 152]
+                  ],
+                  "scope": "direct read pages [path,first,last]"
+                },
+                "bytes": 542
+              }
+            },
+            "literal": [
+              "orders/entry.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "price/catalog.py",
+              "fulfill/shipping.py",
+              "fulfill/region.py"
+            ],
+            "original_draft": true,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ],
+            "n": 3,
+            "role": "parent",
+            "request_bytes": 23921,
+            "missing_rules": []
+          }
+        ],
+        "tool_calls": 6,
+        "reviews": 1
+      },
+      "both": {
+        "delivered": true,
+        "requests": [
+          {
+            "notes": {},
+            "literal": [],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [],
+            "n": 1,
+            "role": "parent",
+            "request_bytes": 14207,
+            "missing_rules": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ]
+          },
+          {
+            "notes": {},
+            "literal": [
+              "orders/entry.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "price/catalog.py",
+              "fulfill/shipping.py",
+              "fulfill/region.py"
+            ],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ],
+            "n": 2,
+            "role": "parent",
+            "request_bytes": 22402,
+            "missing_rules": []
+          },
+          {
+            "notes": {
+              "source_review": {
+                "content": {
+                  "check": "Trace each result from the original inputs and current sources. Recompute quantities, units and branch conditions independently, then compare with the draft. Correct discrepancies and preserve the requested format.",
+                  "draft_in_request": true,
+                  "present": [
+                    ["orders/entry.py", 1, 19],
+                    ["price/quote.py", 1, 7],
+                    ["price/promotions.py", 1, 4],
+                    ["price/catalog.py", 1, 4],
+                    ["fulfill/shipping.py", 1, 7],
+                    ["fulfill/region.py", 147, 152]
+                  ],
+                  "scope": "direct read pages [path,first,last]"
+                },
+                "bytes": 542
+              }
+            },
+            "literal": [
+              "orders/entry.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "price/catalog.py",
+              "fulfill/shipping.py",
+              "fulfill/region.py"
+            ],
+            "original_draft": true,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ],
+            "n": 3,
+            "role": "parent",
+            "request_bytes": 23921,
+            "missing_rules": []
+          }
+        ],
+        "tool_calls": 6,
+        "reviews": 1
+      },
+      "independent": {
+        "delivered": true,
+        "requests": [
+          {
+            "notes": {},
+            "literal": [],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [],
+            "n": 1,
+            "role": "parent",
+            "request_bytes": 14207,
+            "missing_rules": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ]
+          },
+          {
+            "notes": {},
+            "literal": [
+              "orders/entry.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "price/catalog.py",
+              "fulfill/shipping.py",
+              "fulfill/region.py"
+            ],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ],
+            "n": 2,
+            "role": "parent",
+            "request_bytes": 22402,
+            "missing_rules": []
+          },
+          {
+            "notes": {
+              "source_review": {
+                "content": {
+                  "check": "Independently derive the requested answer from the original inputs and source pages. Check each branch and intermediate quantity, including units and rounding. Return the complete answer in the requested format.",
+                  "draft_in_request": false,
+                  "draft_withheld": true,
+                  "present": [
+                    ["orders/entry.py", 1, 19],
+                    ["price/quote.py", 1, 7],
+                    ["price/promotions.py", 1, 4],
+                    ["price/catalog.py", 1, 4],
+                    ["fulfill/shipping.py", 1, 7],
+                    ["fulfill/region.py", 147, 152]
+                  ],
+                  "scope": "direct read pages [path,first,last]"
+                },
+                "bytes": 564
+              }
+            },
+            "literal": [
+              "orders/entry.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "price/catalog.py",
+              "fulfill/shipping.py",
+              "fulfill/region.py"
+            ],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ],
+            "n": 3,
+            "role": "parent",
+            "request_bytes": 22943,
+            "missing_rules": []
+          }
+        ],
+        "tool_calls": 6,
+        "reviews": 1
+      }
+    }
+  },
+  "ubuntu": {
+    "binary": "f1e35e4df0e2785c4d9204fa2f9e814a9ee1268bae1af97c37da2ae04785147d",
+    "baseline": "87c669068142eebe736185d66b350fd26f0ae7fe909e3f746e41531d227e9ad3",
+    "sample": "f2c90ec25bccecc2ee89296274e5bd06058d51a1ced47aa7ff577f74bd7d32fe",
+    "batch": {
+      "baseline": {
+        "delivered": true,
+        "requests": [
+          {
+            "notes": {},
+            "literal": [],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [],
+            "n": 1,
+            "role": "parent",
+            "request_bytes": 14209,
+            "missing_rules": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ]
+          },
+          {
+            "notes": {},
+            "literal": ["orders/entry.py", "fulfill/shipping.py", "fulfill/region.py"],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": ["fulfill/region.py", "fulfill/shipping.py", "orders/entry.py"],
+            "n": 2,
+            "role": "parent",
+            "request_bytes": 23017,
+            "missing_rules": ["price/catalog.py", "price/promotions.py", "price/quote.py"]
+          },
+          {
+            "notes": {},
+            "literal": ["orders/entry.py", "fulfill/shipping.py", "fulfill/region.py"],
+            "original_draft": true,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": ["fulfill/region.py", "fulfill/shipping.py", "orders/entry.py"],
+            "n": 3,
+            "role": "parent",
+            "request_bytes": 23993,
+            "missing_rules": ["price/catalog.py", "price/promotions.py", "price/quote.py"]
+          }
+        ],
+        "tool_calls": 6,
+        "reviews": 1
+      },
+      "off": {
+        "delivered": true,
+        "requests": [
+          {
+            "notes": {},
+            "literal": [],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [],
+            "n": 1,
+            "role": "parent",
+            "request_bytes": 14209,
+            "missing_rules": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ]
+          },
+          {
+            "notes": {},
+            "literal": ["orders/entry.py", "fulfill/shipping.py", "fulfill/region.py"],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": ["fulfill/region.py", "fulfill/shipping.py", "orders/entry.py"],
+            "n": 2,
+            "role": "parent",
+            "request_bytes": 23017,
+            "missing_rules": ["price/catalog.py", "price/promotions.py", "price/quote.py"]
+          },
+          {
+            "notes": {},
+            "literal": ["orders/entry.py", "fulfill/shipping.py", "fulfill/region.py"],
+            "original_draft": true,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": ["fulfill/region.py", "fulfill/shipping.py", "orders/entry.py"],
+            "n": 3,
+            "role": "parent",
+            "request_bytes": 23993,
+            "missing_rules": ["price/catalog.py", "price/promotions.py", "price/quote.py"]
+          }
+        ],
+        "tool_calls": 6,
+        "reviews": 1
+      },
+      "gaps": {
+        "delivered": true,
+        "requests": [
+          {
+            "notes": {},
+            "literal": [],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [],
+            "n": 1,
+            "role": "parent",
+            "request_bytes": 14209,
+            "missing_rules": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ]
+          },
+          {
+            "notes": {
+              "read_batch": {
+                "content": {
+                  "option": "If a gap could change the answer, read just the needed lines. Otherwise finish from the evidence available.",
+                  "outside": [["price/quote.py", 1, 7], ["price/promotions.py", 1, 4], ["price/catalog.py", 1, 67]],
+                  "present": [["orders/entry.py", 1, 19], ["fulfill/shipping.py", 1, 7], ["fulfill/region.py", 1, 152]],
+                  "scope": "direct read pages [path,first,last]"
+                },
+                "bytes": 420
+              }
+            },
+            "literal": ["orders/entry.py", "fulfill/shipping.py", "fulfill/region.py"],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": ["fulfill/region.py", "fulfill/shipping.py", "orders/entry.py"],
+            "n": 2,
+            "role": "parent",
+            "request_bytes": 23183,
+            "missing_rules": ["price/catalog.py", "price/promotions.py", "price/quote.py"]
+          },
+          {
+            "notes": {},
+            "literal": ["orders/entry.py", "fulfill/shipping.py", "fulfill/region.py"],
+            "original_draft": true,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": ["fulfill/region.py", "fulfill/shipping.py", "orders/entry.py"],
+            "n": 3,
+            "role": "parent",
+            "request_bytes": 23993,
+            "missing_rules": ["price/catalog.py", "price/promotions.py", "price/quote.py"]
+          }
+        ],
+        "tool_calls": 6,
+        "reviews": 1
+      },
+      "review": {
+        "delivered": true,
+        "requests": [
+          {
+            "notes": {},
+            "literal": [],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [],
+            "n": 1,
+            "role": "parent",
+            "request_bytes": 14209,
+            "missing_rules": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ]
+          },
+          {
+            "notes": {},
+            "literal": ["orders/entry.py", "fulfill/shipping.py", "fulfill/region.py"],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": ["fulfill/region.py", "fulfill/shipping.py", "orders/entry.py"],
+            "n": 2,
+            "role": "parent",
+            "request_bytes": 23017,
+            "missing_rules": ["price/catalog.py", "price/promotions.py", "price/quote.py"]
+          },
+          {
+            "notes": {
+              "source_review": {
+                "content": {
+                  "back_for_review": [["price/quote.py", 1, 7], ["price/promotions.py", 1, 4], ["price/catalog.py", 1, 67]],
+                  "check": "Trace each result from the original inputs and current sources. Recompute quantities, units and branch conditions independently, then compare with the draft. Correct discrepancies and preserve the requested format.",
+                  "draft_in_request": true,
+                  "draft_mentions_gaps": ["fulfill/region.py"],
+                  "option": "If a gap could change the answer, read just the needed lines. Otherwise finish from the evidence available.",
+                  "outside": [["fulfill/region.py", 1, 152]],
+                  "present": [["orders/entry.py", 1, 19], ["fulfill/shipping.py", 1, 7]],
+                  "scope": "direct read pages [path,first,last]"
+                },
+                "bytes": 748
+              }
+            },
+            "literal": ["orders/entry.py", "price/quote.py", "price/promotions.py", "price/catalog.py", "fulfill/shipping.py"],
+            "original_draft": true,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": ["fulfill/shipping.py", "orders/entry.py", "price/catalog.py", "price/promotions.py", "price/quote.py"],
+            "n": 3,
+            "role": "parent",
+            "request_bytes": 26261,
+            "missing_rules": ["fulfill/region.py"]
+          }
+        ],
+        "tool_calls": 6,
+        "reviews": 1
+      },
+      "both": {
+        "delivered": true,
+        "requests": [
+          {
+            "notes": {},
+            "literal": [],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [],
+            "n": 1,
+            "role": "parent",
+            "request_bytes": 14209,
+            "missing_rules": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ]
+          },
+          {
+            "notes": {
+              "read_batch": {
+                "content": {
+                  "option": "If a gap could change the answer, read just the needed lines. Otherwise finish from the evidence available.",
+                  "outside": [["price/quote.py", 1, 7], ["price/promotions.py", 1, 4], ["price/catalog.py", 1, 67]],
+                  "present": [["orders/entry.py", 1, 19], ["fulfill/shipping.py", 1, 7], ["fulfill/region.py", 1, 152]],
+                  "scope": "direct read pages [path,first,last]"
+                },
+                "bytes": 420
+              }
+            },
+            "literal": ["orders/entry.py", "fulfill/shipping.py", "fulfill/region.py"],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": ["fulfill/region.py", "fulfill/shipping.py", "orders/entry.py"],
+            "n": 2,
+            "role": "parent",
+            "request_bytes": 23183,
+            "missing_rules": ["price/catalog.py", "price/promotions.py", "price/quote.py"]
+          },
+          {
+            "notes": {
+              "source_review": {
+                "content": {
+                  "back_for_review": [["price/quote.py", 1, 7], ["price/promotions.py", 1, 4], ["price/catalog.py", 1, 67]],
+                  "check": "Trace each result from the original inputs and current sources. Recompute quantities, units and branch conditions independently, then compare with the draft. Correct discrepancies and preserve the requested format.",
+                  "draft_in_request": true,
+                  "draft_mentions_gaps": ["fulfill/region.py"],
+                  "option": "If a gap could change the answer, read just the needed lines. Otherwise finish from the evidence available.",
+                  "outside": [["fulfill/region.py", 1, 152]],
+                  "present": [["orders/entry.py", 1, 19], ["fulfill/shipping.py", 1, 7]],
+                  "scope": "direct read pages [path,first,last]"
+                },
+                "bytes": 748
+              }
+            },
+            "literal": ["orders/entry.py", "price/quote.py", "price/promotions.py", "price/catalog.py", "fulfill/shipping.py"],
+            "original_draft": true,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": ["fulfill/shipping.py", "orders/entry.py", "price/catalog.py", "price/promotions.py", "price/quote.py"],
+            "n": 3,
+            "role": "parent",
+            "request_bytes": 26261,
+            "missing_rules": ["fulfill/region.py"]
+          }
+        ],
+        "tool_calls": 6,
+        "reviews": 1
+      },
+      "independent": {
+        "delivered": true,
+        "requests": [
+          {
+            "notes": {},
+            "literal": [],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [],
+            "n": 1,
+            "role": "parent",
+            "request_bytes": 14209,
+            "missing_rules": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ]
+          },
+          {
+            "notes": {},
+            "literal": ["orders/entry.py", "fulfill/shipping.py", "fulfill/region.py"],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": ["fulfill/region.py", "fulfill/shipping.py", "orders/entry.py"],
+            "n": 2,
+            "role": "parent",
+            "request_bytes": 23017,
+            "missing_rules": ["price/catalog.py", "price/promotions.py", "price/quote.py"]
+          },
+          {
+            "notes": {
+              "source_review": {
+                "content": {
+                  "back_for_review": [["price/quote.py", 1, 7], ["price/promotions.py", 1, 4], ["price/catalog.py", 1, 67]],
+                  "check": "Trace each result from the original inputs and current sources. Recompute quantities, units and branch conditions independently, then compare with the draft. Correct discrepancies and preserve the requested format.",
+                  "draft_in_request": true,
+                  "draft_mentions_gaps": ["fulfill/region.py"],
+                  "option": "If a gap could change the answer, read just the needed lines. Otherwise finish from the evidence available.",
+                  "outside": [["fulfill/region.py", 1, 152]],
+                  "present": [["orders/entry.py", 1, 19], ["fulfill/shipping.py", 1, 7]],
+                  "scope": "direct read pages [path,first,last]"
+                },
+                "bytes": 748
+              }
+            },
+            "literal": ["orders/entry.py", "price/quote.py", "price/promotions.py", "price/catalog.py", "fulfill/shipping.py"],
+            "original_draft": true,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": ["fulfill/shipping.py", "orders/entry.py", "price/catalog.py", "price/promotions.py", "price/quote.py"],
+            "n": 3,
+            "role": "parent",
+            "request_bytes": 26261,
+            "missing_rules": ["fulfill/region.py"]
+          }
+        ],
+        "tool_calls": 6,
+        "reviews": 1
+      }
+    },
+    "complete": {
+      "baseline": {
+        "delivered": true,
+        "requests": [
+          {
+            "notes": {},
+            "literal": [],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [],
+            "n": 1,
+            "role": "parent",
+            "request_bytes": 14209,
+            "missing_rules": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ]
+          },
+          {
+            "notes": {},
+            "literal": [
+              "orders/entry.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "price/catalog.py",
+              "fulfill/shipping.py",
+              "fulfill/region.py"
+            ],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ],
+            "n": 2,
+            "role": "parent",
+            "request_bytes": 22404,
+            "missing_rules": []
+          },
+          {
+            "notes": {},
+            "literal": [
+              "orders/entry.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "price/catalog.py",
+              "fulfill/shipping.py",
+              "fulfill/region.py"
+            ],
+            "original_draft": true,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ],
+            "n": 3,
+            "role": "parent",
+            "request_bytes": 23380,
+            "missing_rules": []
+          }
+        ],
+        "tool_calls": 6,
+        "reviews": 1
+      },
+      "off": {
+        "delivered": true,
+        "requests": [
+          {
+            "notes": {},
+            "literal": [],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [],
+            "n": 1,
+            "role": "parent",
+            "request_bytes": 14209,
+            "missing_rules": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ]
+          },
+          {
+            "notes": {},
+            "literal": [
+              "orders/entry.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "price/catalog.py",
+              "fulfill/shipping.py",
+              "fulfill/region.py"
+            ],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ],
+            "n": 2,
+            "role": "parent",
+            "request_bytes": 22404,
+            "missing_rules": []
+          },
+          {
+            "notes": {},
+            "literal": [
+              "orders/entry.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "price/catalog.py",
+              "fulfill/shipping.py",
+              "fulfill/region.py"
+            ],
+            "original_draft": true,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ],
+            "n": 3,
+            "role": "parent",
+            "request_bytes": 23380,
+            "missing_rules": []
+          }
+        ],
+        "tool_calls": 6,
+        "reviews": 1
+      },
+      "gaps": {
+        "delivered": true,
+        "requests": [
+          {
+            "notes": {},
+            "literal": [],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [],
+            "n": 1,
+            "role": "parent",
+            "request_bytes": 14209,
+            "missing_rules": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ]
+          },
+          {
+            "notes": {},
+            "literal": [
+              "orders/entry.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "price/catalog.py",
+              "fulfill/shipping.py",
+              "fulfill/region.py"
+            ],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ],
+            "n": 2,
+            "role": "parent",
+            "request_bytes": 22404,
+            "missing_rules": []
+          },
+          {
+            "notes": {},
+            "literal": [
+              "orders/entry.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "price/catalog.py",
+              "fulfill/shipping.py",
+              "fulfill/region.py"
+            ],
+            "original_draft": true,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ],
+            "n": 3,
+            "role": "parent",
+            "request_bytes": 23380,
+            "missing_rules": []
+          }
+        ],
+        "tool_calls": 6,
+        "reviews": 1
+      },
+      "review": {
+        "delivered": true,
+        "requests": [
+          {
+            "notes": {},
+            "literal": [],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [],
+            "n": 1,
+            "role": "parent",
+            "request_bytes": 14209,
+            "missing_rules": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ]
+          },
+          {
+            "notes": {},
+            "literal": [
+              "orders/entry.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "price/catalog.py",
+              "fulfill/shipping.py",
+              "fulfill/region.py"
+            ],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ],
+            "n": 2,
+            "role": "parent",
+            "request_bytes": 22404,
+            "missing_rules": []
+          },
+          {
+            "notes": {
+              "source_review": {
+                "content": {
+                  "check": "Trace each result from the original inputs and current sources. Recompute quantities, units and branch conditions independently, then compare with the draft. Correct discrepancies and preserve the requested format.",
+                  "draft_in_request": true,
+                  "present": [
+                    ["orders/entry.py", 1, 19],
+                    ["price/quote.py", 1, 7],
+                    ["price/promotions.py", 1, 4],
+                    ["price/catalog.py", 1, 4],
+                    ["fulfill/shipping.py", 1, 7],
+                    ["fulfill/region.py", 147, 152]
+                  ],
+                  "scope": "direct read pages [path,first,last]"
+                },
+                "bytes": 542
+              }
+            },
+            "literal": [
+              "orders/entry.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "price/catalog.py",
+              "fulfill/shipping.py",
+              "fulfill/region.py"
+            ],
+            "original_draft": true,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ],
+            "n": 3,
+            "role": "parent",
+            "request_bytes": 23923,
+            "missing_rules": []
+          }
+        ],
+        "tool_calls": 6,
+        "reviews": 1
+      },
+      "both": {
+        "delivered": true,
+        "requests": [
+          {
+            "notes": {},
+            "literal": [],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [],
+            "n": 1,
+            "role": "parent",
+            "request_bytes": 14209,
+            "missing_rules": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ]
+          },
+          {
+            "notes": {},
+            "literal": [
+              "orders/entry.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "price/catalog.py",
+              "fulfill/shipping.py",
+              "fulfill/region.py"
+            ],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ],
+            "n": 2,
+            "role": "parent",
+            "request_bytes": 22404,
+            "missing_rules": []
+          },
+          {
+            "notes": {
+              "source_review": {
+                "content": {
+                  "check": "Trace each result from the original inputs and current sources. Recompute quantities, units and branch conditions independently, then compare with the draft. Correct discrepancies and preserve the requested format.",
+                  "draft_in_request": true,
+                  "present": [
+                    ["orders/entry.py", 1, 19],
+                    ["price/quote.py", 1, 7],
+                    ["price/promotions.py", 1, 4],
+                    ["price/catalog.py", 1, 4],
+                    ["fulfill/shipping.py", 1, 7],
+                    ["fulfill/region.py", 147, 152]
+                  ],
+                  "scope": "direct read pages [path,first,last]"
+                },
+                "bytes": 542
+              }
+            },
+            "literal": [
+              "orders/entry.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "price/catalog.py",
+              "fulfill/shipping.py",
+              "fulfill/region.py"
+            ],
+            "original_draft": true,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ],
+            "n": 3,
+            "role": "parent",
+            "request_bytes": 23923,
+            "missing_rules": []
+          }
+        ],
+        "tool_calls": 6,
+        "reviews": 1
+      },
+      "independent": {
+        "delivered": true,
+        "requests": [
+          {
+            "notes": {},
+            "literal": [],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [],
+            "n": 1,
+            "role": "parent",
+            "request_bytes": 14209,
+            "missing_rules": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ]
+          },
+          {
+            "notes": {},
+            "literal": [
+              "orders/entry.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "price/catalog.py",
+              "fulfill/shipping.py",
+              "fulfill/region.py"
+            ],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ],
+            "n": 2,
+            "role": "parent",
+            "request_bytes": 22404,
+            "missing_rules": []
+          },
+          {
+            "notes": {
+              "source_review": {
+                "content": {
+                  "check": "Independently derive the requested answer from the original inputs and source pages. Check each branch and intermediate quantity, including units and rounding. Return the complete answer in the requested format.",
+                  "draft_in_request": false,
+                  "draft_withheld": true,
+                  "present": [
+                    ["orders/entry.py", 1, 19],
+                    ["price/quote.py", 1, 7],
+                    ["price/promotions.py", 1, 4],
+                    ["price/catalog.py", 1, 4],
+                    ["fulfill/shipping.py", 1, 7],
+                    ["fulfill/region.py", 147, 152]
+                  ],
+                  "scope": "direct read pages [path,first,last]"
+                },
+                "bytes": 564
+              }
+            },
+            "literal": [
+              "orders/entry.py",
+              "price/quote.py",
+              "price/promotions.py",
+              "price/catalog.py",
+              "fulfill/shipping.py",
+              "fulfill/region.py"
+            ],
+            "original_draft": false,
+            "tool_bytes": 8710,
+            "tool_hash": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "direct": [
+              "fulfill/region.py",
+              "fulfill/shipping.py",
+              "orders/entry.py",
+              "price/catalog.py",
+              "price/promotions.py",
+              "price/quote.py"
+            ],
+            "n": 3,
+            "role": "parent",
+            "request_bytes": 22945,
+            "missing_rules": []
+          }
+        ],
+        "tool_calls": 6,
+        "reviews": 1
+      }
+    }
+  }
+}

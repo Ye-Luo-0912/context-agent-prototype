@@ -3630,7 +3630,63 @@ impl RuntimeActor {
                 final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut())
                     && hint;
         }
+        let mut mapped_reads = false;
+        if (self.services.batch_gaps || self.services.answer_review)
+            && self.services.resource_version_oracle().is_some()
+            && let Some(turn) = self.state.turn.as_ref()
+            && let Some(reads) = super::read_view::ReadCheck::collect(
+                turn,
+                self.services.batch_gaps,
+                self.services.answer_review,
+            )
+        {
+            // Only modify this temporary, already packed request. Restore
+            // the draft and its exact charge if the review note cannot fit.
+            let independent = self.services.independent_recalculation
+                && final_inputs.counterfactual.is_none()
+                && materialized.required_misses.is_empty()
+                && reads.independent(
+                    turn,
+                    &final_inputs.actual.input,
+                    &final_inputs.actual.body_cache_stats.file_body_windows,
+                );
+            let original_total = final_inputs.actual.total;
+            let mut held = if independent {
+                let draft = final_inputs.actual.input.turn_frame.steps.pop();
+                final_inputs.actual.total = final_inputs.actual.cost();
+                draft
+            } else {
+                None
+            };
+            for compact in [false, true] {
+                let Some(message) = reads.message(
+                    turn,
+                    &final_inputs.actual.input,
+                    &final_inputs.actual.body_cache_stats.file_body_windows,
+                    compact,
+                    independent,
+                ) else {
+                    continue;
+                };
+                let priced = final_inputs.price_state_note(
+                    message,
+                    extra_note_limit,
+                    wire.as_ref(),
+                    |input| self.closeout_body_bytes(input),
+                );
+                if final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut()) {
+                    mapped_reads = !compact && reads.complete_map();
+                    held = None;
+                    break;
+                }
+            }
+            if let Some(draft) = held {
+                final_inputs.actual.input.turn_frame.steps.push(draft);
+                final_inputs.actual.total = original_total;
+            }
+        }
         if self.services.context_blocks
+            && !mapped_reads
             && let Some(message) = crate::prompt::context_blocks::index(
                 &turn_frame,
                 &final_inputs.actual.input,

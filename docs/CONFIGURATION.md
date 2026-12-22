@@ -85,6 +85,29 @@ complete verified inventory of retained checkpoints. A missing or corrupt
 protected body prevents deletion. The command cannot be combined with
 an active runtime action or delegated to a remote backend.
 
+## Batch read gaps and answer review
+
+Both options are experimental, default to off and require a resource
+version oracle. Configure them separately in the operator environment.
+
+- `FOCUS_AGENT_BATCH_GAPS=1` enables a bounded `read_batch` message
+  after the first successful multi-file read batch in a turn. It needs
+  a missing or unconfirmed direct window and an available `fs.read` tool.
+- `FOCUS_AGENT_ANSWER_REVIEW=1` adds `source_review` to an existing
+  autonomous review of a read-only draft. With `FOCUS_AGENT_CONTEXT_BLOCKS=1`,
+  a constrained review of a single batch can restore shorter normal-priority
+  pages first. Higher-priority evidence keeps its existing order.
+- `FOCUS_AGENT_ANSWER_REVIEW=independent` also permits recomputation
+  without the last assistant draft for a numeric JSON object or array.
+  This requires a single successful batch over 2–8 distinct files, all
+  pages available at both decisions, current versions, intact history
+  and no provider continuation state. Otherwise the ordinary review applies.
+
+Optional messages share the existing token and wire limits. The independent
+mode restores the draft if the note cannot fit. These switches do not add
+reviews or tools, grant access, attest a result or close a task. See the
+[session guide](AGENT_RUNTIME_SESSION.md#首次批读后的缺口和答复复核).
+
 ## Turn-local read ranges
 
 Set both `FOCUS_AGENT_CONTEXT_BLOCKS=1` and `FOCUS_AGENT_READ_VIEW=1` to

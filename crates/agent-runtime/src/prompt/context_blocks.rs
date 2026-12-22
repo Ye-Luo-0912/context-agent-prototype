@@ -308,6 +308,54 @@ pub(crate) fn index(
 /// is transient, replaces the previous view and cannot materialize data.
 pub(crate) use crate::execution::read_views::ReadView;
 
+pub(crate) fn single_batch_review(full: &TurnFrame) -> bool {
+    let [
+        TurnFrameStep::AssistantToolCalls { calls, .. },
+        reads @ ..,
+        TurnFrameStep::AssistantToolCalls {
+            calls: final_calls,
+            content,
+            ..
+        },
+    ] = full.steps.as_slice()
+    else {
+        return false;
+    };
+    if calls.len() < 2
+        || reads.len() != calls.len()
+        || !final_calls.is_empty()
+        || content.trim().is_empty()
+        || calls.iter().any(|c| c.name != "fs.read")
+    {
+        return false;
+    }
+    let mut paths = std::collections::HashSet::new();
+    for step in reads {
+        let TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            ..
+        } = step
+        else {
+            return false;
+        };
+        let [touch] = facts.resource_touches() else {
+            return false;
+        };
+        if output.tool_name != "fs.read"
+            || !output.ok
+            || output.native_execution_facts().is_none()
+            || facts.may_mutate_workspace() != Some(false)
+            || !agent_contracts::file_read_window_from_output(output, touch)
+                .is_some_and(|w| w.complete)
+            || !paths.insert(&touch.path)
+        {
+            return false;
+        }
+    }
+    true
+}
+
 pub(crate) fn last_view(full: &TurnFrame) -> Option<ReadView> {
     let (_, output) = last_view_receipt(full)?;
     serde_json::from_value(output.metadata.get("read_view")?.clone()).ok()

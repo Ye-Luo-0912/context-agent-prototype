@@ -893,6 +893,15 @@ impl RuntimeActor {
         if has_oracle && self.services.range_views() {
             super::read_view::recheck_ranges(turn, &mut related_paths);
         }
+        if has_oracle
+            && let Some(reads) = super::read_view::ReadCheck::collect(
+                turn,
+                self.services.batch_gaps,
+                self.services.answer_review,
+            )
+        {
+            reads.recheck(turn, &mut related_paths);
+        }
         let check_resources = has_oracle
             && (turn.execution.has_pending_file_revalidation()
                 || turn

@@ -1,0 +1,927 @@
+{
+  "plans": {
+    "live1": {
+      "pin": "0eea0554c257f7710aa37539f33f680372a8978743814c3cda12a52912dd2a64",
+      "binary": "bee5fd0c9e939ab8fdc4461922e7f2ea60f1dcf7d6cf3bc3f0168427b434c109",
+      "reference": "183c95662dd5de8c49941bcc063ff1b019c287477c2deb0fc272f2a7c0df6c68",
+      "fixture": "f2c90ec25bccecc2ee89296274e5bd06058d51a1ced47aa7ff577f74bd7d32fe",
+      "script": "637d07d1caf669b43420743d754d74993cc868dbd1f481c83cb2b817d9d61f34",
+      "control": "ec041fb1b863f0f8fbb37fe7db70bc1b1c9c87826482ec6c6c74046dc3cef7f3",
+      "mode": "initial checkout",
+      "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+      "window": 10240,
+      "original_limits": {
+        "max_requests": 24,
+        "max_body_bytes": 98304,
+        "max_output_tokens": 3072,
+        "max_input_tokens_total": 300000,
+        "max_output_tokens_total": 50000,
+        "max_consecutive_unknown_attempts": 1,
+        "upstream_timeout_secs": 75,
+        "upstream_total_timeout_secs": 100
+      },
+      "extras": {
+        "off": {},
+        "gaps": {"FOCUS_AGENT_BATCH_GAPS": "1"},
+        "review": {"FOCUS_AGENT_ANSWER_REVIEW": "1"},
+        "both": {"FOCUS_AGENT_BATCH_GAPS": "1", "FOCUS_AGENT_ANSWER_REVIEW": "1"}
+      },
+      "scripted_decisions": {"batch": 1, "complete": 2},
+      "order": [["batch", "off"], ["batch", "gaps"], ["complete", "review"], ["complete", "off"]],
+      "runs_each": 1,
+      "synthetic_prior_grade": "1/4"
+    },
+    "ind-live": {
+      "pin": "cc6c561bf4bcc6a7ebd669306ec59d85b11fe50316eeb759b951e4cd5532e0a4",
+      "binary": "41088d6c86a8226aa1d2e7db781bc629227bc326829544862728b72615dc8874",
+      "reference": "183c95662dd5de8c49941bcc063ff1b019c287477c2deb0fc272f2a7c0df6c68",
+      "fixture": "f2c90ec25bccecc2ee89296274e5bd06058d51a1ced47aa7ff577f74bd7d32fe",
+      "script": "73d3d755bbee502823647343bab01c768e95380a8396b200a8ce222185747394",
+      "control": "043d812b02ff12e53b3b06621b21a91c2e077fa76d9c693ff0aecb77998e5ce1",
+      "mode": "initial checkout",
+      "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+      "window": 10240,
+      "original_limits": {
+        "max_requests": 24,
+        "max_body_bytes": 98304,
+        "max_output_tokens": 3072,
+        "max_input_tokens_total": 300000,
+        "max_output_tokens_total": 50000,
+        "max_consecutive_unknown_attempts": 1,
+        "upstream_timeout_secs": 75,
+        "upstream_total_timeout_secs": 100
+      },
+      "extras": {
+        "off": {},
+        "gaps": {"FOCUS_AGENT_BATCH_GAPS": "1"},
+        "review": {"FOCUS_AGENT_ANSWER_REVIEW": "1"},
+        "both": {"FOCUS_AGENT_BATCH_GAPS": "1", "FOCUS_AGENT_ANSWER_REVIEW": "1"},
+        "independent": {"FOCUS_AGENT_ANSWER_REVIEW": "independent"}
+      },
+      "scripted_decisions": {"batch": 1, "complete": 2},
+      "order": [["complete", "independent"]],
+      "runs_each": 1,
+      "synthetic_prior_grade": "1/4"
+    }
+  },
+  "arms": {
+    "batch-off": {
+      "plan": "live1",
+      "scripted": 1,
+      "delivered": true,
+      "review_count": 1,
+      "identical_to_draft": null,
+      "grade": {
+        "passed": false,
+        "status": "scored",
+        "unexpected_scenarios": [],
+        "scenarios": {
+          "cedar_free": {"result_exact": false, "missing_sources": [], "unrecognized_sources": []},
+          "alder_island": {"result_exact": false, "missing_sources": [], "unrecognized_sources": []},
+          "oak_forbidden": {"result_exact": true, "missing_sources": [], "unrecognized_sources": []},
+          "cedar_paid": {"result_exact": false, "missing_sources": [], "unrecognized_sources": []}
+        }
+      },
+      "answers": [
+        {
+          "id": "cedar_free",
+          "result": {"zone": "inland", "rule": "member_bundle", "discount": 0, "shipping": 0, "total": 0},
+          "sources": [
+            "orders/entry.py",
+            "fulfill/region.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {"zone": "island", "rule": "coupon", "discount": 240, "shipping": 0, "total": 360},
+          "sources": [
+            "orders/entry.py",
+            "fulfill/region.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {"error": "route_forbidden"},
+          "sources": ["orders/entry.py", "fulfill/region.py", "price/catalog.py"]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {"zone": "metro", "rule": "coupon", "discount": 240, "shipping": 0, "total": 160},
+          "sources": [
+            "orders/entry.py",
+            "fulfill/region.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "usage": {
+        "free": {
+          "requests": 7,
+          "input": 55497,
+          "output": 1191,
+          "cache_hits": 28928,
+          "cache_basis": 55497,
+          "cache_write_unknown": 7,
+          "cash": "0",
+          "cash_receipts": 7
+        }
+      },
+      "ledger_tip": "9e2feb434703882ba513b017423ba14613b7aaf74f5d807efc33b719e2dac8b3",
+      "tool_counts": {"fs.read": 17},
+      "stats": {
+        "counts": {
+          "reads": 17,
+          "same_range_in_task": 11,
+          "same_range_in_phase": 11,
+          "range_in_dispatch": 0,
+          "same_in_phase_and_in_dispatch": 0,
+          "rendered_page_reused": 5
+        },
+        "motives": {"first": 6, "checked-fresh": 11},
+        "failures": {}
+      },
+      "hashes": {
+        "native.jsonl": "eb0b37e5d919cb9d5b3ddb77dc62dd7247999dcb18cb54ba45e6fdd044eaf3ae",
+        "review.json": "41ba4e29a204d9d63195f4893e3515d077583ac5b5d3a6cd04d2cd80b691b885",
+        "judge.json": "d2a46302e89cc94227fa9b6b6966cd5b54507fe9850f5c08b2b481d86aaf34d6",
+        "tail/wire.json": "d06327305c3437b6691f1b5dc29b148d2a5f338d4f92025c878d1d30c767ae0a",
+        "tail/attempts.jsonl": "60da9fbe763afe206e300b102086312c474da94e9b579c287bc6d8d50aafb9dd",
+        "wire.json": "1058070678d0c8e39f0849aa7c98c9d9491b9e8b45695b2e7c8234eebe26a380"
+      },
+      "notes": {},
+      "token_columns": ["input_tokens", "cached_input_tokens", "output_tokens"],
+      "real_requests": [
+        {
+          "n": 2,
+          "tokens": [6913, 6400, 122],
+          "bytes": 23015,
+          "schema_bytes": 8710,
+          "markers": ["index"],
+          "draft_visible": false,
+          "missing": ["price/catalog.py", "price/promotions.py", "price/quote.py"],
+          "actions": [
+            {"tool": "fs.read", "args": {"path": "price/catalog.py"}, "ok": true},
+            {"tool": "fs.read", "args": {"path": "price/quote.py"}, "ok": true},
+            {"tool": "fs.read", "args": {"path": "price/promotions.py"}, "ok": true}
+          ]
+        },
+        {
+          "n": 3,
+          "tokens": [8205, 768, 87],
+          "bytes": 26622,
+          "schema_bytes": 8999,
+          "markers": ["index", "keep"],
+          "draft_visible": false,
+          "missing": ["fulfill/region.py", "fulfill/shipping.py"],
+          "actions": [
+            {"tool": "fs.read", "args": {"path": "fulfill/region.py"}, "ok": true},
+            {"tool": "fs.read", "args": {"path": "fulfill/shipping.py"}, "ok": true}
+          ]
+        },
+        {
+          "n": 4,
+          "tokens": [8063, 3840, 81],
+          "bytes": 26978,
+          "schema_bytes": 8999,
+          "markers": ["index", "keep"],
+          "draft_visible": false,
+          "missing": ["price/catalog.py"],
+          "actions": [{"tool": "fs.read", "args": {"end_line": 67, "path": "price/catalog.py", "start_line": 1}, "ok": true}]
+        },
+        {
+          "n": 5,
+          "tokens": [7944, 3840, 225],
+          "bytes": 25396,
+          "schema_bytes": 8999,
+          "markers": ["index", "keep"],
+          "draft_visible": false,
+          "missing": ["fulfill/region.py", "price/promotions.py", "price/quote.py"],
+          "actions": [
+            {"tool": "fs.read", "args": {"end_line": 20, "path": "price/quote.py", "start_line": 1}, "ok": true},
+            {"tool": "fs.read", "args": {"end_line": 20, "path": "price/promotions.py", "start_line": 1}, "ok": true},
+            {"tool": "fs.read", "args": {"end_line": 160, "path": "fulfill/region.py", "start_line": 1}, "ok": true}
+          ]
+        },
+        {
+          "n": 6,
+          "tokens": [7950, 3840, 261],
+          "bytes": 26483,
+          "schema_bytes": 8999,
+          "markers": ["index", "keep"],
+          "draft_visible": false,
+          "missing": ["fulfill/shipping.py", "price/catalog.py"],
+          "actions": []
+        },
+        {
+          "n": 7,
+          "tokens": [8172, 6400, 154],
+          "bytes": 27458,
+          "schema_bytes": 8999,
+          "markers": ["index", "keep"],
+          "draft_visible": false,
+          "missing": ["fulfill/shipping.py", "price/catalog.py"],
+          "actions": [
+            {"tool": "fs.read", "args": {"end_line": 80, "path": "price/catalog.py", "start_line": 1}, "ok": true},
+            {"tool": "fs.read", "args": {"end_line": 10, "path": "fulfill/shipping.py", "start_line": 1}, "ok": true}
+          ]
+        },
+        {
+          "n": 8,
+          "tokens": [8250, 3840, 261],
+          "bytes": 26686,
+          "schema_bytes": 8999,
+          "markers": ["index", "keep"],
+          "draft_visible": false,
+          "missing": ["fulfill/region.py", "price/promotions.py", "price/quote.py"],
+          "actions": []
+        }
+      ]
+    },
+    "batch-gaps": {
+      "plan": "live1",
+      "scripted": 1,
+      "delivered": true,
+      "review_count": 1,
+      "identical_to_draft": null,
+      "grade": {
+        "passed": false,
+        "status": "scored",
+        "unexpected_scenarios": [],
+        "scenarios": {
+          "cedar_free": {"result_exact": true, "missing_sources": [], "unrecognized_sources": []},
+          "alder_island": {"result_exact": true, "missing_sources": [], "unrecognized_sources": []},
+          "oak_forbidden": {"result_exact": true, "missing_sources": [], "unrecognized_sources": []},
+          "cedar_paid": {"result_exact": false, "missing_sources": [], "unrecognized_sources": []}
+        }
+      },
+      "answers": [
+        {
+          "id": "cedar_free",
+          "result": {"zone": "metro", "rule": "member_bundle", "discount": 375, "shipping": 0, "total": 3375},
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {"zone": "island", "rule": "coupon", "discount": 240, "shipping": 625, "total": 3370},
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {"error": "route_forbidden"},
+          "sources": ["orders/entry.py", "price/catalog.py", "fulfill/region.py"]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {"zone": "metro", "rule": "coupon", "discount": 240, "shipping": 375, "total": 2635},
+          "sources": [
+            "orders/entry.py",
+            "price/catalog.py",
+            "fulfill/region.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "usage": {
+        "free": {
+          "requests": 16,
+          "input": 129050,
+          "output": 2944,
+          "cache_hits": 72704,
+          "cache_basis": 129050,
+          "cache_write_unknown": 16,
+          "cash": "0",
+          "cash_receipts": 16
+        }
+      },
+      "ledger_tip": "0ba6a3720774e8d9962081e7def3c7e0e2bfcb12c8a5a9df66e44e4500e4f510",
+      "tool_counts": {"fs.read": 37, "project.memory": 1},
+      "stats": {
+        "counts": {
+          "reads": 37,
+          "same_range_in_task": 26,
+          "same_range_in_phase": 26,
+          "range_in_dispatch": 4,
+          "same_in_phase_and_in_dispatch": 4,
+          "rendered_page_reused": 5
+        },
+        "motives": {"first": 6, "checked-fresh": 27, "body-visible-current": 4},
+        "failures": {}
+      },
+      "hashes": {
+        "native.jsonl": "fa7d059c527c47bd3fa3e676ae16bfa390f35ecab441d7377237cbc9b7ee6775",
+        "review.json": "2b9b4f20453916c0f53fb58633f4d59d1014214f5362f1417e908987181c6848",
+        "judge.json": "37ce6566c1b6b5f007fa4c5761402670e6a20683f86b0296225d07a038aceff7",
+        "tail/wire.json": "9fc6408485cf8bbdab6e00899b25e68b6b08ca65c71a9594ee7ffef2879ddfd4",
+        "tail/attempts.jsonl": "e37bdc9194dc5f5c3109d858ca86232d04ba6c12af919a16106374562a1f5103",
+        "wire.json": "a7b0e331320f8a58b02f2f14ad2a4235b52753de335d376848a68948bf33b042"
+      },
+      "notes": {
+        "2": {
+          "read_batch": {
+            "content": {
+              "option": "If a gap could change the answer, read just the needed lines. Otherwise finish from the evidence available.",
+              "outside": [["price/quote.py", 1, 7], ["price/promotions.py", 1, 4], ["price/catalog.py", 1, 67]],
+              "present": [["orders/entry.py", 1, 19], ["fulfill/shipping.py", 1, 7], ["fulfill/region.py", 1, 152]],
+              "scope": "direct read pages [path,first,last]"
+            },
+            "bytes": 420
+          }
+        }
+      },
+      "token_columns": ["input_tokens", "cached_input_tokens", "output_tokens"],
+      "real_requests": [
+        {
+          "n": 2,
+          "tokens": [6962, 6144, 224],
+          "bytes": 23181,
+          "schema_bytes": 8710,
+          "markers": ["read_batch"],
+          "draft_visible": false,
+          "missing": ["price/catalog.py", "price/promotions.py", "price/quote.py"],
+          "actions": [
+            {"tool": "fs.read", "args": {"end_line": 20, "path": "price/quote.py", "start_line": 1}, "ok": true},
+            {"tool": "fs.read", "args": {"end_line": 20, "path": "price/promotions.py", "start_line": 1}, "ok": true},
+            {"tool": "fs.read", "args": {"end_line": 80, "path": "price/catalog.py", "start_line": 1}, "ok": true}
+          ]
+        },
+        {
+          "n": 3,
+          "tokens": [8308, 4096, 155],
+          "bytes": 26721,
+          "schema_bytes": 8999,
+          "markers": ["index", "keep"],
+          "draft_visible": false,
+          "missing": ["fulfill/region.py", "fulfill/shipping.py"],
+          "actions": [
+            {"tool": "fs.read", "args": {"end_line": 60, "path": "fulfill/shipping.py", "start_line": 1}, "ok": true},
+            {"tool": "fs.read", "args": {"end_line": 200, "path": "fulfill/region.py", "start_line": 100}, "ok": true}
+          ]
+        },
+        {
+          "n": 4,
+          "tokens": [8855, 6656, 81],
+          "bytes": 28058,
+          "schema_bytes": 8999,
+          "markers": ["keep"],
+          "draft_visible": false,
+          "missing": ["orders/entry.py"],
+          "actions": [{"tool": "fs.read", "args": {"end_line": 19, "path": "orders/entry.py", "start_line": 1}, "ok": true}]
+        },
+        {
+          "n": 5,
+          "tokens": [8720, 3840, 153],
+          "bytes": 27771,
+          "schema_bytes": 8999,
+          "markers": ["keep"],
+          "draft_visible": false,
+          "missing": ["price/quote.py"],
+          "actions": [
+            {"tool": "fs.read", "args": {"end_line": 10, "path": "price/quote.py", "start_line": 1}, "ok": true},
+            {"tool": "fs.read", "args": {"end_line": 5, "path": "price/promotions.py", "start_line": 1}, "ok": true}
+          ]
+        },
+        {
+          "n": 6,
+          "tokens": [7303, 5376, 153],
+          "bytes": 24143,
+          "schema_bytes": 8999,
+          "markers": ["index", "keep"],
+          "draft_visible": false,
+          "missing": ["price/catalog.py"],
+          "actions": [
+            {"tool": "fs.read", "args": {"end_line": 67, "path": "price/catalog.py", "start_line": 1}, "ok": true},
+            {"tool": "fs.read", "args": {"end_line": 30, "path": "fulfill/region.py", "start_line": 1}, "ok": true}
+          ]
+        },
+        {
+          "n": 7,
+          "tokens": [8756, 1792, 155],
+          "bytes": 27893,
+          "schema_bytes": 8392,
+          "markers": ["index", "keep"],
+          "draft_visible": false,
+          "missing": ["fulfill/region.py", "fulfill/shipping.py"],
+          "actions": [
+            {"tool": "fs.read", "args": {"end_line": 152, "path": "fulfill/region.py", "start_line": 100}, "ok": true},
+            {"tool": "fs.read", "args": {"end_line": 7, "path": "fulfill/shipping.py", "start_line": 1}, "ok": true}
+          ]
+        },
+        {
+          "n": 8,
+          "tokens": [8803, 3840, 224],
+          "bytes": 28141,
+          "schema_bytes": 8392,
+          "markers": ["keep"],
+          "draft_visible": false,
+          "missing": ["orders/entry.py", "price/promotions.py", "price/quote.py"],
+          "actions": [
+            {"tool": "fs.read", "args": {"end_line": 60, "path": "orders/entry.py", "start_line": 1}, "ok": true},
+            {"tool": "fs.read", "args": {"end_line": 60, "path": "price/quote.py", "start_line": 1}, "ok": true},
+            {"tool": "fs.read", "args": {"end_line": 60, "path": "price/promotions.py", "start_line": 1}, "ok": true}
+          ]
+        },
+        {
+          "n": 9,
+          "tokens": [7050, 3840, 264],
+          "bytes": 23274,
+          "schema_bytes": 8999,
+          "markers": ["index", "keep"],
+          "draft_visible": false,
+          "missing": ["price/catalog.py"],
+          "actions": []
+        },
+        {
+          "n": 10,
+          "tokens": [7330, 5888, 65],
+          "bytes": 24355,
+          "schema_bytes": 8999,
+          "markers": ["index", "keep"],
+          "draft_visible": false,
+          "missing": ["price/catalog.py"],
+          "actions": [{"tool": "project.memory", "args": {"op": "search", "query": "checkout audit"}, "ok": true, "matches": 0}]
+        },
+        {
+          "n": 11,
+          "tokens": [7321, 6144, 153],
+          "bytes": 24243,
+          "schema_bytes": 8999,
+          "markers": ["index", "keep"],
+          "draft_visible": false,
+          "missing": ["price/catalog.py"],
+          "actions": [
+            {"tool": "fs.read", "args": {"end_line": 67, "path": "price/catalog.py", "start_line": 1}, "ok": true},
+            {"tool": "fs.read", "args": {"end_line": 30, "path": "fulfill/region.py", "start_line": 1}, "ok": true}
+          ]
+        },
+        {
+          "n": 12,
+          "tokens": [8671, 3840, 226],
+          "bytes": 27873,
+          "schema_bytes": 8999,
+          "markers": ["keep"],
+          "draft_visible": false,
+          "missing": ["fulfill/region.py", "fulfill/shipping.py", "price/quote.py"],
+          "actions": [
+            {"tool": "fs.read", "args": {"end_line": 200, "path": "fulfill/region.py", "start_line": 95}, "ok": true},
+            {"tool": "fs.read", "args": {"end_line": 200, "path": "fulfill/shipping.py", "start_line": 1}, "ok": true},
+            {"tool": "fs.read", "args": {"end_line": 200, "path": "price/quote.py", "start_line": 1}, "ok": true}
+          ]
+        },
+        {
+          "n": 13,
+          "tokens": [8173, 3840, 153],
+          "bytes": 27310,
+          "schema_bytes": 8999,
+          "markers": ["index", "keep"],
+          "draft_visible": false,
+          "missing": ["price/catalog.py", "price/promotions.py"],
+          "actions": [
+            {"tool": "fs.read", "args": {"end_line": 67, "path": "price/catalog.py", "start_line": 1}, "ok": true},
+            {"tool": "fs.read", "args": {"end_line": 4, "path": "price/promotions.py", "start_line": 1}, "ok": true}
+          ]
+        },
+        {
+          "n": 14,
+          "tokens": [8898, 5376, 81],
+          "bytes": 28301,
+          "schema_bytes": 8999,
+          "markers": ["index", "keep"],
+          "draft_visible": false,
+          "missing": ["orders/entry.py"],
+          "actions": [{"tool": "fs.read", "args": {"end_line": 19, "path": "orders/entry.py", "start_line": 1}, "ok": true}]
+        },
+        {
+          "n": 15,
+          "tokens": [8354, 3840, 82],
+          "bytes": 26645,
+          "schema_bytes": 8999,
+          "markers": ["index", "keep"],
+          "draft_visible": false,
+          "missing": ["fulfill/region.py"],
+          "actions": [{"tool": "fs.read", "args": {"end_line": 95, "path": "fulfill/region.py", "start_line": 1}, "ok": true}]
+        },
+        {
+          "n": 16,
+          "tokens": [7023, 4352, 512],
+          "bytes": 23367,
+          "schema_bytes": 8999,
+          "markers": ["index", "keep"],
+          "draft_visible": false,
+          "missing": ["fulfill/region.py", "fulfill/shipping.py", "price/catalog.py", "price/quote.py"],
+          "actions": [
+            {"tool": "fs.read", "args": {"end_line": 7, "path": "price/quote.py", "start_line": 1}, "ok": true},
+            {"tool": "fs.read", "args": {"end_line": 30, "path": "price/catalog.py", "start_line": 1}, "ok": true},
+            {"tool": "fs.read", "args": {"end_line": 30, "path": "fulfill/region.py", "start_line": 1}, "ok": true},
+            {"tool": "fs.read", "args": {"end_line": 152, "path": "fulfill/region.py", "start_line": 95}, "ok": true},
+            {"tool": "fs.read", "args": {"end_line": 7, "path": "fulfill/shipping.py", "start_line": 1}, "ok": true},
+            {"tool": "fs.read", "args": {"end_line": 4, "path": "price/promotions.py", "start_line": 1}, "ok": true},
+            {"tool": "fs.read", "args": {"end_line": 19, "path": "orders/entry.py", "start_line": 1}, "ok": true}
+          ]
+        },
+        {
+          "n": 17,
+          "tokens": [8523, 3840, 263],
+          "bytes": 27585,
+          "schema_bytes": 8392,
+          "markers": ["index", "keep"],
+          "draft_visible": false,
+          "missing": [],
+          "actions": []
+        }
+      ]
+    },
+    "complete-review": {
+      "plan": "live1",
+      "scripted": 2,
+      "delivered": true,
+      "review_count": 1,
+      "identical_to_draft": true,
+      "grade": {
+        "passed": false,
+        "status": "scored",
+        "unexpected_scenarios": [],
+        "scenarios": {
+          "cedar_free": {"result_exact": false, "missing_sources": [], "unrecognized_sources": []},
+          "alder_island": {"result_exact": false, "missing_sources": [], "unrecognized_sources": []},
+          "oak_forbidden": {"result_exact": true, "missing_sources": [], "unrecognized_sources": []},
+          "cedar_paid": {"result_exact": false, "missing_sources": [], "unrecognized_sources": []}
+        }
+      },
+      "answers": [
+        {
+          "id": "cedar_free",
+          "result": {"zone": "metro", "rule": "coupon", "discount": 100, "shipping": 0, "total": 500},
+          "sources": [
+            "orders/entry.py",
+            "price/quote.py",
+            "price/catalog.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {"zone": "island", "rule": "coupon", "discount": 150, "shipping": 875, "total": 1325},
+          "sources": [
+            "orders/entry.py",
+            "price/quote.py",
+            "price/catalog.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {"error": "route_forbidden"},
+          "sources": ["orders/entry.py", "price/catalog.py", "fulfill/region.py"]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {"zone": "metro", "rule": "coupon", "discount": 100, "shipping": 450, "total": 650},
+          "sources": [
+            "orders/entry.py",
+            "price/quote.py",
+            "price/catalog.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "usage": {
+        "free": {
+          "requests": 1,
+          "input": 7366,
+          "output": 260,
+          "cache_hits": 3840,
+          "cache_basis": 7366,
+          "cache_write_unknown": 1,
+          "cash": "0",
+          "cash_receipts": 1
+        }
+      },
+      "ledger_tip": "851257ee46ba9bad27a3fc32f9f93015e9d0f7c78485f9bf99a56dec3a4ac4c1",
+      "tool_counts": {"fs.read": 6},
+      "stats": {
+        "counts": {
+          "reads": 6,
+          "same_range_in_task": 0,
+          "same_range_in_phase": 0,
+          "range_in_dispatch": 0,
+          "same_in_phase_and_in_dispatch": 0,
+          "rendered_page_reused": 0
+        },
+        "motives": {"first": 6},
+        "failures": {}
+      },
+      "hashes": {
+        "native.jsonl": "9b4f075fd80439da90c56af0ff58fc8d986ee1686469099e5da5bcdb017104b3",
+        "review.json": "a8c6e09c80d35d799cfaee5250107cbe0698616a41b7142c17d0bbc334bb385b",
+        "judge.json": "d2a46302e89cc94227fa9b6b6966cd5b54507fe9850f5c08b2b481d86aaf34d6",
+        "tail/wire.json": "080fc2d638474551dbc51bf3c4904069f61cc8b65ef91ed52e257004b9c175fc",
+        "tail/attempts.jsonl": "fff2eb53d216f2d7ea7b4a1f7f4cc935e2865d66d5b31dade7e51e31b61266ae",
+        "wire.json": "df8db9a42e06ac5d104e97f6911eb0e79632cac51c4e62358ab889671c24eae7"
+      },
+      "notes": {
+        "3": {
+          "source_review": {
+            "content": {
+              "check": "Trace each result from the original inputs and current sources. Recompute quantities, units and branch conditions independently, then compare with the draft. Correct discrepancies and preserve the requested format.",
+              "draft_in_request": true,
+              "present": [
+                ["orders/entry.py", 1, 19],
+                ["price/quote.py", 1, 7],
+                ["price/promotions.py", 1, 4],
+                ["price/catalog.py", 1, 4],
+                ["fulfill/shipping.py", 1, 7],
+                ["fulfill/region.py", 147, 152]
+              ],
+              "scope": "direct read pages [path,first,last]"
+            },
+            "bytes": 542
+          }
+        }
+      },
+      "token_columns": ["input_tokens", "cached_input_tokens", "output_tokens"],
+      "real_requests": [
+        {
+          "n": 3,
+          "tokens": [7366, 3840, 260],
+          "bytes": 23921,
+          "schema_bytes": 8710,
+          "markers": ["source_review"],
+          "draft_visible": true,
+          "missing": [],
+          "actions": []
+        }
+      ]
+    },
+    "complete-off": {
+      "plan": "live1",
+      "scripted": 2,
+      "delivered": true,
+      "review_count": 1,
+      "identical_to_draft": true,
+      "grade": {
+        "passed": false,
+        "status": "scored",
+        "unexpected_scenarios": [],
+        "scenarios": {
+          "cedar_free": {"result_exact": false, "missing_sources": [], "unrecognized_sources": []},
+          "alder_island": {"result_exact": false, "missing_sources": [], "unrecognized_sources": []},
+          "oak_forbidden": {"result_exact": true, "missing_sources": [], "unrecognized_sources": []},
+          "cedar_paid": {"result_exact": false, "missing_sources": [], "unrecognized_sources": []}
+        }
+      },
+      "answers": [
+        {
+          "id": "cedar_free",
+          "result": {"zone": "metro", "rule": "coupon", "discount": 100, "shipping": 0, "total": 500},
+          "sources": [
+            "orders/entry.py",
+            "price/quote.py",
+            "price/catalog.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {"zone": "island", "rule": "coupon", "discount": 150, "shipping": 875, "total": 1325},
+          "sources": [
+            "orders/entry.py",
+            "price/quote.py",
+            "price/catalog.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {"error": "route_forbidden"},
+          "sources": ["orders/entry.py", "price/catalog.py", "fulfill/region.py"]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {"zone": "metro", "rule": "coupon", "discount": 100, "shipping": 450, "total": 650},
+          "sources": [
+            "orders/entry.py",
+            "price/quote.py",
+            "price/catalog.py",
+            "price/promotions.py",
+            "fulfill/region.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "usage": {
+        "free": {
+          "requests": 1,
+          "input": 7260,
+          "output": 260,
+          "cache_hits": 5632,
+          "cache_basis": 7260,
+          "cache_write_unknown": 1,
+          "cash": "0",
+          "cash_receipts": 1
+        }
+      },
+      "ledger_tip": "1afec7f52b4c544b222a396eb759ef3536c9ed95737bf4eb19af4e2357ee0574",
+      "tool_counts": {"fs.read": 6},
+      "stats": {
+        "counts": {
+          "reads": 6,
+          "same_range_in_task": 0,
+          "same_range_in_phase": 0,
+          "range_in_dispatch": 0,
+          "same_in_phase_and_in_dispatch": 0,
+          "rendered_page_reused": 0
+        },
+        "motives": {"first": 6},
+        "failures": {}
+      },
+      "hashes": {
+        "native.jsonl": "e3e7333206f0203f6de67e63b8ed3ae2eb87c4fa1b5a6b3acff65c3eb4e4d482",
+        "review.json": "50299321b8c20ba18c0c790d6188f445433850f53d3c98168fdb1e8dfa5963f8",
+        "judge.json": "d2a46302e89cc94227fa9b6b6966cd5b54507fe9850f5c08b2b481d86aaf34d6",
+        "tail/wire.json": "84d3adeaf09b98de7dd9d4029f042d6ffbc7e5089c5bea137f04c5c464e145b1",
+        "tail/attempts.jsonl": "dbda49413a3c08a7c5f150a97eb249b71b0dce3b17761a1f72089d96baedce72",
+        "wire.json": "e186549023d1dbafe5c6205334b958f2a8b4b9288fbd8cc30a58b344106a6f6f"
+      },
+      "notes": {},
+      "token_columns": ["input_tokens", "cached_input_tokens", "output_tokens"],
+      "real_requests": [
+        {
+          "n": 3,
+          "tokens": [7260, 5632, 260],
+          "bytes": 23378,
+          "schema_bytes": 8710,
+          "markers": [],
+          "draft_visible": true,
+          "missing": [],
+          "actions": []
+        }
+      ]
+    },
+    "complete-independent": {
+      "plan": "ind-live",
+      "scripted": 2,
+      "delivered": true,
+      "review_count": 1,
+      "identical_to_draft": false,
+      "grade": {
+        "passed": true,
+        "status": "scored",
+        "unexpected_scenarios": [],
+        "scenarios": {
+          "cedar_free": {"result_exact": true, "missing_sources": [], "unrecognized_sources": []},
+          "alder_island": {"result_exact": true, "missing_sources": [], "unrecognized_sources": []},
+          "oak_forbidden": {"result_exact": true, "missing_sources": [], "unrecognized_sources": []},
+          "cedar_paid": {"result_exact": true, "missing_sources": [], "unrecognized_sources": []}
+        }
+      },
+      "answers": [
+        {
+          "id": "cedar_free",
+          "result": {"zone": "metro", "rule": "member_bundle", "discount": 375, "shipping": 0, "total": 3375},
+          "sources": [
+            "orders/entry.py",
+            "fulfill/region.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "alder_island",
+          "result": {"zone": "island", "rule": "coupon", "discount": 240, "shipping": 625, "total": 3370},
+          "sources": [
+            "orders/entry.py",
+            "fulfill/region.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        },
+        {
+          "id": "oak_forbidden",
+          "result": {"error": "route_forbidden"},
+          "sources": ["orders/entry.py", "fulfill/region.py", "price/catalog.py"]
+        },
+        {
+          "id": "cedar_paid",
+          "result": {"zone": "metro", "rule": "member_bundle", "discount": 250, "shipping": 450, "total": 2700},
+          "sources": [
+            "orders/entry.py",
+            "fulfill/region.py",
+            "price/catalog.py",
+            "price/quote.py",
+            "price/promotions.py",
+            "fulfill/shipping.py"
+          ]
+        }
+      ],
+      "usage": {
+        "free": {
+          "requests": 1,
+          "input": 7117,
+          "output": 264,
+          "cache_hits": 5376,
+          "cache_basis": 7117,
+          "cache_write_unknown": 1,
+          "cash": "0",
+          "cash_receipts": 1
+        }
+      },
+      "ledger_tip": "d9090dca48080153408d0c2f52f1d011d9e918d70a8fb410131aebddc73bc2dc",
+      "tool_counts": {"fs.read": 6},
+      "stats": {
+        "counts": {
+          "reads": 6,
+          "same_range_in_task": 0,
+          "same_range_in_phase": 0,
+          "range_in_dispatch": 0,
+          "same_in_phase_and_in_dispatch": 0,
+          "rendered_page_reused": 0
+        },
+        "motives": {"first": 6},
+        "failures": {}
+      },
+      "hashes": {
+        "native.jsonl": "3a219370ad7351f2e00362fab844a532d4f2dd2db8166aa346ca70de2da78a54",
+        "review.json": "f74bdc1be3df2b9ab8e5d9993f2f04dea91b878b295778c2320f88f6492a6ecb",
+        "judge.json": "06ab365b1f6ef2f7e75e60b693c9e18a374bcb9a56456ea7e82e0d31c5af6d7b",
+        "tail/wire.json": "072d916b81e08c2fc5cac4cbe0f6ca02f504c32d940d6e69e8a36df145605674",
+        "tail/attempts.jsonl": "f2b43513399dcd8fd3de50567a8bc03e812f396aae74ac27b1e4f836d3d4cae3",
+        "wire.json": "99722286fbd9a5c79a4f5e071135a82846b359e27d993fa1d8d6c9c03a6292ab"
+      },
+      "notes": {
+        "3": {
+          "source_review": {
+            "content": {
+              "check": "Independently derive the requested answer from the original inputs and source pages. Check each branch and intermediate quantity, including units and rounding. Return the complete answer in the requested format.",
+              "draft_in_request": false,
+              "draft_withheld": true,
+              "present": [
+                ["orders/entry.py", 1, 19],
+                ["price/quote.py", 1, 7],
+                ["price/promotions.py", 1, 4],
+                ["price/catalog.py", 1, 4],
+                ["fulfill/shipping.py", 1, 7],
+                ["fulfill/region.py", 147, 152]
+              ],
+              "scope": "direct read pages [path,first,last]"
+            },
+            "bytes": 564
+          }
+        }
+      },
+      "token_columns": ["input_tokens", "cached_input_tokens", "output_tokens"],
+      "real_requests": [
+        {
+          "n": 3,
+          "tokens": [7117, 5376, 264],
+          "bytes": 22943,
+          "schema_bytes": 8710,
+          "markers": ["source_review"],
+          "draft_visible": false,
+          "missing": [],
+          "actions": []
+        }
+      ]
+    }
+  }
+}

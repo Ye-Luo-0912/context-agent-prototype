@@ -170,7 +170,7 @@ pub(super) fn bind(
     Ok(view)
 }
 
-fn active(turn: &ActiveTurn) -> Option<(usize, Vec<FileBodyWindow>)> {
+pub(super) fn active(turn: &ActiveTurn) -> Option<(usize, Vec<FileBodyWindow>)> {
     let (at, output) = crate::prompt::context_blocks::last_view_receipt(&turn.turn_frame)?;
     if output.metadata["read_range_view"] != true {
         return None;
@@ -219,6 +219,14 @@ pub(in crate::actor) fn recheck_ranges(turn: &mut ActiveTurn, priority: &mut Vec
     let Some((_, windows)) = active(turn) else {
         return;
     };
+    recheck(turn, priority, &windows);
+}
+
+pub(super) fn recheck(
+    turn: &mut ActiveTurn,
+    priority: &mut Vec<String>,
+    windows: &[FileBodyWindow],
+) {
     for window in windows {
         if let Some(fact) = turn.execution.checked_files.iter_mut().find(|f| {
             f.path == window.path
@@ -227,7 +235,7 @@ pub(in crate::actor) fn recheck_ranges(turn: &mut ActiveTurn, priority: &mut Vec
         }) {
             fact.freshness = ResourceFreshness::NeedsRevalidation;
             if !priority.contains(&window.path) {
-                priority.push(window.path);
+                priority.push(window.path.clone());
             }
         }
     }
