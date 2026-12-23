@@ -1906,6 +1906,9 @@ impl RuntimeActor {
                 .and_then(serde_json::Value::as_array_mut)
         {
             ops.push(serde_json::json!("attention"));
+            if self.services.inquiry() {
+                ops.push(serde_json::json!("plan"));
+            }
             if self.services.decision_notes() {
                 ops.push(serde_json::json!("decision"));
             }
@@ -1940,6 +1943,9 @@ impl RuntimeActor {
                     "type":"string","minLength":1,"maxLength":agent_contracts::MAX_TASK_NOTE_TEXT,
                     "description":"For decision only. The alternative ruled out by the sources."
                 });
+            }
+            if self.services.inquiry() {
+                properties["plan"] = super::task_notes::inquiry::schema();
             }
             properties["attention"] = serde_json::json!({
                 "type":"string","enum":["focus","background","watch","auto"],
@@ -3624,6 +3630,40 @@ impl RuntimeActor {
                     self.closeout_body_bytes(input)
                 });
             final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+        }
+        if materialized.required_misses.is_empty()
+            && self.services.inquiry()
+            && let Some((calculation, dependency)) =
+                Box::pin(self.recalled_calculation(&final_inputs.actual.input)).await
+        {
+            let priced = final_inputs.price_state_note(
+                calculation,
+                extra_note_limit,
+                wire.as_ref(),
+                |input| self.closeout_body_bytes(input),
+            );
+            if final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut()) {
+                reply_sources.bind_note_status(dependency);
+            }
+        }
+        if let Some((question, dependency)) = self.inquiry_progress(
+            &final_inputs.actual.body_cache_stats.file_body_windows,
+            research_included,
+            research_findings,
+            final_inputs
+                .actual
+                .input
+                .tool_schemas
+                .iter()
+                .any(|s| s.name == agent_contracts::RESEARCH_REQUEST_TOOL),
+        ) {
+            let priced =
+                final_inputs.price_state_note(question, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            if final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut()) {
+                reply_sources.bind_note_status(dependency);
+            }
         }
         if let Some(handoff) = self.handoff_message(&final_inputs.actual.body_cache_stats) {
             let priced =

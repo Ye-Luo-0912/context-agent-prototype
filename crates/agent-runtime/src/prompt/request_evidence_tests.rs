@@ -274,6 +274,7 @@ fn only_a_current_finding_for_the_changed_claim_can_take_an_overflow_slot() {
     witness.note.text = "Counterexample for pivotal".into();
     witness.note.basis = Some(TaskNoteBasis {
         scope: TaskNoteScope::Sources,
+        plan: None,
         directive_id: None,
         directive_digest: None,
     });

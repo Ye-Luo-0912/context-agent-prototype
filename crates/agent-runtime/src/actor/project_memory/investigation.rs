@@ -94,10 +94,17 @@ impl RuntimeActor {
             return None;
         }
         paths.reverse();
-        let body=serde_json::json!({
-            "whole_files":paths,
-            "optional":"If tracing these files uncovered a reusable rule, task.notes decision can save the rule, applies_when, rejected alternative and evidence_paths. Prefer conditions and units over case answers. Use a new id, expected_revision 0 and scope sources. Skip routine work. Local only. Sharing requires separate approval."
-        }).to_string();
+        let optional = if self.services.inquiry()
+            && input
+                .tool_schemas
+                .iter()
+                .any(super::super::task_notes::inquiry::offered)
+        {
+            "Optional task.notes plan with id, expected_revision 0, text and evidence_paths. For unresolved work choose inquiry with why, next_check and stop_when. For a reusable integer rule, test the units and boundary examples. Skip routine work. Sharing needs separate approval."
+        } else {
+            "If tracing these files uncovered a reusable rule, task.notes decision can save the rule, applies_when, rejected alternative and evidence_paths. Prefer conditions and units over case answers. Use a new id, expected_revision 0 and scope sources. Skip routine work. Local only. Sharing requires separate approval."
+        };
+        let body = serde_json::json!({"whole_files":paths,"optional":optional}).to_string();
         if body.len() > 768 {
             return None;
         }

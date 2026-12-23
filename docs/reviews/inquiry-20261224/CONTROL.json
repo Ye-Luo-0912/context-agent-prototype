@@ -1,0 +1,6346 @@
+{
+  "base": "cab596f01d3b6fe1c404d64a21086cee9715a7a0",
+  "sources": {
+    "crates/agent-contracts/src/task_notes.rs": "4aed1f987ec4c0fff56b63293439e7db788798eb7ebbcf14f5b1bc8e9af5580f",
+    "crates/agent-contracts/src/task_notes/plan.rs": "d5212aea8bf6b0756089c54f86dc4a3409252b0ba6bde15788ada3623f585520",
+    "crates/agent-runtime/src/actor/task_notes.rs": "49a485e25a2aa2e9a1bafccab8e336130e53997616f050a5b0749585ab062041",
+    "crates/agent-runtime/src/actor/task_notes/inquiry.rs": "9f97bb203135294869d3e7fd40550cba54348754f9cb69f8d046dc25c54c8f0d",
+    "crates/agent-runtime/src/services.rs": "e13722a708756306e321ae00d9b8346ae5d611c270bfdc49c6450bf481192ee5",
+    "crates/agent-compose/src/lib.rs": "d78df2be183e78fed1aed26354cecc417a2fe9d0704648769f197ef67c4efa2d",
+    "crates/agent-runtime/src/actor/model.rs": "a4b594217edc626b0e32a7439ce94961c3d6d02381847d1efece7cbea21b1417",
+    "crates/agent-runtime/src/actor/project_memory.rs": "c4263a7749c53475a638e37df858bffdc02360deaf80c9707ab125dbbf9cbc7f",
+    "crates/agent-runtime/src/actor/project_memory/investigation.rs": "fc551ff488ad2c901b825c573d32caf0227b5a6190daed8d921251a8673be095",
+    "crates/agent-runtime/src/actor/research.rs": "cb8ff06f8ba41a0877b397ad10a159f18a6086264e5084d154668b733c08957b",
+    "crates/agent-runtime/src/research.rs": "0eb655e9b3292c9e8985a59912d21ab3119c29ad3c80de0a21d2f0f43c5eb15e",
+    "crates/agent-runtime/src/execution/task_notes.rs": "ab8782020de94a912639af5ddf412492753f99452d679865246fea2b1b85007c",
+    "crates/agent-runtime/src/execution/task_notes/hypotheses.rs": "2498eeec330e139425d02f171328d0a0163aae7ede5f8a7c332a46fd6aa894e0",
+    "crates/agent-workspace/src/project_memory/tests.rs": "dde07e14a912df2ccbcf745833317c26eb0b0e7ac9b705339441d2b78fa73e49",
+    "crates/agent-runtime/src/checkpoint.rs": "4ffc4ad07bd655ce4c4e441331ebd47cbd933941b52275952bf647c87107251d",
+    "crates/agent-runtime/src/prompt/request_evidence_tests.rs": "c9e06748f1a0b4809ce75f3b2bcb85c50973739d34d13e9ebb30eabf30f73325",
+    "crates/agent-runtime/src/actor/project_memory/calculation.rs": "0ddc038fc6ed3cd032ec346a2626a8a5eb6ed346f83c49ff012ac398e90d4cf6",
+    "scripts/inquiry_loopback.py": "f26b1754baca86b868ae0a025fe5a5be97672f15a1cd96b0a8310604cf975269"
+  },
+  "windows": {
+    "binary": "73d9385357a78b4b1e3f3e97c0da3afe66a5c85c466688f9b526e74ec220d526",
+    "continuation": {
+      "initial": {
+        "task": "c310297f-57fb-42bc-ae50-144af60e5877",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 14254,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 16023,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 16989,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 17877,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "investigation_lesson": {
+                "optional": "Optional task.notes plan with id, expected_revision 0, text and evidence_paths. For unresolved work choose inquiry with why, next_check and stop_when. For a reusable integer rule, test the units and boundary examples. Skip routine work. Sharing needs separate approval.",
+                "whole_files": [
+                  "dock/quote.py",
+                  "dock/units.py",
+                  "dock/period.py",
+                  "dock/fees.py"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 19128,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "optional": "To compare an independent read, use research.request alone with this exact question and allowed paths. Share no private reasoning.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    true,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 24670,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "optional": "To compare an independent read, use research.request alone with this exact question and allowed paths. Share no private reasoning.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    true,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 24724,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 7,
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            true
+          ]
+        ],
+        "writes": 1,
+        "approvals": []
+      },
+      "resume": {
+        "task": "c310297f-57fb-42bc-ae50-144af60e5877",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "optional": "To compare an independent read, use research.request alone with this exact question and allowed paths. Share no private reasoning.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    false,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 20495,
+            "offered": true
+          },
+          {
+            "child": true,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 475,
+            "bytes": 1614,
+            "offered": false
+          },
+          {
+            "child": true,
+            "cards": {
+              "research_overlap": {
+                "guidance": "Prior reads imply no agreement. Give your independent conclusion, decisive path:line citations and remaining gaps in at most 100 words. Omit source listings and worked examples.",
+                "output_token_limit": 768,
+                "same_version_as_prior_parent_read": [
+                  "dock/units.py"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 475,
+            "bytes": 2609,
+            "offered": false
+          },
+          {
+            "child": true,
+            "cards": {
+              "research_overlap": {
+                "guidance": "Prior reads imply no agreement. Give your independent conclusion, decisive path:line citations and remaining gaps in at most 100 words. Omit source listings and worked examples.",
+                "output_token_limit": 768,
+                "same_version_as_prior_parent_read": [
+                  "dock/quote.py",
+                  "dock/units.py"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 475,
+            "bytes": 2970,
+            "offered": false
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "research": {
+                  "decisions_this_turn": 3,
+                  "received": "analysis_and_coverage"
+                },
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    "partial"
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    false,
+                    "covered"
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    false,
+                    "unread"
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    false,
+                    "unread"
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": true,
+            "tool_bytes": 10115,
+            "bytes": 20609,
+            "offered": true
+          }
+        ],
+        "child": 3,
+        "parent": 2,
+        "tools": [
+          [
+            "research.request",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": []
+      },
+      "restored": {
+        "task": "c310297f-57fb-42bc-ae50-144af60e5877",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "research": {
+                  "decisions_this_turn": 0,
+                  "received": "analysis_and_coverage"
+                },
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    "partial"
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    false,
+                    "covered"
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    false,
+                    "unread"
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    false,
+                    "unread"
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": true,
+            "tool_bytes": 10115,
+            "bytes": 21217,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 1,
+        "tools": [],
+        "writes": 0,
+        "approvals": []
+      },
+      "changed": {
+        "task": "c310297f-57fb-42bc-ae50-144af60e5877",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "prior_plan_withheld": true,
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "source_changed",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "changed",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    false,
+                    null
+                  ]
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 21260,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "prior_plan_withheld": true,
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "source_changed",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "changed",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    false,
+                    null
+                  ]
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 13063,
+            "bytes": 22431,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 2,
+        "tools": [
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": []
+      },
+      "park": {
+        "task": "c310297f-57fb-42bc-ae50-144af60e5877",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "prior_plan_withheld": true,
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "source_changed",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "changed",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    false,
+                    null
+                  ]
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 20973,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 19813,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 13063,
+            "bytes": 22967,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 3,
+        "tools": [
+          [
+            "task.notes",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": []
+      },
+      "parked": {
+        "task": "c310297f-57fb-42bc-ae50-144af60e5877",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 20477,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 13063,
+            "bytes": 22929,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 2,
+        "tools": [
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": []
+      }
+    },
+    "memory": {
+      "invalid": {
+        "task": "6459ce5f-318c-4fcc-b215-67e6a8f8ad09",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 13425,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 15194,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 16160,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 17048,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "investigation_lesson": {
+                "optional": "Optional task.notes plan with id, expected_revision 0, text and evidence_paths. For unresolved work choose inquiry with why, next_check and stop_when. For a reusable integer rule, test the units and boundary examples. Skip routine work. Sharing needs separate approval.",
+                "whole_files": [
+                  "dock/quote.py",
+                  "dock/units.py",
+                  "dock/period.py",
+                  "dock/fees.py"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 18299,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 18973,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 19027,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 7,
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            false
+          ]
+        ],
+        "writes": 0,
+        "approvals": []
+      },
+      "unread": {
+        "task": "e5e3d54e-efc9-49c4-9159-76dee8fce8ec",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 13425,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 15192,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 16156,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 17042,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 18177,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 18232,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 6,
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            false
+          ]
+        ],
+        "writes": 0,
+        "approvals": []
+      },
+      "private": {
+        "task": "81644159-aabd-4cef-88b4-23637b303082",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 13425,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 15194,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 16160,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 17048,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "investigation_lesson": {
+                "optional": "Optional task.notes plan with id, expected_revision 0, text and evidence_paths. For unresolved work choose inquiry with why, next_check and stop_when. For a reusable integer rule, test the units and boundary examples. Skip routine work. Sharing needs separate approval.",
+                "whole_files": [
+                  "dock/quote.py",
+                  "dock/units.py",
+                  "dock/period.py",
+                  "dock/fees.py"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 18299,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    true,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 23693,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    true,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 24158,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    true,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 24268,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 8,
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            true
+          ],
+          [
+            "project.memory",
+            false
+          ]
+        ],
+        "writes": 1,
+        "approvals": [
+          [
+            "project.memory",
+            true
+          ]
+        ]
+      },
+      "no-leak": {
+        "task": "eaebd1da-1bc8-4562-988d-7ba362cdb6a1",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 14367,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 15177,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 15370,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 3,
+        "tools": [
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": [],
+        "hits": []
+      },
+      "save": {
+        "task": "3798f832-3af3-4100-aa1a-b29f7bc5649f",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 13425,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 15188,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 16148,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 17030,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "investigation_lesson": {
+                "optional": "Optional task.notes plan with id, expected_revision 0, text and evidence_paths. For unresolved work choose inquiry with why, next_check and stop_when. For a reusable integer rule, test the units and boundary examples. Skip routine work. Sharing needs separate approval.",
+                "whole_files": [
+                  "dock/quote.py",
+                  "dock/units.py",
+                  "dock/period.py",
+                  "dock/fees.py"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 18275,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 24035,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 24428,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 24538,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 8,
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            true
+          ],
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "writes": 1,
+        "approvals": [
+          [
+            "project.memory",
+            true
+          ]
+        ]
+      },
+      "apply": {
+        "task": "8c72d21e-42b8-4eb6-9a5c-acd865ac87dc",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "directive",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "62c52e54931b44a58d5d31abf70227a20ec19c21204c01ae16f84b8dec9078ee"
+                },
+                "matched_terms": [
+                  "billing",
+                  "charge",
+                  "dock",
+                  "metered",
+                  "north",
+                  "quote"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 14849,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "memory_calculation": {
+                "applies_when": "North dock metered berth, standard tariff and an explicit exemption flag.",
+                "cases": [
+                  [
+                    "a",
+                    76543,
+                    true,
+                    0
+                  ],
+                  [
+                    "b",
+                    44001,
+                    false,
+                    9
+                  ],
+                  [
+                    "c",
+                    45000,
+                    false,
+                    9
+                  ],
+                  [
+                    "d",
+                    45001,
+                    false,
+                    13
+                  ],
+                  [
+                    "e",
+                    60000,
+                    false,
+                    13
+                  ],
+                  [
+                    "f",
+                    60001,
+                    false,
+                    17
+                  ],
+                  [
+                    "g",
+                    90002,
+                    false,
+                    25
+                  ]
+                ],
+                "columns": [
+                  "id",
+                  "input",
+                  "early_return",
+                  "if_applicable"
+                ],
+                "guidance": "Conditional arithmetic on a model proposal. Examples check consistency only. Verify applicability, units, early exits and rounding against the current sources. Reject a wrong rule.",
+                "memory_id": "62c52e54931b44a58d5d31abf70227a20ec19c21204c01ae16f84b8dec9078ee",
+                "revision": 1,
+                "units": [
+                  "ms",
+                  "credits"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 20012,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 19490,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 3,
+        "tools": [
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": [],
+        "hits": [
+          [
+            "sources_unchanged",
+            "source_bound",
+            "dock-charge",
+            []
+          ]
+        ]
+      },
+      "unit": {
+        "task": "2920b9f3-f4b3-4f94-820b-678b72a9c0fa",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "directive",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "62c52e54931b44a58d5d31abf70227a20ec19c21204c01ae16f84b8dec9078ee"
+                },
+                "matched_terms": [
+                  "billing",
+                  "charge",
+                  "dock",
+                  "metered",
+                  "north",
+                  "quote"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 14848,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 19250,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 19443,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 3,
+        "tools": [
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": [],
+        "hits": [
+          [
+            "sources_unchanged",
+            "source_bound",
+            "dock-charge",
+            []
+          ]
+        ]
+      },
+      "unit-out": {
+        "task": "e45dcb9e-06af-4c54-a816-5a01d1066bfd",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "directive",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "62c52e54931b44a58d5d31abf70227a20ec19c21204c01ae16f84b8dec9078ee"
+                },
+                "matched_terms": [
+                  "billing",
+                  "charge",
+                  "dock",
+                  "metered",
+                  "north",
+                  "quote"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 14849,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 19259,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 19452,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 3,
+        "tools": [
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": [],
+        "hits": [
+          [
+            "sources_unchanged",
+            "source_bound",
+            "dock-charge",
+            []
+          ]
+        ]
+      },
+      "prose": {
+        "task": "3f9c513c-fa02-4e3d-a4fc-a0ac28d34c49",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "directive",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "62c52e54931b44a58d5d31abf70227a20ec19c21204c01ae16f84b8dec9078ee"
+                },
+                "matched_terms": [
+                  "billing",
+                  "dock",
+                  "metered",
+                  "north",
+                  "quote"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 13896,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 18311,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 18504,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 3,
+        "tools": [
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": [],
+        "hits": [
+          [
+            "sources_unchanged",
+            "source_bound",
+            "dock-charge",
+            []
+          ]
+        ]
+      },
+      "summary": {
+        "task": "e982a3fa-c2b1-4469-9475-69eda32664b1",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "directive",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "62c52e54931b44a58d5d31abf70227a20ec19c21204c01ae16f84b8dec9078ee"
+                },
+                "matched_terms": [
+                  "billing",
+                  "charge",
+                  "dock",
+                  "metered",
+                  "north",
+                  "quote"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 14849,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 16011,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 16204,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 3,
+        "tools": [
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": [],
+        "hits": [
+          [
+            "sources_unchanged",
+            "source_bound",
+            "dock-charge",
+            []
+          ]
+        ]
+      },
+      "legacy": {
+        "task": "900ecd4e-3fce-4847-a160-020813939220",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "directive",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "62c52e54931b44a58d5d31abf70227a20ec19c21204c01ae16f84b8dec9078ee"
+                },
+                "matched_terms": [
+                  "billing",
+                  "charge",
+                  "dock",
+                  "metered",
+                  "north",
+                  "quote"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 8545,
+            "bytes": 13279,
+            "offered": false
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 8545,
+            "bytes": 17685,
+            "offered": false
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 8545,
+            "bytes": 17878,
+            "offered": false
+          }
+        ],
+        "child": 0,
+        "parent": 3,
+        "tools": [
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": [],
+        "hits": [
+          [
+            "sources_unchanged",
+            "source_bound",
+            "dock-charge",
+            []
+          ]
+        ]
+      },
+      "stale": {
+        "task": "4e6fd31b-1e3b-4df3-b0af-cab21c44ea49",
+        "answer": "{\"a\":0,\"b\":13,\"c\":13,\"d\":19,\"e\":19,\"f\":25,\"g\":37}",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "directive",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "62c52e54931b44a58d5d31abf70227a20ec19c21204c01ae16f84b8dec9078ee"
+                },
+                "matched_terms": [
+                  "billing",
+                  "charge",
+                  "dock",
+                  "metered",
+                  "north",
+                  "quote"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 14849,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 18736,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 19926,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 20162,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 4,
+        "tools": [
+          [
+            "project.memory",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": [],
+        "hits": [
+          [
+            "source_changed",
+            "source_bound",
+            "dock-charge",
+            [
+              "dock/fees.py"
+            ]
+          ]
+        ]
+      }
+    },
+    "interruption": {
+      "interrupted": {
+        "task": "fe3b2387-801f-4826-9940-b475bbe9a107",
+        "answer": null,
+        "delivered": false,
+        "surface": [
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 11017,
+            "bytes": 14549,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 11017,
+            "bytes": 16326,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 11017,
+            "bytes": 17300,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 11017,
+            "bytes": 18196,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "investigation_lesson": {
+                "optional": "Optional task.notes plan with id, expected_revision 0, text and evidence_paths. For unresolved work choose inquiry with why, next_check and stop_when. For a reusable integer rule, test the units and boundary examples. Skip routine work. Sharing needs separate approval.",
+                "whole_files": [
+                  "dock/quote.py",
+                  "dock/units.py",
+                  "dock/period.py",
+                  "dock/fees.py"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 11017,
+            "bytes": 19455,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "optional": "To compare an independent read, use research.request alone with this exact question and allowed paths. Share no private reasoning.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    true,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 11017,
+            "bytes": 25021,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 6,
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            true
+          ]
+        ],
+        "writes": 1,
+        "approvals": []
+      },
+      "unrelated": {
+        "task": "fe3b2387-801f-4826-9940-b475bbe9a107",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "optional": "To compare an independent read, use research.request alone with this exact question and allowed paths. Share no private reasoning.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    false,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 11017,
+            "bytes": 20623,
+            "offered": true
+          },
+          {
+            "child": true,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 475,
+            "bytes": 1582,
+            "offered": false
+          },
+          {
+            "child": true,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 475,
+            "bytes": 2247,
+            "offered": false
+          },
+          {
+            "child": true,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 475,
+            "bytes": 2590,
+            "offered": false
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    false,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": true,
+            "tool_bytes": 10410,
+            "bytes": 20576,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    false,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": true,
+            "tool_bytes": 10410,
+            "bytes": 20610,
+            "offered": true
+          }
+        ],
+        "child": 3,
+        "parent": 3,
+        "tools": [
+          [
+            "research.request",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": []
+      },
+      "redirected": {
+        "task": "fe3b2387-801f-4826-9940-b475bbe9a107",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 11017,
+            "bytes": 18153,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 1,
+        "tools": [],
+        "writes": 0,
+        "approvals": []
+      }
+    },
+    "limits": {
+      "underdetermined": {
+        "task": "166b3a3e-eed2-49b5-a78e-8c482ecd5055",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 13425,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 15210,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 16192,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 17096,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "investigation_lesson": {
+                "optional": "Optional task.notes plan with id, expected_revision 0, text and evidence_paths. For unresolved work choose inquiry with why, next_check and stop_when. For a reusable integer rule, test the units and boundary examples. Skip routine work. Sharing needs separate approval.",
+                "whole_files": [
+                  "dock/quote.py",
+                  "dock/units.py",
+                  "dock/period.py",
+                  "dock/fees.py"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 18363,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 24235,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 24650,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 24760,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 8,
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            true
+          ],
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "writes": 1,
+        "approvals": [
+          [
+            "project.memory",
+            true
+          ]
+        ]
+      },
+      "gap": {
+        "task": "b25351c0-1715-47c8-9086-bab6ce08a7fa",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "directive",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "039169fb997b0820bb3543612cdd408ec7de8a954127558b62aae02021456897"
+                },
+                "matched_terms": [
+                  "billing",
+                  "charge",
+                  "dock",
+                  "metered",
+                  "north",
+                  "quote"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 14849,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "memory_check_gap": {
+                "guidance": "The saved examples would also pass with opposite rounding at these 1-based steps. No values supplied. Check non-divisible input against the current implementation and recompute independently.",
+                "memory_id": "039169fb997b0820bb3543612cdd408ec7de8a954127558b62aae02021456897",
+                "revision": 1,
+                "untested_rounding_steps": [
+                  1
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 19700,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 19498,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 3,
+        "tools": [
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": [],
+        "hits": [
+          [
+            "sources_unchanged",
+            "source_bound",
+            "dock-charge",
+            []
+          ]
+        ]
+      },
+      "second-rule": {
+        "task": "7ed7dc19-fdeb-43de-9f6a-6a47ea81c8ef",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "directive",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "039169fb997b0820bb3543612cdd408ec7de8a954127558b62aae02021456897"
+                },
+                "matched_terms": [
+                  "billing",
+                  "dock",
+                  "metered",
+                  "north",
+                  "quote"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 13896,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 15202,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 16176,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 17072,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "observation",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "039169fb997b0820bb3543612cdd408ec7de8a954127558b62aae02021456897"
+                },
+                "matched_terms": [
+                  "dock",
+                  "fees"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              },
+              "investigation_lesson": {
+                "optional": "Optional task.notes plan with id, expected_revision 0, text and evidence_paths. For unresolved work choose inquiry with why, next_check and stop_when. For a reusable integer rule, test the units and boundary examples. Skip routine work. Sharing needs separate approval.",
+                "whole_files": [
+                  "dock/quote.py",
+                  "dock/units.py",
+                  "dock/period.py",
+                  "dock/fees.py"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 18769,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 24161,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 24568,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 24678,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 8,
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            true
+          ],
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "writes": 1,
+        "approvals": [
+          [
+            "project.memory",
+            true
+          ]
+        ]
+      },
+      "ambiguous": {
+        "task": "bcdc3751-21cc-4fed-9e63-3af65b2ecbae",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "directive",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "723b2ff9af5a51cd21c471a5fe2563307cea9d89ecf888c19fe5fc4971651659"
+                },
+                "matched_terms": [
+                  "billing",
+                  "charge",
+                  "dock",
+                  "metered",
+                  "north",
+                  "quote"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 14849,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 23433,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 23626,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 3,
+        "tools": [
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": [],
+        "hits": [
+          [
+            "sources_unchanged",
+            "source_bound",
+            "dock-charge",
+            []
+          ],
+          [
+            "sources_unchanged",
+            "source_bound",
+            "dock-charge",
+            []
+          ]
+        ]
+      },
+      "reserved": {
+        "task": "d8f5e153-22ac-4356-9c37-8863adcd2a32",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "directive",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "723b2ff9af5a51cd21c471a5fe2563307cea9d89ecf888c19fe5fc4971651659"
+                },
+                "matched_terms": [
+                  "billing",
+                  "dock",
+                  "metered",
+                  "north",
+                  "quote"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 14725,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 16023,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 16991,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 18110,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "observation",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "723b2ff9af5a51cd21c471a5fe2563307cea9d89ecf888c19fe5fc4971651659"
+                },
+                "matched_terms": [
+                  "dock",
+                  "fees"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              },
+              "investigation_lesson": {
+                "optional": "Optional task.notes plan with id, expected_revision 0, text and evidence_paths. For unresolved work choose inquiry with why, next_check and stop_when. For a reusable integer rule, test the units and boundary examples. Skip routine work. Sharing needs separate approval.",
+                "whole_files": [
+                  "dock/quote.py",
+                  "dock/units.py",
+                  "dock/period.py",
+                  "dock/fees.py"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 19801,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "optional": "To compare an independent read, use research.request alone with this exact question and allowed paths. Share no private reasoning.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    true,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 24911,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "research": {
+                  "decisions_this_turn": 0,
+                  "received": "none"
+                },
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    true,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 25217,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "research": {
+                  "decisions_this_turn": 0,
+                  "received": "none"
+                },
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    true,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 25357,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 8,
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            true
+          ],
+          [
+            "research.request",
+            true
+          ]
+        ],
+        "writes": 1,
+        "approvals": []
+      },
+      "partial": {
+        "task": "b9e9e397-fb70-4149-a840-de13ecd8c977",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "directive",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "723b2ff9af5a51cd21c471a5fe2563307cea9d89ecf888c19fe5fc4971651659"
+                },
+                "matched_terms": [
+                  "billing",
+                  "dock",
+                  "metered",
+                  "north",
+                  "quote"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 14725,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 16023,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 16989,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 17877,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "observation",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "723b2ff9af5a51cd21c471a5fe2563307cea9d89ecf888c19fe5fc4971651659"
+                },
+                "matched_terms": [
+                  "dock",
+                  "fees"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              },
+              "investigation_lesson": {
+                "optional": "Optional task.notes plan with id, expected_revision 0, text and evidence_paths. For unresolved work choose inquiry with why, next_check and stop_when. For a reusable integer rule, test the units and boundary examples. Skip routine work. Sharing needs separate approval.",
+                "whole_files": [
+                  "dock/quote.py",
+                  "dock/units.py",
+                  "dock/period.py",
+                  "dock/fees.py"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 19566,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "optional": "To compare an independent read, use research.request alone with this exact question and allowed paths. Share no private reasoning.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    true,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 24670,
+            "offered": true
+          },
+          {
+            "child": true,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 475,
+            "bytes": 1614,
+            "offered": false
+          },
+          {
+            "child": true,
+            "cards": {
+              "research_overlap": {
+                "guidance": "Prior reads imply no agreement. Give your independent conclusion, decisive path:line citations and remaining gaps in at most 100 words. Omit source listings and worked examples.",
+                "output_token_limit": 768,
+                "same_version_as_prior_parent_read": [
+                  "dock/units.py"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 475,
+            "bytes": 2627,
+            "offered": false
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "research": {
+                  "decisions_this_turn": 2,
+                  "received": "coverage_only"
+                },
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    "partial"
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    true,
+                    "covered"
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    true,
+                    "unread"
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    true,
+                    "unread"
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": true,
+            "tool_bytes": 10115,
+            "bytes": 25311,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "research": {
+                  "decisions_this_turn": 2,
+                  "received": "coverage_only"
+                },
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    "partial"
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    true,
+                    "covered"
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    true,
+                    "unread"
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    true,
+                    "unread"
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": true,
+            "tool_bytes": 10115,
+            "bytes": 25403,
+            "offered": true
+          }
+        ],
+        "child": 2,
+        "parent": 8,
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            true
+          ],
+          [
+            "research.request",
+            true
+          ]
+        ],
+        "writes": 1,
+        "approvals": []
+      }
+    }
+  },
+  "ubuntu": {
+    "binary": "b6beda0a89e9cac89fed3b2f7967e1c2541a30a366758f021cdeabe8039a60e7",
+    "continuation": {
+      "initial": {
+        "task": "801ea3c8-35aa-4546-a530-7f0c164891c0",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 14256,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 16025,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 16991,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 17879,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "investigation_lesson": {
+                "optional": "Optional task.notes plan with id, expected_revision 0, text and evidence_paths. For unresolved work choose inquiry with why, next_check and stop_when. For a reusable integer rule, test the units and boundary examples. Skip routine work. Sharing needs separate approval.",
+                "whole_files": [
+                  "dock/quote.py",
+                  "dock/units.py",
+                  "dock/period.py",
+                  "dock/fees.py"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 19130,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "optional": "To compare an independent read, use research.request alone with this exact question and allowed paths. Share no private reasoning.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    true,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 24672,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "optional": "To compare an independent read, use research.request alone with this exact question and allowed paths. Share no private reasoning.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    true,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 24726,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 7,
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            true
+          ]
+        ],
+        "writes": 1,
+        "approvals": []
+      },
+      "resume": {
+        "task": "801ea3c8-35aa-4546-a530-7f0c164891c0",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "optional": "To compare an independent read, use research.request alone with this exact question and allowed paths. Share no private reasoning.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    false,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 20497,
+            "offered": true
+          },
+          {
+            "child": true,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 475,
+            "bytes": 1614,
+            "offered": false
+          },
+          {
+            "child": true,
+            "cards": {
+              "research_overlap": {
+                "guidance": "Prior reads imply no agreement. Give your independent conclusion, decisive path:line citations and remaining gaps in at most 100 words. Omit source listings and worked examples.",
+                "output_token_limit": 768,
+                "same_version_as_prior_parent_read": [
+                  "dock/units.py"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 475,
+            "bytes": 2609,
+            "offered": false
+          },
+          {
+            "child": true,
+            "cards": {
+              "research_overlap": {
+                "guidance": "Prior reads imply no agreement. Give your independent conclusion, decisive path:line citations and remaining gaps in at most 100 words. Omit source listings and worked examples.",
+                "output_token_limit": 768,
+                "same_version_as_prior_parent_read": [
+                  "dock/quote.py",
+                  "dock/units.py"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 475,
+            "bytes": 2970,
+            "offered": false
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "research": {
+                  "decisions_this_turn": 3,
+                  "received": "analysis_and_coverage"
+                },
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    "partial"
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    false,
+                    "covered"
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    false,
+                    "unread"
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    false,
+                    "unread"
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": true,
+            "tool_bytes": 10115,
+            "bytes": 20611,
+            "offered": true
+          }
+        ],
+        "child": 3,
+        "parent": 2,
+        "tools": [
+          [
+            "research.request",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": []
+      },
+      "restored": {
+        "task": "801ea3c8-35aa-4546-a530-7f0c164891c0",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "research": {
+                  "decisions_this_turn": 0,
+                  "received": "analysis_and_coverage"
+                },
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    "partial"
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    false,
+                    "covered"
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    false,
+                    "unread"
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    false,
+                    "unread"
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": true,
+            "tool_bytes": 10115,
+            "bytes": 21219,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 1,
+        "tools": [],
+        "writes": 0,
+        "approvals": []
+      },
+      "changed": {
+        "task": "801ea3c8-35aa-4546-a530-7f0c164891c0",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "prior_plan_withheld": true,
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "source_changed",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "changed",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    false,
+                    null
+                  ]
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 21262,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "prior_plan_withheld": true,
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "source_changed",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "changed",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    false,
+                    null
+                  ]
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 13063,
+            "bytes": 22433,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 2,
+        "tools": [
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": []
+      },
+      "park": {
+        "task": "801ea3c8-35aa-4546-a530-7f0c164891c0",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "prior_plan_withheld": true,
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "source_changed",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "changed",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    false,
+                    null
+                  ]
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 20975,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 19815,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 13063,
+            "bytes": 22969,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 3,
+        "tools": [
+          [
+            "task.notes",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": []
+      },
+      "parked": {
+        "task": "801ea3c8-35aa-4546-a530-7f0c164891c0",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 20479,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 13063,
+            "bytes": 22931,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 2,
+        "tools": [
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": []
+      }
+    },
+    "memory": {
+      "invalid": {
+        "task": "5cf0c58e-77fb-4860-9596-28ac85f56a47",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 13427,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 15196,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 16162,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 17050,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "investigation_lesson": {
+                "optional": "Optional task.notes plan with id, expected_revision 0, text and evidence_paths. For unresolved work choose inquiry with why, next_check and stop_when. For a reusable integer rule, test the units and boundary examples. Skip routine work. Sharing needs separate approval.",
+                "whole_files": [
+                  "dock/quote.py",
+                  "dock/units.py",
+                  "dock/period.py",
+                  "dock/fees.py"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 18301,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 18975,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 19029,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 7,
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            false
+          ]
+        ],
+        "writes": 0,
+        "approvals": []
+      },
+      "unread": {
+        "task": "d452a75f-3c2f-43a8-9eae-0190fe15b81b",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 13427,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 15194,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 16158,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 17044,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 18179,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 18234,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 6,
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            false
+          ]
+        ],
+        "writes": 0,
+        "approvals": []
+      },
+      "private": {
+        "task": "79f7ad07-372d-4eac-b349-2435c82bb1d4",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 13427,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 15196,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 16162,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 17050,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "investigation_lesson": {
+                "optional": "Optional task.notes plan with id, expected_revision 0, text and evidence_paths. For unresolved work choose inquiry with why, next_check and stop_when. For a reusable integer rule, test the units and boundary examples. Skip routine work. Sharing needs separate approval.",
+                "whole_files": [
+                  "dock/quote.py",
+                  "dock/units.py",
+                  "dock/period.py",
+                  "dock/fees.py"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 18301,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    true,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 23695,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    true,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 24160,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    true,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 24270,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 8,
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            true
+          ],
+          [
+            "project.memory",
+            false
+          ]
+        ],
+        "writes": 1,
+        "approvals": [
+          [
+            "project.memory",
+            true
+          ]
+        ]
+      },
+      "no-leak": {
+        "task": "bbc3b3d9-aa85-41ab-9a26-9a9665100089",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 14369,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 15179,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 15372,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 3,
+        "tools": [
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": [],
+        "hits": []
+      },
+      "save": {
+        "task": "8ec5acfe-ab10-4144-9eeb-ddeab3055cdf",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 13427,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 15190,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 16150,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 17032,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "investigation_lesson": {
+                "optional": "Optional task.notes plan with id, expected_revision 0, text and evidence_paths. For unresolved work choose inquiry with why, next_check and stop_when. For a reusable integer rule, test the units and boundary examples. Skip routine work. Sharing needs separate approval.",
+                "whole_files": [
+                  "dock/quote.py",
+                  "dock/units.py",
+                  "dock/period.py",
+                  "dock/fees.py"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 18277,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 24037,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 24430,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 24540,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 8,
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            true
+          ],
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "writes": 1,
+        "approvals": [
+          [
+            "project.memory",
+            true
+          ]
+        ]
+      },
+      "apply": {
+        "task": "1bdb0a6c-6502-4995-a127-a6cae4f28b20",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "directive",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "074de7f4664f35acf440c8ca8d9934ae3aa0ac6e53d4887647b53378185e4063"
+                },
+                "matched_terms": [
+                  "billing",
+                  "charge",
+                  "dock",
+                  "metered",
+                  "north",
+                  "quote"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 14851,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "memory_calculation": {
+                "applies_when": "North dock metered berth, standard tariff and an explicit exemption flag.",
+                "cases": [
+                  [
+                    "a",
+                    76543,
+                    true,
+                    0
+                  ],
+                  [
+                    "b",
+                    44001,
+                    false,
+                    9
+                  ],
+                  [
+                    "c",
+                    45000,
+                    false,
+                    9
+                  ],
+                  [
+                    "d",
+                    45001,
+                    false,
+                    13
+                  ],
+                  [
+                    "e",
+                    60000,
+                    false,
+                    13
+                  ],
+                  [
+                    "f",
+                    60001,
+                    false,
+                    17
+                  ],
+                  [
+                    "g",
+                    90002,
+                    false,
+                    25
+                  ]
+                ],
+                "columns": [
+                  "id",
+                  "input",
+                  "early_return",
+                  "if_applicable"
+                ],
+                "guidance": "Conditional arithmetic on a model proposal. Examples check consistency only. Verify applicability, units, early exits and rounding against the current sources. Reject a wrong rule.",
+                "memory_id": "074de7f4664f35acf440c8ca8d9934ae3aa0ac6e53d4887647b53378185e4063",
+                "revision": 1,
+                "units": [
+                  "ms",
+                  "credits"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 20014,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 19492,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 3,
+        "tools": [
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": [],
+        "hits": [
+          [
+            "sources_unchanged",
+            "source_bound",
+            "dock-charge",
+            []
+          ]
+        ]
+      },
+      "unit": {
+        "task": "b36c111c-5daa-479c-b08a-330bfb720404",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "directive",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "074de7f4664f35acf440c8ca8d9934ae3aa0ac6e53d4887647b53378185e4063"
+                },
+                "matched_terms": [
+                  "billing",
+                  "charge",
+                  "dock",
+                  "metered",
+                  "north",
+                  "quote"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 14850,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 19252,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 19445,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 3,
+        "tools": [
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": [],
+        "hits": [
+          [
+            "sources_unchanged",
+            "source_bound",
+            "dock-charge",
+            []
+          ]
+        ]
+      },
+      "unit-out": {
+        "task": "1ce2bb4e-286d-42b1-9106-0b605f4ee469",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "directive",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "074de7f4664f35acf440c8ca8d9934ae3aa0ac6e53d4887647b53378185e4063"
+                },
+                "matched_terms": [
+                  "billing",
+                  "charge",
+                  "dock",
+                  "metered",
+                  "north",
+                  "quote"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 14851,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 19261,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 19454,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 3,
+        "tools": [
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": [],
+        "hits": [
+          [
+            "sources_unchanged",
+            "source_bound",
+            "dock-charge",
+            []
+          ]
+        ]
+      },
+      "prose": {
+        "task": "4dc813de-cb19-4657-8307-a2a12d73e824",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "directive",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "074de7f4664f35acf440c8ca8d9934ae3aa0ac6e53d4887647b53378185e4063"
+                },
+                "matched_terms": [
+                  "billing",
+                  "dock",
+                  "metered",
+                  "north",
+                  "quote"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 13898,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 18313,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 18506,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 3,
+        "tools": [
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": [],
+        "hits": [
+          [
+            "sources_unchanged",
+            "source_bound",
+            "dock-charge",
+            []
+          ]
+        ]
+      },
+      "summary": {
+        "task": "259352ab-e09d-473e-a7bd-514db5adafb5",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "directive",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "074de7f4664f35acf440c8ca8d9934ae3aa0ac6e53d4887647b53378185e4063"
+                },
+                "matched_terms": [
+                  "billing",
+                  "charge",
+                  "dock",
+                  "metered",
+                  "north",
+                  "quote"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 14851,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 16013,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 16206,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 3,
+        "tools": [
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": [],
+        "hits": [
+          [
+            "sources_unchanged",
+            "source_bound",
+            "dock-charge",
+            []
+          ]
+        ]
+      },
+      "legacy": {
+        "task": "2a74a40b-0f4e-46d0-8bad-2f6b0d4aa385",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "directive",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "074de7f4664f35acf440c8ca8d9934ae3aa0ac6e53d4887647b53378185e4063"
+                },
+                "matched_terms": [
+                  "billing",
+                  "charge",
+                  "dock",
+                  "metered",
+                  "north",
+                  "quote"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 8545,
+            "bytes": 13281,
+            "offered": false
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 8545,
+            "bytes": 17687,
+            "offered": false
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 8545,
+            "bytes": 17880,
+            "offered": false
+          }
+        ],
+        "child": 0,
+        "parent": 3,
+        "tools": [
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": [],
+        "hits": [
+          [
+            "sources_unchanged",
+            "source_bound",
+            "dock-charge",
+            []
+          ]
+        ]
+      },
+      "stale": {
+        "task": "406f677f-e60f-45fc-a8b5-d7a167b6b5df",
+        "answer": "{\"a\":0,\"b\":13,\"c\":13,\"d\":19,\"e\":19,\"f\":25,\"g\":37}",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "directive",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "074de7f4664f35acf440c8ca8d9934ae3aa0ac6e53d4887647b53378185e4063"
+                },
+                "matched_terms": [
+                  "billing",
+                  "charge",
+                  "dock",
+                  "metered",
+                  "north",
+                  "quote"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 14851,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 18738,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 19928,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 20164,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 4,
+        "tools": [
+          [
+            "project.memory",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": [],
+        "hits": [
+          [
+            "source_changed",
+            "source_bound",
+            "dock-charge",
+            [
+              "dock/fees.py"
+            ]
+          ]
+        ]
+      }
+    },
+    "interruption": {
+      "interrupted": {
+        "task": "50ec460b-831d-4f3f-8a53-3c92f8f651c7",
+        "answer": null,
+        "delivered": false,
+        "surface": [
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 11017,
+            "bytes": 14551,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 11017,
+            "bytes": 16328,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 11017,
+            "bytes": 17302,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 11017,
+            "bytes": 18198,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "investigation_lesson": {
+                "optional": "Optional task.notes plan with id, expected_revision 0, text and evidence_paths. For unresolved work choose inquiry with why, next_check and stop_when. For a reusable integer rule, test the units and boundary examples. Skip routine work. Sharing needs separate approval.",
+                "whole_files": [
+                  "dock/quote.py",
+                  "dock/units.py",
+                  "dock/period.py",
+                  "dock/fees.py"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 11017,
+            "bytes": 19457,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "optional": "To compare an independent read, use research.request alone with this exact question and allowed paths. Share no private reasoning.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    true,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 11017,
+            "bytes": 25023,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 6,
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            true
+          ]
+        ],
+        "writes": 1,
+        "approvals": []
+      },
+      "unrelated": {
+        "task": "50ec460b-831d-4f3f-8a53-3c92f8f651c7",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "optional": "To compare an independent read, use research.request alone with this exact question and allowed paths. Share no private reasoning.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    false,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 11017,
+            "bytes": 20625,
+            "offered": true
+          },
+          {
+            "child": true,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 475,
+            "bytes": 1582,
+            "offered": false
+          },
+          {
+            "child": true,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 475,
+            "bytes": 2247,
+            "offered": false
+          },
+          {
+            "child": true,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 475,
+            "bytes": 2590,
+            "offered": false
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    false,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": true,
+            "tool_bytes": 10410,
+            "bytes": 20578,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    false,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    false,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": true,
+            "tool_bytes": 10410,
+            "bytes": 20612,
+            "offered": true
+          }
+        ],
+        "child": 3,
+        "parent": 3,
+        "tools": [
+          [
+            "research.request",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": []
+      },
+      "redirected": {
+        "task": "50ec460b-831d-4f3f-8a53-3c92f8f651c7",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 11017,
+            "bytes": 18155,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 1,
+        "tools": [],
+        "writes": 0,
+        "approvals": []
+      }
+    },
+    "limits": {
+      "underdetermined": {
+        "task": "061c301c-938e-494c-bf02-06d2a71caeb9",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 13427,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 15212,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 16194,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 17098,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "investigation_lesson": {
+                "optional": "Optional task.notes plan with id, expected_revision 0, text and evidence_paths. For unresolved work choose inquiry with why, next_check and stop_when. For a reusable integer rule, test the units and boundary examples. Skip routine work. Sharing needs separate approval.",
+                "whole_files": [
+                  "dock/quote.py",
+                  "dock/units.py",
+                  "dock/period.py",
+                  "dock/fees.py"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 18365,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 24237,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 24652,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 24762,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 8,
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            true
+          ],
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "writes": 1,
+        "approvals": [
+          [
+            "project.memory",
+            true
+          ]
+        ]
+      },
+      "gap": {
+        "task": "46c7df8d-3513-4166-b41f-5db6c5c4ba98",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "directive",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "d1cf58920684b78d4016f072db578e950a29419b28ddabd249e24500906492a1"
+                },
+                "matched_terms": [
+                  "billing",
+                  "charge",
+                  "dock",
+                  "metered",
+                  "north",
+                  "quote"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 14851,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "memory_check_gap": {
+                "guidance": "The saved examples would also pass with opposite rounding at these 1-based steps. No values supplied. Check non-divisible input against the current implementation and recompute independently.",
+                "memory_id": "d1cf58920684b78d4016f072db578e950a29419b28ddabd249e24500906492a1",
+                "revision": 1,
+                "untested_rounding_steps": [
+                  1
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 19702,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 19500,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 3,
+        "tools": [
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": [],
+        "hits": [
+          [
+            "sources_unchanged",
+            "source_bound",
+            "dock-charge",
+            []
+          ]
+        ]
+      },
+      "second-rule": {
+        "task": "8b390f35-0410-4561-91ab-bf34707708a6",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "directive",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "d1cf58920684b78d4016f072db578e950a29419b28ddabd249e24500906492a1"
+                },
+                "matched_terms": [
+                  "billing",
+                  "dock",
+                  "metered",
+                  "north",
+                  "quote"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 13898,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 15204,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 16178,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 17074,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "observation",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "d1cf58920684b78d4016f072db578e950a29419b28ddabd249e24500906492a1"
+                },
+                "matched_terms": [
+                  "dock",
+                  "fees"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              },
+              "investigation_lesson": {
+                "optional": "Optional task.notes plan with id, expected_revision 0, text and evidence_paths. For unresolved work choose inquiry with why, next_check and stop_when. For a reusable integer rule, test the units and boundary examples. Skip routine work. Sharing needs separate approval.",
+                "whole_files": [
+                  "dock/quote.py",
+                  "dock/units.py",
+                  "dock/period.py",
+                  "dock/fees.py"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 18771,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 24163,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 24570,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 24680,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 8,
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            true
+          ],
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "writes": 1,
+        "approvals": [
+          [
+            "project.memory",
+            true
+          ]
+        ]
+      },
+      "ambiguous": {
+        "task": "b9b81bc1-8632-4d60-b448-05fa926b1063",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "directive",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "294e19d584775585bdca9fa1013733f2bcd8331b0e42bef90de79af6e48b8835"
+                },
+                "matched_terms": [
+                  "billing",
+                  "charge",
+                  "dock",
+                  "metered",
+                  "north",
+                  "quote"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 14851,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 23435,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 23628,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 3,
+        "tools": [
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "writes": 0,
+        "approvals": [],
+        "hits": [
+          [
+            "sources_unchanged",
+            "source_bound",
+            "dock-charge",
+            []
+          ],
+          [
+            "sources_unchanged",
+            "source_bound",
+            "dock-charge",
+            []
+          ]
+        ]
+      },
+      "reserved": {
+        "task": "02624bae-0441-4306-90b0-8362f1bd43fd",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "directive",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "294e19d584775585bdca9fa1013733f2bcd8331b0e42bef90de79af6e48b8835"
+                },
+                "matched_terms": [
+                  "billing",
+                  "dock",
+                  "metered",
+                  "north",
+                  "quote"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 14727,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 16025,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 16993,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 18112,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "observation",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "294e19d584775585bdca9fa1013733f2bcd8331b0e42bef90de79af6e48b8835"
+                },
+                "matched_terms": [
+                  "dock",
+                  "fees"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              },
+              "investigation_lesson": {
+                "optional": "Optional task.notes plan with id, expected_revision 0, text and evidence_paths. For unresolved work choose inquiry with why, next_check and stop_when. For a reusable integer rule, test the units and boundary examples. Skip routine work. Sharing needs separate approval.",
+                "whole_files": [
+                  "dock/quote.py",
+                  "dock/units.py",
+                  "dock/period.py",
+                  "dock/fees.py"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 19803,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "optional": "To compare an independent read, use research.request alone with this exact question and allowed paths. Share no private reasoning.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    true,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 24913,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "research": {
+                  "decisions_this_turn": 0,
+                  "received": "none"
+                },
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    true,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 25219,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "research": {
+                  "decisions_this_turn": 0,
+                  "received": "none"
+                },
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    true,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10115,
+            "bytes": 25359,
+            "offered": true
+          }
+        ],
+        "child": 0,
+        "parent": 8,
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            true
+          ],
+          [
+            "research.request",
+            true
+          ]
+        ],
+        "writes": 1,
+        "approvals": []
+      },
+      "partial": {
+        "task": "391e8a07-40cb-47e1-b934-3aee5a82cd55",
+        "answer": "Inspection recorded.",
+        "delivered": true,
+        "surface": [
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "directive",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "294e19d584775585bdca9fa1013733f2bcd8331b0e42bef90de79af6e48b8835"
+                },
+                "matched_terms": [
+                  "billing",
+                  "dock",
+                  "metered",
+                  "north",
+                  "quote"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 14727,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 16025,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 16991,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 17879,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "project_memory_lead": {
+                "basis": "observation",
+                "lookup": {
+                  "limit": 1,
+                  "op": "search",
+                  "query": "294e19d584775585bdca9fa1013733f2bcd8331b0e42bef90de79af6e48b8835"
+                },
+                "matched_terms": [
+                  "dock",
+                  "fees"
+                ],
+                "optional": "A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
+              },
+              "investigation_lesson": {
+                "optional": "Optional task.notes plan with id, expected_revision 0, text and evidence_paths. For unresolved work choose inquiry with why, next_check and stop_when. For a reusable integer rule, test the units and boundary examples. Skip routine work. Sharing needs separate approval.",
+                "whole_files": [
+                  "dock/quote.py",
+                  "dock/units.py",
+                  "dock/period.py",
+                  "dock/fees.py"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 19568,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "optional": "To compare an independent read, use research.request alone with this exact question and allowed paths. Share no private reasoning.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    true,
+                    null
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    true,
+                    null
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 10722,
+            "bytes": 24672,
+            "offered": true
+          },
+          {
+            "child": true,
+            "cards": {},
+            "handoff": false,
+            "tool_bytes": 475,
+            "bytes": 1614,
+            "offered": false
+          },
+          {
+            "child": true,
+            "cards": {
+              "research_overlap": {
+                "guidance": "Prior reads imply no agreement. Give your independent conclusion, decisive path:line citations and remaining gaps in at most 100 words. Omit source listings and worked examples.",
+                "output_token_limit": 768,
+                "same_version_as_prior_parent_read": [
+                  "dock/units.py"
+                ]
+              }
+            },
+            "handoff": false,
+            "tool_bytes": 475,
+            "bytes": 2627,
+            "offered": false
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "research": {
+                  "decisions_this_turn": 2,
+                  "received": "coverage_only"
+                },
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    "partial"
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    true,
+                    "covered"
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    true,
+                    "unread"
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    true,
+                    "unread"
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": true,
+            "tool_bytes": 10115,
+            "bytes": 25313,
+            "offered": true
+          },
+          {
+            "child": false,
+            "cards": {
+              "open_inquiry": {
+                "columns": [
+                  "path",
+                  "source",
+                  "parent_page_in_request",
+                  "child_read"
+                ],
+                "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+                "id": "dock",
+                "next_check": "Verify how elapsed milliseconds are rounded.",
+                "question": "Which branch and rounding boundaries determine the dock charge?",
+                "research": {
+                  "decisions_this_turn": 2,
+                  "received": "coverage_only"
+                },
+                "revision": 1,
+                "source_validity": "sources_unchanged",
+                "sources": [
+                  [
+                    "dock/quote.py",
+                    "same_version",
+                    true,
+                    "partial"
+                  ],
+                  [
+                    "dock/units.py",
+                    "same_version",
+                    true,
+                    "covered"
+                  ],
+                  [
+                    "dock/period.py",
+                    "same_version",
+                    true,
+                    "unread"
+                  ],
+                  [
+                    "dock/fees.py",
+                    "same_version",
+                    true,
+                    "unread"
+                  ]
+                ],
+                "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+                "why": "Private working hypothesis: a partial period may be free."
+              }
+            },
+            "handoff": true,
+            "tool_bytes": 10115,
+            "bytes": 25405,
+            "offered": true
+          }
+        ],
+        "child": 2,
+        "parent": 8,
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            true
+          ],
+          [
+            "research.request",
+            true
+          ]
+        ],
+        "writes": 1,
+        "approvals": []
+      }
+    }
+  },
+  "earlier": {
+    "beta-archive": {
+      "crates/agent-runtime/src/actor/task_notes/inquiry.rs": "2f78a8311555b08a7ee3a61cc5a0df3d51022ca1b605c9f2fe7feb1e0198a84f",
+      "crates/agent-runtime/src/actor/model.rs": "182acc0630839b0db5322f2f8893435313e9be7f97195a157a0f3bf36780a34d",
+      "crates/agent-runtime/src/actor/research.rs": "ac48ac755ebfba7f27e47dbd24087565f851b5145f6bff4bf2d0fb807accb203",
+      "crates/agent-runtime/src/research.rs": "2f9503d6e31c5a9097808479dc6053f981abd5879da3a95983707ef7b4fd6a6c",
+      "crates/agent-runtime/src/actor/project_memory/calculation.rs": "ee357259c54adca4e64a37ef4b121017280df46eb687323ad0b77f674f169f14",
+      "scripts/inquiry_loopback.py": "1dc8d257587180c36bad7b8d922576c745e68618d392050970ec8dfb5a16854a"
+    },
+    "checked-archive": {
+      "crates/agent-runtime/src/actor/task_notes/inquiry.rs": "ea1905bcb84012dcae87e36b875a4fdcbefb612e0748092697d240f7f60a5bf6",
+      "crates/agent-runtime/src/actor/model.rs": "182acc0630839b0db5322f2f8893435313e9be7f97195a157a0f3bf36780a34d",
+      "crates/agent-runtime/src/actor/research.rs": "ac48ac755ebfba7f27e47dbd24087565f851b5145f6bff4bf2d0fb807accb203",
+      "crates/agent-runtime/src/research.rs": "4b3b76c90ef1396331ac70678eb0dd1fd3f3ff0ffd8807785dcb745351cd1c6f",
+      "scripts/inquiry_loopback.py": "f329b5ff94ba10ddcbe06a1364fb994eeee1025c132d44f15990eef151284f09"
+    }
+  },
+  "tests": {
+    "windows": {
+      "win-contracts": [
+        939,
+        0,
+        7
+      ],
+      "win-last-runtime": [
+        964,
+        0,
+        2
+      ],
+      "win-final-compose": [
+        175,
+        0,
+        5
+      ],
+      "win-resume": [
+        98,
+        0,
+        0
+      ],
+      "win-conformance": [
+        8,
+        0,
+        0
+      ],
+      "win-cli": [
+        9,
+        0,
+        0
+      ]
+    },
+    "columns": [
+      "pass",
+      "fail",
+      "ignored"
+    ],
+    "prior_lesson_control": "a2fab33f5171e8ee76b883077226303c8fec8b0527456afcbad377d25d1f1152",
+    "last-target": [
+      2,
+      4
+    ],
+    "win-guard": [
+      2,
+      4
+    ]
+  }
+}

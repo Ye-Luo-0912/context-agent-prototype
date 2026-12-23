@@ -268,6 +268,21 @@ The model decides whether to search and must check source status and
 applicability. Only separately authorized publications can be discovered
 across sessions. See [investigation notes](AGENT_RUNTIME_SESSION.md#从调查中提炼和查找经验).
 
+With `FOCUS_AGENT_MEMORY_AUTONOMY=1`, set `FOCUS_AGENT_DECISION_NOTES=inquiry`
+to add the optional `task.notes` operation `plan` to the investigation features.
+An inquiry stays on its task and can resume from an acknowledged checkpoint.
+With model-selected research, an identical delegated question can expose
+overlap only after the child has independently read an authorized source.
+The parent can distinguish analysis from coverage alone. No extra research
+is scheduled by this option.
+
+A rule can carry bounded integer operations, units and examples. It requires
+separate publication before another task can look it up. A single current,
+applicable full hit and matching explicit JSON inputs may produce a
+conditional calculation. Indistinguishable rounding choices suppress
+the numbers. Neither arithmetic nor recall establishes business validity.
+See [inquiry and rule examples](AGENT_RUNTIME_SESSION.md#保存待查问题并在恢复时复核).
+
 ### Verification notes
 
 Set both `FOCUS_AGENT_MEMORY_AUTONOMY=1` and `FOCUS_AGENT_VERIFICATION_NOTES=1`

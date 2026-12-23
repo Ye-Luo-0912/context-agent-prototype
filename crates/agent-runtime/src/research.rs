@@ -294,6 +294,36 @@ struct SourceWindow {
 }
 
 impl ResearchHistory {
+    pub(crate) fn checked_overlap(
+        &self,
+        note: &agent_contracts::TaskNote,
+        output_cap: usize,
+    ) -> Option<ModelMessage> {
+        // Only name paths this child was already authorized to read. Never
+        // forward a parent claim, private plan, body or catalog of other files.
+        let mut paths = Vec::new();
+        for observed in &note.evidence {
+            let w = observed.observed_body.as_ref()?;
+            if matches!(
+                self.coverage.compared_window(w),
+                Some("covered" | "partial")
+            ) {
+                paths.push(&w.path);
+            }
+        }
+        if paths.is_empty() {
+            return None;
+        }
+        let body=json!({"same_version_as_prior_parent_read":paths,"output_token_limit":output_cap,
+            "guidance":"Prior reads imply no agreement. Give your independent conclusion, decisive path:line citations and remaining gaps in at most 100 words. Omit source listings and worked examples."}).to_string();
+        if body.len() > 512 {
+            return None;
+        }
+        let mut message = ModelMessage::user(body);
+        message.name = Some("research_overlap".into());
+        Some(message)
+    }
+
     pub(crate) fn new(config: ResearchConfig, goal: &str) -> AgentResult<Self> {
         if goal.trim().is_empty() || goal.len() > MAX_GOAL_BYTES {
             return Err(invalid("research goal must contain 1 to 6000 bytes"));
@@ -515,6 +545,35 @@ impl ResearchHistory {
 }
 
 impl ResearchCoverage {
+    pub(crate) fn compared_window(
+        &self,
+        w: &agent_contracts::FileBodyWindow,
+    ) -> Option<&'static str> {
+        if self.source_changed || !self.allowed_paths.contains(&w.path) {
+            return None;
+        }
+        let Some(source) = self.sources.get(&w.path) else {
+            return Some("unread");
+        };
+        if w.revision.as_deref()?.parse::<ContentDigest>().ok()? != source.revision {
+            return Some("different_version");
+        }
+        let mut next = usize::try_from(w.start_line?).ok()?;
+        let end = usize::try_from(w.end_line?).ok()?;
+        // Windows sort by start, inclusive. A clipped final line is a gap.
+        for page in &source.windows {
+            if page.start > next {
+                break;
+            }
+            let last = page.end.saturating_sub(usize::from(page.partial_line));
+            if last >= end {
+                return Some("covered");
+            }
+            next = next.max(last.saturating_add(1));
+        }
+        Some("partial")
+    }
+
     pub(crate) fn revisions(&self) -> impl Iterator<Item = (String, String)> + '_ {
         self.sources
             .iter()
@@ -915,6 +974,57 @@ mod tests {
             name: READ_TOOL.into(),
             arguments: json!({"path": path, "start_line": 1}),
         }
+    }
+
+    #[test]
+    fn shared_progress_needs_the_same_revision_and_every_complete_line() {
+        let digest = ContentDigest::sha256_bytes(b"scope");
+        let window = agent_contracts::FileBodyWindow {
+            path: "a.py".into(),
+            revision: Some(digest.to_string()),
+            start_line: Some(1),
+            end_line: Some(6),
+            covers_file: true,
+            complete: true,
+        };
+        let mut coverage = ResearchCoverage {
+            allowed_paths: BTreeSet::from(["a.py".into()]),
+            failed_reads: 0,
+            sources: BTreeMap::new(),
+            source_changed: false,
+        };
+        let section = |start, end, partial_line| SourceWindow {
+            start,
+            end,
+            partial_line,
+            lines_requested: 8,
+        };
+        assert_eq!(coverage.compared_window(&window), Some("unread"));
+        coverage.sources.insert(
+            "a.py".into(),
+            SourceRecord {
+                revision: digest,
+                windows: BTreeSet::from([section(1, 3, true), section(4, 6, false)]),
+            },
+        );
+        assert_eq!(coverage.compared_window(&window), Some("partial"));
+        coverage
+            .sources
+            .get_mut("a.py")
+            .unwrap()
+            .windows
+            .insert(section(3, 4, false));
+        assert_eq!(coverage.compared_window(&window), Some("covered"));
+        let mut different = window.clone();
+        different.revision = Some(ContentDigest::sha256_bytes(b"other").to_string());
+        assert_eq!(
+            coverage.compared_window(&different),
+            Some("different_version")
+        );
+        different.path = "not-delegated.py".into();
+        assert!(coverage.compared_window(&different).is_none());
+        coverage.source_changed = true;
+        assert!(coverage.compared_window(&window).is_none());
     }
 
     #[test]

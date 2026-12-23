@@ -1668,6 +1668,7 @@ mod tests {
             evidence: vec![],
             basis: Some(TaskNoteBasis {
                 scope: TaskNoteScope::Task,
+                plan: None,
                 directive_id: None,
                 directive_digest: None,
             }),

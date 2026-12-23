@@ -30,6 +30,21 @@ struct ResearchHandoff {
 }
 
 impl ResearchState {
+    pub(super) fn inquiry_decisions(&self, question: &str) -> Option<usize> {
+        (self.choice.as_ref()?.request.question == question).then_some(self.decisions)
+    }
+
+    pub(super) fn inquiry_coverage(
+        &self,
+        question: &str,
+        source: &agent_contracts::FileBodyWindow,
+    ) -> Option<&'static str> {
+        if self.choice.as_ref()?.request.question != question {
+            return None;
+        }
+        self.handoff.as_ref()?.coverage.compared_window(source)
+    }
+
     /// A tool receipt records the request, not successful execution. Return
     /// the actual disposition if there is no handoff in this parent packet.
     pub(super) fn missing_report_notice(&self) -> Option<ModelMessage> {
@@ -317,6 +332,20 @@ impl RuntimeActor {
             self.stop_research(reason).await;
             return false;
         }
+        let overlap = if self.services.inquiry() && parent.is_some() {
+            self.state.turn.as_ref().and_then(|turn| {
+                let note = super::task_notes::inquiry::active(turn, self.state.task_id?)?;
+                if note.text != turn.research.choice.as_ref()?.request.question {
+                    return None;
+                }
+                turn.research
+                    .history
+                    .as_ref()?
+                    .checked_overlap(note, output_cap)
+            })
+        } else {
+            None
+        };
         let Some(turn) = self.state.turn.as_mut() else {
             return false;
         };
@@ -385,6 +414,20 @@ impl RuntimeActor {
             if let Err(reason) = self.check_research_budget(parent, limit, &input, output_cap) {
                 self.stop_research(reason).await;
                 return false;
+            }
+            // Spend only slack after the ordinary child and its parent's
+            // reserved handoff have passed admission.
+            if let Some(note) = overlap {
+                input.current_state_frame.push(note);
+                let size = crate::budget::model_message_tokens(&input.into_messages())
+                    .saturating_add(crate::budget::approx_layer_tokens(&input.tool_schemas));
+                if size.saturating_add(output_cap) > context_window
+                    || self
+                        .check_research_budget(parent, limit, &input, output_cap)
+                        .is_err()
+                {
+                    input.current_state_frame.pop();
+                }
             }
             if self.yield_to_steering(0, op_tx).await {
                 return true;

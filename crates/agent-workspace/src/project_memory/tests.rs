@@ -64,6 +64,7 @@ async fn revision_binds_approved_content_and_compares_the_full_base_under_lock()
     next.text = "A revision".into();
     next.basis = Some(agent_contracts::TaskNoteBasis {
         scope: agent_contracts::TaskNoteScope::Sources,
+        plan: None,
         directive_id: None,
         directive_digest: None,
     });

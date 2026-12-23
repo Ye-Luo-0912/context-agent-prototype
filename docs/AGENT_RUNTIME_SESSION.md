@@ -680,6 +680,74 @@ JSONL 客户端发送 `start` 后，收到 `approval_requested` 会看到工具�
 
 项目索引匹配当前指令或新工具观察时，`project_memory_lead` 可以提供公开记录标识和 `project.memory` 的 `search` 参数。提示不含旧笔记正文或旧答案。模型可以跳过，也可以检索并检查返回的来源状态和适用范围。发布仍需当前任务的确切笔记版本及单独授权。文件变化时应重新调查，搜索命中本身不证明结论正确。
 
+### 保存待查问题并在恢复时复核
+
+在已有自主记忆配置中设置 `FOCUS_AGENT_MEMORY_AUTONOMY=1` 和 `FOCUS_AGENT_DECISION_NOTES=inquiry`，默认关闭。沿用 `investigate` 的入口。模型可在已提供的 `task.notes` 上选择 `op=plan`。例如，已在本回合看到两个文件的完整原文后，可保存下面的待查问题。
+
+```json
+{
+  "op": "plan",
+  "id": "dock",
+  "expected_revision": 0,
+  "text": "免单和取整会怎样影响计费？",
+  "evidence_paths": ["dock/quote.py", "dock/units.py"],
+  "plan": {
+    "kind": "inquiry",
+    "why": "当前结果可能漏算了不足一秒的部分",
+    "next_check": "核对输入单位、提前返回和取整顺序",
+    "stop_when": "免单、恰好到达门槛和超过门槛一毫秒都能解释"
+  }
+}
+```
+
+待查问题是任务私有的 `hypothesis`，不能直接发布。写入要求当次决策可见的 1 至 4 份完整原页，写入前重新核对版本。以持久化回执和检查点序号确认保存。每项说明为 1 至 128 个字符，`text` 沿用 400 字符上限。仅显示与当前任务和原指令匹配的记录。多个问题同时存在时优先显示唯一的 `attention=focus` 项，有歧义时不自动选择。可按当前版本以 `op=attention` 和 `attention=background` 放下问题，或按原 ID 和确切修订号用新判断替换。
+
+父模型在预算允许时可看到 `open_inquiry`。各行列出来源路径、版本状态、完整页面在父请求中是否可见、对应子调查的阅读范围。来源有变化、缺失或无法确认时，暂不展示旧疑点、检查步骤和停止条件。需要重新取得依据。停止条件是模型提出的建议，不触发任务完成。
+
+### 独立调查的阅读进度
+
+还需配置已有的只读研究模式、允许路径和 `FOCUS_AGENT_RESEARCH_DISPATCH=model`。当父模型主动通过 `research.request` 单独委派完全相同的问题时，子模型自行读取获准的路径。之后可收到 `research_overlap`，只给出子模型已经读到、且与父方先前读取版本相同的路径及当前报告上限。不会转发父方笔记、未读文件内容或私有假设。额外提示装不下或会侵占父模型预算时省略。
+
+父方的 `research.received` 可能是 `analysis_and_coverage`、`coverage_only` 或 `none`。`decisions_this_turn` 仅统计本回合的子决策。来源的 `covered` 只表示合并子读取区间后覆盖了原先的完整范围，`partial` 表示仍有缺口，`unread` 表示该委派范围内未成功读取，`different_version` 表示版本不符。未关联或不属于委派范围时该项为空。即使全部覆盖，子模型也可能没有交回分析。跨重启复用仍需同任务、同指令、同研究范围、重新授权和版本复验。
+
+### 让已发布规则参与计算
+
+也可以用 `plan.kind=rule` 保存带来源的 `finding`。下面的示例先判断是否免单，再把毫秒向上取整为秒，扣减免计时长后按计费块计算。
+
+```json
+{
+  "op": "plan",
+  "id": "dock-charge",
+  "expected_revision": 0,
+  "text": "标准泊位费用",
+  "evidence_paths": ["dock/quote.py", "dock/units.py", "dock/period.py", "dock/fees.py"],
+  "plan": {
+    "kind": "rule",
+    "applies_when": "标准泊位费率，第二个输入表示是否免单",
+    "input_unit": "ms",
+    "output_unit": "credits",
+    "if_true": 0,
+    "steps": [
+      {"op": "ceil_div", "by": 1000},
+      {"op": "sub", "by": 45},
+      {"op": "max", "by": 0},
+      {"op": "ceil_div", "by": 15},
+      {"op": "mul", "by": 4},
+      {"op": "add", "by": 9}
+    ],
+    "examples": [
+      {"input": 45000, "flag": false, "expected": 9},
+      {"input": 45001, "flag": false, "expected": 13},
+      {"input": 60001, "flag": true, "expected": 0}
+    ]
+  }
+}
+```
+
+最多八步，支持 `add`、`sub`、`mul`、`min`、`max`、`floor_div`、`ceil_div`。使用有符号 64 位整数，除数必须为正。示例共 2 至 6 项，至少两个不同的普通输入。设置 `if_true` 时另需一个提前返回示例。验证检查运算自洽性，不执行项目代码。普通保存不自动发布。另行授权发布后，其他任务才可查到该版本。
+
+新问题须包含一个明确的 JSON 对象或唯一的 JSON 代码块。例如 `{"input_unit":"ms","output_unit":"credits","cases":{"a":[45001,false],"b":[76543,true]}}`。要求单位精确一致，案例数 1 至 8 个，编号遵循笔记 ID 规则。仅在模型刚查到唯一、完整、当前适用的项目记录，查询结果仍在本次请求中，且所有来源版本重新确认后，才可提示 `memory_calculation`。若某步非平凡除法换成相反取整仍能通过所有样例，则只给出 `memory_check_gap` 和从 1 开始的步骤编号。范围、单位、取整和提前返回是否符合当前需求仍由模型判断。
+
 ### 从核算中选择一条候选判断
 
 配合 `FOCUS_AGENT_ANSWER_REVIEW=derive` 和 `FOCUS_AGENT_MEMORY_AUTONOMY=1`，可把 `FOCUS_AGENT_DECISION_NOTES` 设为 `candidate`。独立核验模型可以提出一条经验，明确适用条件、排除的方案和引用的核验项。只有这些项通过算术检查且所引用的文件全部是本回合完整读过的原件，父模型才有机会看到 `decision_candidate`。它是未经证实的建议。

@@ -2,6 +2,8 @@
 //! an interpretation. Only the original execution and acceptance ledgers
 //! decide whether an operation succeeded or a task is complete.
 use serde::{Deserialize, Serialize};
+mod plan;
+pub use plan::{IntegerStep, RuleExample, RuleStep, TaskNotePlan};
 
 use crate::{
     AgentError, AgentResult, ContentDigest, FileBodyWindow, ResourceKey, RunId, RuntimeInputId,
@@ -66,6 +68,9 @@ pub enum TaskNoteScope {
 #[serde(deny_unknown_fields)]
 pub struct TaskNoteBasis {
     pub scope: TaskNoteScope,
+    /// Optional model proposal. No execution or publication rights.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plan: Option<Box<TaskNotePlan>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub directive_id: Option<RuntimeInputId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -89,6 +94,15 @@ pub enum TaskNoteAttention {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum TaskNoteRequest {
+    Plan {
+        id: String,
+        expected_revision: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        attention: Option<TaskNoteAttention>,
+        text: String,
+        evidence_paths: Vec<String>,
+        plan: Box<TaskNotePlan>,
+    },
     List {
         #[serde(default)]
         id: Option<String>,
@@ -144,6 +158,7 @@ pub enum TaskNoteRequest {
 #[serde(deny_unknown_fields)]
 struct TaskNoteArguments {
     op: String,
+    plan: Option<Box<TaskNotePlan>>,
     candidate: Option<String>,
     id: Option<String>,
     expected_revision: Option<u64>,
@@ -159,6 +174,29 @@ struct TaskNoteArguments {
 
 impl TaskNoteArguments {
     fn request(self) -> AgentResult<TaskNoteRequest> {
+        if self.plan.is_some() || self.op == "plan" {
+            let invalid = || {
+                AgentError::InvalidRequest("task.notes plan needs id, expected_revision, text, plan, evidence_paths and optional attention".into())
+            };
+            if self.op != "plan"
+                || self.kind.is_some()
+                || self.scope.is_some()
+                || self.applies_when.is_some()
+                || self.rejected.is_some()
+                || self.candidate.is_some()
+                || self.evidence_call_ids.is_some()
+            {
+                return Err(invalid());
+            }
+            return Ok(TaskNoteRequest::Plan {
+                id: self.id.ok_or_else(invalid)?,
+                expected_revision: self.expected_revision.ok_or_else(invalid)?,
+                attention: self.attention,
+                text: self.text.ok_or_else(invalid)?,
+                evidence_paths: self.evidence_paths.ok_or_else(invalid)?,
+                plan: self.plan.ok_or_else(invalid)?,
+            });
+        }
         if self.op == "retain" {
             let invalid = || {
                 AgentError::InvalidRequest(
@@ -322,6 +360,31 @@ impl TaskNoteRequest {
 
     pub fn validate(&self) -> Result<(), String> {
         match self {
+            Self::Plan {
+                id,
+                expected_revision,
+                text,
+                evidence_paths,
+                attention,
+                plan,
+            } => {
+                plan.validate()?;
+                let (kind, scope) = plan.kind_and_scope();
+                if evidence_paths.is_empty() {
+                    return Err("a plan requires observed whole files".into());
+                }
+                Self::Put {
+                    id: id.clone(),
+                    expected_revision: *expected_revision,
+                    attention: *attention,
+                    kind,
+                    scope,
+                    text: text.clone(),
+                    evidence_paths: evidence_paths.clone(),
+                    evidence_call_ids: Vec::new(),
+                }
+                .validate()?;
+            }
             Self::Retain { id, candidate, .. } => {
                 validate_note_id(id)?;
                 if candidate.len() != 32 || !candidate.bytes().all(|b| b.is_ascii_hexdigit()) {

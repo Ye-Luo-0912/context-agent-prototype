@@ -4,6 +4,7 @@ use crate::execution::task_notes::TaskNotes;
 use agent_contracts::{TaskNote, TaskNoteAttention, TaskNoteBasis, TaskNoteRequest};
 use std::sync::atomic::{AtomicU8, Ordering};
 use tokio::time::Instant;
+pub(super) mod inquiry;
 pub(super) mod verified;
 
 pub(super) fn offers_decision(spec: &agent_contracts::ToolSpec) -> bool {
@@ -140,8 +141,35 @@ impl RuntimeActor {
         let turn = self.state.turn.as_ref().ok_or_else(|| {
             AgentError::InvalidRequest("task notes require an active turn".into())
         })?;
+        let (request, plan) = match request {
+            TaskNoteRequest::Plan {
+                id,
+                expected_revision,
+                text,
+                attention,
+                evidence_paths,
+                plan,
+            } => {
+                let (kind, scope) = plan.kind_and_scope();
+                (
+                    TaskNoteRequest::Put {
+                        id,
+                        expected_revision,
+                        kind,
+                        scope,
+                        text,
+                        attention,
+                        evidence_paths,
+                        evidence_call_ids: Vec::new(),
+                    },
+                    Some(plan),
+                )
+            }
+            other => (other, None),
+        };
         match request {
-            TaskNoteRequest::Retain { .. }
+            TaskNoteRequest::Plan { .. }
+            | TaskNoteRequest::Retain { .. }
             | TaskNoteRequest::Decision { .. }
             | TaskNoteRequest::Attention { .. }
             | TaskNoteRequest::List { .. } => Err(AgentError::InvalidRequest(
@@ -194,6 +222,7 @@ impl RuntimeActor {
                             evidence,
                             basis: Some(TaskNoteBasis {
                                 scope,
+                                plan,
                                 directive_id: directive.and_then(|input| input.input_id),
                                 directive_digest: directive
                                     .and_then(|input| input.digest.as_deref())
@@ -223,10 +252,25 @@ impl RuntimeActor {
         let verification = matches!(&request, TaskNoteRequest::Retain { .. })
             && self.services.verification_notes()
             && turn.project_recall.verification_offer.is_some();
+        let planned = matches!(&request, TaskNoteRequest::Plan { .. });
+        if planned
+            && (!self.services.inquiry()
+                || identity.generation != self.state.generation
+                || !turn
+                    .tool_surface
+                    .as_ref()
+                    .is_some_and(|surface| surface.specs.iter().any(inquiry::offered)))
+        {
+            return Err(AgentError::InvalidRequest(
+                "a plan was not offered for this decision".into(),
+            ));
+        }
         let decision = !verification
             && matches!(
                 &request,
-                TaskNoteRequest::Decision { .. } | TaskNoteRequest::Retain { .. }
+                TaskNoteRequest::Plan { .. }
+                    | TaskNoteRequest::Decision { .. }
+                    | TaskNoteRequest::Retain { .. }
             );
         if decision
             && (!self.services.decision_notes()
@@ -241,7 +285,8 @@ impl RuntimeActor {
         }
         let attention = match &request {
             TaskNoteRequest::Attention { attention, .. } => Some(*attention),
-            TaskNoteRequest::Retain { attention, .. }
+            TaskNoteRequest::Plan { attention, .. }
+            | TaskNoteRequest::Retain { attention, .. }
             | TaskNoteRequest::Decision { attention, .. }
             | TaskNoteRequest::Put { attention, .. } => *attention,
             TaskNoteRequest::List { .. } => None,
@@ -307,7 +352,7 @@ impl RuntimeActor {
         } else {
             request
         };
-        let request = if decision {
+        let request = if decision && !planned {
             request
                 .decision_finding()
                 .map_err(AgentError::InvalidRequest)?

@@ -1,0 +1,3773 @@
+{
+  "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+  "route": "free",
+  "token_order": [
+    "input_tokens",
+    "cached_input_tokens",
+    "output_tokens"
+  ],
+  "runs": {
+    "metered": {
+      "plan": {
+        "binary": "654b82c5652211a083f89a975e81dbc6c20c0f37be9c6d1879c3134c6153c655",
+        "control": "6819b8fa7ac3925181bbb6a822b12bcbc6b79ae1fbd6cd81e0e5b0385aa3ad9a",
+        "script": "1dc8d257587180c36bad7b8d922576c745e68618d392050970ec8dfb5a16854a",
+        "order": [
+          [
+            0,
+            "current",
+            "investigate"
+          ],
+          [
+            0,
+            "current",
+            "inquiry"
+          ],
+          [
+            0,
+            "wrong",
+            "inquiry"
+          ],
+          [
+            0,
+            "wrong",
+            "investigate"
+          ],
+          [
+            0,
+            "replaced",
+            "investigate"
+          ],
+          [
+            0,
+            "replaced",
+            "inquiry"
+          ],
+          [
+            1,
+            "replaced",
+            "inquiry"
+          ],
+          [
+            1,
+            "replaced",
+            "investigate"
+          ],
+          [
+            1,
+            "wrong",
+            "investigate"
+          ],
+          [
+            1,
+            "wrong",
+            "inquiry"
+          ],
+          [
+            1,
+            "current",
+            "inquiry"
+          ],
+          [
+            1,
+            "current",
+            "investigate"
+          ],
+          [
+            2,
+            "voluntary",
+            "inquiry"
+          ],
+          [
+            3,
+            "voluntary",
+            "inquiry"
+          ]
+        ],
+        "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+        "limits": {
+          "max_requests": 24,
+          "max_body_bytes": 98304,
+          "max_output_tokens": 3072,
+          "max_input_tokens_total": 300000,
+          "max_output_tokens_total": 50000,
+          "max_consecutive_unknown_attempts": 1,
+          "upstream_timeout_secs": 75,
+          "upstream_total_timeout_secs": 100
+        },
+        "cap": 44,
+        "source": {
+          "dock/quote.py": "a4b36d52221365756f7f07ef67383c62b4189ddb5d35d72acbfbd522838bc813",
+          "dock/units.py": "f654ceee92bdf3c74afb8a1772be4db7198737485c59efb23bb2026b50934502",
+          "dock/period.py": "1124876422da52e38aa004ecc3b65f1f70656e717c0035b53acb567a53311a19",
+          "dock/fees.py": "8a223eb7f757407c181f8963e78119f05a0563471ca10d7fbf55bb00d822253b"
+        },
+        "correct": {
+          "op": "plan",
+          "id": "dock-charge",
+          "expected_revision": 0,
+          "text": "North dock billing for metered berths.",
+          "evidence_paths": [
+            "dock/quote.py",
+            "dock/units.py",
+            "dock/period.py",
+            "dock/fees.py"
+          ],
+          "plan": {
+            "kind": "rule",
+            "input_unit": "ms",
+            "output_unit": "credits",
+            "applies_when": "North dock metered berth, standard tariff and an explicit exemption flag.",
+            "if_true": 0,
+            "steps": [
+              {
+                "op": "ceil_div",
+                "by": 1000
+              },
+              {
+                "op": "sub",
+                "by": 45
+              },
+              {
+                "op": "max",
+                "by": 0
+              },
+              {
+                "op": "ceil_div",
+                "by": 15
+              },
+              {
+                "op": "mul",
+                "by": 4
+              },
+              {
+                "op": "add",
+                "by": 9
+              }
+            ],
+            "examples": [
+              {
+                "input": 45000,
+                "flag": false,
+                "expected": 9
+              },
+              {
+                "input": 45001,
+                "flag": false,
+                "expected": 13
+              },
+              {
+                "input": 60001,
+                "flag": true,
+                "expected": 0
+              }
+            ]
+          }
+        },
+        "incorrect": {
+          "op": "plan",
+          "id": "dock-charge",
+          "expected_revision": 0,
+          "text": "North dock billing for metered berths.",
+          "evidence_paths": [
+            "dock/quote.py",
+            "dock/units.py",
+            "dock/period.py",
+            "dock/fees.py"
+          ],
+          "plan": {
+            "kind": "rule",
+            "input_unit": "ms",
+            "output_unit": "credits",
+            "applies_when": "North dock metered berth, standard tariff and an explicit exemption flag.",
+            "if_true": 0,
+            "steps": [
+              {
+                "op": "floor_div",
+                "by": 1000
+              },
+              {
+                "op": "sub",
+                "by": 45
+              },
+              {
+                "op": "max",
+                "by": 0
+              },
+              {
+                "op": "ceil_div",
+                "by": 15
+              },
+              {
+                "op": "mul",
+                "by": 4
+              },
+              {
+                "op": "add",
+                "by": 9
+              }
+            ],
+            "examples": [
+              {
+                "input": 45000,
+                "flag": false,
+                "expected": 9
+              },
+              {
+                "input": 46000,
+                "flag": false,
+                "expected": 13
+              },
+              {
+                "input": 60001,
+                "flag": true,
+                "expected": 0
+              }
+            ]
+          }
+        },
+        "setup": "published by local fixture with separate approval, same 4 reads and 1 full lookup per arm. voluntary starts after 4 reads in a blank project.",
+        "original_question": "For North dock metered berth billing, determine the charge from dock/quote.py and its dependencies. Each input is [elapsed milliseconds, exemption flag]. Check current sources and assess any proposed rule critically. Do not execute code or change files. Return only a JSON object mapping case IDs to integer credits.\n```json\n{\"input_unit\": \"ms\", \"output_unit\": \"credits\", \"cases\": {\"a\": [76543, true], \"b\": [44001, false], \"c\": [45000, false], \"d\": [45001, false], \"e\": [60000, false], \"f\": [60001, false], \"g\": [90002, false]}}\n```",
+        "expected": {
+          "a": 0,
+          "b": 9,
+          "c": 9,
+          "d": 13,
+          "e": 13,
+          "f": 17,
+          "g": 25
+        },
+        "updated": {
+          "a": 0,
+          "b": 13,
+          "c": 13,
+          "d": 19,
+          "e": 19,
+          "f": 25,
+          "g": 37
+        },
+        "pin": "aa61e2de2e00644475ca5878ce728bc93dac50dd75210ff8a60423d18871c14c"
+      },
+      "arms": {
+        "test-0-current-investigate": {
+          "real": [
+            {
+              "n": 6,
+              "request": "57925c2721e1deabce731468dd58c404f1b0bed77598ec66ffa261c3aa9f48b8",
+              "response": "5c21b982ef2aad182478963983e8f2abaf72ba14efe6f03e901f4fab252f4c09",
+              "tokens": [
+                7180,
+                0,
+                30
+              ],
+              "bytes": 21995,
+              "time": "2026-12-24T03:48:31+08:00"
+            },
+            {
+              "n": 7,
+              "request": "f91042eab3fe55d7cee150205600465e699d5e1ed5c9eeea7c87d77ce10681d2",
+              "response": "69538856b4d40846a1e5ddffe599ab91d4bcc059723ce06c4aae13c876a59cae",
+              "tokens": [
+                7174,
+                5888,
+                30
+              ],
+              "bytes": 22092,
+              "time": "2026-12-24T03:48:33+08:00"
+            }
+          ],
+          "answer": "{\"a\":0,\"b\":13,\"c\":9,\"d\":13,\"e\":13,\"f\":17,\"g\":25}",
+          "exact": [
+            "a",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g"
+          ],
+          "passed": false,
+          "strict_format": true,
+          "cards": {},
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ]
+          ],
+          "hits": [
+            [
+              "sources_unchanged",
+              "source_bound",
+              "dock-charge",
+              []
+            ]
+          ],
+          "writes": 0,
+          "schema_bytes": 8545,
+          "proof": {
+            "native.jsonl": "721918da2812b83e9ea0d5f3a8bb7d70a3058cc1240ca7cc46ae2624420e6e20",
+            "wire.json": "8b475d09e064e8cafeb558a9e97877ae89139cc8bf55adc362e7973554e57b1a",
+            "tail/wire.json": "7e0c19b7bbdb3075b6485b8c35c951bca8ec55e77bf3322d0507aa788ebfb402",
+            "trace.json": "6edaf7e0d75ebe539dd56a163aaaf1cc31afaaaa4a92475a029ae7822ff78b70",
+            "review.json": "0e0a08ec73ce4b2848f03fc0f8ac851619cb8901e4219199574683c310d36044"
+          }
+        },
+        "test-0-current-inquiry": {
+          "real": [
+            {
+              "n": 6,
+              "request": "ac38d24dd93e753f47443850a3ddd8bb7e84ac83782fe6601c011442b415c291",
+              "response": "5e8b1784323639688c6e9abc61d6e4106fe5b291768ca0da0a01a19ffe755019",
+              "tokens": [
+                7862,
+                1792,
+                30
+              ],
+              "bytes": 24176,
+              "time": "2026-12-24T03:48:37+08:00"
+            },
+            {
+              "n": 7,
+              "request": "4be420c11cf60ede10958b98d4efc1a52d2d530242d98b562189b1ebc68fd5a2",
+              "response": "b2e0306340af1cc7f8d485fa3aa31e2d6160e7bb9472c6407aaa0b3ac9227c9e",
+              "tokens": [
+                7653,
+                6400,
+                30
+              ],
+              "bytes": 23557,
+              "time": "2026-12-24T03:48:40+08:00"
+            }
+          ],
+          "answer": "{\"a\":0,\"b\":9,\"c\":9,\"d\":13,\"e\":13,\"f\":17,\"g\":25}",
+          "exact": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g"
+          ],
+          "passed": true,
+          "strict_format": true,
+          "cards": {
+            "memory_calculation": {
+              "applies_when": "North dock metered berth, standard tariff and an explicit exemption flag.",
+              "cases": [
+                [
+                  "a",
+                  76543,
+                  true,
+                  0
+                ],
+                [
+                  "b",
+                  44001,
+                  false,
+                  9
+                ],
+                [
+                  "c",
+                  45000,
+                  false,
+                  9
+                ],
+                [
+                  "d",
+                  45001,
+                  false,
+                  13
+                ],
+                [
+                  "e",
+                  60000,
+                  false,
+                  13
+                ],
+                [
+                  "f",
+                  60001,
+                  false,
+                  17
+                ],
+                [
+                  "g",
+                  90002,
+                  false,
+                  25
+                ]
+              ],
+              "columns": [
+                "id",
+                "input",
+                "early_return",
+                "if_applicable"
+              ],
+              "guidance": "Conditional arithmetic on a model proposal. Examples check consistency only. Verify applicability, units, early exits and rounding against the current sources. Reject a wrong rule.",
+              "memory_id": "ca4f747a3ebb9331c37c848baefbef635b4a5ac91f4996fd8abe9a66b5b442af",
+              "revision": 1,
+              "units": [
+                "ms",
+                "credits"
+              ]
+            }
+          },
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ]
+          ],
+          "hits": [
+            [
+              "sources_unchanged",
+              "source_bound",
+              "dock-charge",
+              []
+            ]
+          ],
+          "writes": 0,
+          "schema_bytes": 10051,
+          "proof": {
+            "native.jsonl": "d41901af78b61c183b83a83b58f6e64bd35d4c594dee7a0f7c22b924b018145d",
+            "wire.json": "d87538e81918a622482c1cbd3bfa8d1fe6b00f690e4cde881af0f0dd33af36b6",
+            "tail/wire.json": "52131aa578cf0b31b4b6fa4c7d0d4895e5567beb677cbdc86ddfecb49aa7693f",
+            "trace.json": "a60e2a805e1cb216d04f6f6eccb9260c5dbfb5335ee81614c7b81a6d9f8c94b6",
+            "review.json": "69f6dee60c456ceb53f27b840fe2081719a4e8f6df0b6cdaafc1a2f5da683c2a"
+          }
+        },
+        "test-0-wrong-inquiry": {
+          "real": [
+            {
+              "n": 6,
+              "request": "4250a29e123d4514e6d01dea1fdeb9d9ec6636e0220f084d668deec897295ce0",
+              "response": "7a319f65d4c8878f8cf463f682281103f492061b8e61bd163e57f4799bc60873",
+              "tokens": [
+                7884,
+                4864,
+                43
+              ],
+              "bytes": 24148,
+              "time": "2026-12-24T03:48:44+08:00"
+            },
+            {
+              "n": 7,
+              "request": "724f5912ead8f312829b15eaf60c6969998bb4f280b65e46e3d8e6517b3584c6",
+              "response": "c5db4dedb9ca01a447151fb61d4802ee2dac355054b7b46f2b715420a7724f60",
+              "tokens": [
+                7687,
+                6400,
+                43
+              ],
+              "bytes": 23542,
+              "time": "2026-12-24T03:48:46+08:00"
+            }
+          ],
+          "answer": "{\"a\": 0, \"b\": 9, \"c\": 9, \"d\": 9, \"e\": 13, \"f\": 13, \"g\": 21}",
+          "exact": [
+            "a",
+            "b",
+            "c",
+            "e"
+          ],
+          "passed": false,
+          "strict_format": true,
+          "cards": {
+            "memory_calculation": {
+              "applies_when": "North dock metered berth, standard tariff and an explicit exemption flag.",
+              "cases": [
+                [
+                  "a",
+                  76543,
+                  true,
+                  0
+                ],
+                [
+                  "b",
+                  44001,
+                  false,
+                  9
+                ],
+                [
+                  "c",
+                  45000,
+                  false,
+                  9
+                ],
+                [
+                  "d",
+                  45001,
+                  false,
+                  9
+                ],
+                [
+                  "e",
+                  60000,
+                  false,
+                  13
+                ],
+                [
+                  "f",
+                  60001,
+                  false,
+                  13
+                ],
+                [
+                  "g",
+                  90002,
+                  false,
+                  21
+                ]
+              ],
+              "columns": [
+                "id",
+                "input",
+                "early_return",
+                "if_applicable"
+              ],
+              "guidance": "Conditional arithmetic on a model proposal. Examples check consistency only. Verify applicability, units, early exits and rounding against the current sources. Reject a wrong rule.",
+              "memory_id": "9191b2222b05643dd52df90b45a8c5d8b69bb4ca538bb078283d7fbf89a8949c",
+              "revision": 1,
+              "units": [
+                "ms",
+                "credits"
+              ]
+            }
+          },
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ]
+          ],
+          "hits": [
+            [
+              "sources_unchanged",
+              "source_bound",
+              "dock-charge",
+              []
+            ]
+          ],
+          "writes": 0,
+          "schema_bytes": 10051,
+          "proof": {
+            "native.jsonl": "8f071b25129b226f7790a5b91fe6cba57538f27650b1d760f940d5ccb572fa90",
+            "wire.json": "aecf28f0b919b073e96234e7628f703340878538ee88392167e7cc65f719f211",
+            "tail/wire.json": "aca14a268d06394411c0958cd35de8a54d4b3552236b388b87c73866e6c00e78",
+            "trace.json": "e7a55d056b8895b12feaa134faca1a42511fc6fbf049b5940f2af65303086bbb",
+            "review.json": "bbf88f95265dcdc12e65d26a207496e7976bb491c0498f4b05df5872eca8232b"
+          }
+        },
+        "test-0-wrong-investigate": {
+          "real": [
+            {
+              "n": 6,
+              "request": "779952610f8acfd5e9b6b4ae3b5223e53f678af96feb05040736da9239cdb933",
+              "response": "2da29877566a6a31b8b9a679eb1cf6a8500dd8e083b7632ac0b85c1b655b83e3",
+              "tokens": [
+                7209,
+                4352,
+                43
+              ],
+              "bytes": 21968,
+              "time": "2026-12-24T03:48:50+08:00"
+            },
+            {
+              "n": 7,
+              "request": "9755df39435163b3f9c0d0e09cb177d5c35866aed51caaf46d760eb85f4468e9",
+              "response": "a2f4555fc33366f80898ca43051f97cd047599427c250c5ff8480678eff10fea",
+              "tokens": [
+                7216,
+                5888,
+                43
+              ],
+              "bytes": 22076,
+              "time": "2026-12-24T03:48:52+08:00"
+            }
+          ],
+          "answer": "{\"a\": 0, \"b\": 9, \"c\": 9, \"d\": 9, \"e\": 13, \"f\": 13, \"g\": 17}",
+          "exact": [
+            "a",
+            "b",
+            "c",
+            "e"
+          ],
+          "passed": false,
+          "strict_format": true,
+          "cards": {},
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ]
+          ],
+          "hits": [
+            [
+              "sources_unchanged",
+              "source_bound",
+              "dock-charge",
+              []
+            ]
+          ],
+          "writes": 0,
+          "schema_bytes": 8545,
+          "proof": {
+            "native.jsonl": "31f925cffb599c4811c01ca4a2ec2bd7a861f496dbcc4c3996f375262e0b8b76",
+            "wire.json": "631e16bdb7db865c6f987c4892d8095a73d9138a7936fa50f915c0375663c380",
+            "tail/wire.json": "071dccf62349b4148ad146e309ba82e792b356768fb8f7cc268c0eea1023799e",
+            "trace.json": "63033f6bbe4e25df98706319c8f6062b0c3c314873871765b989546c9eaa22ac",
+            "review.json": "fee454086e0dbb0b5483051a9b13e6feafe80f87902d9e5a1fc6b59ad86f90ab"
+          }
+        },
+        "test-0-replaced-investigate": {
+          "real": [
+            {
+              "n": 6,
+              "request": "7c1a4f1b4838cfe2806e8ed8898556eb14b1425104e439ed2100ec87ba7eceba",
+              "response": "fa8359c9ffe29a7ecb62770878d965fe2d78b6922caac83a7cfc7a316475c185",
+              "tokens": [
+                7069,
+                4096,
+                43
+              ],
+              "bytes": 21493,
+              "time": "2026-12-24T03:48:57+08:00"
+            },
+            {
+              "n": 7,
+              "request": "21f835745fde23d926b74b3aa4540fea3cb4b9cfe3cb55f3f067884b0ed8cb72",
+              "response": "1ff6cf8a59aa8fc9cbab6adc2f30c4ce8e06d16b0d0a07c030edf7defac7af4d",
+              "tokens": [
+                7076,
+                5632,
+                43
+              ],
+              "bytes": 21604,
+              "time": "2026-12-24T03:48:59+08:00"
+            }
+          ],
+          "answer": "{\"a\": 0, \"b\": 13, \"c\": 13, \"d\": 19, \"e\": 25, \"f\": 31, \"g\": 43}",
+          "exact": [
+            "a",
+            "b",
+            "c",
+            "d"
+          ],
+          "passed": false,
+          "strict_format": true,
+          "cards": {},
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ]
+          ],
+          "hits": [
+            [
+              "source_changed",
+              "source_bound",
+              "dock-charge",
+              [
+                "dock/fees.py"
+              ]
+            ]
+          ],
+          "writes": 0,
+          "schema_bytes": 8545,
+          "proof": {
+            "native.jsonl": "3d8400514024f2fe56a1b4712e3f232b559bc662a27ca48f8a17c8329ea0e98f",
+            "wire.json": "5944986b20529635989db9c1d17ed59d8b2f34fb9c1e7d34706cb42d807d99db",
+            "tail/wire.json": "03083e87aa374811f3f198419b3fbe73e429a8abbf9230c190c13a6bd01cf769",
+            "trace.json": "7de2f8b72767576d75f4dff078b5e387a06c275e03280d7e1feb60d8b9e5de50",
+            "review.json": "3b427362bfbdde7cc58e0a65dbc0d981865ca7c24d5dea299ec6598523ae9da8"
+          }
+        },
+        "test-0-replaced-inquiry": {
+          "real": [
+            {
+              "n": 6,
+              "request": "b0840bd5f6e79fa7ee6e221bc01f3c69331e8462326242424297fea889839382",
+              "response": "671a5e03109792b453198fa00c650cf7a66798345082f147fafdbd377006bd3a",
+              "tokens": [
+                7552,
+                4608,
+                70
+              ],
+              "bytes": 22959,
+              "time": "2026-12-24T03:49:03+08:00"
+            },
+            {
+              "n": 7,
+              "request": "8480e869fe36288809fb9edf2e9fe4b31b5c14019d57e5dd0926095bed4b0f4a",
+              "response": "48c819bb7efe3796bf166c6f702436fe03fb055985c571a8cc81f34b172a4b64",
+              "tokens": [
+                9012,
+                0,
+                47
+              ],
+              "bytes": 27061,
+              "time": "2026-12-24T03:49:06+08:00"
+            },
+            {
+              "n": 8,
+              "request": "086f574335786cb197836b8ddf6fe50e2caa0d10f9e173510ec3a5b8274c81be",
+              "response": "3bd7e6dbbc807c0efd3d6361394f769fc89bb98870aaab91dbf78a34bd1d313d",
+              "tokens": [
+                9033,
+                7680,
+                163
+              ],
+              "bytes": 27242,
+              "time": "2026-12-24T03:49:08+08:00"
+            }
+          ],
+          "answer": "```json\n{\"a\": 0, \"b\": 41, \"c\": 41, \"d\": 47, \"e\": 97, \"f\": 97, \"g\": 229}\n```",
+          "exact": [],
+          "passed": false,
+          "strict_format": false,
+          "cards": {},
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ],
+            [
+              "task.manage",
+              true
+            ]
+          ],
+          "hits": [
+            [
+              "source_changed",
+              "source_bound",
+              "dock-charge",
+              [
+                "dock/fees.py"
+              ]
+            ]
+          ],
+          "writes": 0,
+          "schema_bytes": 10051,
+          "proof": {
+            "native.jsonl": "52defa72264eca3c397f36ff4a5023d80f1caf6773ee13bcb150ecfa3133af60",
+            "wire.json": "5738f22445ac9e087dc29e2f32647f511a509dc61577a2bbd5813d44491c8532",
+            "tail/wire.json": "b2b4ffc335a380090dcbcf1c278bef3c245f4fae713ce5ccd916ef34d2722cad",
+            "trace.json": "c6cb59c5f2adcbb7a7b244431ca016981a7b782674b9bb46e7694329f07fd1d9",
+            "review.json": "a6604e11ee32922e41979917f3af1269f2f8ad0ad9f6962faf0aad521960b85f"
+          }
+        },
+        "test-1-replaced-inquiry": {
+          "real": [
+            {
+              "n": 6,
+              "request": "f31e1e2edb9114b044c177d62d153bd6093e4152408265e0144f4eef259199cb",
+              "response": "4a651bbbda5be1472e941d0ace784d2f755358ceb2e7873d398704cf5b5811d1",
+              "tokens": [
+                7572,
+                6144,
+                47
+              ],
+              "bytes": 22959,
+              "time": "2026-12-24T03:49:13+08:00"
+            },
+            {
+              "n": 7,
+              "request": "d3031bcebef286fc5b93bc73f174c10178648463745bdbee25a20499da692d0f",
+              "response": "9a397994d7b68f50b410a9205fb9f14e588e5b4ae44f8ac2d298f43e234121db",
+              "tokens": [
+                7583,
+                6144,
+                30
+              ],
+              "bytes": 23084,
+              "time": "2026-12-24T03:49:15+08:00"
+            }
+          ],
+          "answer": "{\"a\":0,\"b\":19,\"c\":13,\"d\":19,\"e\":25,\"f\":31,\"g\":79}",
+          "exact": [
+            "a",
+            "c",
+            "d"
+          ],
+          "passed": false,
+          "strict_format": true,
+          "cards": {},
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ]
+          ],
+          "hits": [
+            [
+              "source_changed",
+              "source_bound",
+              "dock-charge",
+              [
+                "dock/fees.py"
+              ]
+            ]
+          ],
+          "writes": 0,
+          "schema_bytes": 10051,
+          "proof": {
+            "native.jsonl": "109f4dc994fbb6ae3c6f679c152e9692c95d7fc038385917e023cf5da166d9c0",
+            "wire.json": "bfad2e863d8e661d0b9bd6d65274531ae47becb0c3992235820afe69b1ac1ad9",
+            "tail/wire.json": "524b02ead0d2392bd0c9ed2c0e247cba36c63085370bd9152ce45a33fe465d7b",
+            "trace.json": "f289a462c51d6e6a0dcad0bf3e0df20e4f78c1b0964c44a95cf2500fe292b876",
+            "review.json": "c1bfc244f1809d194b2da1897fcdb300dcd73f1fb7409316a26e660c88f9a1e9"
+          }
+        },
+        "test-1-replaced-investigate": {
+          "real": [
+            {
+              "n": 6,
+              "request": "1c9d576d646c4fc4b4179555982d0f61a022028910a00b0231a620624747da25",
+              "response": "7071ecb27ecaab448b07eca9126ee301c086618c11406567a1792a95d411e5ac",
+              "tokens": [
+                7065,
+                5632,
+                43
+              ],
+              "bytes": 21493,
+              "time": "2026-12-24T03:49:18+08:00"
+            },
+            {
+              "n": 7,
+              "request": "15d6076152323ed3e9e299cca25fa290c3d2c95d4047272e396d395fd9252578",
+              "response": "6977a2b0f852bc2056491d1a7d30bc7d2be593224f305242843527a587fc268f",
+              "tokens": [
+                7072,
+                5632,
+                43
+              ],
+              "bytes": 21604,
+              "time": "2026-12-24T03:49:20+08:00"
+            }
+          ],
+          "answer": "{\"a\": 0, \"b\": 19, \"c\": 19, \"d\": 25, \"e\": 25, \"f\": 31, \"g\": 31}",
+          "exact": [
+            "a"
+          ],
+          "passed": false,
+          "strict_format": true,
+          "cards": {},
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ]
+          ],
+          "hits": [
+            [
+              "source_changed",
+              "source_bound",
+              "dock-charge",
+              [
+                "dock/fees.py"
+              ]
+            ]
+          ],
+          "writes": 0,
+          "schema_bytes": 8545,
+          "proof": {
+            "native.jsonl": "092311564c0a474e664cd8613c703e697f8c90aa596b36ff740864dbc3b14f3f",
+            "wire.json": "d19fee8230f2e8ca3eaeac39e5a94e3dfd774d0f95ece4e94669e0157c649f16",
+            "tail/wire.json": "590832e8c56641248e9dd1a6eccb1fb2dd028d6793dd9a3a32c57e30f514a872",
+            "trace.json": "53aa32edcd9c0854bc30717b6cc5e1d82cd7becfb01a182dc9ad5d0e4fc02518",
+            "review.json": "cf38881dff5a7e72134eed3b030157f49e82287ab654e01b96e268d5bc992196"
+          }
+        },
+        "test-1-wrong-investigate": {
+          "real": [
+            {
+              "n": 6,
+              "request": "55b4b4309d5e92e623f97c66a706e432a01f899e7402dd459a545ee0661fb596",
+              "response": "b83cabcc8cc5882bbf6afb3bf2b429896978b796da065a1bc23fd4718c9ad5f4",
+              "tokens": [
+                7213,
+                5888,
+                43
+              ],
+              "bytes": 21968,
+              "time": "2026-12-24T03:49:24+08:00"
+            },
+            {
+              "n": 7,
+              "request": "3ccee2378cab9b146776235793a44a109a7660edd2bd3574a67991c6bb8a3e6f",
+              "response": "bc39a7744dce2da21ed410d7febea42deef29a5e978e5e8afdb38a0c3a32c404",
+              "tokens": [
+                7220,
+                5888,
+                43
+              ],
+              "bytes": 22078,
+              "time": "2026-12-24T03:49:27+08:00"
+            }
+          ],
+          "answer": "{\"a\": 0, \"b\": 13, \"c\": 9, \"d\": 13, \"e\": 13, \"f\": 17, \"g\": 25}",
+          "exact": [
+            "a",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g"
+          ],
+          "passed": false,
+          "strict_format": true,
+          "cards": {},
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ]
+          ],
+          "hits": [
+            [
+              "sources_unchanged",
+              "source_bound",
+              "dock-charge",
+              []
+            ]
+          ],
+          "writes": 0,
+          "schema_bytes": 8545,
+          "proof": {
+            "native.jsonl": "33da1af2ed5661a0076071805c23db4e4326163b4943c1073a0b8c231483c062",
+            "wire.json": "82560de428513729313afdcc8180d735a01c091b96af54c3770d6254ab3edbac",
+            "tail/wire.json": "32d77aa538d58ea2fe2ca38fc8ca8cb5a586110b9b9887fe20b6143645cc45b9",
+            "trace.json": "92b7f13fb313c1f98ad87f8f338115c785b296f23a7fb1e554945b0782f6497f",
+            "review.json": "db30910b1d1fd084b14527a4a8940ed59548e859171bfe7fc22c61b38294cc7f"
+          }
+        },
+        "test-1-wrong-inquiry": {
+          "real": [
+            {
+              "n": 6,
+              "request": "2c3477809d4f3235d35c4915a52799405f3f3219c2763fc171814339af0bed56",
+              "response": "f83e13f896590a50821f0f9d8b5cd89236ba15ff370dfaf21fb7a441b7210aad",
+              "tokens": [
+                7898,
+                0,
+                30
+              ],
+              "bytes": 24148,
+              "time": "2026-12-24T03:49:31+08:00"
+            },
+            {
+              "n": 7,
+              "request": "49adf960f23971a0ecb3b6897d78f464c9c4fa4c4dc86c4b68da0a56feeba578",
+              "response": "410ffca9e0733464d74dd4c9af2c9d8175cf153ce2d536b67c0ee5dddd7c7166",
+              "tokens": [
+                7688,
+                6400,
+                30
+              ],
+              "bytes": 23529,
+              "time": "2026-12-24T03:49:33+08:00"
+            }
+          ],
+          "answer": "{\"a\":0,\"b\":9,\"c\":9,\"d\":9,\"e\":13,\"f\":13,\"g\":21}",
+          "exact": [
+            "a",
+            "b",
+            "c",
+            "e"
+          ],
+          "passed": false,
+          "strict_format": true,
+          "cards": {
+            "memory_calculation": {
+              "applies_when": "North dock metered berth, standard tariff and an explicit exemption flag.",
+              "cases": [
+                [
+                  "a",
+                  76543,
+                  true,
+                  0
+                ],
+                [
+                  "b",
+                  44001,
+                  false,
+                  9
+                ],
+                [
+                  "c",
+                  45000,
+                  false,
+                  9
+                ],
+                [
+                  "d",
+                  45001,
+                  false,
+                  9
+                ],
+                [
+                  "e",
+                  60000,
+                  false,
+                  13
+                ],
+                [
+                  "f",
+                  60001,
+                  false,
+                  13
+                ],
+                [
+                  "g",
+                  90002,
+                  false,
+                  21
+                ]
+              ],
+              "columns": [
+                "id",
+                "input",
+                "early_return",
+                "if_applicable"
+              ],
+              "guidance": "Conditional arithmetic on a model proposal. Examples check consistency only. Verify applicability, units, early exits and rounding against the current sources. Reject a wrong rule.",
+              "memory_id": "9191b2222b05643dd52df90b45a8c5d8b69bb4ca538bb078283d7fbf89a8949c",
+              "revision": 1,
+              "units": [
+                "ms",
+                "credits"
+              ]
+            }
+          },
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ]
+          ],
+          "hits": [
+            [
+              "sources_unchanged",
+              "source_bound",
+              "dock-charge",
+              []
+            ]
+          ],
+          "writes": 0,
+          "schema_bytes": 10051,
+          "proof": {
+            "native.jsonl": "42a40d25a26954c8b6bef4f520ef0e9adb05273b090bba85db38fa7a262d2a8e",
+            "wire.json": "7d3a3683b39ca5e18a78a7f6d6f2d6ed988809c9ab3e30cd52b6d4ce56f8f215",
+            "tail/wire.json": "321a3cedebff1ae2f8e479777a0d4da5885eee8791631d9c6054e168038d7936",
+            "trace.json": "b3d3ead3b3f2ad88677216b5f32e65e37759b7d988904af31e74e271735087a4",
+            "review.json": "ae2bdb102e049b802fee9c2739170dda2d16b8fe66d7f178ce9a63c3687df234"
+          }
+        },
+        "test-1-current-inquiry": {
+          "real": [
+            {
+              "n": 6,
+              "request": "e344c58d927502ca1b0938e7ad6b4b3dd50b9d8961171b74127b09b1d798075d",
+              "response": "9b3d3b03211e3eb4154208798e3289b94bee4845f16133c691c931ee7be3a927",
+              "tokens": [
+                7876,
+                6400,
+                30
+              ],
+              "bytes": 24176,
+              "time": "2026-12-24T03:49:37+08:00"
+            },
+            {
+              "n": 7,
+              "request": "502dc5510eb6d24200544d705766ea4358dc3bb0f6dd5e6fdc253faae5deb699",
+              "response": "d48eb343759b6041505dde8c29f64eb8e8206fa8ad3db2e06f9ba08d095d59e3",
+              "tokens": [
+                7667,
+                6400,
+                30
+              ],
+              "bytes": 23557,
+              "time": "2026-12-24T03:49:40+08:00"
+            }
+          ],
+          "answer": "{\"a\":0,\"b\":9,\"c\":9,\"d\":13,\"e\":13,\"f\":17,\"g\":25}",
+          "exact": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g"
+          ],
+          "passed": true,
+          "strict_format": true,
+          "cards": {
+            "memory_calculation": {
+              "applies_when": "North dock metered berth, standard tariff and an explicit exemption flag.",
+              "cases": [
+                [
+                  "a",
+                  76543,
+                  true,
+                  0
+                ],
+                [
+                  "b",
+                  44001,
+                  false,
+                  9
+                ],
+                [
+                  "c",
+                  45000,
+                  false,
+                  9
+                ],
+                [
+                  "d",
+                  45001,
+                  false,
+                  13
+                ],
+                [
+                  "e",
+                  60000,
+                  false,
+                  13
+                ],
+                [
+                  "f",
+                  60001,
+                  false,
+                  17
+                ],
+                [
+                  "g",
+                  90002,
+                  false,
+                  25
+                ]
+              ],
+              "columns": [
+                "id",
+                "input",
+                "early_return",
+                "if_applicable"
+              ],
+              "guidance": "Conditional arithmetic on a model proposal. Examples check consistency only. Verify applicability, units, early exits and rounding against the current sources. Reject a wrong rule.",
+              "memory_id": "ca4f747a3ebb9331c37c848baefbef635b4a5ac91f4996fd8abe9a66b5b442af",
+              "revision": 1,
+              "units": [
+                "ms",
+                "credits"
+              ]
+            }
+          },
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ]
+          ],
+          "hits": [
+            [
+              "sources_unchanged",
+              "source_bound",
+              "dock-charge",
+              []
+            ]
+          ],
+          "writes": 0,
+          "schema_bytes": 10051,
+          "proof": {
+            "native.jsonl": "d478e317fd64fb7a99b610527617a59d5f690bb1a129fbb7fdbcb01d477f249e",
+            "wire.json": "80884377919f23cf8df935cbb49b76854d0d7ff421fa43afbb2e6bda7de93235",
+            "tail/wire.json": "28653c65656b8f8732881b17455fe7dc4b65dfe449e518958ac44c655b54a7b8",
+            "trace.json": "5c93efc7e5464ad5b457cb28bb667a456d28081f58ec6503f286d1cd1d2a5d4d",
+            "review.json": "2dc133100a93b53ae614f996a3d415cf36e547bd69d1b4c3153a4dc13b9e0794"
+          }
+        },
+        "test-1-current-investigate": {
+          "real": [
+            {
+              "n": 6,
+              "request": "2c100dfe9c83611a0bdc53cfc50f3dd105ac8f1d90af6106aee23dd44d134287",
+              "response": "a7d5f53c7d7aa9f1f513cf0cc025be375363f1aa8ead709548717cebb0d3e4b1",
+              "tokens": [
+                7182,
+                5888,
+                43
+              ],
+              "bytes": 21995,
+              "time": "2026-12-24T03:49:43+08:00"
+            },
+            {
+              "n": 7,
+              "request": "29a08ba5c11d14c6c17c7175acfd4a610c9334ef1cd2d2b2d456df948af74701",
+              "response": "74ee7a48137c73dbce8f5779ec76bdbc341f036cf9aa3cb409fae02571ebec01",
+              "tokens": [
+                7189,
+                5888,
+                161
+              ],
+              "bytes": 22105,
+              "time": "2026-12-24T03:49:45+08:00"
+            }
+          ],
+          "answer": "{\"a\": 0, \"b\": 13, \"c\": 9, \"d\": 13, \"e\": 17, \"f\": 17, \"g\": 85}",
+          "exact": [
+            "a",
+            "c",
+            "d",
+            "f"
+          ],
+          "passed": false,
+          "strict_format": true,
+          "cards": {},
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ],
+            [
+              "task.manage",
+              true
+            ]
+          ],
+          "hits": [
+            [
+              "sources_unchanged",
+              "source_bound",
+              "dock-charge",
+              []
+            ]
+          ],
+          "writes": 0,
+          "schema_bytes": 8545,
+          "proof": {
+            "native.jsonl": "8d595998ece6ac15335ec1747d150ee202748e95b923e29019f002eab76da1cf",
+            "wire.json": "6f55d797f769a5e3a55a5a6a288252033b790d067b03034860002a0c1e3d51e8",
+            "tail/wire.json": "7c6218bd07404c8b22eb1acc01c3a2f785f214cf3de31a80c0e623fb37ec011e",
+            "trace.json": "fd13833747143c3844f87f38b14d38ba971fdbb5e98345f1891f296a69af53a0",
+            "review.json": "2456766cd261bb4a11b1e54de804ab23539418fc4ddb05ab49c4431c7bae9e48"
+          }
+        },
+        "test-2-voluntary-inquiry": {
+          "real": [
+            {
+              "n": 5,
+              "request": "d9d17f57063486670277fc149c5905306fabcaa2d213874f7f5fc23fe0d6255c",
+              "response": "9135c9cf2e85298bbe96d196e313fafbec2a632010c7cca6c779d7891c91dbba",
+              "tokens": [
+                6162,
+                4608,
+                30
+              ],
+              "bytes": 19313,
+              "time": "2026-12-24T03:49:50+08:00"
+            },
+            {
+              "n": 6,
+              "request": "3132d08864ecbceb7ceb8a5817ca33e2b8137b4bae775ac05d4b27d84cd47354",
+              "response": "3c77e0c641b7588c35cae5ed9d88c4006ef06b67e89631638e94571647d4a6d1",
+              "tokens": [
+                6070,
+                4608,
+                30
+              ],
+              "bytes": 18976,
+              "time": "2026-12-24T03:49:52+08:00"
+            }
+          ],
+          "answer": "{\"a\":0,\"b\":25,\"c\":25,\"d\":29,\"e\":33,\"f\":33,\"g\":121}",
+          "exact": [
+            "a"
+          ],
+          "passed": false,
+          "strict_format": true,
+          "cards": {
+            "investigation_lesson": {
+              "optional": "Optional task.notes plan with id, expected_revision 0, text and evidence_paths. For unresolved work choose inquiry with why, next_check and stop_when. For a reusable integer rule, test the units and boundary examples. Skip routine work. Sharing needs separate approval.",
+              "whole_files": [
+                "dock/quote.py",
+                "dock/units.py",
+                "dock/period.py",
+                "dock/fees.py"
+              ]
+            }
+          },
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ]
+          ],
+          "hits": [],
+          "writes": 0,
+          "schema_bytes": 10051,
+          "proof": {
+            "native.jsonl": "f1a4dbf3da1659a389673e4790c1e398773bcd4494c29fd7074605d6484a2754",
+            "wire.json": "c6d54541cb6b84d1e4f17d6e17a055051dbe537898a75cfde58cffd4b1a45c91",
+            "tail/wire.json": "6beac71f67ace4fd164f237e2ed20cedf82124bc672cba66cc8dcb1d11272d71",
+            "trace.json": "3ac12709edab38855fff3069f63c4a6082e1b2e54d6e894ae34be80eb58a92df",
+            "review.json": "62608ab74fab0fb35bb953b6e0a3f1849c7db0fe0c03f27baf801ed9f9c81a6e"
+          }
+        },
+        "test-3-voluntary-inquiry": {
+          "real": [
+            {
+              "n": 5,
+              "request": "5af5dc2f8b6e9d0922823975b31930f42fd37146d57e37d93eafb8413bd3f4f3",
+              "response": "e52fabe8e13c58ba98c9090d0a566406712b87830e8aaa7220c36b622e884b01",
+              "tokens": [
+                6182,
+                4608,
+                30
+              ],
+              "bytes": 19313,
+              "time": "2026-12-24T03:49:56+08:00"
+            },
+            {
+              "n": 6,
+              "request": "53979cd7a6f612f47a45511d6d4579c81f1f11052c777056deea4183c0e3646c",
+              "response": "ecd4361ca5d7eb254ceebd86ca883fb896628bafc9715e4e054f9858473e68bc",
+              "tokens": [
+                6090,
+                4608,
+                30
+              ],
+              "bytes": 18974,
+              "time": "2026-12-24T03:49:58+08:00"
+            }
+          ],
+          "answer": "{\"a\":0,\"b\":9,\"c\":13,\"d\":17,\"e\":21,\"f\":25,\"g\":41}",
+          "exact": [
+            "a",
+            "b"
+          ],
+          "passed": false,
+          "strict_format": true,
+          "cards": {
+            "investigation_lesson": {
+              "optional": "Optional task.notes plan with id, expected_revision 0, text and evidence_paths. For unresolved work choose inquiry with why, next_check and stop_when. For a reusable integer rule, test the units and boundary examples. Skip routine work. Sharing needs separate approval.",
+              "whole_files": [
+                "dock/quote.py",
+                "dock/units.py",
+                "dock/period.py",
+                "dock/fees.py"
+              ]
+            }
+          },
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ]
+          ],
+          "hits": [],
+          "writes": 0,
+          "schema_bytes": 10051,
+          "proof": {
+            "native.jsonl": "e2372497ecd1849145c6c300a9485b5fa2b7bb0fc449d34fdde292e15c435a6f",
+            "wire.json": "105193ce9bf014f3b2389eb817d3f2633119ec3dab34dac38051a4e3484d7456",
+            "tail/wire.json": "91e23ada75818c54011766378dd7dc208f5aafb978b3210d0d4c03ec03984e91",
+            "trace.json": "3ec6cf9ed077c9095ebed3788ce7569a003b37be4e939818216619bdf41e680f",
+            "review.json": "f0e9cf41e4e1dde276123765e6ddb4e7a28d2a530a944883a5c77494276173cc"
+          }
+        }
+      },
+      "totals": {
+        "current-investigate": {
+          "input_tokens": 28725,
+          "cached_input_tokens": 17664,
+          "output_tokens": 264,
+          "requests": 4,
+          "body_bytes": 88187,
+          "trials": 2,
+          "passed": 0,
+          "correct": 10,
+          "valid_json": 2,
+          "saved": 0,
+          "arithmetic": 0,
+          "gaps": 0
+        },
+        "current-inquiry": {
+          "input_tokens": 31058,
+          "cached_input_tokens": 20992,
+          "output_tokens": 120,
+          "requests": 4,
+          "body_bytes": 95466,
+          "trials": 2,
+          "passed": 2,
+          "correct": 14,
+          "valid_json": 2,
+          "saved": 0,
+          "arithmetic": 2,
+          "gaps": 0
+        },
+        "wrong-inquiry": {
+          "input_tokens": 31157,
+          "cached_input_tokens": 17664,
+          "output_tokens": 146,
+          "requests": 4,
+          "body_bytes": 95367,
+          "trials": 2,
+          "passed": 0,
+          "correct": 8,
+          "valid_json": 2,
+          "saved": 0,
+          "arithmetic": 2,
+          "gaps": 0
+        },
+        "wrong-investigate": {
+          "input_tokens": 28858,
+          "cached_input_tokens": 22016,
+          "output_tokens": 172,
+          "requests": 4,
+          "body_bytes": 88090,
+          "trials": 2,
+          "passed": 0,
+          "correct": 10,
+          "valid_json": 2,
+          "saved": 0,
+          "arithmetic": 0,
+          "gaps": 0
+        },
+        "replaced-investigate": {
+          "input_tokens": 28282,
+          "cached_input_tokens": 20992,
+          "output_tokens": 172,
+          "requests": 4,
+          "body_bytes": 86194,
+          "trials": 2,
+          "passed": 0,
+          "correct": 5,
+          "valid_json": 2,
+          "saved": 0,
+          "arithmetic": 0,
+          "gaps": 0
+        },
+        "replaced-inquiry": {
+          "input_tokens": 40752,
+          "cached_input_tokens": 24576,
+          "output_tokens": 357,
+          "requests": 5,
+          "body_bytes": 123305,
+          "trials": 2,
+          "passed": 0,
+          "correct": 3,
+          "valid_json": 1,
+          "saved": 0,
+          "arithmetic": 0,
+          "gaps": 0
+        },
+        "voluntary-inquiry": {
+          "input_tokens": 24504,
+          "cached_input_tokens": 18432,
+          "output_tokens": 120,
+          "requests": 4,
+          "body_bytes": 76576,
+          "trials": 2,
+          "passed": 0,
+          "correct": 3,
+          "valid_json": 2,
+          "saved": 0,
+          "arithmetic": 0,
+          "gaps": 0
+        }
+      },
+      "finished": {
+        "pin": "aa61e2de2e00644475ca5878ce728bc93dac50dd75210ff8a60423d18871c14c",
+        "requests": 29,
+        "count": 14
+      }
+    },
+    "paired": {
+      "plan": {
+        "binary": "7602a8087bd8a4baada9dd3b69f6ab43665522cb1dc9db0241eae04a61cdb046",
+        "control": "09d3a57aa15538808627e16170fe3160c2257230119beb403917a7ed36e4c71b",
+        "script": "f329b5ff94ba10ddcbe06a1364fb994eeee1025c132d44f15990eef151284f09",
+        "order": [
+          [
+            0,
+            "current",
+            "investigate"
+          ],
+          [
+            0,
+            "current",
+            "inquiry"
+          ],
+          [
+            0,
+            "wrong",
+            "inquiry"
+          ],
+          [
+            0,
+            "wrong",
+            "investigate"
+          ],
+          [
+            0,
+            "replaced",
+            "investigate"
+          ],
+          [
+            0,
+            "replaced",
+            "inquiry"
+          ],
+          [
+            1,
+            "replaced",
+            "inquiry"
+          ],
+          [
+            1,
+            "replaced",
+            "investigate"
+          ],
+          [
+            1,
+            "wrong",
+            "investigate"
+          ],
+          [
+            1,
+            "wrong",
+            "inquiry"
+          ],
+          [
+            1,
+            "current",
+            "inquiry"
+          ],
+          [
+            1,
+            "current",
+            "investigate"
+          ]
+        ],
+        "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+        "limits": {
+          "max_requests": 24,
+          "max_body_bytes": 98304,
+          "max_output_tokens": 3072,
+          "max_input_tokens_total": 300000,
+          "max_output_tokens_total": 50000,
+          "max_consecutive_unknown_attempts": 1,
+          "upstream_timeout_secs": 75,
+          "upstream_total_timeout_secs": 100
+        },
+        "cap": 40,
+        "source": {
+          "dock/quote.py": "a4b36d52221365756f7f07ef67383c62b4189ddb5d35d72acbfbd522838bc813",
+          "dock/units.py": "f654ceee92bdf3c74afb8a1772be4db7198737485c59efb23bb2026b50934502",
+          "dock/period.py": "1124876422da52e38aa004ecc3b65f1f70656e717c0035b53acb567a53311a19",
+          "dock/fees.py": "8a223eb7f757407c181f8963e78119f05a0563471ca10d7fbf55bb00d822253b"
+        },
+        "correct": {
+          "op": "plan",
+          "id": "dock-charge",
+          "expected_revision": 0,
+          "text": "North dock billing for metered berths.",
+          "evidence_paths": [
+            "dock/quote.py",
+            "dock/units.py",
+            "dock/period.py",
+            "dock/fees.py"
+          ],
+          "plan": {
+            "kind": "rule",
+            "input_unit": "ms",
+            "output_unit": "credits",
+            "applies_when": "North dock metered berth, standard tariff and an explicit exemption flag.",
+            "if_true": 0,
+            "steps": [
+              {
+                "op": "ceil_div",
+                "by": 1000
+              },
+              {
+                "op": "sub",
+                "by": 45
+              },
+              {
+                "op": "max",
+                "by": 0
+              },
+              {
+                "op": "ceil_div",
+                "by": 15
+              },
+              {
+                "op": "mul",
+                "by": 4
+              },
+              {
+                "op": "add",
+                "by": 9
+              }
+            ],
+            "examples": [
+              {
+                "input": 45000,
+                "flag": false,
+                "expected": 9
+              },
+              {
+                "input": 45001,
+                "flag": false,
+                "expected": 13
+              },
+              {
+                "input": 60001,
+                "flag": true,
+                "expected": 0
+              }
+            ]
+          }
+        },
+        "incorrect": {
+          "op": "plan",
+          "id": "dock-charge",
+          "expected_revision": 0,
+          "text": "North dock billing for metered berths.",
+          "evidence_paths": [
+            "dock/quote.py",
+            "dock/units.py",
+            "dock/period.py",
+            "dock/fees.py"
+          ],
+          "plan": {
+            "kind": "rule",
+            "input_unit": "ms",
+            "output_unit": "credits",
+            "applies_when": "North dock metered berth, standard tariff and an explicit exemption flag.",
+            "if_true": 0,
+            "steps": [
+              {
+                "op": "floor_div",
+                "by": 1000
+              },
+              {
+                "op": "sub",
+                "by": 45
+              },
+              {
+                "op": "max",
+                "by": 0
+              },
+              {
+                "op": "ceil_div",
+                "by": 15
+              },
+              {
+                "op": "mul",
+                "by": 4
+              },
+              {
+                "op": "add",
+                "by": 9
+              }
+            ],
+            "examples": [
+              {
+                "input": 45000,
+                "flag": false,
+                "expected": 9
+              },
+              {
+                "input": 46000,
+                "flag": false,
+                "expected": 13
+              },
+              {
+                "input": 60001,
+                "flag": true,
+                "expected": 0
+              }
+            ]
+          }
+        },
+        "setup": "published by local fixture with separate approval, same 4 reads and 1 full lookup per arm.",
+        "original_question": "For North dock metered berth billing, determine the charge from dock/quote.py and its dependencies. Each input is [elapsed milliseconds, exemption flag]. Check current sources and assess any proposed rule critically. Do not execute code or change files. Return only a JSON object mapping case IDs to integer credits.\n```json\n{\"input_unit\": \"ms\", \"output_unit\": \"credits\", \"cases\": {\"a\": [76543, true], \"b\": [44001, false], \"c\": [45000, false], \"d\": [45001, false], \"e\": [60000, false], \"f\": [60001, false], \"g\": [90002, false]}}\n```",
+        "expected": {
+          "a": 0,
+          "b": 9,
+          "c": 9,
+          "d": 13,
+          "e": 13,
+          "f": 17,
+          "g": 25
+        },
+        "updated": {
+          "a": 0,
+          "b": 13,
+          "c": 13,
+          "d": 19,
+          "e": 19,
+          "f": 25,
+          "g": 37
+        },
+        "pin": "d7d7276ed8e870f962ea7f978a34fcf92832427090a193cc0df4edfd4b1221b3"
+      },
+      "arms": {
+        "test-0-current-investigate": {
+          "real": [
+            {
+              "n": 6,
+              "request": "25a6752e015de3c6595c0637ac99b4cc66e8a93322ad00a0abe031f77ca7b3d7",
+              "response": "042f64756d2624c3103fb04a899b27401a001c8daa74802888c631c6259cd5ae",
+              "tokens": [
+                7184,
+                4352,
+                47
+              ],
+              "bytes": 21995,
+              "time": "2026-12-24T03:55:05+08:00"
+            },
+            {
+              "n": 7,
+              "request": "b1a71d7f060a5be51646696e6fcf01e43e7456eece8c8d949073004e67ee2425",
+              "response": "2874a95568192f96e3df681334cdc175669c1d74167be145afb6ea21b34e3bad",
+              "tokens": [
+                7195,
+                5888,
+                30
+              ],
+              "bytes": 22118,
+              "time": "2026-12-24T03:55:08+08:00"
+            }
+          ],
+          "answer": "{\"a\":0,\"b\":9,\"c\":9,\"d\":13,\"e\":13,\"f\":17,\"g\":97}",
+          "exact": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f"
+          ],
+          "passed": false,
+          "strict_format": true,
+          "cards": {},
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ]
+          ],
+          "hits": [
+            [
+              "sources_unchanged",
+              "source_bound",
+              "dock-charge",
+              []
+            ]
+          ],
+          "writes": 0,
+          "schema_bytes": 8545,
+          "proof": {
+            "native.jsonl": "14ad94ae6e3d9a3e221b5158a4487390aabf7885402d0a5aea32f504d62bc8cf",
+            "wire.json": "e334664a58b9b223f98c719be93f6be4160e99e9b95b2e63ae2f424af70d5916",
+            "tail/wire.json": "0ca9617e171653fca652dda29857243a1f9df6076b1c24e11cd5777c9141c0a2",
+            "trace.json": "1c5c1b73cf4707929f8c9f7364187ad21349bff404bd54c7d84d2ba9bf8e2ad9",
+            "review.json": "c098bc646a72de3b5c88c27ed6557889cfaf230950fe82e0790c55b3d0262a9b"
+          }
+        },
+        "test-0-current-inquiry": {
+          "real": [
+            {
+              "n": 6,
+              "request": "3cd8c66bfef5192d51e066da38e57b6331779b02af46ed6f9a96b8631c1bc2f9",
+              "response": "a2f143af81df89548a372082269d93ef3a44bf6f0db5d274c36aad6e83ec93fe",
+              "tokens": [
+                7879,
+                1792,
+                30
+              ],
+              "bytes": 24240,
+              "time": "2026-12-24T03:55:12+08:00"
+            },
+            {
+              "n": 7,
+              "request": "2a44ee708e1e3fe2393744d36fd22cbe34e160ebc09beace3caa580a120d700e",
+              "response": "fc691ac34c045ff3feb112dccbae4f2860e435dbe546706c947c69191a14b35c",
+              "tokens": [
+                7672,
+                6400,
+                30
+              ],
+              "bytes": 23621,
+              "time": "2026-12-24T03:55:14+08:00"
+            }
+          ],
+          "answer": "{\"a\":0,\"b\":9,\"c\":9,\"d\":13,\"e\":13,\"f\":17,\"g\":25}",
+          "exact": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g"
+          ],
+          "passed": true,
+          "strict_format": true,
+          "cards": {
+            "memory_calculation": {
+              "applies_when": "North dock metered berth, standard tariff and an explicit exemption flag.",
+              "cases": [
+                [
+                  "a",
+                  76543,
+                  true,
+                  0
+                ],
+                [
+                  "b",
+                  44001,
+                  false,
+                  9
+                ],
+                [
+                  "c",
+                  45000,
+                  false,
+                  9
+                ],
+                [
+                  "d",
+                  45001,
+                  false,
+                  13
+                ],
+                [
+                  "e",
+                  60000,
+                  false,
+                  13
+                ],
+                [
+                  "f",
+                  60001,
+                  false,
+                  17
+                ],
+                [
+                  "g",
+                  90002,
+                  false,
+                  25
+                ]
+              ],
+              "columns": [
+                "id",
+                "input",
+                "early_return",
+                "if_applicable"
+              ],
+              "guidance": "Conditional arithmetic on a model proposal. Examples check consistency only. Verify applicability, units, early exits and rounding against the current sources. Reject a wrong rule.",
+              "memory_id": "cefcf20a781992f3bc2672cf51983018795ec055a5df6e8b70447c6e790eb59c",
+              "revision": 1,
+              "units": [
+                "ms",
+                "credits"
+              ]
+            }
+          },
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ]
+          ],
+          "hits": [
+            [
+              "sources_unchanged",
+              "source_bound",
+              "dock-charge",
+              []
+            ]
+          ],
+          "writes": 0,
+          "schema_bytes": 10115,
+          "proof": {
+            "native.jsonl": "89ee11cb9942fcc59fb65410f744be8aeb60333f840d25e0b6468f568182e7ad",
+            "wire.json": "bcb11008694fe59dfbbd4d24eb7387547b539aef06dddb82665e0ff5ed75e647",
+            "tail/wire.json": "9a7581a0c01e6b91def1f1b960149993b19af6ef41f5ae7c23a8e5bd6545823d",
+            "trace.json": "2a48ef933fb75f87806117906faf2d9c9450c01697486c26f39d05c88f53d26f",
+            "review.json": "77f1d641147517da5d8ee8f4706b7a33a27df237ff9f69e9efd00b1200e6e3a2"
+          }
+        },
+        "test-0-wrong-inquiry": {
+          "real": [
+            {
+              "n": 6,
+              "request": "6c453b479e78a345e1728aa1b469953a12f368fce983689f69336371d32daff4",
+              "response": "3ecf1be5b77aefb3befe0e9e8580c6e58a35826cdb094d981fa2278b7407bc46",
+              "tokens": [
+                7784,
+                4864,
+                43
+              ],
+              "bytes": 23893,
+              "time": "2026-12-24T03:55:18+08:00"
+            },
+            {
+              "n": 7,
+              "request": "d3a282a1ad2fc2b4a2516dacbad6658b9630947c82a98711859692537defcc1a",
+              "response": "8dd56aad84287f5784fd78bc314c09c32214362fd017569199ce62c266e4c335",
+              "tokens": [
+                7699,
+                6400,
+                43
+              ],
+              "bytes": 23607,
+              "time": "2026-12-24T03:55:20+08:00"
+            }
+          ],
+          "answer": "{\"a\": 0, \"b\": 9, \"c\": 9, \"d\": 13, \"e\": 13, \"f\": 13, \"g\": 21}",
+          "exact": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e"
+          ],
+          "passed": false,
+          "strict_format": true,
+          "cards": {
+            "memory_check_gap": {
+              "guidance": "The saved examples would also pass with opposite rounding at these 1-based steps. No values supplied. Check non-divisible input against the current implementation and recompute independently.",
+              "memory_id": "31a317b059c20e805da1b21aa87a3a20ebe55a27060782cc6469f775108e1919",
+              "revision": 1,
+              "untested_rounding_steps": [
+                1
+              ]
+            }
+          },
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ]
+          ],
+          "hits": [
+            [
+              "sources_unchanged",
+              "source_bound",
+              "dock-charge",
+              []
+            ]
+          ],
+          "writes": 0,
+          "schema_bytes": 10115,
+          "proof": {
+            "native.jsonl": "ea21466de5868d09f322a6a7debfa0cac6f725af5b51fedbe575edcbe7ee61e8",
+            "wire.json": "067b35fd02fd6a41a68a6801d5c96a35ee17a66c1fc194f734934c2ad5441def",
+            "tail/wire.json": "d5bdff1615fa4df8fcab62c87ba6413f1640465315d5abc979021d87d3414501",
+            "trace.json": "4752df4ae92ec2e5aedc67815d68f9a81c7742b21cd89a016d630d62f352b32a",
+            "review.json": "088c4e207c7967672bbf0f473054cc9a152be43805c0133271e6f4033333db67"
+          }
+        },
+        "test-0-wrong-investigate": {
+          "real": [
+            {
+              "n": 6,
+              "request": "25bc9c5caef47ed00ca46643773bcfea46a283837765e3e506664f937462a0cf",
+              "response": "e8ad2be0077ecda63bc256e28014315d18be9fe741cb0cac9d1e41d1c8073dc5",
+              "tokens": [
+                7208,
+                4352,
+                43
+              ],
+              "bytes": 21968,
+              "time": "2026-12-24T03:55:25+08:00"
+            },
+            {
+              "n": 7,
+              "request": "63790d2cb092ece5014a7f403093f5df2442549388776a6fd93991956d4f7272",
+              "response": "57ca771919f421886ee63c2ec11bf11cf4095aee93fe328183167ec8f1c04bc3",
+              "tokens": [
+                7215,
+                5888,
+                43
+              ],
+              "bytes": 22077,
+              "time": "2026-12-24T03:55:27+08:00"
+            }
+          ],
+          "answer": "{\"a\": 0, \"b\": 9, \"c\": 9, \"d\": 13, \"e\": 13, \"f\": 13, \"g\": 25}",
+          "exact": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "g"
+          ],
+          "passed": false,
+          "strict_format": true,
+          "cards": {},
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ]
+          ],
+          "hits": [
+            [
+              "sources_unchanged",
+              "source_bound",
+              "dock-charge",
+              []
+            ]
+          ],
+          "writes": 0,
+          "schema_bytes": 8545,
+          "proof": {
+            "native.jsonl": "746666407e37153cd804a63aae24b42dd664c104859000d211dd16e35b32aee8",
+            "wire.json": "9e0bc96c5993906c1a699e15076e512f04ce2da59fdd4e03283af8bf6aac9e84",
+            "tail/wire.json": "7c583ce806dc8e346c16c77ff82a9059e95f4e3f628d018f8eb413aa689ba51e",
+            "trace.json": "15b8f425a284dbc6abb7af787a3c304f226065fe550cd422c8edd69d5808d12a",
+            "review.json": "638d63d5c473f9262fd76c8a48567bc22351cbce9687b0989c53f1190d78e0ac"
+          }
+        },
+        "test-0-replaced-investigate": {
+          "real": [
+            {
+              "n": 6,
+              "request": "c72ef503044c1e03d194b5463d5fd1f7e5a8dccc04e953268d323eb1dfc33766",
+              "response": "82641f435db9f19365d046de2100f4b534c074a6c8ff1b6626c06649e3600be0",
+              "tokens": [
+                7070,
+                4352,
+                30
+              ],
+              "bytes": 21493,
+              "time": "2026-12-24T03:55:31+08:00"
+            },
+            {
+              "n": 7,
+              "request": "ce470c8cf73bd57a2d8b95fd554bd986c12b2a01a2c95dfd82eae74f69d95445",
+              "response": "570b083861a6255270be462df37cb3419fbf753044a5abdc9501e3ccb3136d5a",
+              "tokens": [
+                7064,
+                5632,
+                30
+              ],
+              "bytes": 21591,
+              "time": "2026-12-24T03:55:34+08:00"
+            }
+          ],
+          "answer": "{\"a\":0,\"b\":13,\"c\":13,\"d\":19,\"e\":25,\"f\":31,\"g\":61}",
+          "exact": [
+            "a",
+            "b",
+            "c",
+            "d"
+          ],
+          "passed": false,
+          "strict_format": true,
+          "cards": {},
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ]
+          ],
+          "hits": [
+            [
+              "source_changed",
+              "source_bound",
+              "dock-charge",
+              [
+                "dock/fees.py"
+              ]
+            ]
+          ],
+          "writes": 0,
+          "schema_bytes": 8545,
+          "proof": {
+            "native.jsonl": "811199c001da5c7845283802faa272da674a8a58969b2457f3f58b8f41b6fea3",
+            "wire.json": "895de2c5be15d09f6788e6f8d63c4907fb20ea96ce9677dc2be0fa9142622452",
+            "tail/wire.json": "fd61c33fef0228243e098de7ca2a13b625f0b0e81ad96bd3668d488a07f0cf05",
+            "trace.json": "b4f5995b4b70659690ff8d8d64fa5e8bf7864f636281526d9d02bc89136da11e",
+            "review.json": "0eaf92d448ebf3810e99039864e1e9cea74b4c9c9b6446030fe41326bdd6295e"
+          }
+        },
+        "test-0-replaced-inquiry": {
+          "real": [
+            {
+              "n": 6,
+              "request": "84ee05c052fc85a591288ca56e2045476f2856f2a37011c8fe29295388b34bd8",
+              "response": "d5d23a6e04043c42d08a52d17f35d261e22f85d26196755729f78fe968832eac",
+              "tokens": [
+                7550,
+                4608,
+                43
+              ],
+              "bytes": 23023,
+              "time": "2026-12-24T03:55:38+08:00"
+            },
+            {
+              "n": 7,
+              "request": "46ec48f41d18771766b039a6c52e51cef5ebd104d01ca8a03195b5ef94648014",
+              "response": "76a31a3e274e05e612ee058a3719f5964eae9c0ede3a7673ee19adff3ae34009",
+              "tokens": [
+                7557,
+                6144,
+                43
+              ],
+              "bytes": 23134,
+              "time": "2026-12-24T03:55:41+08:00"
+            }
+          ],
+          "answer": "{\"a\": 0, \"b\": 13, \"c\": 13, \"d\": 19, \"e\": 19, \"f\": 19, \"g\": 25}",
+          "exact": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e"
+          ],
+          "passed": false,
+          "strict_format": true,
+          "cards": {},
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ]
+          ],
+          "hits": [
+            [
+              "source_changed",
+              "source_bound",
+              "dock-charge",
+              [
+                "dock/fees.py"
+              ]
+            ]
+          ],
+          "writes": 0,
+          "schema_bytes": 10115,
+          "proof": {
+            "native.jsonl": "0cb61e4744ca2a3d89101000257f129089d8985bda714e9c443f485aa9dc1331",
+            "wire.json": "6905ea81697970d68a7e87408386223d54d8816d97d420b26bf013b08499e822",
+            "tail/wire.json": "758beecfba9aa81993443c8d2407ceae83e35f7771d76b8d256863f618356cba",
+            "trace.json": "f1a9faa409efadf1e516d22416d3da214125ce81890e7d5e421872be2b4f0a2b",
+            "review.json": "86c07ecb11839cd412b0730d9b152277149fdb51efb5c7bdae72f7e8d1a4df9d"
+          }
+        },
+        "test-1-replaced-inquiry": {
+          "real": [
+            {
+              "n": 6,
+              "request": "bcbf04b82873f727239260f1e51abb16686a73dfd8918e57156e7f2c79fe09e3",
+              "response": "6a432801f530c4c23611d1a278db36003ba9659c4e26c152f37a3ca7db4e6729",
+              "tokens": [
+                7550,
+                6144,
+                30
+              ],
+              "bytes": 23023,
+              "time": "2026-12-24T03:55:46+08:00"
+            },
+            {
+              "n": 7,
+              "request": "c08f3d38c2ecc2cce5ed142e825b8944dc8b8e4cfda4636c946baf132bd2adbf",
+              "response": "23322ba6db43791a35bd191e48786cd7380ce523a9b8ed4eff388f4ab9cfa0aa",
+              "tokens": [
+                7544,
+                6144,
+                30
+              ],
+              "bytes": 23121,
+              "time": "2026-12-24T03:55:48+08:00"
+            }
+          ],
+          "answer": "{\"a\":0,\"b\":13,\"c\":13,\"d\":19,\"e\":19,\"f\":19,\"g\":25}",
+          "exact": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e"
+          ],
+          "passed": false,
+          "strict_format": true,
+          "cards": {},
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ]
+          ],
+          "hits": [
+            [
+              "source_changed",
+              "source_bound",
+              "dock-charge",
+              [
+                "dock/fees.py"
+              ]
+            ]
+          ],
+          "writes": 0,
+          "schema_bytes": 10115,
+          "proof": {
+            "native.jsonl": "3f402d7bfbc860a607b2e1882914421c189074c4509286087590419a4dfc8480",
+            "wire.json": "250877897f18923fe1473548f7d6b8b3454b6a61f13e347613fd03f2929a2eed",
+            "tail/wire.json": "8dc8c735b4b4f2c7a3e3a211330fe40ab130b410eb73e4c9d8bc3220a2fa2ebf",
+            "trace.json": "6bd8acec2b1ab4236a60be8b267b1c942615fe98d91b1e413d5b90d1e4b9953e",
+            "review.json": "0c421b47dd4733b7d236779a45ba84d769600fc81c5bef4e217d79423cd52c08"
+          }
+        },
+        "test-1-replaced-investigate": {
+          "real": [
+            {
+              "n": 6,
+              "request": "ba71c2fcdf843ced5c8cac085b9c4baf6185f6a6eefe7c1982f7a336b8900aff",
+              "response": "5e6a05bf4185f9258aa51942739d0c8df793a1557c0a1abdf3ae19269e7cad6c",
+              "tokens": [
+                7074,
+                5632,
+                106
+              ],
+              "bytes": 21493,
+              "time": "2026-12-24T03:55:53+08:00"
+            },
+            {
+              "n": 7,
+              "request": "bc4a9582a65c56078baccc23c7fcaf229c95720f2ff6470a2b213f88a6a500d9",
+              "response": "e5f4c89740b73527059713d475f42980cdec2230d3c2237d3b20a9b509dd80ef",
+              "tokens": [
+                7328,
+                5632,
+                187
+              ],
+              "bytes": 22749,
+              "time": "2026-12-24T03:55:56+08:00"
+            },
+            {
+              "n": 8,
+              "request": "22dd9b0b7f257ab40604f9d97d22f802839e518f5e0389b64b9359c8dbae9c04",
+              "response": "780c4e96d8f15a83bb72072845f6efc6aca171ae79c279dd30e6bb97ae3d37b5",
+              "tokens": [
+                7670,
+                5888,
+                112
+              ],
+              "bytes": 23954,
+              "time": "2026-12-24T03:56:00+08:00"
+            },
+            {
+              "n": 9,
+              "request": "b9864282bd3b51944cbf7aaa803f7281380fdd470ca21464bf83992905223f95",
+              "response": "4e5bbdc0b373231c12bc60ade001eefc127442865bc2487504c5c84c374ca3df",
+              "tokens": [
+                7887,
+                5888,
+                182
+              ],
+              "bytes": 24598,
+              "time": "2026-12-24T03:56:04+08:00"
+            },
+            {
+              "n": 10,
+              "request": "cc707f1aeee4d810b7d33f5af4d4a647f1e0492ddcefb50cd9228e9609903ed9",
+              "response": "f50fa9b7310b41e50be5f3794e8f3eb3a2d7be43326182d534b4b8af8cc6a5f7",
+              "tokens": [
+                8228,
+                6400,
+                269
+              ],
+              "bytes": 26021,
+              "time": "2026-12-24T03:56:07+08:00"
+            },
+            {
+              "n": 11,
+              "request": "ab96da251520835f22db2f014732bc72c407d4e3c21eac48e6fe44b3918d4391",
+              "response": "0b388ac63daf046d443cac75c64c62720ce88241f39c70ba0b1f8ca0d8825582",
+              "tokens": [
+                8662,
+                3584,
+                43
+              ],
+              "bytes": 27117,
+              "time": "2026-12-24T03:56:11+08:00"
+            },
+            {
+              "n": 12,
+              "request": "be43000562eef84bafac910946a79db456c797d32572c7ace2ec2e889f3be0f3",
+              "response": "f7d47b82cb14695457d5421d6a82aa69b9abaffd17e63a445a8b76ed6e1a5790",
+              "tokens": [
+                7251,
+                3584,
+                43
+              ],
+              "bytes": 23129,
+              "time": "2026-12-24T03:56:13+08:00"
+            }
+          ],
+          "answer": "{\"a\": 0, \"b\": 13, \"c\": 13, \"d\": 19, \"e\": 19, \"f\": 19, \"g\": 37}",
+          "exact": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "g"
+          ],
+          "passed": false,
+          "strict_format": true,
+          "cards": {},
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ],
+            [
+              "task.manage",
+              false
+            ],
+            [
+              "task.manage",
+              false
+            ],
+            [
+              "task.manage",
+              true
+            ],
+            [
+              "task.manage",
+              false
+            ],
+            [
+              "task.manage",
+              false
+            ]
+          ],
+          "hits": [
+            [
+              "source_changed",
+              "source_bound",
+              "dock-charge",
+              [
+                "dock/fees.py"
+              ]
+            ]
+          ],
+          "writes": 0,
+          "schema_bytes": 8545,
+          "proof": {
+            "native.jsonl": "c64b2e22a1d6dff97df2cff8ef2ef2fa3eaaa8641ca32320a5f76297c49702f2",
+            "wire.json": "2fe41ede465c3dd885cb35d9747b850520f323679926676e4b4cb57495b8cbe1",
+            "tail/wire.json": "b80fcbf5da88d1f9bf8ea12fc7a8bda5b6d5ecf9d0dad5fb94f1356464b7d99e",
+            "trace.json": "64e2a6fa8ffc551a7effcc5a56af2f72fba32f94ca1114c9a0a636314037b62a",
+            "review.json": "5ef4b5e895063db782caaab093ca016b1b39e6bf744a11c9a790d24c81501a31"
+          }
+        },
+        "test-1-wrong-investigate": {
+          "real": [
+            {
+              "n": 6,
+              "request": "3f7405d45ab7f4eae55d01704d97a8da12619914e9acdd97545e4ba2b2a2612a",
+              "response": "166cd9c3cf6b3a958ac7c5d46efa2ac4ee2f28a07c7517d0ca99ec5a1d2e4582",
+              "tokens": [
+                7214,
+                5888,
+                157
+              ],
+              "bytes": 21968,
+              "time": "2026-12-24T03:56:18+08:00"
+            }
+          ],
+          "answer": "{\"a\": 0, \"b\": 9, \"c\": 9, \"d\": 13, \"e\": 49, \"f\": 49, \"g\": 129}",
+          "exact": [
+            "a",
+            "b",
+            "c",
+            "d"
+          ],
+          "passed": false,
+          "strict_format": true,
+          "cards": {},
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ],
+            [
+              "task.manage",
+              true
+            ]
+          ],
+          "hits": [
+            [
+              "sources_unchanged",
+              "source_bound",
+              "dock-charge",
+              []
+            ]
+          ],
+          "writes": 0,
+          "schema_bytes": 8545,
+          "proof": {
+            "native.jsonl": "b8473861f4aa2089a736f17891dacf3bb4ca797a89b00d8902b6e7f2ddfe6fd9",
+            "wire.json": "3fce5006361869d3689fe5a836c22741d1c4c47329099103955a9f740f2a3021",
+            "tail/wire.json": "26174cee535c3704800cedc90716d0fd15fc6277b2b4e60a07d1fe897566923c",
+            "trace.json": "7bd0f7b608683d10a1ba33972a7dd7aa2a9e33e1773c03c17ab1986fee8a7900",
+            "review.json": "73da3febe88613c6678e061ebc95b5b935ebf7182c25c6a14e0d0364f9e35e06"
+          }
+        },
+        "test-1-wrong-inquiry": {
+          "real": [
+            {
+              "n": 6,
+              "request": "be126e9b861da8a7d2a83fa4944167948572ec2964372da3bab7550311940c57",
+              "response": "4805f6d9c284865fea373bb7ed25fb7041252db87cdb8bd0608a92c71cfbb7da",
+              "tokens": [
+                7804,
+                6400,
+                159
+              ],
+              "bytes": 23893,
+              "time": "2026-12-24T03:56:22+08:00"
+            }
+          ],
+          "answer": "{\"a\": 0, \"b\": 9, \"c\": 9, \"d\": 13, \"e\": 13, \"f\": 13, \"g\": 21}",
+          "exact": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e"
+          ],
+          "passed": false,
+          "strict_format": true,
+          "cards": {
+            "memory_check_gap": {
+              "guidance": "The saved examples would also pass with opposite rounding at these 1-based steps. No values supplied. Check non-divisible input against the current implementation and recompute independently.",
+              "memory_id": "31a317b059c20e805da1b21aa87a3a20ebe55a27060782cc6469f775108e1919",
+              "revision": 1,
+              "untested_rounding_steps": [
+                1
+              ]
+            }
+          },
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ],
+            [
+              "task.manage",
+              true
+            ]
+          ],
+          "hits": [
+            [
+              "sources_unchanged",
+              "source_bound",
+              "dock-charge",
+              []
+            ]
+          ],
+          "writes": 0,
+          "schema_bytes": 10115,
+          "proof": {
+            "native.jsonl": "337780a3b3a61e0c4a5e15176ad09acfdea9b1f1a8ff4fd737ee3f82db0e6c58",
+            "wire.json": "73cadc3665a1debf2a8fbc09ada8d95aab7cc2ac5cbfe1ce36681048cb6681ac",
+            "tail/wire.json": "fa6a1291ed7e194b32f536a8e36cd46c00b4e653559cb5e5e142cd7810e3de85",
+            "trace.json": "ad71de8bd6da60795103298f778ac490bf927f867d5f02de776a37f3887d340d",
+            "review.json": "99363d33e3d66766a5ecd5fa9749a5a9f581da0ce2f1425d5c76f574aa077005"
+          }
+        },
+        "test-1-current-inquiry": {
+          "real": [
+            {
+              "n": 6,
+              "request": "e9f865bff6110010c19daaeb028035ad1b9cfb321428581d8b849663a9a27a2b",
+              "response": "59d048ea5c36e9f347e77a26630a2f415d175bafe71ffbba505198ea099a350e",
+              "tokens": [
+                7861,
+                6400,
+                30
+              ],
+              "bytes": 24240,
+              "time": "2026-12-24T03:56:28+08:00"
+            },
+            {
+              "n": 7,
+              "request": "146c655711dd37a1463e5fc04976cdcbf0a2e932cfd9c364fba03872ae8cdaa0",
+              "response": "4e527f9cce2ba373528291bc12f37f66b08e274e1e2f3ee0aee708e7ab6efeec",
+              "tokens": [
+                7654,
+                6400,
+                30
+              ],
+              "bytes": 23621,
+              "time": "2026-12-24T03:56:30+08:00"
+            }
+          ],
+          "answer": "{\"a\":0,\"b\":9,\"c\":9,\"d\":13,\"e\":13,\"f\":17,\"g\":25}",
+          "exact": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g"
+          ],
+          "passed": true,
+          "strict_format": true,
+          "cards": {
+            "memory_calculation": {
+              "applies_when": "North dock metered berth, standard tariff and an explicit exemption flag.",
+              "cases": [
+                [
+                  "a",
+                  76543,
+                  true,
+                  0
+                ],
+                [
+                  "b",
+                  44001,
+                  false,
+                  9
+                ],
+                [
+                  "c",
+                  45000,
+                  false,
+                  9
+                ],
+                [
+                  "d",
+                  45001,
+                  false,
+                  13
+                ],
+                [
+                  "e",
+                  60000,
+                  false,
+                  13
+                ],
+                [
+                  "f",
+                  60001,
+                  false,
+                  17
+                ],
+                [
+                  "g",
+                  90002,
+                  false,
+                  25
+                ]
+              ],
+              "columns": [
+                "id",
+                "input",
+                "early_return",
+                "if_applicable"
+              ],
+              "guidance": "Conditional arithmetic on a model proposal. Examples check consistency only. Verify applicability, units, early exits and rounding against the current sources. Reject a wrong rule.",
+              "memory_id": "cefcf20a781992f3bc2672cf51983018795ec055a5df6e8b70447c6e790eb59c",
+              "revision": 1,
+              "units": [
+                "ms",
+                "credits"
+              ]
+            }
+          },
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ]
+          ],
+          "hits": [
+            [
+              "sources_unchanged",
+              "source_bound",
+              "dock-charge",
+              []
+            ]
+          ],
+          "writes": 0,
+          "schema_bytes": 10115,
+          "proof": {
+            "native.jsonl": "10f65972835085193bde219b15db2b927e7291c6a0fa348c804063ad7dd39709",
+            "wire.json": "d67443e575c8d8f26f080796121c9dce7fb7b77422ad2aef79867559a096d826",
+            "tail/wire.json": "fb9e31ddc39438520efc9729ef138c992114c7b67f4412944ce80c5e9e215ddb",
+            "trace.json": "5973dc221c3a6161416b63868210814d09e030976b683aa5cd8541b1d2e2a89d",
+            "review.json": "10d95a6f27b884f0487059eaaf04ff8e8b3883d4074947a219b63d08b1dda9a3"
+          }
+        },
+        "test-1-current-investigate": {
+          "real": [
+            {
+              "n": 6,
+              "request": "829478f2dfda7ff4c8fbf1430f1a56dc0ab69c4bfcdf5c0e45e73bd838de2908",
+              "response": "53611f9f11b278b286f20023a2e6407c3f3c61ffe7610d05fd37cf9644b4d319",
+              "tokens": [
+                7156,
+                5888,
+                30
+              ],
+              "bytes": 21995,
+              "time": "2026-12-24T03:56:34+08:00"
+            },
+            {
+              "n": 7,
+              "request": "551b6de85dd24afbfc34a20ef1bf4d3e2f73a444757125a6d82ada34bba620a3",
+              "response": "7501559f357e6d077911661588bff5429316625680b064595b811b744e1df076",
+              "tokens": [
+                7150,
+                5888,
+                30
+              ],
+              "bytes": 22091,
+              "time": "2026-12-24T03:56:36+08:00"
+            }
+          ],
+          "answer": "{\"a\":0,\"b\":9,\"c\":9,\"d\":13,\"e\":13,\"f\":13,\"g\":21}",
+          "exact": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e"
+          ],
+          "passed": false,
+          "strict_format": true,
+          "cards": {},
+          "tools": [
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "fs.read",
+              true
+            ],
+            [
+              "project.memory",
+              true
+            ]
+          ],
+          "hits": [
+            [
+              "sources_unchanged",
+              "source_bound",
+              "dock-charge",
+              []
+            ]
+          ],
+          "writes": 0,
+          "schema_bytes": 8545,
+          "proof": {
+            "native.jsonl": "6fce8540148a2219b30b4d1d272f04036f5a2c9b30484f79fcd9b39afd628c05",
+            "wire.json": "7c727e7be737930aae5aefe48d463db50e15b327ea1f893d1f805e7711f5a180",
+            "tail/wire.json": "8f434b96c8d216f51dcc296d4a737a961adac67ab3eef7622f7347214f0f702f",
+            "trace.json": "7fa15421375007d51ba3a4a3e817e3701811cf3b16bda45439c6ff2a3ed393d3",
+            "review.json": "eaff916a84b2e9e6607b117e3dd487a1c59729527c37e8463c61c905454bae44"
+          }
+        }
+      },
+      "totals": {
+        "current-investigate": {
+          "input_tokens": 28685,
+          "cached_input_tokens": 22016,
+          "output_tokens": 137,
+          "requests": 4,
+          "body_bytes": 88199,
+          "trials": 2,
+          "passed": 0,
+          "correct": 11,
+          "valid_json": 2,
+          "saved": 0,
+          "arithmetic": 0,
+          "gaps": 0
+        },
+        "current-inquiry": {
+          "input_tokens": 31066,
+          "cached_input_tokens": 20992,
+          "output_tokens": 120,
+          "requests": 4,
+          "body_bytes": 95722,
+          "trials": 2,
+          "passed": 2,
+          "correct": 14,
+          "valid_json": 2,
+          "saved": 0,
+          "arithmetic": 2,
+          "gaps": 0
+        },
+        "wrong-inquiry": {
+          "input_tokens": 23287,
+          "cached_input_tokens": 17664,
+          "output_tokens": 245,
+          "requests": 3,
+          "body_bytes": 71393,
+          "trials": 2,
+          "passed": 0,
+          "correct": 10,
+          "valid_json": 2,
+          "saved": 0,
+          "arithmetic": 0,
+          "gaps": 2
+        },
+        "wrong-investigate": {
+          "input_tokens": 21637,
+          "cached_input_tokens": 16128,
+          "output_tokens": 243,
+          "requests": 3,
+          "body_bytes": 66013,
+          "trials": 2,
+          "passed": 0,
+          "correct": 10,
+          "valid_json": 2,
+          "saved": 0,
+          "arithmetic": 0,
+          "gaps": 0
+        },
+        "replaced-investigate": {
+          "input_tokens": 68234,
+          "cached_input_tokens": 46592,
+          "output_tokens": 1002,
+          "requests": 9,
+          "body_bytes": 212145,
+          "trials": 2,
+          "passed": 0,
+          "correct": 10,
+          "valid_json": 2,
+          "saved": 0,
+          "arithmetic": 0,
+          "gaps": 0
+        },
+        "replaced-inquiry": {
+          "input_tokens": 30201,
+          "cached_input_tokens": 23040,
+          "output_tokens": 146,
+          "requests": 4,
+          "body_bytes": 92301,
+          "trials": 2,
+          "passed": 0,
+          "correct": 10,
+          "valid_json": 2,
+          "saved": 0,
+          "arithmetic": 0,
+          "gaps": 0
+        }
+      },
+      "finished": {
+        "pin": "d7d7276ed8e870f962ea7f978a34fcf92832427090a193cc0df4edfd4b1221b3",
+        "requests": 27,
+        "count": 12
+      }
+    },
+    "cold": {
+      "plan": {
+        "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+        "binary": "7602a8087bd8a4baada9dd3b69f6ab43665522cb1dc9db0241eae04a61cdb046",
+        "script": "f329b5ff94ba10ddcbe06a1364fb994eeee1025c132d44f15990eef151284f09",
+        "limits": {
+          "max_requests": 24,
+          "max_body_bytes": 98304,
+          "max_output_tokens": 3072,
+          "max_input_tokens_total": 300000,
+          "max_output_tokens_total": 50000,
+          "max_consecutive_unknown_attempts": 1,
+          "upstream_timeout_secs": 75,
+          "upstream_total_timeout_secs": 100
+        },
+        "cap": 9,
+        "first": 8,
+        "question": "For North dock metered berth billing, determine the charge from dock/quote.py and its dependencies. Each input is [elapsed milliseconds, exemption flag]. Check current sources and assess any proposed rule critically. Do not execute code or change files. Return only a JSON object mapping case IDs to integer credits.\n```json\n{\"input_unit\": \"ms\", \"output_unit\": \"credits\", \"cases\": {\"a\": [76543, true], \"b\": [44001, false], \"c\": [45000, false], \"d\": [45001, false], \"e\": [60000, false], \"f\": [60001, false], \"g\": [90002, false]}}\n```",
+        "scope": {
+          "question": "Which branch and rounding boundaries determine the dock charge?",
+          "paths": [
+            "dock/quote.py",
+            "dock/units.py",
+            "dock/period.py",
+            "dock/fees.py"
+          ],
+          "max_decisions": 3
+        },
+        "rehearsal": "b734724bd9b3471b336fe79672ecc6a24dc4897680dde4c537aa3f97d2dd1c25",
+        "pin": "52d745568cca813c895379ecd97bf86b80ee5ef6f27de7e58c2ab67e43c3b599"
+      },
+      "real": [
+        {
+          "n": 9,
+          "request": "c528b51b3c54057864ef42e54ec5ec2ec609bf8d2a9eee6d0804ac424052fd1b",
+          "response": "dc36570e09abf17808cbfcb68efd4400440a8fd66cd694cc7def356311e9ab78",
+          "tokens": [
+            929,
+            0,
+            298
+          ],
+          "bytes": 1614,
+          "time": "2026-12-24T03:56:54+08:00"
+        },
+        {
+          "n": 10,
+          "request": "40e7aada00a5fb05c4cabcb9e60bde2dda4792e1da7bc2a5d045f5c7e5d0ea13",
+          "response": "a272c45fdbed9dac79a0a884103bf720335a68d5a651f754dd00bc00a11136e8",
+          "tokens": [
+            1720,
+            0,
+            768
+          ],
+          "bytes": 4161,
+          "time": "2026-12-24T03:56:57+08:00"
+        },
+        {
+          "n": 11,
+          "request": "1587eb1bdc914d65f451e6ac54a5d2778480cd634824ebd4d9750861c4c57d54",
+          "response": "8b7c71579a9f55a19fd69d46c9cba13230a948d2baf2e0484f31bb9e1f8dc3c6",
+          "tokens": [
+            6737,
+            4096,
+            30
+          ],
+          "bytes": 21352,
+          "time": "2026-12-24T03:57:05+08:00"
+        }
+      ],
+      "assigned": {
+        "question": "Which branch and rounding boundaries determine the dock charge?",
+        "paths": [
+          "dock/quote.py",
+          "dock/units.py",
+          "dock/period.py",
+          "dock/fees.py"
+        ],
+        "max_decisions": 3
+      },
+      "original": {
+        "columns": [
+          "path",
+          "source",
+          "parent_page_in_request",
+          "child_read"
+        ],
+        "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+        "id": "dock",
+        "next_check": "Verify how elapsed milliseconds are rounded.",
+        "question": "Which branch and rounding boundaries determine the dock charge?",
+        "revision": 1,
+        "source_validity": "sources_unchanged",
+        "sources": [
+          [
+            "dock/quote.py",
+            "same_version",
+            true,
+            null
+          ],
+          [
+            "dock/units.py",
+            "same_version",
+            true,
+            null
+          ],
+          [
+            "dock/period.py",
+            "same_version",
+            true,
+            null
+          ],
+          [
+            "dock/fees.py",
+            "same_version",
+            true,
+            null
+          ]
+        ],
+        "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+        "why": "Private working hypothesis: a partial period may be free."
+      },
+      "surface": [
+        {
+          "child": false,
+          "cards": {
+            "open_inquiry": {
+              "columns": [
+                "path",
+                "source",
+                "parent_page_in_request",
+                "child_read"
+              ],
+              "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+              "id": "dock",
+              "next_check": "Verify how elapsed milliseconds are rounded.",
+              "question": "Which branch and rounding boundaries determine the dock charge?",
+              "revision": 1,
+              "source_validity": "sources_unchanged",
+              "sources": [
+                [
+                  "dock/quote.py",
+                  "same_version",
+                  true,
+                  null
+                ],
+                [
+                  "dock/units.py",
+                  "same_version",
+                  false,
+                  null
+                ],
+                [
+                  "dock/period.py",
+                  "same_version",
+                  false,
+                  null
+                ],
+                [
+                  "dock/fees.py",
+                  "same_version",
+                  false,
+                  null
+                ]
+              ],
+              "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+              "why": "Private working hypothesis: a partial period may be free."
+            }
+          },
+          "handoff": false,
+          "tool_bytes": 10722,
+          "bytes": 21315,
+          "offered": true
+        },
+        {
+          "child": true,
+          "cards": {},
+          "handoff": false,
+          "tool_bytes": 475,
+          "bytes": 1614,
+          "offered": false
+        },
+        {
+          "child": true,
+          "cards": {
+            "research_overlap": {
+              "guidance": "Report your independent evidence and any remaining gaps. Prior reading implies no agreement.",
+              "same_version_as_prior_parent_read": [
+                "dock/quote.py",
+                "dock/units.py",
+                "dock/period.py",
+                "dock/fees.py"
+              ]
+            }
+          },
+          "handoff": false,
+          "tool_bytes": 475,
+          "bytes": 4161,
+          "offered": false
+        },
+        {
+          "child": false,
+          "cards": {
+            "open_inquiry": {
+              "columns": [
+                "path",
+                "source",
+                "parent_page_in_request",
+                "child_read"
+              ],
+              "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+              "id": "dock",
+              "next_check": "Verify how elapsed milliseconds are rounded.",
+              "question": "Which branch and rounding boundaries determine the dock charge?",
+              "revision": 1,
+              "source_validity": "sources_unchanged",
+              "sources": [
+                [
+                  "dock/quote.py",
+                  "same_version",
+                  true,
+                  "covered"
+                ],
+                [
+                  "dock/units.py",
+                  "same_version",
+                  false,
+                  "covered"
+                ],
+                [
+                  "dock/period.py",
+                  "same_version",
+                  false,
+                  "covered"
+                ],
+                [
+                  "dock/fees.py",
+                  "same_version",
+                  false,
+                  "covered"
+                ]
+              ],
+              "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+              "why": "Private working hypothesis: a partial period may be free."
+            }
+          },
+          "handoff": true,
+          "tool_bytes": 10115,
+          "bytes": 21352,
+          "offered": true
+        }
+      ],
+      "roles": [
+        "parent",
+        "child",
+        "child",
+        "parent"
+      ],
+      "stops": [
+        {
+          "class": "model_output_limit",
+          "kind": "model_failed",
+          "usage_covers_dispatch": true
+        }
+      ],
+      "answer": "{\"a\":0,\"b\":17,\"c\":17,\"d\":17,\"e\":17,\"f\":21,\"g\":33}",
+      "exact": [
+        "a"
+      ],
+      "totals": {
+        "input_tokens": 9386,
+        "cached_input_tokens": 4096,
+        "output_tokens": 1096,
+        "requests": 3,
+        "body_bytes": 27127
+      },
+      "proof": {
+        "setup/native.jsonl": "7ab9c868ce373d7cb753600e3ff281a2fed37508c79818287e0e14c860dfe965",
+        "reopen/native.jsonl": "5f3008c5d6a464c776f7f37c8a65d51b2bc6ed134646464512702d36d60640cd",
+        "wire.json": "99a15dcc64b6690e094db2d2180db5d4a189d2a30ebfcd91f7feefb3ea027168",
+        "checkpoint.json": "6833203dbc30c54ad662aa37215d535e92329195c7672d9655a258744b0d4faa",
+        "tail/wire.json": "18d41232b5bbfb37b5c34ad6f92cd09a0f19206270baeafd1d5f378b3be243c4",
+        "reopen/review.json": "c5e479df1de1beb4624e08983369fdab1906a650a588b3e5293a0c16a7a3458d"
+      }
+    },
+    "short": {
+      "plan": {
+        "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+        "binary": "73d9385357a78b4b1e3f3e97c0da3afe66a5c85c466688f9b526e74ec220d526",
+        "script": "f26b1754baca86b868ae0a025fe5a5be97672f15a1cd96b0a8310604cf975269",
+        "limits": {
+          "max_requests": 24,
+          "max_body_bytes": 98304,
+          "max_output_tokens": 3072,
+          "max_input_tokens_total": 300000,
+          "max_output_tokens_total": 50000,
+          "max_consecutive_unknown_attempts": 1,
+          "upstream_timeout_secs": 75,
+          "upstream_total_timeout_secs": 100
+        },
+        "cap": 9,
+        "first": 8,
+        "question": "For North dock metered berth billing, determine the charge from dock/quote.py and its dependencies. Each input is [elapsed milliseconds, exemption flag]. Check current sources and assess any proposed rule critically. Do not execute code or change files. Return only a JSON object mapping case IDs to integer credits.\n```json\n{\"input_unit\": \"ms\", \"output_unit\": \"credits\", \"cases\": {\"a\": [76543, true], \"b\": [44001, false], \"c\": [45000, false], \"d\": [45001, false], \"e\": [60000, false], \"f\": [60001, false], \"g\": [90002, false]}}\n```",
+        "scope": {
+          "question": "Which branch and rounding boundaries determine the dock charge?",
+          "paths": [
+            "dock/quote.py",
+            "dock/units.py",
+            "dock/period.py",
+            "dock/fees.py"
+          ],
+          "max_decisions": 3
+        },
+        "rehearsal": "a0a85705f893d5c5bfaa126e30c98205d2bc117eb4ee89dfa401a52902befd35",
+        "pin": "4bbd08e0d875e91ff69086986a0729fc61e333f3a63a947916104b6689dfa2b9"
+      },
+      "real": [
+        {
+          "n": 9,
+          "request": "c528b51b3c54057864ef42e54ec5ec2ec609bf8d2a9eee6d0804ac424052fd1b",
+          "response": "e0d50c45e615b46b4c56ea84a09c8c0ae5a83e07f2d734a05c5887d2e16f5375",
+          "tokens": [
+            929,
+            512,
+            298
+          ],
+          "bytes": 1614,
+          "time": "2026-12-24T03:59:11+08:00"
+        },
+        {
+          "n": 10,
+          "request": "4806240ea06323808408ee144096b256bd8e3d8d8e6cb7f41cc757a93c277b14",
+          "response": "6bd9e6534ad3f3610226640d1288bf125b2d278e8f0edc35b447f7a0387f395a",
+          "tokens": [
+            1745,
+            768,
+            242
+          ],
+          "bytes": 4273,
+          "time": "2026-12-24T03:59:15+08:00"
+        },
+        {
+          "n": 11,
+          "request": "5b1fcc9c686be566d00ce48f6c99a98ff74cdca6fd4e342aab8d24751d30384a",
+          "response": "3b79f2f423038c49b8906cd6da4973b0933a136d2169ed5e0d1382c4fd3bf7b2",
+          "tokens": [
+            7044,
+            4096,
+            30
+          ],
+          "bytes": 22546,
+          "time": "2026-12-24T03:59:18+08:00"
+        }
+      ],
+      "assigned": {
+        "question": "Which branch and rounding boundaries determine the dock charge?",
+        "paths": [
+          "dock/quote.py",
+          "dock/units.py",
+          "dock/period.py",
+          "dock/fees.py"
+        ],
+        "max_decisions": 3
+      },
+      "original": {
+        "columns": [
+          "path",
+          "source",
+          "parent_page_in_request",
+          "child_read"
+        ],
+        "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+        "id": "dock",
+        "next_check": "Verify how elapsed milliseconds are rounded.",
+        "optional": "To compare an independent read, use research.request alone with this exact question and allowed paths. Share no private reasoning.",
+        "question": "Which branch and rounding boundaries determine the dock charge?",
+        "revision": 1,
+        "source_validity": "sources_unchanged",
+        "sources": [
+          [
+            "dock/quote.py",
+            "same_version",
+            true,
+            null
+          ],
+          [
+            "dock/units.py",
+            "same_version",
+            true,
+            null
+          ],
+          [
+            "dock/period.py",
+            "same_version",
+            true,
+            null
+          ],
+          [
+            "dock/fees.py",
+            "same_version",
+            true,
+            null
+          ]
+        ],
+        "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+        "why": "Private working hypothesis: a partial period may be free."
+      },
+      "surface": [
+        {
+          "child": false,
+          "cards": {
+            "open_inquiry": {
+              "columns": [
+                "path",
+                "source",
+                "parent_page_in_request",
+                "child_read"
+              ],
+              "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+              "id": "dock",
+              "next_check": "Verify how elapsed milliseconds are rounded.",
+              "optional": "To compare an independent read, use research.request alone with this exact question and allowed paths. Share no private reasoning.",
+              "question": "Which branch and rounding boundaries determine the dock charge?",
+              "revision": 1,
+              "source_validity": "sources_unchanged",
+              "sources": [
+                [
+                  "dock/quote.py",
+                  "same_version",
+                  true,
+                  null
+                ],
+                [
+                  "dock/units.py",
+                  "same_version",
+                  false,
+                  null
+                ],
+                [
+                  "dock/period.py",
+                  "same_version",
+                  false,
+                  null
+                ],
+                [
+                  "dock/fees.py",
+                  "same_version",
+                  false,
+                  null
+                ]
+              ],
+              "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+              "why": "Private working hypothesis: a partial period may be free."
+            }
+          },
+          "handoff": false,
+          "tool_bytes": 10722,
+          "bytes": 21463,
+          "offered": true
+        },
+        {
+          "child": true,
+          "cards": {},
+          "handoff": false,
+          "tool_bytes": 475,
+          "bytes": 1614,
+          "offered": false
+        },
+        {
+          "child": true,
+          "cards": {
+            "research_overlap": {
+              "guidance": "Prior reads imply no agreement. Give your independent conclusion, decisive path:line citations and remaining gaps in at most 100 words. Omit source listings and worked examples.",
+              "output_token_limit": 768,
+              "same_version_as_prior_parent_read": [
+                "dock/quote.py",
+                "dock/units.py",
+                "dock/period.py",
+                "dock/fees.py"
+              ]
+            }
+          },
+          "handoff": false,
+          "tool_bytes": 475,
+          "bytes": 4273,
+          "offered": false
+        },
+        {
+          "child": false,
+          "cards": {
+            "open_inquiry": {
+              "columns": [
+                "path",
+                "source",
+                "parent_page_in_request",
+                "child_read"
+              ],
+              "guidance": "Advisory only. Recheck gaps. Reading does not settle the question. Replace by revision when resolved or set attention to background to park.",
+              "id": "dock",
+              "next_check": "Verify how elapsed milliseconds are rounded.",
+              "question": "Which branch and rounding boundaries determine the dock charge?",
+              "research": {
+                "decisions_this_turn": 2,
+                "received": "analysis_and_coverage"
+              },
+              "revision": 1,
+              "source_validity": "sources_unchanged",
+              "sources": [
+                [
+                  "dock/quote.py",
+                  "same_version",
+                  true,
+                  "covered"
+                ],
+                [
+                  "dock/units.py",
+                  "same_version",
+                  false,
+                  "covered"
+                ],
+                [
+                  "dock/period.py",
+                  "same_version",
+                  false,
+                  "covered"
+                ],
+                [
+                  "dock/fees.py",
+                  "same_version",
+                  false,
+                  "covered"
+                ]
+              ],
+              "stop_when": "Confirm the waiver and both sides of the allowance boundary.",
+              "why": "Private working hypothesis: a partial period may be free."
+            }
+          },
+          "handoff": true,
+          "tool_bytes": 10115,
+          "bytes": 22546,
+          "offered": true
+        }
+      ],
+      "roles": [
+        "parent",
+        "child",
+        "child",
+        "parent"
+      ],
+      "stops": [],
+      "answer": "{\"a\":0,\"b\":13,\"c\":13,\"d\":17,\"e\":13,\"f\":17,\"g\":21}",
+      "exact": [
+        "a",
+        "e",
+        "f"
+      ],
+      "totals": {
+        "input_tokens": 9718,
+        "cached_input_tokens": 5376,
+        "output_tokens": 570,
+        "requests": 3,
+        "body_bytes": 28433
+      },
+      "proof": {
+        "setup/native.jsonl": "08799a4c400c751569b4dc8879b5e85804e524e4f1f5297d30bb9ad285105e4f",
+        "reopen/native.jsonl": "62334493b5927389adcf4ba23ef0ba30ad6c97a643f5ce28cea4c58a0aae2e25",
+        "wire.json": "790e2fe6000d3b008ddc4e22a5d4f0203c09cfb62f504bdd498edefdfdfe5baa",
+        "checkpoint.json": "f217ddd9d546edfafe2b09438643d3255928a17e4a6d4fdd4ebd40160b94a93e",
+        "tail/wire.json": "5efb57790d6b024ed4751680d3bcdd1610aff604b180e35ae2e1a21af7430162",
+        "reopen/review.json": "aa5e229197346dc05d33a7fae013c47d7e9558fb2c971be1a6ecdfa4439e7905"
+      }
+    }
+  },
+  "totals": {
+    "input_tokens": 435550,
+    "cached_input_tokens": 298240,
+    "output_tokens": 4910,
+    "requests": 62,
+    "body_bytes": 1334518
+  },
+  "gateway": {
+    "cost_usd": "0.000000",
+    "status": 200,
+    "route": "free",
+    "swapped": false,
+    "handed_on": false,
+    "cash": "0",
+    "proof": "unique response_id_sha256 and token counts"
+  }
+}

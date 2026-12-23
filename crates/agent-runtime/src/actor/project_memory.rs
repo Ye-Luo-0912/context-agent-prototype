@@ -14,6 +14,7 @@ use super::*;
 use crate::execution::task_notes::{assess_sources, source_paths};
 use crate::execution::{ResourceRevisionChecks, check_resource_revisions_until};
 
+mod calculation;
 mod investigation;
 pub(super) mod watch;
 
@@ -572,6 +573,17 @@ impl RuntimeActor {
         } else {
             None
         };
+        if note.as_ref().is_some_and(|n| {
+            matches!(
+                n.basis.as_ref().and_then(|b| b.plan.as_deref()),
+                Some(agent_contracts::TaskNotePlan::Inquiry { .. })
+            )
+        }) {
+            return Err(AgentError::InvalidRequest(
+                "An open inquiry is task-local. Record a source-bound finding before publication."
+                    .into(),
+            ));
+        }
         if note.as_ref().is_some_and(|note| note.evidence.is_empty()) {
             return Err(AgentError::InvalidRequest(
                 "Project memory requires observed sources. A provisional task hypothesis can be kept in task.notes.".into(),
@@ -1122,7 +1134,15 @@ fn assess(
         replaces_revision: candidate.replaces_revision,
         superseded_by_revision: candidate.superseded_by_revision,
         source_directive_revision: note.directive_revision,
-        source_basis: note.basis,
+        source_basis: note.basis.map(|mut basis| {
+            if view != ProjectMemoryView::Full
+                || status != ProjectMemoryStatus::SourcesUnchanged
+                || applicability != TaskNoteApplicability::SourceBound
+            {
+                basis.plan = None;
+            }
+            basis
+        }),
         publisher_directive_revision: candidate.publisher_directive_revision,
         applicability,
         coverage: assessment.coverage,

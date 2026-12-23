@@ -621,6 +621,7 @@ mod tests {
             evidence: Vec::new(),
             basis: Some(TaskNoteBasis {
                 scope: TaskNoteScope::Task,
+                plan: None,
                 directive_id: None,
                 directive_digest: None,
             }),

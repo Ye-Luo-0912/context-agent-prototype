@@ -1116,6 +1116,24 @@ pub(crate) fn bind_evidence(
 
 fn validate_note(note: &TaskNote) -> Result<(), String> {
     agent_contracts::validate_note_id(&note.id)?;
+    if let Some(basis) = note.basis.as_ref()
+        && let Some(plan) = basis.plan.as_deref()
+    {
+        plan.validate()?;
+        if plan.kind_and_scope() != (note.kind, basis.scope)
+            || note.evidence.is_empty()
+            || note.evidence.iter().any(|e| {
+                !e.ok
+                    || e.tool != "fs.read"
+                    || !e
+                        .observed_body
+                        .as_ref()
+                        .is_some_and(|w| w.complete && w.covers_file)
+            })
+        {
+            return Err("invalid plan kind, scope or file evidence".into());
+        }
+    }
     if note.task_id.0.is_nil()
         || note.revision == 0
         || note.text.trim().is_empty()
