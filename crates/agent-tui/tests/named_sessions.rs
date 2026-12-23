@@ -2062,6 +2062,16 @@ fn named_session_persists_original_task_and_searches_without_opening_runtime() {
         b"bad envelope",
     )
     .unwrap();
+    let checkpoint_bytes = || {
+        std::fs::read_dir(&checkpoint_dir)
+            .unwrap()
+            .map(|entry| {
+                let entry = entry.unwrap();
+                (entry.file_name(), std::fs::read(entry.path()).unwrap())
+            })
+            .collect::<std::collections::BTreeMap<_, _>>()
+    };
+    let damaged = checkpoint_bytes();
     let partial = command(&settings)
         .arg("--search-sessions=web 证据")
         .output()
@@ -2071,5 +2081,16 @@ fn named_session_persists_original_task_and_searches_without_opening_runtime() {
     assert_eq!(partial["search"]["unavailable"], json!(["review"]));
     let refused = command(&settings).arg("--session=review").output().unwrap();
     assert!(!refused.status.success());
-    assert!(String::from_utf8_lossy(&refused.stderr).contains("checkpoint listing is incomplete"));
+    assert!(
+        refused.stdout.is_empty(),
+        "failed startup emitted session data"
+    );
+    // Restore verifies each retained envelope. Require the damaged owner to
+    // be identified and leave all recovery material intact.
+    let diagnostic = String::from_utf8_lossy(&refused.stderr);
+    assert!(
+        diagnostic.contains("checkpoint artifact checkpoint-damaged.json has no header"),
+        "{diagnostic}"
+    );
+    assert!(checkpoint_bytes() == damaged, "recovery material changed");
 }
