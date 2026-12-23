@@ -1,5 +1,6 @@
 //! Facts about replacements and their readbacks. These are neither
 //! completion proofs nor permission to retry an edit.
+use super::super::task_notes::verified::Opportunity;
 use super::*;
 use crate::execution::body_cache::compact_whole_read;
 use crate::execution::references_document;
@@ -718,11 +719,14 @@ impl RuntimeActor {
     /// Build once for surface selection and final packing. A lookup does not
     /// consume the chance to save. A prior write attempt (even if refused)
     /// must not be nudged into a retry by another verification.
-    pub(in crate::actor) fn memory_autonomy_opportunity(&self) -> Option<Box<ModelMessage>> {
+    pub(in crate::actor) fn memory_autonomy_opportunity(&self) -> Option<Box<Opportunity>> {
         if !self.services.memory_autonomy {
             return None;
         }
-        self.services.project_memory_workspace()?;
+        let verification_note = self.services.verification_notes();
+        if !verification_note {
+            self.services.project_memory_workspace()?;
+        }
         let turn = self.state.turn.as_ref()?;
         if turn.project_recall.maintenance_offered
             || self.handoff_decisions_used(turn) >= self.decision_round_limit()
@@ -740,7 +744,8 @@ impl RuntimeActor {
             return None;
         };
         trusted_receipt(output, facts)?;
-        let recipe = &facts.verification_probe()?.recipe_id;
+        let verified_probe = facts.verification_probe()?;
+        let recipe = &verified_probe.recipe_id;
         let current = turn.execution.latest_recipe_fact(recipe)?;
         if !current.ok
             || current.evidence_ref != output.artifact_ref
@@ -749,12 +754,16 @@ impl RuntimeActor {
         {
             return None;
         }
-        for name in ["task.notes", agent_contracts::PROJECT_MEMORY_TOOL] {
-            self.services.tools().inspect_tool(name)?;
+        self.services.tools().inspect_tool("task.notes")?;
+        if !verification_note {
+            self.services
+                .tools()
+                .inspect_tool(agent_contracts::PROJECT_MEMORY_TOOL)?;
         }
         let mut searched = false;
         let mut verification_runs = 0;
         let mut same_recipe_runs = 0;
+        let mut failure = None;
         let mut ids = HashSet::new();
         let mut ambiguous = HashSet::new();
         let mut recalled_paths = HashSet::new();
@@ -802,13 +811,40 @@ impl RuntimeActor {
                             );
                         }
                     }
+                    if verification_note
+                        && !result.ok
+                        && result.tool_name == "verify.run"
+                        && let Some(facts) = facts.as_deref()
+                        && facts.verification_probe() == Some(verified_probe)
+                        && facts.verification_source_digest().is_some()
+                        && result.metadata["artifact_truncated"] == false
+                        && result
+                            .artifact_ref
+                            .as_deref()
+                            .is_some_and(|v| ArtifactLocator::parse_sealed(v).is_ok())
+                        && facts.process_outcome().is_some_and(|p| {
+                            p.state == ExecutionProcessState::Exited
+                                && p.exit_code.is_some_and(|c| c != 0)
+                                && p.success == Some(false)
+                                && !p.output_pending
+                        })
+                    {
+                        failure = Some(&result.call_id);
+                    }
                     if result.ok
                         && result.tool_name == "verify.run"
                         && let Some(probe) = facts.as_ref().and_then(|f| f.verification_probe())
                         && probe.is_valid()
                     {
                         verification_runs += 1;
-                        same_recipe_runs += usize::from(probe.recipe_id == *recipe);
+                        same_recipe_runs += usize::from(if verification_note {
+                            probe == verified_probe
+                                && facts
+                                    .as_deref()
+                                    .is_some_and(|f| trusted_receipt(result, f).is_some())
+                        } else {
+                            probe.recipe_id == *recipe
+                        });
                     }
                 }
             }
@@ -846,22 +882,79 @@ impl RuntimeActor {
         candidates.sort_by_key(|(path, ..)| !recalled_paths.contains(path));
         let mut sources = Vec::new();
         let mut evidence = vec![&output.call_id];
+        let failure = failure.filter(|id| usable_id(id));
+        if let Some(id) = failure {
+            evidence.push(id);
+        }
+        // Suppress an optional repeat when this exact verification identity
+        // and these same file versions already have a task-local record.
+        // This does not authorize receipt reuse or suppress verification.
+        if verification_note
+            && failure.is_none()
+            && !candidates.is_empty()
+            && turn.execution.task_notes.entries.iter().any(|note| {
+                note.kind == agent_contracts::TaskNoteKind::Work
+                    && note.evidence.first().is_some_and(|r| {
+                        r.ok && r.tool == "verify.run"
+                            && r.verification.as_ref() == Some(verified_probe)
+                    })
+                    && candidates
+                        .iter()
+                        .take(agent_contracts::MAX_TASK_NOTE_SOURCES - 1)
+                        .all(|(path, revision, _)| {
+                            note.evidence.iter().any(|record| {
+                                record.ok
+                                    && matches!(record.tool.as_str(), "fs.read" | "fs.write")
+                                    && record.resources.iter().any(|resource| {
+                                        resource.path == *path
+                                            && resource.revision.as_deref() == Some(*revision)
+                                    })
+                            })
+                        })
+            })
+        {
+            return None;
+        }
         for (path, revision, id) in candidates
             .into_iter()
-            .take(agent_contracts::MAX_TASK_NOTE_SOURCES - 1)
+            .take(agent_contracts::MAX_TASK_NOTE_SOURCES - evidence.len())
         {
             sources.push(json!({"path":path,"revision":revision,"evidence_index":evidence.len()}));
             evidence.push(id);
         }
         let unstable = output.metadata["verification_identity_stable"] == false;
+        // A success may be remembered as a historical observation. Never
+        // suggest a reusable success when its identity is known unstable.
+        if verification_note && unstable {
+            return None;
+        }
         // Keep complete bindings, never a clipped id or a partial version.
         while !sources.is_empty() {
-            let signal = memory_autonomy_reuse_signal(
-                sources.len(),
-                verification_runs,
-                same_recipe_runs,
-                unstable,
-            )?;
+            let signal = if failure.is_some() {
+                json!({"reason":"failure_then_success","sources":sources.len(),"successful_runs":verification_runs})
+            } else {
+                memory_autonomy_reuse_signal(
+                    sources.len(),
+                    verification_runs,
+                    same_recipe_runs,
+                    unstable,
+                )?
+            };
+            if verification_note {
+                if let Some(offer) = Opportunity::verified(
+                    turn,
+                    recipe,
+                    &evidence,
+                    &sources,
+                    &signal,
+                    MAX_MEMORY_CARD_BYTES,
+                ) {
+                    return Some(Box::new(offer));
+                }
+                sources.pop();
+                evidence.pop();
+                continue;
+            }
             let content = json!({
                 "memory_opportunity":"optional",
                 "decision":"choose_one_optional_memory_action",
@@ -876,7 +969,10 @@ impl RuntimeActor {
             if content.len() <= MAX_MEMORY_CARD_BYTES {
                 let mut message = ModelMessage::user(content);
                 message.name = Some("memory_opportunity".into());
-                return Some(Box::new(message));
+                return Some(Box::new(Opportunity {
+                    message,
+                    proposal: None,
+                }));
             }
             sources.pop();
             evidence.pop();

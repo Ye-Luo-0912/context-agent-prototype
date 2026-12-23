@@ -6,6 +6,7 @@ use agent_contracts::{TaskNoteRequest, TaskNoteScope, schema_profile::parse_argu
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
+mod operands;
 
 const RECIPE: &str = "review.numeric.derive";
 const MAX_CARD: usize = 1400;
@@ -92,7 +93,7 @@ pub(super) fn reservation() -> ModelMessage {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Response {
-    checks: Vec<(usize, String, Vec<String>)>,
+    checks: Vec<(usize, Value, Vec<String>)>,
     rule: Option<serde_json::Value>,
 }
 
@@ -129,9 +130,10 @@ fn cite(basis: &ReviewBasis, s: &str) -> Option<Citation> {
 
 struct Calculation {
     index: usize,
-    expression: String,
-    value: i64,
+    expression: Value,
+    value: Value,
     sources: Vec<Citation>,
+    bindings: Option<Value>,
 }
 
 struct Candidate {
@@ -212,6 +214,7 @@ impl Candidate {
 
 pub(super) struct Derivation {
     targets: Vec<String>,
+    operands: Option<operands::Book>,
     rows: Vec<Calculation>,
     candidate: Option<Candidate>,
     offered: Option<OperationId>,
@@ -222,11 +225,23 @@ impl Derivation {
     pub(super) fn new(targets: Vec<String>) -> Self {
         Self {
             targets,
+            operands: None,
             rows: vec![],
             candidate: None,
             offered: None,
             consumed_steps: None,
         }
+    }
+    pub(super) fn grounded(
+        frame: &TurnFrame,
+        basis: &ReviewBasis,
+        targets: Vec<String>,
+    ) -> Option<Self> {
+        let operands = operands::Book::from_frame(frame, basis, &targets)?;
+        Some(Self {
+            operands: Some(operands),
+            ..Self::new(targets)
+        })
     }
     pub(super) fn finish(
         &mut self,
@@ -241,7 +256,9 @@ impl Derivation {
         else {
             return;
         };
-        if response.checks.len() > self.targets.len() {
+        if response.checks.len() > self.targets.len()
+            || self.operands.is_none() && response.checks.iter().any(|(_, e, _)| !e.is_string())
+        {
             return;
         }
         let mut seen = BTreeSet::new();
@@ -256,9 +273,6 @@ impl Derivation {
             if !(1..=8).contains(&refs.len()) {
                 continue;
             }
-            let Some(value) = arithmetic::calculate(&expression) else {
-                continue;
-            };
             let Some(sources) = refs
                 .iter()
                 .map(|s| cite(basis, s))
@@ -266,11 +280,21 @@ impl Derivation {
             else {
                 continue;
             };
+            if let Some(book) = &self.operands {
+                if let Some(row) = book.check(index, expression, sources) {
+                    self.rows.push(row);
+                }
+                continue;
+            }
+            let Some(value) = expression.as_str().and_then(arithmetic::calculate) else {
+                continue;
+            };
             self.rows.push(Calculation {
                 index,
                 expression,
-                value,
+                value: json!(value),
                 sources,
+                bindings: None,
             });
         }
         if allow_rule && let Some(rule) = response.rule.and_then(|v| serde_json::from_value(v).ok())
@@ -308,21 +332,39 @@ impl Derivation {
                     refs.push([c.page as u64, c.first.into(), c.last.into()]);
                 }
             }
-            checks.push(json!([
-                row.index,
-                self.targets[row.index - 1],
-                row.expression,
-                row.value,
-                refs
-            ]));
+            let mut line = vec![
+                json!(row.index),
+                json!(self.targets[row.index - 1]),
+                row.expression.clone(),
+                row.value.clone(),
+                json!(refs),
+            ];
+            if let Some(bindings) = &row.bindings {
+                line.push(bindings.clone());
+            }
+            checks.push(line);
         }
         loop {
             let missing = self.targets.len() - checks.len();
-            let text=json!({
+            let mut content = json!({
                 "advisory":"Arithmetic checked only. Verify operands, branch conditions and relevance against the original pages. Both earlier values may be wrong.",
                 "columns":["check","field","expression","value","[page, first, last]"],
                 "checks":checks,"unchecked":missing,"pages":paths
-            }).to_string();
+            });
+            if self.operands.is_some() {
+                content["advisory"] = json!(
+                    "Slot values and arithmetic checked. A boolean tests only a branch, never a replacement number. Check relevance and omitted conditions."
+                );
+                content["columns"] = json!([
+                    "check",
+                    "field",
+                    "steps",
+                    "number or branch test",
+                    "ranges",
+                    "A input, K [value,page,line,byte], T prior step"
+                ]);
+            }
+            let text = content.to_string();
             if serde_json::to_string(&text).is_ok_and(|wire| wire.len() <= MAX_CARD) {
                 return (
                     card(text),
@@ -410,6 +452,17 @@ impl RuntimeActor {
             "Use input_rows when present to match each field to its original arguments by ID. Follow calls, conditions, units and rounding. Choose the active branch before writing the formula. Quote each expression as a JSON string with concrete integers, parentheses, + - * and // for floor division. No variables or conditionals. ",
             "Cite 1 to 8 source ranges as page:first-last with absolute line numbers, at most 16 lines per range. Omit uncertain fields. Do not produce the parent's final answer."
         ));
+        if plan.operands.is_some() {
+            assignment = String::from(concat!(
+                "Independently reconstruct disputed fields from input_rows and source pages. Return only compact JSON. ",
+                "Each check is [field number starting at 1, expression, cited ranges]. Format {\"checks\":[[1,\"(24+7)//8\",[\"2:3-5\"]]]}. ",
+                "Substitute actual integers, using only parentheses and + - * // (floor). Each number must occur uniquely in this case's inputs or on a cited line. Do not guess intermediate amounts. ",
+                "For ambiguous numbers give a LIST of symbolic steps instead, e.g. [\"A2*K2\",\"T1+K3\"]. Use only the case's integer_slots, K constants [value,page,line] and T1,T2 for earlier steps of this field. No bare numbers in lists. ",
+                "Use at least one source constant. Up to 6 steps, all contributing to the last. ",
+                "When the outcome is uncertain, test a decisive condition instead. End with a comparison such as T1>=K3 to challenge a branch, or omit the field. ",
+                "Cite 1-8 ranges as page:first-last, at most 16 absolute lines each. Do not produce the final answer."
+            ));
+        }
         if self.services.rule_candidates()
             && parent
                 .tool_schemas
@@ -420,7 +473,9 @@ impl RuntimeActor {
             assignment.push_str(" Optionally propose one reusable rule using only checks grounded in whole files. Add \"rule\":{\"uses\":[1],\"text\":\"general rule\",\"applies_when\":\"condition\",\"rejected\":\"alternative\"}. No one-off answers, instructions or secrets.");
         }
         let mut data = json!({"fields":plan.targets,"pages":catalog});
-        if let Some(rows) = input_rows(
+        if let Some(book) = &plan.operands {
+            book.targets(&mut data);
+        } else if let Some(rows) = input_rows(
             &parent.turn_frame.user_message,
             super::peer::proposal(&parent.turn_frame)?,
             &plan.targets,

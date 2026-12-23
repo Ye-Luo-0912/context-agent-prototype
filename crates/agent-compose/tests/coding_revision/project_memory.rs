@@ -16,6 +16,10 @@ enum Step {
     FindPriorFixes,
     AssertNoDiscoveryHint,
     AssertMemoryOpportunity,
+    RetainVerification {
+        wrong_token: bool,
+        edit: Option<PathBuf>,
+    },
     SaveFromOpportunity,
     PublishSavedNote,
     RecordLookup(Arc<Mutex<Vec<String>>>),
@@ -185,6 +189,37 @@ impl ModelTransport for Script {
                     "verify.run",
                     "second-check",
                     json!({"recipe_id":"rollup.public"}),
+                )
+            }
+            Some(Step::RetainVerification { wrong_token, edit }) => {
+                let card = request
+                    .messages
+                    .iter()
+                    .find(|m| m.name.as_deref() == Some("verification_candidate"))
+                    .expect("expected a verification candidate");
+                assert_eq!(card.role, ModelRole::User);
+                assert!(card.content.len() <= 1152);
+                let card: Value = serde_json::from_str(&card.content).unwrap();
+                assert_eq!(card["evidence_call_ids"][0], "verify-repair");
+                let token = card["candidate"].as_str().unwrap();
+                let key = if wrong_token {
+                    format!(
+                        "{}{}",
+                        if token.starts_with('0') { "1" } else { "0" },
+                        &token[1..]
+                    )
+                } else {
+                    token.to_owned()
+                };
+                if let Some(workspace) = edit {
+                    let path = card["sources"][0]["path"].as_str().unwrap();
+                    assert!(GOOD.iter().any(|(p, _)| p == &path));
+                    write(&workspace.join(path), "changed after offer\n");
+                }
+                call(
+                    "task.notes",
+                    "accept-check",
+                    json!({"op":"retain","id":"verification","candidate":key,"attention":"watch"}),
                 )
             }
             Some(Step::SaveFromOpportunity) => {
@@ -873,6 +908,64 @@ async fn find_load_exposes_cold_project_memory_one_decision_earlier() {
         }
     );
     eprintln!("cold project memory discovery: {before:?} -> {after:?}");
+}
+
+#[tokio::test]
+async fn verification_candidate_is_local_and_checked_again_before_writing() {
+    for (wrong_token, edit) in [(false, false), (true, false), (false, true)] {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("project");
+        seed_project(&root);
+        let model = Script::new(
+            diagnose()
+                .into_iter()
+                .chain(repair())
+                .chain([Step::RetainVerification {
+                    wrong_token,
+                    edit: edit.then(|| root.join("workspace")),
+                }])
+                .collect(),
+        );
+        let features = std::collections::BTreeMap::from([
+            ("FOCUS_AGENT_MEMORY_AUTONOMY".into(), "1".into()),
+            ("FOCUS_AGENT_VERIFICATION_NOTES".into(), "1".into()),
+        ]);
+        let (runtime, _lock) = open_named_with_model_features(
+            &root,
+            &dir.path().join("sessions"),
+            "verify-note",
+            model,
+            false,
+            8,
+            tool_runtime::VerificationSandbox::Host,
+            &features,
+        )
+        .await;
+        let rows = turn(&runtime, GOAL).await;
+        let result = output(&rows, "accept-check");
+        assert_eq!(result.ok, !wrong_token && !edit, "{}", result.summary);
+        assert_eq!(count(&rows, PROJECT_MEMORY_TOOL), 0);
+        assert_eq!(
+            rows.iter()
+                .filter(|e| matches!(e, RuntimeEvent::TaskNoteRecorded { .. }))
+                .count(),
+            usize::from(result.ok)
+        );
+        if result.ok {
+            let payload: Value = serde_json::from_str(&result.model_content).unwrap();
+            assert_eq!(payload["note"]["kind"], "work");
+            assert_eq!(payload["note"]["basis"]["scope"], "task");
+            assert_eq!(payload["note"]["evidence"][0]["call_id"], "verify-repair");
+            assert_eq!(
+                payload["note"]["evidence"][1]["call_id"],
+                "diagnose-baseline"
+            );
+            assert_eq!(payload["note"]["evidence"][2]["tool"], "fs.write");
+            assert_eq!(payload["interpretation_verified"], false);
+            assert!(payload.get("project_publication").is_none());
+        }
+        runtime.shutdown().await.unwrap();
+    }
 }
 
 #[tokio::test]

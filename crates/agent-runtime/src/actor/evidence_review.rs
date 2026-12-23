@@ -1761,8 +1761,11 @@ impl RuntimeActor {
                     );
                     turn.evidence_review.peer_disagreement = !targets.is_empty();
                     if self.services.derive_fields && !targets.is_empty() {
-                        turn.evidence_review.derivation =
-                            Some(derivation::Derivation::new(targets));
+                        turn.evidence_review.derivation = if self.services.grounded_fields {
+                            derivation::Derivation::grounded(&turn.turn_frame, basis, targets)
+                        } else {
+                            Some(derivation::Derivation::new(targets))
+                        };
                     }
                     text
                 }

@@ -1,0 +1,205 @@
+//! A task-local record proposed from an actual successful verification.
+//! Only the model decision which consumed the proposal may accept it.
+use super::*;
+use agent_contracts::{ModelMessage, TaskNoteKind, TaskNoteScope, ToolSpec};
+use serde_json::{Value, json};
+
+pub(in crate::actor) struct Opportunity {
+    pub(in crate::actor) message: ModelMessage,
+    pub(in crate::actor) proposal: Option<Proposal>,
+}
+
+pub(in crate::actor) struct Proposal {
+    token: String,
+    revision: u64,
+    recipe: String,
+    text: String,
+    ids: Vec<String>,
+}
+
+pub(in crate::actor) struct Staged {
+    proposal: Proposal,
+    operation: OperationId,
+    consumed_at: Option<usize>,
+}
+
+impl Opportunity {
+    pub(in crate::actor) fn verified(
+        turn: &ActiveTurn,
+        recipe: &str,
+        ids: &[&String],
+        sources: &[Value],
+        signal: &Value,
+        limit: usize,
+    ) -> Option<Self> {
+        if recipe.is_empty() || recipe.chars().any(char::is_control) || recipe.len() > 128 {
+            return None;
+        }
+        let event = if ids.len() == sources.len() + 2 {
+            "returned a nonzero exit before passing"
+        } else {
+            "passed"
+        };
+        let text = format!(
+            "Verification {recipe} {event} in this turn. Attached file observations identify versions to recheck. Their presence does not establish test coverage."
+        );
+        let token =
+            agent_contracts::ContentDigest::sha256_bytes(OperationId::new().to_string().as_bytes())
+                .to_string()[..32]
+                .to_owned();
+        let data=json!({
+            "candidate":token,"text":text,"reuse_signal":signal,"sources":sources,"evidence_call_ids":ids,
+            "optional":"To keep this historical check locally, use task.notes retain alone with candidate and a new id, or skip. Use put for your own interpretation."
+        }).to_string();
+        if data.len() > limit {
+            return None;
+        }
+        let mut message = ModelMessage::user(data);
+        message.name = Some("verification_candidate".into());
+        Some(Self {
+            message,
+            proposal: Some(Proposal {
+                token,
+                revision: turn.execution.directive_revision,
+                recipe: recipe.into(),
+                text,
+                ids: ids.iter().map(|id| (*id).clone()).collect(),
+            }),
+        })
+    }
+}
+
+pub(in crate::actor) fn offered(spec: &ToolSpec) -> bool {
+    spec.name == "task.notes"
+        && spec.input_schema["properties"]["op"]["enum"]
+            .as_array()
+            .is_some_and(|ops| ops.iter().any(|op| op == "retain"))
+        && spec.input_schema["properties"].get("candidate").is_some()
+}
+
+impl Staged {
+    pub(in crate::actor) fn new(proposal: Proposal, operation: OperationId) -> Self {
+        Self {
+            proposal,
+            operation,
+            consumed_at: None,
+        }
+    }
+    pub(in crate::actor) fn consumed(&mut self, operation: OperationId, steps: usize) {
+        self.consumed_at = (self.operation == operation).then_some(steps);
+    }
+
+    pub(super) fn accept(
+        &self,
+        turn: &ActiveTurn,
+        request: TaskNoteRequest,
+    ) -> Option<TaskNoteRequest> {
+        let TaskNoteRequest::Retain {
+            id,
+            candidate,
+            attention,
+        } = request
+        else {
+            return None;
+        };
+        let p = &self.proposal;
+        let at = self.consumed_at?;
+        let [TurnFrameStep::AssistantToolCalls { calls, .. }] = turn.turn_frame.steps.get(at..)?
+        else {
+            return None;
+        };
+        if candidate != p.token
+            || turn.execution.directive_revision != p.revision
+            || calls.len() != 1
+            || calls[0].name != "task.notes"
+            || !turn.tool_surface.as_ref()?.specs.iter().any(offered)
+        {
+            return None;
+        }
+        let TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            ..
+        } = turn.turn_frame.steps.get(at.checked_sub(1)?)?
+        else {
+            return None;
+        };
+        let current = turn.execution.latest_recipe_fact(&p.recipe)?;
+        if !current.ok
+            || output.tool_name != "verify.run"
+            || p.ids.first()? != &output.call_id
+            || current.evidence_ref != output.artifact_ref
+            || current.observation_window_ms != facts.observation_window_ms()
+            || !turn.execution.verification_fact_basis_is_current(current)
+        {
+            return None;
+        }
+        Some(TaskNoteRequest::Put {
+            id,
+            expected_revision: 0,
+            attention,
+            kind: TaskNoteKind::Work,
+            scope: TaskNoteScope::Task,
+            text: p.text.clone(),
+            evidence_call_ids: p.ids.clone(),
+            evidence_paths: Vec::new(),
+        })
+    }
+}
+
+/// The receipt records a past success. Check the separate file identities
+/// again before persistence, without ever promoting them to recipe coverage.
+pub(super) async fn recheck(services: &RuntimeServices, note: &TaskNote) -> AgentResult<()> {
+    let unavailable = || {
+        AgentError::InvalidRequest(
+            "verification note source changed or could not be confirmed".into(),
+        )
+    };
+    let Some((receipt, files)) = note.evidence.split_first() else {
+        return Err(unavailable());
+    };
+    if receipt.tool != "verify.run"
+        || !receipt.ok
+        || receipt.verification.is_none()
+        || files.is_empty()
+    {
+        return Err(unavailable());
+    }
+    let files = match files.split_first() {
+        Some((failed, remaining))
+            if failed.tool == "verify.run"
+                && !failed.ok
+                && failed.verification == receipt.verification
+                && !remaining.is_empty() =>
+        {
+            remaining
+        }
+        _ => files,
+    };
+    let mut versions = Vec::new();
+    for file in files {
+        let [resource] = file.resources.as_slice() else {
+            return Err(unavailable());
+        };
+        if !file.ok || !matches!(file.tool.as_str(), "fs.read" | "fs.write") {
+            return Err(unavailable());
+        }
+        versions.push((
+            resource.path.clone(),
+            resource.revision.as_deref().ok_or_else(unavailable)?,
+        ));
+    }
+    let checks = crate::execution::check_resource_revisions_until(
+        services.resource_version_oracle().ok_or_else(unavailable)?,
+        versions.iter().map(|(path, _)| path.clone()).collect(),
+        Instant::now() + super::super::revalidation::REVALIDATION_TIMEOUT,
+    )
+    .await;
+    if versions
+        .iter()
+        .any(|(path, expected)| !matches!(checks.get(path),Some(Ok(Some(v))) if v==expected))
+    {
+        return Err(unavailable());
+    }
+    Ok(())
+}

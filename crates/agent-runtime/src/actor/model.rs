@@ -485,7 +485,7 @@ fn model_request_metadata(
 /// runs; destructured back to the original names so the tail reads
 /// exactly as it did when it ran inline.
 pub(super) struct ModelRoundPlan {
-    memory_opportunity: Option<Box<ModelMessage>>,
+    memory_opportunity: Option<Box<super::task_notes::verified::Opportunity>>,
     memory_watch: Option<Box<super::project_memory::watch::Offer>>,
     prior_reply_to: Option<ContentDigest>,
     prior_reply_mode: Option<agent_contracts::PriorReplyMode>,
@@ -1775,12 +1775,15 @@ impl RuntimeActor {
             }
         }
         let memory_opportunity = self.memory_autonomy_opportunity();
-        if memory_opportunity.is_some() {
+        if let Some(offer) = &memory_opportunity {
             for name in [
                 "capability.manage",
                 "task.notes",
                 agent_contracts::PROJECT_MEMORY_TOOL,
             ] {
+                if offer.proposal.is_some() && name == agent_contracts::PROJECT_MEMORY_TOOL {
+                    continue;
+                }
                 if !requirements.iter().any(|r| r.tool_name == name) {
                     requirements.push(ToolSurfaceRequirement {
                         tool_name: name.into(),
@@ -1866,19 +1869,30 @@ impl RuntimeActor {
             ops.push(serde_json::json!("attention"));
             if self.services.decision_notes() {
                 ops.push(serde_json::json!("decision"));
-                if self.services.rule_candidates()
+            }
+            let receipt = memory_opportunity
+                .as_ref()
+                .is_some_and(|o| o.proposal.is_some());
+            if receipt
+                || self.services.rule_candidates()
                     && self
                         .state
                         .turn
                         .as_ref()
                         .is_some_and(|t| t.evidence_review.has_candidate())
-                {
-                    ops.push(serde_json::json!("retain"));
-                    properties["candidate"] = serde_json::json!({
-                        "type":"string","minLength":32,"maxLength":32,
-                        "description":"Only for retain. Copy unverified_candidate and choose a new task-local id. Optional attention. No publication."
-                    });
-                }
+            {
+                ops.push(serde_json::json!("retain"));
+                let description = if receipt {
+                    "Retain the offered verification_candidate locally with candidate and a new id. Use alone."
+                } else {
+                    "Only for retain. Copy unverified_candidate and choose a new task-local id. Optional attention. No publication."
+                };
+                properties["candidate"] = serde_json::json!({
+                    "type":"string","minLength":32,"maxLength":32,
+                    "description":description
+                });
+            }
+            if self.services.decision_notes() {
                 properties["applies_when"] = serde_json::json!({
                     "type":"string","minLength":1,"maxLength":agent_contracts::MAX_TASK_NOTE_TEXT,
                     "description":"For op=decision only. Save a useful rule with id, expected_revision, text, applies_when, rejected and evidence_paths from whole files visible now. Use single lines, up to 400 characters including labels. Task-local."
@@ -3574,18 +3588,27 @@ impl RuntimeActor {
                 .then_some(key)
         });
         let memory_included = if let Some(opportunity) = memory_opportunity.as_deref()
-            && ["task.notes", agent_contracts::PROJECT_MEMORY_TOOL]
-                .iter()
-                .all(|name| {
-                    final_inputs
-                        .actual
-                        .input
-                        .tool_schemas
-                        .iter()
-                        .any(|spec| spec.name == *name)
-                }) {
+            && (if opportunity.proposal.is_some() {
+                final_inputs
+                    .actual
+                    .input
+                    .tool_schemas
+                    .iter()
+                    .any(super::task_notes::verified::offered)
+            } else {
+                ["task.notes", agent_contracts::PROJECT_MEMORY_TOOL]
+                    .iter()
+                    .all(|name| {
+                        final_inputs
+                            .actual
+                            .input
+                            .tool_schemas
+                            .iter()
+                            .any(|spec| spec.name == *name)
+                    })
+            }) {
             let opportunity = final_inputs.price_state_note(
-                opportunity.clone(),
+                opportunity.message.clone(),
                 extra_note_limit,
                 wire.as_ref(),
                 |input| self.closeout_body_bytes(input),
@@ -4423,6 +4446,10 @@ impl RuntimeActor {
             turn.background_roll_seen |= exchanges(&input.turn_frame) < exchanges(&turn.turn_frame);
         }
         turn.project_recall.maintenance_offered |= memory_included;
+        turn.project_recall.verification_offer = memory_opportunity
+            .filter(|_| memory_included)
+            .and_then(|o| o.proposal)
+            .map(|p| super::task_notes::verified::Staged::new(p, operation_id));
         if candidate_included {
             turn.evidence_review.offered_candidate(operation_id);
         }

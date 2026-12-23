@@ -1825,6 +1825,14 @@ impl RuntimeActor {
                         turn.reply_evidence
                             .acknowledge_restored(turn.execution.directive_revision);
                     }
+                    if let Some(turn) = self.state.turn.as_mut()
+                        && let Some(offer) = &mut turn.project_recall.verification_offer
+                    {
+                        offer.consumed(
+                            completion.operation.operation_id,
+                            turn.turn_frame.steps.len(),
+                        );
+                    }
                     self.settle_packed_evidence_review(completion.operation.operation_id);
                 }
                 if self.yield_to_steering(tool_calls.len(), op_tx).await {

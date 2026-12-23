@@ -133,6 +133,15 @@ version oracle. Configure them separately in the operator environment.
   ranges. Operands, branch selection and citation relevance remain unverified.
   Unconfirmed versions suppress both reports. This costs an additional
   model request when dispatched and remains experimental.
+- `FOCUS_AGENT_ANSWER_REVIEW=grounded` uses the same dispatch limit as
+  `derive`. It requires a structured input row for each disputed field and
+  a catalog of decimal tokens in the admitted read pages. The checker
+  may reconstruct a number or test a branch condition. Its expressions
+  reference integer arguments, source tokens and earlier steps from the
+  same check. A literal in an ordinary expression must match exactly one
+  eligible argument or cited token. Ambiguous rows are omitted. A boolean
+  result only evaluates a predicate. Neither role establishes that the
+  chosen rule applies. See the [session guide](AGENT_RUNTIME_SESSION.md#按来源核算操作数).
 
 Optional messages share the existing token and wire limits. The independent
 mode restores the draft if the note cannot fit. These switches do not raise
@@ -219,7 +228,7 @@ still needs its own authorization and receipt. With `resolve`, a delivered
 comparison may also offer a one-time `decision_note` message. The model
 can skip saving. See the [example](AGENT_RUNTIME_SESSION.md#保留有适用条件的判断).
 
-With `FOCUS_AGENT_ANSWER_REVIEW=derive` and `FOCUS_AGENT_MEMORY_AUTONOMY=1`,
+With `FOCUS_AGENT_ANSWER_REVIEW=derive` or `grounded` and `FOCUS_AGENT_MEMORY_AUTONOMY=1`,
 set `FOCUS_AGENT_DECISION_NOTES=candidate` to also allow a single provisional
 rule from the reconstruction. A `decision_candidate` is untrusted user-role
 data. The consuming parent may issue `task.notes` operation `retain` alone
@@ -227,6 +236,19 @@ with a new `id`, the exact `candidate` token and optional `attention`.
 It creates a task-scoped note only after source checks and normal admission.
 To change the wording or choose other sources, use `decision` explicitly.
 The proposal expires after that decision. It never authorizes publication.
+
+### Verification notes
+
+Set both `FOCUS_AGENT_MEMORY_AUTONOMY=1` and `FOCUS_AGENT_VERIFICATION_NOTES=1`
+to offer an optional local record after a successful current check. This
+experimental option replaces the generic memory opportunity at that point.
+It can use a failure followed by success under the same verification
+identity, repeated verification, or multiple observed files. A changed
+source or an unconfirmed version prevents acceptance. With the current
+`verification_candidate`, the parent can call `task.notes retain` alone
+with the offered `candidate`, a new ID and optional attention. This saves
+a task-local historical `work` note. It does not establish present validity
+or test coverage. Project publication is independent.
 
 ### Task note attention
 

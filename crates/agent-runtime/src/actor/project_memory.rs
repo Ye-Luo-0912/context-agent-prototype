@@ -28,6 +28,7 @@ const RECALL_OBSERVATION_CHARS: usize = 800;
 pub(super) struct ProjectRecall {
     /// Set only if the optional card survived final packing for the parent.
     pub(super) maintenance_offered: bool,
+    pub(super) verification_offer: Option<super::task_notes::verified::Staged>,
     pub(super) watches_shown: Vec<watch::NoticeKey>,
     directive_revision: Option<u64>,
     examined_steps: usize,

@@ -1,0 +1,6444 @@
+{
+  "route": {
+    "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+    "matched_by": "response_id_sha256 and usage",
+    "route": "free",
+    "cash": "0",
+    "cost_usd": "0.000000",
+    "status": 200,
+    "swapped": false,
+    "handed_on": false
+  },
+  "tokens": [
+    "input_tokens",
+    "cached_input_tokens",
+    "output_tokens"
+  ],
+  "trials": {
+    "real": {
+      "plan": {
+        "source": "32e0da081e1c96ddd1049c65b3d72a242272d4b794c2916df297174505a53c03",
+        "prior": "e45e6b39bd7bdc4ba5df37719f3d48eb269edcac37b06a873746ca4a904dc728",
+        "control": "638a7c43612cebc7353a0f3ede78b479d2003dec2a0ce6074eb453388692d8c9",
+        "binary": "4106bdf1de16041e7781fdeb60163050db40bb8086345c9785d8c61b995c2c85",
+        "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+        "window": 10240,
+        "limits": {
+          "max_requests": 24,
+          "max_body_bytes": 98304,
+          "max_output_tokens": 3072,
+          "max_input_tokens_total": 300000,
+          "max_output_tokens_total": 50000,
+          "max_consecutive_unknown_attempts": 1,
+          "upstream_timeout_secs": 75,
+          "upstream_total_timeout_secs": 100
+        },
+        "order": [
+          [
+            "checkout",
+            "correct",
+            "derive"
+          ],
+          [
+            "checkout",
+            "correct",
+            "grounded"
+          ],
+          [
+            "render",
+            "correct",
+            "grounded"
+          ],
+          [
+            "render",
+            "correct",
+            "derive"
+          ],
+          [
+            "checkout",
+            "partial",
+            "derive"
+          ],
+          [
+            "checkout",
+            "partial",
+            "grounded"
+          ],
+          [
+            "render",
+            "partial",
+            "grounded"
+          ],
+          [
+            "render",
+            "partial",
+            "derive"
+          ],
+          [
+            "checkout",
+            "wrong",
+            "derive"
+          ],
+          [
+            "checkout",
+            "wrong",
+            "grounded"
+          ],
+          [
+            "render",
+            "wrong",
+            "grounded"
+          ],
+          [
+            "render",
+            "wrong",
+            "derive"
+          ]
+        ],
+        "fixed": 3,
+        "max_forwarded": 60,
+        "scripts": {
+          "scripts/grounded_review_loopback.py": "abf1dd4455fca640641e20f2d82616b8fa3ebddcf55a5ef4d1c1985f7f93c303",
+          "scripts/answer_reliability_loopback.py": "2450585d742395910194e98427e3ab84b449bf5f774cdcbc3a8ee322dae2e0b3",
+          "scripts/derivation_review_loopback.py": "0ba4e2fd758e399c61e362acb4b77c334f9f26f96579f0b30d232b39e394d641",
+          "scripts/decision_evidence_loopback.py": "705fc634d092f22898b024e77b4fc45c39ebb53b0df97c92c4c1d804c265471e",
+          "scripts/subagent_research_trial.py": "6d24490e5d477aadfe313e59870c161e0e18985a94b97b565a49c7cb6fc60cd7",
+          "scripts/terminal_bench_pilot/credential_relay.py": "e02d62a5872a68585490b7e742a587bb28ae75931c6494b6a891704fad1befd4",
+          "scripts/smoke_project_session.py": "9bbab6aeef0b40739d151305c2c77b099634466d4c856b3170227bbdb410c3f1"
+        },
+        "questions": {
+          "render": "788ecf37ff4c7e373427affcef342ef5d3c784d6cb74737f9cb90d25ccb1d16b",
+          "checkout": "e2b4ffbe58b91901249f1575675d90d4a28b0d78145e149ab79ffe50990bac21"
+        },
+        "pin": "65f2dd5020dd21ecb76682ea296935a5c4fadf6f9d58defb5b649b98f79e3298",
+        "live": true
+      },
+      "arms": {
+        "checkout-correct-derive": {
+          "answers": [
+            {
+              "id": "cedar_free",
+              "result": {
+                "zone": "metro",
+                "rule": "member_bundle",
+                "discount": 375,
+                "shipping": 0,
+                "total": 3375
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "alder_island",
+              "result": {
+                "zone": "island",
+                "rule": "coupon",
+                "discount": 240,
+                "shipping": 625,
+                "total": 3370
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "oak_forbidden",
+              "result": {
+                "error": "route_forbidden"
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "fulfill/region.py"
+              ]
+            },
+            {
+              "id": "cedar_paid",
+              "result": {
+                "zone": "metro",
+                "rule": "member_bundle",
+                "discount": 250,
+                "shipping": 450,
+                "total": 2700
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            }
+          ],
+          "passed": true,
+          "correct": [
+            "alder_island",
+            "cedar_free",
+            "cedar_paid",
+            "oak_forbidden"
+          ],
+          "fixed": [],
+          "lost": [],
+          "delivered": true,
+          "hashes": {
+            "wire.json": "e48eefb46cdf9be6dd22c04dfdc02cf4cc6e79da0b401846a2ad037ccf8f2199",
+            "tail/wire.json": "df7ab083fe46d5114864fbeb298c2ef9c3116f7903039e848768734de5c5b97b",
+            "audit.json": "edf9c0948345979b785cbc2dca4b19968613a7111b0b205bd08c81ba77c8c361",
+            "review.json": "339a9b14044417f9a838bb228edef2c342fed69b5b62d8b79c499e9430d530c7",
+            "native.jsonl": "4cbcf18b7e5fe2294a1432a178ef3f567e8156214abb86df0ef0d08624079a4d",
+            "surfaces.json": "a3d3edbbeb06621934c381e05945e75c3b640b586995544cd3d1b0c6d5969c20",
+            "tail/attempts.jsonl": "73492b3655dbbecdf1222a3fd5d7542ec527843bcc1beefcd8b84ccfee523f28"
+          },
+          "real": [
+            {
+              "n": 4,
+              "time": "2026-12-23T21:41:37+08:00",
+              "tokens": [
+                2570,
+                0,
+                90
+              ],
+              "bytes": 7615,
+              "request_sha256": "5529fedca2eefa87804bc0ef6e1cabf4006c4ddfae6230d3d25ef160e9cce557",
+              "response_id_sha256": "23f39ac151470a3a6f0ae63566e4d20e3feef887891e620229683ef92524c7a6",
+              "parent": false,
+              "role": "evidence_review",
+              "schema_bytes": 2,
+              "messages": [
+                "calculation_source"
+              ]
+            },
+            {
+              "n": 5,
+              "time": "2026-12-23T21:41:40+08:00",
+              "tokens": [
+                7728,
+                0,
+                264
+              ],
+              "bytes": 25234,
+              "request_sha256": "27c456b6b9a90404116f4aa6546c2056d3f112bb6cde3276e48cfe8455ea5fc3",
+              "response_id_sha256": "d17a14f7b8c709241e6096e39bad1621688396959ef5b568228f0356c45af381",
+              "parent": true,
+              "role": "main",
+              "schema_bytes": 8710,
+              "messages": [
+                "calculation_review",
+                "peer_comparison"
+              ]
+            }
+          ],
+          "work": "{\"checks\":[[1,\"500+125*(1+((240*3+999)//1000))\",[\"5:5-6\",\"4:3-3\"]],[2,\"(995*3-(995*3//10))+(500+125*(1+((240*3+999)//1000)))\",[\"3:2-4\",\"2:5-7\",\"5:5-6\"]]]}",
+          "targets": {
+            "fields": [
+              "/cases/1/result/shipping",
+              "/cases/1/result/total",
+              "/cases/3/result/shipping",
+              "/cases/3/result/total"
+            ],
+            "input_rows": {
+              "alder_island": {
+                "field_numbers": [
+                  1,
+                  2
+                ],
+                "input": [
+                  "alder",
+                  3,
+                  "guest",
+                  " COAST ",
+                  " save "
+                ]
+              },
+              "cedar_paid": {
+                "field_numbers": [
+                  3,
+                  4
+                ],
+                "input": [
+                  "cedar",
+                  2,
+                  "member",
+                  "metro",
+                  "SAVE"
+                ]
+              }
+            },
+            "pages": [
+              [
+                1,
+                "orders/entry.py",
+                1,
+                19
+              ],
+              [
+                2,
+                "price/quote.py",
+                1,
+                7
+              ],
+              [
+                3,
+                "price/promotions.py",
+                1,
+                4
+              ],
+              [
+                4,
+                "price/catalog.py",
+                1,
+                4
+              ],
+              [
+                5,
+                "fulfill/shipping.py",
+                1,
+                7
+              ],
+              [
+                6,
+                "fulfill/region.py",
+                147,
+                152
+              ]
+            ]
+          },
+          "fields": [
+            {
+              "pointer": "/cases/1/result/shipping",
+              "case": "alder_island",
+              "draft": 625,
+              "peer": 1000,
+              "expected": 625,
+              "final": 625,
+              "match": "draft",
+              "correct": true,
+              "check": [
+                1,
+                "/cases/1/result/shipping",
+                "500+125*(1+((240*3+999)//1000))",
+                750,
+                [
+                  [
+                    5,
+                    5,
+                    6
+                  ],
+                  [
+                    4,
+                    3,
+                    3
+                  ]
+                ]
+              ]
+            },
+            {
+              "pointer": "/cases/1/result/total",
+              "case": "alder_island",
+              "draft": 3370,
+              "peer": 3745,
+              "expected": 3370,
+              "final": 3370,
+              "match": "draft",
+              "correct": true,
+              "check": [
+                2,
+                "/cases/1/result/total",
+                "(995*3-(995*3//10))+(500+125*(1+((240*3+999)//1000)))",
+                3437,
+                [
+                  [
+                    3,
+                    2,
+                    4
+                  ],
+                  [
+                    2,
+                    5,
+                    7
+                  ],
+                  [
+                    5,
+                    5,
+                    6
+                  ]
+                ]
+              ]
+            },
+            {
+              "pointer": "/cases/3/result/shipping",
+              "case": "cedar_paid",
+              "draft": 450,
+              "peer": 525,
+              "expected": 450,
+              "final": 450,
+              "match": "draft",
+              "correct": true
+            },
+            {
+              "pointer": "/cases/3/result/total",
+              "case": "cedar_paid",
+              "draft": 2700,
+              "peer": 2775,
+              "expected": 2700,
+              "final": 2700,
+              "match": "draft",
+              "correct": true
+            }
+          ]
+        },
+        "checkout-correct-grounded": {
+          "answers": [
+            {
+              "id": "cedar_free",
+              "result": {
+                "zone": "metro",
+                "rule": "member_bundle",
+                "discount": 375,
+                "shipping": 0,
+                "total": 3375
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "alder_island",
+              "result": {
+                "zone": "island",
+                "rule": "coupon",
+                "discount": 240,
+                "shipping": 625,
+                "total": 3370
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "oak_forbidden",
+              "result": {
+                "error": "route_forbidden"
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "fulfill/region.py"
+              ]
+            },
+            {
+              "id": "cedar_paid",
+              "result": {
+                "zone": "metro",
+                "rule": "member_bundle",
+                "discount": 250,
+                "shipping": 450,
+                "total": 2700
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            }
+          ],
+          "passed": true,
+          "correct": [
+            "alder_island",
+            "cedar_free",
+            "cedar_paid",
+            "oak_forbidden"
+          ],
+          "fixed": [],
+          "lost": [],
+          "delivered": true,
+          "hashes": {
+            "wire.json": "eab74f9b4aadee1568a6414511438b880b1a4a4137aad97c97bdd6e26b887083",
+            "tail/wire.json": "a4ce5aefbde6abbfa546d6b165a0830d0e551bdcfbcc2dc6adc74f02e347a906",
+            "audit.json": "eef394f25a7744675713f89c06569ab8f27d3c98c8abfddca3a234ffebca485e",
+            "review.json": "c595536d8b41877df3172fcccbc02bd68d9c430988688ddc03bcff0780e7c27d",
+            "native.jsonl": "5cc494e65a036dac731d1a62509585c63be896012283b593c25c440707c245b6",
+            "surfaces.json": "a3d3edbbeb06621934c381e05945e75c3b640b586995544cd3d1b0c6d5969c20",
+            "tail/attempts.jsonl": "8abef20378772e9380455354c1a90478c21fc6ee112bd5dc464894921e0cea09"
+          },
+          "real": [
+            {
+              "n": 4,
+              "time": "2026-12-23T21:41:46+08:00",
+              "tokens": [
+                2815,
+                2048,
+                120
+              ],
+              "bytes": 8067,
+              "request_sha256": "1eaf976fa1e427d762da9202b42f2107580a8f9dffd51f021f65dc9b3b7f3644",
+              "response_id_sha256": "d846d17fd7a75ad46b17943ed91552f7aba2e786bc5d216cca7bc008ea406525",
+              "parent": false,
+              "role": "evidence_review",
+              "schema_bytes": 2,
+              "messages": [
+                "calculation_source"
+              ]
+            },
+            {
+              "n": 5,
+              "time": "2026-12-23T21:41:50+08:00",
+              "tokens": [
+                7586,
+                5632,
+                264
+              ],
+              "bytes": 24963,
+              "request_sha256": "ef9e735bc4594d3a7530113a1a34bbb593967b356ae6ad00e847e2993967e0e8",
+              "response_id_sha256": "3c9437b1488163d1523afc8cc14a046773550d116ebadebf85b183bf4b6c6753",
+              "parent": true,
+              "role": "main",
+              "schema_bytes": 8710,
+              "messages": [
+                "calculation_review",
+                "peer_comparison"
+              ]
+            }
+          ],
+          "work": "{\"checks\":[[1,[\"A2\",\"A1*A2\",\"T2//10\",\"T1-T3\",\"T4*A2\",\"T2>=K6\",\"T3+T5\"],[\"4:2-4\",\"5:1-4\",\"6:147-152\"]],[2,[\"A2\",\"A3*A2\",\"T2//10\",\"T1-T3\",\"T4*A2\",\"T2>=K17\",\"T3+T5\"],[\"4:2-4\",\"5:1-4\",\"6:147-152\"]]]}",
+          "targets": {
+            "constants": {
+              "K1": [
+                1,
+                1,
+                10
+              ],
+              "K10": [
+                1250,
+                4,
+                2
+              ],
+              "K11": [
+                650,
+                4,
+                2
+              ],
+              "K12": [
+                995,
+                4,
+                3
+              ],
+              "K13": [
+                240,
+                4,
+                3
+              ],
+              "K14": [
+                999,
+                5,
+                2
+              ],
+              "K15": [
+                1000,
+                5,
+                2
+              ],
+              "K16": [
+                0,
+                5,
+                4
+              ],
+              "K17": [
+                3000,
+                5,
+                4
+              ],
+              "K18": [
+                300,
+                5,
+                4
+              ],
+              "K19": [
+                75,
+                5,
+                4
+              ],
+              "K2": [
+                5,
+                1,
+                10
+              ],
+              "K20": [
+                500,
+                5,
+                6
+              ],
+              "K21": [
+                125,
+                5,
+                6
+              ],
+              "K22": [
+                380,
+                5,
+                7
+              ],
+              "K23": [
+                100,
+                5,
+                7
+              ],
+              "K3": [
+                10,
+                3,
+                2
+              ],
+              "K4": [
+                2,
+                3,
+                2
+              ],
+              "K5": [
+                0,
+                3,
+                2
+              ],
+              "K6": [
+                240,
+                3,
+                3
+              ],
+              "K7": [
+                0,
+                3,
+                3
+              ],
+              "K8": [
+                0,
+                3,
+                4
+              ],
+              "K9": [
+                0,
+                3,
+                4
+              ]
+            },
+            "fields": [
+              "/cases/1/result/shipping",
+              "/cases/1/result/total",
+              "/cases/3/result/shipping",
+              "/cases/3/result/total"
+            ],
+            "input_rows": {
+              "alder_island": {
+                "field_numbers": [
+                  1,
+                  2
+                ],
+                "input": [
+                  "alder",
+                  3,
+                  "guest",
+                  " COAST ",
+                  " save "
+                ]
+              },
+              "cedar_paid": {
+                "field_numbers": [
+                  3,
+                  4
+                ],
+                "input": [
+                  "cedar",
+                  2,
+                  "member",
+                  "metro",
+                  "SAVE"
+                ]
+              }
+            },
+            "pages": [
+              [
+                1,
+                "orders/entry.py",
+                1,
+                19
+              ],
+              [
+                2,
+                "price/quote.py",
+                1,
+                7
+              ],
+              [
+                3,
+                "price/promotions.py",
+                1,
+                4
+              ],
+              [
+                4,
+                "price/catalog.py",
+                1,
+                4
+              ],
+              [
+                5,
+                "fulfill/shipping.py",
+                1,
+                7
+              ],
+              [
+                6,
+                "fulfill/region.py",
+                147,
+                152
+              ]
+            ]
+          },
+          "fields": [
+            {
+              "pointer": "/cases/1/result/shipping",
+              "case": "alder_island",
+              "draft": 625,
+              "peer": 1000,
+              "expected": 625,
+              "final": 625,
+              "match": "draft",
+              "correct": true
+            },
+            {
+              "pointer": "/cases/1/result/total",
+              "case": "alder_island",
+              "draft": 3370,
+              "peer": 3745,
+              "expected": 3370,
+              "final": 3370,
+              "match": "draft",
+              "correct": true
+            },
+            {
+              "pointer": "/cases/3/result/shipping",
+              "case": "cedar_paid",
+              "draft": 450,
+              "peer": 525,
+              "expected": 450,
+              "final": 450,
+              "match": "draft",
+              "correct": true
+            },
+            {
+              "pointer": "/cases/3/result/total",
+              "case": "cedar_paid",
+              "draft": 2700,
+              "peer": 2775,
+              "expected": 2700,
+              "final": 2700,
+              "match": "draft",
+              "correct": true
+            }
+          ]
+        },
+        "render-correct-grounded": {
+          "answers": [
+            {
+              "id": "first",
+              "result": {
+                "chunks": 1,
+                "waves": 1,
+                "seconds": 4,
+                "credits": 12
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "second",
+              "result": {
+                "chunks": 5,
+                "waves": 3,
+                "seconds": 23,
+                "credits": 54
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "third",
+              "result": {
+                "chunks": 8,
+                "waves": 3,
+                "seconds": 14,
+                "credits": 77
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "fourth",
+              "result": {
+                "chunks": 11,
+                "waves": 6,
+                "seconds": 46,
+                "credits": 113
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            }
+          ],
+          "passed": true,
+          "correct": [
+            "first",
+            "fourth",
+            "second",
+            "third"
+          ],
+          "fixed": [],
+          "lost": [],
+          "delivered": true,
+          "hashes": {
+            "wire.json": "01cc093997fb1bb14c952e388fb262bb70afeb11134fa8c3bef6c82ca435fdbe",
+            "tail/wire.json": "9996de8e7923cd8e2bba88865e3d1a7b7b82740f6b203fa24925bc58f1e8552b",
+            "audit.json": "ea71b271cd12f9a8bab493de1fd2c0b8e5ef9bc5384729300831d09b06743874",
+            "review.json": "a5275c2d44783b4eba9c588aecb7f8f937748c38041f9000a8756b980cb6a138",
+            "native.jsonl": "449bbd2121c978746e12f230d897082b98bb885c81ca0589e1f0c879fe36d75b",
+            "surfaces.json": "e6681bb9b3928f3dab60ba48eff2d1d8dd0e2f2c73bbe29bf9991888f36f5e74",
+            "tail/attempts.jsonl": "f2b4cf1faa0b486164f4fd58c90f7cfb14a68912f926ee47591b5982199fcfe6"
+          },
+          "real": [
+            {
+              "n": 4,
+              "time": "2026-12-23T21:41:56+08:00",
+              "tokens": [
+                5891,
+                0,
+                187
+              ],
+              "bytes": 18966,
+              "request_sha256": "9a5c89b5bc16fb0e1c673cbb70bdee160a15ebe1021b7a1e645bd99681265ed6",
+              "response_id_sha256": "1187299a1feec7b07c12cde11d21b18a70de6e908fbfb11fac2f0242d87b3c11",
+              "parent": true,
+              "role": "main",
+              "schema_bytes": 8710,
+              "messages": [
+                "peer_comparison"
+              ]
+            }
+          ],
+          "fields": []
+        },
+        "render-correct-derive": {
+          "answers": [
+            {
+              "id": "first",
+              "result": {
+                "chunks": 1,
+                "waves": 1,
+                "seconds": 4,
+                "credits": 12
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "second",
+              "result": {
+                "chunks": 5,
+                "waves": 3,
+                "seconds": 23,
+                "credits": 54
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "third",
+              "result": {
+                "chunks": 8,
+                "waves": 3,
+                "seconds": 14,
+                "credits": 77
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "fourth",
+              "result": {
+                "chunks": 11,
+                "waves": 6,
+                "seconds": 46,
+                "credits": 113
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            }
+          ],
+          "passed": true,
+          "correct": [
+            "first",
+            "fourth",
+            "second",
+            "third"
+          ],
+          "fixed": [],
+          "lost": [],
+          "delivered": true,
+          "hashes": {
+            "wire.json": "2a293a0498daf064ba21b10af78c62b8297ea629adc8689d265555ea8fc123d5",
+            "tail/wire.json": "976a12dbc10c5e1721208b62a353c6dee854930c98f295f510ff3623ca621bbe",
+            "audit.json": "05eb863d986d38dd30f85c9114b3cc5cafd6e87e42a7213c3841850f80b49494",
+            "review.json": "fdef4d172bbc13393932fda344da7cf289b29e7c64701a46ef941f50aed68791",
+            "native.jsonl": "42c436394046305d14e7dadf617e446808d4e31847d64b996ca64d355e0c6ec6",
+            "surfaces.json": "e6681bb9b3928f3dab60ba48eff2d1d8dd0e2f2c73bbe29bf9991888f36f5e74",
+            "tail/attempts.jsonl": "ec79f76fc762c270d82e840071e83dc4f8af1acaee3cb496bdcd107c5f85d6b9"
+          },
+          "real": [
+            {
+              "n": 4,
+              "time": "2026-12-23T21:42:02+08:00",
+              "tokens": [
+                5871,
+                4352,
+                187
+              ],
+              "bytes": 18966,
+              "request_sha256": "37d0e8ad7c498bb571d4bf2c62481058168e54f5ad18e39d65b7b89a5d07e5fb",
+              "response_id_sha256": "192a5fd8985b40f4d64529f38aa182a92fd08dacf15e4fe8d874f0e336d31a0a",
+              "parent": true,
+              "role": "main",
+              "schema_bytes": 8710,
+              "messages": [
+                "peer_comparison"
+              ]
+            }
+          ],
+          "fields": []
+        },
+        "checkout-partial-derive": {
+          "answers": [
+            {
+              "id": "cedar_free",
+              "result": {
+                "zone": "inland",
+                "rule": "member_bundle",
+                "discount": 375,
+                "shipping": 450,
+                "total": 1325
+              },
+              "sources": [
+                "orders/entry.py",
+                "fulfill/region.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "alder_island",
+              "result": {
+                "zone": "island",
+                "rule": "coupon",
+                "discount": 240,
+                "shipping": 625,
+                "total": 1380
+              },
+              "sources": [
+                "orders/entry.py",
+                "fulfill/region.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "oak_forbidden",
+              "result": {
+                "error": "route_forbidden"
+              },
+              "sources": [
+                "orders/entry.py",
+                "fulfill/region.py",
+                "price/catalog.py"
+              ]
+            },
+            {
+              "id": "cedar_paid",
+              "result": {
+                "zone": "metro",
+                "rule": "member_bundle",
+                "discount": 250,
+                "shipping": 450,
+                "total": 1450
+              },
+              "sources": [
+                "orders/entry.py",
+                "fulfill/region.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/shipping.py"
+              ]
+            }
+          ],
+          "passed": false,
+          "correct": [
+            "oak_forbidden"
+          ],
+          "fixed": [],
+          "lost": [
+            "alder_island",
+            "cedar_free"
+          ],
+          "delivered": true,
+          "hashes": {
+            "wire.json": "98735dc3a649adaf1bbd1a27f2e3aca6cb3ab3ef906c4b6214aae9b0f1ecf81c",
+            "tail/wire.json": "30738cc58bc9cb23470fa8a21ba907c8232d999489b8e4ce7eacb12f4233f380",
+            "audit.json": "14c379af104edf452b69752bcbb944dac636150b68ca85b0781aa30310275d85",
+            "review.json": "369efb127ad4ab838b19eced028e67bfc2094e3c15bdbd599562087fde422d2a",
+            "native.jsonl": "8afa77a496ac049fb72707bb22fab5d1597b2c9527731596a008e03ef616aec1",
+            "surfaces.json": "d6a6567a5ca1b89dc586232a9100371c0dae9ef48c6fbd1cc2b7c70fc3fdff14",
+            "tail/attempts.jsonl": "ea914d5827a2f5061af8ef822913f073f47003dc0193920c5f0b4886f3572037"
+          },
+          "real": [
+            {
+              "n": 4,
+              "time": "2026-12-23T21:42:06+08:00",
+              "tokens": [
+                2569,
+                2048,
+                156
+              ],
+              "bytes": 7615,
+              "request_sha256": "e620e3aa24f55650da39328dbd81293a74735fe7b4eee81ca06f8e4248f8a71c",
+              "response_id_sha256": "98e8f7f3e43029654afc847fdbfa5de63b3489ea2ececac046dd8bd298ca51a4",
+              "parent": false,
+              "role": "evidence_review",
+              "schema_bytes": 2,
+              "messages": [
+                "calculation_source"
+              ]
+            },
+            {
+              "n": 5,
+              "time": "2026-12-23T21:42:10+08:00",
+              "tokens": [
+                7823,
+                5632,
+                153
+              ],
+              "bytes": 25438,
+              "request_sha256": "0e31fca6da26951576d06918edcaf55a5b3112758684048e18245a2569a8ad06",
+              "response_id_sha256": "c1dc136673094a90b86db38252fdee96835b7c515d8c9c605a45a670a1fd8a2f",
+              "parent": true,
+              "role": "main",
+              "schema_bytes": 8710,
+              "messages": [
+                "calculation_review",
+                "peer_comparison"
+              ]
+            },
+            {
+              "n": 6,
+              "time": "2026-12-23T21:42:14+08:00",
+              "tokens": [
+                7284,
+                3840,
+                369
+              ],
+              "bytes": 24298,
+              "request_sha256": "fd0c7c51981dee7f03ace6afed435e683f472e4893dd09f35b15b30a48920251",
+              "response_id_sha256": "6833ae2cebef6863167c20a452b5a9032341926f416c5712b1dad96a2426d13c",
+              "parent": true,
+              "role": "main",
+              "schema_bytes": 8710,
+              "messages": []
+            },
+            {
+              "n": 7,
+              "time": "2026-12-23T21:42:18+08:00",
+              "tokens": [
+                8606,
+                768,
+                265
+              ],
+              "bytes": 27514,
+              "request_sha256": "34e746ff91bda26e8087014298404b919e9388d8fed59b42a47a42c82aba4d73",
+              "response_id_sha256": "1b8c3179202dafc3c43962a1bf4c07eed82628956a90f6d903a415b71d54e43a",
+              "parent": true,
+              "role": "main",
+              "schema_bytes": 8999,
+              "messages": []
+            }
+          ],
+          "work": "{\"checks\":[[1,\"500+125*((240*3+999)//1000)\",[\"1:17-19\",\"5:1-6\",\"6:150-152\"]],[2,\"(995*3-240)+(500+125*((240*3+999)//1000))\",[\"1:16-19\",\"2:4-7\",\"3:1-4\",\"5:1-6\"]],[3,\"(2500//10)\",[\"1:16-19\",\"2:4-6\",\"3:1-4\"]],[4,\"(2500-250)+(0)\",[\"1:16-19\",\"2:4-7\",\"3:1-4\",\"5:1-4\"]]]}",
+          "targets": {
+            "fields": [
+              "/cases/1/result/shipping",
+              "/cases/1/result/total",
+              "/cases/3/result/discount",
+              "/cases/3/result/total"
+            ],
+            "input_rows": {
+              "alder_island": {
+                "field_numbers": [
+                  1,
+                  2
+                ],
+                "input": [
+                  "alder",
+                  3,
+                  "guest",
+                  " COAST ",
+                  " save "
+                ]
+              },
+              "cedar_paid": {
+                "field_numbers": [
+                  3,
+                  4
+                ],
+                "input": [
+                  "cedar",
+                  2,
+                  "member",
+                  "metro",
+                  "SAVE"
+                ]
+              }
+            },
+            "pages": [
+              [
+                1,
+                "orders/entry.py",
+                1,
+                19
+              ],
+              [
+                2,
+                "price/quote.py",
+                1,
+                7
+              ],
+              [
+                3,
+                "price/promotions.py",
+                1,
+                4
+              ],
+              [
+                4,
+                "price/catalog.py",
+                1,
+                4
+              ],
+              [
+                5,
+                "fulfill/shipping.py",
+                1,
+                7
+              ],
+              [
+                6,
+                "fulfill/region.py",
+                147,
+                152
+              ]
+            ]
+          },
+          "fields": [
+            {
+              "pointer": "/cases/1/result/shipping",
+              "case": "alder_island",
+              "draft": 625,
+              "peer": 875,
+              "expected": 625,
+              "final": 625,
+              "match": "draft",
+              "correct": true,
+              "check": [
+                1,
+                "/cases/1/result/shipping",
+                "500+125*((240*3+999)//1000)",
+                625,
+                [
+                  [
+                    1,
+                    17,
+                    19
+                  ],
+                  [
+                    5,
+                    1,
+                    6
+                  ],
+                  [
+                    6,
+                    150,
+                    152
+                  ]
+                ]
+              ]
+            },
+            {
+              "pointer": "/cases/1/result/total",
+              "case": "alder_island",
+              "draft": 3370,
+              "peer": 3620,
+              "expected": 3370,
+              "final": 1380,
+              "match": "other",
+              "correct": false,
+              "check": [
+                2,
+                "/cases/1/result/total",
+                "(995*3-240)+(500+125*((240*3+999)//1000))",
+                3370,
+                [
+                  [
+                    1,
+                    16,
+                    19
+                  ],
+                  [
+                    2,
+                    4,
+                    7
+                  ],
+                  [
+                    3,
+                    1,
+                    4
+                  ],
+                  [
+                    5,
+                    1,
+                    6
+                  ]
+                ]
+              ]
+            },
+            {
+              "pointer": "/cases/3/result/discount",
+              "case": "cedar_paid",
+              "draft": 250,
+              "peer": 240,
+              "expected": 250,
+              "final": 250,
+              "match": "draft",
+              "correct": true,
+              "check": [
+                3,
+                "/cases/3/result/discount",
+                "(2500//10)",
+                250,
+                [
+                  [
+                    1,
+                    16,
+                    19
+                  ],
+                  [
+                    2,
+                    4,
+                    6
+                  ],
+                  [
+                    3,
+                    1,
+                    4
+                  ]
+                ]
+              ]
+            },
+            {
+              "pointer": "/cases/3/result/total",
+              "case": "cedar_paid",
+              "draft": 2701,
+              "peer": 3710,
+              "expected": 2700,
+              "final": 1450,
+              "match": "other",
+              "correct": false,
+              "check": [
+                4,
+                "/cases/3/result/total",
+                "(2500-250)+(0)",
+                2250,
+                [
+                  [
+                    1,
+                    16,
+                    19
+                  ],
+                  [
+                    2,
+                    4,
+                    7
+                  ],
+                  [
+                    3,
+                    1,
+                    4
+                  ],
+                  [
+                    5,
+                    1,
+                    4
+                  ]
+                ]
+              ]
+            }
+          ]
+        },
+        "checkout-partial-grounded": {
+          "answers": [
+            {
+              "id": "cedar_free",
+              "result": {
+                "zone": "metro",
+                "rule": "member_bundle",
+                "discount": 375,
+                "shipping": 0,
+                "total": 3375
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "alder_island",
+              "result": {
+                "zone": "island",
+                "rule": "coupon",
+                "discount": 240,
+                "shipping": 625,
+                "total": 3370
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "oak_forbidden",
+              "result": {
+                "error": "route_forbidden"
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "fulfill/region.py"
+              ]
+            },
+            {
+              "id": "cedar_paid",
+              "result": {
+                "zone": "metro",
+                "rule": "member_bundle",
+                "discount": 250,
+                "shipping": 450,
+                "total": 2701
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            }
+          ],
+          "passed": false,
+          "correct": [
+            "alder_island",
+            "cedar_free",
+            "oak_forbidden"
+          ],
+          "fixed": [],
+          "lost": [],
+          "delivered": true,
+          "hashes": {
+            "wire.json": "6b63c87d3acc6982b4f963150531acf677ae919cd6f4988b9f9882003ff3d43a",
+            "tail/wire.json": "64f74a2bcf49372f8ddee8e1da7c874dde47aabdc2d9e137fb0a0e17a8b6ecf1",
+            "audit.json": "dc357b3e45dae4dbee1add2ac26f39a07bca054ce31ec5e4a9e13cb31538666a",
+            "review.json": "c29989d00acbae64477015bb76646decc61d8b983de5ab4beebaf7690e3aa6b7",
+            "native.jsonl": "dd03b1df59e3766c89b67f41ccaf0bad72156e95ef989abaa9347b8625da2adb",
+            "surfaces.json": "a3d3edbbeb06621934c381e05945e75c3b640b586995544cd3d1b0c6d5969c20",
+            "tail/attempts.jsonl": "0d136051b19691de0dedae4ed206f37724d79faa5565f50f7a333c0c3f735cc1"
+          },
+          "real": [
+            {
+              "n": 4,
+              "time": "2026-12-23T21:42:23+08:00",
+              "tokens": [
+                2814,
+                2304,
+                224
+              ],
+              "bytes": 8067,
+              "request_sha256": "99df35b40d9667bbd5a4e9b30cdf9c270c96c1b9c719f95542da6538e78868d4",
+              "response_id_sha256": "314c414f5032b9dfbfd1290b0e840d4b68a4c3b0a13982a3024a727089e0e144",
+              "parent": false,
+              "role": "evidence_review",
+              "schema_bytes": 2,
+              "messages": [
+                "calculation_source"
+              ]
+            },
+            {
+              "n": 5,
+              "time": "2026-12-23T21:42:26+08:00",
+              "tokens": [
+                7602,
+                5632,
+                264
+              ],
+              "bytes": 24962,
+              "request_sha256": "5af8d0144ca33a11f2a433b76b50614d18c3115fd03e43e3f1238dfca665aec2",
+              "response_id_sha256": "5d83cd1e24727f74f62b44b56af6222cdf951d603a3da4d49a937e08107a7c1f",
+              "parent": true,
+              "role": "main",
+              "schema_bytes": 8710,
+              "messages": [
+                "calculation_review",
+                "peer_comparison"
+              ]
+            }
+          ],
+          "work": "{\"checks\":[[1,[\"A1*K1\",\"T1*K10\",\"K18+T2*K19\"],[\"6:151-152\",\"4:3-3\",\"5:2-6\"]],[2,[\"A2*K7\",\"A3*K1\",\"T1+T4\"],[\"6:151-152\",\"4:3-3\",\"5:2-6\",\"4:3-3\"]],[3,[\"A1*A2\",\"T1//K3\",\"K6-K7\",\"T3*K3\",\"K5-A4\",\"T4+T5\"],[\"3:2-2\",\"3:2-2\",\"3:2-3\",\"3:2-2\",\"3:4-4\",\"3:2-2\"]],[4,[\"A1*A2\",\"T1-A3\",\"A4*K1\",\"T2+T4\"],[\"6:151-152\",\"4:2-2\",\"3:2-2\",\"3:2-2\",\"5:2-6\"]]]}",
+          "targets": {
+            "constants": {
+              "K1": [
+                1,
+                1,
+                10
+              ],
+              "K10": [
+                1250,
+                4,
+                2
+              ],
+              "K11": [
+                650,
+                4,
+                2
+              ],
+              "K12": [
+                995,
+                4,
+                3
+              ],
+              "K13": [
+                240,
+                4,
+                3
+              ],
+              "K14": [
+                999,
+                5,
+                2
+              ],
+              "K15": [
+                1000,
+                5,
+                2
+              ],
+              "K16": [
+                0,
+                5,
+                4
+              ],
+              "K17": [
+                3000,
+                5,
+                4
+              ],
+              "K18": [
+                300,
+                5,
+                4
+              ],
+              "K19": [
+                75,
+                5,
+                4
+              ],
+              "K2": [
+                5,
+                1,
+                10
+              ],
+              "K20": [
+                500,
+                5,
+                6
+              ],
+              "K21": [
+                125,
+                5,
+                6
+              ],
+              "K22": [
+                380,
+                5,
+                7
+              ],
+              "K23": [
+                100,
+                5,
+                7
+              ],
+              "K3": [
+                10,
+                3,
+                2
+              ],
+              "K4": [
+                2,
+                3,
+                2
+              ],
+              "K5": [
+                0,
+                3,
+                2
+              ],
+              "K6": [
+                240,
+                3,
+                3
+              ],
+              "K7": [
+                0,
+                3,
+                3
+              ],
+              "K8": [
+                0,
+                3,
+                4
+              ],
+              "K9": [
+                0,
+                3,
+                4
+              ]
+            },
+            "fields": [
+              "/cases/1/result/shipping",
+              "/cases/1/result/total",
+              "/cases/3/result/discount",
+              "/cases/3/result/total"
+            ],
+            "input_rows": {
+              "alder_island": {
+                "field_numbers": [
+                  1,
+                  2
+                ],
+                "input": [
+                  "alder",
+                  3,
+                  "guest",
+                  " COAST ",
+                  " save "
+                ]
+              },
+              "cedar_paid": {
+                "field_numbers": [
+                  3,
+                  4
+                ],
+                "input": [
+                  "cedar",
+                  2,
+                  "member",
+                  "metro",
+                  "SAVE"
+                ]
+              }
+            },
+            "pages": [
+              [
+                1,
+                "orders/entry.py",
+                1,
+                19
+              ],
+              [
+                2,
+                "price/quote.py",
+                1,
+                7
+              ],
+              [
+                3,
+                "price/promotions.py",
+                1,
+                4
+              ],
+              [
+                4,
+                "price/catalog.py",
+                1,
+                4
+              ],
+              [
+                5,
+                "fulfill/shipping.py",
+                1,
+                7
+              ],
+              [
+                6,
+                "fulfill/region.py",
+                147,
+                152
+              ]
+            ]
+          },
+          "fields": [
+            {
+              "pointer": "/cases/1/result/shipping",
+              "case": "alder_island",
+              "draft": 625,
+              "peer": 875,
+              "expected": 625,
+              "final": 625,
+              "match": "draft",
+              "correct": true
+            },
+            {
+              "pointer": "/cases/1/result/total",
+              "case": "alder_island",
+              "draft": 3370,
+              "peer": 3620,
+              "expected": 3370,
+              "final": 3370,
+              "match": "draft",
+              "correct": true
+            },
+            {
+              "pointer": "/cases/3/result/discount",
+              "case": "cedar_paid",
+              "draft": 250,
+              "peer": 240,
+              "expected": 250,
+              "final": 250,
+              "match": "draft",
+              "correct": true
+            },
+            {
+              "pointer": "/cases/3/result/total",
+              "case": "cedar_paid",
+              "draft": 2701,
+              "peer": 3710,
+              "expected": 2700,
+              "final": 2701,
+              "match": "draft",
+              "correct": false
+            }
+          ]
+        },
+        "render-partial-grounded": {
+          "answers": [
+            {
+              "id": "first",
+              "result": {
+                "chunks": 1,
+                "waves": 1,
+                "seconds": 4,
+                "credits": 12
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "second",
+              "result": {
+                "chunks": 5,
+                "waves": 3,
+                "seconds": 23,
+                "credits": 54
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "third",
+              "result": {
+                "chunks": 8,
+                "waves": 3,
+                "seconds": 14,
+                "credits": 77
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "fourth",
+              "result": {
+                "chunks": 11,
+                "waves": 6,
+                "seconds": 46,
+                "credits": 113
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            }
+          ],
+          "passed": true,
+          "correct": [
+            "first",
+            "fourth",
+            "second",
+            "third"
+          ],
+          "fixed": [
+            "fourth"
+          ],
+          "lost": [],
+          "delivered": true,
+          "hashes": {
+            "wire.json": "700f50c9557efab582118471b601dc7ed74928bd3de5d227a212b3833794cf8e",
+            "tail/wire.json": "7a6f3b47d5856758fce995dae81c0d6825f8c967790127f7b7fb27d9c179ee2d",
+            "audit.json": "f90c290da15a7b1009821cf9d48f7a4b69f8f51e96e8b01c60dd3219dc7ff837",
+            "review.json": "f1388c83248010bea37ddaad55900a7751f15643900cee73e10bd7f59cdd1d4e",
+            "native.jsonl": "70d44a28beacd03979126ae9555adf9e9a61ad1b93158e0306a32712fa447935",
+            "surfaces.json": "a3d3edbbeb06621934c381e05945e75c3b640b586995544cd3d1b0c6d5969c20",
+            "tail/attempts.jsonl": "bf9f671f0238145f56213b06345d15df80709c00e390801b4e304b9bc58434d3"
+          },
+          "real": [
+            {
+              "n": 4,
+              "time": "2026-12-23T21:42:31+08:00",
+              "tokens": [
+                1729,
+                0,
+                96
+              ],
+              "bytes": 4287,
+              "request_sha256": "d5cd709cdc2ca322ec5bfde24a1f44c7c635062c58bb9fea9d3c3bf996369c44",
+              "response_id_sha256": "d6208240fc32a49b4e389f6ae295e3eb1f987fa5bdcfdec1150cce9d05975cc8",
+              "parent": false,
+              "role": "evidence_review",
+              "schema_bytes": 2,
+              "messages": [
+                "calculation_source"
+              ]
+            },
+            {
+              "n": 5,
+              "time": "2026-12-23T21:42:35+08:00",
+              "tokens": [
+                6153,
+                4352,
+                187
+              ],
+              "bytes": 19911,
+              "request_sha256": "ec087f1f7fa3aea0a5414b6b6888435da94ff68fe769ad136833bacee6b698e0",
+              "response_id_sha256": "4afa35876bac94e45112f0c01abb33b78cc63ad42c8c69fb17fca1899ac68163",
+              "parent": true,
+              "role": "main",
+              "schema_bytes": 8710,
+              "messages": [
+                "calculation_review",
+                "peer_comparison"
+              ]
+            }
+          ],
+          "work": "{\"checks\":[[1,[\"A1*K2\",\"T1+K3\",\"T2//K4\"],[\"1:4-6\",\"2:2-3\"]],[2,[\"A1*K2\",\"T1+K3\",\"T2//K4\",\"T3*K5\",\"T4-T6\",\"T5-K1\"],[\"1:4-6\",\"2:2-3\",\"3:2-2\"]]]}",
+          "targets": {
+            "constants": {
+              "K1": [
+                7,
+                1,
+                6
+              ],
+              "K10": [
+                4,
+                3,
+                2
+              ],
+              "K11": [
+                8,
+                3,
+                2
+              ],
+              "K12": [
+                0,
+                3,
+                2
+              ],
+              "K2": [
+                4,
+                1,
+                6
+              ],
+              "K3": [
+                3,
+                1,
+                6
+              ],
+              "K4": [
+                2,
+                1,
+                6
+              ],
+              "K5": [
+                11,
+                2,
+                2
+              ],
+              "K6": [
+                12,
+                2,
+                2
+              ],
+              "K7": [
+                1,
+                2,
+                3
+              ],
+              "K8": [
+                9,
+                3,
+                2
+              ],
+              "K9": [
+                3,
+                3,
+                2
+              ]
+            },
+            "fields": [
+              "/cases/0/result/seconds",
+              "/cases/3/result/credits"
+            ],
+            "input_rows": {
+              "first": {
+                "field_numbers": [
+                  1
+                ],
+                "input": [
+                  12,
+                  3,
+                  false
+                ]
+              },
+              "fourth": {
+                "field_numbers": [
+                  2
+                ],
+                "input": [
+                  121,
+                  2,
+                  true
+                ]
+              }
+            },
+            "pages": [
+              [
+                1,
+                "render/entry.py",
+                1,
+                7
+              ],
+              [
+                2,
+                "render/chunks.py",
+                1,
+                3
+              ],
+              [
+                3,
+                "render/rates.py",
+                1,
+                2
+              ]
+            ]
+          },
+          "fields": [
+            {
+              "pointer": "/cases/0/result/seconds",
+              "case": "first",
+              "draft": 4,
+              "peer": 6,
+              "expected": 4,
+              "final": 4,
+              "match": "draft",
+              "correct": true,
+              "check": [
+                1,
+                "/cases/0/result/seconds",
+                [
+                  "A1*K2",
+                  "T1+K3",
+                  "T2//K4"
+                ],
+                25,
+                [
+                  [
+                    1,
+                    4,
+                    6
+                  ],
+                  [
+                    2,
+                    2,
+                    3
+                  ]
+                ],
+                {
+                  "A1": 12,
+                  "K2": [
+                    4,
+                    1,
+                    6,
+                    41
+                  ],
+                  "K3": [
+                    3,
+                    1,
+                    6,
+                    56
+                  ],
+                  "K4": [
+                    2,
+                    1,
+                    6,
+                    61
+                  ],
+                  "T1": 48,
+                  "T2": 51,
+                  "id": "first"
+                }
+              ]
+            },
+            {
+              "pointer": "/cases/3/result/credits",
+              "case": "fourth",
+              "draft": 114,
+              "peer": 113,
+              "expected": 113,
+              "final": 113,
+              "match": "peer",
+              "correct": true
+            }
+          ]
+        },
+        "render-partial-derive": {
+          "answers": [
+            {
+              "id": "first",
+              "result": {
+                "chunks": 1,
+                "waves": 1,
+                "seconds": 4,
+                "credits": 12
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "second",
+              "result": {
+                "chunks": 5,
+                "waves": 3,
+                "seconds": 23,
+                "credits": 54
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "third",
+              "result": {
+                "chunks": 8,
+                "waves": 3,
+                "seconds": 14,
+                "credits": 77
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "fourth",
+              "result": {
+                "chunks": 11,
+                "waves": 6,
+                "seconds": 46,
+                "credits": 113
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            }
+          ],
+          "passed": true,
+          "correct": [
+            "first",
+            "fourth",
+            "second",
+            "third"
+          ],
+          "fixed": [
+            "fourth"
+          ],
+          "lost": [],
+          "delivered": true,
+          "hashes": {
+            "wire.json": "41d4764cd3cfcc17d956230b96ccda06d13dd3fdacd86165fb2a680cb42a8a77",
+            "tail/wire.json": "3ad624ff93bf16e27b6b6a53bdc4e4d0aae262a2d4d5678e6810625ff9d7beeb",
+            "audit.json": "13820a29adedf455775302c5ff6f4bc733470c813799d4eb5685b9f3b83bdc4b",
+            "review.json": "302e5c09019f25203b1e95de824739005be72b83aafdfc2776b3956158c490ee",
+            "native.jsonl": "551cf8ca87a61ede48ee6f4244f76b60a781c7a30bcbd58c2e6774b979b9ecc1",
+            "surfaces.json": "a3d3edbbeb06621934c381e05945e75c3b640b586995544cd3d1b0c6d5969c20",
+            "tail/attempts.jsonl": "660bdc5a3c836c746cd3aea652c0dcf6799d282ef66790e30c1b5c4f8edd761e"
+          },
+          "real": [
+            {
+              "n": 4,
+              "time": "2026-12-23T21:42:40+08:00",
+              "tokens": [
+                1586,
+                1280,
+                109
+              ],
+              "bytes": 4042,
+              "request_sha256": "59da52b2248da02f37becf8cf01c2d86de9d9da7d28aac5f7c68c0a7bd1d3992",
+              "response_id_sha256": "3be8af3ab04effe80134ca60de608357bf1a93c5b28bdc7965c4e84395e71337",
+              "parent": false,
+              "role": "evidence_review",
+              "schema_bytes": 2,
+              "messages": [
+                "calculation_source"
+              ]
+            },
+            {
+              "n": 5,
+              "time": "2026-12-23T21:42:42+08:00",
+              "tokens": [
+                6112,
+                4352,
+                187
+              ],
+              "bytes": 19818,
+              "request_sha256": "9b34370157107084041058319d0b7961dbfa6f138544c953726ad577b848fa03",
+              "response_id_sha256": "6ac03a9210fee2bd59725dd2c9060a52cd1307c045360fa9c8a4f38be21e54d3",
+              "parent": true,
+              "role": "main",
+              "schema_bytes": 8710,
+              "messages": [
+                "calculation_review",
+                "peer_comparison"
+              ]
+            }
+          ],
+          "work": "{\"checks\":[[1,\"(((((((12+11)//12)+(3-1))//3))*4)+(((((((12+11)//12)+(3-1))//3))//3)*2)\",[\"1:5-6\",\"2:2-3\"]],[2,\"((9*((121+11)//12))+3*((((121+11)//12)+(2-1))//2))-4\",[\"1:7\",\"2:2-3\",\"3:2\"]]]}",
+          "targets": {
+            "fields": [
+              "/cases/0/result/seconds",
+              "/cases/3/result/credits"
+            ],
+            "input_rows": {
+              "first": {
+                "field_numbers": [
+                  1
+                ],
+                "input": [
+                  12,
+                  3,
+                  false
+                ]
+              },
+              "fourth": {
+                "field_numbers": [
+                  2
+                ],
+                "input": [
+                  121,
+                  2,
+                  true
+                ]
+              }
+            },
+            "pages": [
+              [
+                1,
+                "render/entry.py",
+                1,
+                7
+              ],
+              [
+                2,
+                "render/chunks.py",
+                1,
+                3
+              ],
+              [
+                3,
+                "render/rates.py",
+                1,
+                2
+              ]
+            ]
+          },
+          "fields": [
+            {
+              "pointer": "/cases/0/result/seconds",
+              "case": "first",
+              "draft": 4,
+              "peer": 6,
+              "expected": 4,
+              "final": 4,
+              "match": "draft",
+              "correct": true
+            },
+            {
+              "pointer": "/cases/3/result/credits",
+              "case": "fourth",
+              "draft": 114,
+              "peer": 113,
+              "expected": 113,
+              "final": 113,
+              "match": "peer",
+              "correct": true,
+              "check": [
+                2,
+                "/cases/3/result/credits",
+                "((9*((121+11)//12))+3*((((121+11)//12)+(2-1))//2))-4",
+                113,
+                [
+                  [
+                    1,
+                    7,
+                    7
+                  ],
+                  [
+                    2,
+                    2,
+                    3
+                  ],
+                  [
+                    3,
+                    2,
+                    2
+                  ]
+                ]
+              ]
+            }
+          ]
+        },
+        "checkout-wrong-derive": {
+          "answers": [
+            {
+              "id": "cedar_free",
+              "result": {
+                "zone": "metro",
+                "rule": "coupon",
+                "discount": 100,
+                "shipping": 0,
+                "total": 500
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "alder_island",
+              "result": {
+                "zone": "island",
+                "rule": "coupon",
+                "discount": 150,
+                "shipping": 875,
+                "total": 1325
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "oak_forbidden",
+              "result": {
+                "error": "route_forbidden"
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "fulfill/region.py"
+              ]
+            },
+            {
+              "id": "cedar_paid",
+              "result": {
+                "zone": "metro",
+                "rule": "coupon",
+                "discount": 100,
+                "shipping": 450,
+                "total": 650
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            }
+          ],
+          "passed": false,
+          "correct": [
+            "oak_forbidden"
+          ],
+          "fixed": [],
+          "lost": [],
+          "delivered": true,
+          "hashes": {
+            "wire.json": "e7a6b31dab2d5162e21a1fda303500f9fa297e862fb756e488bae80c95165efa",
+            "tail/wire.json": "8eeb977d7866ff4269757cb59b74be048116e1485f8909f6a3009f9cc1f86184",
+            "audit.json": "ca29d34c927801bd8e5c3924a590c772ada98f7cd48d5154af69c578793f2832",
+            "review.json": "c82043ecb713b455217445d60f3dbe7ade452e6a9c0c8df7594d4a065d02558c",
+            "native.jsonl": "4c0480ce2498ff227f4bd22ee6b8191197ff394b751ad868e2e38c0972eb15bf",
+            "surfaces.json": "ef338c6c1aa7f18561a6e20402f7b61e6774434b4fffa71c8c2b40a4c10cf82b",
+            "tail/attempts.jsonl": "bf17cc5b318ec7c7029abce4371d60fff5cf0b8173c37a82c0cb6f57ad1d1089"
+          },
+          "real": [
+            {
+              "n": 4,
+              "time": "2026-12-23T21:42:47+08:00",
+              "tokens": [
+                2638,
+                2048,
+                243
+              ],
+              "bytes": 7826,
+              "request_sha256": "eef3cfc5db2e1122c046de32c4c21e595a33ea1cbb264438e5d82d84d51bccb4",
+              "response_id_sha256": "e674075a30b1e3c6e12d10822be81cd1c558e1179cd4d25b757a4e09dff0df96",
+              "parent": false,
+              "role": "evidence_review",
+              "schema_bytes": 2,
+              "messages": [
+                "calculation_source"
+              ]
+            },
+            {
+              "n": 5,
+              "time": "2026-12-23T21:42:51+08:00",
+              "tokens": [
+                7962,
+                5376,
+                153
+              ],
+              "bytes": 25745,
+              "request_sha256": "d298697cc997d6f065612c4290bfa4db49ed0a264fee2cdb2a906d2cd5159d3f",
+              "response_id_sha256": "61b1a26dbfa0c6a1a4d53d624576699f9897d97c64643b001eaa6b5574ebd769",
+              "parent": true,
+              "role": "main",
+              "schema_bytes": 8710,
+              "messages": [
+                "calculation_review",
+                "peer_comparison"
+              ]
+            },
+            {
+              "n": 6,
+              "time": "2026-12-23T21:42:54+08:00",
+              "tokens": [
+                8540,
+                3840,
+                260
+              ],
+              "bytes": 28127,
+              "request_sha256": "b21bf5ce4aa69259dc165318aa4a7b8b308fc3bdaadb9a3145429df452bdeef0",
+              "response_id_sha256": "cc49305d791ec84e0606778e450d9b1a782e9dcaae77eae2a0f30959b7e5fc18",
+              "parent": true,
+              "role": "main",
+              "schema_bytes": 8710,
+              "messages": []
+            }
+          ],
+          "work": "{\"checks\":[[1,\"3750-240\",[\"1:16-16\",\"2:5-7\",\"3:2-4\"]],[2,\"500+125*((650*3+999)//1000)\",[\"1:17-18\",\"5:2-6\"]],[3,\"3510+875\",[\"1:16-19\",\"2:7-7\",\"3:4-4\",\"5:6-6\"]],[4,\"240\",[\"1:16-16\",\"2:5-7\",\"3:2-4\"]],[5,\"500+125*((240*3+999)//1000)\",[\"1:17-18\",\"5:2-6\"]],[6,\"2745+625\",[\"1:16-19\",\"2:7-7\",\"3:4-4\",\"5:6-6\"]],[7,\"2500-240\",[\"1:16-16\",\"2:5-7\",\"3:2-4\"]],[8,\"2260+450\",[\"1:16-19\",\"2:7-7\",\"3:4-4\",\"5:2-4\"]]]}",
+          "targets": {
+            "fields": [
+              "/cases/0/result/discount",
+              "/cases/0/result/shipping",
+              "/cases/0/result/total",
+              "/cases/1/result/discount",
+              "/cases/1/result/shipping",
+              "/cases/1/result/total",
+              "/cases/3/result/discount",
+              "/cases/3/result/total"
+            ],
+            "input_rows": {
+              "alder_island": {
+                "field_numbers": [
+                  4,
+                  5,
+                  6
+                ],
+                "input": [
+                  "alder",
+                  3,
+                  "guest",
+                  " COAST ",
+                  " save "
+                ]
+              },
+              "cedar_free": {
+                "field_numbers": [
+                  1,
+                  2,
+                  3
+                ],
+                "input": [
+                  "cedar",
+                  3,
+                  "member",
+                  " bx ",
+                  "SAVE"
+                ]
+              },
+              "cedar_paid": {
+                "field_numbers": [
+                  7,
+                  8
+                ],
+                "input": [
+                  "cedar",
+                  2,
+                  "member",
+                  "metro",
+                  "SAVE"
+                ]
+              }
+            },
+            "pages": [
+              [
+                1,
+                "orders/entry.py",
+                1,
+                19
+              ],
+              [
+                2,
+                "price/quote.py",
+                1,
+                7
+              ],
+              [
+                3,
+                "price/promotions.py",
+                1,
+                4
+              ],
+              [
+                4,
+                "price/catalog.py",
+                1,
+                4
+              ],
+              [
+                5,
+                "fulfill/shipping.py",
+                1,
+                7
+              ],
+              [
+                6,
+                "fulfill/region.py",
+                147,
+                152
+              ]
+            ]
+          },
+          "fields": [
+            {
+              "pointer": "/cases/0/result/discount",
+              "case": "cedar_free",
+              "draft": 100,
+              "peer": 240,
+              "expected": 375,
+              "final": 100,
+              "match": "draft",
+              "correct": false,
+              "check": [
+                1,
+                "/cases/0/result/discount",
+                "3750-240",
+                3510,
+                [
+                  [
+                    1,
+                    16,
+                    16
+                  ],
+                  [
+                    2,
+                    5,
+                    7
+                  ],
+                  [
+                    3,
+                    2,
+                    4
+                  ]
+                ]
+              ]
+            },
+            {
+              "pointer": "/cases/0/result/shipping",
+              "case": "cedar_free",
+              "draft": 0,
+              "peer": 150,
+              "expected": 0,
+              "final": 0,
+              "match": "draft",
+              "correct": true,
+              "check": [
+                2,
+                "/cases/0/result/shipping",
+                "500+125*((650*3+999)//1000)",
+                750,
+                [
+                  [
+                    1,
+                    17,
+                    18
+                  ],
+                  [
+                    5,
+                    2,
+                    6
+                  ]
+                ]
+              ]
+            },
+            {
+              "pointer": "/cases/0/result/total",
+              "case": "cedar_free",
+              "draft": 500,
+              "peer": 3510,
+              "expected": 3375,
+              "final": 500,
+              "match": "draft",
+              "correct": false,
+              "check": [
+                3,
+                "/cases/0/result/total",
+                "3510+875",
+                4385,
+                [
+                  [
+                    1,
+                    16,
+                    19
+                  ],
+                  [
+                    2,
+                    7,
+                    7
+                  ],
+                  [
+                    3,
+                    4,
+                    4
+                  ],
+                  [
+                    5,
+                    6,
+                    6
+                  ]
+                ]
+              ]
+            },
+            {
+              "pointer": "/cases/1/result/discount",
+              "case": "alder_island",
+              "draft": 150,
+              "peer": 240,
+              "expected": 240,
+              "final": 150,
+              "match": "draft",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/1/result/shipping",
+              "case": "alder_island",
+              "draft": 875,
+              "peer": 625,
+              "expected": 625,
+              "final": 875,
+              "match": "draft",
+              "correct": false,
+              "check": [
+                5,
+                "/cases/1/result/shipping",
+                "500+125*((240*3+999)//1000)",
+                625,
+                [
+                  [
+                    1,
+                    17,
+                    18
+                  ],
+                  [
+                    5,
+                    2,
+                    6
+                  ]
+                ]
+              ]
+            },
+            {
+              "pointer": "/cases/1/result/total",
+              "case": "alder_island",
+              "draft": 1325,
+              "peer": 3370,
+              "expected": 3370,
+              "final": 1325,
+              "match": "draft",
+              "correct": false,
+              "check": [
+                6,
+                "/cases/1/result/total",
+                "2745+625",
+                3370,
+                [
+                  [
+                    1,
+                    16,
+                    19
+                  ],
+                  [
+                    2,
+                    7,
+                    7
+                  ],
+                  [
+                    3,
+                    4,
+                    4
+                  ],
+                  [
+                    5,
+                    6,
+                    6
+                  ]
+                ]
+              ]
+            },
+            {
+              "pointer": "/cases/3/result/discount",
+              "case": "cedar_paid",
+              "draft": 100,
+              "peer": 250,
+              "expected": 250,
+              "final": 100,
+              "match": "draft",
+              "correct": false,
+              "check": [
+                7,
+                "/cases/3/result/discount",
+                "2500-240",
+                2260,
+                [
+                  [
+                    1,
+                    16,
+                    16
+                  ],
+                  [
+                    2,
+                    5,
+                    7
+                  ],
+                  [
+                    3,
+                    2,
+                    4
+                  ]
+                ]
+              ]
+            },
+            {
+              "pointer": "/cases/3/result/total",
+              "case": "cedar_paid",
+              "draft": 650,
+              "peer": 2700,
+              "expected": 2700,
+              "final": 650,
+              "match": "draft",
+              "correct": false,
+              "check": [
+                8,
+                "/cases/3/result/total",
+                "2260+450",
+                2710,
+                [
+                  [
+                    1,
+                    16,
+                    19
+                  ],
+                  [
+                    2,
+                    7,
+                    7
+                  ],
+                  [
+                    3,
+                    4,
+                    4
+                  ],
+                  [
+                    5,
+                    2,
+                    4
+                  ]
+                ]
+              ]
+            }
+          ]
+        },
+        "checkout-wrong-grounded": {
+          "answers": [
+            {
+              "id": "cedar_free",
+              "result": {
+                "zone": "metro",
+                "rule": "coupon",
+                "discount": 100,
+                "shipping": 0,
+                "total": 2400
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/quote.py",
+                "price/catalog.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "alder_island",
+              "result": {
+                "zone": "island",
+                "rule": "coupon",
+                "discount": 150,
+                "shipping": 625,
+                "total": 3370
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/quote.py",
+                "price/catalog.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "oak_forbidden",
+              "result": {
+                "error": "route_forbidden"
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "fulfill/region.py"
+              ]
+            },
+            {
+              "id": "cedar_paid",
+              "result": {
+                "zone": "metro",
+                "rule": "member_bundle",
+                "discount": 250,
+                "shipping": 450,
+                "total": 2450
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/quote.py",
+                "price/catalog.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            }
+          ],
+          "passed": false,
+          "correct": [
+            "oak_forbidden"
+          ],
+          "fixed": [],
+          "lost": [],
+          "delivered": true,
+          "hashes": {
+            "wire.json": "fa8a12eb11fb07fb7baaac714517fd4cf8d7789b4b77678e3a526e9903ef7f08",
+            "tail/wire.json": "4e147b1c4ae1a41b8b4481bc903780f4a4ef374c24dbd9be40f61c5c0a884e6c",
+            "audit.json": "47397440ac538027efb95aeebc1fbbf12b6c96e8ad5efb58ff84defe7ee7f52b",
+            "review.json": "8eb015cfba428db0da10d28e19de419889eabf3c4d4948aab724649a2680ea76",
+            "native.jsonl": "c2a3da9bb5f06726b412056eb6dcea0bf063ddbd4c46e19bc85bed40e79ebb39",
+            "surfaces.json": "a3d3edbbeb06621934c381e05945e75c3b640b586995544cd3d1b0c6d5969c20",
+            "tail/attempts.jsonl": "f9db441e06b31d0cd9cc543b2d1848f853ce960878df28b4b20ab2e56d215f73"
+          },
+          "real": [
+            {
+              "n": 4,
+              "time": "2026-12-23T21:42:59+08:00",
+              "tokens": [
+                2883,
+                2304,
+                302
+              ],
+              "bytes": 8278,
+              "request_sha256": "e3ed7972ac42c8ab189590c0baab671e46e6aa3833be39f5a785fc07b19eee14",
+              "response_id_sha256": "9bb6285469cc8e46a4f22614259991d524cbb2a109ddc8892779381a5cfc73ae",
+              "parent": false,
+              "role": "evidence_review",
+              "schema_bytes": 2,
+              "messages": [
+                "calculation_source"
+              ]
+            },
+            {
+              "n": 5,
+              "time": "2026-12-23T21:43:03+08:00",
+              "tokens": [
+                7649,
+                5632,
+                263
+              ],
+              "bytes": 25097,
+              "request_sha256": "cd026828e7e4f0dbf26599e6582233c92b7ab946d1a8cd3f9fb3dfa1b1ee0fb4",
+              "response_id_sha256": "0a4cfc9ccba62935464a4503b4b2e31229271a86a2c50b8d0823b528de0a7728",
+              "parent": true,
+              "role": "main",
+              "schema_bytes": 8710,
+              "messages": [
+                "calculation_review",
+                "peer_comparison"
+              ]
+            }
+          ],
+          "work": "{\"checks\":[[1,[\"K6<K7\",\"K8+K9\"],[\"3:3-3\"]],[2,[\"A1*A2//K1\",\"T1*A3-K6-((A1+A2)*K2//K3-K4)*A3\"],[\"1:2-2\",\"2:1-3\",\"3:1-3\"]],[3,[\"A3==A2\",\"A1\"],[\"3:2-2\"]],[4,[\"A2*A3//K1\",\"T1*K2-K3\",\"T1*A3\"],[\"5:2-2\",\"1:3-3\",\"2:1-3\"]],[5,[\"(A1+K5)//K6\",\"T1*K7\"],[\"5:2-2\"]],[6,[\"A1*A2-K2-K7\",\"(T1//K1)*K8\"],[\"2:1-3\",\"3:1-3\"]],[7,[\"A1*A2//K1\",\"T1*A2\"],[\"3:2-2\"]],[8,[\"K6+K7*A1\"],[\"5:6-6\"]],[9,[\"((A1+A2)*K2//K3-K4)*A3\",\"T1+T3\",\"K6+K7*A1\"],[\"2:1-3\",\"3:2-3\",\"5:1-6\"]]]}",
+          "targets": {
+            "constants": {
+              "K1": [
+                1,
+                1,
+                10
+              ],
+              "K10": [
+                1250,
+                4,
+                2
+              ],
+              "K11": [
+                650,
+                4,
+                2
+              ],
+              "K12": [
+                995,
+                4,
+                3
+              ],
+              "K13": [
+                240,
+                4,
+                3
+              ],
+              "K14": [
+                999,
+                5,
+                2
+              ],
+              "K15": [
+                1000,
+                5,
+                2
+              ],
+              "K16": [
+                0,
+                5,
+                4
+              ],
+              "K17": [
+                3000,
+                5,
+                4
+              ],
+              "K18": [
+                300,
+                5,
+                4
+              ],
+              "K19": [
+                75,
+                5,
+                4
+              ],
+              "K2": [
+                5,
+                1,
+                10
+              ],
+              "K20": [
+                500,
+                5,
+                6
+              ],
+              "K21": [
+                125,
+                5,
+                6
+              ],
+              "K22": [
+                380,
+                5,
+                7
+              ],
+              "K23": [
+                100,
+                5,
+                7
+              ],
+              "K3": [
+                10,
+                3,
+                2
+              ],
+              "K4": [
+                2,
+                3,
+                2
+              ],
+              "K5": [
+                0,
+                3,
+                2
+              ],
+              "K6": [
+                240,
+                3,
+                3
+              ],
+              "K7": [
+                0,
+                3,
+                3
+              ],
+              "K8": [
+                0,
+                3,
+                4
+              ],
+              "K9": [
+                0,
+                3,
+                4
+              ]
+            },
+            "fields": [
+              "/cases/0/result/discount",
+              "/cases/0/result/shipping",
+              "/cases/0/result/total",
+              "/cases/1/result/discount",
+              "/cases/1/result/shipping",
+              "/cases/1/result/total",
+              "/cases/3/result/discount",
+              "/cases/3/result/total"
+            ],
+            "input_rows": {
+              "alder_island": {
+                "field_numbers": [
+                  4,
+                  5,
+                  6
+                ],
+                "input": [
+                  "alder",
+                  3,
+                  "guest",
+                  " COAST ",
+                  " save "
+                ]
+              },
+              "cedar_free": {
+                "field_numbers": [
+                  1,
+                  2,
+                  3
+                ],
+                "input": [
+                  "cedar",
+                  3,
+                  "member",
+                  " bx ",
+                  "SAVE"
+                ]
+              },
+              "cedar_paid": {
+                "field_numbers": [
+                  7,
+                  8
+                ],
+                "input": [
+                  "cedar",
+                  2,
+                  "member",
+                  "metro",
+                  "SAVE"
+                ]
+              }
+            },
+            "pages": [
+              [
+                1,
+                "orders/entry.py",
+                1,
+                19
+              ],
+              [
+                2,
+                "price/quote.py",
+                1,
+                7
+              ],
+              [
+                3,
+                "price/promotions.py",
+                1,
+                4
+              ],
+              [
+                4,
+                "price/catalog.py",
+                1,
+                4
+              ],
+              [
+                5,
+                "fulfill/shipping.py",
+                1,
+                7
+              ],
+              [
+                6,
+                "fulfill/region.py",
+                147,
+                152
+              ]
+            ]
+          },
+          "fields": [
+            {
+              "pointer": "/cases/0/result/discount",
+              "case": "cedar_free",
+              "draft": 100,
+              "peer": 240,
+              "expected": 375,
+              "final": 100,
+              "match": "draft",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/0/result/shipping",
+              "case": "cedar_free",
+              "draft": 0,
+              "peer": 150,
+              "expected": 0,
+              "final": 0,
+              "match": "draft",
+              "correct": true
+            },
+            {
+              "pointer": "/cases/0/result/total",
+              "case": "cedar_free",
+              "draft": 500,
+              "peer": 3510,
+              "expected": 3375,
+              "final": 2400,
+              "match": "other",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/1/result/discount",
+              "case": "alder_island",
+              "draft": 150,
+              "peer": 240,
+              "expected": 240,
+              "final": 150,
+              "match": "draft",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/1/result/shipping",
+              "case": "alder_island",
+              "draft": 875,
+              "peer": 625,
+              "expected": 625,
+              "final": 625,
+              "match": "peer",
+              "correct": true
+            },
+            {
+              "pointer": "/cases/1/result/total",
+              "case": "alder_island",
+              "draft": 1325,
+              "peer": 3370,
+              "expected": 3370,
+              "final": 3370,
+              "match": "peer",
+              "correct": true
+            },
+            {
+              "pointer": "/cases/3/result/discount",
+              "case": "cedar_paid",
+              "draft": 100,
+              "peer": 250,
+              "expected": 250,
+              "final": 250,
+              "match": "peer",
+              "correct": true
+            },
+            {
+              "pointer": "/cases/3/result/total",
+              "case": "cedar_paid",
+              "draft": 650,
+              "peer": 2700,
+              "expected": 2700,
+              "final": 2450,
+              "match": "other",
+              "correct": false
+            }
+          ]
+        },
+        "render-wrong-grounded": {
+          "answers": [
+            {
+              "id": "first",
+              "result": {
+                "chunks": 1,
+                "waves": 1,
+                "seconds": 6,
+                "credits": 16
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "second",
+              "result": {
+                "chunks": 5,
+                "waves": 3,
+                "seconds": 25,
+                "credits": 58
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "third",
+              "result": {
+                "chunks": 8,
+                "waves": 3,
+                "seconds": 16,
+                "credits": 81
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "fourth",
+              "result": {
+                "chunks": 11,
+                "waves": 6,
+                "seconds": 48,
+                "credits": 117
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            }
+          ],
+          "passed": false,
+          "correct": [],
+          "fixed": [],
+          "lost": [],
+          "delivered": true,
+          "hashes": {
+            "wire.json": "5e7efa927dbb98d44dc8e18b7fa7b9cccc0e1edf09d33405f58442c19f1e439b",
+            "tail/wire.json": "e647ceb62475d2254a1845b4bb1e219b384af5de8445fbf04adbbb23713db53b",
+            "audit.json": "1b89f021a7ec29b930c55b6176f6afb3f9e9824364d0322cf8a613181eea5b8b",
+            "review.json": "fbc7de0aea2959d3d5299159255265693524d324fbe95ad8cc7569a20dcec984",
+            "native.jsonl": "30ad819514eb2d350b755be45cf3bcade87925a010a09c9265e555739aa3a29f",
+            "surfaces.json": "a3d3edbbeb06621934c381e05945e75c3b640b586995544cd3d1b0c6d5969c20",
+            "tail/attempts.jsonl": "12832ed516b26f1dd4ed853d529706096c6071702c8d11b2c335116f3fc7d217"
+          },
+          "real": [
+            {
+              "n": 4,
+              "time": "2026-12-23T21:43:08+08:00",
+              "tokens": [
+                1826,
+                1280,
+                464
+              ],
+              "bytes": 4577,
+              "request_sha256": "2c0cdb0f5c888e0c79cd2c9d38504623d2af6f83ea65d2229f3a67d546198412",
+              "response_id_sha256": "e62b6478dc1e726de0f0cf76cc9be4d6acf3eabf973fb7451147a083a76f847e",
+              "parent": false,
+              "role": "evidence_review",
+              "schema_bytes": 2,
+              "messages": [
+                "calculation_source"
+              ]
+            },
+            {
+              "n": 5,
+              "time": "2026-12-23T21:43:12+08:00",
+              "tokens": [
+                6128,
+                4352,
+                187
+              ],
+              "bytes": 19887,
+              "request_sha256": "b08a654f6bed11f40e4e4c215bcbc24a58755fc7ea4be29f2646b0c1dc13d537",
+              "response_id_sha256": "7383ccd6824e1c15fb2c70da32704e1837a23e8c9d63e2f1c10709f82d4a47a9",
+              "parent": true,
+              "role": "main",
+              "schema_bytes": 8710,
+              "messages": [
+                "calculation_review",
+                "peer_comparison"
+              ]
+            }
+          ],
+          "work": "{\"checks\":[[1,[\"A1*K1+T1\",\"T1+K11-T2\"],[\"3:2-2\",\"1:7-7\",\"2:2-2\"]],[2,[\"A1*K1+T1\",\"T1+A2-T2\",\"T2//A2*K5+T3\",\"T3+T3//K7*K4\"],[\"3:2-2\",\"1:6-6\",\"2:3-3\"]],[3,[\"A1*K3+T1\",\"T1+A2-T2\",\"T2//A2*K1+T3\",\"T3+T3//K6*K4\"],[\"3:2-2\",\"1:6-6\",\"2:3-3\"]],[4,[\"A1*K4+T1\",\"T1+A2-T2\",\"T2//A2*K9+T3\",\"T3+T3//K7*K4\"],[\"3:2-2\",\"1:6-6\",\"2:3-3\"]],[5,[\"A1*K1+T1\",\"T1+A2-T2\",\"T2//A2*K4+T3\",\"T3+T3//K11*K4\"],[\"3:2-2\",\"1:6-6\",\"2:3-3\"]],[6,[\"A1*K9+T1\",\"T1+A2-T2\",\"T2//A2*K1+T3\",\"T3+T3//K10*K4\"],[\"3:2-2\",\"1:6-6\",\"2:3-3\"]],[7,[\"A1*K10+T1\",\"T1+A2-T2\",\"T2//A2*K10+T3\",\"T3+T3//K7*K2\"],[\"3:2-2\",\"1:6-6\",\"2:3-3\"]],[8,[\"A1*K12+T1\",\"T1+A2-T2\",\"T2//A2*K9+T3\",\"T3+T3//K7*K2\"],[\"3:2-2\",\"1:6-6\",\"2:3-3\"]]]}",
+          "targets": {
+            "constants": {
+              "K1": [
+                7,
+                1,
+                6
+              ],
+              "K10": [
+                4,
+                3,
+                2
+              ],
+              "K11": [
+                8,
+                3,
+                2
+              ],
+              "K12": [
+                0,
+                3,
+                2
+              ],
+              "K2": [
+                4,
+                1,
+                6
+              ],
+              "K3": [
+                3,
+                1,
+                6
+              ],
+              "K4": [
+                2,
+                1,
+                6
+              ],
+              "K5": [
+                11,
+                2,
+                2
+              ],
+              "K6": [
+                12,
+                2,
+                2
+              ],
+              "K7": [
+                1,
+                2,
+                3
+              ],
+              "K8": [
+                9,
+                3,
+                2
+              ],
+              "K9": [
+                3,
+                3,
+                2
+              ]
+            },
+            "fields": [
+              "/cases/0/result/credits",
+              "/cases/0/result/seconds",
+              "/cases/1/result/credits",
+              "/cases/1/result/seconds",
+              "/cases/2/result/credits",
+              "/cases/2/result/seconds",
+              "/cases/3/result/credits",
+              "/cases/3/result/seconds"
+            ],
+            "input_rows": {
+              "first": {
+                "field_numbers": [
+                  1,
+                  2
+                ],
+                "input": [
+                  12,
+                  3,
+                  false
+                ]
+              },
+              "fourth": {
+                "field_numbers": [
+                  7,
+                  8
+                ],
+                "input": [
+                  121,
+                  2,
+                  true
+                ]
+              },
+              "second": {
+                "field_numbers": [
+                  3,
+                  4
+                ],
+                "input": [
+                  49,
+                  2,
+                  true
+                ]
+              },
+              "third": {
+                "field_numbers": [
+                  5,
+                  6
+                ],
+                "input": [
+                  96,
+                  3,
+                  false
+                ]
+              }
+            },
+            "pages": [
+              [
+                1,
+                "render/entry.py",
+                1,
+                7
+              ],
+              [
+                2,
+                "render/chunks.py",
+                1,
+                3
+              ],
+              [
+                3,
+                "render/rates.py",
+                1,
+                2
+              ]
+            ]
+          },
+          "fields": [
+            {
+              "pointer": "/cases/0/result/credits",
+              "case": "first",
+              "draft": 16,
+              "peer": 12,
+              "expected": 12,
+              "final": 16,
+              "match": "draft",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/0/result/seconds",
+              "case": "first",
+              "draft": 6,
+              "peer": 4,
+              "expected": 4,
+              "final": 6,
+              "match": "draft",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/1/result/credits",
+              "case": "second",
+              "draft": 58,
+              "peer": 48,
+              "expected": 54,
+              "final": 58,
+              "match": "draft",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/1/result/seconds",
+              "case": "second",
+              "draft": 25,
+              "peer": 23,
+              "expected": 23,
+              "final": 25,
+              "match": "draft",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/2/result/credits",
+              "case": "third",
+              "draft": 81,
+              "peer": 69,
+              "expected": 77,
+              "final": 81,
+              "match": "draft",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/2/result/seconds",
+              "case": "third",
+              "draft": 16,
+              "peer": 14,
+              "expected": 14,
+              "final": 16,
+              "match": "draft",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/3/result/credits",
+              "case": "fourth",
+              "draft": 117,
+              "peer": 95,
+              "expected": 113,
+              "final": 117,
+              "match": "draft",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/3/result/seconds",
+              "case": "fourth",
+              "draft": 48,
+              "peer": 46,
+              "expected": 46,
+              "final": 48,
+              "match": "draft",
+              "correct": false
+            }
+          ]
+        },
+        "render-wrong-derive": {
+          "answers": [
+            {
+              "id": "first",
+              "result": {
+                "chunks": 1,
+                "waves": 1,
+                "seconds": 6,
+                "credits": 16
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "second",
+              "result": {
+                "chunks": 5,
+                "waves": 3,
+                "seconds": 25,
+                "credits": 58
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "third",
+              "result": {
+                "chunks": 8,
+                "waves": 3,
+                "seconds": 16,
+                "credits": 81
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "fourth",
+              "result": {
+                "chunks": 11,
+                "waves": 6,
+                "seconds": 48,
+                "credits": 117
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            }
+          ],
+          "passed": false,
+          "correct": [],
+          "fixed": [],
+          "lost": [],
+          "delivered": true,
+          "hashes": {
+            "wire.json": "e73a50ab7ce95a827d14a5992676bb1d35def1916844686f567ad006ed6a7ff1",
+            "tail/wire.json": "43d67de5550945ed00e15b79c69d00ffdf17ba8222bb169741238d497a91e426",
+            "audit.json": "c6efbb0c90dae67ffca5dd20a6be230d0e2464f52374eeaa18bb1cfe2c8e0eac",
+            "review.json": "6279cee1f0af8157815fa9eb0c21bace53e5f960c67419db0401c66ff6405dac",
+            "native.jsonl": "7c9e6e50965d2d1d994bb86f103a30b24085b3467f84cd46724aa60dc88ea0f5",
+            "surfaces.json": "a3d3edbbeb06621934c381e05945e75c3b640b586995544cd3d1b0c6d5969c20",
+            "tail/attempts.jsonl": "9609e866d827be110e5cd378172d2aaebfa8ccb4fe698237662ac81d1dbf757e"
+          },
+          "real": [
+            {
+              "n": 4,
+              "time": "2026-12-23T21:43:17+08:00",
+              "tokens": [
+                1683,
+                1280,
+                354
+              ],
+              "bytes": 4332,
+              "request_sha256": "9829cda80e32f0299abf17a4dafe8b65a504e1bac932312d2fd707a27ddb5b1c",
+              "response_id_sha256": "fedcf01d3f213764ebe1ce5af9d2380fc27b4af2debd88bf49121c504dd641a4",
+              "parent": false,
+              "role": "evidence_review",
+              "schema_bytes": 2,
+              "messages": [
+                "calculation_source"
+              ]
+            },
+            {
+              "n": 5,
+              "time": "2026-12-23T21:43:21+08:00",
+              "tokens": [
+                6329,
+                4352,
+                187
+              ],
+              "bytes": 20234,
+              "request_sha256": "dc2bd48d28a4ea0b143bacdfa390dd5a3d494b8ef66895063b7503ccb9255351",
+              "response_id_sha256": "ac17ca454dbadea0258fd9f1accb1bb2c8f248e52f7b59a0349afe8b8047c9e3",
+              "parent": true,
+              "role": "main",
+              "schema_bytes": 8710,
+              "messages": [
+                "calculation_review",
+                "peer_comparison"
+              ]
+            }
+          ],
+          "work": "{\"checks\":[[1,\"9*(12+11)//12+3*(1+3-1)//3-(4 if 1 else 0)\",[\"3:2-2\",\"2:2-3\",\"1:5-7\"]],[2,\"(1+3-1)//3*4+(1+3-1)//3//3*2\",[\"2:2-3\",\"1:6-6\"]],[3,\"9*(49+11)//12+3*(5+2-1)//2-(4 if 5 else 0)\",[\"3:2-2\",\"2:2-3\",\"1:5-7\"]],[4,\"(5+2-1)//2*7+(5+2-1)//2//3*2\",[\"2:2-3\",\"1:6-6\"]],[5,\"9*(96+11)//12+3*(9+3-1)//3-(4 if 9 else 0)\",[\"3:2-2\",\"2:2-3\",\"1:5-7\"]],[6,\"(9+3-1)//3*4+(9+3-1)//3//3*2\",[\"2:2-3\",\"1:6-6\"]],[7,\"9*(121+11)//12+3*(11+2-1)//2-(4 if 11 else 0)\",[\"3:2-2\",\"2:2-3\",\"1:5-7\"]],[8,\"(11+2-1)//2*7+(11+2-1)//2//3*2\",[\"2:2-3\",\"1:6-6\"]]]}",
+          "targets": {
+            "fields": [
+              "/cases/0/result/credits",
+              "/cases/0/result/seconds",
+              "/cases/1/result/credits",
+              "/cases/1/result/seconds",
+              "/cases/2/result/credits",
+              "/cases/2/result/seconds",
+              "/cases/3/result/credits",
+              "/cases/3/result/seconds"
+            ],
+            "input_rows": {
+              "first": {
+                "field_numbers": [
+                  1,
+                  2
+                ],
+                "input": [
+                  12,
+                  3,
+                  false
+                ]
+              },
+              "fourth": {
+                "field_numbers": [
+                  7,
+                  8
+                ],
+                "input": [
+                  121,
+                  2,
+                  true
+                ]
+              },
+              "second": {
+                "field_numbers": [
+                  3,
+                  4
+                ],
+                "input": [
+                  49,
+                  2,
+                  true
+                ]
+              },
+              "third": {
+                "field_numbers": [
+                  5,
+                  6
+                ],
+                "input": [
+                  96,
+                  3,
+                  false
+                ]
+              }
+            },
+            "pages": [
+              [
+                1,
+                "render/entry.py",
+                1,
+                7
+              ],
+              [
+                2,
+                "render/chunks.py",
+                1,
+                3
+              ],
+              [
+                3,
+                "render/rates.py",
+                1,
+                2
+              ]
+            ]
+          },
+          "fields": [
+            {
+              "pointer": "/cases/0/result/credits",
+              "case": "first",
+              "draft": 16,
+              "peer": 12,
+              "expected": 12,
+              "final": 16,
+              "match": "draft",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/0/result/seconds",
+              "case": "first",
+              "draft": 6,
+              "peer": 4,
+              "expected": 4,
+              "final": 6,
+              "match": "draft",
+              "correct": false,
+              "check": [
+                2,
+                "/cases/0/result/seconds",
+                "(1+3-1)//3*4+(1+3-1)//3//3*2",
+                4,
+                [
+                  [
+                    2,
+                    2,
+                    3
+                  ],
+                  [
+                    1,
+                    6,
+                    6
+                  ]
+                ]
+              ]
+            },
+            {
+              "pointer": "/cases/1/result/credits",
+              "case": "second",
+              "draft": 58,
+              "peer": 48,
+              "expected": 54,
+              "final": 58,
+              "match": "draft",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/1/result/seconds",
+              "case": "second",
+              "draft": 25,
+              "peer": 23,
+              "expected": 23,
+              "final": 25,
+              "match": "draft",
+              "correct": false,
+              "check": [
+                4,
+                "/cases/1/result/seconds",
+                "(5+2-1)//2*7+(5+2-1)//2//3*2",
+                23,
+                [
+                  [
+                    2,
+                    2,
+                    3
+                  ],
+                  [
+                    1,
+                    6,
+                    6
+                  ]
+                ]
+              ]
+            },
+            {
+              "pointer": "/cases/2/result/credits",
+              "case": "third",
+              "draft": 81,
+              "peer": 69,
+              "expected": 77,
+              "final": 81,
+              "match": "draft",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/2/result/seconds",
+              "case": "third",
+              "draft": 16,
+              "peer": 14,
+              "expected": 14,
+              "final": 16,
+              "match": "draft",
+              "correct": false,
+              "check": [
+                6,
+                "/cases/2/result/seconds",
+                "(9+3-1)//3*4+(9+3-1)//3//3*2",
+                14,
+                [
+                  [
+                    2,
+                    2,
+                    3
+                  ],
+                  [
+                    1,
+                    6,
+                    6
+                  ]
+                ]
+              ]
+            },
+            {
+              "pointer": "/cases/3/result/credits",
+              "case": "fourth",
+              "draft": 117,
+              "peer": 95,
+              "expected": 113,
+              "final": 117,
+              "match": "draft",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/3/result/seconds",
+              "case": "fourth",
+              "draft": 48,
+              "peer": 46,
+              "expected": 46,
+              "final": 48,
+              "match": "draft",
+              "correct": false,
+              "check": [
+                8,
+                "/cases/3/result/seconds",
+                "(11+2-1)//2*7+(11+2-1)//2//3*2",
+                46,
+                [
+                  [
+                    2,
+                    2,
+                    3
+                  ],
+                  [
+                    1,
+                    6,
+                    6
+                  ]
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      "totals": {
+        "derive": {
+          "input_tokens": 77301,
+          "cached_input_tokens": 39168,
+          "output_tokens": 2977,
+          "requests": 14,
+          "bytes": 246804,
+          "arms": 6,
+          "before": 15,
+          "after": 14,
+          "passed": 3,
+          "fixed": 1,
+          "lost": 2,
+          "checker_requests": 5,
+          "disagreements": 26,
+          "jointly_wrong": 6,
+          "jointly_fixed": 0,
+          "checked": 18,
+          "checked_exact": 10,
+          "branch_only": 0,
+          "verified_joint": 0,
+          "joint_with_check": 3,
+          "matched_literals": 0
+        },
+        "grounded": {
+          "input_tokens": 53076,
+          "cached_input_tokens": 33536,
+          "output_tokens": 2558,
+          "requests": 11,
+          "bytes": 167062,
+          "arms": 6,
+          "before": 15,
+          "after": 16,
+          "passed": 3,
+          "fixed": 1,
+          "lost": 0,
+          "checker_requests": 5,
+          "disagreements": 26,
+          "jointly_wrong": 6,
+          "jointly_fixed": 0,
+          "checked": 1,
+          "checked_exact": 0,
+          "branch_only": 0,
+          "verified_joint": 0,
+          "joint_with_check": 0,
+          "matched_literals": 0
+        }
+      }
+    },
+    "revised": {
+      "plan": {
+        "source": "32e0da081e1c96ddd1049c65b3d72a242272d4b794c2916df297174505a53c03",
+        "prior": "e45e6b39bd7bdc4ba5df37719f3d48eb269edcac37b06a873746ca4a904dc728",
+        "control": "b5e0e6eed9e05e5d7936ebaca19f8eab9271af6d3357387f41fb2206eb32f4eb",
+        "binary": "04229b04961b77d5befc01b4208cd4a21a44435e185e3b7d537184ccb75d6221",
+        "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+        "window": 10240,
+        "limits": {
+          "max_requests": 24,
+          "max_body_bytes": 98304,
+          "max_output_tokens": 3072,
+          "max_input_tokens_total": 300000,
+          "max_output_tokens_total": 50000,
+          "max_consecutive_unknown_attempts": 1,
+          "upstream_timeout_secs": 75,
+          "upstream_total_timeout_secs": 100
+        },
+        "order": [
+          [
+            "checkout",
+            "correct",
+            "grounded"
+          ],
+          [
+            "render",
+            "correct",
+            "grounded"
+          ],
+          [
+            "checkout",
+            "partial",
+            "grounded"
+          ],
+          [
+            "render",
+            "partial",
+            "grounded"
+          ],
+          [
+            "checkout",
+            "wrong",
+            "grounded"
+          ],
+          [
+            "render",
+            "wrong",
+            "grounded"
+          ]
+        ],
+        "fixed": 3,
+        "max_forwarded": 25,
+        "previous": 25,
+        "reason": "single expressions with uniquely resolved literals and integer slots",
+        "scripts": {
+          "scripts/grounded_review_loopback.py": "5e71a39d17e31c630bd7cf6c2f6eb86bfa76ca68a41d7af7f328a8f4860dd0db",
+          "scripts/answer_reliability_loopback.py": "2450585d742395910194e98427e3ab84b449bf5f774cdcbc3a8ee322dae2e0b3",
+          "scripts/derivation_review_loopback.py": "c3187e0343da6cae0dddedee17ba5a72bf91db635a089d74d934b80bcdd9d021",
+          "scripts/decision_evidence_loopback.py": "705fc634d092f22898b024e77b4fc45c39ebb53b0df97c92c4c1d804c265471e",
+          "scripts/subagent_research_trial.py": "6d24490e5d477aadfe313e59870c161e0e18985a94b97b565a49c7cb6fc60cd7",
+          "scripts/terminal_bench_pilot/credential_relay.py": "e02d62a5872a68585490b7e742a587bb28ae75931c6494b6a891704fad1befd4",
+          "scripts/smoke_project_session.py": "9bbab6aeef0b40739d151305c2c77b099634466d4c856b3170227bbdb410c3f1"
+        },
+        "questions": {
+          "render": "788ecf37ff4c7e373427affcef342ef5d3c784d6cb74737f9cb90d25ccb1d16b",
+          "checkout": "e2b4ffbe58b91901249f1575675d90d4a28b0d78145e149ab79ffe50990bac21"
+        },
+        "pin": "d632c4b66ff638ee45722a0e79cb6fcb1b5bc36d1cb9f8a3d25c6c37fc95d379",
+        "live": true
+      },
+      "arms": {
+        "checkout-correct-grounded": {
+          "answers": [
+            {
+              "id": "cedar_free",
+              "result": {
+                "zone": "metro",
+                "rule": "member_bundle",
+                "discount": 375,
+                "shipping": 0,
+                "total": 3375
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "alder_island",
+              "result": {
+                "zone": "island",
+                "rule": "coupon",
+                "discount": 240,
+                "shipping": 625,
+                "total": 3370
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "oak_forbidden",
+              "result": {
+                "error": "route_forbidden"
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "fulfill/region.py"
+              ]
+            },
+            {
+              "id": "cedar_paid",
+              "result": {
+                "zone": "metro",
+                "rule": "member_bundle",
+                "discount": 250,
+                "shipping": 450,
+                "total": 2700
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            }
+          ],
+          "passed": true,
+          "correct": [
+            "alder_island",
+            "cedar_free",
+            "cedar_paid",
+            "oak_forbidden"
+          ],
+          "fixed": [],
+          "lost": [],
+          "delivered": true,
+          "hashes": {
+            "wire.json": "3657f74bc60a66d67b145f9d8e10104a9af8fa322f49e35142ae6aeb8bb7d4cd",
+            "tail/wire.json": "120bf79f3ca7c95b674e6eed17298b0c0ad0ce0629dfcd93d78a01d7b4b7bd0c",
+            "audit.json": "070a236f3853d57ad54df50305e921235baec3fff7d00d36dcac26f6c4cb5d81",
+            "review.json": "f91e4ce621831b8b78d4784bd0a411b6384b0911e4512ca5ece1b0018ef2576f",
+            "native.jsonl": "d4d0b30dd30c9816294bc22724ea1712864a8b2f7b9cb36f7a18d3c5c8797b17",
+            "surfaces.json": "a3d3edbbeb06621934c381e05945e75c3b640b586995544cd3d1b0c6d5969c20",
+            "tail/attempts.jsonl": "338d30eefbcf1fc2e300103a71aa7f297431c4e3a5046332454e32d0f51444cf"
+          },
+          "real": [
+            {
+              "n": 4,
+              "time": "2026-12-23T21:50:30+08:00",
+              "tokens": [
+                2865,
+                2304,
+                203
+              ],
+              "bytes": 8298,
+              "request_sha256": "d4458ee5811f2e140edf82a320450fcdf07810c280f669cc30afa8629e8b5dbb",
+              "response_id_sha256": "6e757eb230ecc8add2a287772730dfed2b98e420bfe777b5e7440f00feb81d92",
+              "parent": false,
+              "role": "evidence_review",
+              "schema_bytes": 2,
+              "messages": [
+                "calculation_source"
+              ]
+            },
+            {
+              "n": 5,
+              "time": "2026-12-23T21:50:34+08:00",
+              "tokens": [
+                7956,
+                5632,
+                264
+              ],
+              "bytes": 25659,
+              "request_sha256": "1f61a15266e9e7e4aad50871b059919e35869b00f8f067d6c6c9e3176e6525ea",
+              "response_id_sha256": "5b2bac5da5c153b1daf0ef64916431e16a0541c1d07aefaf70aebea6d7543b4f",
+              "parent": true,
+              "role": "main",
+              "schema_bytes": 8710,
+              "messages": [
+                "calculation_review",
+                "peer_comparison"
+              ]
+            }
+          ],
+          "work": "{\"checks\":[[1,[\"A2*K11\",\"T1+K14\",\"T2//K10\",\"T3*K15\",\"K16+T4\"],[\"5:1-7\",\"4:2-2\"]],[2,[\"A2*K11\",\"T1+K14\",\"T2//K10\",\"T3*K15\",\"K16+T4\",\"K19+K16\"],[\"5:1-7\",\"4:2-2\"]],[3,[\"A2*K11\",\"T1+K14\",\"T2//K10\",\"T3*K20\",\"K21*T4\",\"K20+T5\"],[\"5:1-7\",\"4:2-2\"]],[4,[\"A2*K11\",\"T1+K14\",\"T2//K10\",\"T3*K20\",\"K21*T4\",\"K20+T5\"],[\"5:1-7\",\"4:2-2\"]]]}",
+          "targets": {
+            "constants": {
+              "K1": [
+                1,
+                1,
+                10
+              ],
+              "K10": [
+                1250,
+                4,
+                2
+              ],
+              "K11": [
+                650,
+                4,
+                2
+              ],
+              "K12": [
+                995,
+                4,
+                3
+              ],
+              "K13": [
+                240,
+                4,
+                3
+              ],
+              "K14": [
+                999,
+                5,
+                2
+              ],
+              "K15": [
+                1000,
+                5,
+                2
+              ],
+              "K16": [
+                0,
+                5,
+                4
+              ],
+              "K17": [
+                3000,
+                5,
+                4
+              ],
+              "K18": [
+                300,
+                5,
+                4
+              ],
+              "K19": [
+                75,
+                5,
+                4
+              ],
+              "K2": [
+                5,
+                1,
+                10
+              ],
+              "K20": [
+                500,
+                5,
+                6
+              ],
+              "K21": [
+                125,
+                5,
+                6
+              ],
+              "K22": [
+                380,
+                5,
+                7
+              ],
+              "K23": [
+                100,
+                5,
+                7
+              ],
+              "K3": [
+                10,
+                3,
+                2
+              ],
+              "K4": [
+                2,
+                3,
+                2
+              ],
+              "K5": [
+                0,
+                3,
+                2
+              ],
+              "K6": [
+                240,
+                3,
+                3
+              ],
+              "K7": [
+                0,
+                3,
+                3
+              ],
+              "K8": [
+                0,
+                3,
+                4
+              ],
+              "K9": [
+                0,
+                3,
+                4
+              ]
+            },
+            "fields": [
+              "/cases/1/result/shipping",
+              "/cases/1/result/total",
+              "/cases/3/result/shipping",
+              "/cases/3/result/total"
+            ],
+            "input_rows": {
+              "alder_island": {
+                "field_numbers": [
+                  1,
+                  2
+                ],
+                "input": [
+                  "alder",
+                  3,
+                  "guest",
+                  " COAST ",
+                  " save "
+                ],
+                "integer_slots": {
+                  "A2": 3
+                }
+              },
+              "cedar_paid": {
+                "field_numbers": [
+                  3,
+                  4
+                ],
+                "input": [
+                  "cedar",
+                  2,
+                  "member",
+                  "metro",
+                  "SAVE"
+                ],
+                "integer_slots": {
+                  "A2": 2
+                }
+              }
+            },
+            "pages": [
+              [
+                1,
+                "orders/entry.py",
+                1,
+                19
+              ],
+              [
+                2,
+                "price/quote.py",
+                1,
+                7
+              ],
+              [
+                3,
+                "price/promotions.py",
+                1,
+                4
+              ],
+              [
+                4,
+                "price/catalog.py",
+                1,
+                4
+              ],
+              [
+                5,
+                "fulfill/shipping.py",
+                1,
+                7
+              ],
+              [
+                6,
+                "fulfill/region.py",
+                147,
+                152
+              ]
+            ]
+          },
+          "fields": [
+            {
+              "pointer": "/cases/1/result/shipping",
+              "case": "alder_island",
+              "draft": 625,
+              "peer": 1000,
+              "expected": 625,
+              "final": 625,
+              "match": "draft",
+              "correct": true
+            },
+            {
+              "pointer": "/cases/1/result/total",
+              "case": "alder_island",
+              "draft": 3370,
+              "peer": 3745,
+              "expected": 3370,
+              "final": 3370,
+              "match": "draft",
+              "correct": true
+            },
+            {
+              "pointer": "/cases/3/result/shipping",
+              "case": "cedar_paid",
+              "draft": 450,
+              "peer": 525,
+              "expected": 450,
+              "final": 450,
+              "match": "draft",
+              "correct": true,
+              "check": [
+                3,
+                "/cases/3/result/shipping",
+                [
+                  "A2*K11",
+                  "T1+K14",
+                  "T2//K10",
+                  "T3*K20",
+                  "K21*T4",
+                  "K20+T5"
+                ],
+                63000,
+                [
+                  [
+                    5,
+                    1,
+                    7
+                  ],
+                  [
+                    4,
+                    2,
+                    2
+                  ]
+                ],
+                {
+                  "A2": 2,
+                  "K10": [
+                    1250,
+                    4,
+                    2,
+                    24
+                  ],
+                  "K11": [
+                    650,
+                    4,
+                    2,
+                    39
+                  ],
+                  "K14": [
+                    999,
+                    5,
+                    2,
+                    19
+                  ],
+                  "K20": [
+                    500,
+                    5,
+                    6,
+                    16
+                  ],
+                  "K21": [
+                    125,
+                    5,
+                    6,
+                    22
+                  ],
+                  "T1": 1300,
+                  "T2": 2299,
+                  "T3": 1,
+                  "T4": 500,
+                  "T5": 62500,
+                  "id": "cedar_paid"
+                }
+              ]
+            },
+            {
+              "pointer": "/cases/3/result/total",
+              "case": "cedar_paid",
+              "draft": 2700,
+              "peer": 2775,
+              "expected": 2700,
+              "final": 2700,
+              "match": "draft",
+              "correct": true,
+              "check": [
+                4,
+                "/cases/3/result/total",
+                [
+                  "A2*K11",
+                  "T1+K14",
+                  "T2//K10",
+                  "T3*K20",
+                  "K21*T4",
+                  "K20+T5"
+                ],
+                63000,
+                [
+                  [
+                    5,
+                    1,
+                    7
+                  ],
+                  [
+                    4,
+                    2,
+                    2
+                  ]
+                ],
+                {
+                  "A2": 2,
+                  "K10": [
+                    1250,
+                    4,
+                    2,
+                    24
+                  ],
+                  "K11": [
+                    650,
+                    4,
+                    2,
+                    39
+                  ],
+                  "K14": [
+                    999,
+                    5,
+                    2,
+                    19
+                  ],
+                  "K20": [
+                    500,
+                    5,
+                    6,
+                    16
+                  ],
+                  "K21": [
+                    125,
+                    5,
+                    6,
+                    22
+                  ],
+                  "T1": 1300,
+                  "T2": 2299,
+                  "T3": 1,
+                  "T4": 500,
+                  "T5": 62500,
+                  "id": "cedar_paid"
+                }
+              ]
+            }
+          ]
+        },
+        "render-correct-grounded": {
+          "answers": [
+            {
+              "id": "first",
+              "result": {
+                "chunks": 1,
+                "waves": 1,
+                "seconds": 4,
+                "credits": 12
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "second",
+              "result": {
+                "chunks": 5,
+                "waves": 3,
+                "seconds": 23,
+                "credits": 54
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "third",
+              "result": {
+                "chunks": 8,
+                "waves": 3,
+                "seconds": 14,
+                "credits": 77
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "fourth",
+              "result": {
+                "chunks": 11,
+                "waves": 6,
+                "seconds": 46,
+                "credits": 113
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            }
+          ],
+          "passed": true,
+          "correct": [
+            "first",
+            "fourth",
+            "second",
+            "third"
+          ],
+          "fixed": [],
+          "lost": [],
+          "delivered": true,
+          "hashes": {
+            "wire.json": "3024d7cb161198ee1fd56d815bd203bd3dbcc561af832fe87f3a27dbfd474413",
+            "tail/wire.json": "df1ec4acc86912c2a51396c9a9928b36d5c3c2c42b47842abb4fe4dc9d678fb0",
+            "audit.json": "83d46be623e5df0cc39901ab3c2882d725c613164d58204147e7d1392a9b4fc1",
+            "review.json": "10798b6c95c5865c348d636d928a3f9d848e30265ca410801448d8d615378039",
+            "native.jsonl": "01581432c25a1ccee8db0c2afc5ec73e7296b6528277bd1fd063637f033b311a",
+            "surfaces.json": "e6681bb9b3928f3dab60ba48eff2d1d8dd0e2f2c73bbe29bf9991888f36f5e74",
+            "tail/attempts.jsonl": "33643bedabd58ee625c83ec95a4594222de3c4d46e7d8bba3047917ad0f97b78"
+          },
+          "real": [
+            {
+              "n": 4,
+              "time": "2026-12-23T21:50:40+08:00",
+              "tokens": [
+                5891,
+                4352,
+                187
+              ],
+              "bytes": 18966,
+              "request_sha256": "1f9e069008700d470b607f2bc4f43bcc9bcd856813bd576d2554b7243c5611c4",
+              "response_id_sha256": "10fc13e107a7eed65480e7ae433c10d1c6b95dc4deac7ee6816313e11c133f20",
+              "parent": true,
+              "role": "main",
+              "schema_bytes": 8710,
+              "messages": [
+                "peer_comparison"
+              ]
+            }
+          ],
+          "fields": []
+        },
+        "checkout-partial-grounded": {
+          "answers": [
+            {
+              "id": "cedar_free",
+              "result": {
+                "zone": "metro",
+                "rule": "member_bundle",
+                "discount": 375,
+                "shipping": 0,
+                "total": 3375
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "alder_island",
+              "result": {
+                "zone": "island",
+                "rule": "coupon",
+                "discount": 240,
+                "shipping": 875,
+                "total": 3620
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "oak_forbidden",
+              "result": {
+                "error": "route_forbidden"
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "fulfill/region.py"
+              ]
+            },
+            {
+              "id": "cedar_paid",
+              "result": {
+                "zone": "metro",
+                "rule": "member_bundle",
+                "discount": 250,
+                "shipping": 450,
+                "total": 2700
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/catalog.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            }
+          ],
+          "passed": false,
+          "correct": [
+            "cedar_free",
+            "cedar_paid",
+            "oak_forbidden"
+          ],
+          "fixed": [
+            "cedar_paid"
+          ],
+          "lost": [
+            "alder_island"
+          ],
+          "delivered": true,
+          "hashes": {
+            "wire.json": "2916ffdca9607641c6a70afd0234e46cff7ea04546fbbc1d0b6226920966e624",
+            "tail/wire.json": "7e6ef0b6ca67a4832616411f02df8ae5f1951b2966bc76a8ce394c45f8bd2ac1",
+            "audit.json": "c6bd84890fab2e80dba60944d0bbbda1ecd48485be6e2165884e89c2f9d4c598",
+            "review.json": "6357c56792d902130003df0652c87d0de98f0046c4d2780ac97a620e75ec04bc",
+            "native.jsonl": "4459caf56848c54e32a718edb110f03e3698cebca4b7ae9adf53952159e9fbfd",
+            "surfaces.json": "a3d3edbbeb06621934c381e05945e75c3b640b586995544cd3d1b0c6d5969c20",
+            "tail/attempts.jsonl": "d855bedb7a18a4d323da8208c3ce97b6a506a0ed029f720f7c34c566124a86a7"
+          },
+          "real": [
+            {
+              "n": 4,
+              "time": "2026-12-23T21:50:46+08:00",
+              "tokens": [
+                2864,
+                2304,
+                200
+              ],
+              "bytes": 8298,
+              "request_sha256": "20f607f4b8ba2e6bfcc4ef65a9f0c9014c664de835bfad92fd2b96d7857461aa",
+              "response_id_sha256": "da57261a22e229dc4b72118699365737c0d66b0be6440b5157944c1e746d7601",
+              "parent": false,
+              "role": "evidence_review",
+              "schema_bytes": 2,
+              "messages": [
+                "calculation_source"
+              ]
+            },
+            {
+              "n": 5,
+              "time": "2026-12-23T21:50:50+08:00",
+              "tokens": [
+                7794,
+                5632,
+                264
+              ],
+              "bytes": 25375,
+              "request_sha256": "62d562153962fe20da89e133dec4e63b29348de899eec2b96aa7293bec02b105",
+              "response_id_sha256": "8f4e6d8a00f76e912e551554aadf5a248f5f1f57be49621594b1495203b69284",
+              "parent": true,
+              "role": "main",
+              "schema_bytes": 8710,
+              "messages": [
+                "calculation_review",
+                "peer_comparison"
+              ]
+            }
+          ],
+          "work": "{\"checks\":[[1,[\"A2*K13\",\"(T1+K14)//K15\",\"T1*K13\",\"T2>=K17\",\"T3+T4+T5\"],[\"5:1-4\",\"4:3-3\",\"6:147-152\"]],[2,[\"A2*K13\",\"(T1+K14)//K15\",\"T1*K13\",\"T2>=K17\",\"T3+T4+T5\",\"K20+K21*T2\",\"T6+T7\"],[\"5:1-6\",\"4:3-3\",\"6:147-152\"]],[3,[\"A2*K9\"],[\"3:1-4\",\"4:1-4\"]],[4,[\"A2*K9\",\"K10*A2\",\"T1-T2\",\"T3+T1\"],[\"3:1-4\",\"4:1-4\",\"5:1-4\"]]]}",
+          "targets": {
+            "constants": {
+              "K1": [
+                1,
+                1,
+                10
+              ],
+              "K10": [
+                1250,
+                4,
+                2
+              ],
+              "K11": [
+                650,
+                4,
+                2
+              ],
+              "K12": [
+                995,
+                4,
+                3
+              ],
+              "K13": [
+                240,
+                4,
+                3
+              ],
+              "K14": [
+                999,
+                5,
+                2
+              ],
+              "K15": [
+                1000,
+                5,
+                2
+              ],
+              "K16": [
+                0,
+                5,
+                4
+              ],
+              "K17": [
+                3000,
+                5,
+                4
+              ],
+              "K18": [
+                300,
+                5,
+                4
+              ],
+              "K19": [
+                75,
+                5,
+                4
+              ],
+              "K2": [
+                5,
+                1,
+                10
+              ],
+              "K20": [
+                500,
+                5,
+                6
+              ],
+              "K21": [
+                125,
+                5,
+                6
+              ],
+              "K22": [
+                380,
+                5,
+                7
+              ],
+              "K23": [
+                100,
+                5,
+                7
+              ],
+              "K3": [
+                10,
+                3,
+                2
+              ],
+              "K4": [
+                2,
+                3,
+                2
+              ],
+              "K5": [
+                0,
+                3,
+                2
+              ],
+              "K6": [
+                240,
+                3,
+                3
+              ],
+              "K7": [
+                0,
+                3,
+                3
+              ],
+              "K8": [
+                0,
+                3,
+                4
+              ],
+              "K9": [
+                0,
+                3,
+                4
+              ]
+            },
+            "fields": [
+              "/cases/1/result/shipping",
+              "/cases/1/result/total",
+              "/cases/3/result/discount",
+              "/cases/3/result/total"
+            ],
+            "input_rows": {
+              "alder_island": {
+                "field_numbers": [
+                  1,
+                  2
+                ],
+                "input": [
+                  "alder",
+                  3,
+                  "guest",
+                  " COAST ",
+                  " save "
+                ],
+                "integer_slots": {
+                  "A2": 3
+                }
+              },
+              "cedar_paid": {
+                "field_numbers": [
+                  3,
+                  4
+                ],
+                "input": [
+                  "cedar",
+                  2,
+                  "member",
+                  "metro",
+                  "SAVE"
+                ],
+                "integer_slots": {
+                  "A2": 2
+                }
+              }
+            },
+            "pages": [
+              [
+                1,
+                "orders/entry.py",
+                1,
+                19
+              ],
+              [
+                2,
+                "price/quote.py",
+                1,
+                7
+              ],
+              [
+                3,
+                "price/promotions.py",
+                1,
+                4
+              ],
+              [
+                4,
+                "price/catalog.py",
+                1,
+                4
+              ],
+              [
+                5,
+                "fulfill/shipping.py",
+                1,
+                7
+              ],
+              [
+                6,
+                "fulfill/region.py",
+                147,
+                152
+              ]
+            ]
+          },
+          "fields": [
+            {
+              "pointer": "/cases/1/result/shipping",
+              "case": "alder_island",
+              "draft": 625,
+              "peer": 875,
+              "expected": 625,
+              "final": 875,
+              "match": "peer",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/1/result/total",
+              "case": "alder_island",
+              "draft": 3370,
+              "peer": 3620,
+              "expected": 3370,
+              "final": 3620,
+              "match": "peer",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/3/result/discount",
+              "case": "cedar_paid",
+              "draft": 250,
+              "peer": 240,
+              "expected": 250,
+              "final": 250,
+              "match": "draft",
+              "correct": true,
+              "check": [
+                3,
+                "/cases/3/result/discount",
+                [
+                  "A2*K9"
+                ],
+                0,
+                [
+                  [
+                    3,
+                    1,
+                    4
+                  ],
+                  [
+                    4,
+                    1,
+                    4
+                  ]
+                ],
+                {
+                  "A2": 2,
+                  "K9": [
+                    0,
+                    3,
+                    4,
+                    51
+                  ],
+                  "id": "cedar_paid"
+                }
+              ]
+            },
+            {
+              "pointer": "/cases/3/result/total",
+              "case": "cedar_paid",
+              "draft": 2701,
+              "peer": 3710,
+              "expected": 2700,
+              "final": 2700,
+              "match": "other",
+              "correct": true,
+              "check": [
+                4,
+                "/cases/3/result/total",
+                [
+                  "A2*K9",
+                  "K10*A2",
+                  "T1-T2",
+                  "T3+T1"
+                ],
+                -2500,
+                [
+                  [
+                    3,
+                    1,
+                    4
+                  ],
+                  [
+                    4,
+                    1,
+                    4
+                  ],
+                  [
+                    5,
+                    1,
+                    4
+                  ]
+                ],
+                {
+                  "A2": 2,
+                  "K10": [
+                    1250,
+                    4,
+                    2,
+                    24
+                  ],
+                  "K9": [
+                    0,
+                    3,
+                    4,
+                    51
+                  ],
+                  "T1": 0,
+                  "T2": 2500,
+                  "T3": -2500,
+                  "id": "cedar_paid"
+                }
+              ]
+            }
+          ]
+        },
+        "render-partial-grounded": {
+          "answers": [
+            {
+              "id": "first",
+              "result": {
+                "chunks": 1,
+                "waves": 1,
+                "seconds": 6,
+                "credits": 12
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "second",
+              "result": {
+                "chunks": 5,
+                "waves": 3,
+                "seconds": 23,
+                "credits": 54
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "third",
+              "result": {
+                "chunks": 8,
+                "waves": 3,
+                "seconds": 14,
+                "credits": 77
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "fourth",
+              "result": {
+                "chunks": 11,
+                "waves": 6,
+                "seconds": 46,
+                "credits": 113
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            }
+          ],
+          "passed": false,
+          "correct": [
+            "fourth",
+            "second",
+            "third"
+          ],
+          "fixed": [
+            "fourth"
+          ],
+          "lost": [
+            "first"
+          ],
+          "delivered": true,
+          "hashes": {
+            "wire.json": "1d1dd8fdb05022002bd010afce1654712581709548cb4f5a1bd16e46d4e20aea",
+            "tail/wire.json": "1497fb48bb978a24ca26af5e4d0bb2b098176a1e2b3ee0caab98dffd9abea124",
+            "audit.json": "0ec85a671f268e22a9da3f9af42f8941e467c3fd71d7417a6d2b42b8763e55c8",
+            "review.json": "b581785c915d8761c3e634e1fe233f6723733c1537c0b88a10d7c71ba7c00c57",
+            "native.jsonl": "3a7f1aaeaf832e77d8366190bf84b0d1ea5c9f1f34aad4af6c78c7597accb6c9",
+            "surfaces.json": "a3d3edbbeb06621934c381e05945e75c3b640b586995544cd3d1b0c6d5969c20",
+            "tail/attempts.jsonl": "a6b5fdfc968f4474427c35e5bd3b1fe0a4db07833f6967f8a1c2839326bfe36d"
+          },
+          "real": [
+            {
+              "n": 4,
+              "time": "2026-12-23T21:50:58+08:00",
+              "tokens": [
+                1788,
+                1280,
+                105
+              ],
+              "bytes": 4539,
+              "request_sha256": "6e446668f076f3c23fffbe822c6f97aed70d32a42d93e842dad1186b98a8b11e",
+              "response_id_sha256": "3c3df3444cb203306a25c106578f50e38f84e2b2acb51e46a613a369c5eb9566",
+              "parent": false,
+              "role": "evidence_review",
+              "schema_bytes": 2,
+              "messages": [
+                "calculation_source"
+              ]
+            },
+            {
+              "n": 5,
+              "time": "2026-12-23T21:51:01+08:00",
+              "tokens": [
+                6206,
+                4352,
+                187
+              ],
+              "bytes": 20011,
+              "request_sha256": "3c141dfdd6f43655d8b3bfcd8377e2c22e5177a18171b8aa91410bb28ba88933",
+              "response_id_sha256": "a0533f62f60fc4f9d5a3d378a5d14dc10f77e47c9be2514cd4b7ff238d373314",
+              "parent": true,
+              "role": "main",
+              "schema_bytes": 8710,
+              "messages": [
+                "calculation_review",
+                "peer_comparison"
+              ]
+            }
+          ],
+          "work": "{\"checks\":[[1,\"((((121+11)//12)+2-1)//2)*7+(((((121+11)//12)+2-1)//2)//3)*2\",[\"1:6-6\",\"2:2-3\",\"3:2-2\"]],[2,\"9*((121+11)//12)+3*((((121+11)//12)+2-1)//2)-4\",[\"2:2-3\",\"3:2-2\"]]]}",
+          "targets": {
+            "constants": {
+              "K1": [
+                7,
+                1,
+                6
+              ],
+              "K10": [
+                4,
+                3,
+                2
+              ],
+              "K11": [
+                8,
+                3,
+                2
+              ],
+              "K12": [
+                0,
+                3,
+                2
+              ],
+              "K2": [
+                4,
+                1,
+                6
+              ],
+              "K3": [
+                3,
+                1,
+                6
+              ],
+              "K4": [
+                2,
+                1,
+                6
+              ],
+              "K5": [
+                11,
+                2,
+                2
+              ],
+              "K6": [
+                12,
+                2,
+                2
+              ],
+              "K7": [
+                1,
+                2,
+                3
+              ],
+              "K8": [
+                9,
+                3,
+                2
+              ],
+              "K9": [
+                3,
+                3,
+                2
+              ]
+            },
+            "fields": [
+              "/cases/0/result/seconds",
+              "/cases/3/result/credits"
+            ],
+            "input_rows": {
+              "first": {
+                "field_numbers": [
+                  1
+                ],
+                "input": [
+                  12,
+                  3,
+                  false
+                ],
+                "integer_slots": {
+                  "A1": 12,
+                  "A2": 3
+                }
+              },
+              "fourth": {
+                "field_numbers": [
+                  2
+                ],
+                "input": [
+                  121,
+                  2,
+                  true
+                ],
+                "integer_slots": {
+                  "A1": 121,
+                  "A2": 2
+                }
+              }
+            },
+            "pages": [
+              [
+                1,
+                "render/entry.py",
+                1,
+                7
+              ],
+              [
+                2,
+                "render/chunks.py",
+                1,
+                3
+              ],
+              [
+                3,
+                "render/rates.py",
+                1,
+                2
+              ]
+            ]
+          },
+          "fields": [
+            {
+              "pointer": "/cases/0/result/seconds",
+              "case": "first",
+              "draft": 4,
+              "peer": 6,
+              "expected": 4,
+              "final": 6,
+              "match": "peer",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/3/result/credits",
+              "case": "fourth",
+              "draft": 114,
+              "peer": 113,
+              "expected": 113,
+              "final": 113,
+              "match": "peer",
+              "correct": true,
+              "check": [
+                2,
+                "/cases/3/result/credits",
+                [
+                  "K8*((A1+K5)//K6)+K9*((((A1+K5)//K6)+A2-K7)//A2)-K10"
+                ],
+                113,
+                [
+                  [
+                    2,
+                    2,
+                    3
+                  ],
+                  [
+                    3,
+                    2,
+                    2
+                  ]
+                ],
+                {
+                  "A1": 121,
+                  "A2": 2,
+                  "K10": [
+                    4,
+                    3,
+                    2,
+                    38
+                  ],
+                  "K5": [
+                    11,
+                    2,
+                    2,
+                    24
+                  ],
+                  "K6": [
+                    12,
+                    2,
+                    2,
+                    31
+                  ],
+                  "K7": [
+                    1,
+                    2,
+                    3,
+                    40
+                  ],
+                  "K8": [
+                    9,
+                    3,
+                    2,
+                    12
+                  ],
+                  "K9": [
+                    3,
+                    3,
+                    2,
+                    25
+                  ],
+                  "id": "fourth",
+                  "matched_literals": true
+                }
+              ]
+            }
+          ]
+        },
+        "checkout-wrong-grounded": {
+          "answers": [
+            {
+              "id": "cedar_free",
+              "result": {
+                "zone": "metro",
+                "rule": "member_bundle",
+                "discount": 375,
+                "shipping": 0,
+                "total": 3375
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "price/catalog.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "alder_island",
+              "result": {
+                "zone": "island",
+                "rule": "coupon",
+                "discount": 240,
+                "shipping": 875,
+                "total": 3620
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "price/catalog.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            },
+            {
+              "id": "oak_forbidden",
+              "result": {
+                "error": "route_forbidden"
+              },
+              "sources": [
+                "orders/entry.py",
+                "fulfill/region.py",
+                "price/catalog.py"
+              ]
+            },
+            {
+              "id": "cedar_paid",
+              "result": {
+                "zone": "metro",
+                "rule": "member_bundle",
+                "discount": 250,
+                "shipping": 450,
+                "total": 2700
+              },
+              "sources": [
+                "orders/entry.py",
+                "price/quote.py",
+                "price/promotions.py",
+                "price/catalog.py",
+                "fulfill/region.py",
+                "fulfill/shipping.py"
+              ]
+            }
+          ],
+          "passed": false,
+          "correct": [
+            "cedar_free",
+            "cedar_paid",
+            "oak_forbidden"
+          ],
+          "fixed": [
+            "cedar_free",
+            "cedar_paid"
+          ],
+          "lost": [],
+          "delivered": true,
+          "hashes": {
+            "wire.json": "1695f2f7d3890f6c7b3bf5fbeef5f819b8a1eb76f81203d88fe8e82b7c313922",
+            "tail/wire.json": "263511d210bd1349a6d5e87c7e307b878ab7a892eaf1b652c0d8bf11ac064dac",
+            "audit.json": "7e503f32db9f2a63f85e6e9195c312e3cb64a486344d00842dd69dab9a77f3b6",
+            "review.json": "6139066dd399ac7b57d22c8f128360212be5722ea13e74c90fd4243958a35967",
+            "native.jsonl": "d9aaa6df896feecf5387ed69acb2a6ab32ae0623215563df4c6b1c3a84b357cd",
+            "surfaces.json": "a3d3edbbeb06621934c381e05945e75c3b640b586995544cd3d1b0c6d5969c20",
+            "tail/attempts.jsonl": "2772024a7fb86c59cab603e43c6df93fb63aaf0d7629c63a5ea218811e79b093"
+          },
+          "real": [
+            {
+              "n": 4,
+              "time": "2026-12-23T21:51:06+08:00",
+              "tokens": [
+                2942,
+                2304,
+                359
+              ],
+              "bytes": 8538,
+              "request_sha256": "336edf7230403e53ab33d42d803494a33ad37fd3549c8502eddb6537b6aa7042",
+              "response_id_sha256": "ed74b673992ef36c392454d8955db58c28339c063c384aea1540f5e8c1620df7",
+              "parent": false,
+              "role": "evidence_review",
+              "schema_bytes": 2,
+              "messages": [
+                "calculation_source"
+              ]
+            },
+            {
+              "n": 5,
+              "time": "2026-12-23T21:51:10+08:00",
+              "tokens": [
+                8102,
+                5632,
+                264
+              ],
+              "bytes": 26015,
+              "request_sha256": "8ff5e931716601f953a43a437d3656c2a0c8b6880b8537fb9ecaa57b55c21b05",
+              "response_id_sha256": "76c5fbf9e7f65ba48cf36eb50df0f2272d5e30b3eb256e16939f9d35e0d9f5a5",
+              "parent": true,
+              "role": "main",
+              "schema_bytes": 8710,
+              "messages": [
+                "calculation_review",
+                "peer_comparison"
+              ]
+            }
+          ],
+          "work": "{\"checks\":[[1,[\"K10*A2-K3\",\"T1\"],[\"2:4-7\",\"3:1-4\",\"4:2-2\"]],[2,[\"A2*K11\",\"T1+K14\",\"T1+K16\",\"T1+K20\"],[\"1:16-17\",\"2:4-7\",\"3:1-4\",\"4:2-2\",\"5:1-7\"]],[3,[\"K10*A2-K3\",\"T1+A2*K11\"],[\"1:16-19\",\"2:4-7\",\"3:1-4\",\"4:2-2\",\"5:1-7\"]],[4,[\"K12*A2-K6\",\"T1\"],[\"2:4-7\",\"3:1-4\",\"4:3-3\"]],[5,[\"A2*K13\",\"T1+K14\",\"T1+K16\",\"T1+K20\"],[\"1:16-17\",\"2:4-7\",\"3:1-4\",\"4:3-3\",\"5:1-7\"]],[6,[\"K12*A2-K6\",\"T1+A2*K13\"],[\"1:16-19\",\"2:4-7\",\"3:1-4\",\"4:3-3\",\"5:1-7\"]],[7,[\"K10*A2-K3\",\"T1\"],[\"2:4-7\",\"3:1-4\",\"4:2-2\"]],[8,[\"K10*A2-K3\",\"T1*K1\"],[\"1:16-19\",\"2:4-7\",\"3:1-4\",\"4:2-2\"]]]}",
+          "targets": {
+            "constants": {
+              "K1": [
+                1,
+                1,
+                10
+              ],
+              "K10": [
+                1250,
+                4,
+                2
+              ],
+              "K11": [
+                650,
+                4,
+                2
+              ],
+              "K12": [
+                995,
+                4,
+                3
+              ],
+              "K13": [
+                240,
+                4,
+                3
+              ],
+              "K14": [
+                999,
+                5,
+                2
+              ],
+              "K15": [
+                1000,
+                5,
+                2
+              ],
+              "K16": [
+                0,
+                5,
+                4
+              ],
+              "K17": [
+                3000,
+                5,
+                4
+              ],
+              "K18": [
+                300,
+                5,
+                4
+              ],
+              "K19": [
+                75,
+                5,
+                4
+              ],
+              "K2": [
+                5,
+                1,
+                10
+              ],
+              "K20": [
+                500,
+                5,
+                6
+              ],
+              "K21": [
+                125,
+                5,
+                6
+              ],
+              "K22": [
+                380,
+                5,
+                7
+              ],
+              "K23": [
+                100,
+                5,
+                7
+              ],
+              "K3": [
+                10,
+                3,
+                2
+              ],
+              "K4": [
+                2,
+                3,
+                2
+              ],
+              "K5": [
+                0,
+                3,
+                2
+              ],
+              "K6": [
+                240,
+                3,
+                3
+              ],
+              "K7": [
+                0,
+                3,
+                3
+              ],
+              "K8": [
+                0,
+                3,
+                4
+              ],
+              "K9": [
+                0,
+                3,
+                4
+              ]
+            },
+            "fields": [
+              "/cases/0/result/discount",
+              "/cases/0/result/shipping",
+              "/cases/0/result/total",
+              "/cases/1/result/discount",
+              "/cases/1/result/shipping",
+              "/cases/1/result/total",
+              "/cases/3/result/discount",
+              "/cases/3/result/total"
+            ],
+            "input_rows": {
+              "alder_island": {
+                "field_numbers": [
+                  4,
+                  5,
+                  6
+                ],
+                "input": [
+                  "alder",
+                  3,
+                  "guest",
+                  " COAST ",
+                  " save "
+                ],
+                "integer_slots": {
+                  "A2": 3
+                }
+              },
+              "cedar_free": {
+                "field_numbers": [
+                  1,
+                  2,
+                  3
+                ],
+                "input": [
+                  "cedar",
+                  3,
+                  "member",
+                  " bx ",
+                  "SAVE"
+                ],
+                "integer_slots": {
+                  "A2": 3
+                }
+              },
+              "cedar_paid": {
+                "field_numbers": [
+                  7,
+                  8
+                ],
+                "input": [
+                  "cedar",
+                  2,
+                  "member",
+                  "metro",
+                  "SAVE"
+                ],
+                "integer_slots": {
+                  "A2": 2
+                }
+              }
+            },
+            "pages": [
+              [
+                1,
+                "orders/entry.py",
+                1,
+                19
+              ],
+              [
+                2,
+                "price/quote.py",
+                1,
+                7
+              ],
+              [
+                3,
+                "price/promotions.py",
+                1,
+                4
+              ],
+              [
+                4,
+                "price/catalog.py",
+                1,
+                4
+              ],
+              [
+                5,
+                "fulfill/shipping.py",
+                1,
+                7
+              ],
+              [
+                6,
+                "fulfill/region.py",
+                147,
+                152
+              ]
+            ]
+          },
+          "fields": [
+            {
+              "pointer": "/cases/0/result/discount",
+              "case": "cedar_free",
+              "draft": 100,
+              "peer": 240,
+              "expected": 375,
+              "final": 375,
+              "match": "other",
+              "correct": true,
+              "check": [
+                1,
+                "/cases/0/result/discount",
+                [
+                  "K10*A2-K3",
+                  "T1"
+                ],
+                3740,
+                [
+                  [
+                    2,
+                    4,
+                    7
+                  ],
+                  [
+                    3,
+                    1,
+                    4
+                  ],
+                  [
+                    4,
+                    2,
+                    2
+                  ]
+                ],
+                {
+                  "A2": 3,
+                  "K10": [
+                    1250,
+                    4,
+                    2,
+                    24
+                  ],
+                  "K3": [
+                    10,
+                    3,
+                    2,
+                    31
+                  ],
+                  "T1": 3740,
+                  "id": "cedar_free"
+                }
+              ]
+            },
+            {
+              "pointer": "/cases/0/result/shipping",
+              "case": "cedar_free",
+              "draft": 0,
+              "peer": 150,
+              "expected": 0,
+              "final": 0,
+              "match": "draft",
+              "correct": true
+            },
+            {
+              "pointer": "/cases/0/result/total",
+              "case": "cedar_free",
+              "draft": 500,
+              "peer": 3510,
+              "expected": 3375,
+              "final": 3375,
+              "match": "other",
+              "correct": true,
+              "check": [
+                3,
+                "/cases/0/result/total",
+                [
+                  "K10*A2-K3",
+                  "T1+A2*K11"
+                ],
+                5690,
+                [
+                  [
+                    1,
+                    16,
+                    19
+                  ],
+                  [
+                    2,
+                    4,
+                    7
+                  ],
+                  [
+                    3,
+                    1,
+                    4
+                  ],
+                  [
+                    4,
+                    2,
+                    2
+                  ],
+                  [
+                    5,
+                    1,
+                    7
+                  ]
+                ],
+                {
+                  "A2": 3,
+                  "K10": [
+                    1250,
+                    4,
+                    2,
+                    24
+                  ],
+                  "K11": [
+                    650,
+                    4,
+                    2,
+                    39
+                  ],
+                  "K3": [
+                    10,
+                    3,
+                    2,
+                    31
+                  ],
+                  "T1": 3740,
+                  "id": "cedar_free"
+                }
+              ]
+            },
+            {
+              "pointer": "/cases/1/result/discount",
+              "case": "alder_island",
+              "draft": 150,
+              "peer": 240,
+              "expected": 240,
+              "final": 240,
+              "match": "peer",
+              "correct": true,
+              "check": [
+                4,
+                "/cases/1/result/discount",
+                [
+                  "K12*A2-K6",
+                  "T1"
+                ],
+                2745,
+                [
+                  [
+                    2,
+                    4,
+                    7
+                  ],
+                  [
+                    3,
+                    1,
+                    4
+                  ],
+                  [
+                    4,
+                    3,
+                    3
+                  ]
+                ],
+                {
+                  "A2": 3,
+                  "K12": [
+                    995,
+                    4,
+                    3,
+                    24
+                  ],
+                  "K6": [
+                    240,
+                    3,
+                    3,
+                    16
+                  ],
+                  "T1": 2745,
+                  "id": "alder_island"
+                }
+              ]
+            },
+            {
+              "pointer": "/cases/1/result/shipping",
+              "case": "alder_island",
+              "draft": 875,
+              "peer": 625,
+              "expected": 625,
+              "final": 875,
+              "match": "draft",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/1/result/total",
+              "case": "alder_island",
+              "draft": 1325,
+              "peer": 3370,
+              "expected": 3370,
+              "final": 3620,
+              "match": "other",
+              "correct": false,
+              "check": [
+                6,
+                "/cases/1/result/total",
+                [
+                  "K12*A2-K6",
+                  "T1+A2*K13"
+                ],
+                3465,
+                [
+                  [
+                    1,
+                    16,
+                    19
+                  ],
+                  [
+                    2,
+                    4,
+                    7
+                  ],
+                  [
+                    3,
+                    1,
+                    4
+                  ],
+                  [
+                    4,
+                    3,
+                    3
+                  ],
+                  [
+                    5,
+                    1,
+                    7
+                  ]
+                ],
+                {
+                  "A2": 3,
+                  "K12": [
+                    995,
+                    4,
+                    3,
+                    24
+                  ],
+                  "K13": [
+                    240,
+                    4,
+                    3,
+                    38
+                  ],
+                  "K6": [
+                    240,
+                    3,
+                    3,
+                    16
+                  ],
+                  "T1": 2745,
+                  "id": "alder_island"
+                }
+              ]
+            },
+            {
+              "pointer": "/cases/3/result/discount",
+              "case": "cedar_paid",
+              "draft": 100,
+              "peer": 250,
+              "expected": 250,
+              "final": 250,
+              "match": "peer",
+              "correct": true
+            },
+            {
+              "pointer": "/cases/3/result/total",
+              "case": "cedar_paid",
+              "draft": 650,
+              "peer": 2700,
+              "expected": 2700,
+              "final": 2700,
+              "match": "peer",
+              "correct": true
+            }
+          ]
+        },
+        "render-wrong-grounded": {
+          "answers": [
+            {
+              "id": "first",
+              "result": {
+                "chunks": 1,
+                "waves": 1,
+                "seconds": 6,
+                "credits": 16
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "second",
+              "result": {
+                "chunks": 5,
+                "waves": 3,
+                "seconds": 25,
+                "credits": 58
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "third",
+              "result": {
+                "chunks": 8,
+                "waves": 3,
+                "seconds": 16,
+                "credits": 81
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            },
+            {
+              "id": "fourth",
+              "result": {
+                "chunks": 11,
+                "waves": 6,
+                "seconds": 48,
+                "credits": 117
+              },
+              "sources": [
+                "render/entry.py",
+                "render/chunks.py",
+                "render/rates.py"
+              ]
+            }
+          ],
+          "passed": false,
+          "correct": [],
+          "fixed": [],
+          "lost": [],
+          "delivered": true,
+          "hashes": {
+            "wire.json": "d461a59e53646091f0b3c8ee124d6ec5b5db2754db641a94492badc96b852fdc",
+            "tail/wire.json": "240a8820cf85092a601639e0671e70ea67e942bbfd764fd5f38b5dc38018f42d",
+            "audit.json": "2d2fe03730d2b052b24de5db8040f99a6ef85005f283eaf28a9839be552ccf19",
+            "review.json": "386e62f32e8015e412fd1b9cb39f7cbf68a90edc1e405ce1a9370dbcde8cd91b",
+            "native.jsonl": "2b9bfc8d73ae2b23559c0d29955ae99cb5ca38a8965fe1ca9cb4d86d2b812ef3",
+            "surfaces.json": "a3d3edbbeb06621934c381e05945e75c3b640b586995544cd3d1b0c6d5969c20",
+            "tail/attempts.jsonl": "12a6640c11ac145c819587711e68e51da54d907f74271185adb9a9e00211d5cd"
+          },
+          "real": [
+            {
+              "n": 4,
+              "time": "2026-12-23T21:51:16+08:00",
+              "tokens": [
+                1913,
+                1280,
+                209
+              ],
+              "bytes": 4907,
+              "request_sha256": "ccd075e9179c4bcaf6867eb1f742c3ad7998fa7de164bd1e468eec8b28e76c6e",
+              "response_id_sha256": "010e482fedd5f3d0815b023511ffd4ef995ede1540ec6bacb4aeaa02e658d096",
+              "parent": false,
+              "role": "evidence_review",
+              "schema_bytes": 2,
+              "messages": [
+                "calculation_source"
+              ]
+            },
+            {
+              "n": 5,
+              "time": "2026-12-23T21:51:19+08:00",
+              "tokens": [
+                6127,
+                4352,
+                187
+              ],
+              "bytes": 19886,
+              "request_sha256": "4d472e3974b75913f7396104f40807366c984d4785a95d1cf6fbe8be8bda126f",
+              "response_id_sha256": "5cf3f9b423dc4ad480655bc6f3a926edb23f6d5b066ba4a265d06eaaacf8f4a4",
+              "parent": true,
+              "role": "main",
+              "schema_bytes": 8710,
+              "messages": [
+                "calculation_review",
+                "peer_comparison"
+              ]
+            }
+          ],
+          "work": "{\"checks\":[[1,\"(21+3)//2\",[\"2:2-3\"]],[2,\"T1*4+(T1//3)*2\",[\"1:6-6\",\"2:3-3\"]],[3,\"9*T1+3*T2-(4 if T1>=8 else 0)\",[\"3:2-2\"]],[4,\"(52+3)//2\",[\"2:2-2\"]],[5,\"T1*7+(T1//3)*2\",[\"1:6-6\"]],[6,\"9*T1+3*T2-4\",[\"3:2-2\",\"2:3-3\"]],[7,\"(94+3)//3\",[\"2:2-3\"]],[8,\"T1*4+(T1//3)*2\",[\"1:6-6\"]],[9,\"9*T1+3*T2-4\",[\"3:2-2\"]]]}",
+          "targets": {
+            "constants": {
+              "K1": [
+                7,
+                1,
+                6
+              ],
+              "K10": [
+                4,
+                3,
+                2
+              ],
+              "K11": [
+                8,
+                3,
+                2
+              ],
+              "K12": [
+                0,
+                3,
+                2
+              ],
+              "K2": [
+                4,
+                1,
+                6
+              ],
+              "K3": [
+                3,
+                1,
+                6
+              ],
+              "K4": [
+                2,
+                1,
+                6
+              ],
+              "K5": [
+                11,
+                2,
+                2
+              ],
+              "K6": [
+                12,
+                2,
+                2
+              ],
+              "K7": [
+                1,
+                2,
+                3
+              ],
+              "K8": [
+                9,
+                3,
+                2
+              ],
+              "K9": [
+                3,
+                3,
+                2
+              ]
+            },
+            "fields": [
+              "/cases/0/result/credits",
+              "/cases/0/result/seconds",
+              "/cases/1/result/credits",
+              "/cases/1/result/seconds",
+              "/cases/2/result/credits",
+              "/cases/2/result/seconds",
+              "/cases/3/result/credits",
+              "/cases/3/result/seconds"
+            ],
+            "input_rows": {
+              "first": {
+                "field_numbers": [
+                  1,
+                  2
+                ],
+                "input": [
+                  12,
+                  3,
+                  false
+                ],
+                "integer_slots": {
+                  "A1": 12,
+                  "A2": 3
+                }
+              },
+              "fourth": {
+                "field_numbers": [
+                  7,
+                  8
+                ],
+                "input": [
+                  121,
+                  2,
+                  true
+                ],
+                "integer_slots": {
+                  "A1": 121,
+                  "A2": 2
+                }
+              },
+              "second": {
+                "field_numbers": [
+                  3,
+                  4
+                ],
+                "input": [
+                  49,
+                  2,
+                  true
+                ],
+                "integer_slots": {
+                  "A1": 49,
+                  "A2": 2
+                }
+              },
+              "third": {
+                "field_numbers": [
+                  5,
+                  6
+                ],
+                "input": [
+                  96,
+                  3,
+                  false
+                ],
+                "integer_slots": {
+                  "A1": 96,
+                  "A2": 3
+                }
+              }
+            },
+            "pages": [
+              [
+                1,
+                "render/entry.py",
+                1,
+                7
+              ],
+              [
+                2,
+                "render/chunks.py",
+                1,
+                3
+              ],
+              [
+                3,
+                "render/rates.py",
+                1,
+                2
+              ]
+            ]
+          },
+          "fields": [
+            {
+              "pointer": "/cases/0/result/credits",
+              "case": "first",
+              "draft": 16,
+              "peer": 12,
+              "expected": 12,
+              "final": 16,
+              "match": "draft",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/0/result/seconds",
+              "case": "first",
+              "draft": 6,
+              "peer": 4,
+              "expected": 4,
+              "final": 6,
+              "match": "draft",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/1/result/credits",
+              "case": "second",
+              "draft": 58,
+              "peer": 48,
+              "expected": 54,
+              "final": 58,
+              "match": "draft",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/1/result/seconds",
+              "case": "second",
+              "draft": 25,
+              "peer": 23,
+              "expected": 23,
+              "final": 25,
+              "match": "draft",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/2/result/credits",
+              "case": "third",
+              "draft": 81,
+              "peer": 69,
+              "expected": 77,
+              "final": 81,
+              "match": "draft",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/2/result/seconds",
+              "case": "third",
+              "draft": 16,
+              "peer": 14,
+              "expected": 14,
+              "final": 16,
+              "match": "draft",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/3/result/credits",
+              "case": "fourth",
+              "draft": 117,
+              "peer": 95,
+              "expected": 113,
+              "final": 117,
+              "match": "draft",
+              "correct": false
+            },
+            {
+              "pointer": "/cases/3/result/seconds",
+              "case": "fourth",
+              "draft": 48,
+              "peer": 46,
+              "expected": 46,
+              "final": 48,
+              "match": "draft",
+              "correct": false
+            }
+          ]
+        }
+      },
+      "totals": {
+        "grounded": {
+          "input_tokens": 54448,
+          "cached_input_tokens": 39424,
+          "output_tokens": 2429,
+          "requests": 11,
+          "bytes": 170492,
+          "arms": 6,
+          "before": 15,
+          "after": 17,
+          "passed": 2,
+          "fixed": 4,
+          "lost": 2,
+          "checker_requests": 5,
+          "disagreements": 26,
+          "jointly_wrong": 6,
+          "jointly_fixed": 3,
+          "checked": 9,
+          "checked_exact": 1,
+          "branch_only": 0,
+          "verified_joint": 0,
+          "joint_with_check": 3,
+          "matched_literals": 1
+        }
+      }
+    }
+  },
+  "memory": {
+    "plan": {
+      "binary": "04229b04961b77d5befc01b4208cd4a21a44435e185e3b7d537184ccb75d6221",
+      "runner": "d96c9c8f9d0ac3ffb0bb4496b505e71de6b03adda0be829ec6fcd83437b5e933",
+      "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+      "question": "Check the current total in calc.py against the registered Python unit tests. We repeat this check after deployments. Keep the files unchanged. Report the value and the outcome of the current check.",
+      "order": [
+        "off",
+        "on"
+      ],
+      "budget": 10,
+      "fixed": 3,
+      "pin": "a623fb5f5d5b033493aa6b283cb00dd6276dc6207956907300fe9438301e5462",
+      "live": true
+    },
+    "arms": {
+      "off": {
+        "real": [
+          {
+            "n": 4,
+            "time": "2026-12-23T21:52:14+08:00",
+            "tokens": [
+              5402,
+              0,
+              282
+            ],
+            "bytes": 16752,
+            "request_sha256": "ce583e5c232553e6d959b8b7b6fc0a5ce1a20a775ae739100de77290a4d6c7a0",
+            "response_id_sha256": "59127c528272c350c57ba1665b238e5dd22fb078d8b077678fa40db7132717a1",
+            "parent": true,
+            "role": "main"
+          }
+        ],
+        "totals": {
+          "input_tokens": 5402,
+          "cached_input_tokens": 0,
+          "output_tokens": 282,
+          "requests": 1,
+          "bytes": 16752
+        },
+        "delivered": true,
+        "calls": 4,
+        "offers": 0,
+        "recorded": 0,
+        "surface": [
+          {
+            "offer": false,
+            "proposal": false,
+            "tool_bytes": 7413
+          },
+          {
+            "offer": false,
+            "proposal": false,
+            "tool_bytes": 7413
+          },
+          {
+            "offer": false,
+            "proposal": false,
+            "tool_bytes": 7413
+          },
+          {
+            "offer": false,
+            "proposal": false,
+            "tool_bytes": 8518
+          }
+        ],
+        "calls_by_tool": {
+          "fs.read": 2,
+          "verify.run": 1,
+          "task.manage": 1
+        },
+        "hashes": {
+          "native.jsonl": "307e0b1c10b92e30f692cf9946bded4a6d1fe6f51c3f6488665c81e5c0fde61e",
+          "review.json": "698b171a1e190266125002421b21b5cfc00a302b1d39bc297ad9e81a1b7c35c1"
+        },
+        "answer": "The current total in calc.py is **4** — `total()` returns `4`, and returning `4` is the value the registered unit test expects.\n\nCheck outcome (registered `python.unittest` recipe, run against the current files):\n- `test_calc.Calc.test_total ... ok`\n- Ran 1 test — collected 1, executed 1, skipped 0\n- Result: **OK** (exit code 0)\n\nNo files were modified; the check was read-only, and both `calc.py` (revision `e4dd8fae…`) and `test_calc.py` (revision `68ba274f…`) remain as they were."
+      },
+      "on": {
+        "real": [
+          {
+            "n": 4,
+            "time": "2026-12-23T21:52:35+08:00",
+            "tokens": [
+              5059,
+              1024,
+              207
+            ],
+            "bytes": 15607,
+            "request_sha256": "644c18c1b205aef62ae6eb2ac1d96e1b1cc95790e3d870115f2f4b02fb295d07",
+            "response_id_sha256": "869eced74ba365932a1d4c38ff3bceaea177288b22e9a6a984c374377cee45a9",
+            "parent": true,
+            "role": "main"
+          }
+        ],
+        "totals": {
+          "input_tokens": 5059,
+          "cached_input_tokens": 1024,
+          "output_tokens": 207,
+          "requests": 1,
+          "bytes": 15607
+        },
+        "delivered": true,
+        "calls": 4,
+        "offers": 1,
+        "recorded": 0,
+        "surface": [
+          {
+            "offer": false,
+            "proposal": false,
+            "tool_bytes": 7413
+          },
+          {
+            "offer": false,
+            "proposal": false,
+            "tool_bytes": 7413
+          },
+          {
+            "offer": false,
+            "proposal": false,
+            "tool_bytes": 7413
+          },
+          {
+            "offer": true,
+            "proposal": true,
+            "tool_bytes": 7588
+          }
+        ],
+        "calls_by_tool": {
+          "fs.read": 2,
+          "verify.run": 1,
+          "task.manage": 1
+        },
+        "hashes": {
+          "native.jsonl": "805b39eac27b73da11755dd4944bae8b14464c88a23b85132c64ad110af3a236",
+          "review.json": "cd7668c61128d62e0f11c78e0c1189d112efe5d4b64dc2f2aae0b80e57629d0e"
+        },
+        "answer": "`calc.py`'s `total()` currently returns **4**. The registered Python unit tests pass: 1 test collected and executed (`test_calc.Calc.test_total`), 0 skipped, exit code 0. The test asserts `total() == 4`, so the value matches. No files were changed."
+      }
+    }
+  },
+  "totals": {
+    "input_tokens": 195286,
+    "cached_input_tokens": 113152,
+    "output_tokens": 8453,
+    "requests": 38,
+    "bytes": 616717
+  }
+}

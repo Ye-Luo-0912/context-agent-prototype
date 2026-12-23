@@ -169,7 +169,9 @@ pub struct RuntimeServices {
     pub(crate) peer_review: bool,
     pub(crate) resolve_fields: bool,
     pub(crate) derive_fields: bool,
+    pub(crate) grounded_fields: bool,
     rule_candidates: bool,
+    verification_notes: bool,
     decision_notes: bool,
     pub(crate) investigation_views: bool,
     view_evidence: bool,
@@ -420,7 +422,9 @@ impl RuntimeServices {
             peer_review: false,
             resolve_fields: false,
             derive_fields: false,
+            grounded_fields: false,
             rule_candidates: false,
+            verification_notes: false,
             decision_notes: false,
             investigation_views: false,
             view_evidence: false,
@@ -1008,6 +1012,7 @@ impl RuntimeServices {
 
     /// Compare an isolated second calculation with a retained parent draft.
     pub fn with_peer_review(mut self, enabled: bool) -> Self {
+        self.grounded_fields = false;
         self.resolve_fields = false;
         self.derive_fields = false;
         self.peer_review = enabled;
@@ -1020,6 +1025,7 @@ impl RuntimeServices {
 
     /// Resolve each disputed value against its source, preserving the draft.
     pub fn with_field_review(mut self, enabled: bool) -> Self {
+        self.grounded_fields = false;
         self.derive_fields = false;
         if enabled {
             self = self.with_peer_review(true);
@@ -1031,10 +1037,21 @@ impl RuntimeServices {
     /// One independent derivation on numeric disagreement, within the
     /// existing shared decision and input/output budgets.
     pub fn with_field_derivation(mut self, enabled: bool) -> Self {
+        self.grounded_fields = false;
         if enabled {
             self = self.with_field_review(true);
         }
         self.derive_fields = enabled;
+        self
+    }
+
+    /// Let an independent reviewer reference actual operands and test a
+    /// branch. A missing binding never falls back to an unbound formula.
+    pub fn with_grounded_fields(mut self, enabled: bool) -> Self {
+        if enabled {
+            self = self.with_field_derivation(true);
+        }
+        self.grounded_fields = enabled;
         self
     }
 
@@ -1047,6 +1064,15 @@ impl RuntimeServices {
     pub fn with_rule_candidates(mut self, enabled: bool) -> Self {
         self.rule_candidates = enabled;
         self
+    }
+
+    pub fn with_verification_notes(mut self, enabled: bool) -> Self {
+        self.verification_notes = enabled;
+        self
+    }
+
+    pub(crate) fn verification_notes(&self) -> bool {
+        self.memory_autonomy && self.verification_notes && self.resource_version_oracle().is_some()
     }
 
     pub(crate) fn rule_candidates(&self) -> bool {

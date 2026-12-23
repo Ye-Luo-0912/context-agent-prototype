@@ -66,13 +66,18 @@ async def arm(binary, folder, name, quality, mode, *, action="ignore", delegate=
                                       "peer_comparison"}}
         targets = notes.get("calculation_targets")
         if targets:
+            allowed = {"fields", "pages", "input_rows"}
+            if mode == "grounded":
+                allowed.add("constants")
             check(n == 4 and mode != "resolve" and list(notes) == ["calculation_targets"]
-                  and set(targets) == {"fields", "pages", "input_rows"} and targets["fields"] == pointers, "not blind")
+                  and set(targets) == allowed and targets["fields"] == pointers, "not blind")
             bound = {}
             for i, f in enumerate(disputed, 1):
                 label = f["case"]
                 row = bound.setdefault(label, dict(field_numbers=[], input=list(case.scenarios[label])))
                 row["field_numbers"].append(i)
+                if mode == "grounded":
+                    row["integer_slots"] = {f"A{j}": v for j, v in enumerate(row["input"], 1) if type(v) is int}
             check(targets["input_rows"] == bound, "incorrect original arguments")
             check([r[1] for r in targets["pages"]] == [a["path"] for _, a in batch], "wrong page map")
         if delegate:
@@ -96,7 +101,7 @@ async def arm(binary, folder, name, quality, mode, *, action="ignore", delegate=
                                                      attention="watch")], "task_notes")
         return reply(case.sample_answer(), (1200, 0, 300))
 
-    r = await reliability.run(binary, folder, name, quality, "resolve" if mode == "resolve" else "derive",
+    r = await reliability.run(binary, folder, name, quality, mode if mode in {"resolve","grounded"} else "derive",
                               forward, caps, decision_notes="candidate" if mode == "candidate" else False)
     parent = 4 if r["requests"][3].get("derived") else 3
     decision = r["requests"][parent]
@@ -107,7 +112,8 @@ async def arm(binary, folder, name, quality, mode, *, action="ignore", delegate=
     rows = packet.get("checks", [])
     check(len(encode(encode(packet).decode())) <= 1400 and len(rows) + packet.get("unchecked", len(pointers))
           == len(pointers), "invalid coverage")
-    for index, pointer, _, _, citations in rows:
+    for index, pointer, _, _, citations, *bindings in rows:
+        check(len(bindings) == int(mode == "grounded"), "unexpected operand binding")
         check(pointers[index-1] == pointer and citations, "mismatched calculation")
         for slot, lo, hi in citations:
             _, path, first, last = r["requests"][3]["notes"]["calculation_targets"]["pages"][slot-1]

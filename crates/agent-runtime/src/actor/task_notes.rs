@@ -4,6 +4,7 @@ use crate::execution::task_notes::TaskNotes;
 use agent_contracts::{TaskNote, TaskNoteAttention, TaskNoteBasis, TaskNoteRequest};
 use std::sync::atomic::{AtomicU8, Ordering};
 use tokio::time::Instant;
+pub(super) mod verified;
 
 pub(super) fn offers_decision(spec: &agent_contracts::ToolSpec) -> bool {
     let properties = &spec.input_schema["properties"];
@@ -69,6 +70,7 @@ struct TaskNoteCheckpoint {
 pub(super) struct NoteChange {
     note: TaskNote,
     decision: bool,
+    verification: bool,
     put: bool,
     note_changed: bool,
     attention: Option<TaskNoteAttention>,
@@ -218,10 +220,14 @@ impl RuntimeActor {
             .as_ref()
             .ok_or_else(|| AgentError::InvalidRequest("no active note turn".into()))?;
         let notes = &turn.execution.task_notes;
-        let decision = matches!(
-            &request,
-            TaskNoteRequest::Decision { .. } | TaskNoteRequest::Retain { .. }
-        );
+        let verification = matches!(&request, TaskNoteRequest::Retain { .. })
+            && self.services.verification_notes()
+            && turn.project_recall.verification_offer.is_some();
+        let decision = !verification
+            && matches!(
+                &request,
+                TaskNoteRequest::Decision { .. } | TaskNoteRequest::Retain { .. }
+            );
         if decision
             && (!self.services.decision_notes()
                 || !turn
@@ -278,7 +284,17 @@ impl RuntimeActor {
                 ));
             }
         }
-        let request = if matches!(request, TaskNoteRequest::Retain { .. }) {
+        let request = if verification {
+            turn.project_recall
+                .verification_offer
+                .as_ref()
+                .and_then(|offer| offer.accept(turn, request))
+                .ok_or_else(|| {
+                    AgentError::InvalidRequest(
+                        "no matching verification candidate in the consumed request".into(),
+                    )
+                })?
+        } else if matches!(request, TaskNoteRequest::Retain { .. }) {
             self.services
                 .rule_candidates()
                 .then(|| turn.evidence_review.retain_candidate(turn, request))
@@ -355,6 +371,7 @@ impl RuntimeActor {
         Ok(NoteChange {
             note,
             decision,
+            verification,
             note_changed,
             put,
             attention,
@@ -435,6 +452,9 @@ impl RuntimeActor {
                 }
                 if change.decision {
                     confirm_decision_sources(&services, &change.note).await?;
+                }
+                if change.verification {
+                    verified::recheck(&services, &change.note).await?;
                 }
                 Ok(())
             };
@@ -778,11 +798,14 @@ fn format_change_response(
             .basis
             .as_ref()
             .is_some_and(|basis| basis.scope == agent_contracts::TaskNoteScope::Sources);
-    if decision_checks || change.decision {
+    if decision_checks || change.decision || change.verification {
         body["reusable_candidate"] = serde_json::json!(candidate);
         body["interpretation_verified"] = serde_json::json!(false);
     }
-    if project_memory_available && ((!decision_checks && !change.decision) || candidate) {
+    if project_memory_available
+        && !change.verification
+        && ((!decision_checks && !change.decision) || candidate)
+    {
         body["project_publication"] = serde_json::json!({
             "performed_by_this_call": false,
             "guidance": "Cross-task visibility requires a separate publication receipt for this exact note revision.",

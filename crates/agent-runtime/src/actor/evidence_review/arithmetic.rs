@@ -1,11 +1,14 @@
-//! Small checked integer expressions from an isolated review. This grammar
-//! has no identifiers, function calls, assignment, file or process access.
-struct Parser<'a> {
+//! Small checked integer expressions from an isolated review. Resolve
+//! either decimal literals or explicit slots, never a mix of the two.
+type Lookup<'a> = dyn FnMut(u8, usize) -> Option<i64> + 'a;
+
+struct Parser<'a, 'b> {
     rest: &'a [u8],
     operations: u8,
+    lookup: Option<&'b mut Lookup<'b>>,
 }
 
-impl Parser<'_> {
+impl Parser<'_, '_> {
     fn take(&mut self, token: &[u8]) -> bool {
         self.rest = self.rest.trim_ascii_start();
         if let Some(rest) = self.rest.strip_prefix(token) {
@@ -22,10 +25,25 @@ impl Parser<'_> {
             let n = self.sum(depth.checked_sub(1)?)?;
             self.take(b")").then_some(n)?
         } else {
+            let slot = if self.lookup.is_some() {
+                let (key, rest) = self.rest.split_first()?;
+                self.rest = rest;
+                Some(key.to_ascii_uppercase())
+            } else {
+                None
+            };
             let len = self.rest.iter().take_while(|b| b.is_ascii_digit()).count();
             let (digits, rest) = self.rest.split_at(len);
             self.rest = rest;
-            std::str::from_utf8(digits).ok()?.parse::<i64>().ok()?
+            let text = std::str::from_utf8(digits).ok()?;
+            if let Some(key) = slot {
+                if !matches!(key, b'A' | b'K' | b'T') || text.starts_with('0') {
+                    return None;
+                }
+                self.lookup.as_mut()?(key, text.parse::<usize>().ok()?)?
+            } else {
+                text.parse::<i64>().ok()?
+            }
         };
         if negative { n.checked_neg() } else { Some(n) }
     }
@@ -67,15 +85,29 @@ impl Parser<'_> {
 }
 
 pub(super) fn calculate(expression: &str) -> Option<i64> {
+    evaluate(expression, None)
+}
+
+pub(super) fn bound(
+    expression: &str,
+    mut lookup: impl FnMut(u8, usize) -> Option<i64>,
+) -> Option<i64> {
+    evaluate(expression, Some(&mut lookup))
+}
+
+fn evaluate<'a>(expression: &str, lookup: Option<&'a mut Lookup<'a>>) -> Option<i64> {
     if expression.len() > 128 || expression.bytes().any(|b| b.is_ascii_control()) {
         return None;
     }
+    let allow_reference = lookup.is_some();
     let mut p = Parser {
         rest: expression.as_bytes(),
         operations: 0,
+        lookup,
     };
     let value = p.sum(10)?;
-    (p.rest.is_empty() && (1..=32).contains(&p.operations)).then_some(value)
+    (p.rest.is_empty() && p.operations <= 32 && (allow_reference || p.operations > 0))
+        .then_some(value)
 }
 
 #[cfg(test)]
