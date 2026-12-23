@@ -148,6 +148,36 @@ impl<'a> Page<'a> {
         matches.next().is_none().then_some(hit)
     }
 
+    // Source links are also useful for complex branches, but an early
+    // return or a reassignment can invalidate a later expression. Never
+    // use that kind of entry to take a field out of the draft.
+    fn straight_line(&self, result: usize) -> bool {
+        let mut bound = self
+            .args
+            .iter()
+            .copied()
+            .collect::<std::collections::HashSet<_>>();
+        for line in &self.lines[self.def + 1..result] {
+            if line.is_empty() {
+                continue;
+            }
+            let Some((lhs, rhs)) = line.strip_prefix("    ").and_then(|s| s.split_once(" = "))
+            else {
+                return false;
+            };
+            if rhs.is_empty()
+                || lhs.starts_with(' ')
+                || !lhs
+                    .split(',')
+                    .map(str::trim)
+                    .all(|n| ident(n) && bound.insert(n))
+            {
+                return false;
+            }
+        }
+        true
+    }
+
     fn imports(&self, other: &Self) -> bool {
         let Some(path) = other.path.strip_suffix(".py") else {
             return false;
@@ -292,12 +322,42 @@ fn inspect(text: &str, vars: &Bindings) -> Option<(String, bool, Option<i64>, Va
 
 pub(super) struct Association {
     fields: usize,
+    straight_line: bool,
     links: Vec<Value>,
     tests: Vec<Predicate>,
     results: Vec<Value>,
 }
 
 impl EvidenceReview {
+    /// Only for a single parent request with both original comparison and
+    /// complete checks already admitted. Keep the two original values in
+    /// peer_comparison, and leave the stored draft and its digest untouched.
+    pub(in crate::actor) fn reopened_draft(
+        &self,
+        input: &ModelInput,
+    ) -> Option<(Value, Vec<usize>)> {
+        let (_, basis) = self.started.as_ref()?;
+        let draft = peer::proposal(&input.turn_frame)?;
+        let ReviewReport::Full(comparison) = self.report.as_ref()? else {
+            return None;
+        };
+        if !basis.is_derivation() || ContentDigest::sha256_bytes(draft.as_bytes()) != basis.digest {
+            return None;
+        }
+        let links = self.links.as_ref()?;
+        let (report, count) = links.render();
+        if count == 0
+            || count != links.results.len()
+            || !input.current_state_frame.contains(&report)
+            || !input
+                .current_state_frame
+                .contains(&peer::advice(&comparison.text))
+        {
+            return None;
+        }
+        links.reopen(draft, &comparison.text)
+    }
+
     pub(in crate::actor) fn field_links(&self) -> Option<ModelMessage> {
         if !self.started.as_ref()?.1.is_peer() {
             return None;
@@ -645,6 +705,7 @@ impl Association {
         );
         Some(Self {
             fields: targets.len(),
+            straight_line: entry.straight_line(line),
             links,
             tests,
             results: vec![],
@@ -747,6 +808,51 @@ impl Association {
     }
 
     pub(super) fn report(&self) -> ModelMessage {
+        self.render().0
+    }
+
+    fn reopen(&self, draft: &str, comparison: &str) -> Option<(Value, Vec<usize>)> {
+        let peer = parse_arguments_strict(comparison).ok()?;
+        let differences = peer["numeric_differences"].as_array()?;
+        if !self.straight_line
+            || peer["omitted"] != 0
+            || peer["other_differences"] != false
+            || differences.len() != self.fields
+        {
+            return None;
+        }
+        let mut remainder = parse_arguments_strict(draft).ok()?;
+        let mut reopened = Vec::new();
+        for row in &self.results {
+            let n = usize::try_from(row["difference"].as_u64()?).ok()?;
+            let test = self.tests.iter().find(|t| t.index == n)?;
+            // If either candidate is consistent, keep the ordinary comparison.
+            // Changing the shape of the draft can disturb unrelated fields.
+            if !test.independent()
+                || test.conditional == Some(test.left)
+                || test.conditional == Some(test.right)
+            {
+                continue;
+            }
+            let difference = differences.get(n.checked_sub(1)?)?;
+            let (record, key) = difference[0].as_str()?.rsplit_once('/')?;
+            if key != test.field || difference[1] != test.left || difference[2] != test.right {
+                return None;
+            }
+            let previous = remainder
+                .pointer_mut(record)?
+                .as_object_mut()?
+                .remove(key)?;
+            if previous != test.left {
+                return None;
+            }
+            reopened.push(n);
+        }
+        reopened.sort_unstable();
+        (!reopened.is_empty()).then_some((remainder, reopened))
+    }
+
+    fn render(&self) -> (ModelMessage, usize) {
         let mut rows = self.results.as_slice();
         loop {
             let mut rules = Vec::new();
@@ -785,7 +891,7 @@ impl Association {
             if serde_json::to_string(&text).is_ok_and(|s| s.len() <= MAX_BYTES) || rows.is_empty() {
                 let mut m = ModelMessage::user(text);
                 m.name = Some("challenge_review".into());
-                return m;
+                return (m, rows.len());
             }
             rows = &rows[..rows.len() - 1];
         }
@@ -888,9 +994,79 @@ mod tests {
     }
 
     #[test]
+    fn opening_fields_requires_an_unambiguous_independent_contradiction() {
+        let mut page = Page {
+            path: "x.py",
+            name: "total",
+            args: vec!["n"],
+            def: 1,
+            lines: vec![
+                "",
+                "def total(n):",
+                "    x = n + 1",
+                "    return dict(due=x)",
+            ],
+        };
+        assert!(page.straight_line(3));
+        for line in [
+            "    if n:",
+            "    n = 8",
+            "    return dict(due=n)",
+            "        x = n",
+        ] {
+            page.lines[2] = line;
+            assert!(!page.straight_line(3));
+        }
+        let mut plan = Association {
+            fields: 1,
+            straight_line: true,
+            links: vec![],
+            results: vec![],
+            tests: vec![Predicate {
+                index: 1,
+                case: "a".into(),
+                field: "due".into(),
+                address: "x.py:2".into(),
+                condition: "n > 0".into(),
+                inputs: json!({"n":["input",4]}),
+                holds: true,
+                conditional: Some(5),
+                left: 6,
+                right: 3,
+            }],
+        };
+        let draft = r#"{"rows":[{"due":6,"unit":"s"}]}"#;
+        let comparison = json!({"numeric_differences":[["/rows/0/due",6,3]],"omitted":0,"other_differences":false});
+        let view = |plan: &Association| plan.reopen(draft, &comparison.to_string());
+        assert!(view(&plan).is_none());
+        plan.finish(r#"{"tests":[[1,false]]}"#);
+        assert_eq!(view(&plan), Some((json!({"rows":[{"unit":"s"}]}), vec![1])));
+        for key in ["omitted", "other_differences"] {
+            let mut invalid = comparison.clone();
+            invalid[key] = if key == "omitted" {
+                json!(1)
+            } else {
+                json!(true)
+            };
+            assert!(plan.reopen(draft, &invalid.to_string()).is_none());
+        }
+        plan.straight_line = false;
+        assert!(view(&plan).is_none());
+        plan.straight_line = true;
+        plan.tests[0].inputs = json!({"n":["shared",4]});
+        assert!(view(&plan).is_none());
+        plan.tests[0].inputs = json!({"n":["computed",4]});
+        for value in [Some(6), Some(3), None] {
+            plan.tests[0].conditional = value;
+            assert!(view(&plan).is_none());
+        }
+    }
+
+    #[test]
     fn invalid_or_duplicate_choices_abstain_and_prediction_cannot_set_result() {
         let mut plan = Association {
             fields: 3,
+            straight_line: true,
             links: vec![],
             results: vec![],
             tests: vec![Predicate {

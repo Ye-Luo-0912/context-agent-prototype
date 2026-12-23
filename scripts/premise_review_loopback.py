@@ -30,7 +30,7 @@ async def run(binary, folder, name, quality, mode, *, action=None, caps=None, de
         targets = notes.get("calculation_targets")
         surfaces.append(dict(request=n, tool_bytes=len(encode(req.get("tools", [])))))
         if targets:
-            check(mode == "challenge" and n == 4 and not req.get("tools"), "unexpected investigator")
+            check(mode in {"challenge", "reconcile"} and n == 4 and not req.get("tools"), "unexpected investigator")
             rows = targets["premises"]
             check(len(rows) == len(set(p[0] for p in rows)) and 0 < len(rows) <= 8, "bad challenge menu")
             for number, address, condition, cases in rows:

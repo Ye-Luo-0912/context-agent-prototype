@@ -1,6 +1,6 @@
 //! Facts about replacements and their readbacks. These are neither
 //! completion proofs nor permission to retry an edit.
-use super::super::task_notes::verified::Opportunity;
+use super::super::task_notes::verified::{Opportunity, Reassessment};
 use super::*;
 use crate::execution::body_cache::compact_whole_read;
 use crate::execution::references_document;
@@ -898,42 +898,72 @@ impl RuntimeActor {
             let active = self.state.task_id?;
             if !now.exited
                 || !now.source_read_only
-                || !self
-                    .state
-                    .tasks
-                    .list_records()
-                    .iter()
-                    .rev()
-                    .filter(|task| task.id != active)
-                    .take(32)
-                    .any(|task| {
-                        let Some(old) = task.resume.latest_recipe_fact(recipe) else {
-                            return false;
-                        };
-                        old.ok
-                            && old.source_tool_name == "verify.run"
-                            && old
-                                .evidence_ref
-                                .as_deref()
-                                .is_some_and(|s| ArtifactLocator::parse_sealed(s).is_ok())
-                            && old.recipe_observation.as_deref().is_some_and(|prev| {
-                                prev.exited
-                                    && prev.source_read_only
-                                    && !prev.source_changed
-                                    && prev.probe == now.probe
-                                    && prev.source_scope == now.source_scope
-                                    && prev.source_digest == Some(digest)
-                            })
-                            && candidates
-                                .iter()
-                                .take(agent_contracts::MAX_TASK_NOTE_SOURCES - evidence.len())
-                                .all(|(path, version, _)| {
-                                    task.resume.fact_for(path).is_some_and(|fact| {
-                                        fact.kind == crate::execution::ResourceFactKind::FileBody
-                                            && fact.digest == *version
-                                    })
+                || now.source_changed
+                || output.metadata["verification_identity_stable"] == false
+            {
+                return None;
+            }
+            if self.services.reassess_notes && failure.is_none() {
+                match Opportunity::reassess(
+                    &turn.execution.task_notes,
+                    verified_probe,
+                    &output.call_id,
+                    &candidates,
+                    MAX_MEMORY_CARD_BYTES,
+                ) {
+                    Reassessment::Offer(offer) => return Some(offer),
+                    Reassessment::Keep => return None,
+                    Reassessment::NoRecord => {}
+                }
+            }
+            if !self
+                .state
+                .tasks
+                .list_records()
+                .iter()
+                .rev()
+                .filter(|task| task.id != active)
+                .take(32)
+                .any(|task| {
+                    let Some(old) = task.resume.latest_recipe_fact(recipe) else {
+                        return false;
+                    };
+                    // Exact-reuse fields are intentionally empty for some
+                    // native recipes. An attributed past process exit can
+                    // establish repetition without granting PASS reuse.
+                    let attributed = old.source_tool_name == "verify.run"
+                        || (old.source_tool_name.is_empty()
+                            && old.verification_identity.is_empty()
+                            && old.argument_digest.is_empty()
+                            && task.resume.procedural_verification_exit(
+                                old,
+                                std::slice::from_ref(verified_probe),
+                                None,
+                                false,
+                            ) == Some(0));
+                    old.ok
+                        && attributed
+                        && old.evidence_ref.as_deref().is_some_and(|s| {
+                            ArtifactLocator::parse_sealed(s).is_ok_and(|a| a.owner() == "process")
+                        })
+                        && old.recipe_observation.as_deref().is_some_and(|prev| {
+                            prev.exited
+                                && prev.source_read_only
+                                && !prev.source_changed
+                                && prev.probe == now.probe
+                                && prev.source_scope == now.source_scope
+                                && prev.source_digest == Some(digest)
+                        })
+                        && candidates
+                            .iter()
+                            .take(agent_contracts::MAX_TASK_NOTE_SOURCES - evidence.len())
+                            .all(|(path, version, _)| {
+                                task.resume.fact_for(path).is_some_and(|fact| {
+                                    fact.kind == crate::execution::ResourceFactKind::FileBody
+                                        && fact.digest == *version
                                 })
-                    })
+                            })
+                })
             {
                 return None;
             }
@@ -1026,6 +1056,7 @@ impl RuntimeActor {
                 return Some(Box::new(Opportunity {
                     message,
                     proposal: None,
+                    task_only: false,
                 }));
             }
             sources.pop();

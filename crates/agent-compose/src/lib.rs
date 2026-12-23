@@ -1522,10 +1522,12 @@ async fn compose_runtime(
             answer_review.as_deref() == Ok("linked"),
             answer_review.as_deref() == Ok("challenge"),
         )
+        .with_reconciliation(answer_review.as_deref() == Ok("reconcile"))
         .with_decision_notes(env.var("FOCUS_AGENT_DECISION_NOTES").as_deref() == Ok("1"))
         .with_rule_candidates(env.var("FOCUS_AGENT_DECISION_NOTES").as_deref() == Ok("candidate"))
         .with_verification_notes(env.var("FOCUS_AGENT_VERIFICATION_NOTES").as_deref() == Ok("1"))
         .with_delayed_notes(env.var("FOCUS_AGENT_VERIFICATION_NOTES").as_deref() == Ok("reuse"))
+        .with_note_reassessment(env.var("FOCUS_AGENT_VERIFICATION_NOTES").as_deref() == Ok("adapt"))
         .with_investigation_views(env.var("FOCUS_AGENT_INVESTIGATION_VIEWS").as_deref() == Ok("1"))
         .with_view_evidence(env.var("FOCUS_AGENT_VIEW_EVIDENCE").as_deref() == Ok("1"))
         .with_question_context(env.var("FOCUS_AGENT_QUESTION_CONTEXT").as_deref() == Ok("1"))

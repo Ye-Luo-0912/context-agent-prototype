@@ -172,9 +172,11 @@ pub struct RuntimeServices {
     pub(crate) grounded_fields: bool,
     pub(crate) link_fields: bool,
     pub(crate) challenge_fields: bool,
+    pub(crate) reconcile_fields: bool,
     rule_candidates: bool,
     verification_notes: bool,
     pub(crate) delayed_notes: bool,
+    pub(crate) reassess_notes: bool,
     decision_notes: bool,
     pub(crate) investigation_views: bool,
     view_evidence: bool,
@@ -428,9 +430,11 @@ impl RuntimeServices {
             grounded_fields: false,
             link_fields: false,
             challenge_fields: false,
+            reconcile_fields: false,
             rule_candidates: false,
             verification_notes: false,
             delayed_notes: false,
+            reassess_notes: false,
             decision_notes: false,
             investigation_views: false,
             view_evidence: false,
@@ -1020,6 +1024,7 @@ impl RuntimeServices {
     pub fn with_peer_review(mut self, enabled: bool) -> Self {
         self.link_fields = false;
         self.challenge_fields = false;
+        self.reconcile_fields = false;
         self.grounded_fields = false;
         self.resolve_fields = false;
         self.derive_fields = false;
@@ -1072,6 +1077,16 @@ impl RuntimeServices {
         }
         self.link_fields = enabled || challenge;
         self.challenge_fields = challenge;
+        self.reconcile_fields = false;
+        self
+    }
+
+    /// Reopen a field when a packed check contradicts both proposed values.
+    pub fn with_reconciliation(mut self, enabled: bool) -> Self {
+        if enabled {
+            self = self.with_evidence_links(true, true);
+        }
+        self.reconcile_fields = enabled;
         self
     }
 
@@ -1089,6 +1104,7 @@ impl RuntimeServices {
     pub fn with_verification_notes(mut self, enabled: bool) -> Self {
         self.verification_notes = enabled;
         self.delayed_notes = false;
+        self.reassess_notes = false;
         self
     }
 
@@ -1096,6 +1112,15 @@ impl RuntimeServices {
     /// successful check. Prior observations never authorize reuse.
     pub fn with_delayed_notes(mut self, enabled: bool) -> Self {
         self.delayed_notes = enabled;
+        self.reassess_notes = false;
+        self
+    }
+
+    /// A fresh check on changed inputs can prompt review of a matching
+    /// local note. The model still owns every edit or attention change.
+    pub fn with_note_reassessment(mut self, enabled: bool) -> Self {
+        self.delayed_notes |= enabled;
+        self.reassess_notes = enabled;
         self
     }
 

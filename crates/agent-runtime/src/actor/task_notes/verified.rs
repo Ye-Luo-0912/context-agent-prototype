@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 pub(in crate::actor) struct Opportunity {
     pub(in crate::actor) message: ModelMessage,
     pub(in crate::actor) proposal: Option<Proposal>,
+    pub(in crate::actor) task_only: bool,
 }
 
 pub(in crate::actor) struct Proposal {
@@ -17,6 +18,12 @@ pub(in crate::actor) struct Proposal {
     ids: Vec<String>,
 }
 
+pub(in crate::actor) enum Reassessment {
+    NoRecord,
+    Keep,
+    Offer(Box<Opportunity>),
+}
+
 pub(in crate::actor) struct Staged {
     proposal: Proposal,
     operation: OperationId,
@@ -24,6 +31,90 @@ pub(in crate::actor) struct Staged {
 }
 
 impl Opportunity {
+    /// A local revision hint carries no token, old text, or old evidence
+    /// handles. An ordinary put still needs the exact current revision.
+    pub(in crate::actor) fn reassess(
+        notes: &TaskNotes,
+        probe: &agent_contracts::VerificationProbe,
+        receipt: &str,
+        files: &[(&str, &str, &String)],
+        limit: usize,
+    ) -> Reassessment {
+        if files.is_empty() || files.len() >= agent_contracts::MAX_TASK_NOTE_SOURCES {
+            return Reassessment::Keep;
+        }
+        let mut matches = notes.entries.iter().filter_map(|note| {
+            if note.kind != TaskNoteKind::Work || note.basis.as_ref()?.scope != TaskNoteScope::Task
+            {
+                return None;
+            }
+            let (previous, sources) = note.evidence.split_first()?;
+            if !previous.ok
+                || previous.tool != "verify.run"
+                || previous.verification.as_ref() != Some(probe)
+            {
+                return None;
+            }
+            let sources = match sources.split_first() {
+                Some((e, rest))
+                    if !e.ok
+                        && e.tool == "verify.run"
+                        && e.verification.as_ref() == Some(probe) =>
+                {
+                    rest
+                }
+                _ => sources,
+            };
+            if files.len() != sources.len() {
+                return None;
+            }
+            let mut changed = Vec::new();
+            for (path, version, _) in files {
+                let prior = sources.iter().find_map(|source| {
+                    let [resource] = source.resources.as_slice() else {
+                        return None;
+                    };
+                    (source.ok
+                        && matches!(source.tool.as_str(), "fs.read" | "fs.write")
+                        && resource.path == *path)
+                        .then_some(resource.revision.as_deref())
+                        .flatten()
+                })?;
+                if prior != *version {
+                    changed.push(*path);
+                }
+            }
+            Some((note, changed))
+        });
+        let Some((note, changed)) = matches.next() else {
+            return Reassessment::NoRecord;
+        };
+        if changed.is_empty()
+            || matches.next().is_some()
+            || notes.attention(note) == TaskNoteAttention::Background
+        {
+            return Reassessment::Keep;
+        }
+        let ids: Vec<_> = std::iter::once(receipt)
+            .chain(files.iter().map(|(_, _, id)| id.as_str()))
+            .collect();
+        let text = json!({
+            "id":note.id, "expected_revision":note.revision,
+            "changed_since_note":changed, "recipe":probe.recipe_id, "evidence_call_ids":ids,
+            "optional":"A new check passed on changed inputs. Reassess the old work note before relying on it. Inspect with task.notes list, revise with put (kind=work, scope=task, current evidence), park with attention=background, or skip. A pass does not prove the old claim."
+        }).to_string();
+        if text.len() > limit {
+            return Reassessment::Keep;
+        }
+        let mut message = ModelMessage::user(text);
+        message.name = Some("verification_review".into());
+        Reassessment::Offer(Box::new(Self {
+            message,
+            proposal: None,
+            task_only: true,
+        }))
+    }
+
     pub(in crate::actor) fn verified(
         turn: &ActiveTurn,
         recipe: &str,
@@ -63,6 +154,7 @@ impl Opportunity {
         message.name = Some("verification_candidate".into());
         Some(Self {
             message,
+            task_only: true,
             proposal: Some(Proposal {
                 token,
                 revision: turn.execution.directive_revision,

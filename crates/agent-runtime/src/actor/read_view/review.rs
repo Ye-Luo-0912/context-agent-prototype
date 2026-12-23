@@ -298,6 +298,7 @@ impl ReadCheck {
         visible: &[FileBodyWindow],
         compact: bool,
         independent: bool,
+        reopened: Option<&(serde_json::Value, Vec<usize>)>,
     ) -> Option<ModelMessage> {
         let can_read = input.tool_schemas.iter().any(|t| t.name == "fs.read");
         if !self.review && !can_read {
@@ -361,7 +362,11 @@ impl ReadCheck {
             if !cited_gaps.is_empty() {
                 data["draft_mentions_gaps"] = json!(cited_gaps);
             }
-            let check = if independent {
+            let check = if let Some((remainder, indices)) = reopened {
+                data["draft_remainder"] = remainder.clone();
+                data["reopened_differences"] = json!(indices);
+                "Draft data only. Reconsider each missing field by difference number. Check the rule, units and inputs against the source. Use the implied value only if applicable, otherwise recompute or investigate. Preserve supported fields. Return the complete requested answer."
+            } else if independent {
                 data["draft_withheld"] = json!(true);
                 "Independently derive the requested answer from the original inputs and source pages. Check each branch and intermediate quantity, including units and rounding. Return the complete answer in the requested format."
             } else if compact {

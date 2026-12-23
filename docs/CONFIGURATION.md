@@ -153,6 +153,11 @@ version oracle. Configure them separately in the operator environment.
   Runtime checks the selected conditions and can apply an identical rule to
   other independently bound inputs. Its `challenge_review` is conditional
   evidence only. See [supported cases](AGENT_RUNTIME_SESSION.md#关联证据和检验反例).
+- `FOCUS_AGENT_ANSWER_REVIEW=reconcile` uses the same calls as `challenge`.
+  If independent inputs contradict both values, the parent can see a
+  [partial draft](AGENT_RUNTIME_SESSION.md#重新判断两份候选都受质疑的字段)
+  for that one decision. Both original numbers remain in the comparison.
+  This never edits the stored draft or supplies a final answer.
 
 Optional messages share the existing token and wire limits. The independent
 mode restores the draft if the note cannot fit. These switches do not raise
@@ -268,6 +273,14 @@ and matching file versions. The current task must actually run its own check.
 The earlier task contributes only a recurrence signal. Only current-task
 receipts can be saved. The model can also use `put` to write its own lesson
 or skip the offer. This does not share notes across tasks or sessions.
+
+With `FOCUS_AGENT_MEMORY_AUTONOMY=1`, `FOCUS_AGENT_VERIFICATION_NOTES=adapt`
+adds [local note reassessment](AGENT_RUNTIME_SESSION.md#来源换版后复核已有笔记)
+to `reuse`. A new successful check on changed inputs may identify an existing
+task-local work note. The model can inspect it, revise it using the current
+revision and evidence, move it to the background, or skip the suggestion.
+Both options can recognize an attributed prior exit even if the old result
+is ineligible for exact verification reuse. The current check is still required.
 
 ### Task note attention
 

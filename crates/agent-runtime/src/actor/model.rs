@@ -1781,7 +1781,7 @@ impl RuntimeActor {
                 "task.notes",
                 agent_contracts::PROJECT_MEMORY_TOOL,
             ] {
-                if offer.proposal.is_some() && name == agent_contracts::PROJECT_MEMORY_TOOL {
+                if offer.task_only && name == agent_contracts::PROJECT_MEMORY_TOOL {
                     continue;
                 }
                 if !requirements.iter().any(|r| r.tool_name == name) {
@@ -3610,6 +3610,13 @@ impl RuntimeActor {
                     .tool_schemas
                     .iter()
                     .any(super::task_notes::verified::offered)
+            } else if opportunity.task_only {
+                final_inputs
+                    .actual
+                    .input
+                    .tool_schemas
+                    .iter()
+                    .any(|spec| spec.name == "task.notes")
             } else {
                 ["task.notes", agent_contracts::PROJECT_MEMORY_TOOL]
                     .iter()
@@ -3799,7 +3806,8 @@ impl RuntimeActor {
         {
             // Only modify this temporary, already packed request. Restore
             // the draft and its exact charge if the review note cannot fit.
-            let independent = self.services.independent_recalculation
+            let can_reframe = (self.services.independent_recalculation
+                || self.services.reconcile_fields)
                 && final_inputs.counterfactual.is_none()
                 && materialized.required_misses.is_empty()
                 && reads.independent(
@@ -3807,39 +3815,57 @@ impl RuntimeActor {
                     &final_inputs.actual.input,
                     &final_inputs.actual.body_cache_stats.file_body_windows,
                 );
-            let original_total = final_inputs.actual.total;
-            let mut held = if independent {
-                let draft = final_inputs.actual.input.turn_frame.steps.pop();
-                final_inputs.actual.total = final_inputs.actual.cost();
-                draft
-            } else {
-                None
-            };
-            for compact in [false, true] {
-                let Some(message) = reads.message(
-                    turn,
-                    &final_inputs.actual.input,
-                    &final_inputs.actual.body_cache_stats.file_body_windows,
-                    compact,
-                    independent,
-                ) else {
-                    continue;
+            let independent = can_reframe && self.services.independent_recalculation;
+            let reopened = (can_reframe
+                && self.services.reconcile_fields
+                && review_included
+                && review_source_current)
+                .then(|| {
+                    turn.evidence_review
+                        .reopened_draft(&final_inputs.actual.input)
+                })
+                .flatten();
+            // A projected draft must travel with its review. If neither
+            // size fits, restore the original exchange and price normally.
+            'review: for projection in reopened.as_ref().map(Some).into_iter().chain([None]) {
+                let original_total = final_inputs.actual.total;
+                let held = if independent || projection.is_some() {
+                    let draft = final_inputs.actual.input.turn_frame.steps.pop();
+                    final_inputs.actual.total = final_inputs.actual.cost();
+                    draft
+                } else {
+                    None
                 };
-                let priced = final_inputs.price_state_note(
-                    message,
-                    extra_note_limit,
-                    wire.as_ref(),
-                    |input| self.closeout_body_bytes(input),
-                );
-                if final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut()) {
-                    mapped_reads = !compact && reads.complete_map();
-                    held = None;
-                    break;
+                for compact in [false, true] {
+                    let Some(message) = reads.message(
+                        turn,
+                        &final_inputs.actual.input,
+                        &final_inputs.actual.body_cache_stats.file_body_windows,
+                        compact,
+                        independent,
+                        projection,
+                    ) else {
+                        continue;
+                    };
+                    let priced = final_inputs.price_state_note(
+                        message,
+                        extra_note_limit,
+                        wire.as_ref(),
+                        |input| self.closeout_body_bytes(input),
+                    );
+                    if final_inputs.append_priced_state_note(
+                        priced,
+                        extra_note_limit,
+                        wire.as_mut(),
+                    ) {
+                        mapped_reads = !compact && reads.complete_map();
+                        break 'review;
+                    }
                 }
-            }
-            if let Some(draft) = held {
-                final_inputs.actual.input.turn_frame.steps.push(draft);
-                final_inputs.actual.total = original_total;
+                if let Some(draft) = held {
+                    final_inputs.actual.input.turn_frame.steps.push(draft);
+                    final_inputs.actual.total = original_total;
+                }
             }
         }
         if self.services.decision_notes()

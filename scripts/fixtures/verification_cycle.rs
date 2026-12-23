@@ -1,0 +1,59 @@
+//! One fixture-only focus transition. No model, input, approval or raw
+//! checkpoint edits. The trial uses agent-session for all actual turns.
+use agent_compose::operator_session::{compose_operator_session, configure_operator_autonomy};
+use agent_compose::operator_settings::Settings;
+use agent_compose::sessions::NamedSession;
+use agent_core::PolicyApprovalGate;
+use agent_runtime::CheckpointStore;
+use agent_workspace::TaskWorkspaceScope;
+use std::sync::Arc;
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> anyhow::Result<()> {
+    let profile = std::env::args().nth(1).unwrap();
+    let expected = std::env::args().nth(2).unwrap();
+    let settings = Settings::load(std::path::Path::new(&profile))?;
+    anyhow::ensure!(settings.workspace.canonicalize()? == std::env::current_dir()?.canonicalize()?);
+    let session = NamedSession::inspect(&settings.workspace, &settings.state_dir, "cycle").await?;
+    let _lock = session.acquire()?;
+    let scope = TaskWorkspaceScope::new(settings.isolation_sources.clone())?;
+    let plan = session.plan_with_scope(false, scope).await?;
+    let policy = settings.system_policy(plan.checkpoint.as_ref())?;
+    let runtime = compose_operator_session(
+        &settings,
+        Arc::new(PolicyApprovalGate::read_only()),
+        Some(&plan),
+        policy,
+    )
+    .await?
+    .runtime;
+    runtime.instance.start().await?;
+    configure_operator_autonomy(&runtime, &settings, true, None, None).await?;
+    session
+        .boot(&runtime.instance, &runtime.workspace, plan.checkpoint)
+        .await?;
+    let handle = runtime.handle();
+    let was = handle.status_snapshot().await?;
+    anyhow::ensure!(
+        was.focus_task_id.unwrap().to_string() == expected
+            && was.tasks.len() == 1
+            && was.active_turn_id.is_none()
+    );
+    handle
+        .set_focus("Audit the next rollout of the calculator".into())
+        .await?;
+    let snapshot = handle.status_snapshot().await?;
+    let id = snapshot.focus_task_id.unwrap();
+    anyhow::ensure!(was.focus_task_id != Some(id) && snapshot.tasks.len() == 2);
+    let requirements =
+        agent_runtime::work::with_task_management_requirement(&[])?.unwrap_or_default();
+    handle
+        .replace_task_tool_requirements(id, 0, requirements)
+        .await?;
+    let ck = runtime.instance.checkpoint_for_persistence().await?;
+    let store = CheckpointStore::new(runtime.workspace.state_dir().join("checkpoints"));
+    store.write_runtime_checkpoint(&ck).await?;
+    runtime.shutdown().await?;
+    println!("{id}");
+    Ok(())
+}

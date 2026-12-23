@@ -69,7 +69,7 @@ async def arm(binary, folder, name, quality, mode, *, action="ignore", delegate=
             allowed = {"fields", "pages", "input_rows"}
             if mode == "grounded":
                 allowed.add("constants")
-            if mode == "challenge":
+            if mode in {"challenge", "reconcile"}:
                 allowed.add("premises")
             check(n == 4 and mode != "resolve" and list(notes) == ["calculation_targets"]
                   and set(targets) == allowed and targets["fields"] == pointers, "not blind")
@@ -104,11 +104,13 @@ async def arm(binary, folder, name, quality, mode, *, action="ignore", delegate=
         return reply(case.sample_answer(), (1200, 0, 300))
 
     r = await reliability.run(binary, folder, name, quality,
-                              mode if mode in {"resolve","grounded","linked","challenge"} else "derive",
+                              mode if mode in {"resolve","grounded","linked","challenge","reconcile"} else "derive",
                               forward, caps, decision_notes="candidate" if mode == "candidate" else False)
     parent = 4 if r["requests"][3].get("derived") else 3
     decision = r["requests"][parent]
-    check(r["requests"][2]["child"] and decision["draft"] and r["reviews"] == 1, "wrong decision")
+    reopened = decision["notes"].get("source_review", {}).get("reopened_differences")
+    check(r["requests"][2]["child"] and (decision["draft"] or mode == "reconcile" and reopened)
+          and r["reviews"] == 1, "wrong decision")
     comparison = decision["notes"]["peer_comparison"]
     check([x[0] for x in comparison["numeric_differences"]] == pointers, "disputed fields changed")
     packet = decision["notes"].get("calculation_review", {})

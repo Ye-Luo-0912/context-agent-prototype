@@ -17,6 +17,8 @@ enum Step {
     AssertNoDiscoveryHint,
     AssertMemoryOpportunity,
     CheckDelayed(bool),
+    SkipRepeated,
+    ReviewChanged(u64),
     RetainVerification {
         wrong_token: bool,
         edit: Option<PathBuf>,
@@ -155,7 +157,57 @@ impl ModelTransport for Script {
                 assert!(discovery_hint.is_none());
                 Vec::new()
             }
+            Some(Step::ReviewChanged(revision)) => {
+                let msg = request
+                    .messages
+                    .iter()
+                    .find(|m| m.name.as_deref() == Some("verification_review"))
+                    .unwrap();
+                assert_eq!(msg.role, ModelRole::User);
+                assert!(!msg.content.contains("PRIVATE-FIRST"));
+                assert!(
+                    request
+                        .messages
+                        .iter()
+                        .all(|m| m.name.as_deref() != Some("verification_candidate"))
+                );
+                let card: Value = serde_json::from_str(&msg.content).unwrap();
+                assert!(card.get("candidate").is_none());
+                assert_eq!(card["expected_revision"], revision);
+                assert_eq!(card["changed_since_note"], json!([GOOD[0].0]));
+                assert_eq!(card["evidence_call_ids"], json!(["current-check", "page"]));
+                let args = if revision == 1 {
+                    json!({"op":"put","id":card["id"],"expected_revision":revision,"kind":"work",
+                        "scope":"task","text":"Recheck this deployment before reusing the rollup result.",
+                        "evidence_call_ids":card["evidence_call_ids"]})
+                } else {
+                    json!({"op":"attention","id":card["id"],"expected_revision":revision,"attention":"background"})
+                };
+                call("task.notes", "revision-choice", args)
+            }
+            Some(Step::SkipRepeated) => {
+                let message = request
+                    .messages
+                    .iter()
+                    .find(|m| m.name.as_deref() == Some("verification_candidate"))
+                    .unwrap();
+                let data: Value = serde_json::from_str(&message.content).unwrap();
+                assert_eq!(data["reuse_signal"]["reason"], "repeated_across_tasks");
+                assert!(
+                    request
+                        .messages
+                        .iter()
+                        .all(|m| m.name.as_deref() != Some("verification_review"))
+                );
+                Vec::new()
+            }
             Some(Step::CheckDelayed(accept)) => {
+                assert!(
+                    request
+                        .messages
+                        .iter()
+                        .all(|m| m.name.as_deref() != Some("verification_review"))
+                );
                 let card = request
                     .messages
                     .iter()
@@ -934,6 +986,15 @@ async fn find_load_exposes_cold_project_memory_one_decision_earlier() {
 
 #[tokio::test]
 async fn delayed_record_requires_a_different_task_and_same_observations() {
+    delayed_cycle("reuse").await;
+}
+
+#[tokio::test]
+async fn changed_verification_can_be_revised_then_parked_across_restarts() {
+    delayed_cycle("adapt").await;
+}
+
+async fn delayed_cycle(mode: &str) {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("project");
     seed_project(&root);
@@ -943,7 +1004,7 @@ async fn delayed_record_requires_a_different_task_and_same_observations() {
     let home = dir.path().join("sessions");
     let features = std::collections::BTreeMap::from([
         ("FOCUS_AGENT_MEMORY_AUTONOMY".into(), "1".into()),
-        ("FOCUS_AGENT_VERIFICATION_NOTES".into(), "reuse".into()),
+        ("FOCUS_AGENT_VERIFICATION_NOTES".into(), mode.into()),
     ]);
     let mut first = None;
     let mut owner = None;
@@ -953,11 +1014,15 @@ async fn delayed_record_requires_a_different_task_and_same_observations() {
         ("Later task", 2, true),
         ("Later task", 3, false),
         ("After a deployment", 4, false),
+        ("Later task", 5, false),
+        ("Later task", 6, false),
+        ("Later task", 7, false),
+        ("Later task", 8, false),
     ] {
-        if phase == 4 {
+        if phase == 4 || phase == 7 {
             write(
                 &root.join("workspace").join(GOOD[0].0),
-                &format!("{}\n# changed\n", GOOD[0].1),
+                &format!("{}\n# changed {phase}\n", GOOD[0].1),
             );
         }
         let mut actions = vec![
@@ -967,9 +1032,17 @@ async fn delayed_record_requires_a_different_task_and_same_observations() {
                 "current-check",
                 json!({"recipe_id":"rollup.baseline"}),
             ),
-            Step::CheckDelayed(offer),
+            match (mode, phase) {
+                // The third task independently verified the new bytes in phase 4.
+                // Earlier behavior can offer another record but never revise one.
+                ("reuse", 5 | 6) => Step::SkipRepeated,
+                ("adapt", 5) => Step::ReviewChanged(1),
+                ("adapt", 7) => Step::ReviewChanged(2),
+                _ => Step::CheckDelayed(offer),
+            },
         ];
-        if phase == 3 || phase == 4 {
+        let listed = matches!(phase, 3 | 4 | 6 | 8);
+        if listed {
             actions.splice(
                 0..0,
                 [
@@ -1009,7 +1082,16 @@ async fn delayed_record_requires_a_different_task_and_same_observations() {
         assert_eq!(task == *first.get_or_insert(task), phase < 2);
         let rows = turn(&runtime, "Verify the current files with rollup.baseline.").await;
         assert!(output(&rows, "current-check").ok);
-        assert_eq!(count(&rows, "task.notes"), usize::from(offer || phase >= 3));
+        let changed = mode == "adapt" && matches!(phase, 5 | 7);
+        assert_eq!(
+            count(&rows, "task.notes"),
+            usize::from(offer || listed || changed)
+        );
+        if changed {
+            assert_eq!(Some(task), owner);
+            let change = output(&rows, "revision-choice");
+            assert!(change.ok, "{}", change.summary);
+        }
         assert_eq!(count(&rows, PROJECT_MEMORY_TOOL), 0);
         if offer {
             owner = Some(task);
@@ -1027,17 +1109,20 @@ async fn delayed_record_requires_a_different_task_and_same_observations() {
                 );
             }
         }
-        if phase >= 3 {
+        if listed {
             let lookup = output(&rows, "lookup");
             assert!(lookup.ok);
             let data: Value = serde_json::from_str(&lookup.model_content).unwrap();
             assert_eq!(
                 data["notes"].as_array().unwrap().len(),
-                usize::from(phase == 3)
+                usize::from(phase != 4)
             );
-            if phase == 3 {
+            if phase != 4 {
                 assert_eq!(owner, Some(task));
-                assert_eq!(data["notes"][0]["note"]["revision"], 1);
+                assert_eq!(
+                    data["notes"][0]["note"]["revision"],
+                    if mode == "adapt" && phase > 4 { 2 } else { 1 }
+                );
                 assert_eq!(data["notes"][0]["note"]["task_id"], json!(task));
             } else {
                 assert_ne!(owner, Some(task));

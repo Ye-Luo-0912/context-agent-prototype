@@ -113,7 +113,7 @@ async def run(binary, folder, name, quality, mode, delegate=None, caps=None, *, 
     captured = []
     limits = dict(LIMITS, **(caps or {}))
     markers = (dict(MARKERS, calculation_source='"name":"calculation_source"')
-               if mode in {"derive", "grounded", "challenge"} else MARKERS)
+               if mode in {"derive", "grounded", "challenge", "reconcile"} else MARKERS)
 
     def record(_, i, request):
         messages = request["messages"]
@@ -127,7 +127,7 @@ async def run(binary, folder, name, quality, mode, delegate=None, caps=None, *, 
                       for m in messages[1:]), "parent context leaked")
             if derived:
                 expected = "Independently reconstruct disputed fields" if mode == "grounded" else "Return only compact JSON"
-                if mode == "challenge":
+                if mode in {"challenge", "reconcile"}:
                     expected = "Try to falsify"
                 check(messages[1].get("name") == "original_question" and
                       messages[-1]["content"].startswith(expected), "mixed reviewer contract")
@@ -175,7 +175,7 @@ async def run(binary, folder, name, quality, mode, delegate=None, caps=None, *, 
             configure(profile, "choice")
             settings = read(profile)
             settings["environment"].update(TOGETHER, FOCUS_AGENT_ANSWER_REVIEW=(
-                mode if mode in {"resolve", "derive", "grounded", "linked", "challenge"} else MODES[mode]))
+                mode if mode in {"resolve", "derive", "grounded", "linked", "challenge", "reconcile"} else MODES[mode]))
             if decision_notes:
                 settings["environment"]["FOCUS_AGENT_DECISION_NOTES"] = (
                     "candidate" if decision_notes == "candidate" else "1")
