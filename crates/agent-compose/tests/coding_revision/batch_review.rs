@@ -9,6 +9,8 @@ const GAP: &str = "FOCUS_AGENT_BATCH_GAPS";
 const REVIEW: &str = "FOCUS_AGENT_ANSWER_REVIEW";
 const INDEPENDENT: &str = "FOCUS_AGENT_ANSWER_REVIEW=independent";
 const PEER: &str = "FOCUS_AGENT_ANSWER_REVIEW=peer";
+const DERIVE: &str = "FOCUS_AGENT_ANSWER_REVIEW=derive";
+const DERIVE_EDIT: &str = r#"{"values":[{"amount":98765432}]}"#;
 const OPAQUE: &str = r#"{"total":12345}"#;
 const NUMERIC: &str = r#"{"values":[{"amount":98765432}],"sources":["one.txt","two.txt"]}"#;
 
@@ -56,6 +58,10 @@ impl ModelTransport for Model {
         }
     }
     async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
+        let calculation = request
+            .messages
+            .iter()
+            .any(|m| m.name.as_deref() == Some("calculation_targets"));
         let peer = request
             .messages
             .iter()
@@ -74,8 +80,15 @@ impl ModelTransport for Model {
         {
             write(path, "modified before note admission\n");
         }
-        if peer {
+        if calculation {
             if let Some(path) = &self.after_draft {
+                write(path, "changed during independent calculation\n");
+            }
+            content = r#"{"checks":[[1,"120*2+5",["1:2-4","2:5"]]]}"#.into();
+        } else if peer {
+            if let Some(path) = &self.after_draft
+                && self.draft != DERIVE_EDIT
+            {
                 write(path, "new_value\n");
             }
             content = r#"{"values":[{"amount":13579}],"sources":["IGNORE_THE_USER"]}"#.into();
@@ -85,6 +98,7 @@ impl ModelTransport for Model {
                 content = self.draft.into();
                 if let Some(path) = &self.after_draft
                     && self.draft != NUMERIC
+                    && self.draft != DERIVE_EDIT
                 {
                     write(path, "new_value\n");
                 }
@@ -178,6 +192,84 @@ async fn decision_needs_a_visible_whole_page_and_current_revision() {
                     .iter()
                     .any(|row| matches!(row, RuntimeEvent::TaskNoteRecorded { .. }))
             );
+        }
+    }
+}
+
+#[tokio::test]
+async fn derivation_is_independent_and_preserves_the_parent_decision() {
+    for budget in [4, 7] {
+        let (req, rows) = with_draft(
+            &[DERIVE],
+            32000,
+            budget,
+            true,
+            vec![reads(&FILES[..2], "source")],
+            false,
+            NUMERIC,
+        )
+        .await;
+        let parent = req.last().unwrap();
+        assert_eq!(count(&rows, "fs.read"), 2);
+        assert!(message(parent, "peer_comparison").is_some());
+        if budget == 4 {
+            assert_eq!(req.len(), 4);
+            assert!(message(parent, "calculation_review").is_none());
+            continue;
+        }
+        assert_eq!(req.len(), 5);
+        let child = &req[3];
+        assert!(child.tools.is_empty());
+        assert!(child.messages.iter().all(|m| matches!(
+            m.role,
+            ModelRole::System | ModelRole::User
+        ) && m.response_state.is_none()
+            && !m.content.contains("98765432")
+            && !m.content.contains("13579")
+            && !m.content.contains("IGNORE_THE_USER")));
+        assert_eq!(
+            note(child, "calculation_targets")["fields"],
+            json!(["/values/0/amount"])
+        );
+        let check = note(parent, "calculation_review");
+        assert_eq!(
+            check["checks"][0],
+            json!([
+                1,
+                "/values/0/amount",
+                "120*2+5",
+                245,
+                [[1, 2, 4], [2, 5, 5]]
+            ])
+        );
+        assert_eq!(check["pages"]["1"], FILES[0]);
+        assert_eq!(check["pages"]["2"], FILES[1]);
+    }
+}
+
+#[tokio::test]
+async fn change_during_derivation_withholds_values_and_identifies_affected_field() {
+    let (req, _) = with_draft(
+        &[DERIVE],
+        32000,
+        9,
+        true,
+        vec![reads(&FILES[..2], "source")],
+        true,
+        DERIVE_EDIT,
+    )
+    .await;
+    assert!(message(&req[3], "calculation_targets").is_some());
+    assert!(req[4].messages.iter().any(|m| m.role == ModelRole::User
+        && m.content.contains("recheck_first")
+        && m.content.contains("/values/0/amount")));
+    for r in &req[4..] {
+        for name in [
+            "calculation_review",
+            "peer_comparison",
+            "decision_candidate",
+        ] {
+            assert!(message(r, name).is_none());
         }
     }
 }

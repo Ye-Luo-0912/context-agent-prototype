@@ -124,6 +124,15 @@ version oracle. Configure them separately in the operator environment.
   asks the parent to assess each disputed field independently. Optional
   `name_matches` point to unique identifier occurrences in the numbered
   pages. They do not prove which calculation produced the value.
+- `FOCUS_AGENT_ANSWER_REVIEW=derive` adds at most one tool-free
+  reconstruction to `resolve` if numeric differences were actually packed.
+  It shares the existing budget and reserves a parent decision. The
+  reviewer gets the quoted question, numbered source pages and disputed
+  field addresses, without the two proposed values. A parent may receive
+  `calculation_review` with checked integer arithmetic and cited line
+  ranges. Operands, branch selection and citation relevance remain unverified.
+  Unconfirmed versions suppress both reports. This costs an additional
+  model request when dispatched and remains experimental.
 
 Optional messages share the existing token and wire limits. The independent
 mode restores the draft if the note cannot fit. These switches do not raise
@@ -209,6 +218,15 @@ limit. The saved finding is advisory and task-local. Project publication
 still needs its own authorization and receipt. With `resolve`, a delivered
 comparison may also offer a one-time `decision_note` message. The model
 can skip saving. See the [example](AGENT_RUNTIME_SESSION.md#保留有适用条件的判断).
+
+With `FOCUS_AGENT_ANSWER_REVIEW=derive` and `FOCUS_AGENT_MEMORY_AUTONOMY=1`,
+set `FOCUS_AGENT_DECISION_NOTES=candidate` to also allow a single provisional
+rule from the reconstruction. A `decision_candidate` is untrusted user-role
+data. The consuming parent may issue `task.notes` operation `retain` alone
+with a new `id`, the exact `candidate` token and optional `attention`.
+It creates a task-scoped note only after source checks and normal admission.
+To change the wording or choose other sources, use `decision` explicitly.
+The proposal expires after that decision. It never authorizes publication.
 
 ### Task note attention
 

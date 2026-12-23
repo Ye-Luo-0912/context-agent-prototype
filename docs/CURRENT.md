@@ -1,5 +1,7 @@
 # 当前事实与工作范围
 
+**2026-12-23 已接入数值推导、字段依赖和候选判断，默认关闭。** `FOCUS_AGENT_ANSWER_REVIEW=derive` 可在已有分歧后另做一次独立核算。配合自主记忆与 `FOCUS_AGENT_DECISION_NOTES=candidate`，父模型可显式保留提案。脚本验证了保存、重启、单文件换版及修订。最后三次实模只测核验请求，20 处数值分歧有 4 处形成可核算结果，其中 2 处正确。双方原本都算错的六处仍无正确新值，没有实模提案进入保存入口。另修复 `agent-session` 正常关闭时可能遗漏已排队的提交回执。[实验、失败样本和验证](reviews/derivation-20261223/REPORT.md) · [配置](CONFIGURATION.md#batch-read-gaps-and-answer-review)
+
 **2026-12-23 已接入同回合证据保留、逐项复核和带条件的判断笔记。** 三项均需显式开启。固定回放中，`FOCUS_AGENT_READ_BALANCE=hold` 把一次补读集齐的六份关键行保留到了最终请求。新实模配对两组均只答对 1/4。固定同一草稿和子答复时，`FOCUS_AGENT_ANSWER_REVIEW=resolve` 在 24 个场景中答对 18 个，原 `peer` 为 17 个。加上 `FOCUS_AGENT_DECISION_NOTES=1` 的组答对 16 个，五次邀请都没有产生主动记录。判断笔记的写入、换版、跨重启修订和独立发布已通过本地流程验证。另修复了英文复数来源在跨重启复验中的遗漏，沿用原有复验规则，实模成绩没有重算。[报告与反例](reviews/decision-evidence-20261223/REPORT.md) · [运行配置](CONFIGURATION.md#batch-read-gaps-and-answer-review)
 
 **2026-12-23 已接入补读后的证据调整和独立子复核，默认关闭。** 同一题固定两批读取后，在一对各 14 次决策的试验中，开启 `FOCUS_AGENT_READ_BALANCE=1` 后，后续同版同区间重读从 17 次降到 1 次，两组都答对 2/4。两题三种草稿下，普通复核、独立重算、`FOCUS_AGENT_ANSWER_REVIEW=peer` 分别答对 15、18、17 个场景，共 24 个场景。独立重算纠正 6 个、改错 3 个。每格仅一次，实模比较后另修了子答复代码块解析，仅做了离线复验。[使用条件](AGENT_RUNTIME_SESSION.md#首次批读后的缺口和答复复核)和[原始结果、脚本中断与限制](reviews/read-balance-peer-20261223/REPORT.md)

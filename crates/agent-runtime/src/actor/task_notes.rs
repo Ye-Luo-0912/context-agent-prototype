@@ -139,7 +139,8 @@ impl RuntimeActor {
             AgentError::InvalidRequest("task notes require an active turn".into())
         })?;
         match request {
-            TaskNoteRequest::Decision { .. }
+            TaskNoteRequest::Retain { .. }
+            | TaskNoteRequest::Decision { .. }
             | TaskNoteRequest::Attention { .. }
             | TaskNoteRequest::List { .. } => Err(AgentError::InvalidRequest(
                 "creating a task note requires a put operation".into(),
@@ -217,7 +218,10 @@ impl RuntimeActor {
             .as_ref()
             .ok_or_else(|| AgentError::InvalidRequest("no active note turn".into()))?;
         let notes = &turn.execution.task_notes;
-        let decision = matches!(&request, TaskNoteRequest::Decision { .. });
+        let decision = matches!(
+            &request,
+            TaskNoteRequest::Decision { .. } | TaskNoteRequest::Retain { .. }
+        );
         if decision
             && (!self.services.decision_notes()
                 || !turn
@@ -231,7 +235,8 @@ impl RuntimeActor {
         }
         let attention = match &request {
             TaskNoteRequest::Attention { attention, .. } => Some(*attention),
-            TaskNoteRequest::Decision { attention, .. }
+            TaskNoteRequest::Retain { attention, .. }
+            | TaskNoteRequest::Decision { attention, .. }
             | TaskNoteRequest::Put { attention, .. } => *attention,
             TaskNoteRequest::List { .. } => None,
         };
@@ -273,6 +278,19 @@ impl RuntimeActor {
                 ));
             }
         }
+        let request = if matches!(request, TaskNoteRequest::Retain { .. }) {
+            self.services
+                .rule_candidates()
+                .then(|| turn.evidence_review.retain_candidate(turn, request))
+                .flatten()
+                .ok_or_else(|| {
+                    AgentError::InvalidRequest(
+                        "no matching candidate in the consumed request".into(),
+                    )
+                })?
+        } else {
+            request
+        };
         let request = if decision {
             request
                 .decision_finding()

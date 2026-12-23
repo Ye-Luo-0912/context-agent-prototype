@@ -829,6 +829,34 @@ fn emit(output: &Output, value: Value) -> anyhow::Result<()> {
         .try_send(bytes)
         .map_err(|_| anyhow::anyhow!("session output blocked or closed"))
 }
+// The idle probe can win immediately after TurnCompleted, while the
+// corresponding commit barrier is still queued. Once shutdown succeeds
+// forward the remaining durable events in receiver order before session_end.
+// This is observation only. The Core journal still determines delivery.
+fn emit_goal_tail(
+    events: &mut tokio::sync::broadcast::Receiver<agent_contracts::RuntimeEventEnvelope>,
+    output: &Output,
+) -> anyhow::Result<()> {
+    use tokio::sync::broadcast::error::TryRecvError;
+    if output.is_none() {
+        return Ok(());
+    }
+    for _ in 0..events.len() {
+        match events.try_recv() {
+            Ok(event) if !event.event.is_live_only() => {
+                emit(output, json!({"kind":"event","event":event}))?
+            }
+            Ok(_) => {}
+            Err(TryRecvError::Lagged(count)) => emit(
+                output,
+                json!({"kind":"event_gap","dropped":count,"resync_required":true,"authoritative_source":"Core journal and status"}),
+            )?,
+            Err(TryRecvError::Empty | TryRecvError::Closed) => break,
+        }
+    }
+    Ok(())
+}
+
 fn output_worker() -> (
     std_mpsc::SyncSender<Vec<u8>>,
     std_mpsc::Receiver<std::io::Result<()>>,
@@ -1303,6 +1331,11 @@ async fn run(
     let shutdown = tokio::time::timeout(Duration::from_secs(30), runtime.shutdown()).await;
     let shutdown_ok = matches!(shutdown, Ok(Ok(())));
     let cleanup_ok = cleanup.is_ok();
+    let tail_output = if shutdown_ok && outcome.is_ok() && goal_task.is_some() {
+        emit_goal_tail(&mut events, &output)
+    } else {
+        Ok(())
+    };
     let answer = match goal_task.zip(answer_run) {
         Some((task, run)) if shutdown_ok => committed_answer(traces, run, task).await,
         _ => Ok(None),
@@ -1333,6 +1366,7 @@ async fn run(
         }
     }
     goal_output?;
+    tail_output?;
     outcome?;
     if !cleanup_ok || !shutdown_ok {
         bail!("session cleanup/checkpoint shutdown failed; inspect preserved Core state");
@@ -1810,6 +1844,48 @@ fn run_via_backend(options: &SessionOptions, backend_url: &str) -> anyhow::Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn goal_tail_forwards_only_pending_events_and_preserves_gaps() {
+        use agent_contracts::{RuntimeCommitKind, RuntimeEventEnvelope};
+        let run_id = agent_contracts::RunId::new();
+        let row = |seq, event| RuntimeEventEnvelope {
+            run_id,
+            seq,
+            timestamp_ms: 0,
+            event,
+        };
+        let (tx, mut events) = tokio::sync::broadcast::channel(2);
+        let (output, rx) = std_mpsc::sync_channel(8);
+        let output = Some(output);
+        tx.send(row(1, RuntimeEvent::TurnCompleted)).unwrap();
+        events.try_recv().unwrap();
+        tx.send(row(
+            2,
+            RuntimeEvent::RuntimeCommitBarrier {
+                kind: RuntimeCommitKind::Turn,
+                checkpoint_sequence: None,
+                turn: None,
+            },
+        ))
+        .unwrap();
+        emit_goal_tail(&mut events, &output).unwrap();
+        emit_goal_tail(&mut events, &output).unwrap();
+        let next = || serde_json::from_slice::<Value>(&rx.try_recv().unwrap()).unwrap();
+        let barrier = next();
+        assert_eq!(barrier["event"]["seq"], 2);
+        assert_eq!(barrier["event"]["event"]["type"], "runtime_commit_barrier");
+        assert!(rx.try_recv().is_err());
+        for seq in 3..=5 {
+            tx.send(row(seq, RuntimeEvent::TurnCompleted)).unwrap();
+        }
+        drop(tx);
+        emit_goal_tail(&mut events, &output).unwrap();
+        assert_eq!(next()["kind"], "event_gap");
+        assert_eq!(next()["event"]["seq"], 4);
+        assert_eq!(next()["event"]["seq"], 5);
+    }
+
     #[test]
     fn checkpoint_collection_is_offline_and_exclusive() {
         let gc = "--gc-checkpoint-bodies".to_owned();

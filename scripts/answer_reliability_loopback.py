@@ -112,23 +112,35 @@ async def run(binary, folder, name, quality, mode, delegate=None, caps=None, *, 
     revisions = project_snapshot(project)
     captured = []
     limits = dict(LIMITS, **(caps or {}))
+    markers = dict(MARKERS, calculation_source='"name":"calculation_source"') if mode == "derive" else MARKERS
 
     def record(_, i, request):
         messages = request["messages"]
         child = any(m.get("name") == "source_page" for m in messages)
+        derived = any(m.get("name") == "calculation_source" for m in messages)
         draft_seen = any(m["role"] == "assistant" and m.get("content") == draft for m in messages)
-        if child:
-            check(not request.get("tools") and len(messages) == len(batch)+2
+        if child or derived:
+            check(not request.get("tools") and len(messages) == len(batch)+2+2*int(derived)
                   and messages[0]["role"] == "system" and not draft_seen, "invalid child surface")
             check(all(m["role"] == "user" and not m.get("tool_calls") and not m.get("tool_call_id")
                       for m in messages[1:]), "parent context leaked")
-            check([m["content"] for m in messages[1:] if m.get("name") != "source_page"] == [instruction],
+            if derived:
+                check(messages[1].get("name") == "original_question" and
+                      messages[-1]["content"].startswith("Return only compact JSON"), "mixed reviewer contract")
+            evidence = messages[1:-1] if derived else messages[1:]
+            check([m["content"] for m in evidence if m.get("name") not in
+                   {"source_page", "calculation_source", "calculation_targets"}] == [instruction],
                   "wrong independent task")
         notes = {m["name"]: json.loads(m["content"]) for m in messages
-                 if m.get("name") in {"source_review", "peer_comparison", "decision_note"} and m["role"] == "user"}
+                 if m.get("name") in {"source_review", "peer_comparison", "decision_note", "calculation_targets",
+                                      "calculation_review", "decision_candidate"} and m["role"] == "user"}
         check(i == len(captured), "unexpected request ordering")
         captured.append(dict(child=child, draft=draft_seen, notes=notes,
-                             raw_pages=[m["content"] for m in messages if m.get("name") == "source_page"]))
+                             raw_pages=[m["content"] for m in messages
+                                        if m.get("name") in {"source_page", "calculation_source"}]))
+        if derived:
+            check(list(notes) == ["calculation_targets"] and not child, "other candidate data crossed")
+            captured[-1]["derived"] = True
 
     def forward(_, request):
         if len(captured) <= 2 or delegate is None:
@@ -151,16 +163,17 @@ async def run(binary, folder, name, quality, mode, delegate=None, caps=None, *, 
                                                          total_tokens=1500)) as (_, endpoint):
         relay = CredentialRelay(upstream=endpoint, credential="scripted", model=MODEL,
                                 attempt_ledger_path=folder/"attempts.jsonl", ledger_identity=folder.name,
-                                request_context_markers=MARKERS, trace_wire_prefix=True, **limits)
+                                request_context_markers=markers, trace_wire_prefix=True, **limits)
         try:
             profile = native_profile(folder, project, relay.base_url, MODEL, memory=True,
                                      extra_tools=("fs.read", "task.notes", "project.memory"))
             configure(profile, "choice")
             settings = read(profile)
             settings["environment"].update(TOGETHER, FOCUS_AGENT_ANSWER_REVIEW=(
-                "resolve" if mode == "resolve" else MODES[mode]))
+                mode if mode in {"resolve", "derive"} else MODES[mode]))
             if decision_notes:
-                settings["environment"]["FOCUS_AGENT_DECISION_NOTES"] = "1"
+                settings["environment"]["FOCUS_AGENT_DECISION_NOTES"] = (
+                    "candidate" if decision_notes == "candidate" else "1")
             settings["max_decisions"] = limits["max_requests"]
             write_json(profile, settings)
             outcome = await native_turn(binary, folder, project, profile, relay.token, "audit", instruction,
@@ -190,9 +203,12 @@ async def run(binary, folder, name, quality, mode, delegate=None, caps=None, *, 
               and all(u[k] == a[k] for k in TOKENS) and u["retries"] == 0 and u["attempts"] == 1,
               "usage does not match operation")
         pages = req.pop("raw_pages")
-        check(req["child"] == (u["role"] == "evidence_review") == a["context_marker_presence"]["source_page"],
+        derived = req.get("derived", False)
+        check(req["child"] == a["context_marker_presence"]["source_page"]
+              and derived == a["context_marker_presence"].get("calculation_source", False)
+              and (req["child"] or derived) == (u["role"] == "evidence_review"),
               "child attribution mismatch")
-        if req["child"]:
+        if req["child"] or derived:
             check(pages == [o["model_content"] for o in reads[:len(batch)]], "reviewer saw other pages")
         req.update(n=a["attempt"], bytes=a["input_bytes"], digest=a["request_sha256"])
     answer = (review.get("answer") or {}).get("text", "") if delivered else ""

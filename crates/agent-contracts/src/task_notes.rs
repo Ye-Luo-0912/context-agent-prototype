@@ -100,6 +100,14 @@ pub enum TaskNoteRequest {
         expected_revision: u64,
         attention: TaskNoteAttention,
     },
+    /// Explicit acceptance of a single offered task-local rule. The
+    /// candidate carries neither permission nor an existing note revision.
+    Retain {
+        id: String,
+        candidate: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        attention: Option<TaskNoteAttention>,
+    },
     /// A proposed interpretation of whole files, including its limits.
     /// Persisted as a normal source-bound finding after Runtime admission.
     Decision {
@@ -136,6 +144,7 @@ pub enum TaskNoteRequest {
 #[serde(deny_unknown_fields)]
 struct TaskNoteArguments {
     op: String,
+    candidate: Option<String>,
     id: Option<String>,
     expected_revision: Option<u64>,
     attention: Option<TaskNoteAttention>,
@@ -150,6 +159,34 @@ struct TaskNoteArguments {
 
 impl TaskNoteArguments {
     fn request(self) -> AgentResult<TaskNoteRequest> {
+        if self.op == "retain" {
+            let invalid = || {
+                AgentError::InvalidRequest(
+                    "task.notes retain needs a new id, candidate and optional attention".into(),
+                )
+            };
+            if self.kind.is_some()
+                || self.scope.is_some()
+                || self.text.is_some()
+                || self.expected_revision.is_some_and(|r| r != 0)
+                || self.applies_when.is_some()
+                || self.rejected.is_some()
+                || self.evidence_paths.is_some()
+                || self.evidence_call_ids.is_some()
+            {
+                return Err(invalid());
+            }
+            return Ok(TaskNoteRequest::Retain {
+                id: self.id.ok_or_else(invalid)?,
+                candidate: self.candidate.ok_or_else(invalid)?,
+                attention: self.attention,
+            });
+        }
+        if self.candidate.is_some() {
+            return Err(AgentError::InvalidRequest(
+                "candidate is only supported by retain".into(),
+            ));
+        }
         if self.op == "decision" {
             let required = || {
                 AgentError::InvalidRequest(
@@ -285,6 +322,12 @@ impl TaskNoteRequest {
 
     pub fn validate(&self) -> Result<(), String> {
         match self {
+            Self::Retain { id, candidate, .. } => {
+                validate_note_id(id)?;
+                if candidate.len() != 32 || !candidate.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    return Err("retain requires the exact offered candidate ID".into());
+                }
+            }
             Self::Decision { .. } => {
                 self.decision_finding()?;
             }

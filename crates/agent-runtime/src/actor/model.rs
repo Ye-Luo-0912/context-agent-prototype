@@ -1866,6 +1866,19 @@ impl RuntimeActor {
             ops.push(serde_json::json!("attention"));
             if self.services.decision_notes() {
                 ops.push(serde_json::json!("decision"));
+                if self.services.rule_candidates()
+                    && self
+                        .state
+                        .turn
+                        .as_ref()
+                        .is_some_and(|t| t.evidence_review.has_candidate())
+                {
+                    ops.push(serde_json::json!("retain"));
+                    properties["candidate"] = serde_json::json!({
+                        "type":"string","minLength":32,"maxLength":32,
+                        "description":"Only for retain. Copy unverified_candidate and choose a new task-local id. Optional attention. No publication."
+                    });
+                }
                 properties["applies_when"] = serde_json::json!({
                     "type":"string","minLength":1,"maxLength":agent_contracts::MAX_TASK_NOTE_TEXT,
                     "description":"For op=decision only. Save a useful rule with id, expected_revision, text, applies_when, rejected and evidence_paths from whole files visible now. Use single lines, up to 400 characters including labels. Task-local."
@@ -3386,6 +3399,30 @@ impl RuntimeActor {
             .and_then(|(review, note)| review.file_review_handoff(turn_id, &note.message));
         let review_included =
             final_inputs.append_priced_state_note(report, extra_note_limit, wire.as_mut());
+        let mut candidate_included = false;
+        if self.services.derive_fields
+            && review_included
+            && let Some(review) = evidence_review.as_ref()
+            && let Some((calculation, candidate)) =
+                self.derivation_notes(review, &final_inputs.actual.input)
+        {
+            let priced = final_inputs.price_state_note(
+                calculation,
+                extra_note_limit,
+                wire.as_ref(),
+                |input| self.closeout_body_bytes(input),
+            );
+            if final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut())
+                && let Some(note) = candidate
+            {
+                let priced =
+                    final_inputs.price_state_note(note, extra_note_limit, wire.as_ref(), |input| {
+                        self.closeout_body_bytes(input)
+                    });
+                candidate_included =
+                    final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+            }
+        }
         // Keep operator-selected file names out of the system and tool prefix.
         if let Some(decisions) = self.research_offer()
             && surface_plan
@@ -3768,6 +3805,7 @@ impl RuntimeActor {
             }
         }
         if self.services.decision_notes()
+            && !self.services.derive_fields
             && review_included
             && let Some(review) = evidence_review.as_ref()
             && let Some(note) = self.decision_note_hint(review, &final_inputs.actual.input)
@@ -3957,6 +3995,34 @@ impl RuntimeActor {
         // Quote the wire-repacked parent and its minimum advisory only after
         // bounded wire repacking succeeds, so oversized pre-repack frames never
         // poison `skipped_call` or bypass cumulative budget admission.
+        if self.services.derive_fields
+            && review_included
+            && review_source_current
+            && materialized.required_misses.is_empty()
+            && final_inputs.counterfactual.is_none()
+            && let Some(review) = evidence_review.as_ref()
+            && let Some(result) = self.derivation_packet(
+                review,
+                &final_inputs.actual.input,
+                &final_inputs.actual.body_cache_stats,
+                extra_note_limit,
+            )
+        {
+            match result {
+                Ok(packet) => {
+                    if !self.yield_to_steering(0, op_tx).await {
+                        self.dispatch_evidence_review(packet, op_tx).await;
+                    }
+                    return;
+                }
+                Err(reason) => {
+                    let _ = self
+                        .core
+                        .emit_warning(format!("Independent calculation skipped: {reason}"))
+                        .await;
+                }
+            }
+        }
         if materialized.required_misses.is_empty()
             && let Some(review) = Box::pin(self.prepare_evidence_review(
                 &final_inputs.actual.input,
@@ -4357,6 +4423,9 @@ impl RuntimeActor {
             turn.background_roll_seen |= exchanges(&input.turn_frame) < exchanges(&turn.turn_frame);
         }
         turn.project_recall.maintenance_offered |= memory_included;
+        if candidate_included {
+            turn.evidence_review.offered_candidate(operation_id);
+        }
         if let Some(key) = watch_shown {
             turn.project_recall.watches_shown.push(key);
         }

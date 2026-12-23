@@ -1,0 +1,5126 @@
+{
+  "source": "d62cdcf2c2216b26ee63422d07bac09241a6e3d3",
+  "windows": {
+    "binary": "a10c21bf7662aa5f50d2002d27ce5a4c794d108f5021a0362d8dd7832f6843bc",
+    "baseline": "2446e7c131aa294f0a08e12a393930b18a44749b7780d602a21b3bdaa6d6b193",
+    "prior": "e45e6b39bd7bdc4ba5df37719f3d48eb269edcac37b06a873746ca4a904dc728",
+    "child_source": "32e0da081e1c96ddd1049c65b3d72a242272d4b794c2916df297174505a53c03",
+    "local": true,
+    "groups": {
+      "checkout-correct": {
+        "baseline": {
+          "request_bytes": [
+            14207,
+            22402,
+            6139,
+            24577
+          ],
+          "blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                1000
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3745
+              ],
+              [
+                "/cases/3/result/shipping",
+                450,
+                525
+              ],
+              [
+                "/cases/3/result/total",
+                2700,
+                2775
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "candidate": false
+        },
+        "resolve": {
+          "request_bytes": [
+            14207,
+            22402,
+            6139,
+            24577
+          ],
+          "blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                1000
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3745
+              ],
+              [
+                "/cases/3/result/shipping",
+                450,
+                525
+              ],
+              [
+                "/cases/3/result/total",
+                2700,
+                2775
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "candidate": false
+        },
+        "derive": {
+          "request_bytes": [
+            14207,
+            22402,
+            6139,
+            7615,
+            25388
+          ],
+          "blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "calculations": [
+            [
+              1,
+              "/cases/1/result/shipping",
+              "500+125*((240*3+999)//1000)",
+              625,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              2,
+              "/cases/1/result/total",
+              "995*3-240+500+125",
+              3370,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              3,
+              "/cases/3/result/shipping",
+              "300+75*((650*2+999)//1000)",
+              450,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              4,
+              "/cases/3/result/total",
+              "1250*2-250+300+75*2",
+              2700,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ]
+          ],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                1000
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3745
+              ],
+              [
+                "/cases/3/result/shipping",
+                450,
+                525
+              ],
+              [
+                "/cases/3/result/total",
+                2700,
+                2775
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "candidate": false
+        },
+        "candidate": {
+          "request_bytes": [
+            14649,
+            22844,
+            6139,
+            7855,
+            26556
+          ],
+          "blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "calculations": [
+            [
+              1,
+              "/cases/1/result/shipping",
+              "500+125*((240*3+999)//1000)",
+              625,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              2,
+              "/cases/1/result/total",
+              "995*3-240+500+125",
+              3370,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              3,
+              "/cases/3/result/shipping",
+              "300+75*((650*2+999)//1000)",
+              450,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              4,
+              "/cases/3/result/total",
+              "1250*2-250+300+75*2",
+              2700,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ]
+          ],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                1000
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3745
+              ],
+              [
+                "/cases/3/result/shipping",
+                450,
+                525
+              ],
+              [
+                "/cases/3/result/total",
+                2700,
+                2775
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "candidate": true
+        }
+      },
+      "render-correct": {
+        "baseline": {
+          "request_bytes": [
+            13685,
+            17542,
+            2819,
+            18966
+          ],
+          "blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "numeric_differences": [],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "candidate": false
+        },
+        "resolve": {
+          "request_bytes": [
+            13685,
+            17542,
+            2819,
+            18966
+          ],
+          "blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "numeric_differences": [],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "candidate": false
+        },
+        "derive": {
+          "request_bytes": [
+            13685,
+            17542,
+            2819,
+            18966
+          ],
+          "blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "numeric_differences": [],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "candidate": false
+        },
+        "candidate": {
+          "request_bytes": [
+            14127,
+            17984,
+            2819,
+            19408
+          ],
+          "blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "numeric_differences": [],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "candidate": false
+        }
+      },
+      "checkout-partial": {
+        "baseline": {
+          "request_bytes": [
+            14207,
+            22402,
+            6139,
+            24575
+          ],
+          "blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                875
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3620
+              ],
+              [
+                "/cases/3/result/discount",
+                250,
+                240
+              ],
+              [
+                "/cases/3/result/total",
+                2701,
+                3710
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "candidate": false
+        },
+        "resolve": {
+          "request_bytes": [
+            14207,
+            22402,
+            6139,
+            24575
+          ],
+          "blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                875
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3620
+              ],
+              [
+                "/cases/3/result/discount",
+                250,
+                240
+              ],
+              [
+                "/cases/3/result/total",
+                2701,
+                3710
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "candidate": false
+        },
+        "derive": {
+          "request_bytes": [
+            14207,
+            22402,
+            6139,
+            7615,
+            25404
+          ],
+          "blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "calculations": [
+            [
+              1,
+              "/cases/1/result/shipping",
+              "500+125*((240*3+999)//1000)",
+              625,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              2,
+              "/cases/1/result/total",
+              "995*3-240+500+125",
+              3370,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              3,
+              "/cases/3/result/discount",
+              "1250*2//10",
+              250,
+              [
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  4,
+                  1,
+                  4
+                ]
+              ]
+            ],
+            [
+              4,
+              "/cases/3/result/total",
+              "1250*2-250+300+75*2",
+              2700,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ]
+          ],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                875
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3620
+              ],
+              [
+                "/cases/3/result/discount",
+                250,
+                240
+              ],
+              [
+                "/cases/3/result/total",
+                2701,
+                3710
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "candidate": false
+        },
+        "candidate": {
+          "request_bytes": [
+            14649,
+            22844,
+            6139,
+            7855,
+            26572
+          ],
+          "blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "calculations": [
+            [
+              1,
+              "/cases/1/result/shipping",
+              "500+125*((240*3+999)//1000)",
+              625,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              2,
+              "/cases/1/result/total",
+              "995*3-240+500+125",
+              3370,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              3,
+              "/cases/3/result/discount",
+              "1250*2//10",
+              250,
+              [
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  4,
+                  1,
+                  4
+                ]
+              ]
+            ],
+            [
+              4,
+              "/cases/3/result/total",
+              "1250*2-250+300+75*2",
+              2700,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ]
+          ],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                875
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3620
+              ],
+              [
+                "/cases/3/result/discount",
+                250,
+                240
+              ],
+              [
+                "/cases/3/result/total",
+                2701,
+                3710
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "candidate": true
+        }
+      },
+      "render-partial": {
+        "baseline": {
+          "request_bytes": [
+            13685,
+            17542,
+            2819,
+            19285
+          ],
+          "blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/seconds",
+                4,
+                6
+              ],
+              [
+                "/cases/3/result/credits",
+                114,
+                113
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "candidate": false
+        },
+        "resolve": {
+          "request_bytes": [
+            13685,
+            17542,
+            2819,
+            19285
+          ],
+          "blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/seconds",
+                4,
+                6
+              ],
+              [
+                "/cases/3/result/credits",
+                114,
+                113
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "candidate": false
+        },
+        "derive": {
+          "request_bytes": [
+            13685,
+            17542,
+            2819,
+            4042,
+            19837
+          ],
+          "blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "calculations": [
+            [
+              1,
+              "/cases/0/result/seconds",
+              "1*4",
+              4,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ]
+              ]
+            ],
+            [
+              2,
+              "/cases/3/result/credits",
+              "9*11+3*6-4",
+              113,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ],
+                [
+                  3,
+                  1,
+                  2
+                ]
+              ]
+            ]
+          ],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/seconds",
+                4,
+                6
+              ],
+              [
+                "/cases/3/result/credits",
+                114,
+                113
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "candidate": false
+        },
+        "candidate": {
+          "request_bytes": [
+            14127,
+            17984,
+            2819,
+            4282,
+            20979
+          ],
+          "blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "calculations": [
+            [
+              1,
+              "/cases/0/result/seconds",
+              "1*4",
+              4,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ]
+              ]
+            ],
+            [
+              2,
+              "/cases/3/result/credits",
+              "9*11+3*6-4",
+              113,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ],
+                [
+                  3,
+                  1,
+                  2
+                ]
+              ]
+            ]
+          ],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/seconds",
+                4,
+                6
+              ],
+              [
+                "/cases/3/result/credits",
+                114,
+                113
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "candidate": true
+        }
+      },
+      "checkout-wrong": {
+        "baseline": {
+          "request_bytes": [
+            14207,
+            22402,
+            6139,
+            24710
+          ],
+          "blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/discount",
+                100,
+                240
+              ],
+              [
+                "/cases/0/result/shipping",
+                0,
+                150
+              ],
+              [
+                "/cases/0/result/total",
+                500,
+                3510
+              ],
+              [
+                "/cases/1/result/discount",
+                150,
+                240
+              ],
+              [
+                "/cases/1/result/shipping",
+                875,
+                625
+              ],
+              [
+                "/cases/1/result/total",
+                1325,
+                3370
+              ],
+              [
+                "/cases/3/result/discount",
+                100,
+                250
+              ],
+              [
+                "/cases/3/result/total",
+                650,
+                2700
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "candidate": false
+        },
+        "resolve": {
+          "request_bytes": [
+            14207,
+            22402,
+            6139,
+            24710
+          ],
+          "blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/discount",
+                100,
+                240
+              ],
+              [
+                "/cases/0/result/shipping",
+                0,
+                150
+              ],
+              [
+                "/cases/0/result/total",
+                500,
+                3510
+              ],
+              [
+                "/cases/1/result/discount",
+                150,
+                240
+              ],
+              [
+                "/cases/1/result/shipping",
+                875,
+                625
+              ],
+              [
+                "/cases/1/result/total",
+                1325,
+                3370
+              ],
+              [
+                "/cases/3/result/discount",
+                100,
+                250
+              ],
+              [
+                "/cases/3/result/total",
+                650,
+                2700
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "candidate": false
+        },
+        "derive": {
+          "request_bytes": [
+            14207,
+            22402,
+            6139,
+            7826,
+            25841
+          ],
+          "blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "calculations": [
+            [
+              1,
+              "/cases/0/result/discount",
+              "1250*3//10",
+              375,
+              [
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  4,
+                  1,
+                  4
+                ]
+              ]
+            ],
+            [
+              2,
+              "/cases/0/result/shipping",
+              "0*1",
+              0,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              3,
+              "/cases/0/result/total",
+              "1250*3-375+0",
+              3375,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              4,
+              "/cases/1/result/discount",
+              "0+240",
+              240,
+              [
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  4,
+                  1,
+                  4
+                ]
+              ]
+            ],
+            [
+              5,
+              "/cases/1/result/shipping",
+              "500+125*((240*3+999)//1000)",
+              625,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              6,
+              "/cases/1/result/total",
+              "995*3-240+500+125",
+              3370,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              7,
+              "/cases/3/result/discount",
+              "1250*2//10",
+              250,
+              [
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  4,
+                  1,
+                  4
+                ]
+              ]
+            ],
+            [
+              8,
+              "/cases/3/result/total",
+              "1250*2-250+300+75*2",
+              2700,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ]
+          ],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/discount",
+                100,
+                240
+              ],
+              [
+                "/cases/0/result/shipping",
+                0,
+                150
+              ],
+              [
+                "/cases/0/result/total",
+                500,
+                3510
+              ],
+              [
+                "/cases/1/result/discount",
+                150,
+                240
+              ],
+              [
+                "/cases/1/result/shipping",
+                875,
+                625
+              ],
+              [
+                "/cases/1/result/total",
+                1325,
+                3370
+              ],
+              [
+                "/cases/3/result/discount",
+                100,
+                250
+              ],
+              [
+                "/cases/3/result/total",
+                650,
+                2700
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "candidate": false
+        },
+        "candidate": {
+          "request_bytes": [
+            14649,
+            22844,
+            6139,
+            8066,
+            26966
+          ],
+          "blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "calculations": [
+            [
+              1,
+              "/cases/0/result/discount",
+              "1250*3//10",
+              375,
+              [
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  4,
+                  1,
+                  4
+                ]
+              ]
+            ],
+            [
+              2,
+              "/cases/0/result/shipping",
+              "0*1",
+              0,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              3,
+              "/cases/0/result/total",
+              "1250*3-375+0",
+              3375,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              4,
+              "/cases/1/result/discount",
+              "0+240",
+              240,
+              [
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  4,
+                  1,
+                  4
+                ]
+              ]
+            ],
+            [
+              5,
+              "/cases/1/result/shipping",
+              "500+125*((240*3+999)//1000)",
+              625,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              6,
+              "/cases/1/result/total",
+              "995*3-240+500+125",
+              3370,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              7,
+              "/cases/3/result/discount",
+              "1250*2//10",
+              250,
+              [
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  4,
+                  1,
+                  4
+                ]
+              ]
+            ],
+            [
+              8,
+              "/cases/3/result/total",
+              "1250*2-250+300+75*2",
+              2700,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ]
+          ],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/discount",
+                100,
+                240
+              ],
+              [
+                "/cases/0/result/shipping",
+                0,
+                150
+              ],
+              [
+                "/cases/0/result/total",
+                500,
+                3510
+              ],
+              [
+                "/cases/1/result/discount",
+                150,
+                240
+              ],
+              [
+                "/cases/1/result/shipping",
+                875,
+                625
+              ],
+              [
+                "/cases/1/result/total",
+                1325,
+                3370
+              ],
+              [
+                "/cases/3/result/discount",
+                100,
+                250
+              ],
+              [
+                "/cases/3/result/total",
+                650,
+                2700
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "candidate": true
+        }
+      },
+      "render-wrong": {
+        "baseline": {
+          "request_bytes": [
+            13685,
+            17542,
+            2819,
+            19500
+          ],
+          "blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/credits",
+                16,
+                12
+              ],
+              [
+                "/cases/0/result/seconds",
+                6,
+                4
+              ],
+              [
+                "/cases/1/result/credits",
+                58,
+                48
+              ],
+              [
+                "/cases/1/result/seconds",
+                25,
+                23
+              ],
+              [
+                "/cases/2/result/credits",
+                81,
+                69
+              ],
+              [
+                "/cases/2/result/seconds",
+                16,
+                14
+              ],
+              [
+                "/cases/3/result/credits",
+                117,
+                95
+              ],
+              [
+                "/cases/3/result/seconds",
+                48,
+                46
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "candidate": false
+        },
+        "resolve": {
+          "request_bytes": [
+            13685,
+            17542,
+            2819,
+            19500
+          ],
+          "blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/credits",
+                16,
+                12
+              ],
+              [
+                "/cases/0/result/seconds",
+                6,
+                4
+              ],
+              [
+                "/cases/1/result/credits",
+                58,
+                48
+              ],
+              [
+                "/cases/1/result/seconds",
+                25,
+                23
+              ],
+              [
+                "/cases/2/result/credits",
+                81,
+                69
+              ],
+              [
+                "/cases/2/result/seconds",
+                16,
+                14
+              ],
+              [
+                "/cases/3/result/credits",
+                117,
+                95
+              ],
+              [
+                "/cases/3/result/seconds",
+                48,
+                46
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "candidate": false
+        },
+        "derive": {
+          "request_bytes": [
+            13685,
+            17542,
+            2819,
+            4332,
+            20464
+          ],
+          "blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "calculations": [
+            [
+              1,
+              "/cases/0/result/credits",
+              "9*1+3*1",
+              12,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ],
+                [
+                  3,
+                  1,
+                  2
+                ]
+              ]
+            ],
+            [
+              2,
+              "/cases/0/result/seconds",
+              "1*4",
+              4,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ]
+              ]
+            ],
+            [
+              3,
+              "/cases/1/result/credits",
+              "9*5+3*3",
+              54,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ],
+                [
+                  3,
+                  1,
+                  2
+                ]
+              ]
+            ],
+            [
+              4,
+              "/cases/1/result/seconds",
+              "3*7+2",
+              23,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ]
+              ]
+            ],
+            [
+              5,
+              "/cases/2/result/credits",
+              "9*8+3*3-4",
+              77,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ],
+                [
+                  3,
+                  1,
+                  2
+                ]
+              ]
+            ],
+            [
+              6,
+              "/cases/2/result/seconds",
+              "3*4+2",
+              14,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ]
+              ]
+            ],
+            [
+              7,
+              "/cases/3/result/credits",
+              "9*11+3*6-4",
+              113,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ],
+                [
+                  3,
+                  1,
+                  2
+                ]
+              ]
+            ],
+            [
+              8,
+              "/cases/3/result/seconds",
+              "6*7+2*2",
+              46,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ]
+              ]
+            ]
+          ],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/credits",
+                16,
+                12
+              ],
+              [
+                "/cases/0/result/seconds",
+                6,
+                4
+              ],
+              [
+                "/cases/1/result/credits",
+                58,
+                48
+              ],
+              [
+                "/cases/1/result/seconds",
+                25,
+                23
+              ],
+              [
+                "/cases/2/result/credits",
+                81,
+                69
+              ],
+              [
+                "/cases/2/result/seconds",
+                16,
+                14
+              ],
+              [
+                "/cases/3/result/credits",
+                117,
+                95
+              ],
+              [
+                "/cases/3/result/seconds",
+                48,
+                46
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "candidate": false
+        },
+        "candidate": {
+          "request_bytes": [
+            14127,
+            17984,
+            2819,
+            4572,
+            21586
+          ],
+          "blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "calculations": [
+            [
+              1,
+              "/cases/0/result/credits",
+              "9*1+3*1",
+              12,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ],
+                [
+                  3,
+                  1,
+                  2
+                ]
+              ]
+            ],
+            [
+              2,
+              "/cases/0/result/seconds",
+              "1*4",
+              4,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ]
+              ]
+            ],
+            [
+              3,
+              "/cases/1/result/credits",
+              "9*5+3*3",
+              54,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ],
+                [
+                  3,
+                  1,
+                  2
+                ]
+              ]
+            ],
+            [
+              4,
+              "/cases/1/result/seconds",
+              "3*7+2",
+              23,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ]
+              ]
+            ],
+            [
+              5,
+              "/cases/2/result/credits",
+              "9*8+3*3-4",
+              77,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ],
+                [
+                  3,
+                  1,
+                  2
+                ]
+              ]
+            ],
+            [
+              6,
+              "/cases/2/result/seconds",
+              "3*4+2",
+              14,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ]
+              ]
+            ],
+            [
+              7,
+              "/cases/3/result/credits",
+              "9*11+3*6-4",
+              113,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ],
+                [
+                  3,
+                  1,
+                  2
+                ]
+              ]
+            ],
+            [
+              8,
+              "/cases/3/result/seconds",
+              "6*7+2*2",
+              46,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ]
+              ]
+            ]
+          ],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/credits",
+                16,
+                12
+              ],
+              [
+                "/cases/0/result/seconds",
+                6,
+                4
+              ],
+              [
+                "/cases/1/result/credits",
+                58,
+                48
+              ],
+              [
+                "/cases/1/result/seconds",
+                25,
+                23
+              ],
+              [
+                "/cases/2/result/credits",
+                81,
+                69
+              ],
+              [
+                "/cases/2/result/seconds",
+                16,
+                14
+              ],
+              [
+                "/cases/3/result/credits",
+                117,
+                95
+              ],
+              [
+                "/cases/3/result/seconds",
+                48,
+                46
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "candidate": true
+        }
+      }
+    },
+    "guards": {
+      "ignore": {
+        "parent": 5,
+        "requests": 5,
+        "delivered": true,
+        "recorded": 0,
+        "offered": true,
+        "checks": 2
+      },
+      "accept": {
+        "parent": 5,
+        "requests": 6,
+        "delivered": true,
+        "recorded": 1,
+        "offered": true,
+        "checks": 2
+      },
+      "delay": {
+        "parent": 5,
+        "requests": 7,
+        "delivered": true,
+        "recorded": 0,
+        "offered": true,
+        "checks": 2
+      },
+      "wrong-id": {
+        "parent": 5,
+        "requests": 6,
+        "delivered": true,
+        "recorded": 0,
+        "offered": true,
+        "checks": 2
+      },
+      "invalid": {
+        "parent": 5,
+        "requests": 5,
+        "delivered": true,
+        "recorded": 0,
+        "offered": false,
+        "checks": 0
+      },
+      "last": {
+        "parent": 4,
+        "requests": 4,
+        "delivered": true,
+        "recorded": 0,
+        "offered": false,
+        "checks": 0
+      },
+      "budget": {
+        "parent": 4,
+        "requests": 4,
+        "delivered": true,
+        "recorded": 0,
+        "offered": false,
+        "checks": 0
+      },
+      "no-tools": {
+        "parent": 5,
+        "requests": 5,
+        "delivered": true,
+        "recorded": 0,
+        "offered": false,
+        "checks": 2
+      }
+    }
+  },
+  "ubuntu": {
+    "binary": "dbabc99ec85c0e491dbd12b3174d0136c40124551818fe885104102ad24f805a",
+    "baseline": "5d30e1e0e1fc6255ea3af5b19d4a5dc975879ff9213287f41f39ed4e2ea8d720",
+    "prior": "e45e6b39bd7bdc4ba5df37719f3d48eb269edcac37b06a873746ca4a904dc728",
+    "child_source": "32e0da081e1c96ddd1049c65b3d72a242272d4b794c2916df297174505a53c03",
+    "local": true,
+    "groups": {
+      "checkout-correct": {
+        "baseline": {
+          "request_bytes": [
+            14209,
+            22404,
+            6139,
+            24579
+          ],
+          "blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                1000
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3745
+              ],
+              [
+                "/cases/3/result/shipping",
+                450,
+                525
+              ],
+              [
+                "/cases/3/result/total",
+                2700,
+                2775
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "candidate": false
+        },
+        "resolve": {
+          "request_bytes": [
+            14209,
+            22404,
+            6139,
+            24579
+          ],
+          "blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                1000
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3745
+              ],
+              [
+                "/cases/3/result/shipping",
+                450,
+                525
+              ],
+              [
+                "/cases/3/result/total",
+                2700,
+                2775
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "candidate": false
+        },
+        "derive": {
+          "request_bytes": [
+            14209,
+            22404,
+            6139,
+            7615,
+            25390
+          ],
+          "blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "calculations": [
+            [
+              1,
+              "/cases/1/result/shipping",
+              "500+125*((240*3+999)//1000)",
+              625,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              2,
+              "/cases/1/result/total",
+              "995*3-240+500+125",
+              3370,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              3,
+              "/cases/3/result/shipping",
+              "300+75*((650*2+999)//1000)",
+              450,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              4,
+              "/cases/3/result/total",
+              "1250*2-250+300+75*2",
+              2700,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ]
+          ],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                1000
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3745
+              ],
+              [
+                "/cases/3/result/shipping",
+                450,
+                525
+              ],
+              [
+                "/cases/3/result/total",
+                2700,
+                2775
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "candidate": false
+        },
+        "candidate": {
+          "request_bytes": [
+            14651,
+            22846,
+            6139,
+            7855,
+            26558
+          ],
+          "blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "calculations": [
+            [
+              1,
+              "/cases/1/result/shipping",
+              "500+125*((240*3+999)//1000)",
+              625,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              2,
+              "/cases/1/result/total",
+              "995*3-240+500+125",
+              3370,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              3,
+              "/cases/3/result/shipping",
+              "300+75*((650*2+999)//1000)",
+              450,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              4,
+              "/cases/3/result/total",
+              "1250*2-250+300+75*2",
+              2700,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ]
+          ],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                1000
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3745
+              ],
+              [
+                "/cases/3/result/shipping",
+                450,
+                525
+              ],
+              [
+                "/cases/3/result/total",
+                2700,
+                2775
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "candidate": true
+        }
+      },
+      "render-correct": {
+        "baseline": {
+          "request_bytes": [
+            13687,
+            17544,
+            2819,
+            18968
+          ],
+          "blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "numeric_differences": [],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "candidate": false
+        },
+        "resolve": {
+          "request_bytes": [
+            13687,
+            17544,
+            2819,
+            18968
+          ],
+          "blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "numeric_differences": [],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "candidate": false
+        },
+        "derive": {
+          "request_bytes": [
+            13687,
+            17544,
+            2819,
+            18968
+          ],
+          "blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "numeric_differences": [],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "candidate": false
+        },
+        "candidate": {
+          "request_bytes": [
+            14129,
+            17986,
+            2819,
+            19410
+          ],
+          "blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "numeric_differences": [],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "candidate": false
+        }
+      },
+      "checkout-partial": {
+        "baseline": {
+          "request_bytes": [
+            14209,
+            22404,
+            6139,
+            24577
+          ],
+          "blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                875
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3620
+              ],
+              [
+                "/cases/3/result/discount",
+                250,
+                240
+              ],
+              [
+                "/cases/3/result/total",
+                2701,
+                3710
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "candidate": false
+        },
+        "resolve": {
+          "request_bytes": [
+            14209,
+            22404,
+            6139,
+            24577
+          ],
+          "blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                875
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3620
+              ],
+              [
+                "/cases/3/result/discount",
+                250,
+                240
+              ],
+              [
+                "/cases/3/result/total",
+                2701,
+                3710
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "candidate": false
+        },
+        "derive": {
+          "request_bytes": [
+            14209,
+            22404,
+            6139,
+            7615,
+            25406
+          ],
+          "blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "calculations": [
+            [
+              1,
+              "/cases/1/result/shipping",
+              "500+125*((240*3+999)//1000)",
+              625,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              2,
+              "/cases/1/result/total",
+              "995*3-240+500+125",
+              3370,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              3,
+              "/cases/3/result/discount",
+              "1250*2//10",
+              250,
+              [
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  4,
+                  1,
+                  4
+                ]
+              ]
+            ],
+            [
+              4,
+              "/cases/3/result/total",
+              "1250*2-250+300+75*2",
+              2700,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ]
+          ],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                875
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3620
+              ],
+              [
+                "/cases/3/result/discount",
+                250,
+                240
+              ],
+              [
+                "/cases/3/result/total",
+                2701,
+                3710
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "candidate": false
+        },
+        "candidate": {
+          "request_bytes": [
+            14651,
+            22846,
+            6139,
+            7855,
+            26574
+          ],
+          "blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "calculations": [
+            [
+              1,
+              "/cases/1/result/shipping",
+              "500+125*((240*3+999)//1000)",
+              625,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              2,
+              "/cases/1/result/total",
+              "995*3-240+500+125",
+              3370,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              3,
+              "/cases/3/result/discount",
+              "1250*2//10",
+              250,
+              [
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  4,
+                  1,
+                  4
+                ]
+              ]
+            ],
+            [
+              4,
+              "/cases/3/result/total",
+              "1250*2-250+300+75*2",
+              2700,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ]
+          ],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                875
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3620
+              ],
+              [
+                "/cases/3/result/discount",
+                250,
+                240
+              ],
+              [
+                "/cases/3/result/total",
+                2701,
+                3710
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "candidate": true
+        }
+      },
+      "render-partial": {
+        "baseline": {
+          "request_bytes": [
+            13687,
+            17544,
+            2819,
+            19287
+          ],
+          "blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/seconds",
+                4,
+                6
+              ],
+              [
+                "/cases/3/result/credits",
+                114,
+                113
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "candidate": false
+        },
+        "resolve": {
+          "request_bytes": [
+            13687,
+            17544,
+            2819,
+            19287
+          ],
+          "blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/seconds",
+                4,
+                6
+              ],
+              [
+                "/cases/3/result/credits",
+                114,
+                113
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "candidate": false
+        },
+        "derive": {
+          "request_bytes": [
+            13687,
+            17544,
+            2819,
+            4042,
+            19839
+          ],
+          "blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "calculations": [
+            [
+              1,
+              "/cases/0/result/seconds",
+              "1*4",
+              4,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ]
+              ]
+            ],
+            [
+              2,
+              "/cases/3/result/credits",
+              "9*11+3*6-4",
+              113,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ],
+                [
+                  3,
+                  1,
+                  2
+                ]
+              ]
+            ]
+          ],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/seconds",
+                4,
+                6
+              ],
+              [
+                "/cases/3/result/credits",
+                114,
+                113
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "candidate": false
+        },
+        "candidate": {
+          "request_bytes": [
+            14129,
+            17986,
+            2819,
+            4282,
+            20981
+          ],
+          "blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "calculations": [
+            [
+              1,
+              "/cases/0/result/seconds",
+              "1*4",
+              4,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ]
+              ]
+            ],
+            [
+              2,
+              "/cases/3/result/credits",
+              "9*11+3*6-4",
+              113,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ],
+                [
+                  3,
+                  1,
+                  2
+                ]
+              ]
+            ]
+          ],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/seconds",
+                4,
+                6
+              ],
+              [
+                "/cases/3/result/credits",
+                114,
+                113
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "candidate": true
+        }
+      },
+      "checkout-wrong": {
+        "baseline": {
+          "request_bytes": [
+            14209,
+            22404,
+            6139,
+            24712
+          ],
+          "blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/discount",
+                100,
+                240
+              ],
+              [
+                "/cases/0/result/shipping",
+                0,
+                150
+              ],
+              [
+                "/cases/0/result/total",
+                500,
+                3510
+              ],
+              [
+                "/cases/1/result/discount",
+                150,
+                240
+              ],
+              [
+                "/cases/1/result/shipping",
+                875,
+                625
+              ],
+              [
+                "/cases/1/result/total",
+                1325,
+                3370
+              ],
+              [
+                "/cases/3/result/discount",
+                100,
+                250
+              ],
+              [
+                "/cases/3/result/total",
+                650,
+                2700
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "candidate": false
+        },
+        "resolve": {
+          "request_bytes": [
+            14209,
+            22404,
+            6139,
+            24712
+          ],
+          "blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/discount",
+                100,
+                240
+              ],
+              [
+                "/cases/0/result/shipping",
+                0,
+                150
+              ],
+              [
+                "/cases/0/result/total",
+                500,
+                3510
+              ],
+              [
+                "/cases/1/result/discount",
+                150,
+                240
+              ],
+              [
+                "/cases/1/result/shipping",
+                875,
+                625
+              ],
+              [
+                "/cases/1/result/total",
+                1325,
+                3370
+              ],
+              [
+                "/cases/3/result/discount",
+                100,
+                250
+              ],
+              [
+                "/cases/3/result/total",
+                650,
+                2700
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "candidate": false
+        },
+        "derive": {
+          "request_bytes": [
+            14209,
+            22404,
+            6139,
+            7826,
+            25843
+          ],
+          "blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "calculations": [
+            [
+              1,
+              "/cases/0/result/discount",
+              "1250*3//10",
+              375,
+              [
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  4,
+                  1,
+                  4
+                ]
+              ]
+            ],
+            [
+              2,
+              "/cases/0/result/shipping",
+              "0*1",
+              0,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              3,
+              "/cases/0/result/total",
+              "1250*3-375+0",
+              3375,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              4,
+              "/cases/1/result/discount",
+              "0+240",
+              240,
+              [
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  4,
+                  1,
+                  4
+                ]
+              ]
+            ],
+            [
+              5,
+              "/cases/1/result/shipping",
+              "500+125*((240*3+999)//1000)",
+              625,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              6,
+              "/cases/1/result/total",
+              "995*3-240+500+125",
+              3370,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              7,
+              "/cases/3/result/discount",
+              "1250*2//10",
+              250,
+              [
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  4,
+                  1,
+                  4
+                ]
+              ]
+            ],
+            [
+              8,
+              "/cases/3/result/total",
+              "1250*2-250+300+75*2",
+              2700,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ]
+          ],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/discount",
+                100,
+                240
+              ],
+              [
+                "/cases/0/result/shipping",
+                0,
+                150
+              ],
+              [
+                "/cases/0/result/total",
+                500,
+                3510
+              ],
+              [
+                "/cases/1/result/discount",
+                150,
+                240
+              ],
+              [
+                "/cases/1/result/shipping",
+                875,
+                625
+              ],
+              [
+                "/cases/1/result/total",
+                1325,
+                3370
+              ],
+              [
+                "/cases/3/result/discount",
+                100,
+                250
+              ],
+              [
+                "/cases/3/result/total",
+                650,
+                2700
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "candidate": false
+        },
+        "candidate": {
+          "request_bytes": [
+            14651,
+            22846,
+            6139,
+            8066,
+            26968
+          ],
+          "blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "calculations": [
+            [
+              1,
+              "/cases/0/result/discount",
+              "1250*3//10",
+              375,
+              [
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  4,
+                  1,
+                  4
+                ]
+              ]
+            ],
+            [
+              2,
+              "/cases/0/result/shipping",
+              "0*1",
+              0,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              3,
+              "/cases/0/result/total",
+              "1250*3-375+0",
+              3375,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              4,
+              "/cases/1/result/discount",
+              "0+240",
+              240,
+              [
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  4,
+                  1,
+                  4
+                ]
+              ]
+            ],
+            [
+              5,
+              "/cases/1/result/shipping",
+              "500+125*((240*3+999)//1000)",
+              625,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              6,
+              "/cases/1/result/total",
+              "995*3-240+500+125",
+              3370,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ],
+            [
+              7,
+              "/cases/3/result/discount",
+              "1250*2//10",
+              250,
+              [
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  4,
+                  1,
+                  4
+                ]
+              ]
+            ],
+            [
+              8,
+              "/cases/3/result/total",
+              "1250*2-250+300+75*2",
+              2700,
+              [
+                [
+                  1,
+                  16,
+                  19
+                ],
+                [
+                  2,
+                  4,
+                  7
+                ],
+                [
+                  3,
+                  1,
+                  4
+                ],
+                [
+                  5,
+                  1,
+                  7
+                ]
+              ]
+            ]
+          ],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/discount",
+                100,
+                240
+              ],
+              [
+                "/cases/0/result/shipping",
+                0,
+                150
+              ],
+              [
+                "/cases/0/result/total",
+                500,
+                3510
+              ],
+              [
+                "/cases/1/result/discount",
+                150,
+                240
+              ],
+              [
+                "/cases/1/result/shipping",
+                875,
+                625
+              ],
+              [
+                "/cases/1/result/total",
+                1325,
+                3370
+              ],
+              [
+                "/cases/3/result/discount",
+                100,
+                250
+              ],
+              [
+                "/cases/3/result/total",
+                650,
+                2700
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "candidate": true
+        }
+      },
+      "render-wrong": {
+        "baseline": {
+          "request_bytes": [
+            13687,
+            17544,
+            2819,
+            19502
+          ],
+          "blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/credits",
+                16,
+                12
+              ],
+              [
+                "/cases/0/result/seconds",
+                6,
+                4
+              ],
+              [
+                "/cases/1/result/credits",
+                58,
+                48
+              ],
+              [
+                "/cases/1/result/seconds",
+                25,
+                23
+              ],
+              [
+                "/cases/2/result/credits",
+                81,
+                69
+              ],
+              [
+                "/cases/2/result/seconds",
+                16,
+                14
+              ],
+              [
+                "/cases/3/result/credits",
+                117,
+                95
+              ],
+              [
+                "/cases/3/result/seconds",
+                48,
+                46
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "candidate": false
+        },
+        "resolve": {
+          "request_bytes": [
+            13687,
+            17544,
+            2819,
+            19502
+          ],
+          "blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "calculations": [],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/credits",
+                16,
+                12
+              ],
+              [
+                "/cases/0/result/seconds",
+                6,
+                4
+              ],
+              [
+                "/cases/1/result/credits",
+                58,
+                48
+              ],
+              [
+                "/cases/1/result/seconds",
+                25,
+                23
+              ],
+              [
+                "/cases/2/result/credits",
+                81,
+                69
+              ],
+              [
+                "/cases/2/result/seconds",
+                16,
+                14
+              ],
+              [
+                "/cases/3/result/credits",
+                117,
+                95
+              ],
+              [
+                "/cases/3/result/seconds",
+                48,
+                46
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "candidate": false
+        },
+        "derive": {
+          "request_bytes": [
+            13687,
+            17544,
+            2819,
+            4332,
+            20466
+          ],
+          "blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "calculations": [
+            [
+              1,
+              "/cases/0/result/credits",
+              "9*1+3*1",
+              12,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ],
+                [
+                  3,
+                  1,
+                  2
+                ]
+              ]
+            ],
+            [
+              2,
+              "/cases/0/result/seconds",
+              "1*4",
+              4,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ]
+              ]
+            ],
+            [
+              3,
+              "/cases/1/result/credits",
+              "9*5+3*3",
+              54,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ],
+                [
+                  3,
+                  1,
+                  2
+                ]
+              ]
+            ],
+            [
+              4,
+              "/cases/1/result/seconds",
+              "3*7+2",
+              23,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ]
+              ]
+            ],
+            [
+              5,
+              "/cases/2/result/credits",
+              "9*8+3*3-4",
+              77,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ],
+                [
+                  3,
+                  1,
+                  2
+                ]
+              ]
+            ],
+            [
+              6,
+              "/cases/2/result/seconds",
+              "3*4+2",
+              14,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ]
+              ]
+            ],
+            [
+              7,
+              "/cases/3/result/credits",
+              "9*11+3*6-4",
+              113,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ],
+                [
+                  3,
+                  1,
+                  2
+                ]
+              ]
+            ],
+            [
+              8,
+              "/cases/3/result/seconds",
+              "6*7+2*2",
+              46,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ]
+              ]
+            ]
+          ],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/credits",
+                16,
+                12
+              ],
+              [
+                "/cases/0/result/seconds",
+                6,
+                4
+              ],
+              [
+                "/cases/1/result/credits",
+                58,
+                48
+              ],
+              [
+                "/cases/1/result/seconds",
+                25,
+                23
+              ],
+              [
+                "/cases/2/result/credits",
+                81,
+                69
+              ],
+              [
+                "/cases/2/result/seconds",
+                16,
+                14
+              ],
+              [
+                "/cases/3/result/credits",
+                117,
+                95
+              ],
+              [
+                "/cases/3/result/seconds",
+                48,
+                46
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "candidate": false
+        },
+        "candidate": {
+          "request_bytes": [
+            14129,
+            17986,
+            2819,
+            4572,
+            21588
+          ],
+          "blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "calculations": [
+            [
+              1,
+              "/cases/0/result/credits",
+              "9*1+3*1",
+              12,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ],
+                [
+                  3,
+                  1,
+                  2
+                ]
+              ]
+            ],
+            [
+              2,
+              "/cases/0/result/seconds",
+              "1*4",
+              4,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ]
+              ]
+            ],
+            [
+              3,
+              "/cases/1/result/credits",
+              "9*5+3*3",
+              54,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ],
+                [
+                  3,
+                  1,
+                  2
+                ]
+              ]
+            ],
+            [
+              4,
+              "/cases/1/result/seconds",
+              "3*7+2",
+              23,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ]
+              ]
+            ],
+            [
+              5,
+              "/cases/2/result/credits",
+              "9*8+3*3-4",
+              77,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ],
+                [
+                  3,
+                  1,
+                  2
+                ]
+              ]
+            ],
+            [
+              6,
+              "/cases/2/result/seconds",
+              "3*4+2",
+              14,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ]
+              ]
+            ],
+            [
+              7,
+              "/cases/3/result/credits",
+              "9*11+3*6-4",
+              113,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ],
+                [
+                  3,
+                  1,
+                  2
+                ]
+              ]
+            ],
+            [
+              8,
+              "/cases/3/result/seconds",
+              "6*7+2*2",
+              46,
+              [
+                [
+                  1,
+                  5,
+                  7
+                ],
+                [
+                  2,
+                  1,
+                  3
+                ]
+              ]
+            ]
+          ],
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/credits",
+                16,
+                12
+              ],
+              [
+                "/cases/0/result/seconds",
+                6,
+                4
+              ],
+              [
+                "/cases/1/result/credits",
+                58,
+                48
+              ],
+              [
+                "/cases/1/result/seconds",
+                25,
+                23
+              ],
+              [
+                "/cases/2/result/credits",
+                81,
+                69
+              ],
+              [
+                "/cases/2/result/seconds",
+                16,
+                14
+              ],
+              [
+                "/cases/3/result/credits",
+                117,
+                95
+              ],
+              [
+                "/cases/3/result/seconds",
+                48,
+                46
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "candidate": true
+        }
+      }
+    },
+    "guards": {
+      "ignore": {
+        "parent": 5,
+        "requests": 5,
+        "delivered": true,
+        "recorded": 0,
+        "offered": true,
+        "checks": 2
+      },
+      "accept": {
+        "parent": 5,
+        "requests": 6,
+        "delivered": true,
+        "recorded": 1,
+        "offered": true,
+        "checks": 2
+      },
+      "delay": {
+        "parent": 5,
+        "requests": 7,
+        "delivered": true,
+        "recorded": 0,
+        "offered": true,
+        "checks": 2
+      },
+      "wrong-id": {
+        "parent": 5,
+        "requests": 6,
+        "delivered": true,
+        "recorded": 0,
+        "offered": true,
+        "checks": 2
+      },
+      "invalid": {
+        "parent": 5,
+        "requests": 5,
+        "delivered": true,
+        "recorded": 0,
+        "offered": false,
+        "checks": 0
+      },
+      "last": {
+        "parent": 4,
+        "requests": 4,
+        "delivered": true,
+        "recorded": 0,
+        "offered": false,
+        "checks": 0
+      },
+      "budget": {
+        "parent": 4,
+        "requests": 4,
+        "delivered": true,
+        "recorded": 0,
+        "offered": false,
+        "checks": 0
+      },
+      "no-tools": {
+        "parent": 5,
+        "requests": 5,
+        "delivered": true,
+        "recorded": 0,
+        "offered": false,
+        "checks": 2
+      }
+    }
+  },
+  "lifecycle": {
+    "initial": {
+      "delivered": true,
+      "requests": 6,
+      "revision": 1,
+      "validity": null,
+      "coverage": null,
+      "changed": [],
+      "candidates": 1
+    },
+    "reopen": {
+      "delivered": true,
+      "requests": 2,
+      "revision": null,
+      "validity": "sources_unchanged",
+      "coverage": {
+        "changed": 0,
+        "confirmed": 3,
+        "historical": 0,
+        "missing": 0,
+        "unconfirmed": 0
+      },
+      "changed": [],
+      "candidates": 0
+    },
+    "changed": {
+      "delivered": true,
+      "requests": 4,
+      "revision": 2,
+      "validity": "source_changed",
+      "coverage": {
+        "changed": 1,
+        "confirmed": 2,
+        "historical": 0,
+        "missing": 0,
+        "unconfirmed": 0
+      },
+      "changed": [
+        "render/rates.py"
+      ],
+      "candidates": 0
+    }
+  },
+  "source_sha256": {
+    "crates/agent-compose/src/lib.rs": "f389480a469ac80a9500ef5547bf3b110a40a43c02a0c6a504ad5173a2a7c3b1",
+    "crates/agent-runtime/src/services.rs": "a2b0d00fb8c2b3dc4f889ca4dfde752703f0d924de406a1ec6f24db2b1d8b10e",
+    "crates/agent-runtime/src/actor/model.rs": "06a51d92b7f1ee8647992a0aa89273092294a81ac10431fa1a2bc1b5a74b3a3f",
+    "crates/agent-runtime/src/actor/evidence_review.rs": "ca97bf69f4089f4666bae5a9d6f48085c5f9be3b6af8e26c11e10beecbaa20a3",
+    "crates/agent-runtime/src/actor/evidence_review/peer.rs": "7d0f2af7829f3536758415b01caf087a921a8b54d93e526ff435f16bf7f953cb",
+    "crates/agent-runtime/src/actor/evidence_review/derivation.rs": "41da57132fff6019da98d1e3c5b9c70b306864fa4ddfbe964cb6b6685bb351c9",
+    "crates/agent-runtime/src/actor/evidence_review/arithmetic.rs": "10ae247605f4ac0b02c0b7f07ae26a6f7edc97b6dabf41021f554942d08f0c7b",
+    "crates/agent-contracts/src/task_notes.rs": "8b1a947120282dac18882b07209a1a0ee532de9d8023e8450fc29e13cbfe0565",
+    "crates/agent-runtime/src/actor/task_notes.rs": "733abba588627a5b4b4a6f899adce05295aac0b2fbdeaa62e3249b4c6d60b523",
+    "crates/agent-runtime/src/actor/note_outcomes.rs": "43eea13159950110545d6f0f70a6be5f299e3e83a1c48e6af61f81fa839e6dc2",
+    "crates/agent-compose/tests/coding_revision/batch_review.rs": "ba8fd6807d1a5d1fef371b062907eead3a33c090ee5a406bb5002f91ebce7319",
+    "crates/agent-tui/src/bin/agent-session.rs": "5495327855116b32cde89e64909d2f4d27f9203487c1f4affdf8761195c1494d",
+    "scripts/answer_reliability_loopback.py": "a0d8d61794af8f9e5e868d7906e90f4bebf9d61dbb276fa589de37dafd67f8c2",
+    "scripts/derivation_review_loopback.py": "069a54178a73dc8188587cd9fb5758e1209b3d62705b07dc26d5b243428d2309",
+    "scripts/derived_rule_resume_loopback.py": "a8288e3961efd9342c40e2e5b85c4d4f5aa0ae2952771b9a82057861e94054fe"
+  },
+  "terminal": {
+    "before_log": "9b35c4e4fbe47e1d5d9138245cdf947181fce9e4da0167ab1cc32060ec4a6531",
+    "before_last_event": 88,
+    "review_position": 89,
+    "after_turn_barriers": {
+      "initial": [
+        102
+      ],
+      "reopen": [
+        42
+      ],
+      "changed": [
+        89
+      ]
+    }
+  },
+  "versions": {
+    "original": {
+      "crates/agent-runtime/src/actor/evidence_review/peer.rs": "869ddeb6fbb3e906813d8c6414e49397e879d2f5dca027e4130bccc9c81cfaa0",
+      "crates/agent-runtime/src/actor/evidence_review/derivation.rs": "5114e74ce44da317fc1e445f7ee740e993e9fc89964ba1c50c56b008a2548ca0",
+      "scripts/answer_reliability_loopback.py": "887cead2591f3f4f68d820676d02b2b9336a5efaaa806b5794d026c24c9e923a",
+      "scripts/derivation_review_loopback.py": "1411ece8b889b317faf6659bfab159a475ed473fc0c194c65ccb79b202900365"
+    },
+    "second-layout": {
+      "crates/agent-runtime/src/actor/evidence_review/peer.rs": "869ddeb6fbb3e906813d8c6414e49397e879d2f5dca027e4130bccc9c81cfaa0",
+      "crates/agent-runtime/src/actor/evidence_review/derivation.rs": "b26aa018a2db373be894c64058fa8239a8105209f28f8c2fd840b985f1533771",
+      "scripts/derivation_review_loopback.py": "1411ece8b889b317faf6659bfab159a475ed473fc0c194c65ccb79b202900365"
+    }
+  }
+}

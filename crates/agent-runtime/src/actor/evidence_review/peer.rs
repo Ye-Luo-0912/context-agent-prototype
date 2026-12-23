@@ -10,11 +10,11 @@ const MAX_CHANGES: usize = 8;
 
 impl ReviewBasis {
     pub(super) fn is_peer(&self) -> bool {
-        self.recipe_id == PEER && self.file.is_some()
+        self.recipe_id == PEER && self.file.is_some() || self.is_derivation()
     }
 }
 
-fn proposal(frame: &TurnFrame) -> Option<&str> {
+pub(super) fn proposal(frame: &TurnFrame) -> Option<&str> {
     match frame.steps.last()? {
         TurnFrameStep::AssistantToolCalls { calls, content, .. } if calls.is_empty() => {
             Some(content)
@@ -108,7 +108,7 @@ fn field_locations(frame: &TurnFrame, changes: &[Value]) -> BTreeMap<String, Val
 
 // A single Markdown code block may wrap the complete answer. Don't search
 // for embedded JSON or silently discard either surrounding text or a block.
-fn json_body(content: &str) -> &str {
+pub(super) fn json_body(content: &str) -> &str {
     let text = content.trim();
     if let Some((open, rest)) = text.split_once('\n')
         && (open.trim_end() == "```" || open.trim_end().eq_ignore_ascii_case("```json"))
@@ -180,7 +180,7 @@ impl Differences {
         }
     }
 
-    fn render(mut self, resolve: Option<&TurnFrame>) -> String {
+    fn render(&mut self, resolve: Option<&TurnFrame>) -> String {
         if self.compared == 0 {
             return json!({"peer":"inconclusive","reason":"no comparable numeric fields"})
                 .to_string();
@@ -227,19 +227,24 @@ pub(super) fn compare(
     basis: &ReviewBasis,
     content: &str,
     resolve: bool,
-) -> (ReviewText, bool) {
-    let diff = proposal(frame)
+) -> (ReviewText, Vec<String>) {
+    let mut diff = proposal(frame)
         .filter(|p| ContentDigest::sha256_bytes(p.as_bytes()) == basis.digest)
         .map(|p| Differences::between(p, content))
         .unwrap_or_default();
-    let disputed = resolve && !diff.changed.is_empty();
     let text = diff.render(resolve.then_some(frame));
+    let targets = diff
+        .changed
+        .iter()
+        .filter(|_| resolve)
+        .filter_map(|d| d[0].as_str().map(str::to_owned))
+        .collect();
     (
         ReviewText {
             original_bytes: text.len(),
             text,
         },
-        disputed,
+        targets,
     )
 }
 
@@ -302,20 +307,26 @@ impl RuntimeActor {
         Some(note)
     }
 
-    async fn peer_versions_match(&self, basis: &ReviewBasis) -> bool {
-        let Some(oracle) = self.services.resource_version_oracle() else {
-            return false;
-        };
+    async fn unconfirmed_pages(&self, basis: &ReviewBasis) -> Vec<usize> {
         let windows = || basis.file.iter().chain(&basis.cited_windows);
+        let Some(oracle) = self.services.resource_version_oracle() else {
+            return (1..=windows().count()).collect();
+        };
         let checks = crate::execution::check_resource_revisions_until(
             oracle,
             windows().map(|w| w.path.clone()).collect(),
             tokio::time::Instant::now() + super::super::revalidation::REVALIDATION_TIMEOUT,
         )
         .await;
-        windows().all(
-            |w| matches!(checks.get(&w.path),Some(Ok(Some(d))) if Some(d)==w.revision.as_ref()),
-        )
+        windows()
+            .enumerate()
+            .filter(|(_, w)| {
+                !matches!(
+                    checks.get(&w.path), Some(Ok(Some(d))) if Some(d)==w.revision.as_ref()
+                )
+            })
+            .map(|(i, _)| i + 1)
+            .collect()
     }
 
     pub(super) async fn peer_packet(
@@ -382,7 +393,7 @@ impl RuntimeActor {
             sources: None,
             cited_windows: windows.collect(),
         };
-        if !self.peer_versions_match(&basis).await {
+        if !self.unconfirmed_pages(&basis).await.is_empty() {
             return Some(Err("versions_unconfirmed"));
         }
         let child = ModelInput {
@@ -410,10 +421,19 @@ impl RuntimeActor {
         {
             return None;
         }
-        if !self.peer_versions_match(basis).await {
+        let unconfirmed = self.unconfirmed_pages(basis).await;
+        if !unconfirmed.is_empty() {
+            let mut header =
+                String::from("Peer comparison withheld. A source revision could not be confirmed.");
+            if basis.is_derivation()
+                && let Some(plan) = &turn.evidence_review.derivation
+                && let Some(fields) = plan.affected(&unconfirmed)
+            {
+                header.push('\n');
+                header.push_str(&fields);
+            }
             return Some(ParentEvidenceReview {
-                header: "Peer comparison withheld. A source revision could not be confirmed."
-                    .into(),
+                header,
                 current: None,
             });
         }

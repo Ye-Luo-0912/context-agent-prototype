@@ -168,6 +168,8 @@ pub struct RuntimeServices {
     pub(crate) independent_recalculation: bool,
     pub(crate) peer_review: bool,
     pub(crate) resolve_fields: bool,
+    pub(crate) derive_fields: bool,
+    rule_candidates: bool,
     decision_notes: bool,
     pub(crate) investigation_views: bool,
     view_evidence: bool,
@@ -417,6 +419,8 @@ impl RuntimeServices {
             independent_recalculation: false,
             peer_review: false,
             resolve_fields: false,
+            derive_fields: false,
+            rule_candidates: false,
             decision_notes: false,
             investigation_views: false,
             view_evidence: false,
@@ -1005,6 +1009,7 @@ impl RuntimeServices {
     /// Compare an isolated second calculation with a retained parent draft.
     pub fn with_peer_review(mut self, enabled: bool) -> Self {
         self.resolve_fields = false;
+        self.derive_fields = false;
         self.peer_review = enabled;
         if enabled {
             self.answer_review = true;
@@ -1015,6 +1020,7 @@ impl RuntimeServices {
 
     /// Resolve each disputed value against its source, preserving the draft.
     pub fn with_field_review(mut self, enabled: bool) -> Self {
+        self.derive_fields = false;
         if enabled {
             self = self.with_peer_review(true);
         }
@@ -1022,13 +1028,35 @@ impl RuntimeServices {
         self
     }
 
-    pub fn with_decision_notes(mut self, enabled: bool) -> Self {
-        self.decision_notes = enabled;
+    /// One independent derivation on numeric disagreement, within the
+    /// existing shared decision and input/output budgets.
+    pub fn with_field_derivation(mut self, enabled: bool) -> Self {
+        if enabled {
+            self = self.with_field_review(true);
+        }
+        self.derive_fields = enabled;
         self
     }
 
+    pub fn with_decision_notes(mut self, enabled: bool) -> Self {
+        self.decision_notes = enabled;
+        self.rule_candidates = false;
+        self
+    }
+
+    pub fn with_rule_candidates(mut self, enabled: bool) -> Self {
+        self.rule_candidates = enabled;
+        self
+    }
+
+    pub(crate) fn rule_candidates(&self) -> bool {
+        self.rule_candidates && self.derive_fields && self.decision_notes()
+    }
+
     pub(crate) fn decision_notes(&self) -> bool {
-        self.memory_autonomy && self.decision_notes && self.resource_version_oracle().is_some()
+        self.memory_autonomy
+            && (self.decision_notes || self.rule_candidates && self.derive_fields)
+            && self.resource_version_oracle().is_some()
     }
 
     pub fn with_investigation_views(mut self, enabled: bool) -> Self {

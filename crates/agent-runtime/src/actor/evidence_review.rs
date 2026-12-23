@@ -15,8 +15,10 @@ use agent_contracts::{
     FileReviewRequest, ModelMessage, REVIEW_FILE_TOOL, ToolExecutionFacts, VerificationSourceScope,
 };
 use std::collections::BTreeMap;
+mod arithmetic;
 mod decision;
 mod delivery;
+mod derivation;
 mod explore;
 mod independent;
 mod pair;
@@ -37,6 +39,7 @@ pub(super) struct EvidenceReview {
     exploration: Option<Exploration>,
     decision_draft: Option<FileBodyWindow>,
     peer_disagreement: bool,
+    derivation: Option<derivation::Derivation>,
     original_outputs: BTreeMap<String, String>,
     file_review_notice: Option<String>,
     included_with: Option<PackedParentReview>,
@@ -436,6 +439,9 @@ impl ParentEvidenceReview {
     }
 
     fn minimum_note(basis: &ReviewBasis) -> ModelMessage {
+        if basis.is_derivation() {
+            return derivation::reservation();
+        }
         if basis.is_peer() {
             return peer::reservation();
         }
@@ -657,6 +663,9 @@ impl RuntimeActor {
         };
         let review = &mut turn.evidence_review;
         review.complete_parent_reservation = None;
+        if let Some(check) = &mut review.derivation {
+            check.consumed(parent, turn.turn_frame.steps.len());
+        }
         let Some(packed) = review.included_with.take_if(|row| row.operation == parent) else {
             return;
         };
@@ -1637,7 +1646,12 @@ impl RuntimeActor {
         };
         let operation_id = OperationId::new();
         let receipt = review.basis.receipt.clone();
-        turn.evidence_review.report = None;
+        // The second reviewer supplies a calculation beside the original
+        // comparison. An empty or malformed reconstruction must not erase it.
+        if !review.basis.is_derivation() {
+            turn.evidence_review.report = None;
+            turn.evidence_review.derivation = None;
+        }
         turn.evidence_review.included_with = None;
         turn.evidence_review.skipped_call = None;
         turn.evidence_review.compact_parent = review.compact_parent;
@@ -1672,6 +1686,21 @@ impl RuntimeActor {
         };
         if *started != operation_id {
             return false;
+        }
+        if let Some((_, basis)) = &turn.evidence_review.started
+            && basis.is_derivation()
+        {
+            if tool_calls.is_empty()
+                && let Some(check) = &mut turn.evidence_review.derivation
+            {
+                check.finish(
+                    basis,
+                    operation_id,
+                    content,
+                    self.services.rule_candidates(),
+                );
+            }
+            return true;
         }
         if !tool_calls.is_empty() || content.trim().is_empty() {
             let reason = if tool_calls.is_empty() {
@@ -1724,13 +1753,17 @@ impl RuntimeActor {
                     report
                 }
                 None if basis.is_peer() => {
-                    let (text, disputed) = peer::compare(
+                    let (text, targets) = peer::compare(
                         &turn.turn_frame,
                         basis,
                         content,
                         self.services.resolve_fields,
                     );
-                    turn.evidence_review.peer_disagreement = disputed;
+                    turn.evidence_review.peer_disagreement = !targets.is_empty();
+                    if self.services.derive_fields && !targets.is_empty() {
+                        turn.evidence_review.derivation =
+                            Some(derivation::Derivation::new(targets));
+                    }
                     text
                 }
                 None => ReviewText::from_model(content),
