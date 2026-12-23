@@ -1,5 +1,7 @@
 # 当前事实与工作范围
 
+**2026-12-23 已接入自动证据关联、反例调查和延迟记忆，默认关闭。** `FOCUS_AGENT_ANSWER_REVIEW=linked` 关联输入行与源码位置，`challenge` 可另用一次独立请求挑选需要检验的条件。最终分组试验中，10 个条件推导值均与裁判一致，父答复只有 2 个对应值与它们一致，整组答对 14/24 个场景。三对附加测试未支持重复展示字段摘要，未保留该改动。配合自主记忆，`FOCUS_AGENT_VERIFICATION_NOTES=reuse` 可在同一会话的另一任务重新验证相同来源后提供保存机会。跨重启与隔离由脚本模型验证，尚无实模自主采用证据。[本次记录与限制](reviews/premise-review-20261223/REPORT.md)
+
 **2026-12-23 已接入按来源核算和验证后的任务笔记，默认关闭。** `FOCUS_AGENT_ANSWER_REVIEW=grounded` 允许核验模型引用本案例输入、已读源码中的数字和该项先前步骤，也可以只检查分支条件。首轮原模式与显式引用组分别答对 14/24 和 16/24。加入唯一匹配后的追加试验答对 17/24，但转交的 9 条核算中仅 1 条符合裁判。两次试验里的目标六处均未由核验模型算对。开启自主记忆和 `FOCUS_AGENT_VERIFICATION_NOTES=1` 后，模型可主动保留成功验证回执和相关版本。脚本已验证跨重启去重和换版识别，实模收到候选后没有保存。[结果和限制](reviews/grounded-checks-20261223/REPORT.md) · [配置](CONFIGURATION.md#batch-read-gaps-and-answer-review)
 
 **2026-12-23 已接入数值推导、字段依赖和候选判断，默认关闭。** `FOCUS_AGENT_ANSWER_REVIEW=derive` 可在已有分歧后另做一次独立核算。配合自主记忆与 `FOCUS_AGENT_DECISION_NOTES=candidate`，父模型可显式保留提案。脚本验证了保存、重启、单文件换版及修订。最后三次实模只测核验请求，20 处数值分歧有 4 处形成可核算结果，其中 2 处正确。双方原本都算错的六处仍无正确新值，没有实模提案进入保存入口。另修复 `agent-session` 正常关闭时可能遗漏已排队的提交回执。[实验、失败样本和验证](reviews/derivation-20261223/REPORT.md) · [配置](CONFIGURATION.md#batch-read-gaps-and-answer-review)

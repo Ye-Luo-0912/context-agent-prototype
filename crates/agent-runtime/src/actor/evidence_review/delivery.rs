@@ -724,6 +724,10 @@ impl RuntimeActor {
             return None;
         }
         let verification_note = self.services.verification_notes();
+        let delayed = self.services.delayed_notes;
+        if delayed && !verification_note {
+            return None;
+        }
         if !verification_note {
             self.services.project_memory_workspace()?;
         }
@@ -886,6 +890,54 @@ impl RuntimeActor {
         if let Some(id) = failure {
             evidence.push(id);
         }
+        // Use the historical observation solely as a relevance signal.
+        // The candidate and all of its bindings come from the active task.
+        if delayed {
+            let now = current.recipe_observation.as_deref()?;
+            let digest = now.source_digest?;
+            let active = self.state.task_id?;
+            if !now.exited
+                || !now.source_read_only
+                || !self
+                    .state
+                    .tasks
+                    .list_records()
+                    .iter()
+                    .rev()
+                    .filter(|task| task.id != active)
+                    .take(32)
+                    .any(|task| {
+                        let Some(old) = task.resume.latest_recipe_fact(recipe) else {
+                            return false;
+                        };
+                        old.ok
+                            && old.source_tool_name == "verify.run"
+                            && old
+                                .evidence_ref
+                                .as_deref()
+                                .is_some_and(|s| ArtifactLocator::parse_sealed(s).is_ok())
+                            && old.recipe_observation.as_deref().is_some_and(|prev| {
+                                prev.exited
+                                    && prev.source_read_only
+                                    && !prev.source_changed
+                                    && prev.probe == now.probe
+                                    && prev.source_scope == now.source_scope
+                                    && prev.source_digest == Some(digest)
+                            })
+                            && candidates
+                                .iter()
+                                .take(agent_contracts::MAX_TASK_NOTE_SOURCES - evidence.len())
+                                .all(|(path, version, _)| {
+                                    task.resume.fact_for(path).is_some_and(|fact| {
+                                        fact.kind == crate::execution::ResourceFactKind::FileBody
+                                            && fact.digest == *version
+                                    })
+                                })
+                    })
+            {
+                return None;
+            }
+        }
         // Suppress an optional repeat when this exact verification identity
         // and these same file versions already have a task-local record.
         // This does not authorize receipt reuse or suppress verification.
@@ -930,7 +982,9 @@ impl RuntimeActor {
         }
         // Keep complete bindings, never a clipped id or a partial version.
         while !sources.is_empty() {
-            let signal = if failure.is_some() {
+            let signal = if delayed {
+                json!({"reason":"repeated_across_tasks","sources":sources.len(),"successful_runs":verification_runs})
+            } else if failure.is_some() {
                 json!({"reason":"failure_then_success","sources":sources.len(),"successful_runs":verification_runs})
             } else {
                 memory_autonomy_reuse_signal(

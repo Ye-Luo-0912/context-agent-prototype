@@ -142,6 +142,17 @@ version oracle. Configure them separately in the operator environment.
   eligible argument or cited token. Ambiguous rows are omitted. A boolean
   result only evaluates a predicate. Neither role establishes that the
   chosen rule applies. See the [session guide](AGENT_RUNTIME_SESSION.md#按来源核算操作数).
+- `FOCUS_AGENT_ANSWER_REVIEW=linked` uses the same model calls as
+  `resolve`. When a disputed field can be related to a simple Python
+  return statement and its inputs, the parent may receive a compact
+  `evidence_links` message. This adds no tool schemas or file reads.
+- `FOCUS_AGENT_ANSWER_REVIEW=challenge` includes these links and may
+  use one additional isolated request under the existing review budget.
+  The first reviewer still works blind. The investigator sees the disputed
+  pairs and eligible conditions, then selects up to three tests or abstains.
+  Runtime checks the selected conditions and can apply an identical rule to
+  other independently bound inputs. Its `challenge_review` is conditional
+  evidence only. See [supported cases](AGENT_RUNTIME_SESSION.md#关联证据和检验反例).
 
 Optional messages share the existing token and wire limits. The independent
 mode restores the draft if the note cannot fit. These switches do not raise
@@ -249,6 +260,14 @@ source or an unconfirmed version prevents acceptance. With the current
 with the offered `candidate`, a new ID and optional attention. This saves
 a task-local historical `work` note. It does not establish present validity
 or test coverage. Project publication is independent.
+
+With the same memory autonomy setting, `FOCUS_AGENT_VERIFICATION_NOTES=reuse`
+defers the offer until a different task within the same retained session
+has a successful observation of the same recipe, source scope, source digest
+and matching file versions. The current task must actually run its own check.
+The earlier task contributes only a recurrence signal. Only current-task
+receipts can be saved. The model can also use `put` to write its own lesson
+or skip the offer. This does not share notes across tasks or sessions.
 
 ### Task note attention
 

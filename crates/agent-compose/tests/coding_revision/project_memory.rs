@@ -16,6 +16,7 @@ enum Step {
     FindPriorFixes,
     AssertNoDiscoveryHint,
     AssertMemoryOpportunity,
+    CheckDelayed(bool),
     RetainVerification {
         wrong_token: bool,
         edit: Option<PathBuf>,
@@ -153,6 +154,27 @@ impl ModelTransport for Script {
             Some(Step::AssertNoDiscoveryHint) => {
                 assert!(discovery_hint.is_none());
                 Vec::new()
+            }
+            Some(Step::CheckDelayed(accept)) => {
+                let card = request
+                    .messages
+                    .iter()
+                    .find(|m| m.name.as_deref() == Some("verification_candidate"));
+                assert_eq!(card.is_some(), accept, "delayed offer timing");
+                if let Some(m) = card {
+                    assert_eq!(m.role, ModelRole::User);
+                    assert!(!m.content.contains("PRIVATE-FIRST"));
+                    let data: Value = serde_json::from_str(&m.content).unwrap();
+                    assert_eq!(data["reuse_signal"]["reason"], "repeated_across_tasks");
+                    assert_eq!(data["evidence_call_ids"][0], "current-check");
+                    call(
+                        "task.notes",
+                        "save-after-reuse",
+                        json!({"op":"retain","candidate":data["candidate"],"id":"repeated-check"}),
+                    )
+                } else {
+                    Vec::new()
+                }
             }
             Some(Step::AssertMemoryOpportunity) => {
                 let message =
@@ -908,6 +930,126 @@ async fn find_load_exposes_cold_project_memory_one_decision_earlier() {
         }
     );
     eprintln!("cold project memory discovery: {before:?} -> {after:?}");
+}
+
+#[tokio::test]
+async fn delayed_record_requires_a_different_task_and_same_observations() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("project");
+    seed_project(&root);
+    for (file, text) in GOOD {
+        write(&root.join("workspace").join(file), text);
+    }
+    let home = dir.path().join("sessions");
+    let features = std::collections::BTreeMap::from([
+        ("FOCUS_AGENT_MEMORY_AUTONOMY".into(), "1".into()),
+        ("FOCUS_AGENT_VERIFICATION_NOTES".into(), "reuse".into()),
+    ]);
+    let mut first = None;
+    let mut owner = None;
+    for (goal, phase, offer) in [
+        ("PRIVATE-FIRST", 0, false),
+        ("PRIVATE-FIRST", 1, false),
+        ("Later task", 2, true),
+        ("Later task", 3, false),
+        ("After a deployment", 4, false),
+    ] {
+        if phase == 4 {
+            write(
+                &root.join("workspace").join(GOOD[0].0),
+                &format!("{}\n# changed\n", GOOD[0].1),
+            );
+        }
+        let mut actions = vec![
+            step("fs.read", "page", json!({"path":GOOD[0].0})),
+            step(
+                "verify.run",
+                "current-check",
+                json!({"recipe_id":"rollup.baseline"}),
+            ),
+            Step::CheckDelayed(offer),
+        ];
+        if phase == 3 || phase == 4 {
+            actions.splice(
+                0..0,
+                [
+                    step(
+                        "capability.manage",
+                        "load-notes",
+                        json!({"op":"load","name":"task.notes"}),
+                    ),
+                    step(
+                        "task.notes",
+                        "lookup",
+                        json!({"op":"list","id":"repeated-check"}),
+                    ),
+                ],
+            );
+        }
+        let model = Script::new(actions);
+        let (runtime, _lock) = open_named_with_model_features(
+            &root,
+            &home,
+            "delayed",
+            model,
+            false,
+            8,
+            tool_runtime::VerificationSandbox::Host,
+            &features,
+        )
+        .await;
+        runtime.handle().set_focus(goal.into()).await.unwrap();
+        let task = runtime
+            .handle()
+            .status_snapshot()
+            .await
+            .unwrap()
+            .focus_task_id
+            .unwrap();
+        assert_eq!(task == *first.get_or_insert(task), phase < 2);
+        let rows = turn(&runtime, "Verify the current files with rollup.baseline.").await;
+        assert!(output(&rows, "current-check").ok);
+        assert_eq!(count(&rows, "task.notes"), usize::from(offer || phase >= 3));
+        assert_eq!(count(&rows, PROJECT_MEMORY_TOOL), 0);
+        if offer {
+            owner = Some(task);
+            let saved = output(&rows, "save-after-reuse");
+            assert!(saved.ok, "{}", saved.summary);
+            let body: Value = serde_json::from_str(&saved.model_content).unwrap();
+            assert_eq!(body["note"]["task_id"], json!(task));
+            assert_eq!(body["note"]["evidence"][0]["call_id"], "current-check");
+            assert_eq!(body["note"]["evidence"][1]["call_id"], "page");
+            assert!(body["checkpoint_sequence"].is_number());
+            for source in body["note"]["evidence"].as_array().unwrap() {
+                assert_eq!(
+                    source["run_id"],
+                    json!(runtime.handle().status_snapshot().await.unwrap().run_id)
+                );
+            }
+        }
+        if phase >= 3 {
+            let lookup = output(&rows, "lookup");
+            assert!(lookup.ok);
+            let data: Value = serde_json::from_str(&lookup.model_content).unwrap();
+            assert_eq!(
+                data["notes"].as_array().unwrap().len(),
+                usize::from(phase == 3)
+            );
+            if phase == 3 {
+                assert_eq!(owner, Some(task));
+                assert_eq!(data["notes"][0]["note"]["revision"], 1);
+                assert_eq!(data["notes"][0]["note"]["task_id"], json!(task));
+            } else {
+                assert_ne!(owner, Some(task));
+            }
+        }
+        let snapshot = runtime.checkpoint().await.unwrap();
+        agent_runtime::CheckpointStore::new(runtime.workspace.state_dir().join("checkpoints"))
+            .write_runtime_checkpoint(&snapshot)
+            .await
+            .unwrap();
+        runtime.shutdown().await.unwrap();
+    }
 }
 
 #[tokio::test]

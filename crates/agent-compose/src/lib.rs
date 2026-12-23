@@ -1518,9 +1518,14 @@ async fn compose_runtime(
         .with_field_review(answer_review.as_deref() == Ok("resolve"))
         .with_field_derivation(answer_review.as_deref() == Ok("derive"))
         .with_grounded_fields(answer_review.as_deref() == Ok("grounded"))
+        .with_evidence_links(
+            answer_review.as_deref() == Ok("linked"),
+            answer_review.as_deref() == Ok("challenge"),
+        )
         .with_decision_notes(env.var("FOCUS_AGENT_DECISION_NOTES").as_deref() == Ok("1"))
         .with_rule_candidates(env.var("FOCUS_AGENT_DECISION_NOTES").as_deref() == Ok("candidate"))
         .with_verification_notes(env.var("FOCUS_AGENT_VERIFICATION_NOTES").as_deref() == Ok("1"))
+        .with_delayed_notes(env.var("FOCUS_AGENT_VERIFICATION_NOTES").as_deref() == Ok("reuse"))
         .with_investigation_views(env.var("FOCUS_AGENT_INVESTIGATION_VIEWS").as_deref() == Ok("1"))
         .with_view_evidence(env.var("FOCUS_AGENT_VIEW_EVIDENCE").as_deref() == Ok("1"))
         .with_question_context(env.var("FOCUS_AGENT_QUESTION_CONTEXT").as_deref() == Ok("1"))

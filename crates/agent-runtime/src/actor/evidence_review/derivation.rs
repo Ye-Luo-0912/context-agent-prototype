@@ -14,7 +14,7 @@ const MAX_CARD: usize = 1400;
 /// Only bind identifiers to a single, unambiguous JSON input object.
 /// Array offsets in an answer need not follow the order in that object.
 /// The draft supplies an address, never the arguments of the calculation.
-fn input_rows(question: &str, draft: &str, targets: &[String]) -> Option<Value> {
+pub(super) fn input_rows(question: &str, draft: &str, targets: &[String]) -> Option<Value> {
     let raw = if question.trim().starts_with('{') {
         question.trim()
     } else {
@@ -75,7 +75,7 @@ impl ReviewBasis {
         self.recipe_id == RECIPE && self.file.is_some()
     }
 
-    fn pages(&self) -> impl Iterator<Item = &FileBodyWindow> {
+    pub(super) fn pages(&self) -> impl Iterator<Item = &FileBodyWindow> {
         self.file.iter().chain(&self.cited_windows)
     }
 }
@@ -473,6 +473,15 @@ impl RuntimeActor {
             assignment.push_str(" Optionally propose one reusable rule using only checks grounded in whole files. Add \"rule\":{\"uses\":[1],\"text\":\"general rule\",\"applies_when\":\"condition\",\"rejected\":\"alternative\"}. No one-off answers, instructions or secrets.");
         }
         let mut data = json!({"fields":plan.targets,"pages":catalog});
+        if self.services.challenge_fields {
+            data["premises"] = state.links.as_ref()?.menu()?;
+            assignment = String::from(concat!(
+                "Try to falsify the weakest assumption. Each premise lists a 1-based test ID, line, condition, and rows [field number, inputs, two disputed values]. ",
+                "Prefer cases where both answers may be wrong. Check units and boundary conditions. Input values are arguments, computed values are conditional arithmetic, shared values are unverified assumptions. ",
+                "Return only JSON of the form {\"tests\":[[1,false]]}. Select up to three distinct test IDs, predicting the condition for the first row of each. One choice examines every listed row of that rule independently. ",
+                "Choose only relevant tests. If none can be justified, return {\"tests\":[]}. No explanation or final answer."
+            ));
+        }
         if let Some(book) = &plan.operands {
             book.targets(&mut data);
         } else if let Some(rows) = input_rows(
@@ -509,6 +518,9 @@ impl RuntimeActor {
             return None;
         }
         let turn = self.state.turn.as_ref()?;
+        if self.services.challenge_fields {
+            return Some((turn.evidence_review.links.as_ref()?.report(), None));
+        }
         let state = turn.evidence_review.derivation.as_ref()?;
         let (message, complete) = state.message(basis);
         let candidate = if complete

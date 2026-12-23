@@ -1,0 +1,4660 @@
+{
+  "base": "74ae686128312f9815eafede492f07ad49ccf33d",
+  "windows": {
+    "binary": "826dd41070b7ad518d18d3455ac7ba4d676d37e0f99b689e2a664beb71f35889",
+    "baseline": "04229b04961b77d5befc01b4208cd4a21a44435e185e3b7d537184ccb75d6221",
+    "local": true,
+    "groups": {
+      "checkout-correct": {
+        "baseline": {
+          "bytes": [
+            14207,
+            22402,
+            6139,
+            24577
+          ],
+          "first_blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                1000
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3745
+              ],
+              [
+                "/cases/3/result/shipping",
+                450,
+                525
+              ],
+              [
+                "/cases/3/result/total",
+                2700,
+                2775
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "schema": 8710
+        },
+        "resolve": {
+          "bytes": [
+            14207,
+            22402,
+            6139,
+            24577
+          ],
+          "first_blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                1000
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3745
+              ],
+              [
+                "/cases/3/result/shipping",
+                450,
+                525
+              ],
+              [
+                "/cases/3/result/total",
+                2700,
+                2775
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "schema": 8710
+        },
+        "linked": {
+          "bytes": [
+            14207,
+            22402,
+            6139,
+            25166
+          ],
+          "first_blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "links": {
+            "columns": [
+              "difference number",
+              "input id",
+              "route (1-based)"
+            ],
+            "links": [
+              {
+                "return": "orders/entry.py:18",
+                "routes": [
+                  [
+                    "orders/entry.py:17",
+                    "fulfill/shipping.py:3",
+                    "fulfill/shipping.py:4",
+                    "fulfill/shipping.py:5",
+                    "fulfill/shipping.py:6"
+                  ],
+                  [
+                    "orders/entry.py:16",
+                    "price/quote.py:7",
+                    "orders/entry.py:17",
+                    "fulfill/shipping.py:3",
+                    "fulfill/shipping.py:4"
+                  ]
+                ]
+              },
+              [
+                1,
+                "alder_island",
+                1
+              ],
+              [
+                2,
+                "alder_island",
+                2
+              ],
+              [
+                3,
+                "cedar_paid",
+                1
+              ],
+              [
+                4,
+                "cedar_paid",
+                2
+              ]
+            ],
+            "scope": "read pages only, possible dependencies, not coverage"
+          },
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                1000
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3745
+              ],
+              [
+                "/cases/3/result/shipping",
+                450,
+                525
+              ],
+              [
+                "/cases/3/result/total",
+                2700,
+                2775
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "schema": 8710
+        },
+        "challenge": {
+          "bytes": [
+            14207,
+            22402,
+            6139,
+            7986,
+            25938
+          ],
+          "first_blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "links": {
+            "columns": [
+              "difference number",
+              "input id",
+              "route (1-based)"
+            ],
+            "links": [
+              {
+                "return": "orders/entry.py:18",
+                "routes": [
+                  [
+                    "orders/entry.py:17",
+                    "fulfill/shipping.py:3",
+                    "fulfill/shipping.py:4",
+                    "fulfill/shipping.py:5",
+                    "fulfill/shipping.py:6"
+                  ],
+                  [
+                    "orders/entry.py:16",
+                    "price/quote.py:7",
+                    "orders/entry.py:17",
+                    "fulfill/shipping.py:3",
+                    "fulfill/shipping.py:4"
+                  ]
+                ]
+              },
+              [
+                1,
+                "alder_island",
+                1
+              ],
+              [
+                2,
+                "alder_island",
+                2
+              ],
+              [
+                3,
+                "cedar_paid",
+                1
+              ],
+              [
+                4,
+                "cedar_paid",
+                2
+              ]
+            ],
+            "scope": "read pages only, possible dependencies, not coverage"
+          },
+          "review": {
+            "columns": [
+              "difference",
+              "case",
+              "rule",
+              "inputs",
+              "prediction",
+              "holds",
+              "implied",
+              "conflicts"
+            ],
+            "conditional_only": "Check units and reachability. Shared premises are assumptions. A null prediction marks a separate application of a selected rule. If both values conflict, recheck the implied value.",
+            "eligible": 4,
+            "rules": [
+              [
+                "shipping",
+                "fulfill/shipping.py:3",
+                "zone == \"metro\"",
+                [
+                  [
+                    "zone",
+                    "shared"
+                  ]
+                ]
+              ],
+              [
+                "total",
+                "fulfill/shipping.py:3",
+                "zone == \"metro\"",
+                [
+                  [
+                    "zone",
+                    "shared"
+                  ]
+                ]
+              ]
+            ],
+            "tests": [
+              [
+                1,
+                "alder_island",
+                1,
+                [
+                  "island"
+                ],
+                true,
+                false,
+                null,
+                null
+              ],
+              [
+                2,
+                "alder_island",
+                2,
+                [
+                  "island"
+                ],
+                true,
+                false,
+                null,
+                null
+              ],
+              [
+                3,
+                "cedar_paid",
+                1,
+                [
+                  "metro"
+                ],
+                true,
+                true,
+                null,
+                null
+              ]
+            ],
+            "untested": 1
+          },
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                1000
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3745
+              ],
+              [
+                "/cases/3/result/shipping",
+                450,
+                525
+              ],
+              [
+                "/cases/3/result/total",
+                2700,
+                2775
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "schema": 8710
+        }
+      },
+      "render-correct": {
+        "baseline": {
+          "bytes": [
+            13685,
+            17542,
+            2819,
+            18966
+          ],
+          "first_blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "numeric_differences": [],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "schema": 8710
+        },
+        "resolve": {
+          "bytes": [
+            13685,
+            17542,
+            2819,
+            18966
+          ],
+          "first_blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "numeric_differences": [],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "schema": 8710
+        },
+        "linked": {
+          "bytes": [
+            13685,
+            17542,
+            2819,
+            18966
+          ],
+          "first_blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "numeric_differences": [],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "schema": 8710
+        },
+        "challenge": {
+          "bytes": [
+            13685,
+            17542,
+            2819,
+            18966
+          ],
+          "first_blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "numeric_differences": [],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "schema": 8710
+        }
+      },
+      "checkout-partial": {
+        "baseline": {
+          "bytes": [
+            14207,
+            22402,
+            6139,
+            24575
+          ],
+          "first_blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                875
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3620
+              ],
+              [
+                "/cases/3/result/discount",
+                250,
+                240
+              ],
+              [
+                "/cases/3/result/total",
+                2701,
+                3710
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "schema": 8710
+        },
+        "resolve": {
+          "bytes": [
+            14207,
+            22402,
+            6139,
+            24575
+          ],
+          "first_blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                875
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3620
+              ],
+              [
+                "/cases/3/result/discount",
+                250,
+                240
+              ],
+              [
+                "/cases/3/result/total",
+                2701,
+                3710
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "schema": 8710
+        },
+        "linked": {
+          "bytes": [
+            14207,
+            22402,
+            6139,
+            25210
+          ],
+          "first_blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "links": {
+            "columns": [
+              "difference number",
+              "input id",
+              "route (1-based)"
+            ],
+            "links": [
+              {
+                "return": "orders/entry.py:18",
+                "routes": [
+                  [
+                    "orders/entry.py:17",
+                    "fulfill/shipping.py:3",
+                    "fulfill/shipping.py:4",
+                    "fulfill/shipping.py:5",
+                    "fulfill/shipping.py:6"
+                  ],
+                  [
+                    "orders/entry.py:16",
+                    "price/quote.py:7",
+                    "orders/entry.py:17",
+                    "fulfill/shipping.py:3",
+                    "fulfill/shipping.py:4"
+                  ],
+                  [
+                    "orders/entry.py:16",
+                    "price/quote.py:7"
+                  ]
+                ]
+              },
+              [
+                1,
+                "alder_island",
+                1
+              ],
+              [
+                2,
+                "alder_island",
+                2
+              ],
+              [
+                3,
+                "cedar_paid",
+                3
+              ],
+              [
+                4,
+                "cedar_paid",
+                2
+              ]
+            ],
+            "scope": "read pages only, possible dependencies, not coverage"
+          },
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                875
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3620
+              ],
+              [
+                "/cases/3/result/discount",
+                250,
+                240
+              ],
+              [
+                "/cases/3/result/total",
+                2701,
+                3710
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "schema": 8710
+        },
+        "challenge": {
+          "bytes": [
+            14207,
+            22402,
+            6139,
+            7879,
+            25982
+          ],
+          "first_blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "links": {
+            "columns": [
+              "difference number",
+              "input id",
+              "route (1-based)"
+            ],
+            "links": [
+              {
+                "return": "orders/entry.py:18",
+                "routes": [
+                  [
+                    "orders/entry.py:17",
+                    "fulfill/shipping.py:3",
+                    "fulfill/shipping.py:4",
+                    "fulfill/shipping.py:5",
+                    "fulfill/shipping.py:6"
+                  ],
+                  [
+                    "orders/entry.py:16",
+                    "price/quote.py:7",
+                    "orders/entry.py:17",
+                    "fulfill/shipping.py:3",
+                    "fulfill/shipping.py:4"
+                  ],
+                  [
+                    "orders/entry.py:16",
+                    "price/quote.py:7"
+                  ]
+                ]
+              },
+              [
+                1,
+                "alder_island",
+                1
+              ],
+              [
+                2,
+                "alder_island",
+                2
+              ],
+              [
+                3,
+                "cedar_paid",
+                3
+              ],
+              [
+                4,
+                "cedar_paid",
+                2
+              ]
+            ],
+            "scope": "read pages only, possible dependencies, not coverage"
+          },
+          "review": {
+            "columns": [
+              "difference",
+              "case",
+              "rule",
+              "inputs",
+              "prediction",
+              "holds",
+              "implied",
+              "conflicts"
+            ],
+            "conditional_only": "Check units and reachability. Shared premises are assumptions. A null prediction marks a separate application of a selected rule. If both values conflict, recheck the implied value.",
+            "eligible": 3,
+            "rules": [
+              [
+                "shipping",
+                "fulfill/shipping.py:3",
+                "zone == \"metro\"",
+                [
+                  [
+                    "zone",
+                    "shared"
+                  ]
+                ]
+              ],
+              [
+                "total",
+                "fulfill/shipping.py:3",
+                "zone == \"metro\"",
+                [
+                  [
+                    "zone",
+                    "shared"
+                  ]
+                ]
+              ]
+            ],
+            "tests": [
+              [
+                1,
+                "alder_island",
+                1,
+                [
+                  "island"
+                ],
+                true,
+                false,
+                null,
+                null
+              ],
+              [
+                2,
+                "alder_island",
+                2,
+                [
+                  "island"
+                ],
+                true,
+                false,
+                null,
+                null
+              ],
+              [
+                4,
+                "cedar_paid",
+                2,
+                [
+                  "metro"
+                ],
+                true,
+                true,
+                null,
+                null
+              ]
+            ],
+            "untested": 1
+          },
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                875
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3620
+              ],
+              [
+                "/cases/3/result/discount",
+                250,
+                240
+              ],
+              [
+                "/cases/3/result/total",
+                2701,
+                3710
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "schema": 8710
+        }
+      },
+      "render-partial": {
+        "baseline": {
+          "bytes": [
+            13685,
+            17542,
+            2819,
+            19285
+          ],
+          "first_blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/seconds",
+                4,
+                6
+              ],
+              [
+                "/cases/3/result/credits",
+                114,
+                113
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "schema": 8710
+        },
+        "resolve": {
+          "bytes": [
+            13685,
+            17542,
+            2819,
+            19285
+          ],
+          "first_blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/seconds",
+                4,
+                6
+              ],
+              [
+                "/cases/3/result/credits",
+                114,
+                113
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "schema": 8710
+        },
+        "linked": {
+          "bytes": [
+            13685,
+            17542,
+            2819,
+            19661
+          ],
+          "first_blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "links": {
+            "columns": [
+              "difference number",
+              "input id",
+              "route (1-based)"
+            ],
+            "links": [
+              {
+                "return": "render/entry.py:7",
+                "routes": [
+                  [
+                    "render/entry.py:6"
+                  ],
+                  [
+                    "render/rates.py:2",
+                    "render/entry.py:5",
+                    "render/chunks.py:3"
+                  ]
+                ]
+              },
+              [
+                1,
+                "first",
+                1
+              ],
+              [
+                2,
+                "fourth",
+                2
+              ]
+            ],
+            "scope": "read pages only, possible dependencies, not coverage"
+          },
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/seconds",
+                4,
+                6
+              ],
+              [
+                "/cases/3/result/credits",
+                114,
+                113
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "schema": 8710
+        },
+        "challenge": {
+          "bytes": [
+            13685,
+            17542,
+            2819,
+            4205,
+            20385
+          ],
+          "first_blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "links": {
+            "columns": [
+              "difference number",
+              "input id",
+              "route (1-based)"
+            ],
+            "links": [
+              {
+                "return": "render/entry.py:7",
+                "routes": [
+                  [
+                    "render/entry.py:6"
+                  ],
+                  [
+                    "render/rates.py:2",
+                    "render/entry.py:5",
+                    "render/chunks.py:3"
+                  ]
+                ]
+              },
+              [
+                1,
+                "first",
+                1
+              ],
+              [
+                2,
+                "fourth",
+                2
+              ]
+            ],
+            "scope": "read pages only, possible dependencies, not coverage"
+          },
+          "review": {
+            "columns": [
+              "difference",
+              "case",
+              "rule",
+              "inputs",
+              "prediction",
+              "holds",
+              "implied",
+              "conflicts"
+            ],
+            "conditional_only": "Check units and reachability. Shared premises are assumptions. A null prediction marks a separate application of a selected rule. If both values conflict, recheck the implied value.",
+            "eligible": 2,
+            "rules": [
+              [
+                "seconds",
+                "render/entry.py:6",
+                "stereo",
+                [
+                  [
+                    "stereo",
+                    "input"
+                  ],
+                  [
+                    "waves",
+                    "computed"
+                  ]
+                ]
+              ],
+              [
+                "credits",
+                "render/rates.py:2",
+                "chunks >= 8",
+                [
+                  [
+                    "chunks",
+                    "computed"
+                  ],
+                  [
+                    "waves",
+                    "computed"
+                  ]
+                ]
+              ]
+            ],
+            "tests": [
+              [
+                1,
+                "first",
+                1,
+                [
+                  false,
+                  1
+                ],
+                true,
+                false,
+                4,
+                "peer"
+              ],
+              [
+                2,
+                "fourth",
+                2,
+                [
+                  11,
+                  6
+                ],
+                true,
+                true,
+                113,
+                "draft"
+              ]
+            ],
+            "untested": 0
+          },
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/seconds",
+                4,
+                6
+              ],
+              [
+                "/cases/3/result/credits",
+                114,
+                113
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "schema": 8710
+        }
+      },
+      "checkout-wrong": {
+        "baseline": {
+          "bytes": [
+            14207,
+            22402,
+            6139,
+            24710
+          ],
+          "first_blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/discount",
+                100,
+                240
+              ],
+              [
+                "/cases/0/result/shipping",
+                0,
+                150
+              ],
+              [
+                "/cases/0/result/total",
+                500,
+                3510
+              ],
+              [
+                "/cases/1/result/discount",
+                150,
+                240
+              ],
+              [
+                "/cases/1/result/shipping",
+                875,
+                625
+              ],
+              [
+                "/cases/1/result/total",
+                1325,
+                3370
+              ],
+              [
+                "/cases/3/result/discount",
+                100,
+                250
+              ],
+              [
+                "/cases/3/result/total",
+                650,
+                2700
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "schema": 8710
+        },
+        "resolve": {
+          "bytes": [
+            14207,
+            22402,
+            6139,
+            24710
+          ],
+          "first_blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/discount",
+                100,
+                240
+              ],
+              [
+                "/cases/0/result/shipping",
+                0,
+                150
+              ],
+              [
+                "/cases/0/result/total",
+                500,
+                3510
+              ],
+              [
+                "/cases/1/result/discount",
+                150,
+                240
+              ],
+              [
+                "/cases/1/result/shipping",
+                875,
+                625
+              ],
+              [
+                "/cases/1/result/total",
+                1325,
+                3370
+              ],
+              [
+                "/cases/3/result/discount",
+                100,
+                250
+              ],
+              [
+                "/cases/3/result/total",
+                650,
+                2700
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "schema": 8710
+        },
+        "linked": {
+          "bytes": [
+            14207,
+            22402,
+            6139,
+            25431
+          ],
+          "first_blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "links": {
+            "columns": [
+              "difference number",
+              "input id",
+              "route (1-based)"
+            ],
+            "links": [
+              {
+                "return": "orders/entry.py:18",
+                "routes": [
+                  [
+                    "orders/entry.py:16",
+                    "price/quote.py:7"
+                  ],
+                  [
+                    "orders/entry.py:17",
+                    "fulfill/shipping.py:3",
+                    "fulfill/shipping.py:4",
+                    "fulfill/shipping.py:5",
+                    "fulfill/shipping.py:6"
+                  ],
+                  [
+                    "orders/entry.py:16",
+                    "price/quote.py:7",
+                    "orders/entry.py:17",
+                    "fulfill/shipping.py:3",
+                    "fulfill/shipping.py:4"
+                  ]
+                ]
+              },
+              [
+                1,
+                "cedar_free",
+                1
+              ],
+              [
+                2,
+                "cedar_free",
+                2
+              ],
+              [
+                3,
+                "cedar_free",
+                3
+              ],
+              [
+                4,
+                "alder_island",
+                1
+              ],
+              [
+                5,
+                "alder_island",
+                2
+              ],
+              [
+                6,
+                "alder_island",
+                3
+              ],
+              [
+                7,
+                "cedar_paid",
+                1
+              ],
+              [
+                8,
+                "cedar_paid",
+                3
+              ]
+            ],
+            "scope": "read pages only, possible dependencies, not coverage"
+          },
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/discount",
+                100,
+                240
+              ],
+              [
+                "/cases/0/result/shipping",
+                0,
+                150
+              ],
+              [
+                "/cases/0/result/total",
+                500,
+                3510
+              ],
+              [
+                "/cases/1/result/discount",
+                150,
+                240
+              ],
+              [
+                "/cases/1/result/shipping",
+                875,
+                625
+              ],
+              [
+                "/cases/1/result/total",
+                1325,
+                3370
+              ],
+              [
+                "/cases/3/result/discount",
+                100,
+                250
+              ],
+              [
+                "/cases/3/result/total",
+                650,
+                2700
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "schema": 8710
+        },
+        "challenge": {
+          "bytes": [
+            14207,
+            22402,
+            6139,
+            8300,
+            26199
+          ],
+          "first_blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "links": {
+            "columns": [
+              "difference number",
+              "input id",
+              "route (1-based)"
+            ],
+            "links": [
+              {
+                "return": "orders/entry.py:18",
+                "routes": [
+                  [
+                    "orders/entry.py:16",
+                    "price/quote.py:7"
+                  ],
+                  [
+                    "orders/entry.py:17",
+                    "fulfill/shipping.py:3",
+                    "fulfill/shipping.py:4",
+                    "fulfill/shipping.py:5",
+                    "fulfill/shipping.py:6"
+                  ],
+                  [
+                    "orders/entry.py:16",
+                    "price/quote.py:7",
+                    "orders/entry.py:17",
+                    "fulfill/shipping.py:3",
+                    "fulfill/shipping.py:4"
+                  ]
+                ]
+              },
+              [
+                1,
+                "cedar_free",
+                1
+              ],
+              [
+                2,
+                "cedar_free",
+                2
+              ],
+              [
+                3,
+                "cedar_free",
+                3
+              ],
+              [
+                4,
+                "alder_island",
+                1
+              ],
+              [
+                5,
+                "alder_island",
+                2
+              ],
+              [
+                6,
+                "alder_island",
+                3
+              ],
+              [
+                7,
+                "cedar_paid",
+                1
+              ],
+              [
+                8,
+                "cedar_paid",
+                3
+              ]
+            ],
+            "scope": "read pages only, possible dependencies, not coverage"
+          },
+          "review": {
+            "columns": [
+              "difference",
+              "case",
+              "rule",
+              "inputs",
+              "prediction",
+              "holds",
+              "implied",
+              "conflicts"
+            ],
+            "conditional_only": "Check units and reachability. Shared premises are assumptions. A null prediction marks a separate application of a selected rule. If both values conflict, recheck the implied value.",
+            "eligible": 5,
+            "rules": [
+              [
+                "shipping",
+                "fulfill/shipping.py:3",
+                "zone == \"metro\"",
+                [
+                  [
+                    "zone",
+                    "shared"
+                  ]
+                ]
+              ],
+              [
+                "total",
+                "fulfill/shipping.py:3",
+                "zone == \"metro\"",
+                [
+                  [
+                    "zone",
+                    "shared"
+                  ]
+                ]
+              ]
+            ],
+            "tests": [
+              [
+                2,
+                "cedar_free",
+                1,
+                [
+                  "metro"
+                ],
+                true,
+                true,
+                null,
+                null
+              ],
+              [
+                3,
+                "cedar_free",
+                2,
+                [
+                  "metro"
+                ],
+                true,
+                true,
+                null,
+                null
+              ],
+              [
+                5,
+                "alder_island",
+                1,
+                [
+                  "island"
+                ],
+                true,
+                false,
+                null,
+                null
+              ]
+            ],
+            "untested": 5
+          },
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/discount",
+                100,
+                240
+              ],
+              [
+                "/cases/0/result/shipping",
+                0,
+                150
+              ],
+              [
+                "/cases/0/result/total",
+                500,
+                3510
+              ],
+              [
+                "/cases/1/result/discount",
+                150,
+                240
+              ],
+              [
+                "/cases/1/result/shipping",
+                875,
+                625
+              ],
+              [
+                "/cases/1/result/total",
+                1325,
+                3370
+              ],
+              [
+                "/cases/3/result/discount",
+                100,
+                250
+              ],
+              [
+                "/cases/3/result/total",
+                650,
+                2700
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "schema": 8710
+        }
+      },
+      "render-wrong": {
+        "baseline": {
+          "bytes": [
+            13685,
+            17542,
+            2819,
+            19500
+          ],
+          "first_blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/credits",
+                16,
+                12
+              ],
+              [
+                "/cases/0/result/seconds",
+                6,
+                4
+              ],
+              [
+                "/cases/1/result/credits",
+                58,
+                48
+              ],
+              [
+                "/cases/1/result/seconds",
+                25,
+                23
+              ],
+              [
+                "/cases/2/result/credits",
+                81,
+                69
+              ],
+              [
+                "/cases/2/result/seconds",
+                16,
+                14
+              ],
+              [
+                "/cases/3/result/credits",
+                117,
+                95
+              ],
+              [
+                "/cases/3/result/seconds",
+                48,
+                46
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "schema": 8710
+        },
+        "resolve": {
+          "bytes": [
+            13685,
+            17542,
+            2819,
+            19500
+          ],
+          "first_blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/credits",
+                16,
+                12
+              ],
+              [
+                "/cases/0/result/seconds",
+                6,
+                4
+              ],
+              [
+                "/cases/1/result/credits",
+                58,
+                48
+              ],
+              [
+                "/cases/1/result/seconds",
+                25,
+                23
+              ],
+              [
+                "/cases/2/result/credits",
+                81,
+                69
+              ],
+              [
+                "/cases/2/result/seconds",
+                16,
+                14
+              ],
+              [
+                "/cases/3/result/credits",
+                117,
+                95
+              ],
+              [
+                "/cases/3/result/seconds",
+                48,
+                46
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "schema": 8710
+        },
+        "linked": {
+          "bytes": [
+            13685,
+            17542,
+            2819,
+            19975
+          ],
+          "first_blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "links": {
+            "columns": [
+              "difference number",
+              "input id",
+              "route (1-based)"
+            ],
+            "links": [
+              {
+                "return": "render/entry.py:7",
+                "routes": [
+                  [
+                    "render/rates.py:2",
+                    "render/entry.py:5",
+                    "render/chunks.py:3"
+                  ],
+                  [
+                    "render/entry.py:6"
+                  ]
+                ]
+              },
+              [
+                1,
+                "first",
+                1
+              ],
+              [
+                2,
+                "first",
+                2
+              ],
+              [
+                3,
+                "second",
+                1
+              ],
+              [
+                4,
+                "second",
+                2
+              ],
+              [
+                5,
+                "third",
+                1
+              ],
+              [
+                6,
+                "third",
+                2
+              ],
+              [
+                7,
+                "fourth",
+                1
+              ],
+              [
+                8,
+                "fourth",
+                2
+              ]
+            ],
+            "scope": "read pages only, possible dependencies, not coverage"
+          },
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/credits",
+                16,
+                12
+              ],
+              [
+                "/cases/0/result/seconds",
+                6,
+                4
+              ],
+              [
+                "/cases/1/result/credits",
+                58,
+                48
+              ],
+              [
+                "/cases/1/result/seconds",
+                25,
+                23
+              ],
+              [
+                "/cases/2/result/credits",
+                81,
+                69
+              ],
+              [
+                "/cases/2/result/seconds",
+                16,
+                14
+              ],
+              [
+                "/cases/3/result/credits",
+                117,
+                95
+              ],
+              [
+                "/cases/3/result/seconds",
+                48,
+                46
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "schema": 8710
+        },
+        "challenge": {
+          "bytes": [
+            13685,
+            17542,
+            2819,
+            4909,
+            20983
+          ],
+          "first_blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "links": {
+            "columns": [
+              "difference number",
+              "input id",
+              "route (1-based)"
+            ],
+            "links": [
+              {
+                "return": "render/entry.py:7",
+                "routes": [
+                  [
+                    "render/rates.py:2",
+                    "render/entry.py:5",
+                    "render/chunks.py:3"
+                  ],
+                  [
+                    "render/entry.py:6"
+                  ]
+                ]
+              },
+              [
+                1,
+                "first",
+                1
+              ],
+              [
+                2,
+                "first",
+                2
+              ],
+              [
+                3,
+                "second",
+                1
+              ],
+              [
+                4,
+                "second",
+                2
+              ],
+              [
+                5,
+                "third",
+                1
+              ],
+              [
+                6,
+                "third",
+                2
+              ],
+              [
+                7,
+                "fourth",
+                1
+              ],
+              [
+                8,
+                "fourth",
+                2
+              ]
+            ],
+            "scope": "read pages only, possible dependencies, not coverage"
+          },
+          "review": {
+            "columns": [
+              "difference",
+              "case",
+              "rule",
+              "inputs",
+              "prediction",
+              "holds",
+              "implied",
+              "conflicts"
+            ],
+            "conditional_only": "Check units and reachability. Shared premises are assumptions. A null prediction marks a separate application of a selected rule. If both values conflict, recheck the implied value.",
+            "eligible": 8,
+            "rules": [
+              [
+                "credits",
+                "render/rates.py:2",
+                "chunks >= 8",
+                [
+                  [
+                    "chunks",
+                    "computed"
+                  ],
+                  [
+                    "waves",
+                    "computed"
+                  ]
+                ]
+              ],
+              [
+                "seconds",
+                "render/entry.py:6",
+                "stereo",
+                [
+                  [
+                    "stereo",
+                    "input"
+                  ],
+                  [
+                    "waves",
+                    "computed"
+                  ]
+                ]
+              ]
+            ],
+            "tests": [
+              [
+                1,
+                "first",
+                1,
+                [
+                  1,
+                  1
+                ],
+                true,
+                false,
+                12,
+                "draft"
+              ],
+              [
+                2,
+                "first",
+                2,
+                [
+                  false,
+                  1
+                ],
+                true,
+                false,
+                4,
+                "draft"
+              ],
+              [
+                3,
+                "second",
+                1,
+                [
+                  5,
+                  3
+                ],
+                null,
+                false,
+                54,
+                "both"
+              ],
+              [
+                5,
+                "third",
+                1,
+                [
+                  8,
+                  3
+                ],
+                null,
+                true,
+                77,
+                "both"
+              ],
+              [
+                7,
+                "fourth",
+                1,
+                [
+                  11,
+                  6
+                ],
+                null,
+                true,
+                113,
+                "both"
+              ],
+              [
+                4,
+                "second",
+                2,
+                [
+                  true,
+                  3
+                ],
+                null,
+                true,
+                23,
+                "draft"
+              ],
+              [
+                6,
+                "third",
+                2,
+                [
+                  false,
+                  3
+                ],
+                null,
+                false,
+                14,
+                "draft"
+              ],
+              [
+                8,
+                "fourth",
+                2,
+                [
+                  true,
+                  6
+                ],
+                null,
+                true,
+                46,
+                "draft"
+              ]
+            ],
+            "untested": 0
+          },
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/credits",
+                16,
+                12
+              ],
+              [
+                "/cases/0/result/seconds",
+                6,
+                4
+              ],
+              [
+                "/cases/1/result/credits",
+                58,
+                48
+              ],
+              [
+                "/cases/1/result/seconds",
+                25,
+                23
+              ],
+              [
+                "/cases/2/result/credits",
+                81,
+                69
+              ],
+              [
+                "/cases/2/result/seconds",
+                16,
+                14
+              ],
+              [
+                "/cases/3/result/credits",
+                117,
+                95
+              ],
+              [
+                "/cases/3/result/seconds",
+                48,
+                46
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "schema": 8710
+        }
+      }
+    },
+    "guards": {
+      "abstain": {
+        "parent": 5,
+        "delivered": true
+      },
+      "duplicate": {
+        "parent": 5,
+        "delivered": true
+      },
+      "fabricated": {
+        "parent": 5,
+        "delivered": true
+      },
+      "last": {
+        "parent": 4,
+        "delivered": true
+      },
+      "input": {
+        "parent": 4,
+        "delivered": true
+      }
+    }
+  },
+  "ubuntu": {
+    "binary": "a0846d5dc6fa8308a1dcf4639465f465fc6ec38b572f3ad5e85364422733831c",
+    "baseline": "4d77ad387852691452554396e512651c366d6cb5ef4f76e4e9c1ebf06c78d6eb",
+    "local": true,
+    "groups": {
+      "checkout-correct": {
+        "baseline": {
+          "bytes": [
+            14209,
+            22404,
+            6139,
+            24579
+          ],
+          "first_blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                1000
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3745
+              ],
+              [
+                "/cases/3/result/shipping",
+                450,
+                525
+              ],
+              [
+                "/cases/3/result/total",
+                2700,
+                2775
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "schema": 8710
+        },
+        "resolve": {
+          "bytes": [
+            14209,
+            22404,
+            6139,
+            24579
+          ],
+          "first_blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                1000
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3745
+              ],
+              [
+                "/cases/3/result/shipping",
+                450,
+                525
+              ],
+              [
+                "/cases/3/result/total",
+                2700,
+                2775
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "schema": 8710
+        },
+        "linked": {
+          "bytes": [
+            14209,
+            22404,
+            6139,
+            25168
+          ],
+          "first_blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "links": {
+            "columns": [
+              "difference number",
+              "input id",
+              "route (1-based)"
+            ],
+            "links": [
+              {
+                "return": "orders/entry.py:18",
+                "routes": [
+                  [
+                    "orders/entry.py:17",
+                    "fulfill/shipping.py:3",
+                    "fulfill/shipping.py:4",
+                    "fulfill/shipping.py:5",
+                    "fulfill/shipping.py:6"
+                  ],
+                  [
+                    "orders/entry.py:16",
+                    "price/quote.py:7",
+                    "orders/entry.py:17",
+                    "fulfill/shipping.py:3",
+                    "fulfill/shipping.py:4"
+                  ]
+                ]
+              },
+              [
+                1,
+                "alder_island",
+                1
+              ],
+              [
+                2,
+                "alder_island",
+                2
+              ],
+              [
+                3,
+                "cedar_paid",
+                1
+              ],
+              [
+                4,
+                "cedar_paid",
+                2
+              ]
+            ],
+            "scope": "read pages only, possible dependencies, not coverage"
+          },
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                1000
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3745
+              ],
+              [
+                "/cases/3/result/shipping",
+                450,
+                525
+              ],
+              [
+                "/cases/3/result/total",
+                2700,
+                2775
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "schema": 8710
+        },
+        "challenge": {
+          "bytes": [
+            14209,
+            22404,
+            6139,
+            7986,
+            25940
+          ],
+          "first_blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "links": {
+            "columns": [
+              "difference number",
+              "input id",
+              "route (1-based)"
+            ],
+            "links": [
+              {
+                "return": "orders/entry.py:18",
+                "routes": [
+                  [
+                    "orders/entry.py:17",
+                    "fulfill/shipping.py:3",
+                    "fulfill/shipping.py:4",
+                    "fulfill/shipping.py:5",
+                    "fulfill/shipping.py:6"
+                  ],
+                  [
+                    "orders/entry.py:16",
+                    "price/quote.py:7",
+                    "orders/entry.py:17",
+                    "fulfill/shipping.py:3",
+                    "fulfill/shipping.py:4"
+                  ]
+                ]
+              },
+              [
+                1,
+                "alder_island",
+                1
+              ],
+              [
+                2,
+                "alder_island",
+                2
+              ],
+              [
+                3,
+                "cedar_paid",
+                1
+              ],
+              [
+                4,
+                "cedar_paid",
+                2
+              ]
+            ],
+            "scope": "read pages only, possible dependencies, not coverage"
+          },
+          "review": {
+            "columns": [
+              "difference",
+              "case",
+              "rule",
+              "inputs",
+              "prediction",
+              "holds",
+              "implied",
+              "conflicts"
+            ],
+            "conditional_only": "Check units and reachability. Shared premises are assumptions. A null prediction marks a separate application of a selected rule. If both values conflict, recheck the implied value.",
+            "eligible": 4,
+            "rules": [
+              [
+                "shipping",
+                "fulfill/shipping.py:3",
+                "zone == \"metro\"",
+                [
+                  [
+                    "zone",
+                    "shared"
+                  ]
+                ]
+              ],
+              [
+                "total",
+                "fulfill/shipping.py:3",
+                "zone == \"metro\"",
+                [
+                  [
+                    "zone",
+                    "shared"
+                  ]
+                ]
+              ]
+            ],
+            "tests": [
+              [
+                1,
+                "alder_island",
+                1,
+                [
+                  "island"
+                ],
+                true,
+                false,
+                null,
+                null
+              ],
+              [
+                2,
+                "alder_island",
+                2,
+                [
+                  "island"
+                ],
+                true,
+                false,
+                null,
+                null
+              ],
+              [
+                3,
+                "cedar_paid",
+                1,
+                [
+                  "metro"
+                ],
+                true,
+                true,
+                null,
+                null
+              ]
+            ],
+            "untested": 1
+          },
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                1000
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3745
+              ],
+              [
+                "/cases/3/result/shipping",
+                450,
+                525
+              ],
+              [
+                "/cases/3/result/total",
+                2700,
+                2775
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "schema": 8710
+        }
+      },
+      "render-correct": {
+        "baseline": {
+          "bytes": [
+            13687,
+            17544,
+            2819,
+            18968
+          ],
+          "first_blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "numeric_differences": [],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "schema": 8710
+        },
+        "resolve": {
+          "bytes": [
+            13687,
+            17544,
+            2819,
+            18968
+          ],
+          "first_blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "numeric_differences": [],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "schema": 8710
+        },
+        "linked": {
+          "bytes": [
+            13687,
+            17544,
+            2819,
+            18968
+          ],
+          "first_blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "numeric_differences": [],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "schema": 8710
+        },
+        "challenge": {
+          "bytes": [
+            13687,
+            17544,
+            2819,
+            18968
+          ],
+          "first_blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Check differences against the sources. Neither candidate is verified.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "numeric_differences": [],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "schema": 8710
+        }
+      },
+      "checkout-partial": {
+        "baseline": {
+          "bytes": [
+            14209,
+            22404,
+            6139,
+            24577
+          ],
+          "first_blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                875
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3620
+              ],
+              [
+                "/cases/3/result/discount",
+                250,
+                240
+              ],
+              [
+                "/cases/3/result/total",
+                2701,
+                3710
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "schema": 8710
+        },
+        "resolve": {
+          "bytes": [
+            14209,
+            22404,
+            6139,
+            24577
+          ],
+          "first_blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                875
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3620
+              ],
+              [
+                "/cases/3/result/discount",
+                250,
+                240
+              ],
+              [
+                "/cases/3/result/total",
+                2701,
+                3710
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "schema": 8710
+        },
+        "linked": {
+          "bytes": [
+            14209,
+            22404,
+            6139,
+            25212
+          ],
+          "first_blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "links": {
+            "columns": [
+              "difference number",
+              "input id",
+              "route (1-based)"
+            ],
+            "links": [
+              {
+                "return": "orders/entry.py:18",
+                "routes": [
+                  [
+                    "orders/entry.py:17",
+                    "fulfill/shipping.py:3",
+                    "fulfill/shipping.py:4",
+                    "fulfill/shipping.py:5",
+                    "fulfill/shipping.py:6"
+                  ],
+                  [
+                    "orders/entry.py:16",
+                    "price/quote.py:7",
+                    "orders/entry.py:17",
+                    "fulfill/shipping.py:3",
+                    "fulfill/shipping.py:4"
+                  ],
+                  [
+                    "orders/entry.py:16",
+                    "price/quote.py:7"
+                  ]
+                ]
+              },
+              [
+                1,
+                "alder_island",
+                1
+              ],
+              [
+                2,
+                "alder_island",
+                2
+              ],
+              [
+                3,
+                "cedar_paid",
+                3
+              ],
+              [
+                4,
+                "cedar_paid",
+                2
+              ]
+            ],
+            "scope": "read pages only, possible dependencies, not coverage"
+          },
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                875
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3620
+              ],
+              [
+                "/cases/3/result/discount",
+                250,
+                240
+              ],
+              [
+                "/cases/3/result/total",
+                2701,
+                3710
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "schema": 8710
+        },
+        "challenge": {
+          "bytes": [
+            14209,
+            22404,
+            6139,
+            7879,
+            25984
+          ],
+          "first_blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "links": {
+            "columns": [
+              "difference number",
+              "input id",
+              "route (1-based)"
+            ],
+            "links": [
+              {
+                "return": "orders/entry.py:18",
+                "routes": [
+                  [
+                    "orders/entry.py:17",
+                    "fulfill/shipping.py:3",
+                    "fulfill/shipping.py:4",
+                    "fulfill/shipping.py:5",
+                    "fulfill/shipping.py:6"
+                  ],
+                  [
+                    "orders/entry.py:16",
+                    "price/quote.py:7",
+                    "orders/entry.py:17",
+                    "fulfill/shipping.py:3",
+                    "fulfill/shipping.py:4"
+                  ],
+                  [
+                    "orders/entry.py:16",
+                    "price/quote.py:7"
+                  ]
+                ]
+              },
+              [
+                1,
+                "alder_island",
+                1
+              ],
+              [
+                2,
+                "alder_island",
+                2
+              ],
+              [
+                3,
+                "cedar_paid",
+                3
+              ],
+              [
+                4,
+                "cedar_paid",
+                2
+              ]
+            ],
+            "scope": "read pages only, possible dependencies, not coverage"
+          },
+          "review": {
+            "columns": [
+              "difference",
+              "case",
+              "rule",
+              "inputs",
+              "prediction",
+              "holds",
+              "implied",
+              "conflicts"
+            ],
+            "conditional_only": "Check units and reachability. Shared premises are assumptions. A null prediction marks a separate application of a selected rule. If both values conflict, recheck the implied value.",
+            "eligible": 3,
+            "rules": [
+              [
+                "shipping",
+                "fulfill/shipping.py:3",
+                "zone == \"metro\"",
+                [
+                  [
+                    "zone",
+                    "shared"
+                  ]
+                ]
+              ],
+              [
+                "total",
+                "fulfill/shipping.py:3",
+                "zone == \"metro\"",
+                [
+                  [
+                    "zone",
+                    "shared"
+                  ]
+                ]
+              ]
+            ],
+            "tests": [
+              [
+                1,
+                "alder_island",
+                1,
+                [
+                  "island"
+                ],
+                true,
+                false,
+                null,
+                null
+              ],
+              [
+                2,
+                "alder_island",
+                2,
+                [
+                  "island"
+                ],
+                true,
+                false,
+                null,
+                null
+              ],
+              [
+                4,
+                "cedar_paid",
+                2,
+                [
+                  "metro"
+                ],
+                true,
+                true,
+                null,
+                null
+              ]
+            ],
+            "untested": 1
+          },
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/1/result/shipping",
+                625,
+                875
+              ],
+              [
+                "/cases/1/result/total",
+                3370,
+                3620
+              ],
+              [
+                "/cases/3/result/discount",
+                250,
+                240
+              ],
+              [
+                "/cases/3/result/total",
+                2701,
+                3710
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "schema": 8710
+        }
+      },
+      "render-partial": {
+        "baseline": {
+          "bytes": [
+            13687,
+            17544,
+            2819,
+            19287
+          ],
+          "first_blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/seconds",
+                4,
+                6
+              ],
+              [
+                "/cases/3/result/credits",
+                114,
+                113
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "schema": 8710
+        },
+        "resolve": {
+          "bytes": [
+            13687,
+            17544,
+            2819,
+            19287
+          ],
+          "first_blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/seconds",
+                4,
+                6
+              ],
+              [
+                "/cases/3/result/credits",
+                114,
+                113
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "schema": 8710
+        },
+        "linked": {
+          "bytes": [
+            13687,
+            17544,
+            2819,
+            19663
+          ],
+          "first_blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "links": {
+            "columns": [
+              "difference number",
+              "input id",
+              "route (1-based)"
+            ],
+            "links": [
+              {
+                "return": "render/entry.py:7",
+                "routes": [
+                  [
+                    "render/entry.py:6"
+                  ],
+                  [
+                    "render/rates.py:2",
+                    "render/entry.py:5",
+                    "render/chunks.py:3"
+                  ]
+                ]
+              },
+              [
+                1,
+                "first",
+                1
+              ],
+              [
+                2,
+                "fourth",
+                2
+              ]
+            ],
+            "scope": "read pages only, possible dependencies, not coverage"
+          },
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/seconds",
+                4,
+                6
+              ],
+              [
+                "/cases/3/result/credits",
+                114,
+                113
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "schema": 8710
+        },
+        "challenge": {
+          "bytes": [
+            13687,
+            17544,
+            2819,
+            4205,
+            20387
+          ],
+          "first_blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "links": {
+            "columns": [
+              "difference number",
+              "input id",
+              "route (1-based)"
+            ],
+            "links": [
+              {
+                "return": "render/entry.py:7",
+                "routes": [
+                  [
+                    "render/entry.py:6"
+                  ],
+                  [
+                    "render/rates.py:2",
+                    "render/entry.py:5",
+                    "render/chunks.py:3"
+                  ]
+                ]
+              },
+              [
+                1,
+                "first",
+                1
+              ],
+              [
+                2,
+                "fourth",
+                2
+              ]
+            ],
+            "scope": "read pages only, possible dependencies, not coverage"
+          },
+          "review": {
+            "columns": [
+              "difference",
+              "case",
+              "rule",
+              "inputs",
+              "prediction",
+              "holds",
+              "implied",
+              "conflicts"
+            ],
+            "conditional_only": "Check units and reachability. Shared premises are assumptions. A null prediction marks a separate application of a selected rule. If both values conflict, recheck the implied value.",
+            "eligible": 2,
+            "rules": [
+              [
+                "seconds",
+                "render/entry.py:6",
+                "stereo",
+                [
+                  [
+                    "stereo",
+                    "input"
+                  ],
+                  [
+                    "waves",
+                    "computed"
+                  ]
+                ]
+              ],
+              [
+                "credits",
+                "render/rates.py:2",
+                "chunks >= 8",
+                [
+                  [
+                    "chunks",
+                    "computed"
+                  ],
+                  [
+                    "waves",
+                    "computed"
+                  ]
+                ]
+              ]
+            ],
+            "tests": [
+              [
+                1,
+                "first",
+                1,
+                [
+                  false,
+                  1
+                ],
+                true,
+                false,
+                4,
+                "peer"
+              ],
+              [
+                2,
+                "fourth",
+                2,
+                [
+                  11,
+                  6
+                ],
+                true,
+                true,
+                113,
+                "draft"
+              ]
+            ],
+            "untested": 0
+          },
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/seconds",
+                4,
+                6
+              ],
+              [
+                "/cases/3/result/credits",
+                114,
+                113
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "schema": 8710
+        }
+      },
+      "checkout-wrong": {
+        "baseline": {
+          "bytes": [
+            14209,
+            22404,
+            6139,
+            24712
+          ],
+          "first_blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/discount",
+                100,
+                240
+              ],
+              [
+                "/cases/0/result/shipping",
+                0,
+                150
+              ],
+              [
+                "/cases/0/result/total",
+                500,
+                3510
+              ],
+              [
+                "/cases/1/result/discount",
+                150,
+                240
+              ],
+              [
+                "/cases/1/result/shipping",
+                875,
+                625
+              ],
+              [
+                "/cases/1/result/total",
+                1325,
+                3370
+              ],
+              [
+                "/cases/3/result/discount",
+                100,
+                250
+              ],
+              [
+                "/cases/3/result/total",
+                650,
+                2700
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "schema": 8710
+        },
+        "resolve": {
+          "bytes": [
+            14209,
+            22404,
+            6139,
+            24712
+          ],
+          "first_blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/discount",
+                100,
+                240
+              ],
+              [
+                "/cases/0/result/shipping",
+                0,
+                150
+              ],
+              [
+                "/cases/0/result/total",
+                500,
+                3510
+              ],
+              [
+                "/cases/1/result/discount",
+                150,
+                240
+              ],
+              [
+                "/cases/1/result/shipping",
+                875,
+                625
+              ],
+              [
+                "/cases/1/result/total",
+                1325,
+                3370
+              ],
+              [
+                "/cases/3/result/discount",
+                100,
+                250
+              ],
+              [
+                "/cases/3/result/total",
+                650,
+                2700
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "schema": 8710
+        },
+        "linked": {
+          "bytes": [
+            14209,
+            22404,
+            6139,
+            25433
+          ],
+          "first_blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "links": {
+            "columns": [
+              "difference number",
+              "input id",
+              "route (1-based)"
+            ],
+            "links": [
+              {
+                "return": "orders/entry.py:18",
+                "routes": [
+                  [
+                    "orders/entry.py:16",
+                    "price/quote.py:7"
+                  ],
+                  [
+                    "orders/entry.py:17",
+                    "fulfill/shipping.py:3",
+                    "fulfill/shipping.py:4",
+                    "fulfill/shipping.py:5",
+                    "fulfill/shipping.py:6"
+                  ],
+                  [
+                    "orders/entry.py:16",
+                    "price/quote.py:7",
+                    "orders/entry.py:17",
+                    "fulfill/shipping.py:3",
+                    "fulfill/shipping.py:4"
+                  ]
+                ]
+              },
+              [
+                1,
+                "cedar_free",
+                1
+              ],
+              [
+                2,
+                "cedar_free",
+                2
+              ],
+              [
+                3,
+                "cedar_free",
+                3
+              ],
+              [
+                4,
+                "alder_island",
+                1
+              ],
+              [
+                5,
+                "alder_island",
+                2
+              ],
+              [
+                6,
+                "alder_island",
+                3
+              ],
+              [
+                7,
+                "cedar_paid",
+                1
+              ],
+              [
+                8,
+                "cedar_paid",
+                3
+              ]
+            ],
+            "scope": "read pages only, possible dependencies, not coverage"
+          },
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/discount",
+                100,
+                240
+              ],
+              [
+                "/cases/0/result/shipping",
+                0,
+                150
+              ],
+              [
+                "/cases/0/result/total",
+                500,
+                3510
+              ],
+              [
+                "/cases/1/result/discount",
+                150,
+                240
+              ],
+              [
+                "/cases/1/result/shipping",
+                875,
+                625
+              ],
+              [
+                "/cases/1/result/total",
+                1325,
+                3370
+              ],
+              [
+                "/cases/3/result/discount",
+                100,
+                250
+              ],
+              [
+                "/cases/3/result/total",
+                650,
+                2700
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "schema": 8710
+        },
+        "challenge": {
+          "bytes": [
+            14209,
+            22404,
+            6139,
+            8300,
+            26201
+          ],
+          "first_blind": "7972c419d75faf2e511e7809cb4e02c40336954f168a3478b64a73b15f721a1b",
+          "links": {
+            "columns": [
+              "difference number",
+              "input id",
+              "route (1-based)"
+            ],
+            "links": [
+              {
+                "return": "orders/entry.py:18",
+                "routes": [
+                  [
+                    "orders/entry.py:16",
+                    "price/quote.py:7"
+                  ],
+                  [
+                    "orders/entry.py:17",
+                    "fulfill/shipping.py:3",
+                    "fulfill/shipping.py:4",
+                    "fulfill/shipping.py:5",
+                    "fulfill/shipping.py:6"
+                  ],
+                  [
+                    "orders/entry.py:16",
+                    "price/quote.py:7",
+                    "orders/entry.py:17",
+                    "fulfill/shipping.py:3",
+                    "fulfill/shipping.py:4"
+                  ]
+                ]
+              },
+              [
+                1,
+                "cedar_free",
+                1
+              ],
+              [
+                2,
+                "cedar_free",
+                2
+              ],
+              [
+                3,
+                "cedar_free",
+                3
+              ],
+              [
+                4,
+                "alder_island",
+                1
+              ],
+              [
+                5,
+                "alder_island",
+                2
+              ],
+              [
+                6,
+                "alder_island",
+                3
+              ],
+              [
+                7,
+                "cedar_paid",
+                1
+              ],
+              [
+                8,
+                "cedar_paid",
+                3
+              ]
+            ],
+            "scope": "read pages only, possible dependencies, not coverage"
+          },
+          "review": {
+            "columns": [
+              "difference",
+              "case",
+              "rule",
+              "inputs",
+              "prediction",
+              "holds",
+              "implied",
+              "conflicts"
+            ],
+            "conditional_only": "Check units and reachability. Shared premises are assumptions. A null prediction marks a separate application of a selected rule. If both values conflict, recheck the implied value.",
+            "eligible": 5,
+            "rules": [
+              [
+                "shipping",
+                "fulfill/shipping.py:3",
+                "zone == \"metro\"",
+                [
+                  [
+                    "zone",
+                    "shared"
+                  ]
+                ]
+              ],
+              [
+                "total",
+                "fulfill/shipping.py:3",
+                "zone == \"metro\"",
+                [
+                  [
+                    "zone",
+                    "shared"
+                  ]
+                ]
+              ]
+            ],
+            "tests": [
+              [
+                2,
+                "cedar_free",
+                1,
+                [
+                  "metro"
+                ],
+                true,
+                true,
+                null,
+                null
+              ],
+              [
+                3,
+                "cedar_free",
+                2,
+                [
+                  "metro"
+                ],
+                true,
+                true,
+                null,
+                null
+              ],
+              [
+                5,
+                "alder_island",
+                1,
+                [
+                  "island"
+                ],
+                true,
+                false,
+                null,
+                null
+              ]
+            ],
+            "untested": 5
+          },
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 9,
+            "name_matches": {
+              "total": [
+                "orders/entry.py",
+                19
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/discount",
+                100,
+                240
+              ],
+              [
+                "/cases/0/result/shipping",
+                0,
+                150
+              ],
+              [
+                "/cases/0/result/total",
+                500,
+                3510
+              ],
+              [
+                "/cases/1/result/discount",
+                150,
+                240
+              ],
+              [
+                "/cases/1/result/shipping",
+                875,
+                625
+              ],
+              [
+                "/cases/1/result/total",
+                1325,
+                3370
+              ],
+              [
+                "/cases/3/result/discount",
+                100,
+                250
+              ],
+              [
+                "/cases/3/result/total",
+                650,
+                2700
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": true
+          },
+          "schema": 8710
+        }
+      },
+      "render-wrong": {
+        "baseline": {
+          "bytes": [
+            13687,
+            17544,
+            2819,
+            19502
+          ],
+          "first_blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/credits",
+                16,
+                12
+              ],
+              [
+                "/cases/0/result/seconds",
+                6,
+                4
+              ],
+              [
+                "/cases/1/result/credits",
+                58,
+                48
+              ],
+              [
+                "/cases/1/result/seconds",
+                25,
+                23
+              ],
+              [
+                "/cases/2/result/credits",
+                81,
+                69
+              ],
+              [
+                "/cases/2/result/seconds",
+                16,
+                14
+              ],
+              [
+                "/cases/3/result/credits",
+                117,
+                95
+              ],
+              [
+                "/cases/3/result/seconds",
+                48,
+                46
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "schema": 8710
+        },
+        "resolve": {
+          "bytes": [
+            13687,
+            17544,
+            2819,
+            19502
+          ],
+          "first_blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "links": null,
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/credits",
+                16,
+                12
+              ],
+              [
+                "/cases/0/result/seconds",
+                6,
+                4
+              ],
+              [
+                "/cases/1/result/credits",
+                58,
+                48
+              ],
+              [
+                "/cases/1/result/seconds",
+                25,
+                23
+              ],
+              [
+                "/cases/2/result/credits",
+                81,
+                69
+              ],
+              [
+                "/cases/2/result/seconds",
+                16,
+                14
+              ],
+              [
+                "/cases/3/result/credits",
+                117,
+                95
+              ],
+              [
+                "/cases/3/result/seconds",
+                48,
+                46
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "schema": 8710
+        },
+        "linked": {
+          "bytes": [
+            13687,
+            17544,
+            2819,
+            19977
+          ],
+          "first_blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "links": {
+            "columns": [
+              "difference number",
+              "input id",
+              "route (1-based)"
+            ],
+            "links": [
+              {
+                "return": "render/entry.py:7",
+                "routes": [
+                  [
+                    "render/rates.py:2",
+                    "render/entry.py:5",
+                    "render/chunks.py:3"
+                  ],
+                  [
+                    "render/entry.py:6"
+                  ]
+                ]
+              },
+              [
+                1,
+                "first",
+                1
+              ],
+              [
+                2,
+                "first",
+                2
+              ],
+              [
+                3,
+                "second",
+                1
+              ],
+              [
+                4,
+                "second",
+                2
+              ],
+              [
+                5,
+                "third",
+                1
+              ],
+              [
+                6,
+                "third",
+                2
+              ],
+              [
+                7,
+                "fourth",
+                1
+              ],
+              [
+                8,
+                "fourth",
+                2
+              ]
+            ],
+            "scope": "read pages only, possible dependencies, not coverage"
+          },
+          "review": null,
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/credits",
+                16,
+                12
+              ],
+              [
+                "/cases/0/result/seconds",
+                6,
+                4
+              ],
+              [
+                "/cases/1/result/credits",
+                58,
+                48
+              ],
+              [
+                "/cases/1/result/seconds",
+                25,
+                23
+              ],
+              [
+                "/cases/2/result/credits",
+                81,
+                69
+              ],
+              [
+                "/cases/2/result/seconds",
+                16,
+                14
+              ],
+              [
+                "/cases/3/result/credits",
+                117,
+                95
+              ],
+              [
+                "/cases/3/result/seconds",
+                48,
+                46
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "schema": 8710
+        },
+        "challenge": {
+          "bytes": [
+            13687,
+            17544,
+            2819,
+            4909,
+            20985
+          ],
+          "first_blind": "622f215fab614624cceea0b33a8c38414590fc96e7375abfa38aecde3e9d53ad",
+          "links": {
+            "columns": [
+              "difference number",
+              "input id",
+              "route (1-based)"
+            ],
+            "links": [
+              {
+                "return": "render/entry.py:7",
+                "routes": [
+                  [
+                    "render/rates.py:2",
+                    "render/entry.py:5",
+                    "render/chunks.py:3"
+                  ],
+                  [
+                    "render/entry.py:6"
+                  ]
+                ]
+              },
+              [
+                1,
+                "first",
+                1
+              ],
+              [
+                2,
+                "first",
+                2
+              ],
+              [
+                3,
+                "second",
+                1
+              ],
+              [
+                4,
+                "second",
+                2
+              ],
+              [
+                5,
+                "third",
+                1
+              ],
+              [
+                6,
+                "third",
+                2
+              ],
+              [
+                7,
+                "fourth",
+                1
+              ],
+              [
+                8,
+                "fourth",
+                2
+              ]
+            ],
+            "scope": "read pages only, possible dependencies, not coverage"
+          },
+          "review": {
+            "columns": [
+              "difference",
+              "case",
+              "rule",
+              "inputs",
+              "prediction",
+              "holds",
+              "implied",
+              "conflicts"
+            ],
+            "conditional_only": "Check units and reachability. Shared premises are assumptions. A null prediction marks a separate application of a selected rule. If both values conflict, recheck the implied value.",
+            "eligible": 8,
+            "rules": [
+              [
+                "credits",
+                "render/rates.py:2",
+                "chunks >= 8",
+                [
+                  [
+                    "chunks",
+                    "computed"
+                  ],
+                  [
+                    "waves",
+                    "computed"
+                  ]
+                ]
+              ],
+              [
+                "seconds",
+                "render/entry.py:6",
+                "stereo",
+                [
+                  [
+                    "stereo",
+                    "input"
+                  ],
+                  [
+                    "waves",
+                    "computed"
+                  ]
+                ]
+              ]
+            ],
+            "tests": [
+              [
+                1,
+                "first",
+                1,
+                [
+                  1,
+                  1
+                ],
+                true,
+                false,
+                12,
+                "draft"
+              ],
+              [
+                2,
+                "first",
+                2,
+                [
+                  false,
+                  1
+                ],
+                true,
+                false,
+                4,
+                "draft"
+              ],
+              [
+                3,
+                "second",
+                1,
+                [
+                  5,
+                  3
+                ],
+                null,
+                false,
+                54,
+                "both"
+              ],
+              [
+                5,
+                "third",
+                1,
+                [
+                  8,
+                  3
+                ],
+                null,
+                true,
+                77,
+                "both"
+              ],
+              [
+                7,
+                "fourth",
+                1,
+                [
+                  11,
+                  6
+                ],
+                null,
+                true,
+                113,
+                "both"
+              ],
+              [
+                4,
+                "second",
+                2,
+                [
+                  true,
+                  3
+                ],
+                null,
+                true,
+                23,
+                "draft"
+              ],
+              [
+                6,
+                "third",
+                2,
+                [
+                  false,
+                  3
+                ],
+                null,
+                false,
+                14,
+                "draft"
+              ],
+              [
+                8,
+                "fourth",
+                2,
+                [
+                  true,
+                  6
+                ],
+                null,
+                true,
+                46,
+                "draft"
+              ]
+            ],
+            "untested": 0
+          },
+          "comparison": {
+            "advisory": "Resolve each field separately. Recompute from the original inputs and source rules. Keep supported values, replace only errors, and use a third value if both are wrong. Name matches are hints. Return only the requested answer.",
+            "columns": [
+              "JSON pointer",
+              "draft",
+              "peer"
+            ],
+            "compared": 16,
+            "name_matches": {
+              "credits": [
+                "render/entry.py",
+                7
+              ],
+              "seconds": [
+                "render/entry.py",
+                7
+              ]
+            },
+            "numeric_differences": [
+              [
+                "/cases/0/result/credits",
+                16,
+                12
+              ],
+              [
+                "/cases/0/result/seconds",
+                6,
+                4
+              ],
+              [
+                "/cases/1/result/credits",
+                58,
+                48
+              ],
+              [
+                "/cases/1/result/seconds",
+                25,
+                23
+              ],
+              [
+                "/cases/2/result/credits",
+                81,
+                69
+              ],
+              [
+                "/cases/2/result/seconds",
+                16,
+                14
+              ],
+              [
+                "/cases/3/result/credits",
+                117,
+                95
+              ],
+              [
+                "/cases/3/result/seconds",
+                48,
+                46
+              ]
+            ],
+            "omitted": 0,
+            "other_differences": false
+          },
+          "schema": 8710
+        }
+      }
+    },
+    "guards": {
+      "abstain": {
+        "parent": 5,
+        "delivered": true
+      },
+      "duplicate": {
+        "parent": 5,
+        "delivered": true
+      },
+      "fabricated": {
+        "parent": 5,
+        "delivered": true
+      },
+      "last": {
+        "parent": 4,
+        "delivered": true
+      },
+      "input": {
+        "parent": 4,
+        "delivered": true
+      }
+    }
+  },
+  "sources": {
+    "crates/agent-compose/src/lib.rs": "2d822a783b7bf0614ba91b7ac687a35cde94e20dd5848e08f718e7edf61cb141",
+    "crates/agent-runtime/src/services.rs": "5d74038af49eaab9dad046ec357eca16d42b864ddb0cf05b0ac8d7681c0f52dd",
+    "crates/agent-runtime/src/actor/evidence_review/delivery.rs": "796962c6b8690f6a3a56fdfef35200bcb84c9f8201d85046d02cfe070e982a2c",
+    "crates/agent-runtime/src/actor/task_notes/verified.rs": "6126d3ed1c78361205b79f8fcc777e8b7431b853e2cf125e88e911b6f40d18ce",
+    "crates/agent-compose/tests/coding_revision/project_memory.rs": "0b17bfc269bb6befd39b10e0f2faa0cb89681aff80e88aef6233c45cbe491ced",
+    "crates/agent-runtime/src/actor/evidence_review/challenge.rs": "155d9cabfd0040a9b395f2d8ab7c0c4ad75a1d62372aa439db61614f5fdab4b2",
+    "crates/agent-runtime/src/actor/model.rs": "2af4969e7fa01ef1a0d92c162d21781a2fa69af85577e51026057b0fa17c1752",
+    "crates/agent-runtime/src/actor/evidence_review.rs": "a19b3d1f681d59c818e9f04e5ee23f867549d89f710c4dc7c73d9bb4bb44714e",
+    "crates/agent-runtime/src/actor/evidence_review/derivation.rs": "de503f10a19d3a880d7da847337d3259921091fd0b77a045c5d573c692465514",
+    "scripts/answer_reliability_loopback.py": "cc35ddb3ae59ef28b159b0fe988c09ee4899c8201a7a53c84316724f3834e5eb",
+    "scripts/derivation_review_loopback.py": "ec671574df2233b4bbad26264e2177127b0cf4cf7fdd3f6ee916a2bab6b00911",
+    "scripts/premise_review_loopback.py": "c8d5576d08a7ec0c89ce3860b2c40f14776e6de195646466eb6440be2cd4c604"
+  },
+  "snapshots": {
+    "original": {
+      "crates/agent-runtime/src/actor/evidence_review/challenge.rs": "c0b632ecd16d1c6cd3d79de27d19235dc72c477ae64394c11433a999efe71159",
+      "crates/agent-runtime/src/actor/evidence_review/derivation.rs": "850f96372731a7982a5e41621c41fe21c125f2aac29586c5f4e416eaa11e367a",
+      "scripts/premise_review_loopback.py": "7404e407a6153fa86942a34c69696f0b9746edc4bfbbdd61e9c74fe09fb5a945"
+    },
+    "v2": {
+      "crates/agent-runtime/src/actor/evidence_review/challenge.rs": "1f062bb8b8f0670b82afda049aa1be8da163abed4c12a50820dcbe920fffeb12",
+      "crates/agent-runtime/src/actor/evidence_review/derivation.rs": "850f96372731a7982a5e41621c41fe21c125f2aac29586c5f4e416eaa11e367a",
+      "scripts/premise_review_loopback.py": "693150e1a6523ad929276fc4ea02c706e9b090de05090673a14378aa89092cb9"
+    },
+    "named-version": {
+      "crates/agent-runtime/src/actor/evidence_review/challenge.rs": "cd34152a9ee8a7f6b8030859f9227be2f5123b3ce514770b33a6ca94cbe16e2e",
+      "crates/agent-runtime/src/actor/evidence_review/derivation.rs": "42c78cea2a4e60a121571524d3e3e72a673efaf62b55b207a2df4687fd712d92",
+      "scripts/premise_review_loopback.py": "c68769deb11197e362e7d6aad36ebb6a1fb30d194be1f98147c30aca5fbdbf9e"
+    }
+  },
+  "delayed": {
+    "test": "delayed_record_requires_a_different_task_and_same_observations",
+    "windows_log": "b01ce41931805f7db1c1d84c7944ef49046130ae5871163df0f569d49bcbb9f4",
+    "ubuntu_log": "07effa691f101f08faf45c7a508a5e991ce74bf3adc455839ad69a1b735f843b",
+    "offered": [
+      false,
+      false,
+      true,
+      false,
+      false
+    ],
+    "lookup": [
+      null,
+      null,
+      null,
+      1,
+      0
+    ],
+    "phases": [
+      "first",
+      "same_task",
+      "different_task",
+      "reopen_owner",
+      "changed_other_task"
+    ]
+  }
+}

@@ -16,6 +16,7 @@ use agent_contracts::{
 };
 use std::collections::BTreeMap;
 mod arithmetic;
+mod challenge;
 mod decision;
 mod delivery;
 mod derivation;
@@ -39,6 +40,7 @@ pub(super) struct EvidenceReview {
     exploration: Option<Exploration>,
     decision_draft: Option<FileBodyWindow>,
     peer_disagreement: bool,
+    links: Option<challenge::Association>,
     derivation: Option<derivation::Derivation>,
     original_outputs: BTreeMap<String, String>,
     file_review_notice: Option<String>,
@@ -1651,6 +1653,7 @@ impl RuntimeActor {
         if !review.basis.is_derivation() {
             turn.evidence_review.report = None;
             turn.evidence_review.derivation = None;
+            turn.evidence_review.links = None;
         }
         turn.evidence_review.included_with = None;
         turn.evidence_review.skipped_call = None;
@@ -1690,6 +1693,14 @@ impl RuntimeActor {
         if let Some((_, basis)) = &turn.evidence_review.started
             && basis.is_derivation()
         {
+            if self.services.challenge_fields {
+                if tool_calls.is_empty()
+                    && let Some(links) = &mut turn.evidence_review.links
+                {
+                    links.finish(content);
+                }
+                return true;
+            }
             if tool_calls.is_empty()
                 && let Some(check) = &mut turn.evidence_review.derivation
             {
@@ -1760,6 +1771,14 @@ impl RuntimeActor {
                         self.services.resolve_fields,
                     );
                     turn.evidence_review.peer_disagreement = !targets.is_empty();
+                    if self.services.link_fields && !targets.is_empty() {
+                        turn.evidence_review.links = challenge::Association::collect(
+                            &turn.turn_frame,
+                            basis,
+                            &targets,
+                            content,
+                        );
+                    }
                     if self.services.derive_fields && !targets.is_empty() {
                         turn.evidence_review.derivation = if self.services.grounded_fields {
                             derivation::Derivation::grounded(&turn.turn_frame, basis, targets)

@@ -69,6 +69,8 @@ async def arm(binary, folder, name, quality, mode, *, action="ignore", delegate=
             allowed = {"fields", "pages", "input_rows"}
             if mode == "grounded":
                 allowed.add("constants")
+            if mode == "challenge":
+                allowed.add("premises")
             check(n == 4 and mode != "resolve" and list(notes) == ["calculation_targets"]
                   and set(targets) == allowed and targets["fields"] == pointers, "not blind")
             bound = {}
@@ -101,7 +103,8 @@ async def arm(binary, folder, name, quality, mode, *, action="ignore", delegate=
                                                      attention="watch")], "task_notes")
         return reply(case.sample_answer(), (1200, 0, 300))
 
-    r = await reliability.run(binary, folder, name, quality, mode if mode in {"resolve","grounded"} else "derive",
+    r = await reliability.run(binary, folder, name, quality,
+                              mode if mode in {"resolve","grounded","linked","challenge"} else "derive",
                               forward, caps, decision_notes="candidate" if mode == "candidate" else False)
     parent = 4 if r["requests"][3].get("derived") else 3
     decision = r["requests"][parent]

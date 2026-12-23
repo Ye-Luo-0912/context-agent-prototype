@@ -43,13 +43,18 @@ impl Opportunity {
         let text = format!(
             "Verification {recipe} {event} in this turn. Attached file observations identify versions to recheck. Their presence does not establish test coverage."
         );
+        let optional = if signal["reason"] == "repeated_across_tasks" {
+            "A different task ran this check on matching inputs. If a lesson will help later, use task.notes put with current evidence_call_ids. To keep only this receipt, use retain alone with candidate and a new id. Skip if not useful."
+        } else {
+            "To keep this historical check locally, use task.notes retain alone with candidate and a new id, or skip. Use put for your own interpretation."
+        };
         let token =
             agent_contracts::ContentDigest::sha256_bytes(OperationId::new().to_string().as_bytes())
                 .to_string()[..32]
                 .to_owned();
         let data=json!({
             "candidate":token,"text":text,"reuse_signal":signal,"sources":sources,"evidence_call_ids":ids,
-            "optional":"To keep this historical check locally, use task.notes retain alone with candidate and a new id, or skip. Use put for your own interpretation."
+            "optional":optional
         }).to_string();
         if data.len() > limit {
             return None;

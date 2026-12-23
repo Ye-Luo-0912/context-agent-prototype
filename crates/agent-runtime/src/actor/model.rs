@@ -3413,6 +3413,21 @@ impl RuntimeActor {
             .and_then(|(review, note)| review.file_review_handoff(turn_id, &note.message));
         let review_included =
             final_inputs.append_priced_state_note(report, extra_note_limit, wire.as_mut());
+        if self.services.link_fields
+            && review_included
+            && review_source_current
+            && let Some(links) = self
+                .state
+                .turn
+                .as_ref()
+                .and_then(|turn| turn.evidence_review.field_links())
+        {
+            let priced =
+                final_inputs.price_state_note(links, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+        }
         let mut candidate_included = false;
         if self.services.derive_fields
             && review_included
