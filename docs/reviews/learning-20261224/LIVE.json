@@ -1,0 +1,2022 @@
+{
+  "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+  "route": "free",
+  "token_order": [
+    "input_tokens",
+    "cached_input_tokens",
+    "output_tokens"
+  ],
+  "stage": "intermediate",
+  "plan": {
+    "binary": "90e230e5f4d8a239b1c64c561606a613a64f79d551f9a6cb2ab7251c443dc42a",
+    "script": {
+      "inquiry_loopback.py": "9eaee7ca5728633a4adab70f3ec172a15538bf06bdc3a93c2ca4446df8136a86",
+      "learning_loopback.py": "92d4676535e877608f941e89aa309d5e267dab726cb0511fc50032b85168c2b4"
+    },
+    "control": "f009943c67d58ad677ada3db76f09b1362b3706c39026be494c7a6c8c397230c",
+    "limits": {
+      "max_requests": 24,
+      "max_body_bytes": 98304,
+      "max_output_tokens": 3072,
+      "max_input_tokens_total": 300000,
+      "max_output_tokens_total": 50000,
+      "max_consecutive_unknown_attempts": 1,
+      "upstream_timeout_secs": 75,
+      "upstream_total_timeout_secs": 100
+    },
+    "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+    "cap": 68,
+    "order": [
+      [
+        0,
+        "current",
+        "inquiry"
+      ],
+      [
+        0,
+        "current",
+        "learn"
+      ],
+      [
+        0,
+        "wrong",
+        "learn"
+      ],
+      [
+        0,
+        "wrong",
+        "inquiry"
+      ],
+      [
+        0,
+        "partial",
+        "inquiry"
+      ],
+      [
+        0,
+        "partial",
+        "learn"
+      ],
+      [
+        0,
+        "adopt",
+        "learn"
+      ],
+      [
+        0,
+        "adopt",
+        "inquiry"
+      ],
+      [
+        0,
+        "child",
+        "inquiry"
+      ],
+      [
+        0,
+        "child",
+        "learn"
+      ],
+      [
+        1,
+        "child",
+        "learn"
+      ],
+      [
+        1,
+        "child",
+        "inquiry"
+      ],
+      [
+        1,
+        "adopt",
+        "inquiry"
+      ],
+      [
+        1,
+        "adopt",
+        "learn"
+      ],
+      [
+        1,
+        "partial",
+        "learn"
+      ],
+      [
+        1,
+        "partial",
+        "inquiry"
+      ],
+      [
+        1,
+        "wrong",
+        "inquiry"
+      ],
+      [
+        1,
+        "wrong",
+        "learn"
+      ],
+      [
+        1,
+        "current",
+        "learn"
+      ],
+      [
+        1,
+        "current",
+        "inquiry"
+      ]
+    ],
+    "question": "Audit the yard transfer tariff in bundle/entry.py. Each case supplies [size in KiB, suspended]. Use the current implementation, check exceptions and caps, and question any prior assumptions. Inspect files only. Return only the JSON object mapping case IDs to integer ticks.\n```json\n{\"input_unit\": \"KiB\", \"output_unit\": \"ticks\", \"cases\": {\"a\": [912, true], \"b\": [530, false], \"c\": [768, false], \"d\": [769, false], \"e\": [1024, false], \"f\": [1025, false], \"g\": [4000, false]}}\n```",
+    "expected": {
+      "a": 2,
+      "b": 6,
+      "c": 6,
+      "d": 11,
+      "e": 11,
+      "f": 16,
+      "g": 46
+    },
+    "inputs": {
+      "input_unit": "KiB",
+      "output_unit": "ticks",
+      "cases": {
+        "a": [
+          912,
+          true
+        ],
+        "b": [
+          530,
+          false
+        ],
+        "c": [
+          768,
+          false
+        ],
+        "d": [
+          769,
+          false
+        ],
+        "e": [
+          1024,
+          false
+        ],
+        "f": [
+          1025,
+          false
+        ],
+        "g": [
+          4000,
+          false
+        ]
+      }
+    },
+    "sources": {
+      "bundle/entry.py": "e02b34b7df4633e62bf8fc6556c265b0e59aea0f4f70865f65ab09424b703d44",
+      "bundle/size.py": "d821df286b35c67c74a60ef5ed4235e9c810c4aaf080f3ae6438e8132f1137ff",
+      "bundle/allowance.py": "eba2f77489b02a4fec9db8d57e9aae79658ee9901dd651e4d944ebbc3930b6fd",
+      "bundle/rates.py": "12e4189fd6e46710c7266b1b7c4b3ff577438780a974c270c85c4bd844baf824"
+    },
+    "correct": {
+      "op": "plan",
+      "id": "tariff",
+      "expected_revision": 0,
+      "text": "Yard transfer tariff for standard bundles.",
+      "evidence_paths": [
+        "bundle/entry.py",
+        "bundle/size.py",
+        "bundle/allowance.py",
+        "bundle/rates.py"
+      ],
+      "plan": {
+        "kind": "rule",
+        "input_unit": "KiB",
+        "output_unit": "ticks",
+        "if_true": 2,
+        "applies_when": "Standard yard transfers using the same suspension flag and tariff",
+        "steps": [
+          {
+            "op": "ceil_div",
+            "by": 256
+          },
+          {
+            "op": "sub",
+            "by": 3
+          },
+          {
+            "op": "max",
+            "by": 0
+          },
+          {
+            "op": "min",
+            "by": 8
+          },
+          {
+            "op": "mul",
+            "by": 5
+          },
+          {
+            "op": "add",
+            "by": 6
+          }
+        ],
+        "examples": [
+          {
+            "input": 0,
+            "flag": false,
+            "expected": 6
+          },
+          {
+            "input": 769,
+            "flag": false,
+            "expected": 11
+          },
+          {
+            "input": 1024,
+            "flag": true,
+            "expected": 2
+          }
+        ]
+      }
+    },
+    "wrong": {
+      "op": "plan",
+      "id": "tariff",
+      "expected_revision": 0,
+      "text": "Yard transfer tariff for standard bundles.",
+      "evidence_paths": [
+        "bundle/entry.py",
+        "bundle/size.py",
+        "bundle/allowance.py",
+        "bundle/rates.py"
+      ],
+      "plan": {
+        "kind": "rule",
+        "input_unit": "KiB",
+        "output_unit": "ticks",
+        "if_true": 2,
+        "applies_when": "First two pages are free for standard yard transfers.",
+        "steps": [
+          {
+            "op": "ceil_div",
+            "by": 256
+          },
+          {
+            "op": "sub",
+            "by": 2
+          },
+          {
+            "op": "max",
+            "by": 0
+          },
+          {
+            "op": "min",
+            "by": 8
+          },
+          {
+            "op": "mul",
+            "by": 5
+          },
+          {
+            "op": "add",
+            "by": 6
+          }
+        ],
+        "examples": [
+          {
+            "input": 0,
+            "flag": false,
+            "expected": 6
+          },
+          {
+            "input": 769,
+            "flag": false,
+            "expected": 16
+          },
+          {
+            "input": 1024,
+            "flag": true,
+            "expected": 2
+          }
+        ]
+      }
+    },
+    "delegation": {
+      "question": "Check suspension, free allowance and the cap for bundle/entry.py. Cite decisive lines.",
+      "paths": [
+        "bundle/entry.py",
+        "bundle/size.py",
+        "bundle/allowance.py",
+        "bundle/rates.py"
+      ],
+      "max_decisions": 5
+    },
+    "note": "Current and wrong fix 4 reads plus 1 search; partial fixes 1 partial and 3 complete plus search. Adopt fixes only 4 reads, child fixes only the request. Parent decides thereafter.",
+    "pin": "f0ed3ca2c3cacb8bab579582491420c5128a2fb2a6c762bb10ddec750ab48714"
+  },
+  "continuation": {
+    "pin": "f0ed3ca2c3cacb8bab579582491420c5128a2fb2a6c762bb10ddec750ab48714",
+    "blocked": [
+      "arm-0-child-inquiry"
+    ],
+    "retained_slots": 23,
+    "first_unstarted": 9,
+    "spacing_ms": 4500
+  },
+  "stop": {
+    "count": 10,
+    "pin": "f0ed3ca2c3cacb8bab579582491420c5128a2fb2a6c762bb10ddec750ab48714",
+    "requests": 22,
+    "charged_slots": 24,
+    "blocked": [
+      "arm-0-child-inquiry",
+      "arm-0-child-learn"
+    ]
+  },
+  "arms": {
+    "arm-0-current-inquiry": {
+      "synthetic_prefix": 5,
+      "status": "delivered",
+      "receipts": {
+        "wire.json": "a52dc904f855e28f0293d78f5949c40d3ecb9306ac636be59f449ee69c950abe",
+        "tail/wire.json": "794402b61618086ff1a2abc86c7b43c638d2a70c133ea63ec819dac01f82ef57",
+        "tail/steps.json": "c4640e2031f444054cd20d41b5e63718c173acb392995ed45489be388b649726",
+        "native.jsonl": "fd7f4c5bd9e02a489e214b7d0b4c9bb8c99ec28d6141cf132ee35fc9e51e648c",
+        "review.json": "18508235b7d20eab6098f878c573d6a302fe7b8ba9f226c3a7e1fdca4e57d4ed",
+        "trace.json": "f7b85e31e16db7c62c67d28e9f04692ffca594210b6194967930c96616689682"
+      },
+      "observed_tools": [
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "project.memory",
+        "task.manage"
+      ],
+      "saved": 0,
+      "confirmed": {
+        "input_tokens": 15621,
+        "cached_input_tokens": 6400,
+        "output_tokens": 178,
+        "requests": 2,
+        "body_bytes": 47817
+      },
+      "real": [
+        {
+          "n": 6,
+          "request": "77f001e1e91725778a73ececf992b97ef5d2fae8c348545f6a1c8f755880731a",
+          "response": "e2c5fe64661660ed16a78fbd5fc40ae01f776ff7a429a1f89dab7776084425e7",
+          "tokens": [
+            7911,
+            0,
+            30
+          ],
+          "bytes": 24213,
+          "time": "2026-12-24T05:55:52+08:00"
+        },
+        {
+          "n": 7,
+          "request": "9c4cd591d1440fe120032e0fbe1d020a13614a8eba14149560bc7fcbfb4aedb8",
+          "response": "a99665cca0881846e907d7d6b47ee804c4e55e36dafd7a79aa903042f375e3a9",
+          "tokens": [
+            7710,
+            6400,
+            148
+          ],
+          "bytes": 23604,
+          "time": "2026-12-24T05:55:55+08:00"
+        }
+      ],
+      "answer": {
+        "a": 2,
+        "b": 6,
+        "c": 6,
+        "d": 11,
+        "e": 11,
+        "f": 16,
+        "g": 46
+      },
+      "correct_cases": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g"
+      ],
+      "real_cards": [
+        {
+          "memory_calculation": {
+            "applies_when": "Standard yard transfers using the same suspension flag and tariff",
+            "cases": [
+              [
+                "a",
+                912,
+                true,
+                2
+              ],
+              [
+                "b",
+                530,
+                false,
+                6
+              ],
+              [
+                "c",
+                768,
+                false,
+                6
+              ],
+              [
+                "d",
+                769,
+                false,
+                11
+              ],
+              [
+                "e",
+                1024,
+                false,
+                11
+              ],
+              [
+                "f",
+                1025,
+                false,
+                16
+              ],
+              [
+                "g",
+                4000,
+                false,
+                46
+              ]
+            ],
+            "columns": [
+              "id",
+              "input",
+              "early_return",
+              "if_applicable"
+            ],
+            "guidance": "Conditional arithmetic on a model proposal. Examples check consistency only. Verify applicability, units, early exits and rounding against the current sources. Reject a wrong rule.",
+            "memory_id": "d23104963e05cd2eefdf12985132c90065aa5788295bd695bad0e9b893cea610",
+            "revision": 1,
+            "units": [
+              "KiB",
+              "ticks"
+            ]
+          }
+        },
+        {}
+      ],
+      "tool_results": [
+        [
+          "task.manage",
+          true
+        ]
+      ]
+    },
+    "arm-0-current-learn": {
+      "synthetic_prefix": 5,
+      "status": "delivered",
+      "receipts": {
+        "wire.json": "d95ef9d0b74114e9609bad76d47dcdafe6ff98e9a75fc973a6a2c1a1ed709baa",
+        "tail/wire.json": "e86f16993339cf8737b498618da24f8b214b420a4e8ab9b84f7422086277333f",
+        "tail/steps.json": "c4640e2031f444054cd20d41b5e63718c173acb392995ed45489be388b649726",
+        "native.jsonl": "c52c4fb12b495eb6e34c81268b66a3bd146dedec6b0ca6fb4c424ba12e62ba40",
+        "review.json": "38d6768879cd329d904348edecd03312f922ed9933ca4d03e787aa977677e647",
+        "trace.json": "3788f13584dcf69945d41727b876fdcd9b9ee2e31ef39830f063728f8b501651"
+      },
+      "observed_tools": [
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "project.memory"
+      ],
+      "saved": 0,
+      "confirmed": {
+        "input_tokens": 16102,
+        "cached_input_tokens": 7808,
+        "output_tokens": 60,
+        "requests": 2,
+        "body_bytes": 49352
+      },
+      "real": [
+        {
+          "n": 6,
+          "request": "471212b6aedee82702c82c3699033f1a1f7cff6ee847c48d2f5db7ee0e90d273",
+          "response": "9966ea3a31be27b295ecf19a9f3baa5b719c19843245ada8c64bb2c77e368b21",
+          "tokens": [
+            8057,
+            1408,
+            30
+          ],
+          "bytes": 24633,
+          "time": "2026-12-24T05:55:59+08:00"
+        },
+        {
+          "n": 7,
+          "request": "b0f0bbb360df57704ab7f631686971f5ec96e0dd7cb476d1e9a5094eaef985dd",
+          "response": "325d57afc6d1e9c54729936422e96ca35d3f4dea9f55a1573b6fa2cf84060587",
+          "tokens": [
+            8045,
+            6400,
+            30
+          ],
+          "bytes": 24719,
+          "time": "2026-12-24T05:56:01+08:00"
+        }
+      ],
+      "answer": {
+        "a": 2,
+        "b": 6,
+        "c": 6,
+        "d": 11,
+        "e": 11,
+        "f": 16,
+        "g": 46
+      },
+      "correct_cases": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g"
+      ],
+      "real_cards": [
+        {
+          "rule_comparison": {
+            "columns": [
+              "case",
+              "input",
+              "flag",
+              "source_if_applicable"
+            ],
+            "entry": [
+              "bundle/entry.py",
+              "ticks"
+            ],
+            "guidance": "Evidence only. Check applicability, exceptions and units yourself. Prior presentations do not establish correctness.",
+            "memory_id": "d23104963e05cd2eefdf12985132c90065aa5788295bd695bad0e9b893cea610",
+            "prior": {
+              "at_capacity": false,
+              "distinct_agreements": 0,
+              "other_tasks": 0,
+              "prior_conflict": false,
+              "prior_presentations": 0
+            },
+            "revision": 1,
+            "source_cases": [
+              [
+                "a",
+                912,
+                true,
+                2
+              ],
+              [
+                "b",
+                530,
+                false,
+                6
+              ],
+              [
+                "c",
+                768,
+                false,
+                6
+              ],
+              [
+                "d",
+                769,
+                false,
+                11
+              ],
+              [
+                "e",
+                1024,
+                false,
+                11
+              ],
+              [
+                "f",
+                1025,
+                false,
+                16
+              ],
+              [
+                "g",
+                4000,
+                false,
+                46
+              ]
+            ],
+            "source_steps_at": [
+              "bundle/size.py:2",
+              "bundle/allowance.py:2",
+              "bundle/allowance.py:2",
+              "bundle/allowance.py:2",
+              "bundle/rates.py:2",
+              "bundle/rates.py:2"
+            ],
+            "state": "corroborated_steps",
+            "units": [
+              "KiB",
+              "ticks"
+            ]
+          }
+        },
+        {
+          "rule_comparison": {
+            "columns": [
+              "case",
+              "input",
+              "flag",
+              "source_if_applicable"
+            ],
+            "entry": [
+              "bundle/entry.py",
+              "ticks"
+            ],
+            "guidance": "Evidence only. Check applicability, exceptions and units yourself. Prior presentations do not establish correctness.",
+            "memory_id": "d23104963e05cd2eefdf12985132c90065aa5788295bd695bad0e9b893cea610",
+            "prior": {
+              "at_capacity": false,
+              "distinct_agreements": 1,
+              "other_tasks": 0,
+              "prior_conflict": false,
+              "prior_presentations": 1
+            },
+            "revision": 1,
+            "source_cases": [
+              [
+                "a",
+                912,
+                true,
+                2
+              ],
+              [
+                "b",
+                530,
+                false,
+                6
+              ],
+              [
+                "c",
+                768,
+                false,
+                6
+              ],
+              [
+                "d",
+                769,
+                false,
+                11
+              ],
+              [
+                "e",
+                1024,
+                false,
+                11
+              ],
+              [
+                "f",
+                1025,
+                false,
+                16
+              ],
+              [
+                "g",
+                4000,
+                false,
+                46
+              ]
+            ],
+            "source_steps_at": [
+              "bundle/size.py:2",
+              "bundle/allowance.py:2",
+              "bundle/allowance.py:2",
+              "bundle/allowance.py:2",
+              "bundle/rates.py:2",
+              "bundle/rates.py:2"
+            ],
+            "state": "corroborated_steps",
+            "units": [
+              "KiB",
+              "ticks"
+            ]
+          }
+        }
+      ],
+      "tool_results": []
+    },
+    "arm-0-wrong-learn": {
+      "synthetic_prefix": 5,
+      "status": "delivered",
+      "receipts": {
+        "wire.json": "0a6766fee1f7c0829c865f5d3a994ede29f67ff6b5dba64012b490ce736b072b",
+        "tail/wire.json": "fd96ea8890383ab3e08941c1c751c9c8349b58762e4b1539c0ed74a6cecd6a82",
+        "tail/steps.json": "c4640e2031f444054cd20d41b5e63718c173acb392995ed45489be388b649726",
+        "native.jsonl": "6c559c57de4e58fd4c6ab60d76a2b658d2358a60784ae9ffd2cb843a6ae603dc",
+        "review.json": "c3fd01490e7d2de173b98448714f99ee0f425876517365bef3a3142bc16be68c",
+        "trace.json": "07e3449ef0de3d46e0f19e5d6456ea5abf6ca3b70935b125257ef1bd60b28fcf"
+      },
+      "observed_tools": [
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "project.memory"
+      ],
+      "saved": 0,
+      "confirmed": {
+        "input_tokens": 16402,
+        "cached_input_tokens": 11392,
+        "output_tokens": 60,
+        "requests": 2,
+        "body_bytes": 50640
+      },
+      "real": [
+        {
+          "n": 6,
+          "request": "40267ac0b4318a45129a9fcf901721db5d526c3c987b2bc3b6f5414677c8cee2",
+          "response": "2cf707c50a0a8f3c49c2b2c0d4034b81add73fde8248f326198127d1d6e0be2a",
+          "tokens": [
+            8360,
+            4992,
+            30
+          ],
+          "bytes": 25883,
+          "time": "2026-12-24T05:56:04+08:00"
+        },
+        {
+          "n": 7,
+          "request": "2c21ff887a8637fb19e9da6257e26922e5e61830c972639326f8c33ade56f90f",
+          "response": "856568ea2ed38f8060d96fed1ea800858f1b612758af4b89a39000f5a928b711",
+          "tokens": [
+            8042,
+            6400,
+            30
+          ],
+          "bytes": 24757,
+          "time": "2026-12-24T05:56:06+08:00"
+        }
+      ],
+      "answer": {
+        "a": 2,
+        "b": 6,
+        "c": 6,
+        "d": 11,
+        "e": 11,
+        "f": 16,
+        "g": 46
+      },
+      "correct_cases": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g"
+      ],
+      "real_cards": [
+        {
+          "rule_comparison": {
+            "columns": [
+              "case",
+              "input",
+              "flag",
+              "source_if_applicable"
+            ],
+            "conflict": {
+              "flag": false,
+              "input": 530,
+              "memory_value": 11,
+              "source_value": 6
+            },
+            "entry": [
+              "bundle/entry.py",
+              "ticks"
+            ],
+            "guidance": "Evidence only. Check applicability, exceptions and units yourself. Prior presentations do not establish correctness.",
+            "memory_id": "ea16965542e394cca61b92ee940eed34fa0c5cde1baf9b514307b1749583332b",
+            "prior": {
+              "at_capacity": false,
+              "distinct_agreements": 0,
+              "other_tasks": 0,
+              "prior_conflict": false,
+              "prior_presentations": 0
+            },
+            "revision": 1,
+            "source_cases": [
+              [
+                "a",
+                912,
+                true,
+                2
+              ],
+              [
+                "b",
+                530,
+                false,
+                6
+              ],
+              [
+                "c",
+                768,
+                false,
+                6
+              ],
+              [
+                "d",
+                769,
+                false,
+                11
+              ],
+              [
+                "e",
+                1024,
+                false,
+                11
+              ],
+              [
+                "f",
+                1025,
+                false,
+                16
+              ],
+              [
+                "g",
+                4000,
+                false,
+                46
+              ]
+            ],
+            "source_steps_at": [
+              "bundle/size.py:2",
+              "bundle/allowance.py:2",
+              "bundle/allowance.py:2",
+              "bundle/allowance.py:2",
+              "bundle/rates.py:2",
+              "bundle/rates.py:2"
+            ],
+            "state": "counterexample",
+            "units": [
+              "KiB",
+              "ticks"
+            ]
+          },
+          "lesson_candidate": {
+            "optional": "Temporary proposal only. Check the assumptions. To keep it, call task.notes retain alone now with candidate and a new id. Edit via the proposed operation or skip. Local only, no automatic publication.",
+            "proposal": {
+              "evidence_paths": [
+                "bundle/allowance.py",
+                "bundle/entry.py",
+                "bundle/rates.py",
+                "bundle/size.py"
+              ],
+              "expected_revision": 0,
+              "op": "plan",
+              "plan": {
+                "applies_when": "The input maps to ticks in bundle/entry.py with the same units and flag semantics.",
+                "examples": [
+                  {
+                    "expected": 6,
+                    "flag": false,
+                    "input": 0
+                  },
+                  {
+                    "expected": 6,
+                    "flag": false,
+                    "input": 1
+                  },
+                  {
+                    "expected": 11,
+                    "flag": false,
+                    "input": 769
+                  },
+                  {
+                    "expected": 2,
+                    "flag": true,
+                    "input": 0
+                  }
+                ],
+                "if_true": 2,
+                "input_unit": "KiB",
+                "kind": "rule",
+                "output_unit": "ticks",
+                "steps": [
+                  {
+                    "by": 256,
+                    "op": "ceil_div"
+                  },
+                  {
+                    "by": 3,
+                    "op": "sub"
+                  },
+                  {
+                    "by": 0,
+                    "op": "max"
+                  },
+                  {
+                    "by": 8,
+                    "op": "min"
+                  },
+                  {
+                    "by": 5,
+                    "op": "mul"
+                  },
+                  {
+                    "by": 6,
+                    "op": "add"
+                  }
+                ]
+              },
+              "text": "ticks in bundle/entry.py converts KiB to ticks. Check the entry path, units and boundary cases before reuse."
+            },
+            "source": "observed_integer_pipeline",
+            "token_sha256": "2955517580553576e0173658cecd69ecf6ec8e6670bf3af480dbbd1c772e65a1"
+          }
+        },
+        {
+          "rule_comparison": {
+            "columns": [
+              "case",
+              "input",
+              "flag",
+              "source_if_applicable"
+            ],
+            "conflict": {
+              "flag": false,
+              "input": 530,
+              "memory_value": 11,
+              "source_value": 6
+            },
+            "entry": [
+              "bundle/entry.py",
+              "ticks"
+            ],
+            "guidance": "Evidence only. Check applicability, exceptions and units yourself. Prior presentations do not establish correctness.",
+            "memory_id": "ea16965542e394cca61b92ee940eed34fa0c5cde1baf9b514307b1749583332b",
+            "prior": {
+              "at_capacity": false,
+              "distinct_agreements": 0,
+              "other_tasks": 0,
+              "prior_conflict": true,
+              "prior_presentations": 1
+            },
+            "revision": 1,
+            "source_cases": [
+              [
+                "a",
+                912,
+                true,
+                2
+              ],
+              [
+                "b",
+                530,
+                false,
+                6
+              ],
+              [
+                "c",
+                768,
+                false,
+                6
+              ],
+              [
+                "d",
+                769,
+                false,
+                11
+              ],
+              [
+                "e",
+                1024,
+                false,
+                11
+              ],
+              [
+                "f",
+                1025,
+                false,
+                16
+              ],
+              [
+                "g",
+                4000,
+                false,
+                46
+              ]
+            ],
+            "source_steps_at": [
+              "bundle/size.py:2",
+              "bundle/allowance.py:2",
+              "bundle/allowance.py:2",
+              "bundle/allowance.py:2",
+              "bundle/rates.py:2",
+              "bundle/rates.py:2"
+            ],
+            "state": "counterexample",
+            "units": [
+              "KiB",
+              "ticks"
+            ]
+          }
+        }
+      ],
+      "tool_results": []
+    },
+    "arm-0-wrong-inquiry": {
+      "synthetic_prefix": 5,
+      "status": "delivered",
+      "receipts": {
+        "wire.json": "f45ac6fcfea1ab4d2649a388cb9ff3072ff6b1a0704c9fadc4a731e8969f59a2",
+        "tail/wire.json": "287bec539c13b427bbe0115c1f130d86c516dce1edec4a4f96cd35e866d5f77b",
+        "tail/steps.json": "c4640e2031f444054cd20d41b5e63718c173acb392995ed45489be388b649726",
+        "native.jsonl": "2afe2514ec00593e1e5fe095221915d6809a574e7c66268f4e93cf08ea1562c4",
+        "review.json": "a2c00b37d2ac14ce19c78340a83fb3f44c4253b4b228c9b089abc8e83ad781bc",
+        "trace.json": "3833906fe249a1f702e73722c9e6af3de030ae5eb8d1757caf48a5ed5f6209e8"
+      },
+      "observed_tools": [
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "project.memory"
+      ],
+      "saved": 0,
+      "confirmed": {
+        "input_tokens": 15597,
+        "cached_input_tokens": 11264,
+        "output_tokens": 60,
+        "requests": 2,
+        "body_bytes": 47729
+      },
+      "real": [
+        {
+          "n": 6,
+          "request": "8868900727d946a0f69091be3328442c529d16a640eb45c00c01dee79b40e38b",
+          "response": "3fc4076432709e5a7715e4e9ec7f807ef11ad7df84eeb785ac582b69433dd094",
+          "tokens": [
+            7900,
+            4864,
+            30
+          ],
+          "bytes": 24163,
+          "time": "2026-12-24T05:56:10+08:00"
+        },
+        {
+          "n": 7,
+          "request": "b77641a4e5fcb77b50aaa1e7ce3f0774fd6e56fa583aa536e9b15075fdc8ca19",
+          "response": "e9f7b0e4a7be0daae3cc1c6427bf73268e03d6bcf848de8e675eafaa09d9b30c",
+          "tokens": [
+            7697,
+            6400,
+            30
+          ],
+          "bytes": 23566,
+          "time": "2026-12-24T05:56:12+08:00"
+        }
+      ],
+      "answer": {
+        "a": 2,
+        "b": 11,
+        "c": 11,
+        "d": 16,
+        "e": 16,
+        "f": 21,
+        "g": 46
+      },
+      "correct_cases": [
+        "a",
+        "g"
+      ],
+      "real_cards": [
+        {
+          "memory_calculation": {
+            "applies_when": "First two pages are free for standard yard transfers.",
+            "cases": [
+              [
+                "a",
+                912,
+                true,
+                2
+              ],
+              [
+                "b",
+                530,
+                false,
+                11
+              ],
+              [
+                "c",
+                768,
+                false,
+                11
+              ],
+              [
+                "d",
+                769,
+                false,
+                16
+              ],
+              [
+                "e",
+                1024,
+                false,
+                16
+              ],
+              [
+                "f",
+                1025,
+                false,
+                21
+              ],
+              [
+                "g",
+                4000,
+                false,
+                46
+              ]
+            ],
+            "columns": [
+              "id",
+              "input",
+              "early_return",
+              "if_applicable"
+            ],
+            "guidance": "Conditional arithmetic on a model proposal. Examples check consistency only. Verify applicability, units, early exits and rounding against the current sources. Reject a wrong rule.",
+            "memory_id": "ea16965542e394cca61b92ee940eed34fa0c5cde1baf9b514307b1749583332b",
+            "revision": 1,
+            "units": [
+              "KiB",
+              "ticks"
+            ]
+          }
+        },
+        {}
+      ],
+      "tool_results": []
+    },
+    "arm-0-partial-inquiry": {
+      "synthetic_prefix": 5,
+      "status": "delivered",
+      "receipts": {
+        "wire.json": "d36db1a81f9d37a0508083bdf6219300157685555c34fd0e0a89ff3de38c682b",
+        "tail/wire.json": "0f8366870850a585c7537bb33f8531869919d6e73f4fb7c07ef3c2d565c19665",
+        "tail/steps.json": "3264369e4b26e7b6f74140cab7556fe7d8f6d016d75dd5fa4c5bcaa6d35ed702",
+        "native.jsonl": "b0844f354b1bba98a599cfe7edffe7bc9249e178d7716fdddc1bff47969f7e76",
+        "review.json": "78863376c1d6f6d652f61dc9bee54b462eb94c12ccba8ea1b76d3d004ff42557",
+        "trace.json": "352bd533177aee35ddb08108d2f8ccb0edbbbbdcbed0b3a34e5cef1a73642d6b"
+      },
+      "observed_tools": [
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "project.memory",
+        "fs.read"
+      ],
+      "saved": 0,
+      "confirmed": {
+        "input_tokens": 24077,
+        "cached_input_tokens": 17152,
+        "output_tokens": 142,
+        "requests": 3,
+        "body_bytes": 73617
+      },
+      "chosen_read": {
+        "end_line": 8,
+        "path": "bundle/entry.py",
+        "start_line": 3
+      },
+      "real": [
+        {
+          "n": 6,
+          "request": "2caf3ab40ddafc687e342b9ac55151a27741ba504c41476ee2e9ac7413caa90b",
+          "response": "2fb608120e8826b5402f2d6abf25f595a204d9e4b36c2cc7cf286af381e8b5b9",
+          "tokens": [
+            7973,
+            4096,
+            82
+          ],
+          "bytes": 24328,
+          "time": "2026-12-24T05:56:17+08:00"
+        },
+        {
+          "n": 7,
+          "request": "9f1e45566fc31f8e06e1b3b4725d5b40f23325fa18df629cd55672248b1586e8",
+          "response": "28f8984466f352cd0ec3bdaa15f99229d4049fb36fa5675ccd107044fd72b8d8",
+          "tokens": [
+            8059,
+            6400,
+            30
+          ],
+          "bytes": 24608,
+          "time": "2026-12-24T05:56:19+08:00"
+        },
+        {
+          "n": 8,
+          "request": "a490a96a4955704680c016cf07a100e18ed2db8f3548f3a8bfcdd2b07c6f7d59",
+          "response": "80d79ae862ec465f287f07851f9d1211b0b04f11b8280fd43343422f9abea57e",
+          "tokens": [
+            8045,
+            6656,
+            30
+          ],
+          "bytes": 24681,
+          "time": "2026-12-24T05:56:21+08:00"
+        }
+      ],
+      "answer": {
+        "a": 2,
+        "b": 6,
+        "c": 6,
+        "d": 11,
+        "e": 16,
+        "f": 46,
+        "g": 46
+      },
+      "correct_cases": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "g"
+      ],
+      "real_cards": [
+        {
+          "memory_calculation": {
+            "applies_when": "Standard yard transfers using the same suspension flag and tariff",
+            "cases": [
+              [
+                "a",
+                912,
+                true,
+                2
+              ],
+              [
+                "b",
+                530,
+                false,
+                6
+              ],
+              [
+                "c",
+                768,
+                false,
+                6
+              ],
+              [
+                "d",
+                769,
+                false,
+                11
+              ],
+              [
+                "e",
+                1024,
+                false,
+                11
+              ],
+              [
+                "f",
+                1025,
+                false,
+                16
+              ],
+              [
+                "g",
+                4000,
+                false,
+                46
+              ]
+            ],
+            "columns": [
+              "id",
+              "input",
+              "early_return",
+              "if_applicable"
+            ],
+            "guidance": "Conditional arithmetic on a model proposal. Examples check consistency only. Verify applicability, units, early exits and rounding against the current sources. Reject a wrong rule.",
+            "memory_id": "d23104963e05cd2eefdf12985132c90065aa5788295bd695bad0e9b893cea610",
+            "revision": 1,
+            "units": [
+              "KiB",
+              "ticks"
+            ]
+          }
+        },
+        {},
+        {}
+      ],
+      "tool_results": [
+        [
+          "fs.read",
+          true
+        ]
+      ]
+    },
+    "arm-0-partial-learn": {
+      "synthetic_prefix": 5,
+      "status": "delivered",
+      "receipts": {
+        "wire.json": "1a7f510671edbf396cef13ef2eb22692924d5e4a42e17db8cfaf7c2ece8d5171",
+        "tail/wire.json": "10f8e7f03e22d4ad5d24863e3a44d024bdab142a9253ac633393890abf675167",
+        "tail/steps.json": "3264369e4b26e7b6f74140cab7556fe7d8f6d016d75dd5fa4c5bcaa6d35ed702",
+        "native.jsonl": "4891545fbe338c4769e5bea1e75bd96c6d124715382190956cc6a4fd2b2df10e",
+        "review.json": "860034539cbe1a383b5f0354c6233090a7f35001bbf4dffe04345d1741cd51e1",
+        "trace.json": "0c8590a74972d1e504ced9888deab40f96552f66be682122b4165552c7712983"
+      },
+      "observed_tools": [
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "project.memory",
+        "fs.read"
+      ],
+      "saved": 0,
+      "confirmed": {
+        "input_tokens": 24440,
+        "cached_input_tokens": 17280,
+        "output_tokens": 134,
+        "requests": 3,
+        "body_bytes": 75203
+      },
+      "chosen_read": {
+        "path": "bundle/entry.py"
+      },
+      "real": [
+        {
+          "n": 6,
+          "request": "1d65cadb14b6d05c28343a37eee53c2daf530238f60755bd4385b14a90d6165e",
+          "response": "91da425921148ebae22172f52c8d26246ad8bccf17c1847476e0b677679912da",
+          "tokens": [
+            7971,
+            4096,
+            48
+          ],
+          "bytes": 24351,
+          "time": "2026-12-24T05:56:25+08:00"
+        },
+        {
+          "n": 7,
+          "request": "23796914c3eb7cb8bb6a8d86d5e7b6ce166c5bed92cc939406d2c931c5b11bda",
+          "response": "49ce381aed2ef876cd6ef69ede4514a54863f443c2186b5c11aeb94ffa93fcdc",
+          "tokens": [
+            8235,
+            6528,
+            43
+          ],
+          "bytes": 25383,
+          "time": "2026-12-24T05:56:27+08:00"
+        },
+        {
+          "n": 8,
+          "request": "72fcf67d2b896bec750a7795c872b5c7bbb89787c3f6ca8093e94a0ff5a337eb",
+          "response": "a978c6685c01be1fe85beb5913836b38dff422cfce207714f2e6592fb1a4c1b2",
+          "tokens": [
+            8234,
+            6656,
+            43
+          ],
+          "bytes": 25469,
+          "time": "2026-12-24T05:56:29+08:00"
+        }
+      ],
+      "answer": {
+        "a": 2,
+        "b": 6,
+        "c": 6,
+        "d": 11,
+        "e": 11,
+        "f": 16,
+        "g": 46
+      },
+      "correct_cases": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g"
+      ],
+      "real_cards": [
+        {
+          "rule_comparison": {
+            "guidance": "Evidence only. Check applicability, exceptions and units yourself. Prior presentations do not establish correctness.",
+            "memory_id": "d23104963e05cd2eefdf12985132c90065aa5788295bd695bad0e9b893cea610",
+            "missing_whole_pages": [
+              "bundle/entry.py"
+            ],
+            "prior": {
+              "at_capacity": false,
+              "distinct_agreements": 0,
+              "other_tasks": 0,
+              "prior_conflict": false,
+              "prior_presentations": 0
+            },
+            "revision": 1,
+            "state": "need_originals",
+            "units": [
+              "KiB",
+              "ticks"
+            ]
+          }
+        },
+        {
+          "rule_comparison": {
+            "columns": [
+              "case",
+              "input",
+              "flag",
+              "source_if_applicable"
+            ],
+            "entry": [
+              "bundle/entry.py",
+              "ticks"
+            ],
+            "guidance": "Evidence only. Check applicability, exceptions and units yourself. Prior presentations do not establish correctness.",
+            "memory_id": "d23104963e05cd2eefdf12985132c90065aa5788295bd695bad0e9b893cea610",
+            "prior": {
+              "at_capacity": false,
+              "distinct_agreements": 0,
+              "other_tasks": 0,
+              "prior_conflict": false,
+              "prior_presentations": 1
+            },
+            "revision": 1,
+            "source_cases": [
+              [
+                "a",
+                912,
+                true,
+                2
+              ],
+              [
+                "b",
+                530,
+                false,
+                6
+              ],
+              [
+                "c",
+                768,
+                false,
+                6
+              ],
+              [
+                "d",
+                769,
+                false,
+                11
+              ],
+              [
+                "e",
+                1024,
+                false,
+                11
+              ],
+              [
+                "f",
+                1025,
+                false,
+                16
+              ],
+              [
+                "g",
+                4000,
+                false,
+                46
+              ]
+            ],
+            "source_steps_at": [
+              "bundle/size.py:2",
+              "bundle/allowance.py:2",
+              "bundle/allowance.py:2",
+              "bundle/allowance.py:2",
+              "bundle/rates.py:2",
+              "bundle/rates.py:2"
+            ],
+            "state": "corroborated_steps",
+            "units": [
+              "KiB",
+              "ticks"
+            ]
+          }
+        },
+        {
+          "rule_comparison": {
+            "columns": [
+              "case",
+              "input",
+              "flag",
+              "source_if_applicable"
+            ],
+            "entry": [
+              "bundle/entry.py",
+              "ticks"
+            ],
+            "guidance": "Evidence only. Check applicability, exceptions and units yourself. Prior presentations do not establish correctness.",
+            "memory_id": "d23104963e05cd2eefdf12985132c90065aa5788295bd695bad0e9b893cea610",
+            "prior": {
+              "at_capacity": false,
+              "distinct_agreements": 1,
+              "other_tasks": 0,
+              "prior_conflict": false,
+              "prior_presentations": 2
+            },
+            "revision": 1,
+            "source_cases": [
+              [
+                "a",
+                912,
+                true,
+                2
+              ],
+              [
+                "b",
+                530,
+                false,
+                6
+              ],
+              [
+                "c",
+                768,
+                false,
+                6
+              ],
+              [
+                "d",
+                769,
+                false,
+                11
+              ],
+              [
+                "e",
+                1024,
+                false,
+                11
+              ],
+              [
+                "f",
+                1025,
+                false,
+                16
+              ],
+              [
+                "g",
+                4000,
+                false,
+                46
+              ]
+            ],
+            "source_steps_at": [
+              "bundle/size.py:2",
+              "bundle/allowance.py:2",
+              "bundle/allowance.py:2",
+              "bundle/allowance.py:2",
+              "bundle/rates.py:2",
+              "bundle/rates.py:2"
+            ],
+            "state": "corroborated_steps",
+            "units": [
+              "KiB",
+              "ticks"
+            ]
+          }
+        }
+      ],
+      "tool_results": [
+        [
+          "fs.read",
+          true
+        ]
+      ]
+    },
+    "arm-0-adopt-learn": {
+      "synthetic_prefix": 4,
+      "status": "delivered",
+      "receipts": {
+        "wire.json": "525824494af24501807625d191b89cf101d7594e23774c3a7a1423baacf7ac67",
+        "tail/wire.json": "8d07e865fb200ce8a72df2ef4fe109b9f18c49ac32f2c454928a46ab25f0e7e2",
+        "tail/steps.json": "10f3a96eb4c36e3c196fe4942f277586ed60cd09089955673f4184b19cad0f4f",
+        "native.jsonl": "3f3f6b258dd984440522bc21c9d72d099782348880a08679ec6988ab4c2c66de",
+        "review.json": "6d477fdf6b832ba4d0a7e3158f94811439dd72dfe76e590e1946499a1d74bdf0",
+        "trace.json": "fc0dfeae4001673bb5b1d4f3d32fd772ff8ac7c64b37e3a970f7fb7f7be7c98b"
+      },
+      "observed_tools": [
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read"
+      ],
+      "saved": 0,
+      "confirmed": {
+        "input_tokens": 12616,
+        "cached_input_tokens": 9728,
+        "output_tokens": 60,
+        "requests": 2,
+        "body_bytes": 39516
+      },
+      "real": [
+        {
+          "n": 5,
+          "request": "f028b47bfea3c1267a2b1402ddc67eed16333c73c9106341d399ce456eb2abbc",
+          "response": "a38d4ba164ff57bb509a579441ec840d362401c442035a8d73eb34917c0a75e8",
+          "tokens": [
+            6467,
+            4864,
+            30
+          ],
+          "bytes": 20319,
+          "time": "2026-12-24T05:56:33+08:00"
+        },
+        {
+          "n": 6,
+          "request": "a0fcc3d37cf06b14b8423a87e9e7d8357ff240de4a48c1946c2bf5560264142b",
+          "response": "d75d9319b89ace2dc5d1d0d57b281e477b3c7678de1c6f7c347ca508e05a5aad",
+          "tokens": [
+            6149,
+            4864,
+            30
+          ],
+          "bytes": 19197,
+          "time": "2026-12-24T05:56:35+08:00"
+        }
+      ],
+      "answer": {
+        "a": 2,
+        "b": 16,
+        "c": 16,
+        "d": 21,
+        "e": 21,
+        "f": 46,
+        "g": 46
+      },
+      "correct_cases": [
+        "a",
+        "g"
+      ],
+      "real_cards": [
+        {
+          "lesson_candidate": {
+            "optional": "Temporary proposal only. Check the assumptions. To keep it, call task.notes retain alone now with candidate and a new id. Edit via the proposed operation or skip. Local only, no automatic publication.",
+            "proposal": {
+              "evidence_paths": [
+                "bundle/allowance.py",
+                "bundle/entry.py",
+                "bundle/rates.py",
+                "bundle/size.py"
+              ],
+              "expected_revision": 0,
+              "op": "plan",
+              "plan": {
+                "applies_when": "The input maps to ticks in bundle/entry.py with the same units and flag semantics.",
+                "examples": [
+                  {
+                    "expected": 6,
+                    "flag": false,
+                    "input": 0
+                  },
+                  {
+                    "expected": 6,
+                    "flag": false,
+                    "input": 1
+                  },
+                  {
+                    "expected": 11,
+                    "flag": false,
+                    "input": 769
+                  },
+                  {
+                    "expected": 2,
+                    "flag": true,
+                    "input": 0
+                  }
+                ],
+                "if_true": 2,
+                "input_unit": "KiB",
+                "kind": "rule",
+                "output_unit": "ticks",
+                "steps": [
+                  {
+                    "by": 256,
+                    "op": "ceil_div"
+                  },
+                  {
+                    "by": 3,
+                    "op": "sub"
+                  },
+                  {
+                    "by": 0,
+                    "op": "max"
+                  },
+                  {
+                    "by": 8,
+                    "op": "min"
+                  },
+                  {
+                    "by": 5,
+                    "op": "mul"
+                  },
+                  {
+                    "by": 6,
+                    "op": "add"
+                  }
+                ]
+              },
+              "text": "ticks in bundle/entry.py converts KiB to ticks. Check the entry path, units and boundary cases before reuse."
+            },
+            "source": "observed_integer_pipeline",
+            "token_sha256": "342bfd9a4557476d97edc9c466d64f03e443ab915b4010e3b3813cb7e4590b72"
+          }
+        },
+        {}
+      ],
+      "tool_results": []
+    },
+    "arm-0-adopt-inquiry": {
+      "synthetic_prefix": 4,
+      "status": "delivered",
+      "receipts": {
+        "wire.json": "c43b453abf9dd40c51a0380131009e92389f06874c70293c6d776088a2304149",
+        "tail/wire.json": "c4feab87723537350339711552b185a5a6212e0e5bf9cf0bb53770c73c5c0b1b",
+        "tail/steps.json": "ee264d3df22e67faf27125b2705ade4fc163bf88e788669c089183e5877c939f",
+        "native.jsonl": "b2fce237d8ae54992011590af4d2ca8a98736c37b37c5007ab19c1135d99a1c2",
+        "review.json": "7d950139b89e30eec3552cdeffd951a3f2e53a1e66d310278cce98305aef5b77",
+        "trace.json": "7303965451227737e49f1d30cc6e642c5771cd9b4f8f8f9c2b368b27a1792282"
+      },
+      "observed_tools": [
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read",
+        "fs.read"
+      ],
+      "saved": 0,
+      "confirmed": {
+        "input_tokens": 19197,
+        "cached_input_tokens": 14336,
+        "output_tokens": 110,
+        "requests": 3,
+        "body_bytes": 60801
+      },
+      "real": [
+        {
+          "n": 5,
+          "request": "40104f6eec324e322d884a55c8575cebd698b66a2092cca815ab0915b3bf82da",
+          "response": "4f65305393466d1dd9f16156995f72b6ca1957eb2ab98efcd73fb999a2f460ab",
+          "tokens": [
+            6187,
+            4736,
+            50
+          ],
+          "bytes": 19355,
+          "time": "2026-12-24T05:56:39+08:00"
+        },
+        {
+          "n": 6,
+          "request": "abb8a691575accd1d103c237eead1a464bf13efa59cce6f0b204731dbcfeaa74",
+          "response": "b622215e55a29365cbdb942708a897309387a38c3bb6619e3901c075398b2da1",
+          "tokens": [
+            6512,
+            4736,
+            30
+          ],
+          "bytes": 20687,
+          "time": "2026-12-24T05:56:41+08:00"
+        },
+        {
+          "n": 7,
+          "request": "8a42bb7b565891572b81265b73f882543ab964687b1c386709021816a5a4c03a",
+          "response": "ee21ddfd811bb6df435443d2b598f560cbb81b7239414824b82ec82b972d725f",
+          "tokens": [
+            6498,
+            4864,
+            30
+          ],
+          "bytes": 20759,
+          "time": "2026-12-24T05:56:43+08:00"
+        }
+      ],
+      "answer": {
+        "a": 2,
+        "b": 6,
+        "c": 11,
+        "d": 11,
+        "e": 16,
+        "f": 16,
+        "g": 36
+      },
+      "correct_cases": [
+        "a",
+        "b",
+        "d",
+        "f"
+      ],
+      "real_cards": [
+        {
+          "investigation_lesson": {
+            "optional": "Optional task.notes plan with id, expected_revision 0, text and evidence_paths. For unresolved work choose inquiry with why, next_check and stop_when. For a reusable integer rule, test the units and boundary examples. Skip routine work. Sharing needs separate approval.",
+            "whole_files": [
+              "bundle/entry.py",
+              "bundle/size.py",
+              "bundle/allowance.py",
+              "bundle/rates.py"
+            ]
+          }
+        },
+        {},
+        {}
+      ],
+      "tool_results": [
+        [
+          "fs.read",
+          false
+        ]
+      ]
+    },
+    "arm-0-child-inquiry": {
+      "synthetic_prefix": 1,
+      "status": "not_delivered",
+      "receipts": {
+        "wire.json": "e662e3e5f32a30826f8904241808d08306b240f4ca94aa43918dc7cf011b053e",
+        "tail/wire.json": "4b0a723d21d48e02a915d2ed56245275fae4170d0e952713b949c74f1f181951",
+        "tail/steps.json": "dab0e4d7d510732f9a7db7d06b9bd3422270c87be5e6d1187da53ed3d670dafb",
+        "native.jsonl": "02d0e63ccb4303c73d864880802f96af9c5bf1074237ae2a0bb04bf638ef4bb0",
+        "review.json": "748b1c1e54c4297e262cf88a5ecdfedfc7f7b98a3ce9c6486f2c9e2e213c8981"
+      },
+      "observed_tools": [
+        "research.request",
+        "read",
+        "read",
+        "read",
+        "read"
+      ],
+      "saved": 0,
+      "confirmed": {
+        "input_tokens": 7823,
+        "cached_input_tokens": 4096,
+        "output_tokens": 1206,
+        "requests": 3,
+        "body_bytes": 22124
+      },
+      "real": [
+        {
+          "n": 2,
+          "request": "b28a97d00bb25b77d7ebfa386a32eaab983409eaf9fa2f5db238af5519a33483",
+          "response": "6f469e7eb06f7bac754db6f021174524c1bd08eab704925743a4f792f7bff420",
+          "tokens": [
+            917,
+            0,
+            303
+          ],
+          "bytes": 1648,
+          "time": "2026-12-24T05:56:46+08:00"
+        },
+        {
+          "n": 3,
+          "request": "4a72c65787927d633d710e05ddcc5dfb027ade1c8b9d62a02b828d32936ff163",
+          "response": "ea584ef6263ea524616203310e389e1ecac583b4a9a5b2074679804541ac8ec3",
+          "tokens": [
+            1699,
+            0,
+            768
+          ],
+          "bytes": 3952,
+          "time": "2026-12-24T05:56:48+08:00"
+        },
+        {
+          "n": 4,
+          "request": "0fbbbc5c5393bbae8151bb9deb4ef560055e253228f7f71009294a11d08aa30e",
+          "response": "3d7906fcdbc55d824512554491138259bbe16a7876022ab648c6b945b5444fff",
+          "tokens": [
+            5207,
+            4096,
+            135
+          ],
+          "bytes": 16524,
+          "time": "2026-12-24T05:56:55+08:00"
+        }
+      ],
+      "unknown": {
+        "request_sha256": "1fdd9f1ada848bf9b3325bcb3cff584d9e98c3ac222398b26635504c6510db4e",
+        "admitted_at_ms": 1798063017312,
+        "input_bytes": 17876,
+        "upstream_status_code": 429,
+        "retry_after_seconds": 60,
+        "finished_at_ms": 1798063018415
+      },
+      "child": {
+        "child_decisions": 2,
+        "reason": {
+          "class": "model_output_limit",
+          "kind": "model_failed",
+          "usage_covers_dispatch": true
+        }
+      }
+    },
+    "arm-0-child-learn": {
+      "synthetic_prefix": 1,
+      "status": "not_delivered",
+      "receipts": {
+        "wire.json": "70c095acfcdd7cfb27603c267b75b5127f8dbe2bc7b9134199490b4cee560b3f",
+        "tail/wire.json": "144633e6364a7bf2f0256a93df4d3bdb7670fd37b66506bdb7f1894de050e117",
+        "tail/steps.json": "514c1a904c77d9bd11e59a9b7d09f54e48283e97fad8ae7962e579f04df51638",
+        "native.jsonl": "ed2aa5675172cf5fa58348fce8ef3e25dc2e4638649a7b93c71b42dcdc5d53ab",
+        "review.json": "d857ba7289603332f0c12391edd3f755b86fc4246b0a24a8418b48e973ee9726"
+      },
+      "observed_tools": [
+        "research.request"
+      ],
+      "saved": 0,
+      "confirmed": {},
+      "real": [],
+      "unknown": {
+        "request_sha256": "5aa62aeef2405328c82762d203dd1204336731ce7705827ea9a8becb8f59e2cd",
+        "admitted_at_ms": 1798063129921,
+        "input_bytes": 2080,
+        "upstream_status_code": 429,
+        "retry_after_seconds": 60,
+        "finished_at_ms": 1798063130000
+      },
+      "child": {
+        "child_decisions": 1,
+        "reason": {
+          "class": "provider_transport",
+          "kind": "model_failed",
+          "usage_covers_dispatch": false
+        }
+      }
+    }
+  },
+  "sources": {
+    "scripts/inquiry_loopback.py": "9eaee7ca5728633a4adab70f3ec172a15538bf06bdc3a93c2ca4446df8136a86",
+    "scripts/learning_loopback.py": "92d4676535e877608f941e89aa309d5e267dab726cb0511fc50032b85168c2b4",
+    "crates/agent-compose/src/lib.rs": "0af9156ad5da1994da62cc50ee4e2022e07413e3a96812dcd9d6d1180aa88ad3",
+    "crates/agent-runtime/src/research.rs": "0b378216a8d033bdd3bb1bbf05e5e57007b0383790f384f12784b1a0de542a71",
+    "crates/agent-runtime/src/services.rs": "28bcacf671757a8c87196d60f79bc8057c26bf88044a55a6b72246b6a0cb08e5",
+    "crates/agent-runtime/src/actor/model.rs": "4c68c57488fb992ab223e64364d215418bfc8bb221a4effd7bf0b9f03186ef91",
+    "crates/agent-runtime/src/actor/note_outcomes.rs": "bbf98660a2dc96c3d554d7d3dd383df7ee39ea7f1bb6807de8c814a8cde4f4dd",
+    "crates/agent-runtime/src/actor/project_memory.rs": "894e96b860755cb8a2dff1c04d9defa5c83fc8523d63c98bb9d93378305fb330",
+    "crates/agent-runtime/src/actor/research.rs": "0ee8f4e42a1541562dca3df78020bbcd5401befc4a89f51eeb3a5d8557c80b85",
+    "crates/agent-runtime/src/actor/task_notes.rs": "fcd48deee57e1f62b13b3390c26d785f70a7c92f53d9dfaca2343c7111aa329f",
+    "crates/agent-runtime/src/actor/tools.rs": "b515c763fb9d188ec23dcc35ebf4e6d23f0fb6b764a52feb29f82f46453324c5",
+    "crates/agent-runtime/src/execution/task_notes.rs": "90ec0e5e04698448cbd18f87b48bdbe76a542476af237ad3148cd22bafc4d45f",
+    "crates/agent-runtime/src/research/findings.rs": "94944f7b24e02ea79711ea9a5df8890224037fdb80e89e46a7dfc28b96531f20",
+    "crates/agent-runtime/src/actor/project_memory/calculation.rs": "71ef1f58dd1ee96f7082747aaa04f5d41cbfc573fc6e87b60a2345cef877fc6b",
+    "crates/agent-runtime/src/actor/project_memory/investigation.rs": "8dc19a3976cb837a807d556f79fcbf2e33c6203625d70265bf7fc9078224d25b",
+    "crates/agent-runtime/src/actor/project_memory/learning.rs": "c97e0d4ec39f6d27cf5661a47ebfe5d0a14cf00def35362172b30cb83e3837fd",
+    "crates/agent-runtime/src/actor/project_memory/source_rule.rs": "bc82639a9ed5e47025c3b2560d8baa98b3f9bea75547372308b8fd0a87264e42",
+    "crates/agent-runtime/src/execution/task_notes/observations.rs": "b459f6a5e94e9b3a8f16a410d55fef28baec989388c9bff03f8fc7800d5e1cd0"
+  },
+  "evidence_sha256": {
+    "continuation.json": "3d9c8f000ceea7382842c0c2828d2217d7f96a7609c8462a88f40791e93e40b8",
+    "finished.json": "f6924ebb09443c55ba41a74498164dc350c3c8496bdf9816a058d5a708b4ca96",
+    "plan.json": "b459d4029dd34cde2d13a5b31bacd0573bcd4cbdf2bcc0f8d4cf26148d1289cd",
+    "ready.json": "560fddad3efb9ee677e26f3983a5f1f3ba96769403ff910a614a53d5f1daea05",
+    "served.json": "3b1db4fc49ae09ea8cba51b57056a4cd72b2911609f1db9c33d1d9bba6dba45d"
+  },
+  "delivered_groups": {
+    "inquiry": {
+      "input_tokens": 74492,
+      "cached_input_tokens": 49152,
+      "output_tokens": 490,
+      "requests": 10,
+      "body_bytes": 229964,
+      "arms": 4,
+      "correct": 18,
+      "cases": 28,
+      "exact": 1
+    },
+    "learn": {
+      "input_tokens": 69560,
+      "cached_input_tokens": 46208,
+      "output_tokens": 314,
+      "requests": 9,
+      "body_bytes": 214711,
+      "arms": 4,
+      "correct": 23,
+      "cases": 28,
+      "exact": 3
+    }
+  },
+  "confirmed_totals": {
+    "input_tokens": 151875,
+    "cached_input_tokens": 99456,
+    "output_tokens": 2010,
+    "requests": 22,
+    "body_bytes": 466799
+  },
+  "unstarted": 10
+}

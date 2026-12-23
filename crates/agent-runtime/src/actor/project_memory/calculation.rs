@@ -9,13 +9,13 @@ use std::collections::BTreeMap;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Inputs {
-    input_unit: String,
-    output_unit: String,
-    cases: BTreeMap<String, (i64, bool)>,
+pub(super) struct Inputs {
+    pub input_unit: String,
+    pub output_unit: String,
+    pub cases: BTreeMap<String, (i64, bool)>,
 }
 
-fn inputs(text: &str) -> Option<Inputs> {
+pub(super) fn inputs(text: &str) -> Option<Inputs> {
     let text = text.trim();
     let raw = if text.starts_with('{') {
         text
@@ -34,6 +34,11 @@ fn inputs(text: &str) -> Option<Inputs> {
     }
     let v: Inputs = serde_json::from_value(parse_arguments_strict(raw).ok()?).ok()?;
     ((1..=8).contains(&v.cases.len())
+        && [&v.input_unit, &v.output_unit].into_iter().all(|unit| {
+            !unit.is_empty()
+                && unit.len() <= 32
+                && !unit.chars().any(|c| c.is_control() || c.is_whitespace())
+        })
         && v.cases
             .keys()
             .all(|key| agent_contracts::validate_note_id(key).is_ok()))
@@ -43,7 +48,7 @@ fn inputs(text: &str) -> Option<Inputs> {
 /// Check observable differences at the *output*, after subsequent rounding
 /// and clamping. A passing example can leave a rounding choice untested.
 /// A competing calculation that overflows supplies no distinguishing value.
-fn rounding_gaps(plan: &TaskNotePlan) -> Vec<usize> {
+pub(super) fn rounding_gaps(plan: &TaskNotePlan) -> Vec<usize> {
     use agent_contracts::IntegerStep::{CeilDiv, FloorDiv};
     let TaskNotePlan::Rule {
         steps, examples, ..
@@ -77,7 +82,7 @@ fn rounding_gaps(plan: &TaskNotePlan) -> Vec<usize> {
     gaps
 }
 
-fn predictions(plan: &TaskNotePlan, values: &Inputs) -> Option<serde_json::Value> {
+pub(super) fn predictions(plan: &TaskNotePlan, values: &Inputs) -> Option<serde_json::Value> {
     let TaskNotePlan::Rule {
         input_unit,
         output_unit,
@@ -98,20 +103,44 @@ fn predictions(plan: &TaskNotePlan, values: &Inputs) -> Option<serde_json::Value
     Some(serde_json::json!(rows))
 }
 
+pub(super) struct Recall {
+    pub hit: ProjectMemoryHit,
+    pub dependency: NoteReplyDependency,
+    pub inputs: Inputs,
+    pub call_step: usize,
+    pub closing: bool,
+}
+
 impl RuntimeActor {
-    pub(in crate::actor) async fn recalled_calculation(
-        &self,
-        input: &ModelInput,
-    ) -> Option<(ModelMessage, NoteReplyDependency)> {
+    pub(super) async fn checked_recall(&self, input: &ModelInput) -> Option<Recall> {
         if !self.services.inquiry() {
             return None;
         }
         let turn = self.state.turn.as_ref()?;
+        let steps = &turn.turn_frame.steps;
+        let index = if self.services.learning() {
+            if turn.project_recall.directive_revision != Some(turn.execution.directive_revision) {
+                return None;
+            }
+            steps.iter().rposition(|step|matches!(step,TurnFrameStep::ToolResult{output,..}if output.tool_name==PROJECT_MEMORY_TOOL))?
+        } else {
+            steps.len().checked_sub(1)?
+        };
+        let tail = &steps[index + 1..];
+        let closing = self.services.learning()
+            && turn.autonomous_review_pending
+            && matches!(tail.last(),Some(TurnFrameStep::AssistantToolCalls{calls,content,response_state:None})if calls.is_empty() && !content.trim().is_empty());
+        let after = &tail[..tail.len() - usize::from(closing)];
+        if self.services.learning()
+            && (index < turn.project_recall.lesson_start || after.len() > 8 || after.len() % 2 != 0)
+        {
+            return None;
+        }
         let TurnFrameStep::ToolResult {
             output,
             facts: Some(facts),
             ..
-        } = turn.turn_frame.steps.last()?
+        } = &steps[index]
         else {
             return None;
         };
@@ -119,13 +148,13 @@ impl RuntimeActor {
             || !output.ok
             || output.native_execution_facts().is_none()
             || input.turn_frame.user_message != turn.turn_frame.user_message
-            || !matches!(input.turn_frame.steps.last(),Some(TurnFrameStep::ToolResult{output:sent,..})
+            || !matches!(input.turn_frame.steps.iter().rev().nth(tail.len()),Some(TurnFrameStep::ToolResult{output:sent,..})
                 if sent.call_id==output.call_id && sent.tool_name==output.tool_name && sent.model_content==output.model_content)
         {
             return None;
         }
         let inputs = inputs(&turn.turn_frame.user_message)?;
-        let page: ProjectMemorySearch = serde_json::from_str(&output.model_content).ok()?;
+        let mut page: ProjectMemorySearch = serde_json::from_str(&output.model_content).ok()?;
         let [hit] = page.matches.as_slice() else {
             return None;
         };
@@ -153,15 +182,93 @@ impl RuntimeActor {
             return None;
         }
         let plan = basis.plan.as_deref()?;
-        let TaskNotePlan::Rule { applies_when, .. } = plan else {
+        let TaskNotePlan::Rule {
+            input_unit,
+            output_unit,
+            ..
+        } = plan
+        else {
             return None;
         };
-        let rows = predictions(plan, &inputs)?;
-        let gaps = rounding_gaps(plan);
+        if input_unit != &inputs.input_unit || output_unit != &inputs.output_unit {
+            return None;
+        }
+        plan.validate().ok()?;
+        for pair in after.chunks_exact(2) {
+            let [
+                TurnFrameStep::AssistantToolCalls {
+                    calls,
+                    response_state: None,
+                    ..
+                },
+                TurnFrameStep::ToolResult {
+                    output: read,
+                    facts: Some(native),
+                    disposition: ToolResultDisposition::PersistObservation,
+                    ..
+                },
+            ] = pair
+            else {
+                return None;
+            };
+            let [call] = calls.as_slice() else {
+                return None;
+            };
+            let observed = super::super::evidence_review::admitted_file_window(read, native)?;
+            if call.id != read.call_id
+                || call.name != "fs.read"
+                || !observed.covers_file
+                || !dep
+                    .files
+                    .iter()
+                    .any(|w| w.path == observed.path && w.revision == observed.revision)
+            {
+                return None;
+            }
+        }
+        let deadline = Instant::now() + super::super::revalidation::REVALIDATION_TIMEOUT;
+        if self.services.learning() {
+            // Revalidate only the exact record already returned to this task.
+            // A withdrawn or replaced public head cannot support another
+            // projection, even if the workspace bytes have not changed.
+            let workspace = self.services.project_memory_workspace()?;
+            let current = tokio::time::timeout_at(
+                deadline,
+                workspace.search_project_notes(hit.memory_id.to_string(), 1),
+            )
+            .await
+            .ok()?
+            .ok()?;
+            let [head] = current.matches.as_slice() else {
+                return None;
+            };
+            if head.memory_id != hit.memory_id
+                || head.note.revision != hit.note_revision
+                || head.note.task_id != hit.task_id
+                || head.note.id != hit.note_id
+                || head.note.basis != hit.source_basis
+                || head.note.text != hit.claim
+                || head.note.evidence.len() != hit.evidence.len()
+                || head.note.evidence.iter().zip(&hit.evidence).any(|(a, b)| {
+                    a.run_id != b.run_id
+                        || a.turn_id != b.turn_id
+                        || a.call_id != b.call_id
+                        || a.output_digest != b.output_digest
+                        || a.observed_body != b.observed_body
+                })
+                || head
+                    .artifacts
+                    .iter()
+                    .flatten()
+                    .any(|s| *s != ProjectArtifactStatus::Verified)
+            {
+                return None;
+            }
+        }
         let checks = check_resource_revisions_until(
             self.services.resource_version_oracle()?,
             dep.files.iter().map(|w| w.path.clone()).collect(),
-            Instant::now() + super::super::revalidation::REVALIDATION_TIMEOUT,
+            deadline,
         )
         .await;
         for (w, source) in dep.files.iter().zip(&hit.evidence) {
@@ -177,6 +284,28 @@ impl RuntimeActor {
                 return None;
             }
         }
+        Some(Recall {
+            hit: page.matches.pop()?,
+            dependency: dep.clone(),
+            inputs,
+            call_step: index,
+            closing,
+        })
+    }
+
+    pub(in crate::actor) async fn recalled_calculation(
+        &self,
+        input: &ModelInput,
+    ) -> Option<(ModelMessage, NoteReplyDependency)> {
+        let recalled = self.checked_recall(input).await?;
+        let hit = recalled.hit;
+        let inputs = recalled.inputs;
+        let plan = hit.source_basis.as_ref()?.plan.as_deref()?;
+        let TaskNotePlan::Rule { applies_when, .. } = plan else {
+            return None;
+        };
+        let rows = predictions(plan, &inputs)?;
+        let gaps = rounding_gaps(plan);
         let (name, body) = if gaps.is_empty() {
             (
                 "memory_calculation",
@@ -199,7 +328,7 @@ impl RuntimeActor {
         }
         let mut message = ModelMessage::user(body);
         message.name = Some(name.into());
-        Some((message, dep.clone()))
+        Some((message, recalled.dependency))
     }
 }
 

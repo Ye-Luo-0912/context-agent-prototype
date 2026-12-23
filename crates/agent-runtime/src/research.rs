@@ -7,6 +7,7 @@ use agent_contracts::{
     ToolSpec, TurnFrame, TurnFrameStep,
 };
 use agent_workspace::Workspace;
+pub(crate) mod findings;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -263,6 +264,7 @@ impl RetainedResearchHandoff {
 pub(crate) struct ResearchMessages {
     pub(crate) report: ModelMessage,
     pub(crate) compact: Option<ModelMessage>,
+    pub(crate) findings: Option<findings::Findings>,
 }
 
 impl ResearchMessages {
@@ -544,6 +546,22 @@ impl ResearchHistory {
     }
 }
 
+impl SourceRecord {
+    fn covers(&self, mut next: usize, end: usize) -> bool {
+        for page in &self.windows {
+            if page.start > next {
+                break;
+            }
+            let last = page.end.saturating_sub(usize::from(page.partial_line));
+            if last >= end {
+                return true;
+            }
+            next = next.max(last.saturating_add(1));
+        }
+        false
+    }
+}
+
 impl ResearchCoverage {
     pub(crate) fn compared_window(
         &self,
@@ -558,20 +576,13 @@ impl ResearchCoverage {
         if w.revision.as_deref()?.parse::<ContentDigest>().ok()? != source.revision {
             return Some("different_version");
         }
-        let mut next = usize::try_from(w.start_line?).ok()?;
+        let next = usize::try_from(w.start_line?).ok()?;
         let end = usize::try_from(w.end_line?).ok()?;
-        // Windows sort by start, inclusive. A clipped final line is a gap.
-        for page in &source.windows {
-            if page.start > next {
-                break;
-            }
-            let last = page.end.saturating_sub(usize::from(page.partial_line));
-            if last >= end {
-                return Some("covered");
-            }
-            next = next.max(last.saturating_add(1));
-        }
-        Some("partial")
+        Some(if source.covers(next, end) {
+            "covered"
+        } else {
+            "partial"
+        })
     }
 
     pub(crate) fn revisions(&self) -> impl Iterator<Item = (String, String)> + '_ {
@@ -610,6 +621,15 @@ impl ResearchCoverage {
         workspace: &Workspace,
         report: &ResearchReport,
     ) -> Result<ResearchMessages, ResearchStopReason> {
+        self.finish_checked(workspace, report, false).await
+    }
+
+    pub(crate) async fn finish_checked(
+        &self,
+        workspace: &Workspace,
+        report: &ResearchReport,
+        extract: bool,
+    ) -> Result<ResearchMessages, ResearchStopReason> {
         if self.source_changed {
             return Err(ResearchStopReason::SourceVersionChanged);
         }
@@ -627,24 +647,35 @@ impl ResearchCoverage {
             .map(|(path, source)| (path.clone(), source.revision))
             .collect();
         let workspace = workspace.clone();
-        tokio::task::spawn_blocking(move || {
+        let checked = tokio::task::spawn_blocking(move || {
+            let mut checked = BTreeMap::new();
             for (path, expected) in observed {
-                let (_, current) = read_source(&workspace, &path)
+                let (body, current) = read_source(&workspace, &path)
                     .map_err(|_| ResearchStopReason::SourceRevalidationFailed)?;
                 if current != expected {
                     return Err(ResearchStopReason::SourceVersionChanged);
                 }
+                if extract && body.len() <= 8192 {
+                    checked.insert(path, body);
+                }
             }
-            Ok(())
+            Ok(checked)
         })
         .await
         .map_err(|_| ResearchStopReason::ReadWorkerFailed)??;
 
-        let compact = self.compact_handoff(report);
+        let (compact, all_shown) = self.compact_handoff(report);
         let ResearchReport::Final(content) = report else {
+            let findings = if extract && all_shown {
+                self.collect_findings("", checked)
+                    .filter(|f| !f.whole.is_empty())
+            } else {
+                None
+            };
             return Ok(ResearchMessages {
                 report: compact,
                 compact: None,
+                findings,
             });
         };
         let mut coverage = Vec::with_capacity(self.allowed_paths.len());
@@ -685,10 +716,15 @@ impl ResearchCoverage {
         Ok(ResearchMessages {
             report,
             compact: Some(compact),
+            findings: if extract && truncated.is_empty() {
+                self.collect_findings(content, checked)
+            } else {
+                None
+            },
         })
     }
 
-    fn compact_handoff(&self, report: &ResearchReport) -> ModelMessage {
+    fn compact_handoff(&self, report: &ResearchReport) -> (ModelMessage, bool) {
         let mut rows = Vec::new();
         let mut bytes = 2; // JSON outer brackets.
         let mut total_windows = 0;
@@ -720,7 +756,8 @@ impl ResearchCoverage {
             }
             ResearchReport::Final(_) => "Coverage only. Consult current sources for findings.",
         };
-        ModelMessage::user(format!(
+        let all_shown = rows.len() == total_windows && rows.len() == self.allowed_paths.len();
+        let note = ModelMessage::user(format!(
             "READ-ONLY RESEARCH HANDOFF\n\
              {status} Verified reads [path, revision, first line, last line, partial last line]: [{}]. \
              Windows shown: {}/{total_windows}. Unread files: {}. Failed reads: {}.",
@@ -728,7 +765,8 @@ impl ResearchCoverage {
             rows.len(),
             self.allowed_paths.len() - self.sources.len(),
             self.failed_reads
-        ))
+        ));
+        (note, all_shown)
     }
 }
 

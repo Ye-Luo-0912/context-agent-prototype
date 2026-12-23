@@ -2110,7 +2110,7 @@ pub(super) fn admitted_file_window(
     agent_contracts::file_read_window_from_output(output, touch).filter(|window| window.complete)
 }
 
-fn unique_file_review_source<'a>(
+pub(super) fn unique_file_review_source<'a>(
     frame: &'a TurnFrame,
     id: &str,
 ) -> Option<(&'a ToolOutput, Option<&'a ToolExecutionFacts>)> {

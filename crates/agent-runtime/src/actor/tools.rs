@@ -1815,6 +1815,7 @@ impl RuntimeActor {
                             .pressure
                             .consumed(windows, turn.turn_frame.steps.len());
                         turn.consume_review_focus(completion.operation.operation_id);
+                        turn.consume_learning(completion.operation.operation_id);
                         if turn.project_recall.lesson_pending.take()
                             == Some(completion.operation.operation_id)
                         {

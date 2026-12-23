@@ -181,6 +181,7 @@ pub struct RuntimeServices {
     decision_notes: bool,
     investigation_lessons: bool,
     inquiry: bool,
+    learning: bool,
     pub(crate) investigation_views: bool,
     view_evidence: bool,
     question_context: bool,
@@ -442,6 +443,7 @@ impl RuntimeServices {
             decision_notes: false,
             investigation_lessons: false,
             inquiry: false,
+            learning: false,
             investigation_views: false,
             view_evidence: false,
             question_context: false,
@@ -1112,6 +1114,7 @@ impl RuntimeServices {
         self.decision_notes = enabled;
         self.investigation_lessons = false;
         self.inquiry = false;
+        self.learning = false;
         self.rule_candidates = false;
         self
     }
@@ -1121,21 +1124,34 @@ impl RuntimeServices {
     pub fn with_investigation_lessons(mut self, enabled: bool) -> Self {
         self.investigation_lessons = enabled;
         self.inquiry = false;
+        self.learning = false;
         self
     }
 
     /// Let a parent save a scoped open question or a testable conditional rule.
     pub fn with_inquiry(mut self, enabled: bool) -> Self {
         self.inquiry = enabled;
+        self.learning = false;
         self
     }
 
+    /// Offer reversible, source-backed suggestions and contrast recalled
+    /// rules with independent read evidence. No extra model dispatch.
+    pub fn with_learning(mut self, enabled: bool) -> Self {
+        self.learning = enabled;
+        self
+    }
+
+    pub(crate) fn learning(&self) -> bool {
+        self.learning && self.decision_notes()
+    }
+
     pub(crate) fn inquiry(&self) -> bool {
-        self.inquiry && self.decision_notes()
+        (self.inquiry || self.learning) && self.decision_notes()
     }
 
     pub(crate) fn investigation_lessons(&self) -> bool {
-        (self.investigation_lessons || self.inquiry) && self.decision_notes()
+        (self.investigation_lessons || self.inquiry || self.learning) && self.decision_notes()
     }
 
     pub fn with_rule_candidates(mut self, enabled: bool) -> Self {
@@ -1181,6 +1197,7 @@ impl RuntimeServices {
             && (self.decision_notes
                 || self.investigation_lessons
                 || self.inquiry
+                || self.learning
                 || self.rule_candidates && self.derive_fields)
             && self.resource_version_oracle().is_some()
     }

@@ -252,7 +252,13 @@ impl RuntimeActor {
         let verification = matches!(&request, TaskNoteRequest::Retain { .. })
             && self.services.verification_notes()
             && turn.project_recall.verification_offer.is_some();
-        let planned = matches!(&request, TaskNoteRequest::Plan { .. });
+        let lesson = if self.services.learning() && !verification {
+            turn.retain_lesson(&request)
+        } else {
+            None
+        };
+        let planned = matches!(&request, TaskNoteRequest::Plan { .. })
+            || matches!(&lesson, Some(TaskNoteRequest::Plan { .. }));
         if planned
             && (!self.services.inquiry()
                 || identity.generation != self.state.generation
@@ -339,6 +345,8 @@ impl RuntimeActor {
                         "no matching verification candidate in the consumed request".into(),
                     )
                 })?
+        } else if let Some(lesson) = lesson {
+            lesson
         } else if matches!(request, TaskNoteRequest::Retain { .. }) {
             self.services
                 .rule_candidates()

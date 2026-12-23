@@ -20,6 +20,7 @@ use super::freshness::{ResourceRevisionChecks, check_resource_revisions_until};
 use super::state::path_mentioned_in_query;
 
 pub(crate) mod hypotheses;
+pub(crate) mod observations;
 
 const MAX_SOURCE_SUMMARY: usize = 200;
 // Enough to check every source of a single explicit note lookup.
@@ -313,6 +314,8 @@ struct Attention {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TaskNotes {
+    #[serde(default, skip_serializing_if = "observations::History::is_empty")]
+    pub(crate) rule_history: observations::History,
     #[serde(default)]
     pub(crate) entries: Vec<TaskNote>,
     /// Superseded versions are excluded from active-source checks and views.
@@ -336,7 +339,7 @@ pub struct TaskNotes {
 
 impl TaskNotes {
     pub fn is_empty(&self) -> bool {
-        self.entries.is_empty() && self.attention.is_empty()
+        self.entries.is_empty() && self.attention.is_empty() && self.rule_history.is_empty()
     }
 
     pub(crate) fn attention(&self, note: &TaskNote) -> TaskNoteAttention {
@@ -781,6 +784,7 @@ impl TaskNotes {
     }
 
     pub(crate) fn validate(&self, task: Option<TaskId>) -> Result<(), String> {
+        self.rule_history.validate(task)?;
         if self.entries.len() > MAX_TASK_NOTES {
             return Err("too many task notes".into());
         }

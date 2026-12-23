@@ -1529,6 +1529,7 @@ async fn compose_runtime(
             env.var("FOCUS_AGENT_DECISION_NOTES").as_deref() == Ok("investigate"),
         )
         .with_inquiry(env.var("FOCUS_AGENT_DECISION_NOTES").as_deref() == Ok("inquiry"))
+        .with_learning(env.var("FOCUS_AGENT_DECISION_NOTES").as_deref() == Ok("learn"))
         .with_rule_candidates(env.var("FOCUS_AGENT_DECISION_NOTES").as_deref() == Ok("candidate"))
         .with_verification_notes(env.var("FOCUS_AGENT_VERIFICATION_NOTES").as_deref() == Ok("1"))
         .with_delayed_notes(env.var("FOCUS_AGENT_VERIFICATION_NOTES").as_deref() == Ok("reuse"))

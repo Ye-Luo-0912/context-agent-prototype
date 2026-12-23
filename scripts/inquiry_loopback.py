@@ -112,6 +112,12 @@ SEARCH = ("project_memory", {"op": "search", "query": "North dock metered berth 
 DELEGATE = ("research_request", {"question": QUESTION, "paths": PATHS, "max_decisions": 3})
 CHILD_REPORT = "dock/units.py:2 rounds up. Check the entry conditions separately."
 CARDS = {
+    "source_calculation",
+    "lesson_candidate",
+    "rule_comparison",
+    "research_evidence",
+    "research_effort",
+    "research_calculation",
     "memory_check_gap",
     "research_overlap",
     "open_inquiry",
@@ -176,6 +182,10 @@ async def run(
     cap=None,
     channel=None,
     interrupted=False,
+    unconfirmed_source=None,
+    research_paths=None,
+    child_reads=None,
+    child_reply=None,
 ):
     folder.mkdir(parents=True)
     snapshot = project_snapshot(project)
@@ -203,17 +213,23 @@ async def run(
                 and "open_inquiry" not in notes,
                 "parent data crossed into child",
             )
-            step = [
-                ("research_read", {"path": PATHS[1], "start_line": 1, "line_count": 2}),
-                ("research_read", {"path": PATHS[0], "start_line": 1, "line_count": 2}),
-                None,
-            ][research_count]
+            reads = (
+                child_reads
+                if child_reads is not None
+                else [
+                    ("research_read", {"path": PATHS[1], "start_line": 1, "line_count": 2}),
+                    ("research_read", {"path": PATHS[0], "start_line": 1, "line_count": 2}),
+                ]
+            )
+            step = reads[research_count] if research_count < len(reads) else None
             research_count += 1
-            reply = CHILD_REPORT
+            reply = child_reply if child_reply is not None else CHILD_REPORT
         else:
             step = actions[parent_count] if parent_count < len(actions) else None
             if step == "lookup":
                 step = ("project_memory", notes["project_memory_lead"]["lookup"])
+            if callable(step):
+                step = step(notes)
             parent_count += 1
             reply = answer
         surfaces.append(
@@ -279,7 +295,7 @@ async def run(
             cfg["always_loaded_tools"].append("fs.write")
         cfg["environment"]["FOCUS_AGENT_DECISION_NOTES"] = mode
         if child:
-            cfg["environment"]["FOCUS_AGENT_RESEARCH_PATHS"] = json.dumps(PATHS)
+            cfg["environment"]["FOCUS_AGENT_RESEARCH_PATHS"] = json.dumps(research_paths or PATHS)
         write_json(profile, cfg)
         result = await native_turn(
             binary,
@@ -306,6 +322,17 @@ async def run(
                 and result["cancel_requested"]
                 and any(e["type"] == "turn_cancelled" for e in events(folder)),
                 "missing scripted interruption",
+            )
+        elif unconfirmed_source is not None:
+            outcome = (review.get("latest_turn") or {}).get("outcome")
+            check(
+                not delegate
+                and not delivered
+                and review["delivery"] == "not_delivered"
+                and review.get("answer") is None
+                and outcome == {"kind": "failed", "class": "runtime", "retryable": False}
+                and any(e["type"] == "turn_failed" and e["class"] == "runtime" for e in events(folder)),
+                "expected a refused stale reply",
             )
         else:
             check(delivered, "missing delivery " + folder.name)
@@ -341,6 +368,15 @@ async def run(
                     [x["status"], x["applicability"], x["note_id"], x["changed_resources"]]
                     for x in data["matches"]
                 ]
+    if unconfirmed_source is not None:
+        check(
+            not interrupted
+            and details["tools"] == [["project.memory", True]]
+            and len(details.get("hits", [])) == 1
+            and details["hits"][0][0] == "source_changed"
+            and details["hits"][0][-1] == [unconfirmed_source],
+            "stale refusal needs the exact changed source and no newer read",
+        )
     write_json(folder / "trace.json", details)
     print(
         folder.name,

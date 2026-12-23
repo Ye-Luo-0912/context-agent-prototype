@@ -283,6 +283,34 @@ conditional calculation. Indistinguishable rounding choices suppress
 the numbers. Neither arithmetic nor recall establishes business validity.
 See [inquiry and rule examples](AGENT_RUNTIME_SESSION.md#保存待查问题并在恢复时复核).
 
+### Optional lessons and counterexamples
+
+In a named session with project memory and source version checks, set
+`FOCUS_AGENT_MEMORY_AUTONOMY=1` and `FOCUS_AGENT_DECISION_NOTES=learn`.
+This experimental mode extends `inquiry`. It is off by default. It schedules
+no extra model calls. The ordinary question and its evidence take priority.
+
+- A multi-file investigation can offer a temporary `lesson_candidate`. One
+  explicit identifier in backticks can produce a small index of matching
+  lines. For a limited class of integer pipelines, a proposal can carry
+  source-derived examples. The parent can skip, edit, or call `task.notes`
+  with `op=retain`, a fresh ID and the current token alone. Publication
+  remains a separate, authorized operation.
+- A single applicable full lookup of a published rule can produce a
+  `rule_comparison` against visible original pages. Missing evidence,
+  ambiguous operations and counterexamples are reported separately.
+  Bounded per-task observations of the exact public version survive
+  checkpoints. A matching lookup can show aggregate counts and a prior
+  conflict within the same retained session. Counts confer no authority.
+- For [model-selected research](#read-only-research-child), a child may cite
+  lines, name unresolved issues, and supply a numeric probe. The parent
+  can see checked excerpts, a conditional calculation and available
+  decision headroom when space permits. Scope, permissions and shared
+  budgets still apply.
+
+See [examples and limits](AGENT_RUNTIME_SESSION.md#选择保留经验并检查反例)
+and the [evaluation record](reviews/learning-20261224/REPORT.md).
+
 ### Verification notes
 
 Set both `FOCUS_AGENT_MEMORY_AUTONOMY=1` and `FOCUS_AGENT_VERIFICATION_NOTES=1`

@@ -1916,6 +1916,7 @@ impl RuntimeActor {
                 .as_ref()
                 .is_some_and(|o| o.proposal.is_some());
             if receipt
+                || self.services.learning()
                 || self.services.rule_candidates()
                     && self
                         .state
@@ -1924,7 +1925,9 @@ impl RuntimeActor {
                         .is_some_and(|t| t.evidence_review.has_candidate())
             {
                 ops.push(serde_json::json!("retain"));
-                let description = if receipt {
+                let description = if self.services.learning() {
+                    "Use retain alone with the exact current candidate token and a new id to keep the offered lesson or receipt locally. No publication."
+                } else if receipt {
                     "Retain the offered verification_candidate locally with candidate and a new id. Use alone."
                 } else {
                     "Only for retain. Copy unverified_candidate and choose a new task-local id. Optional attention. No publication."
@@ -3521,6 +3524,7 @@ impl RuntimeActor {
         }
         // Research competes only for the room left by current parent evidence.
         // Reprice each projection on every repack, including trusted byte limits.
+        let mut checked_findings = None;
         let (research_included, research_findings) = if let Some(packet) =
             Box::pin(self.current_research_report()).await
         {
@@ -3536,6 +3540,9 @@ impl RuntimeActor {
             let selected = primary.or_else(|| packet.compact.and_then(price));
             let included =
                 final_inputs.append_priced_state_note(selected, extra_note_limit, wire.as_mut());
+            if included && (findings || packet.findings.as_ref().is_some_and(|f| f.coverage_only)) {
+                checked_findings = packet.findings;
+            }
             (included, included && findings)
         } else {
             (false, false)
@@ -3633,6 +3640,7 @@ impl RuntimeActor {
         }
         if materialized.required_misses.is_empty()
             && self.services.inquiry()
+            && !self.services.learning()
             && let Some((calculation, dependency)) =
                 Box::pin(self.recalled_calculation(&final_inputs.actual.input)).await
         {
@@ -3726,7 +3734,87 @@ impl RuntimeActor {
         };
         let mut decision_versions = None;
         let mut lesson_included = false;
+        let mut checked_review = false;
+        let mut offered_lesson = false;
+        let mut learning = None;
+        if self.services.learning() && materialized.required_misses.is_empty() {
+            if let Some(findings) = checked_findings.as_ref().filter(|f| !f.coverage_only) {
+                let priced = final_inputs.price_state_note(
+                    findings.message.clone(),
+                    extra_note_limit,
+                    wire.as_ref(),
+                    |input| self.closeout_body_bytes(input),
+                );
+                if !final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut()) {
+                    checked_findings = None;
+                }
+            }
+            if let Some(mut advice) = Box::pin(self.learning_advice(
+                &final_inputs.actual.input,
+                &final_inputs.actual.body_cache_stats.file_body_windows,
+                checked_findings.as_ref(),
+                !memory_included && !candidate_included,
+            ))
+            .await
+            {
+                let has_review = advice.review.is_some();
+                if let Some(review) = advice.review.take() {
+                    let priced = final_inputs.price_state_note(
+                        review,
+                        extra_note_limit,
+                        wire.as_ref(),
+                        |input| self.closeout_body_bytes(input),
+                    );
+                    checked_review = final_inputs.append_priced_state_note(
+                        priced,
+                        extra_note_limit,
+                        wire.as_mut(),
+                    );
+                    if checked_review {
+                        if let Some(dependency) = advice.dependency.take() {
+                            reply_sources.bind_note_status(dependency);
+                        }
+                        for window in std::mem::take(&mut advice.source_windows) {
+                            reply_sources.add_file(window);
+                        }
+                        if checked_findings.as_ref().is_some_and(|f| f.coverage_only)
+                            && let Some(turn) = &self.state.turn
+                        {
+                            reply_sources
+                                .bind_research_revisions(turn.research.delegated_revisions());
+                        }
+                    }
+                }
+                if (!has_review || checked_review)
+                    && let Some(msg) = advice.candidate.as_ref().and_then(|c| c.message())
+                {
+                    let priced = final_inputs.price_state_note(
+                        msg,
+                        extra_note_limit,
+                        wire.as_ref(),
+                        |input| self.closeout_body_bytes(input),
+                    );
+                    offered_lesson = final_inputs.append_priced_state_note(
+                        priced,
+                        extra_note_limit,
+                        wire.as_mut(),
+                    );
+                }
+                learning = Some(advice);
+            }
+            // Expose cost only in spare space after the actual handoff,
+            // evidence and conflict check. Recompute on every parent pack.
+            if research_included && let Some(msg) = self.research_effort(research_findings) {
+                let priced =
+                    final_inputs.price_state_note(msg, extra_note_limit, wire.as_ref(), |input| {
+                        self.closeout_body_bytes(input)
+                    });
+                final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+            }
+        }
         if !memory_included
+            && !offered_lesson
+            && !checked_review
             && materialized.required_misses.is_empty()
             && let Some(lesson) = self.investigation_lesson(
                 &final_inputs.actual.input,
@@ -4622,6 +4710,14 @@ impl RuntimeActor {
             );
         }
         turn.project_recall.maintenance_offered |= memory_included;
+        if self.services.learning() {
+            turn.stage_learning(
+                operation_id,
+                learning.unwrap_or_default(),
+                checked_review,
+                offered_lesson,
+            );
+        }
         turn.project_recall.lesson_pending = lesson_included.then_some(operation_id);
         turn.project_recall.verification_offer = memory_opportunity
             .filter(|_| memory_included)

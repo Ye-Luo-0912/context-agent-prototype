@@ -16,6 +16,8 @@ use crate::execution::{ResourceRevisionChecks, check_resource_revisions_until};
 
 mod calculation;
 mod investigation;
+pub(super) mod learning;
+mod source_rule;
 pub(super) mod watch;
 
 const MAX_SOURCE_CHECKS: usize = MAX_TASK_NOTE_SOURCES * MAX_RESOURCE_TOUCHES;
@@ -41,6 +43,8 @@ pub(super) struct ProjectRecall {
     lesson_start: usize,
     pub(super) lesson_pending: Option<OperationId>,
     pub(super) lesson_seen: bool,
+    staged: Option<Box<learning::Staged>>,
+    reviewed_lookup: Option<usize>,
 }
 
 impl ProjectRecall {

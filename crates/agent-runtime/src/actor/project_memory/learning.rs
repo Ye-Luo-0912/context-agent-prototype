@@ -1,0 +1,754 @@
+//! Source-linked proposals and conditional comparisons. Analysis is
+//! request-local. Only an actually consumed parent can acknowledge a
+//! comparison or accept a candidate through the normal task note path.
+use super::calculation::{self, Inputs, Recall};
+use super::source_rule::{self, Pages, Trace};
+use super::*;
+use crate::actor::evidence_review::unique_file_review_source;
+use crate::execution::body_cache::compact_whole_read;
+use crate::execution::task_notes::observations::{Comparison, Key, Observation, Summary};
+use crate::research::findings::Findings;
+use agent_contracts::{
+    FileBodyWindow, NoteReplyDependency, ResourceFreshness, TaskNoteAttention, TaskNotePlan,
+    TaskNoteRequest,
+};
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
+
+const MAX_STEPS: usize = 96;
+const MAX_CARD_BYTES: usize = 1536;
+
+fn message(name: &str, body: Value) -> Option<ModelMessage> {
+    let text = body.to_string();
+    if text.len() > MAX_CARD_BYTES {
+        return None;
+    }
+    let mut msg = ModelMessage::user(text);
+    msg.name = Some(name.into());
+    Some(msg)
+}
+
+pub(in crate::actor) struct Candidate {
+    token: String,
+    revision: u64,
+    source: &'static str,
+    kind: TaskNoteRequest,
+}
+
+impl Candidate {
+    fn new(turn: &ActiveTurn, source: &'static str, kind: TaskNoteRequest) -> Option<Self> {
+        kind.validate().ok()?;
+        Some(Self {
+            token: ContentDigest::sha256_bytes(OperationId::new().to_string().as_bytes())
+                .to_string()[..32]
+                .into(),
+            revision: turn.execution.directive_revision,
+            source,
+            kind,
+        })
+    }
+
+    fn from_trace(turn: &ActiveTurn, trace: &Trace, values: &Inputs) -> Option<Self> {
+        let plan = trace.candidate(&values.input_unit, &values.output_unit)?;
+        let text = format!(
+            "{} in {} converts {} to {}. Check the entry path, units and boundary cases before reuse.",
+            trace.function, trace.entry, values.input_unit, values.output_unit
+        );
+        Self::new(
+            turn,
+            "observed_integer_pipeline",
+            TaskNoteRequest::Plan {
+                id: "example".into(),
+                expected_revision: 0,
+                attention: None,
+                text,
+                evidence_paths: trace.paths.clone(),
+                plan: Box::new(plan),
+            },
+        )
+    }
+
+    fn from_child(turn: &ActiveTurn, findings: &Findings) -> Option<Self> {
+        let lesson = findings.lesson.as_ref()?;
+        Self::new(
+            turn,
+            "child_suggestion",
+            lesson.decision(
+                "example".into(),
+                findings.whole.keys().cloned().collect(),
+                None,
+            ),
+        )
+    }
+
+    pub(in crate::actor) fn message(&self) -> Option<ModelMessage> {
+        let mut proposal = serde_json::to_value(&self.kind).ok()?;
+        proposal.as_object_mut()?.remove("id");
+        message(
+            "lesson_candidate",
+            json!({
+                "source":self.source,
+                "proposal":proposal,"candidate":self.token,
+                "optional":"Temporary proposal only. Check the assumptions. To keep it, call task.notes retain alone now with candidate and a new id. Edit via the proposed operation or skip. Local only, no automatic publication."
+            }),
+        )
+    }
+
+    fn request(&self, id: String, attention: Option<TaskNoteAttention>) -> Option<TaskNoteRequest> {
+        let mut kind = self.kind.clone();
+        match &mut kind {
+            TaskNoteRequest::Plan {
+                id: target,
+                attention: mode,
+                ..
+            }
+            | TaskNoteRequest::Decision {
+                id: target,
+                attention: mode,
+                ..
+            } => {
+                *target = id;
+                *mode = attention;
+            }
+            _ => return None,
+        }
+        kind.validate().ok()?;
+        Some(kind)
+    }
+}
+
+pub(in crate::actor) struct Staged {
+    operation: OperationId,
+    revision: u64,
+    observation: Option<Observation>,
+    candidate: Option<Candidate>,
+    consumed: Option<usize>,
+    lookup_step: Option<usize>,
+}
+
+#[derive(Default)]
+pub(in crate::actor) struct Advice {
+    pub(in crate::actor) review: Option<ModelMessage>,
+    pub(in crate::actor) candidate: Option<Candidate>,
+    pub(in crate::actor) dependency: Option<NoteReplyDependency>,
+    pub(in crate::actor) source_windows: Vec<FileBodyWindow>,
+    observation: Option<Observation>,
+    lookup_step: Option<usize>,
+}
+
+impl ActiveTurn {
+    pub(in crate::actor) fn stage_learning(
+        &mut self,
+        op: OperationId,
+        advice: Advice,
+        shown: bool,
+        offered: bool,
+    ) {
+        self.project_recall.staged = (shown || offered).then(|| {
+            Box::new(Staged {
+                operation: op,
+                revision: self.execution.directive_revision,
+                observation: advice.observation.filter(|_| shown),
+                candidate: advice.candidate.filter(|_| offered),
+                consumed: None,
+                lookup_step: advice.lookup_step.filter(|_| shown),
+            })
+        });
+    }
+
+    pub(in crate::actor) fn consume_learning(&mut self, op: OperationId) {
+        let recall = &mut self.project_recall;
+        let Some(staged) = recall.staged.as_mut() else {
+            return;
+        };
+        if staged.operation != op
+            || staged.revision != self.execution.directive_revision
+            || staged.consumed.is_some()
+        {
+            return;
+        }
+        staged.consumed = Some(self.turn_frame.steps.len());
+        if staged.candidate.is_some() {
+            recall.lesson_seen = true;
+        }
+        if let Some(obs) = staged.observation.take() {
+            self.execution.task_notes.rule_history.record(obs);
+            recall.reviewed_lookup = staged.lookup_step;
+        }
+    }
+
+    pub(in crate::actor) fn retain_lesson(
+        &self,
+        request: &TaskNoteRequest,
+    ) -> Option<TaskNoteRequest> {
+        let TaskNoteRequest::Retain {
+            id,
+            candidate,
+            attention,
+        } = request
+        else {
+            return None;
+        };
+        let slot = self.project_recall.staged.as_ref()?;
+        let offer = slot.candidate.as_ref()?;
+        let [TurnFrameStep::AssistantToolCalls { calls, .. }] =
+            self.turn_frame.steps.get(slot.consumed?..)?
+        else {
+            return None;
+        };
+        if !matches!(calls.as_slice(),[c]if c.name=="task.notes")
+            || candidate != &offer.token
+            || self.execution.directive_revision != offer.revision
+            || slot.revision != offer.revision
+            || !self
+                .tool_surface
+                .as_ref()?
+                .specs
+                .iter()
+                .any(super::super::task_notes::verified::offered)
+        {
+            return None;
+        }
+        offer.request(id.clone(), *attention)
+    }
+}
+
+// Decode only original numbered pages which survived actual packing.
+// Require unique call identities and an unchanged byte digest. A child read
+// or a previous turn can never supply an observation for a local write.
+fn whole_pages(turn: &ActiveTurn, input: &ModelInput, visible: &[FileBodyWindow]) -> Pages {
+    let mut pages = BTreeMap::new();
+    let mut seen = HashSet::new();
+    let Some(steps) = turn
+        .turn_frame
+        .steps
+        .get(turn.project_recall.lesson_start..)
+    else {
+        return pages;
+    };
+    if steps.len() > MAX_STEPS {
+        return pages;
+    }
+    for step in steps.iter().rev() {
+        let TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            disposition: ToolResultDisposition::PersistObservation,
+            ..
+        } = step
+        else {
+            continue;
+        };
+        let Some(w) = super::super::evidence_review::admitted_file_window(output, facts) else {
+            continue;
+        };
+        if !seen.insert(w.path.clone())
+            || !w.covers_file
+            || !visible.contains(&w)
+            || output.artifact_ref.is_some()
+            || !turn.execution.fact_for(&w.path).is_some_and(|f| {
+                f.freshness == ResourceFreshness::Fresh && Some(&f.digest) == w.revision.as_ref()
+            })
+        {
+            continue;
+        }
+        if unique_file_review_source(&turn.turn_frame, &output.call_id).is_none()
+            || !unique_file_review_source(&input.turn_frame, &output.call_id)
+                .is_some_and(|(sent, _)| sent.model_content == output.model_content)
+        {
+            continue;
+        }
+        if let Some(body) =
+            compact_whole_read(&w, &output.model_content).filter(|s| s.len() <= 8192)
+        {
+            pages.insert(w.path, body);
+        }
+        if pages.len() > MAX_TASK_NOTE_SOURCES {
+            break;
+        }
+    }
+    pages
+}
+
+/// A language-independent way to leave a navigation aid. Only a single
+/// identifier explicitly marked up in the directive can be proposed. Do
+/// not infer meaning from the occurrence, or copy arbitrary source text.
+fn locations(question: &str, pages: &Pages) -> Option<TaskNoteRequest> {
+    let mut parts = question.split('`');
+    parts.next()?;
+    let name = parts.next()?;
+    parts.next()?;
+    if parts.next().is_some()
+        || !(4..=48).contains(&name.len())
+        || !name.as_bytes()[0].is_ascii_alphabetic()
+        || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    {
+        return None;
+    }
+    let mut files = Vec::new();
+    let mut matches = Vec::new();
+    for (path, body) in pages {
+        let lines = body
+            .lines()
+            .enumerate()
+            .filter(|(_, line)| {
+                line.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                    .any(|word| word == name)
+            })
+            .take(3)
+            .map(|(n, _)| (n + 1).to_string())
+            .collect::<Vec<_>>();
+        if !lines.is_empty() {
+            if !path
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"_./-".contains(&b))
+            {
+                return None;
+            }
+            files.push(path.clone());
+            matches.push(format!("{path}:{}", lines.join(",")));
+        }
+    }
+    (files.len() >= 2).then(|| TaskNoteRequest::Decision {
+        id: "example".into(),
+        expected_revision: 0,
+        attention: None,
+        scope: TaskNoteScope::Sources,
+        text: format!(
+            "Selected lines for `{name}` including possible comments. {}",
+            matches.join(" ")
+        ),
+        applies_when: "locating this spelling in the same file versions".into(),
+        rejected: "inferring ownership or control flow from spelling alone".into(),
+        evidence_paths: files,
+    })
+}
+
+fn rows(trace: &Trace, values: &Inputs) -> Option<Value> {
+    let plan = trace.plan(&values.input_unit, &values.output_unit);
+    let results = values
+        .cases
+        .iter()
+        .map(|(id, &(x, flag))| Some(json!([id, x, flag, plan.evaluate(x, flag)?])))
+        .collect::<Option<Vec<_>>>()?;
+    Some(json!(results))
+}
+
+fn counterexample(trace: &Trace, values: &Inputs, rule: &TaskNotePlan) -> Option<Value> {
+    let direct = trace.plan(&values.input_unit, &values.output_unit);
+    let TaskNotePlan::Rule { examples, .. } = rule else {
+        return None;
+    };
+    let probes = values
+        .cases
+        .values()
+        .map(|&(x, b)| ("current_input", x, b))
+        .chain(
+            examples
+                .iter()
+                .map(|e| ("published_example", e.input, e.flag)),
+        )
+        .chain(
+            trace
+                .probes()
+                .into_iter()
+                .map(|v| ("source_boundary", v, false)),
+        );
+    for (origin, x, flag) in probes {
+        if let (Some(a), Some(b)) = (rule.evaluate(x, flag), direct.evaluate(x, flag))
+            && a != b
+        {
+            return Some(
+                json!({"origin":origin,"input":x,"flag":flag,"memory_value":a,"source_value":b}),
+            );
+        }
+    }
+    None
+}
+
+fn signature(values: &Inputs) -> ContentDigest {
+    let set = values.cases.values().copied().collect::<BTreeSet<_>>();
+    ContentDigest::sha256_bytes(json!(set).to_string().as_bytes())
+}
+
+fn key(recall: &Recall) -> Option<Key> {
+    let hit = &recall.hit;
+    let mut paths = recall
+        .dependency
+        .files
+        .iter()
+        .map(|w| (&w.path, &w.revision))
+        .collect::<Vec<_>>();
+    paths.sort();
+    let binding = json!([
+        hit.task_id,
+        hit.note_id,
+        hit.source_basis.as_ref()?.plan,
+        paths
+    ]);
+    Some(Key {
+        memory_id: hit.memory_id,
+        revision: hit.note_revision,
+        binding: ContentDigest::sha256_bytes(binding.to_string().as_bytes()),
+    })
+}
+fn compare(
+    trace: Option<&Trace>,
+    recall: &Recall,
+    summary: &Summary,
+    missing: &[&str],
+) -> Option<(ModelMessage, Comparison)> {
+    let values = &recall.inputs;
+    let plan = recall.hit.source_basis.as_ref()?.plan.as_deref()?;
+    let mut data = json!({
+        "memory_id":recall.hit.memory_id,"revision":recall.hit.note_revision,
+        "prior":summary,"units":[values.input_unit,values.output_unit],
+        "guidance":"Evidence only. Check applicability, exceptions and units yourself. Prior presentations do not establish correctness."
+    });
+    let mut comparison = Comparison::Pending;
+    match trace {
+        None => {
+            data["state"] = json!(if missing.is_empty() {
+                "unsupported_source"
+            } else {
+                "need_originals"
+            });
+            data["missing_whole_pages"] = json!(missing);
+        }
+        Some(t) => {
+            data["entry"] = json!([t.entry, t.function]);
+            data["source_steps_at"] = json!(t.locations());
+            if let Some(witness) = counterexample(t, values, plan) {
+                data["state"] = json!("counterexample");
+                data["conflict"] = witness;
+                comparison = Comparison::Conflict;
+            } else if !t.same_operations(plan) {
+                data["state"] = json!("unconfirmed_operations");
+            } else if !calculation::rounding_gaps(plan).is_empty() {
+                data["state"] = json!("untested_rounding");
+            } else if summary.prior_conflict {
+                data["state"] = json!("prior_conflict");
+            } else if let Some(result) = rows(t, values) {
+                data["state"] = json!("corroborated_steps");
+                data["source_cases"] = result;
+                comparison = Comparison::Agrees(signature(values));
+            } else {
+                data["state"] = json!("unhandled_input");
+            }
+            if comparison == Comparison::Conflict
+                && let Some(result) = rows(t, values)
+            {
+                data["source_cases"] = result;
+            }
+            if data.get("source_cases").is_some() {
+                data["columns"] = json!(["case", "input", "flag", "source_if_applicable"]);
+            }
+        }
+    }
+    let review = message("rule_comparison", data)?;
+    Some((review, comparison))
+}
+
+fn same_sources(pages: &Pages, expected: &[FileBodyWindow]) -> bool {
+    pages.len() == expected.len()
+        && expected.iter().all(|w| {
+            pages.get(&w.path).is_some_and(|body| {
+                w.revision.as_deref()
+                    == Some(&ContentDigest::sha256_bytes(body.as_bytes()).to_string())
+            })
+        })
+}
+
+fn source_only(turn: &ActiveTurn) -> bool {
+    let Some(steps) = turn
+        .turn_frame
+        .steps
+        .get(turn.project_recall.lesson_start..)
+    else {
+        return false;
+    };
+    let steps = match steps {
+        [
+            rest @ ..,
+            TurnFrameStep::AssistantToolCalls {
+                calls,
+                content,
+                response_state: None,
+            },
+        ] if calls.is_empty() && !content.trim().is_empty() && turn.autonomous_review_pending => {
+            rest
+        }
+        steps => steps,
+    };
+    steps.len() <= MAX_STEPS
+        && matches!(steps.last(),Some(TurnFrameStep::ToolResult{output,..}) if output.tool_name=="fs.read")
+        && steps.iter().all(|step| match step {
+            TurnFrameStep::AssistantToolCalls {
+                calls,
+                response_state: None,
+                ..
+            } => !calls.is_empty() && calls.iter().all(|c| c.name == "fs.read"),
+            TurnFrameStep::ToolResult {
+                output,
+                facts: Some(facts),
+                disposition: ToolResultDisposition::PersistObservation,
+                ..
+            } => super::super::evidence_review::admitted_file_window(output, facts)
+                .is_some_and(|w| w.covers_file),
+            _ => false,
+        })
+}
+
+fn probe_result(trace: &Trace, values: &Inputs, child: &Findings) -> Option<Value> {
+    let probe = child.probe.as_ref()?;
+    if probe.input_unit != values.input_unit || probe.output_unit != values.output_unit {
+        return Some(json!({"state":"unit_mismatch"}));
+    }
+    let value = trace
+        .plan(&values.input_unit, &values.output_unit)
+        .evaluate(probe.input, probe.flag);
+    Some(match value {
+        Some(v) => {
+            json!({"state":if v==probe.expected{"agrees"}else{"counterexample"},"input":probe.input,
+            "flag":probe.flag,"child_value":probe.expected,"source_value":v})
+        }
+        None => json!({"state":"unhandled_input"}),
+    })
+}
+
+impl RuntimeActor {
+    pub(in crate::actor) async fn learning_advice(
+        &self,
+        input: &ModelInput,
+        visible: &[FileBodyWindow],
+        findings: Option<&Findings>,
+        allow_candidate: bool,
+    ) -> Option<Advice> {
+        if !self.services.learning() {
+            return None;
+        }
+        let owner = self.state.task_id?;
+        let turn = self.state.turn.as_ref()?;
+        let recall = &turn.project_recall;
+        if recall.directive_revision != Some(turn.execution.directive_revision)
+            || turn.turn_frame.user_message != input.turn_frame.user_message
+        {
+            return None;
+        }
+        let question = &input.turn_frame.user_message;
+        let values = calculation::inputs(question);
+        let mut advice = Advice::default();
+        let published = if values.is_some() {
+            self.checked_recall(input).await
+        } else {
+            None
+        };
+        let offer = allow_candidate
+            && !recall.lesson_seen
+            && self.handoff_decisions_used(turn) < self.decision_round_limit()
+            && input
+                .tool_schemas
+                .iter()
+                .any(super::super::task_notes::verified::offered)
+            && input
+                .tool_schemas
+                .iter()
+                .any(super::super::task_notes::inquiry::offered);
+        let investigation = offer.then(|| self.investigation_pages()).flatten();
+        let primary = values.is_some() && source_only(turn);
+        if investigation.is_none() && !primary && published.is_none() && findings.is_none() {
+            return None;
+        }
+        let mut pages = whole_pages(turn, input, visible);
+        // All pages that earned the invitation must still be available.
+        // Never count a dropped or narrowed read towards a smaller chain.
+        let automatic = investigation
+            .as_ref()
+            .is_some_and(|expected| same_sources(&pages, expected));
+        if let Some(hit) = published {
+            if recall.reviewed_lookup == Some(hit.call_step) && !hit.closing {
+                return None;
+            }
+            let key = key(&hit)?;
+            let history = turn.execution.task_notes.rule_history.session_summary(
+                owner,
+                key,
+                self.state
+                    .tasks
+                    .list_records()
+                    .iter()
+                    .rev()
+                    .filter(|t| t.id != owner)
+                    .take(32)
+                    .map(|t| (t.id, &t.resume.task_notes.rule_history)),
+            );
+            let original = &hit.dependency.files;
+            pages.retain(|p, _| original.iter().any(|w| w.path == *p));
+            let missing = original
+                .iter()
+                .filter(|w| !pages.contains_key(&w.path))
+                .map(|w| w.path.as_str())
+                .collect::<Vec<_>>();
+            let trace = same_sources(&pages, original)
+                .then(|| source_rule::infer(question, &pages))
+                .flatten();
+            let (review, comparison) = compare(trace.as_ref(), &hit, &history, &missing)?;
+            if offer
+                && !hit.closing
+                && comparison == Comparison::Conflict
+                && let Some(ref t) = trace
+            {
+                advice.candidate = Candidate::from_trace(turn, t, &hit.inputs);
+            }
+            advice.review = Some(review);
+            // The final check can repeat an existing review in the next
+            // request. Count one consultation, not the replayed closeout.
+            advice.observation = (!hit.closing).then_some(Observation {
+                owner,
+                key,
+                comparison,
+            });
+            if comparison != Comparison::Pending || missing.is_empty() {
+                advice.lookup_step = Some(hit.call_step);
+            }
+            advice.dependency = Some(hit.dependency);
+            return Some(advice);
+        }
+        if let Some(child) = findings {
+            if let Some(values) = &values
+                && let Some(trace) = source_rule::infer(question, &child.whole)
+                && let Some(result) = rows(&trace, values)
+            {
+                let probe = probe_result(&trace, values, child);
+                advice.review = message(
+                    "research_calculation",
+                    json!({
+                        "basis":if child.coverage_only{"coverage_only_no_child_conclusion"}else{"complete_child_pages"},
+                        "child_probe":probe,
+                        "entry":[trace.entry,trace.function],"source_steps_at":trace.locations(),
+                        "units":[values.input_unit,values.output_unit],"columns":["case","input","flag","source_if_applicable"],
+                        "cases":result,"guidance":"Conditional reading of the checked child pages. Compare the report, units and branch against the task. Parent file coverage is unchanged."
+                    }),
+                );
+                if offer
+                    && child.fully_cited
+                    && pages == child.whole
+                    && probe.as_ref().is_none_or(|p| p["state"] == "agrees")
+                {
+                    advice.candidate = Candidate::from_trace(turn, &trace, values);
+                }
+            } else if offer && child.fully_cited && child.probe.is_none() && pages == child.whole {
+                advice.candidate = Candidate::from_child(turn, child);
+            }
+        } else if (primary || automatic)
+            && let Some(values) = &values
+            && let Some(trace) = source_rule::infer(question, &pages)
+            && let Some(result) = rows(&trace, values)
+        {
+            // Prioritize the actual question over reusable examples. Neither
+            // accepting a proposal nor calculating a row is a delivery event.
+            if primary && pages.len() >= 2 {
+                advice.review = message(
+                    "source_calculation",
+                    json!({
+                        "entry":[trace.entry,trace.function],"source_steps_at":trace.locations(),
+                        "units":[values.input_unit,values.output_unit],"columns":["case","input","flag","source_if_applicable"],
+                        "cases":result,"guidance":"Check the current cases against these source expressions and units. Synthetic lesson examples are separate from the requested answer."
+                    }),
+                );
+                advice.source_windows = pages
+                    .iter()
+                    .map(|(path, raw)| {
+                        let digest = ContentDigest::sha256_bytes(raw.as_bytes()).to_string();
+                        visible
+                            .iter()
+                            .find(|w| {
+                                w.covers_file
+                                    && w.complete
+                                    && &w.path == path
+                                    && w.revision.as_ref() == Some(&digest)
+                            })
+                            .cloned()
+                    })
+                    .collect::<Option<Vec<_>>>()?;
+            }
+            if automatic {
+                advice.candidate = Candidate::from_trace(turn, &trace, values);
+            }
+        } else if automatic
+            && values.is_none()
+            && let Some(note) = locations(question, &pages)
+        {
+            advice.candidate = Candidate::new(turn, "observed_locations", note);
+        }
+        if advice.candidate.is_some() || !advice.source_windows.is_empty() {
+            let versions = pages
+                .iter()
+                .map(|(p, b)| {
+                    (
+                        p.clone(),
+                        ContentDigest::sha256_bytes(b.as_bytes()).to_string(),
+                    )
+                })
+                .collect::<Vec<_>>();
+            let observed = check_resource_revisions_until(
+                self.services.resource_version_oracle()?,
+                versions.iter().map(|(p, _)| p.clone()).collect(),
+                Instant::now() + super::super::revalidation::REVALIDATION_TIMEOUT,
+            )
+            .await;
+            if !versions
+                .iter()
+                .all(|(p, v)| matches!(observed.get(p),Some(Ok(Some(now))) if now==v))
+            {
+                advice.candidate = None;
+                if !advice.source_windows.is_empty() {
+                    return None;
+                }
+            }
+        }
+        (advice.review.is_some() || advice.candidate.is_some()).then_some(advice)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn location_hints_require_one_named_symbol_and_two_files() {
+        let pages = Pages::from([
+            (
+                "lib.rs".into(),
+                "FooBarExt\n// FooBar\nuse FooBar;\nFooBar\nFooBar".into(),
+            ),
+            (
+                "check.py".into(),
+                "fooBar\n_FooBar\nFooBar() # private text".into(),
+            ),
+            ("x.rs".into(), "FooBarExt\nFooBar_field\nfooBar".into()),
+        ]);
+        let request = locations("Trace `FooBar` please", &pages).unwrap();
+        request.validate().unwrap();
+        let TaskNoteRequest::Decision {
+            text,
+            evidence_paths,
+            ..
+        } = request
+        else {
+            unreachable!()
+        };
+        assert_eq!(evidence_paths, ["check.py", "lib.rs"]);
+        assert!(text.ends_with("check.py:3 lib.rs:2,3,4"));
+        assert!(!text.contains("private"));
+        for question in [
+            "FooBar",
+            "`FooBar` or `FooBarExt`?",
+            "`FooBar_field`",
+            "`FooBar",
+            "`foo-bar`",
+        ] {
+            assert!(locations(question, &pages).is_none());
+        }
+    }
+}

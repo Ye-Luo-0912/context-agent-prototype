@@ -14,6 +14,8 @@ impl RuntimeActor {
         let turn = self.state.turn.as_ref()?;
         let recall = &turn.project_recall;
         if recall.lesson_seen
+            || self.services.learning()
+                && (recall.directive_offer.is_some() || recall.observation_offer.is_some())
             || recall.directive_revision != Some(turn.execution.directive_revision)
             || self.handoff_decisions_used(turn) >= self.decision_round_limit()
             || self.services.tools().inspect_tool("task.notes").is_none()
@@ -49,7 +51,12 @@ impl RuntimeActor {
                     ..
                 } if output.tool_name == "fs.read" => {
                     let w = super::super::evidence_review::admitted_file_window(output, facts)?;
-                    if !w.covers_file || !paths.insert(w.path.clone()) {
+                    // A newer narrow read excludes an older full page from a
+                    // learned proposal. Preserve ordinary inquiry behavior.
+                    if !w.covers_file && !self.services.learning() {
+                        continue;
+                    }
+                    if !paths.insert(w.path.clone()) || !w.covers_file {
                         continue;
                     }
                     if turn.execution.fact_for(&w.path).is_some_and(|f| {

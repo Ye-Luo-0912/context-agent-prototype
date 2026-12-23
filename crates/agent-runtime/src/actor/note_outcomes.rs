@@ -23,7 +23,10 @@ fn put(call: &ToolCall) -> bool {
 fn note_write(call: &ToolCall) -> bool {
     put(call)
         || call.name == "task.notes"
-            && matches!(call.arguments["op"].as_str(), Some("decision" | "retain"))
+            && matches!(
+                call.arguments["op"].as_str(),
+                Some("decision" | "retain" | "plan")
+            )
 }
 
 fn revise(call: &ToolCall) -> bool {

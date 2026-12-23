@@ -88,6 +88,38 @@ impl ResearchState {
 }
 
 impl RuntimeActor {
+    /// The current parent round was already reserved. A transport snapshot
+    /// precedes its dispatch and counts that request in its remaining slots.
+    pub(super) fn research_effort(&self, analysis_included: bool) -> Option<ModelMessage> {
+        let state = &self.state.turn.as_ref()?.research;
+        state.choice.as_ref()?;
+        state.handoff.as_ref()?;
+        let room = self
+            .decision_round_limit()
+            .saturating_sub(self.research_decisions_used());
+        let slots = self
+            .services
+            .model_transport()
+            .cumulative_budget_feedback()
+            .map(|f| f.sanitized())
+            .filter(|f| f.state == CumulativeBudgetState::Current)
+            .and_then(|f| f.snapshot)
+            .map(|s| s.remaining_forwards());
+        let mut note = ModelMessage::user(serde_json::json!({
+            "child_decisions_this_turn":state.decisions,
+            "child_analysis_included":analysis_included,
+            "max_additional_decisions":room,
+            "observed_request_slots_including_this":slots,
+            "guidance":if room == 0 || slots.is_some_and(|n| n <= 1) {
+                "Report any gaps with the evidence at hand."
+            } else {
+                "Finish if supported. Check only gaps that could change the answer. Limits are ceilings, further calls may be unavailable."
+            }
+        }).to_string());
+        note.name = Some("research_effort".into());
+        Some(note)
+    }
+
     fn research_decisions_used(&self) -> usize {
         let round = self.state.turn.as_ref().map_or(0, |turn| turn.model_round);
         self.state
@@ -417,7 +449,11 @@ impl RuntimeActor {
             }
             // Spend only slack after the ordinary child and its parent's
             // reserved handoff have passed admission.
-            if let Some(note) = overlap {
+            let format = self
+                .services
+                .learning()
+                .then(crate::research::findings::request);
+            for note in overlap.into_iter().chain(format) {
                 input.current_state_frame.push(note);
                 let size = crate::budget::model_message_tokens(&input.into_messages())
                     .saturating_add(crate::budget::approx_layer_tokens(&input.tool_schemas));
@@ -720,7 +756,11 @@ impl RuntimeActor {
         };
         let reason = match tokio::time::timeout_at(
             deadline,
-            handoff.coverage.finish(workspace, &handoff.report),
+            handoff.coverage.finish_checked(
+                workspace,
+                &handoff.report,
+                self.services.learning() && self.state.turn.as_ref()?.research.choice.is_some(),
+            ),
         )
         .await
         {
