@@ -1523,7 +1523,11 @@ async fn compose_runtime(
             answer_review.as_deref() == Ok("challenge"),
         )
         .with_reconciliation(answer_review.as_deref() == Ok("reconcile"))
+        .with_review_followup(answer_review.as_deref() == Ok("follow"))
         .with_decision_notes(env.var("FOCUS_AGENT_DECISION_NOTES").as_deref() == Ok("1"))
+        .with_investigation_lessons(
+            env.var("FOCUS_AGENT_DECISION_NOTES").as_deref() == Ok("investigate"),
+        )
         .with_rule_candidates(env.var("FOCUS_AGENT_DECISION_NOTES").as_deref() == Ok("candidate"))
         .with_verification_notes(env.var("FOCUS_AGENT_VERIFICATION_NOTES").as_deref() == Ok("1"))
         .with_delayed_notes(env.var("FOCUS_AGENT_VERIFICATION_NOTES").as_deref() == Ok("reuse"))

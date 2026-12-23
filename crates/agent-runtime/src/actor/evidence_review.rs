@@ -21,6 +21,7 @@ mod decision;
 mod delivery;
 mod derivation;
 mod explore;
+mod follow;
 mod independent;
 mod pair;
 mod peer;
@@ -41,6 +42,7 @@ pub(super) struct EvidenceReview {
     decision_draft: Option<FileBodyWindow>,
     peer_disagreement: bool,
     links: Option<challenge::Association>,
+    follow: Option<follow::Focus>,
     derivation: Option<derivation::Derivation>,
     original_outputs: BTreeMap<String, String>,
     file_review_notice: Option<String>,

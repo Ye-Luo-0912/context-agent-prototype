@@ -213,7 +213,7 @@ impl Candidate {
 }
 
 pub(super) struct Derivation {
-    targets: Vec<String>,
+    pub(super) targets: Vec<String>,
     operands: Option<operands::Book>,
     rows: Vec<Calculation>,
     candidate: Option<Candidate>,

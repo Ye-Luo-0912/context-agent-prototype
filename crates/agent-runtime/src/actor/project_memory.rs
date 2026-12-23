@@ -14,6 +14,7 @@ use super::*;
 use crate::execution::task_notes::{assess_sources, source_paths};
 use crate::execution::{ResourceRevisionChecks, check_resource_revisions_until};
 
+mod investigation;
 pub(super) mod watch;
 
 const MAX_SOURCE_CHECKS: usize = MAX_TASK_NOTE_SOURCES * MAX_RESOURCE_TOUCHES;
@@ -35,6 +36,10 @@ pub(super) struct ProjectRecall {
     clues: VecDeque<ContentDigest>,
     available_until: usize,
     observation_offer: Option<(usize, ProjectMemoryDiscovery)>,
+    directive_offer: Option<(usize, ProjectMemoryDiscovery)>,
+    lesson_start: usize,
+    pub(super) lesson_pending: Option<OperationId>,
+    pub(super) lesson_seen: bool,
 }
 
 impl ProjectRecall {
@@ -275,6 +280,7 @@ impl RuntimeActor {
             *recall = ProjectRecall {
                 directive_revision: Some(revision),
                 examined_steps,
+                lesson_start: examined_steps,
                 ..Default::default()
             };
         }
@@ -282,17 +288,24 @@ impl RuntimeActor {
         if round <= recall.available_until {
             return true;
         }
-        let from_directive = fresh_directive && self.project_memory_index_match(directive).await;
-        let from_observation = if !from_directive && !observations.is_empty() {
+        let from_directive = if fresh_directive {
+            self.project_memory_match(vec![directive.to_owned()]).await
+        } else {
+            None
+        };
+        let from_observation = if from_directive.is_none() && !observations.is_empty() {
             self.project_memory_match(observations).await
         } else {
             None
         };
-        if !from_directive && from_observation.is_none() {
+        if from_directive.is_none() && from_observation.is_none() {
             return false;
         }
         if let Some(turn) = self.state.turn.as_mut() {
             turn.project_recall.available_until = round.saturating_add(RECALL_DECISIONS - 1);
+            if self.services.investigation_lessons() {
+                turn.project_recall.directive_offer = from_directive.map(|record| (round, record));
+            }
             turn.project_recall.observation_offer = from_observation.map(|record| (round, record));
         }
         true
@@ -303,6 +316,9 @@ impl RuntimeActor {
         round: usize,
         specs: &[ToolSpec],
     ) -> Option<ModelMessage> {
+        if self.services.investigation_lessons() {
+            return self.investigation_lead(round, specs);
+        }
         let (offered_round, record) = self
             .state
             .turn

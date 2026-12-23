@@ -1814,6 +1814,12 @@ impl RuntimeActor {
                         turn.view_usage
                             .pressure
                             .consumed(windows, turn.turn_frame.steps.len());
+                        turn.consume_review_focus(completion.operation.operation_id);
+                        if turn.project_recall.lesson_pending.take()
+                            == Some(completion.operation.operation_id)
+                        {
+                            turn.project_recall.lesson_seen = true;
+                        }
                     }
                     if acknowledge_view && let Some(turn) = self.state.turn.as_mut() {
                         turn.view_usage.acknowledged = true;
@@ -2388,6 +2394,13 @@ impl RuntimeActor {
                     }
                 }
                 let disposition = settled_tool_disposition(&output, completion.disposition);
+                if self.services.follow_fields {
+                    self.observe_focus_read(
+                        &output,
+                        completion.tool_identity.as_ref(),
+                        disposition == ToolResultDisposition::PersistObservation,
+                    );
+                }
                 if output.tool_name == "fs.read" {
                     // Only this runtime may attach a selection receipt. A
                     // producer's fields cannot install a view or a status.

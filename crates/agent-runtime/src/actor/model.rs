@@ -1085,6 +1085,36 @@ impl FinalPackInputs {
         })
     }
 
+    /// Give the selected questions priority over related results. A failed
+    /// quote restores both the original exchange and the exact token charge.
+    fn replace_draft_for_review(
+        &mut self,
+        at: usize,
+        options: Vec<ModelMessage>,
+        limit: usize,
+        wire: &mut Option<RunInputRoom>,
+        measure: impl Fn(&ModelInput) -> Option<usize>,
+    ) -> bool {
+        if self.counterfactual.is_some()
+            || !matches!(self.actual.input.turn_frame.steps.get(at),
+            Some(TurnFrameStep::AssistantToolCalls{calls,response_state:None,..}) if calls.is_empty())
+        {
+            return false;
+        }
+        let total = self.actual.total;
+        let draft = self.actual.input.turn_frame.steps.remove(at);
+        self.actual.total = self.actual.cost();
+        for note in options {
+            let priced = self.price_state_note(note, limit, wire.as_ref(), &measure);
+            if self.append_priced_state_note(priced, limit, wire.as_mut()) {
+                return true;
+            }
+        }
+        self.actual.input.turn_frame.steps.insert(at, draft);
+        self.actual.total = total;
+        false
+    }
+
     fn append_priced_state_note(
         &mut self,
         selected: Option<PricedStateNote>,
@@ -1775,6 +1805,15 @@ impl RuntimeActor {
             }
         }
         let memory_opportunity = self.memory_autonomy_opportunity();
+        if self.investigation_pages().is_some()
+            && !requirements.iter().any(|r| r.tool_name == "task.notes")
+        {
+            requirements.push(ToolSurfaceRequirement {
+                tool_name: "task.notes".into(),
+                demand: ToolSurfaceDemand::PreferSurface,
+                reason: "optional source-bound investigation lesson".into(),
+            });
+        }
         if let Some(offer) = &memory_opportunity {
             for name in [
                 "capability.manage",
@@ -1942,6 +1981,12 @@ impl RuntimeActor {
                 "type":"string","enum":["auto","focus","background"],
                 "description":"Optional priority for restoring this exact read after context rolls. Focus prefers the body, background prefers a reference. Does not change file access."
             }));
+            if self.services.follow_fields {
+                props.insert("review_fields".into(),serde_json::json!({
+                    "type":"array","maxItems":8,"items":{"type":"integer","minimum":1,"maximum":8},
+                    "description":"Optional on a single reread of a reviewed source. Keep only listed open difference numbers in order, [] drops the comparison. Omit to keep open fields for up to two rereads."
+                }));
+            }
         }
         // Keep the operation contract stable across decisions. The first
         // description line survives provider-side schema shortening.
@@ -3640,6 +3685,21 @@ impl RuntimeActor {
             false
         };
         let mut decision_versions = None;
+        let mut lesson_included = false;
+        if !memory_included
+            && materialized.required_misses.is_empty()
+            && let Some(lesson) = self.investigation_lesson(
+                &final_inputs.actual.input,
+                &final_inputs.actual.body_cache_stats.file_body_windows,
+            )
+        {
+            let priced =
+                final_inputs.price_state_note(lesson, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            lesson_included =
+                final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+        }
         if self.services.handoff_reserve
             && let Some(turn) = self.state.turn.as_ref()
             && let Some(projection) = decision_sources::project(
@@ -3795,6 +3855,8 @@ impl RuntimeActor {
                     && hint;
         }
         let mut mapped_reads = false;
+        let mut opened_fields = None;
+        let mut continued_focus = false;
         if (self.services.batch_gaps || self.services.answer_review)
             && self.services.resource_version_oracle().is_some()
             && let Some(turn) = self.state.turn.as_ref()
@@ -3859,6 +3921,9 @@ impl RuntimeActor {
                         wire.as_mut(),
                     ) {
                         mapped_reads = !compact && reads.complete_map();
+                        if self.services.follow_fields {
+                            opened_fields = projection.map(|(_, ids)| ids.clone());
+                        }
                         break 'review;
                     }
                 }
@@ -3866,6 +3931,28 @@ impl RuntimeActor {
                     final_inputs.actual.input.turn_frame.steps.push(draft);
                     final_inputs.actual.total = original_total;
                 }
+            }
+        }
+        if self.services.follow_fields
+            && !has_review
+            && final_inputs.counterfactual.is_none()
+            && materialized.required_misses.is_empty()
+            && let Some((at, alternatives, windows)) = Box::pin(self.review_followup(
+                &final_inputs.actual.input,
+                &final_inputs.actual.body_cache_stats.file_body_windows,
+            ))
+            .await
+            && final_inputs.replace_draft_for_review(
+                at,
+                alternatives,
+                extra_note_limit,
+                &mut wire,
+                |input| self.closeout_body_bytes(input),
+            )
+        {
+            continued_focus = true;
+            for w in windows {
+                reply_sources.add_file(w);
             }
         }
         if self.services.decision_notes()
@@ -4486,7 +4573,16 @@ impl RuntimeActor {
             };
             turn.background_roll_seen |= exchanges(&input.turn_frame) < exchanges(&turn.turn_frame);
         }
+        if self.services.follow_fields {
+            turn.pack_review_focus(
+                self.state.task_id,
+                operation_id,
+                opened_fields,
+                continued_focus,
+            );
+        }
         turn.project_recall.maintenance_offered |= memory_included;
+        turn.project_recall.lesson_pending = lesson_included.then_some(operation_id);
         turn.project_recall.verification_offer = memory_opportunity
             .filter(|_| memory_included)
             .and_then(|o| o.proposal)
@@ -6808,6 +6904,57 @@ mod failure_class_tests {
         assert_eq!(room.review_detail_limit(17220, 18865), None);
         assert_eq!(room.review_detail_limit(18700, 18946), None);
         assert_eq!(room.review_detail_limit(16900, 18946), None);
+    }
+
+    #[test]
+    fn focus_prefers_a_compact_question_to_displacing_evidence_and_rolls_back_on_refusal() {
+        let mut input = ModelInput {
+            turn_frame: TurnFrame::new("original"),
+            ..Default::default()
+        };
+        input
+            .turn_frame
+            .steps
+            .push(TurnFrameStep::AssistantToolCalls {
+                calls: vec![],
+                content: "draft".into(),
+                response_state: None,
+            });
+        let mut views = FinalPackInputs {
+            actual: FinalPackView::new(input.clone(), Default::default()),
+            counterfactual: None,
+        };
+        let measure = |input: &ModelInput| {
+            serde_json::to_vec(&input.into_messages())
+                .ok()
+                .map(|m| m.len())
+        };
+        let total = views.actual.total;
+        let bytes = measure(&input).unwrap();
+        let mut wire = Some(RunInputRoom {
+            remaining: bytes + 32,
+            overhead: 0,
+            body_bytes: bytes,
+        });
+        let big = ModelMessage::user("full".repeat(256));
+        let short = ModelMessage::user("short");
+        assert!(!views.replace_draft_for_review(0, vec![big.clone()], 10000, &mut wire, measure));
+        assert_eq!(views.actual.input.into_messages(), input.into_messages());
+        assert_eq!(views.actual.total, total);
+        assert_eq!(wire.as_ref().unwrap().body_bytes, bytes);
+        assert!(views.replace_draft_for_review(
+            0,
+            vec![big, short.clone()],
+            10000,
+            &mut wire,
+            measure
+        ));
+        assert!(views.actual.input.turn_frame.steps.is_empty());
+        assert_eq!(views.actual.input.current_state_frame, vec![short]);
+        assert_eq!(
+            wire.unwrap().body_bytes,
+            measure(&views.actual.input).unwrap()
+        );
     }
 
     #[test]

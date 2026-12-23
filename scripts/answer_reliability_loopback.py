@@ -103,7 +103,8 @@ def validate_fixtures():
             check(len(exact(case, draft_for(name, q))) == count, "wrong starting score")
 
 
-async def run(binary, folder, name, quality, mode, delegate=None, caps=None, *, decision_notes=False):
+async def run(binary, folder, name, quality, mode, delegate=None, caps=None, *, decision_notes=False,
+              follow=False, choices=False, changed_fixture=None):
     case, instruction, batch = task(name)
     draft = draft_for(name, quality)
     project = folder / "project"
@@ -137,7 +138,8 @@ async def run(binary, folder, name, quality, mode, delegate=None, caps=None, *, 
                   "wrong independent task")
         notes = {m["name"]: json.loads(m["content"]) for m in messages
                  if m.get("name") in {"source_review", "peer_comparison", "decision_note", "calculation_targets",
-                                      "calculation_review", "decision_candidate", "challenge_review", "evidence_links"}
+                                      "calculation_review", "decision_candidate", "challenge_review", "evidence_links",
+                                      "review_focus"}
                  and m["role"] == "user"}
         check(i == len(captured), "unexpected request ordering")
         captured.append(dict(child=child, draft=draft_seen, notes=notes,
@@ -176,6 +178,11 @@ async def run(binary, folder, name, quality, mode, delegate=None, caps=None, *, 
             settings = read(profile)
             settings["environment"].update(TOGETHER, FOCUS_AGENT_ANSWER_REVIEW=(
                 mode if mode in {"resolve", "derive", "grounded", "linked", "challenge", "reconcile"} else MODES[mode]))
+            if follow:
+                check(mode == "reconcile", "follow requires a replayable comparison")
+                settings["environment"]["FOCUS_AGENT_ANSWER_REVIEW"] = "follow"
+            if choices:
+                settings["environment"]["FOCUS_AGENT_CONTEXT_CHOICES"] = "1"
             if decision_notes:
                 settings["environment"]["FOCUS_AGENT_DECISION_NOTES"] = (
                     "candidate" if decision_notes == "candidate" else "1")
@@ -192,7 +199,12 @@ async def run(binary, folder, name, quality, mode, delegate=None, caps=None, *, 
             relay.close()
             relay.save_receipt(folder/"wire.json")
     account = audited_usage(folder, request_budget=limits["max_requests"])
-    check(account["usage_complete"] and not account["unresolved_usage"] and project_snapshot(project) == revisions,
+    expected = revisions.copy()
+    if changed_fixture is not None:
+        path, content = changed_fixture
+        check(path in revisions and follow, "unknown mutation fixture")
+        expected[path] = sha256(content).hexdigest()
+    check(account["usage_complete"] and not account["unresolved_usage"] and project_snapshot(project) == expected,
           "unsettled accounting or source mismatch")
     env = outcome["events"]
     ev = [e["event"] for e in env]

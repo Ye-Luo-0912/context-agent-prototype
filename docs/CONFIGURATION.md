@@ -158,6 +158,12 @@ version oracle. Configure them separately in the operator environment.
   [partial draft](AGENT_RUNTIME_SESSION.md#重新判断两份候选都受质疑的字段)
   for that one decision. Both original numbers remain in the comparison.
   This never edits the stored draft or supplies a final answer.
+- `FOCUS_AGENT_ANSWER_REVIEW=follow` extends `reconcile` across up to two
+  successful, standalone rereads in the same turn. Only a consumed review
+  can start it. The original pages must still fit and pass version checks.
+  With `FOCUS_AGENT_CONTEXT_CHOICES=1`, a single `fs.read` can use
+  `review_fields` to narrow the open differences in order or pass `[]`
+  to release them. See [reread behavior](AGENT_RUNTIME_SESSION.md#补读时延续未解决的分歧).
 
 Optional messages share the existing token and wire limits. The independent
 mode restores the draft if the note cannot fit. These switches do not raise
@@ -252,6 +258,15 @@ with a new `id`, the exact `candidate` token and optional `attention`.
 It creates a task-scoped note only after source checks and normal admission.
 To change the wording or choose other sources, use `decision` explicitly.
 The proposal expires after that decision. It never authorizes publication.
+
+With `FOCUS_AGENT_MEMORY_AUTONOMY=1` and `FOCUS_AGENT_DECISION_NOTES=investigate`,
+the model can record a decision after a multi-file investigation. A named
+project session may show an optional `investigation_lesson` after at least
+two read batches and four distinct, complete, current files in view.
+An index match can also offer a `project_memory_lead` with an exact lookup.
+The model decides whether to search and must check source status and
+applicability. Only separately authorized publications can be discovered
+across sessions. See [investigation notes](AGENT_RUNTIME_SESSION.md#从调查中提炼和查找经验).
 
 ### Verification notes
 

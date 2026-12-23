@@ -1,0 +1,2932 @@
+{
+  "base": "5ec200a7dadde3b892d4fd4c0ef345e9d18ff362",
+  "sources": {
+    "crates/agent-compose/src/lib.rs": "c9bc93f02b8ad241ce24d753e6d5800b1b4436f67f6afc6418a3677c1466c90e",
+    "crates/agent-runtime/src/services.rs": "06c9b84c717df4e9a1c3d39573fbca5b5938fab3987666d8e367b755b2b0d279",
+    "crates/agent-runtime/src/actor/evidence_review.rs": "445ffc2971ba127bad1a6316804d1fbf5647f541a9cf49a18c76cacb10f2ac2a",
+    "crates/agent-runtime/src/actor/evidence_review/challenge.rs": "b3d9ca92a43422b08a0a18c8d0c5e6d4a7ed0e839deb190df72c96fa01d5d0a0",
+    "crates/agent-runtime/src/actor/evidence_review/derivation.rs": "cf7e1a5d03f30e1b3828a0b59bfcdbbacab9391987c170a742e91e5e51ecbd19",
+    "crates/agent-runtime/src/actor/evidence_review/peer.rs": "ef4f08160202a03733b1fb0dfcc13bc2490497e82c80c02aa33ecf72408e4836",
+    "crates/agent-runtime/src/actor/evidence_review/follow.rs": "26a271394ebee8ca9ddca9b0fd5927cb0fa1bee28c5cded9d8b666b7f1256934",
+    "crates/agent-runtime/src/actor/model.rs": "c3eeaa5f557a4dcdfa059512b8d1955629a9ea3fff8303e9bf0ba6d0252d6bfc",
+    "crates/agent-runtime/src/actor/tools.rs": "b9b1d55af58c44564730f0613edd2bd6231e5e179f6c1506d763348131e78c33",
+    "crates/agent-runtime/src/actor/project_memory.rs": "1661e99e45ff6b775bb400c159dd74a623eb618b7ca613e721fb0c702933f321",
+    "crates/agent-runtime/src/actor/project_memory/investigation.rs": "c77e9b7e7437a32947f7fc841397ba27e0b819e9a6da37e9ee9a1fabf670ebd0",
+    "scripts/answer_reliability_loopback.py": "0d68dff58aad0080a5672caba3ee4e7c19f679907f98f0dcbe0539ca01a645e5",
+    "scripts/review_focus_loopback.py": "d6fe578748ee3b58ea1d30b035d04c39ee6586e116117bc5d3ca2ff94c1f0c6e",
+    "scripts/investigation_lesson_loopback.py": "3e8048946c1c3e5f868d7596717208fde7deae23f096c98080b84fd7c87b06e3"
+  },
+  "builds": {
+    "lesson": {
+      "crates/agent-runtime/src/actor/evidence_review/challenge.rs": "9533d087e657863c102c246cb26fa0ed4ee97003d1e0f289fcb019d02ce3a44b",
+      "crates/agent-runtime/src/actor/evidence_review/follow.rs": "07f9f8f253e2d8326142d5b4c5f0672e2a561a623aa20122fdb3a82390ca9de4",
+      "crates/agent-runtime/src/actor/model.rs": "4685acd284181ef82455efcf1179e2a2c7c9d1ba923f1074db58886f717823ee",
+      "scripts/review_focus_loopback.py": "975aed3ba3f52adea6a6716b51956efe515c7d8203ac0d5ab323dcc55145597c",
+      "scripts/investigation_lesson_loopback.py": "e42affac735ff45a5f977c53c17aaa1e5d4c4c8217a9d10742ad26f85c857d7d"
+    },
+    "full": {
+      "crates/agent-runtime/src/actor/evidence_review/challenge.rs": "d37e9ed2414ceaedfbe8cd16eb7b6798a0ec13dcd47460e803942e27ee3d4793",
+      "crates/agent-runtime/src/actor/evidence_review/follow.rs": "e145afb074145d99091142a93436cec3fbf3b7e39416a86efcb07348509ada4d",
+      "crates/agent-runtime/src/actor/model.rs": "4685acd284181ef82455efcf1179e2a2c7c9d1ba923f1074db58886f717823ee",
+      "scripts/review_focus_loopback.py": "7636bf8f2e1344c771b645ae760d48d190710d6d4663319c4a683cd1c743b941",
+      "scripts/investigation_lesson_loopback.py": "e42affac735ff45a5f977c53c17aaa1e5d4c4c8217a9d10742ad26f85c857d7d"
+    }
+  },
+  "windows": {
+    "binary": "c029ea051129810abf9968a6a6737cb4c499bb1f78a12a6e109978f6e942ab76",
+    "previous": "d51c0d8390e27a1c70f3659ca88ade2cfd9f9535bbcc7541e15081db269ecfd9",
+    "cases": {
+      "original": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 21008,
+            "draft": false
+          },
+          {
+            "n": 6,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 19368,
+            "draft": true
+          }
+        ],
+        "delivered": true,
+        "correct": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "reviews": 1,
+        "dispatches": 6,
+        "children": 2
+      },
+      "follow": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 21008,
+            "draft": false
+          },
+          {
+            "n": 6,
+            "focus": [
+              3,
+              5,
+              7
+            ],
+            "related": [
+              1,
+              2,
+              4,
+              6,
+              8
+            ],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 20757,
+            "draft": false
+          }
+        ],
+        "delivered": true,
+        "correct": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "reviews": 1,
+        "dispatches": 6,
+        "children": 2
+      },
+      "without-read": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 21008,
+            "draft": false
+          }
+        ],
+        "delivered": true,
+        "correct": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "tools": [],
+        "reviews": 1,
+        "dispatches": 5,
+        "children": 2
+      },
+      "select": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": true,
+            "schema": "faa00664a01f40fdf739afcec2257b4c4a835fe3554ac43dde9cd851cb1c3649",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 21530,
+            "draft": false
+          },
+          {
+            "n": 6,
+            "focus": [
+              7,
+              3
+            ],
+            "related": [],
+            "choices": true,
+            "schema": "faa00664a01f40fdf739afcec2257b4c4a835fe3554ac43dde9cd851cb1c3649",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 20584,
+            "draft": false
+          },
+          {
+            "n": 7,
+            "focus": [
+              3
+            ],
+            "related": [],
+            "choices": true,
+            "schema": "faa00664a01f40fdf739afcec2257b4c4a835fe3554ac43dde9cd851cb1c3649",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 20990,
+            "draft": false
+          }
+        ],
+        "delivered": true,
+        "correct": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "reviews": 1,
+        "dispatches": 7,
+        "children": 2
+      },
+      "release": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": true,
+            "schema": "faa00664a01f40fdf739afcec2257b4c4a835fe3554ac43dde9cd851cb1c3649",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 21530,
+            "draft": false
+          },
+          {
+            "n": 6,
+            "focus": [
+              5
+            ],
+            "related": [],
+            "choices": true,
+            "schema": "faa00664a01f40fdf739afcec2257b4c4a835fe3554ac43dde9cd851cb1c3649",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 20457,
+            "draft": false
+          },
+          {
+            "n": 7,
+            "focus": [],
+            "related": [],
+            "choices": true,
+            "schema": "faa00664a01f40fdf739afcec2257b4c4a835fe3554ac43dde9cd851cb1c3649",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 20440,
+            "draft": true
+          },
+          {
+            "n": 8,
+            "focus": [],
+            "related": [],
+            "choices": true,
+            "schema": "faa00664a01f40fdf739afcec2257b4c4a835fe3554ac43dde9cd851cb1c3649",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 21600,
+            "draft": true
+          }
+        ],
+        "delivered": true,
+        "correct": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "reviews": 1,
+        "dispatches": 8,
+        "children": 2
+      },
+      "duplicate": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": true,
+            "schema": "faa00664a01f40fdf739afcec2257b4c4a835fe3554ac43dde9cd851cb1c3649",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 21530,
+            "draft": false
+          },
+          {
+            "n": 6,
+            "focus": [],
+            "related": [],
+            "choices": true,
+            "schema": "faa00664a01f40fdf739afcec2257b4c4a835fe3554ac43dde9cd851cb1c3649",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 19914,
+            "draft": true
+          }
+        ],
+        "delivered": true,
+        "correct": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "reviews": 1,
+        "dispatches": 6,
+        "children": 2
+      },
+      "expired": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 21008,
+            "draft": false
+          },
+          {
+            "n": 6,
+            "focus": [
+              3,
+              5,
+              7
+            ],
+            "related": [
+              1,
+              2,
+              4,
+              6,
+              8
+            ],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 20757,
+            "draft": false
+          },
+          {
+            "n": 7,
+            "focus": [
+              3,
+              5,
+              7
+            ],
+            "related": [
+              1,
+              2,
+              4,
+              6,
+              8
+            ],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 21264,
+            "draft": false
+          },
+          {
+            "n": 8,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 21035,
+            "draft": true
+          }
+        ],
+        "delivered": true,
+        "correct": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "reviews": 1,
+        "dispatches": 8,
+        "children": 2
+      },
+      "unoffered": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 21008,
+            "draft": false
+          },
+          {
+            "n": 6,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 19390,
+            "draft": true
+          }
+        ],
+        "delivered": true,
+        "correct": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "reviews": 1,
+        "dispatches": 6,
+        "children": 2
+      },
+      "rejected": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 21008,
+            "draft": false
+          },
+          {
+            "n": 6,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 19431,
+            "draft": true
+          }
+        ],
+        "delivered": true,
+        "correct": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "tools": [
+          [
+            "fs.read",
+            false
+          ]
+        ],
+        "reviews": 1,
+        "dispatches": 6,
+        "children": 2
+      },
+      "batch": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 21008,
+            "draft": false
+          },
+          {
+            "n": 6,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 20152,
+            "draft": true
+          }
+        ],
+        "delivered": true,
+        "correct": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "reviews": 1,
+        "dispatches": 6,
+        "children": 2
+      },
+      "changed": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 21008,
+            "draft": false
+          },
+          {
+            "n": 6,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 18822,
+            "draft": true
+          }
+        ],
+        "delivered": true,
+        "correct": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "reviews": 1,
+        "dispatches": 6,
+        "children": 2
+      },
+      "other-changed": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 21008,
+            "draft": false
+          },
+          {
+            "n": 6,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 19368,
+            "draft": true
+          },
+          {
+            "n": 7,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "282d1c503005bf0a741f879f67c94731afb9a62dc57877237354d2596c7074c1",
+            "bytes": 19598,
+            "draft": true
+          }
+        ],
+        "delivered": false,
+        "correct": [],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "reviews": 1,
+        "dispatches": 7,
+        "children": 2
+      },
+      "refreshed": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 21008,
+            "draft": false
+          },
+          {
+            "n": 6,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 19368,
+            "draft": true
+          },
+          {
+            "n": 7,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "6c9bcf342a202d7f83159dee1df3c2bd2040d023e347d0170f65bfd2ba830535",
+            "bytes": 19925,
+            "draft": true
+          }
+        ],
+        "delivered": true,
+        "correct": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "reviews": 1,
+        "dispatches": 7,
+        "children": 2
+      }
+    }
+  },
+  "ubuntu": {
+    "binary": "f093fd83f8ea5a5b8161bcb77bf797d6d1c9eafd133c2a35d580b821e2871a09",
+    "previous": "d51c0d8390e27a1c70f3659ca88ade2cfd9f9535bbcc7541e15081db269ecfd9",
+    "cases": {
+      "original": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 21010,
+            "draft": false
+          },
+          {
+            "n": 6,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 19370,
+            "draft": true
+          }
+        ],
+        "delivered": true,
+        "correct": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "reviews": 1,
+        "dispatches": 6,
+        "children": 2
+      },
+      "follow": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 21010,
+            "draft": false
+          },
+          {
+            "n": 6,
+            "focus": [
+              3,
+              5,
+              7
+            ],
+            "related": [
+              1,
+              2,
+              4,
+              6,
+              8
+            ],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 20759,
+            "draft": false
+          }
+        ],
+        "delivered": true,
+        "correct": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "reviews": 1,
+        "dispatches": 6,
+        "children": 2
+      },
+      "without-read": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 21010,
+            "draft": false
+          }
+        ],
+        "delivered": true,
+        "correct": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "tools": [],
+        "reviews": 1,
+        "dispatches": 5,
+        "children": 2
+      },
+      "select": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": true,
+            "schema": "faa00664a01f40fdf739afcec2257b4c4a835fe3554ac43dde9cd851cb1c3649",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 21532,
+            "draft": false
+          },
+          {
+            "n": 6,
+            "focus": [
+              7,
+              3
+            ],
+            "related": [],
+            "choices": true,
+            "schema": "faa00664a01f40fdf739afcec2257b4c4a835fe3554ac43dde9cd851cb1c3649",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 20586,
+            "draft": false
+          },
+          {
+            "n": 7,
+            "focus": [
+              3
+            ],
+            "related": [],
+            "choices": true,
+            "schema": "faa00664a01f40fdf739afcec2257b4c4a835fe3554ac43dde9cd851cb1c3649",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 20992,
+            "draft": false
+          }
+        ],
+        "delivered": true,
+        "correct": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "reviews": 1,
+        "dispatches": 7,
+        "children": 2
+      },
+      "release": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": true,
+            "schema": "faa00664a01f40fdf739afcec2257b4c4a835fe3554ac43dde9cd851cb1c3649",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 21532,
+            "draft": false
+          },
+          {
+            "n": 6,
+            "focus": [
+              5
+            ],
+            "related": [],
+            "choices": true,
+            "schema": "faa00664a01f40fdf739afcec2257b4c4a835fe3554ac43dde9cd851cb1c3649",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 20459,
+            "draft": false
+          },
+          {
+            "n": 7,
+            "focus": [],
+            "related": [],
+            "choices": true,
+            "schema": "faa00664a01f40fdf739afcec2257b4c4a835fe3554ac43dde9cd851cb1c3649",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 20442,
+            "draft": true
+          },
+          {
+            "n": 8,
+            "focus": [],
+            "related": [],
+            "choices": true,
+            "schema": "faa00664a01f40fdf739afcec2257b4c4a835fe3554ac43dde9cd851cb1c3649",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 21602,
+            "draft": true
+          }
+        ],
+        "delivered": true,
+        "correct": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "reviews": 1,
+        "dispatches": 8,
+        "children": 2
+      },
+      "duplicate": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": true,
+            "schema": "faa00664a01f40fdf739afcec2257b4c4a835fe3554ac43dde9cd851cb1c3649",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 21532,
+            "draft": false
+          },
+          {
+            "n": 6,
+            "focus": [],
+            "related": [],
+            "choices": true,
+            "schema": "faa00664a01f40fdf739afcec2257b4c4a835fe3554ac43dde9cd851cb1c3649",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 19916,
+            "draft": true
+          }
+        ],
+        "delivered": true,
+        "correct": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "reviews": 1,
+        "dispatches": 6,
+        "children": 2
+      },
+      "expired": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 21010,
+            "draft": false
+          },
+          {
+            "n": 6,
+            "focus": [
+              3,
+              5,
+              7
+            ],
+            "related": [
+              1,
+              2,
+              4,
+              6,
+              8
+            ],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 20759,
+            "draft": false
+          },
+          {
+            "n": 7,
+            "focus": [
+              3,
+              5,
+              7
+            ],
+            "related": [
+              1,
+              2,
+              4,
+              6,
+              8
+            ],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 21266,
+            "draft": false
+          },
+          {
+            "n": 8,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 21037,
+            "draft": true
+          }
+        ],
+        "delivered": true,
+        "correct": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "reviews": 1,
+        "dispatches": 8,
+        "children": 2
+      },
+      "unoffered": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 21010,
+            "draft": false
+          },
+          {
+            "n": 6,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 19392,
+            "draft": true
+          }
+        ],
+        "delivered": true,
+        "correct": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "reviews": 1,
+        "dispatches": 6,
+        "children": 2
+      },
+      "rejected": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 21010,
+            "draft": false
+          },
+          {
+            "n": 6,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 19433,
+            "draft": true
+          }
+        ],
+        "delivered": true,
+        "correct": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "tools": [
+          [
+            "fs.read",
+            false
+          ]
+        ],
+        "reviews": 1,
+        "dispatches": 6,
+        "children": 2
+      },
+      "batch": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 21010,
+            "draft": false
+          },
+          {
+            "n": 6,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 20154,
+            "draft": true
+          }
+        ],
+        "delivered": true,
+        "correct": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "reviews": 1,
+        "dispatches": 6,
+        "children": 2
+      },
+      "changed": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 21010,
+            "draft": false
+          },
+          {
+            "n": 6,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 18824,
+            "draft": true
+          }
+        ],
+        "delivered": true,
+        "correct": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "reviews": 1,
+        "dispatches": 6,
+        "children": 2
+      },
+      "other-changed": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 21010,
+            "draft": false
+          },
+          {
+            "n": 6,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 19370,
+            "draft": true
+          },
+          {
+            "n": 7,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "a4083eaaaa1e9de7c8f5ba214fdef99bd56ad8bbaf5d26b8fae4c035220010d4",
+            "bytes": 19600,
+            "draft": true
+          }
+        ],
+        "delivered": false,
+        "correct": [],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "reviews": 1,
+        "dispatches": 7,
+        "children": 2
+      },
+      "refreshed": {
+        "parents": [
+          {
+            "n": 5,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 21010,
+            "draft": false
+          },
+          {
+            "n": 6,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 19370,
+            "draft": true
+          },
+          {
+            "n": 7,
+            "focus": [],
+            "related": [],
+            "choices": false,
+            "schema": "a63aabb266f68250d2545389ec3239d379e77ef45777206f2b112c43eea6d3c9",
+            "prefix": "8e695c0c7ca1c7476883487df4db92f109a3101e22686de7e031912fed4c5212",
+            "bytes": 19927,
+            "draft": true
+          }
+        ],
+        "delivered": true,
+        "correct": [
+          "first",
+          "fourth",
+          "second",
+          "third"
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "reviews": 1,
+        "dispatches": 7,
+        "children": 2
+      }
+    }
+  },
+  "windows_memory": {
+    "binary": "c029ea051129810abf9968a6a6737cb4c499bb1f78a12a6e109978f6e942ab76",
+    "cases": {
+      "skip": {
+        "answer": "[11,25]",
+        "exact": true,
+        "surface": [
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 11950
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 13742
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 14724
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 15633
+          },
+          {
+            "card": "investigation_lesson",
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 16947
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 16497
+          }
+        ],
+        "successful_reads": 4,
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "hits": [],
+        "local": [],
+        "shared": [],
+        "approval": []
+      },
+      "after-skip": {
+        "answer": "[0,11,18,32,18]",
+        "exact": true,
+        "surface": [
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 12553
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 13098
+          }
+        ],
+        "successful_reads": 0,
+        "calls": [],
+        "hits": [],
+        "local": [],
+        "shared": [],
+        "approval": []
+      },
+      "save": {
+        "answer": "[11,25]",
+        "exact": true,
+        "surface": [
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 11950
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 13742
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 14724
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 15633
+          },
+          {
+            "card": "investigation_lesson",
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 16947
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 22532
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 22567
+          }
+        ],
+        "successful_reads": 4,
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            true
+          ]
+        ],
+        "hits": [],
+        "local": [
+          "Harbor kiln billing returns zero immediately on waiver. Otherwise ceil milliseconds to seconds, subtract 60 seconds with a zero floor, ceil remaining seconds to 30-second blocks and charge 11 plus 7 per block.\nApplies when This kiln entry, timebase, allowance and tariff are all unchanged.\nRejected alternative — Waiver still owes the startup fee, or partial blocks round down."
+        ],
+        "shared": [],
+        "approval": []
+      },
+      "after-save": {
+        "answer": "[0,11,18,32,18]",
+        "exact": true,
+        "surface": [
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 12553
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 13098
+          }
+        ],
+        "successful_reads": 0,
+        "calls": [],
+        "hits": [],
+        "local": [],
+        "shared": [],
+        "approval": []
+      },
+      "deny": {
+        "answer": "[11,25]",
+        "exact": true,
+        "surface": [
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 11950
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 13742
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 14724
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 15633
+          },
+          {
+            "card": "investigation_lesson",
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 16947
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 22532
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 23406
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 23497
+          }
+        ],
+        "successful_reads": 4,
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            true
+          ],
+          [
+            "project.memory",
+            false
+          ]
+        ],
+        "hits": [],
+        "local": [
+          "Harbor kiln billing returns zero immediately on waiver. Otherwise ceil milliseconds to seconds, subtract 60 seconds with a zero floor, ceil remaining seconds to 30-second blocks and charge 11 plus 7 per block.\nApplies when This kiln entry, timebase, allowance and tariff are all unchanged.\nRejected alternative — Waiver still owes the startup fee, or partial blocks round down."
+        ],
+        "shared": [],
+        "approval": [
+          false
+        ]
+      },
+      "after-deny": {
+        "answer": "[0,11,18,32,18]",
+        "exact": true,
+        "surface": [
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 12553
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 13098
+          }
+        ],
+        "successful_reads": 0,
+        "calls": [],
+        "hits": [],
+        "local": [],
+        "shared": [],
+        "approval": []
+      },
+      "publish": {
+        "answer": "[11,25]",
+        "exact": true,
+        "surface": [
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 11950
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 13742
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 14724
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 15633
+          },
+          {
+            "card": "investigation_lesson",
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 16947
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 22532
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 22929
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 23020
+          }
+        ],
+        "successful_reads": 4,
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            true
+          ],
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "hits": [],
+        "local": [
+          "Harbor kiln billing returns zero immediately on waiver. Otherwise ceil milliseconds to seconds, subtract 60 seconds with a zero floor, ceil remaining seconds to 30-second blocks and charge 11 plus 7 per block.\nApplies when This kiln entry, timebase, allowance and tariff are all unchanged.\nRejected alternative — Waiver still owes the startup fee, or partial blocks round down."
+        ],
+        "shared": [
+          "Project note harbor-kiln published at revision 1"
+        ],
+        "approval": [
+          true
+        ]
+      },
+      "ordinary": {
+        "answer": "[0,11,18,32,18]",
+        "exact": true,
+        "surface": [
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 12553
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 13098
+          }
+        ],
+        "successful_reads": 0,
+        "calls": [],
+        "hits": [],
+        "local": [],
+        "shared": [],
+        "approval": []
+      },
+      "fresh": {
+        "answer": "[0,11,18,32,18]",
+        "exact": true,
+        "surface": [
+          {
+            "card": "project_memory_lead",
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 13036
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 17335
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 17523
+          }
+        ],
+        "successful_reads": 0,
+        "calls": [
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "hits": [
+          {
+            "status": "sources_unchanged",
+            "note": "harbor-kiln",
+            "changed": []
+          }
+        ],
+        "local": [],
+        "shared": [],
+        "approval": []
+      },
+      "replaced": {
+        "answer": "[0,17,22,32,22]",
+        "exact": true,
+        "surface": [
+          {
+            "card": "project_memory_lead",
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 13036
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 17350
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 18563
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 18751
+          }
+        ],
+        "successful_reads": 1,
+        "calls": [
+          [
+            "project.memory",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "hits": [
+          {
+            "status": "source_changed",
+            "note": "harbor-kiln",
+            "changed": [
+              "kiln/tariff.py"
+            ]
+          }
+        ],
+        "local": [],
+        "shared": [],
+        "approval": []
+      }
+    }
+  },
+  "ubuntu_memory": {
+    "binary": "f093fd83f8ea5a5b8161bcb77bf797d6d1c9eafd133c2a35d580b821e2871a09",
+    "cases": {
+      "skip": {
+        "answer": "[11,25]",
+        "exact": true,
+        "surface": [
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 11952
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 13744
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 14726
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 15635
+          },
+          {
+            "card": "investigation_lesson",
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 16949
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 16499
+          }
+        ],
+        "successful_reads": 4,
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "hits": [],
+        "local": [],
+        "shared": [],
+        "approval": []
+      },
+      "after-skip": {
+        "answer": "[0,11,18,32,18]",
+        "exact": true,
+        "surface": [
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 12555
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 13100
+          }
+        ],
+        "successful_reads": 0,
+        "calls": [],
+        "hits": [],
+        "local": [],
+        "shared": [],
+        "approval": []
+      },
+      "save": {
+        "answer": "[11,25]",
+        "exact": true,
+        "surface": [
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 11952
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 13744
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 14726
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 15635
+          },
+          {
+            "card": "investigation_lesson",
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 16949
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 22534
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 22569
+          }
+        ],
+        "successful_reads": 4,
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            true
+          ]
+        ],
+        "hits": [],
+        "local": [
+          "Harbor kiln billing returns zero immediately on waiver. Otherwise ceil milliseconds to seconds, subtract 60 seconds with a zero floor, ceil remaining seconds to 30-second blocks and charge 11 plus 7 per block.\nApplies when This kiln entry, timebase, allowance and tariff are all unchanged.\nRejected alternative — Waiver still owes the startup fee, or partial blocks round down."
+        ],
+        "shared": [],
+        "approval": []
+      },
+      "after-save": {
+        "answer": "[0,11,18,32,18]",
+        "exact": true,
+        "surface": [
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 12555
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 13100
+          }
+        ],
+        "successful_reads": 0,
+        "calls": [],
+        "hits": [],
+        "local": [],
+        "shared": [],
+        "approval": []
+      },
+      "deny": {
+        "answer": "[11,25]",
+        "exact": true,
+        "surface": [
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 11952
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 13744
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 14726
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 15635
+          },
+          {
+            "card": "investigation_lesson",
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 16949
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 22534
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 23408
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 23499
+          }
+        ],
+        "successful_reads": 4,
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            true
+          ],
+          [
+            "project.memory",
+            false
+          ]
+        ],
+        "hits": [],
+        "local": [
+          "Harbor kiln billing returns zero immediately on waiver. Otherwise ceil milliseconds to seconds, subtract 60 seconds with a zero floor, ceil remaining seconds to 30-second blocks and charge 11 plus 7 per block.\nApplies when This kiln entry, timebase, allowance and tariff are all unchanged.\nRejected alternative — Waiver still owes the startup fee, or partial blocks round down."
+        ],
+        "shared": [],
+        "approval": [
+          false
+        ]
+      },
+      "after-deny": {
+        "answer": "[0,11,18,32,18]",
+        "exact": true,
+        "surface": [
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 12555
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 13100
+          }
+        ],
+        "successful_reads": 0,
+        "calls": [],
+        "hits": [],
+        "local": [],
+        "shared": [],
+        "approval": []
+      },
+      "publish": {
+        "answer": "[11,25]",
+        "exact": true,
+        "surface": [
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 11952
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 13744
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 14726
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 15635
+          },
+          {
+            "card": "investigation_lesson",
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 16949
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 22534
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 22931
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 23022
+          }
+        ],
+        "successful_reads": 4,
+        "calls": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "task.notes",
+            true
+          ],
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "hits": [],
+        "local": [
+          "Harbor kiln billing returns zero immediately on waiver. Otherwise ceil milliseconds to seconds, subtract 60 seconds with a zero floor, ceil remaining seconds to 30-second blocks and charge 11 plus 7 per block.\nApplies when This kiln entry, timebase, allowance and tariff are all unchanged.\nRejected alternative — Waiver still owes the startup fee, or partial blocks round down."
+        ],
+        "shared": [
+          "Project note harbor-kiln published at revision 1"
+        ],
+        "approval": [
+          true
+        ]
+      },
+      "ordinary": {
+        "answer": "[0,11,18,32,18]",
+        "exact": true,
+        "surface": [
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 12555
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 13100
+          }
+        ],
+        "successful_reads": 0,
+        "calls": [],
+        "hits": [],
+        "local": [],
+        "shared": [],
+        "approval": []
+      },
+      "fresh": {
+        "answer": "[0,11,18,32,18]",
+        "exact": true,
+        "surface": [
+          {
+            "card": "project_memory_lead",
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 13038
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 17337
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 17525
+          }
+        ],
+        "successful_reads": 0,
+        "calls": [
+          [
+            "project.memory",
+            true
+          ]
+        ],
+        "hits": [
+          {
+            "status": "sources_unchanged",
+            "note": "harbor-kiln",
+            "changed": []
+          }
+        ],
+        "local": [],
+        "shared": [],
+        "approval": []
+      },
+      "replaced": {
+        "answer": "[0,17,22,32,22]",
+        "exact": true,
+        "surface": [
+          {
+            "card": "project_memory_lead",
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 13038
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 17352
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 18565
+          },
+          {
+            "card": null,
+            "tool_bytes": 8545,
+            "schema": [
+              "capability_manage",
+              "fs_read",
+              "project_memory",
+              "task_manage",
+              "task_notes"
+            ],
+            "bytes": 18753
+          }
+        ],
+        "successful_reads": 1,
+        "calls": [
+          [
+            "project.memory",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "hits": [
+          {
+            "status": "source_changed",
+            "note": "harbor-kiln",
+            "changed": [
+              "kiln/tariff.py"
+            ]
+          }
+        ],
+        "local": [],
+        "shared": [],
+        "approval": []
+      }
+    }
+  },
+  "tests": {
+    "order": [
+      "passed",
+      "failed",
+      "ignored"
+    ],
+    "windows": {
+      "win-checked-runtime": [
+        960,
+        0,
+        2
+      ],
+      "win-checked-compose": [
+        175,
+        0,
+        5
+      ],
+      "win-resume": [
+        98,
+        0,
+        0
+      ],
+      "win-conformance": [
+        8,
+        0,
+        0
+      ],
+      "win-cli": [
+        9,
+        0,
+        0
+      ]
+    },
+    "focused": {
+      "win-target": [
+        3,
+        0,
+        0
+      ],
+      "ubuntu-target": [
+        3,
+        0,
+        0
+      ]
+    }
+  },
+  "prior_review": "612673a2b2d6f542b009009b09e5a3b62fa866c83cfa87649405d2df66753bf4",
+  "pin": {
+    "focus-live": "6dbf758f2bc80ea82d6942a23b43039bdca2880f023cf4a555b884de50d5204c",
+    "full-live": "b3da2545a07d6f72b7c7328262eafae0e0d0d00d66998beeebf5fba417f6aae1",
+    "open-live": "437f6cfb5f7813f2cc9766e136ba1946205fccd445f21b754373bb36b18e2505",
+    "lessons-live": "7fe5ea89de437bba4e6c0f16aa58f14511f131f3623993443fb24632ebf508a8"
+  }
+}

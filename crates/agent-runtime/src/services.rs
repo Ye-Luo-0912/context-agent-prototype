@@ -173,11 +173,13 @@ pub struct RuntimeServices {
     pub(crate) link_fields: bool,
     pub(crate) challenge_fields: bool,
     pub(crate) reconcile_fields: bool,
+    pub(crate) follow_fields: bool,
     rule_candidates: bool,
     verification_notes: bool,
     pub(crate) delayed_notes: bool,
     pub(crate) reassess_notes: bool,
     decision_notes: bool,
+    investigation_lessons: bool,
     pub(crate) investigation_views: bool,
     view_evidence: bool,
     question_context: bool,
@@ -431,11 +433,13 @@ impl RuntimeServices {
             link_fields: false,
             challenge_fields: false,
             reconcile_fields: false,
+            follow_fields: false,
             rule_candidates: false,
             verification_notes: false,
             delayed_notes: false,
             reassess_notes: false,
             decision_notes: false,
+            investigation_lessons: false,
             investigation_views: false,
             view_evidence: false,
             question_context: false,
@@ -1025,6 +1029,7 @@ impl RuntimeServices {
         self.link_fields = false;
         self.challenge_fields = false;
         self.reconcile_fields = false;
+        self.follow_fields = false;
         self.grounded_fields = false;
         self.resolve_fields = false;
         self.derive_fields = false;
@@ -1078,6 +1083,7 @@ impl RuntimeServices {
         self.link_fields = enabled || challenge;
         self.challenge_fields = challenge;
         self.reconcile_fields = false;
+        self.follow_fields = false;
         self
     }
 
@@ -1087,13 +1093,35 @@ impl RuntimeServices {
             self = self.with_evidence_links(true, true);
         }
         self.reconcile_fields = enabled;
+        self.follow_fields = false;
+        self
+    }
+
+    /// Keep an open comparison available across bounded, same-source reads.
+    pub fn with_review_followup(mut self, enabled: bool) -> Self {
+        if enabled {
+            self = self.with_reconciliation(true);
+        }
+        self.follow_fields = enabled;
         self
     }
 
     pub fn with_decision_notes(mut self, enabled: bool) -> Self {
         self.decision_notes = enabled;
+        self.investigation_lessons = false;
         self.rule_candidates = false;
         self
+    }
+
+    /// Offer a source-bound lesson after a multi-step investigation and
+    /// an exact lookup for possibly relevant published experience.
+    pub fn with_investigation_lessons(mut self, enabled: bool) -> Self {
+        self.investigation_lessons = enabled;
+        self
+    }
+
+    pub(crate) fn investigation_lessons(&self) -> bool {
+        self.investigation_lessons && self.decision_notes()
     }
 
     pub fn with_rule_candidates(mut self, enabled: bool) -> Self {
@@ -1136,7 +1164,9 @@ impl RuntimeServices {
 
     pub(crate) fn decision_notes(&self) -> bool {
         self.memory_autonomy
-            && (self.decision_notes || self.rule_candidates && self.derive_fields)
+            && (self.decision_notes
+                || self.investigation_lessons
+                || self.rule_candidates && self.derive_fields)
             && self.resource_version_oracle().is_some()
     }
 

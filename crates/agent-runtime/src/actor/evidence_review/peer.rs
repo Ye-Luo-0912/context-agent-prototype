@@ -307,7 +307,7 @@ impl RuntimeActor {
         Some(note)
     }
 
-    async fn unconfirmed_pages(&self, basis: &ReviewBasis) -> Vec<usize> {
+    pub(super) async fn unconfirmed_pages(&self, basis: &ReviewBasis) -> Vec<usize> {
         let windows = || basis.file.iter().chain(&basis.cited_windows);
         let Some(oracle) = self.services.resource_version_oracle() else {
             return (1..=windows().count()).collect();

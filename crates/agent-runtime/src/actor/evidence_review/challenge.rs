@@ -213,6 +213,21 @@ struct Predicate {
 }
 
 impl Predicate {
+    fn comparison_row(&self) -> Value {
+        json!([
+            self.index,
+            self.case,
+            self.field,
+            self.address,
+            self.condition,
+            self.inputs,
+            self.holds,
+            self.left,
+            self.right,
+            self.conditional
+        ])
+    }
+
     fn independent(&self) -> bool {
         self.conditional.is_some()
             && self.inputs.as_object().is_some_and(|m| {
@@ -850,6 +865,84 @@ impl Association {
         }
         reopened.sort_unstable();
         (!reopened.is_empty()).then_some((remainder, reopened))
+    }
+
+    /// Rebuild from the provisional answer, never from a prior projection.
+    /// A removed value must remain recoverable from its own comparison row.
+    pub(super) fn focused(
+        &self,
+        draft: &str,
+        targets: &[String],
+        indices: &[usize],
+        include_related: bool,
+    ) -> Option<Vec<ModelMessage>> {
+        if !self.straight_line || indices.is_empty() {
+            return None;
+        }
+        let mut remainder = parse_arguments_strict(draft).ok()?;
+        let remove = |draft: &mut Value, t: &Predicate| {
+            let (record, key) = targets.get(t.index.checked_sub(1)?)?.rsplit_once('/')?;
+            let value = draft.pointer_mut(record)?.as_object_mut()?.remove(key)?;
+            (key == t.field && value == t.left).then_some(())
+        };
+        let mut checks = Vec::new();
+        for &index in indices {
+            let t = self.tests.iter().find(|row| row.index == index)?;
+            if !t.independent()
+                || t.conditional == Some(t.left)
+                || t.conditional == Some(t.right)
+                || !self
+                    .results
+                    .iter()
+                    .any(|r| r["difference"] == index && r["conflicts"] == "both")
+            {
+                return None;
+            }
+            remove(&mut remainder, t)?;
+            checks.push(t.comparison_row());
+        }
+        let render = |remainder: &Value, related: Vec<Value>| {
+            let mut data = json!({
+                "check":"Verify each missing field against its original rule, inputs and units. In checks both values conflict if the rule applies. In related only the draft conflicts. Preserve supported fields and return the complete requested answer.",
+                "columns":["difference","case","field","line","condition","premises","holds","draft","peer","if_applicable"],
+                "checks":checks,"draft_remainder":remainder
+            });
+            if !related.is_empty() {
+                data["related"] = Value::Array(related);
+            }
+            let content = data.to_string();
+            (content.len() <= 2048).then(|| {
+                let mut message = ModelMessage::user(content);
+                message.name = Some("review_focus".into());
+                message
+            })
+        };
+        let essential = render(&remainder, vec![]);
+        let mut options = Vec::new();
+        // The first decision must already have opened at least one two-sided
+        // conflict. Keep the other checked contradictions together only on
+        // an implicit follow-up. Never widen an explicit field selection.
+        if include_related {
+            let mut related = Vec::new();
+            for t in &self.tests {
+                if t.independent()
+                    && t.conditional == Some(t.right)
+                    && t.left != t.right
+                    && self
+                        .results
+                        .iter()
+                        .any(|r| r["difference"] == t.index && r["conflicts"] == "draft")
+                {
+                    remove(&mut remainder, t)?;
+                    related.push(t.comparison_row());
+                }
+            }
+            if !related.is_empty() {
+                options.extend(render(&remainder, related));
+            }
+        }
+        options.extend(essential);
+        (!options.is_empty()).then_some(options)
     }
 
     fn render(&self) -> (ModelMessage, usize) {
