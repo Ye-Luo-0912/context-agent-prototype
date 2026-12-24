@@ -563,6 +563,116 @@ async def transfer(binary, adapter, root, case):
     return lab.rows
 
 
+async def closing(binary, root, *, before=False):
+    lab = Lab(binary, root)
+
+    async def run(title, batch, *, reject=False, budget=6, derive=False, count=0):
+        def local(_driver, n, body):
+            req = json.loads(body)
+            check(not ({"read", "shell"} & p.names(req)), "test requires absent alias")
+            if n == 1:
+                return p.script_response([p.LIST], n)
+            if n == 2:
+                return p.script_response(batch, n)
+            if n == 3 and reject:
+                check(json.loads(t.current_answer(req)) == t.EXPECTED, "originals absent before refusal")
+                return p.script_response([GUESSED], n)
+            return p.script_response([], n, t.current_answer(req) if derive else "Inspection recorded.")
+
+        row = await lab.run(title, [], delegate=local, cap={"max_requests": budget}, question=p.QUESTION)
+        observed = [
+            [i, pace["whole_files_in_last_batch"]]
+            for i, req in enumerate(lab.packets, 1)
+            if "whole_files_in_last_batch" in (pace := cards(req).get("evidence_pace", {}))
+        ]
+        expected = [[3, count]] + ([[4, count]] if reject else []) if count and not before else []
+        check(observed == expected, "incorrect whole page count " + title)
+        row["recent"] = observed
+        row["echo"] = [i for i, req in enumerate(lab.packets, 1) if MARKER in json.dumps(req)]
+        if reject:
+            check(
+                row["tools"][-1] == ["shell", False] and row["echo"] == ([4, 5] if before else []),
+                "late argument carried into a new request",
+            )
+        if derive:
+            check(json.loads(row["answer"]) == t.EXPECTED, "answer without support")
+            row["from_lines"] = True
+        check(
+            not any(e["type"] == "task_completed" for e in t.events(root / title)), "observation closed task"
+        )
+
+    await run("late-refusal", t.READS[:3], reject=True, derive=True, count=3)
+    await run("ready", t.READS[:2], derive=True, count=2)
+    if not before:
+        await run("one", t.READS[:1])
+        await run("ample", t.READS[:2], derive=True, budget=8)
+        await run("partial", [t.READS[0], TARGETS[1]], derive=True)
+        await run("repeated", [t.READS[0], t.READS[0]])
+        await run("mixed", [t.READS[0], REJECTED])
+        await run("failed", [t.READS[0], d.ROOT])
+    return {
+        name: {**metrics(row), "recent": row["recent"], "echo": row["echo"]} for name, row in lab.rows.items()
+    }
+
+
+async def late_change(binary, root):
+    # A visible-batch count cannot protect a withdrawn source at delivery.
+    project = root / "project"
+    t.seed(project)
+    seen = []
+    with t.session.transport(root, dict(t.session.LIMITS, max_requests=4)) as channel:
+        _, plans, callbacks, relay = channel
+
+        def observe(phase, index, req):
+            seen.append(req)
+            if index == 1:
+                check(cards(req)["evidence_pace"]["whole_files_in_last_batch"] == 2, "no parent count")
+                check(json.loads(t.current_answer(req)) == t.EXPECTED, "missing original")
+                (project / t.PATHS[0]).write_bytes(t.FILES[t.PATHS[0]].replace("quartz", "flint").encode())
+            plans[phase] = (t.READS[:1], json.dumps(t.EXPECTED))
+
+        callbacks.update(observe=observe, forward=lambda *_: None, additional={0: t.READS[1:2]})
+        settings = t.session.native_profile(
+            root,
+            project,
+            relay.base_url,
+            t.session.MODEL,
+            state=root / "state",
+            extra_tools=("fs.read", "task.notes", "project.memory"),
+        )
+        t.session.configure(settings, "solo")
+        cfg = t.session.read(settings)
+        cfg["environment"].update(
+            FOCUS_AGENT_DECISION_NOTES="deliberate",
+            FOCUS_AGENT_CONTEXT_BLOCKS="1",
+            FOCUS_AGENT_READ_TOGETHER="1",
+        )
+        write_json(settings, cfg)
+        await t.session.native_turn(
+            binary,
+            root,
+            project,
+            settings,
+            relay.token,
+            "late",
+            t.FOLLOW,
+            lambda name, args: name == "fs.read",
+        )
+        view = await t.session.inspect(binary, project, settings, "--session=late", "--review", "--jsonl")
+        write_json(root / "review.json", view)
+    events = list(t.events(root))
+    check(
+        len(seen) >= 2
+        and view["delivery"] == "not_delivered"
+        and not view.get("answer")
+        and not any(e["type"] in ("task_completed", "assistant_message") for e in events)
+        and any(e["type"] == "turn_failed" for e in events)
+        and any(e["type"] == "failure" and t.PATHS[0] in e.get("message", "") for e in events),
+        "stale response delivered",
+    )
+    return {"requests": len(seen), "delivery": view["delivery"], "visible_at_change": 2}
+
+
 async def main(args):
     root = args.output.resolve()
     root.mkdir(parents=True)
@@ -572,6 +682,7 @@ async def main(args):
     report["current"] = {
         "refusals": await refused(binary, root / "refusals"),
         "duplicate": await duplicate(binary, root / "duplicate"),
+        "closing": await closing(binary, root / "close"),
     }
     if args.base:
         base = args.base.resolve(strict=True)
@@ -579,6 +690,7 @@ async def main(args):
         prior = {
             "refusals": await refused(base, root / "old-refusals", before=True),
             "duplicate": await duplicate(base, root / "old-duplicate", before=True),
+            "closing": await closing(base, root / "old-close", before=True),
         }
         report["prior"] = prior
         for label, entry in prior["refusals"].items():
@@ -590,6 +702,7 @@ async def main(args):
             if label == "adaptive":
                 check(now["echo"] == entry["echo"], "older mode changed")
         check(prior["duplicate"]["parent"] == report["current"]["duplicate"]["parent"], "unequal parent cost")
+    report["late_change"] = await late_change(binary, root / "late-change")
     for fn in (opening, collection):
         rows = await fn(binary, root / fn.__name__)
         report["groups"][fn.__name__] = {name: metrics(row) for name, row in rows.items()}

@@ -2,6 +2,7 @@
 //! merely because they were scanned. A retry is derived exclusively from
 //! the previous visible result, never from rejected tool arguments.
 use super::*;
+use crate::actor::evidence_review::{admitted_file_window, unique_file_review_source};
 use crate::actor::project_memory::refusals::single_refusal;
 use crate::actor::project_memory::startup::plain_path;
 use agent_contracts::{SearchObservation, ToolExecutionFacts, ToolOutput, grep::SearchFilter};
@@ -193,6 +194,56 @@ pub(super) fn choices(
         search: call.name == "search.grep",
         recovery,
     })
+}
+
+/// A short-lived count of complete native pages in the last batch. It says
+/// nothing about files not read, answer quality, or authority to close.
+pub(super) fn recent_batch(
+    turn: &ActiveTurn,
+    input: &ModelInput,
+    visible: &[FileBodyWindow],
+) -> Option<usize> {
+    let all = turn
+        .turn_frame
+        .steps
+        .get(turn.project_recall.lesson_start..)?;
+    let (steps, _) = result_before_refusal(all)?;
+    let index = steps
+        .iter()
+        .rposition(|v| matches!(v, TurnFrameStep::AssistantToolCalls { .. }))?;
+    let TurnFrameStep::AssistantToolCalls { calls, .. } = &steps[index] else {
+        return None;
+    };
+    let results = &steps[index + 1..];
+    if !(2..=MAX_OPTIONS).contains(&calls.len()) || calls.len() != results.len() {
+        return None;
+    }
+    let mut seen = BTreeSet::new();
+    for call in calls {
+        if call.name != "fs.read" || call.id.is_empty() {
+            return None;
+        }
+        let (out, facts) = unique_file_review_source(&turn.turn_frame, &call.id)?;
+        if !results.iter().any(|s|matches!(s,TurnFrameStep::ToolResult{
+            output,disposition:ToolResultDisposition::PersistObservation,..}if output.call_id==call.id)) {
+            return None;
+        }
+        let w = admitted_file_window(out, facts?)?;
+        let (shown, _) = unique_file_review_source(&input.turn_frame, &call.id)?;
+        let fact = turn.execution.fact_for(&w.path)?;
+        if !w.covers_file
+            || !visible.contains(&w)
+            || out.artifact_ref.is_some()
+            || !shown.ok
+            || shown.model_content != out.model_content
+            || fact.freshness != agent_contracts::ResourceFreshness::Fresh
+            || w.revision.as_ref() != Some(&fact.digest)
+            || !seen.insert(w.path)
+        {
+            return None;
+        }
+    }
+    Some(seen.len())
 }
 
 #[cfg(test)]

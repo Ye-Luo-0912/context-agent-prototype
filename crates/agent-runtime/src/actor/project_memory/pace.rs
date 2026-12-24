@@ -97,10 +97,14 @@ impl RuntimeActor {
         } else {
             Vec::new()
         };
+        let batch = (room.actions <= 3 && options.is_none() && gaps.is_empty() && has_evidence)
+            .then(|| sources::recent_batch(turn, input, visible))
+            .flatten();
         // No recurring general checklist. Offer help at a concrete branch,
         // on a small complete directory, or just before losing the last read.
         if options.is_none()
             && gaps.is_empty()
+            && batch.is_none()
             && room.actions > 2
             && !(research.is_some() && has_evidence)
         {
@@ -140,6 +144,11 @@ impl RuntimeActor {
                     .into_iter()
                     .map(|path| json!({"path":path}))
                     .collect::<Vec<_>>()
+            );
+        } else if let Some(count) = batch {
+            data["whole_files_in_last_batch"] = json!(count);
+            data["guidance"] = json!(
+                "Check the requested facts against the visible files. Answer now if supported. Only investigate gaps that could change the answer."
             );
         } else if room.actions == 1 {
             data["read_tool"] = json!(transport.model_tool_name("fs.read"));

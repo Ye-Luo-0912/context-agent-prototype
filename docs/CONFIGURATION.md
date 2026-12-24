@@ -406,6 +406,15 @@ mode extends `adaptive` and is off by default.
   reply. Unknown budget feedback suppresses the card. A single remaining
   collection request can show the child a batch of read arguments. A
   checked handoff can show the parent the remaining target lines.
+- In the next parent request, confirmed pre-dispatch surface refusals
+  keep their IDs and results but omit arguments and attached provider
+  replay items. This changes neither the journal nor access checks.
+  Near the reply boundary, `whole_files_in_last_batch` can tell the model
+  how many complete original files remain visible from its last batch.
+- With `collect` and `gaps_only=true`, fully observed direct ranges can
+  jointly satisfy a target at the same rechecked file revision. Ordinary
+  research still requires whole pages to skip files. Only excerpts that
+  fit the actual parent request can reduce its suggested reread range.
 - Transport adapters that rename tools should implement
   `ModelTransport::model_tool_name` and forward the method in wrappers.
   The default preserves canonical names. The method only formats hints.
@@ -416,11 +425,17 @@ mode extends `adaptive` and is off by default.
   It can consider up to 32 other retained tasks in this session. Explicit
   preferences stay local to the task. A cost comparison does not measure
   correctness or billing. Missing history is read as empty.
+- On a new question, `other_questions` can summarize prior use of a
+  unique published guide across at least two other tasks and two
+  questions with the same final source windows. Each task and question
+  must have its own repeated comparison to give a directional hint.
+  Incomplete comparisons leave `lower_work` null. This projection needs
+  no new persisted fields and does not carry private verdicts.
 
 Older strict readers may reject new fields or stop reasons. See
 [examples and compatibility](AGENT_RUNTIME_SESSION.md#让模型评价导航和指定调查目标),
 [read options and route comparisons](AGENT_RUNTIME_SESSION.md#如何使用剩余的读取机会)
-and [measurements and limitations](reviews/evidence-pace-20261224/REPORT.md).
+and [measurements and limitations](reviews/autonomy-transfer-20261225/REPORT.md).
 
 ### Verification notes
 
