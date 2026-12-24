@@ -3,7 +3,7 @@
 //! the previous visible result, never from rejected tool arguments.
 use super::*;
 use crate::actor::evidence_review::{admitted_file_window, unique_file_review_source};
-use crate::actor::project_memory::refusals::single_refusal;
+use crate::actor::project_memory::refusals::{inspection_miss, single_refusal};
 use crate::actor::project_memory::startup::plain_path;
 use agent_contracts::{SearchObservation, ToolExecutionFacts, ToolOutput, grep::SearchFilter};
 use std::collections::BTreeSet;
@@ -17,11 +17,23 @@ pub(super) struct Choices {
 }
 
 fn result_before_refusal(steps: &[TurnFrameStep]) -> Option<(&[TurnFrameStep], bool)> {
-    let index = steps
+    // The model can first omit the name, then inspect an alias. Look past
+    // at most those two failures, and only behind a wholly refused batch.
+    let mut tail = steps;
+    for _ in 0..2 {
+        let Some((rest, pair)) = tail.split_last_chunk::<2>() else {
+            break;
+        };
+        if !inspection_miss(pair) {
+            break;
+        }
+        tail = rest;
+    }
+    let index = tail
         .iter()
         .rposition(|s| matches!(s, TurnFrameStep::AssistantToolCalls { .. }))?;
-    if single_refusal(&steps[index..]) {
-        Some((&steps[..index], true))
+    if single_refusal(&tail[index..]) {
+        Some((&tail[..index], true))
     } else if matches!(steps.last(),Some(TurnFrameStep::ToolResult{output,..})if output.ok) {
         Some((steps, false))
     } else {

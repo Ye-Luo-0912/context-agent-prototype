@@ -411,10 +411,28 @@ mode extends `adaptive` and is off by default.
   replay items. This changes neither the journal nor access checks.
   Near the reply boundary, `whole_files_in_last_batch` can tell the model
   how many complete original files remain visible from its last batch.
+  A failed catalog inspection with a confirmed schema refusal or a
+  missing tool name can still leave room for a reply. After a fully
+  refused batch, at most two such failures can preserve read options
+  from a still-visible directory listing or search.
+- `evidence_pace.if_supported` may identify the available submission
+  tool, current anchor revision and visible read IDs. The model can
+  answer normally, submit a standalone supported answer for review,
+  or investigate a remaining gap. A reminder about a repeated whole
+  file does not disable further reads.
+- A single stale guide hit can offer `guide_maintenance`. After reading
+  the current originals the model can keep a fresh local guide. Different
+  ranges on the same versions can prompt comparison. Two explicit
+  dismissals without a filled visit can prompt a local preference review.
+  These options never update or revoke a publication.
 - With `collect` and `gaps_only=true`, fully observed direct ranges can
   jointly satisfy a target at the same rechecked file revision. Ordinary
   research still requires whole pages to skip files. Only excerpts that
   fit the actual parent request can reduce its suggested reread range.
+  An exact target-only collection can omit duplicate file coverage.
+  `research_effort.child_tokens` summarizes settled child requests in this
+  turn. Unknown totals and missing cache counts remain null. A restored
+  handoff carries no new usage estimate.
 - Transport adapters that rename tools should implement
   `ModelTransport::model_tool_name` and forward the method in wrappers.
   The default preserves canonical names. The method only formats hints.
@@ -425,6 +443,10 @@ mode extends `adaptive` and is off by default.
   It can consider up to 32 other retained tasks in this session. Explicit
   preferences stay local to the task. A cost comparison does not measure
   correctness or billing. Missing history is read as empty.
+- Optional `closing` fields distinguish reviews and accepted submissions
+  with read references. Submission calls are counted in total decisions
+  and excluded from acquisition tool counts. Skipping a review alone
+  cannot give a route an advantage.
 - On a new question, `other_questions` can summarize prior use of a
   unique published guide across at least two other tasks and two
   questions with the same final source windows. Each task and question
@@ -435,7 +457,7 @@ mode extends `adaptive` and is off by default.
 Older strict readers may reject new fields or stop reasons. See
 [examples and compatibility](AGENT_RUNTIME_SESSION.md#让模型评价导航和指定调查目标),
 [read options and route comparisons](AGENT_RUNTIME_SESSION.md#如何使用剩余的读取机会)
-and [measurements and limitations](reviews/autonomy-transfer-20261225/REPORT.md).
+and [measurements and limitations](reviews/judgment-20261225/REPORT.md).
 
 ### Verification notes
 

@@ -34,6 +34,56 @@ pub(super) fn single_refusal(steps: &[TurnFrameStep]) -> bool {
             .all(|c| results.iter().any(|step| refused(step, c)))
 }
 
+/// An unsuccessful, standalone catalog inspection can follow a rejected
+/// tool name. It is neither a new source nor a reason to spend the reply
+/// slot searching again. Never derive a replacement call from its arguments.
+pub(super) fn inspection_miss(steps: &[TurnFrameStep]) -> bool {
+    let [
+        TurnFrameStep::AssistantToolCalls { calls, .. },
+        TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            ..
+        },
+    ] = steps
+    else {
+        return false;
+    };
+    let [call] = calls.as_slice() else {
+        return false;
+    };
+    if call.name != "capability.manage"
+        || call.arguments["op"] != "inspect"
+        || call.id.is_empty()
+        || call.id != output.call_id
+        || output.tool_name != call.name
+        || output.ok
+        || output.artifact_ref.is_some()
+    {
+        return false;
+    }
+    let Some(native) = output.native_execution_facts() else {
+        return false;
+    };
+    let refused = output.failure_class() == Some(ToolFailureClass::SchemaMismatch)
+        && output.metadata["executed"] == false
+        && native.argument_schema_repair().is_some()
+        && native.argument_schema_repair() == facts.argument_schema_repair();
+    let missing = output.metadata["op"] == "inspect"
+        && output.metadata["miss"] == "not_found"
+        && output.metadata.get("executed").is_none()
+        && output.metadata.get("failure_class").is_none();
+    [facts.as_ref(), &native].iter().all(|f| {
+        f.may_mutate_workspace() == Some(false)
+            && f.resource_touches().is_empty()
+            && f.approval_refusal().is_none()
+            && match f.failure_diagnosis() {
+                Some(d) => missing && d.class == ToolFailureClass::NoSearchMatch,
+                None => refused,
+            }
+    })
+}
+
 pub(in crate::actor) fn project_unavailable(frame: &mut TurnFrame) {
     let mut tail = frame.steps.as_mut_slice();
     while !tail.is_empty() {
@@ -101,6 +151,68 @@ mod tests {
         ModelResponseState, ToolExecutionFacts, ToolOutput, tool_failure_output,
     };
     use serde_json::json;
+
+    #[test]
+    fn only_paired_read_only_inspection_misses_can_preserve_read_options() {
+        let mut lookup = TurnFrame::new("Check current sources.");
+        lookup.push_tool_calls(vec![ToolCall {
+            id: "inspect-1".into(),
+            name: "capability.manage".into(),
+            arguments: json!({"op":"inspect","name":"unknown"}),
+        }]);
+        let facts = ToolExecutionFacts::empty()
+            .with_mutation_bound(false)
+            .with_failure(agent_contracts::RuntimeDiagnosis {
+                class: ToolFailureClass::NoSearchMatch,
+                hint: "unknown".into(),
+            });
+        let out = ToolOutput {
+            call_id: "inspect-1".into(),
+            tool_name: "capability.manage".into(),
+            ok: false,
+            summary: String::new(),
+            model_content: String::new(),
+            artifact_ref: None,
+            metadata: json!({"op":"inspect","miss":"not_found"}),
+        }
+        .with_native_execution_facts(facts.clone());
+        lookup.push_tool_result(out, None, facts.clone());
+        assert!(inspection_miss(&lookup.steps));
+        for i in 0..10 {
+            let mut t = lookup.clone();
+            let [
+                TurnFrameStep::AssistantToolCalls { calls, .. },
+                TurnFrameStep::ToolResult {
+                    output,
+                    facts: sent,
+                    ..
+                },
+            ] = t.steps.as_mut_slice()
+            else {
+                unreachable!()
+            };
+            match i {
+                0 => calls[0].arguments["op"] = json!("load"),
+                1 => calls.push(calls[0].clone()),
+                2 => output.call_id = "different".into(),
+                3 => output.ok = true,
+                4 => output.metadata["executed"] = json!(true),
+                5 => output.metadata["failure_class"] = json!("approval_denied"),
+                6 => output.metadata = json!({"op":"inspect","miss":"not_found"}),
+                7 => *sent = None,
+                8 => *sent = Some(Box::new(facts.clone().with_mutation_bound(true))),
+                _ => {
+                    *sent = Some(Box::new(facts.clone().with_failure(
+                        agent_contracts::RuntimeDiagnosis {
+                            class: ToolFailureClass::ApprovalDenied,
+                            hint: "denied".into(),
+                        },
+                    )))
+                }
+            }
+            assert!(!inspection_miss(&t.steps), "case {i}");
+        }
+    }
 
     fn frame() -> TurnFrame {
         let mut turn = TurnFrame::new("same user");

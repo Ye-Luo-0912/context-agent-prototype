@@ -67,7 +67,7 @@ fn only_inspection(steps: &[TurnFrameStep], checked_handoff: bool) -> bool {
         return false;
     }
     let mut observed = false;
-    for step in steps {
+    for (i, step) in steps.iter().enumerate() {
         match step {
             TurnFrameStep::AssistantToolCalls { calls, .. } => {
                 for c in calls {
@@ -96,7 +96,11 @@ fn only_inspection(steps: &[TurnFrameStep], checked_handoff: bool) -> bool {
                 {
                     continue;
                 }
-                if output.ok && output.tool_name == "capability.manage" {
+                if output.tool_name == "capability.manage"
+                    && (output.ok
+                        || observed
+                            && super::refusals::inspection_miss(&steps[i.saturating_sub(1)..=i]))
+                {
                     continue;
                 }
                 if checked_handoff
