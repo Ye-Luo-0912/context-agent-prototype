@@ -4,6 +4,7 @@ mod ranges;
 pub(super) mod refill;
 mod review;
 mod together;
+pub(super) use ranges::{active as selected_ranges, excerpt as range_excerpt};
 pub(super) use ranges::{range_gaps, recheck_ranges};
 pub(super) use review::ReadCheck;
 pub(super) use together::{Pressure, offer_on_read, read_note};

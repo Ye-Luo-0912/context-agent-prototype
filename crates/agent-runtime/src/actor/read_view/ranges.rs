@@ -40,7 +40,7 @@ pub(super) fn current(execution: &ExecutionState, w: &FileBodyWindow) -> bool {
 
 /// Only copy numbered lines inside a complete native observation. The footer
 /// (continuation arguments, page bounds) belongs to the original page.
-pub(super) fn excerpt(
+pub(in crate::actor) fn excerpt(
     output: &ToolOutput,
     source: &FileBodyWindow,
     wanted: &FileBodyWindow,
@@ -170,7 +170,7 @@ pub(super) fn bind(
     Ok(view)
 }
 
-pub(super) fn active(turn: &ActiveTurn) -> Option<(usize, Vec<FileBodyWindow>)> {
+pub(in crate::actor) fn active(turn: &ActiveTurn) -> Option<(usize, Vec<FileBodyWindow>)> {
     let (at, output) = crate::prompt::context_blocks::last_view_receipt(&turn.turn_frame)?;
     if output.metadata["read_range_view"] != true {
         return None;
@@ -287,7 +287,30 @@ impl RuntimeActor {
         else {
             return;
         };
-        for (i, step) in frame.steps[..batch].iter_mut().enumerate() {
+        // A model may reread a page just to mark the lines it wants to
+        // keep. Price one copy of an identical optional excerpt. Leave the
+        // latest batch intact and never treat a reference as a body.
+        let mut newer = std::collections::BTreeMap::new();
+        let dedup = self.services.transfer() && !opaque && frame.steps.len() <= 128;
+        if dedup {
+            for step in &frame.steps[batch..] {
+                if let Some(source) = accepted_window(step)
+                    && let Some(wanted) = windows
+                        .iter()
+                        .find(|w| w.path == source.path && w.revision == source.revision)
+                    && let TurnFrameStep::ToolResult { output, .. } = step
+                    && super::super::evidence_review::unique_file_review_source(
+                        &turn.turn_frame,
+                        &output.call_id,
+                    )
+                    .is_some()
+                    && let Some(text) = excerpt(output, &source, wanted)
+                {
+                    newer.insert(wanted.path.as_str(), text);
+                }
+            }
+        }
+        for (i, step) in frame.steps[..batch].iter_mut().enumerate().rev() {
             let Some(source) = accepted_window(step) else {
                 continue;
             };
@@ -348,6 +371,28 @@ impl RuntimeActor {
                 }
                 continue;
             };
+            if dedup
+                && super::super::evidence_review::unique_file_review_source(
+                    &turn.turn_frame,
+                    &output.call_id,
+                )
+                .is_some()
+            {
+                if newer.get(wanted.path.as_str()) == Some(&text) {
+                    let reference = json!({"path":source.path,"revision":source.revision,
+                        "selected_lines_read_again":[wanted.start_line,wanted.end_line],
+                        "body_in_this_entry":false})
+                    .to_string();
+                    if reference.len() < text.len() {
+                        output.model_content = reference;
+                        output.metadata["window_truncated"] = json!(true);
+                        output.metadata["background_reference_projected"] = json!(true);
+                        output.metadata["range_view_projected"] = json!(true);
+                        continue;
+                    }
+                }
+                newer.insert(wanted.path.as_str(), text.clone());
+            }
             output.model_content = text;
             output.metadata["range_view_projected"] = json!(true);
             output.metadata["start_line"] = json!(wanted.start_line);

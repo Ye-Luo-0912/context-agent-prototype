@@ -1413,7 +1413,10 @@ impl RuntimeActor {
                     turn.reply_evidence
                         .label_unconfirmed_file_reads(&mut frame, &turn.execution);
                     if self.services.memory_autonomy {
-                        super::project_memory::project_stale_memory_pages(&mut frame);
+                        super::project_memory::project_memory_pages(
+                            &mut frame,
+                            self.services.transfer(),
+                        );
                     }
                     frame
                 },
@@ -1779,6 +1782,20 @@ impl RuntimeActor {
                 reason: "related published observations available for lookup".into(),
             });
         }
+        if self.initial_symbol().is_some()
+            && !requirements.iter().any(|r| r.tool_name == "search.grep")
+            && self
+                .services
+                .tools()
+                .inspect_tool("search.grep")
+                .is_some_and(|s| s.risk == agent_contracts::ToolRisk::ReadOnly)
+        {
+            requirements.push(ToolSurfaceRequirement {
+                tool_name: "search.grep".into(),
+                demand: ToolSurfaceDemand::PreferSurface,
+                reason: "locate a named source symbol".into(),
+            });
+        }
         if self.offer_correction_memory() {
             for name in ["task.notes", agent_contracts::PROJECT_MEMORY_TOOL] {
                 if !requirements.iter().any(|r| r.tool_name == name)
@@ -1805,7 +1822,13 @@ impl RuntimeActor {
             }
         }
         let memory_opportunity = self.memory_autonomy_opportunity();
-        if self.investigation_pages().is_some()
+        if (self.investigation_pages().is_some()
+            || self.services.transfer()
+                && self.services.range_views()
+                && self.state.turn.as_ref().is_some_and(|t| {
+                    !t.project_recall.lesson_seen
+                        && super::project_memory::guide::selected(t).is_some()
+                }))
             && !requirements.iter().any(|r| r.tool_name == "task.notes")
         {
             requirements.push(ToolSurfaceRequirement {
@@ -1948,7 +1971,11 @@ impl RuntimeActor {
                 });
             }
             if self.services.inquiry() {
-                properties["plan"] = super::task_notes::inquiry::schema();
+                properties["plan"] = if self.services.transfer() {
+                    super::task_notes::inquiry::transfer_schema()
+                } else {
+                    super::task_notes::inquiry::schema()
+                };
             }
             properties["attention"] = serde_json::json!({
                 "type":"string","enum":["focus","background","watch","auto"],
@@ -1974,7 +2001,7 @@ impl RuntimeActor {
                 .iter_mut()
                 .find(|spec| spec.name == "fs.read")
         {
-            super::read_view::offer_on_read(turn, spec);
+            super::read_view::offer_on_read(turn, spec, self.services.transfer());
         }
         if self.services.context_choices
             && let Some(spec) = candidates
@@ -3514,17 +3541,30 @@ impl RuntimeActor {
                 .any(|s| s.name == agent_contracts::RESEARCH_REQUEST_TOOL)
             && let Some(config) = self.services.research()
         {
-            let scope = final_inputs.price_state_note(
-                config.scope_message(decisions),
-                extra_note_limit,
-                wire.as_ref(),
-                |input| self.closeout_body_bytes(input),
-            );
+            let extended = self
+                .services
+                .transfer()
+                .then(|| {
+                    config.comparison_scope(
+                        decisions,
+                        &final_inputs.actual.body_cache_stats.file_body_windows,
+                    )
+                })
+                .flatten();
+            let mut price = |note| {
+                final_inputs.price_state_note(note, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                })
+            };
+            let scope = extended
+                .and_then(&mut price)
+                .or_else(|| price(config.scope_message(decisions)));
             final_inputs.append_priced_state_note(scope, extra_note_limit, wire.as_mut());
         }
         // Research competes only for the room left by current parent evidence.
         // Reprice each projection on every repack, including trusted byte limits.
         let mut checked_findings = None;
+        let mut research_progress = None;
         let (research_included, research_findings) = if let Some(packet) =
             Box::pin(self.current_research_report()).await
         {
@@ -3537,11 +3577,15 @@ impl RuntimeActor {
             // A final report has a coverage-only fallback. A decision- or
             // output-limited child supplies coverage alone.
             let findings = primary.is_some() && packet.compact.is_some();
+            let full_scope = primary.is_some();
             let selected = primary.or_else(|| packet.compact.and_then(price));
             let included =
                 final_inputs.append_priced_state_note(selected, extra_note_limit, wire.as_mut());
             if included && (findings || packet.findings.as_ref().is_some_and(|f| f.coverage_only)) {
                 checked_findings = packet.findings;
+            }
+            if included && full_scope && self.services.transfer() {
+                research_progress = packet.progress;
             }
             (included, included && findings)
         } else {
@@ -3583,8 +3627,9 @@ impl RuntimeActor {
                 final_inputs.actual.body_cache_stats.restored_project_call = Some(call_id);
             }
         }
-        if let Some(notice) =
-            self.project_memory_observation_notice(model_round, surface_plan.specs())
+        if let Some(notice) = self
+            .project_memory_observation_notice(model_round, &final_inputs.actual.input)
+            .or_else(|| self.symbol_search_hint(&final_inputs.actual.input))
         {
             let notice =
                 final_inputs.price_state_note(notice, extra_note_limit, wire.as_ref(), |input| {
@@ -3786,7 +3831,10 @@ impl RuntimeActor {
                     }
                 }
                 if (!has_review || checked_review)
-                    && let Some(msg) = advice.candidate.as_ref().and_then(|c| c.message())
+                    && let Some(msg) = advice
+                        .candidate
+                        .as_ref()
+                        .and_then(|c| c.message(&final_inputs.actual.input.tool_schemas))
                 {
                     let priced = final_inputs.price_state_note(
                         msg,
@@ -3810,6 +3858,19 @@ impl RuntimeActor {
                         self.closeout_body_bytes(input)
                     });
                 final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+            }
+            if let Some(msg) = research_progress
+                .and_then(|p| p.message(&final_inputs.actual.body_cache_stats.file_body_windows))
+            {
+                let priced =
+                    final_inputs.price_state_note(msg, extra_note_limit, wire.as_ref(), |input| {
+                        self.closeout_body_bytes(input)
+                    });
+                if final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut())
+                    && let Some(turn) = &self.state.turn
+                {
+                    reply_sources.bind_research_revisions(turn.research.delegated_revisions());
+                }
             }
         }
         if !memory_included
@@ -4710,6 +4771,9 @@ impl RuntimeActor {
             );
         }
         turn.project_recall.maintenance_offered |= memory_included;
+        if self.services.transfer() && self.services.range_views() {
+            turn.stage_guide_reads(operation_id, &input);
+        }
         if self.services.learning() {
             turn.stage_learning(
                 operation_id,

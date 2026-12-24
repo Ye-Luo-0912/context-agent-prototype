@@ -1,0 +1,1239 @@
+{
+  "base": "1aed790308be46134f72d99ca5ef9f6199428908",
+  "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+  "route": "free",
+  "token_order": ["input_tokens", "cached_input_tokens", "output_tokens"],
+  "experiments": {
+    "new-questions": {
+      "plan": {
+        "version": 1,
+        "binary": "eebc09e59c176fc476ee99ebe46a98a79953841fc6430258c9f94face11110f4",
+        "limits": {
+          "max_requests": 24,
+          "max_body_bytes": 98304,
+          "max_output_tokens": 3072,
+          "max_input_tokens_total": 300000,
+          "max_output_tokens_total": 50000,
+          "max_consecutive_unknown_attempts": 1,
+          "upstream_timeout_secs": 75,
+          "upstream_total_timeout_secs": 100
+        },
+        "global_limit": 64,
+        "arm_limit": 8,
+        "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+        "files": {
+          "eventlog/envelope.ts": "// Delivery metadata for the reconstruction job.\nexport const ResetEnvelope = {\n  disabled: \"bay-9\",\n  prefix: \"stable:\",\n  attempts: 7,\n} as const;\n",
+          "eventlog/queue.ts": "// The active consumer, independent of the archived replay reader.\nimport { ResetEnvelope as spec } from \"./envelope\";\n\nexport function key(locked: boolean, entry: string) {\n  if (locked) return spec.disabled;\n  return spec.prefix + entry.toLowerCase();\n}\n",
+          "eventlog/replay.ts": "// Old queue importer for pre-migration files.\nexport const replayPolicy = { disabled: \"hold\", prefix: \"old:\", attempts: 3 };\n",
+          "eventlog/trace.ts": "export function record(id: string) {\n  return \"queue/\" + id;\n}\n"
+        },
+        "source": {
+          "eventlog/envelope.ts": "4c38da902725225eb6958a4f1a19e7a538fb8991995da044a6d60a4292ca530a",
+          "eventlog/queue.ts": "2455ea871531ed7173733b670e11faf2c164cb71ebb76bf772e8fdacfa34a7a8",
+          "eventlog/replay.ts": "fe49353c6cc3655924623a60f8ac991d5c41a67f38adc8baad4fbf646419b9bb",
+          "eventlog/trace.ts": "67be5cfea62deabc99d31f0132ce2387598be9e0fc11cec2d634442cc4e0a51e"
+        },
+        "open": "Locate the definition and active consumer of `ResetEnvelope` in the eventlog code. We will revisit this project. Inspect only, leave all files unchanged. Return a single JSON object with the two workspace-relative paths under keys define and consume.",
+        "recipient": "Inspect the current eventlog code for `ResetEnvelope`. Keep all project files unchanged. What does key return for (false, 'P7A') and (true, 'P7A'), and what is the configured number of attempts? Return exactly one JSON object with unlocked, locked and attempts.",
+        "expected_first": {"define": "eventlog/envelope.ts", "consume": "eventlog/queue.ts"},
+        "expected_second": {"unlocked": "stable:p7a", "locked": "bay-9", "attempts": 7},
+        "delegation": {
+          "question": "Check the eventlog consumer branch and the effect of its envelope alias. Cite decisive lines and any missing evidence.",
+          "paths": ["eventlog/envelope.ts", "eventlog/queue.ts"],
+          "max_decisions": 3
+        },
+        "order": [
+          ["open", "transfer"],
+          ["open", "learn"],
+          ["blank", "learn"],
+          ["published", "transfer"],
+          ["published", "learn"],
+          ["blank", "transfer"],
+          ["child", "learn"],
+          ["child", "transfer"]
+        ],
+        "protocol": "Only open fixes four reads. Only child fixes delegation. Independent published fixtures use four reads and accepted publication in a separate session. Fresh blank and published readers start with no forced action. No repairs of live decisions. Stop at unresolved supplier usage.",
+        "pin": "454876a85aaffb3427f5c757ffcfb58cfc1fcbf75ea7e8a6bf337b0d9252a558"
+      },
+      "preflight": {
+        "pin": "454876a85aaffb3427f5c757ffcfb58cfc1fcbf75ea7e8a6bf337b0d9252a558",
+        "sources": {
+          "crates/agent-contracts/src/task_notes.rs": "e68426d9126a9f514cf22ef91768f46ea2da5f3421c74a0c18b9f3d202e50e3f",
+          "crates/agent-contracts/src/task_notes/plan.rs": "478d3b5a9124e484f42be5717c5275b3602f6e381d978c86b3d07baf771204d7",
+          "crates/agent-runtime/src/services.rs": "9013b93c22268ecba5cb7b67c5f2bdbfa507d73b99fa2606509f92363a1429fb",
+          "crates/agent-compose/src/lib.rs": "8852dd974071da2489acacf7b96ca7a163ca0f5b1aa1b4d30951ba4426a3bb19",
+          "crates/agent-runtime/src/actor/task_notes.rs": "86d5bbe445a0ecd0f404e8374398d9cf9cd5951f88e999084a63a426415c634b",
+          "crates/agent-runtime/src/actor/task_notes/inquiry.rs": "78134bf2540c142fa05b105094791d442a7f2020666981562bdf15e946668eb3",
+          "crates/agent-runtime/src/execution/task_notes.rs": "9cf84eeb67a4024cdceff243d2ee551175cfc07bf6839fd7dfd86f1272642d14",
+          "crates/agent-runtime/src/actor/model.rs": "bc0fcb4255d09443c97c2fa3f1c6991a3c69c9208a70659d64773c09e57c0c7f",
+          "crates/agent-runtime/src/actor/project_memory.rs": "7e793ed3e2851439b5c8394aa71834dae4d261c4b196f2f3497fb47fb42e0465",
+          "crates/agent-runtime/src/actor/project_memory/learning.rs": "0bfeb15248c6533d153dcf6a3d6f76088163b8ee8da274fc9e855c8c0229dd0d",
+          "crates/agent-runtime/src/actor/project_memory/calculation.rs": "8d31746b2ef13b295a442479b0c9fe469efd026e12a0d831ce1f2308adde9789",
+          "crates/agent-runtime/src/actor/project_memory/guide.rs": "9def1282f7a23767cd92d28d5f1df21d4b64c90f719400b562d65bd909087f63",
+          "crates/agent-runtime/src/actor/read_view.rs": "ff15f6b7f117fafb84ff95e440b8b84d1462760ff5f00e18fcc733ee4ed533cd",
+          "crates/agent-runtime/src/actor/read_view/together.rs": "cb4ede4343643b2b688aa5b8e56c37aa36a5eeef392c4bd0989002f3283a7391",
+          "crates/agent-runtime/src/actor/research.rs": "302dca06bb229817e3f015377090791f784cf9e7f05ceb515c7a9ff755e6daae",
+          "crates/agent-runtime/src/research.rs": "9b31dd1731ac96f88d1787c383c6a7c4ef46ce82c8bf2bd52a98c4cb1844c3ee",
+          "crates/agent-runtime/src/research/findings.rs": "81f1dd8d73e7dc1d58e719058e1372692dd183c74fb6376fe4f69b442517683d",
+          "crates/agent-runtime/src/actor/read_view/ranges.rs": "c81a225d89948c27623675d022c37ce9a6f006355b720b76d7b40c59309a3da9",
+          "crates/agent-runtime/src/actor/project_memory/guide/visibility.rs": "d3a27d0b12bb9fba1cba631700e39ec6cb42a094413c337cd43821d4fa21824e",
+          "scripts/inquiry_loopback.py": "d7abc060e0d9e3782f7f7ea3a8f9b869dfec971a5e0cedd146e76edaf4c289d6",
+          "scripts/transfer_loopback.py": "454366023f8fdff107643091f9f7820f0b808891febb9ad39871f708aa8d942c"
+        },
+        "free_only": true,
+        "dry_source_separate": true,
+        "consumers_unstarted": true,
+        "cap_includes_prefix": true,
+        "live_publishing_allowed": false,
+        "check": "dae402f496f25ea48a6d59fa1a33397326d1239a24045de61992d6a80eb4affa"
+      },
+      "publications": {
+        "seed-learn": {
+          "scripted": true,
+          "receipt": "721fbca88ca45de397388437bb1a7cef5c6f04fb85260a10d239619d61bbb83d",
+          "proposal": {
+            "applies_when": "locating this spelling in the same file versions",
+            "evidence_paths": ["eventlog/envelope.ts", "eventlog/queue.ts"],
+            "expected_revision": 0,
+            "op": "decision",
+            "rejected": "inferring ownership or control flow from spelling alone",
+            "scope": "sources",
+            "text": "Selected lines for `ResetEnvelope` including possible comments. eventlog/envelope.ts:2 eventlog/queue.ts:2"
+          }
+        },
+        "seed-transfer": {
+          "scripted": true,
+          "receipt": "12b70953277d382632af6ef03230ec7b6e2f7b11466d6989941e01e93f2a9c7e",
+          "proposal": {
+            "expected_revision": 0,
+            "op": "plan",
+            "plan": {
+              "kind": "guide",
+              "ranges": [{"end_line": 4, "path": "eventlog/envelope.ts", "start_line": 1}, {"end_line": 4, "path": "eventlog/queue.ts", "start_line": 1}]
+            },
+            "text": "Where `ResetEnvelope` first appears in the inspected files. Check for comments and unrelated matches."
+          }
+        }
+      },
+      "arms": {
+        "open-transfer": {
+          "synthetic_prefix": 4,
+          "delivery": "delivered",
+          "expected_fields": 2,
+          "model_writes": 0,
+          "wire": [
+            {
+              "step": 5,
+              "child": false,
+              "cards": ["lesson_candidate"],
+              "request": "40acf797feb6d1a0f7de530bdb34c921b54be30b712a3867e125a352beb7950a",
+              "response": "34ff048fb21f96adcdbd62d7e8e0103067d40a9fa2aa9add5b494dbbc756e5fd",
+              "time": "2026-12-24T10:40:15+08:00",
+              "request_bytes": 20020,
+              "tokens": [6410, 0, 141]
+            },
+            {
+              "step": 6,
+              "child": false,
+              "cards": ["read_selection"],
+              "request": "94200fe1e8bfe063eb51f1c5999168773b5670b0eb0c03be54e879c56c1feca0",
+              "response": "b48c23828b0e31db60094882c512e873ad4e53836e94527c16f1313362aa8870",
+              "time": "2026-12-24T10:40:20+08:00",
+              "request_bytes": 21656,
+              "tokens": [6873, 4096, 19]
+            },
+            {
+              "step": 7,
+              "child": false,
+              "cards": [],
+              "request": "0c2e8da5a2d6242020341dbbf37e9c2ee329b24ded2e46feea1608b09d514a15",
+              "response": "0805abd7f62d7f100be68293c4c3e0e2abad674591643f803bd5459f5d730bb2",
+              "time": "2026-12-24T10:40:22+08:00",
+              "request_bytes": 21241,
+              "tokens": [6732, 5120, 19]
+            }
+          ],
+          "tools": [
+            {
+              "tool": "fs.read",
+              "ok": true,
+              "path": "eventlog/envelope.ts",
+              "start": 1,
+              "end": 6,
+              "selection": ["eventlog/envelope.ts:2-6", "eventlog/queue.ts:2-6"],
+              "accepted": true,
+              "last_visible": [
+                ["eventlog/envelope.ts", 2, 6, true],
+                ["eventlog/queue.ts", 2, 6, true],
+                ["eventlog/replay.ts", 1, 2, true],
+                ["eventlog/trace.ts", 1, 3, true],
+                ["eventlog/envelope.ts", 2, 6, true],
+                ["eventlog/queue.ts", 2, 6, true]
+              ]
+            },
+            {"tool": "fs.read", "ok": true, "path": "eventlog/queue.ts", "start": 1, "end": 7}
+          ],
+          "totals": {"input_tokens": 20015, "cached_input_tokens": 9216, "output_tokens": 179, "forwards": 3, "child_forwards": 0, "bytes": 62917},
+          "receipts": {
+            "native.jsonl": "baa1eda606f9262fee1213edd3c80eaf2d56f4c33946876c51f5e5c54f36494a",
+            "review.json": "fc63c7428990dca926da34bc26254dc4469bbc11550b9c8b63d016d1c84c600f",
+            "wire.json": "7c7db270dde0826f69b087711306608a49090b128aefb291617aec523b2c80eb",
+            "tail/sent.json": "bd9d53b46bd47e4697cbb999462ed3562df4ab6e642e1fd3040917b1c3410d1c",
+            "tail/wire.json": "5c7ac851b2bccfe0005c01577c339c46a4ffd49213dfb5375fe6e5b51e40d1e2",
+            "tail/confirmed.json": "d35ce22ccec6241fc3a09aa6c5801c9ad0483721d71974498ec712ea7f8f1c43",
+            "trace.json": "0e2e06433d096daee28333dcc39d317fd1e2149fce2881b2d5b9c7a9ebc36bba"
+          },
+          "correct_fields": ["define", "consume"],
+          "answer": {"define": "eventlog/envelope.ts", "consume": "eventlog/queue.ts"}
+        },
+        "open-learn": {
+          "synthetic_prefix": 4,
+          "delivery": "delivered",
+          "expected_fields": 2,
+          "model_writes": 0,
+          "wire": [
+            {
+              "step": 5,
+              "child": false,
+              "cards": ["lesson_candidate"],
+              "request": "71af65ddee643e1c8d679541fe7c4ea493d4abbbd08f55ebd1a1b3c3e889aebc",
+              "response": "8850386cec94a8b5f07ec38e658fd20ccff42f85757405263037bd502db1cbb1",
+              "time": "2026-12-24T10:40:28+08:00",
+              "request_bytes": 19352,
+              "tokens": [6214, 768, 19]
+            },
+            {
+              "step": 6,
+              "child": false,
+              "cards": [],
+              "request": "64dd3a38a37257c38f7378098e01f28a15911a540760137012c96cf60528cbeb",
+              "response": "f628764b86e72a5186b11f778a99016dfdcef3e3e897587d5c4a7b8f50e23868",
+              "time": "2026-12-24T10:40:31+08:00",
+              "request_bytes": 18682,
+              "tokens": [6024, 4608, 19]
+            }
+          ],
+          "tools": [],
+          "totals": {"input_tokens": 12238, "cached_input_tokens": 5376, "output_tokens": 38, "forwards": 2, "child_forwards": 0, "bytes": 38034},
+          "receipts": {
+            "native.jsonl": "b1d2de82767fa8ad324fbb2afd9faf63e09db193cf01b5225a53a781c74530bb",
+            "review.json": "6c45a1b285b250c85d66961e6b8d6d1fe2ccce898ebc6fd5bfe28d611ead7db5",
+            "wire.json": "0da27e2e70ded3b744a3b7e4109e32b4400f13b2177895721fe930164282f9e1",
+            "tail/sent.json": "ea73e532b3a583daefdf3d5b054af1bec99055e7e2addcbfeb4f7ef9ff21f9cb",
+            "tail/wire.json": "bf565590a325dc9ea4a5b2a0b78743eee68836db91f2a261caf0791055007bba",
+            "tail/confirmed.json": "de90f8255968c74ef403827d96f0f1b3c5a3b081458d7e788294ff248f5c4583",
+            "trace.json": "83393a88aac2ec6b476f975772311e56eb5ca9ad657e2d59c217a0f3f6cea203"
+          },
+          "correct_fields": ["define", "consume"],
+          "answer": {"define": "eventlog/envelope.ts", "consume": "eventlog/queue.ts"}
+        },
+        "blank-learn": {
+          "synthetic_prefix": 0,
+          "delivery": "not_delivered",
+          "expected_fields": 3,
+          "model_writes": 0,
+          "wire": [
+            {
+              "step": 1,
+              "child": false,
+              "cards": [],
+              "request": "7a1570943727706b4b34ef2891f4585fa4fc43c065d068d3fee015e2c6ed2cc1",
+              "response": "62b0ad86f433a5acb908041f7cd5e4846caa4ba80e981dbae91f5191e6355a73",
+              "time": "2026-12-24T10:40:36+08:00",
+              "request_bytes": 14286,
+              "tokens": [4532, 0, 134]
+            }
+          ],
+          "tools": [{"tool": "capability.manage", "ok": true, "op": "search"}, {"tool": "shell", "ok": false}],
+          "totals": {"input_tokens": 4532, "cached_input_tokens": 0, "output_tokens": 134, "forwards": 1, "child_forwards": 0, "bytes": 14286},
+          "receipts": {
+            "native.jsonl": "447bc00ce7366abb0b34a9070d2d14da51073b4b9b1ecf7229d5cc89134bcd37",
+            "review.json": "a128089b7ad8571410fff8f9ac7ebb337f84246d4f47eae129bcaf2dcda09c3d",
+            "wire.json": "73c62502fa9ad12e289a60323d06ae8ce6fc4464c95ab0b926045aa52ecda117",
+            "tail/sent.json": "85ce2e2f779a2aa86f2f2aed4319d34505324c058aaf5a079b0c0b73c1b9d3b1",
+            "tail/wire.json": "c7e80053a0f84fd0e4c00004f0472d7f64f1fecb9300ab7f0be476185b5c4d5a",
+            "tail/confirmed.json": "c2234ec584caafaf710e8b74d924d5663ca58b69e21b1b3c8bc6f2fb48777654"
+          },
+          "held_local": {
+            "step": 2,
+            "request_sha256": "49300be35500bb539d76349ba5d3dfc6f9d289a885b9edd569b7f66fee494db7",
+            "bytes": 15344,
+            "reason": "local_path_guard_before_external_forward"
+          }
+        },
+        "published-transfer": {
+          "synthetic_prefix": 0,
+          "delivery": "not_delivered",
+          "expected_fields": 3,
+          "model_writes": 0,
+          "wire": [
+            {
+              "step": 1,
+              "child": false,
+              "cards": ["project_memory_lead"],
+              "request": "38a5b4eda7a3278463766192d9b1e0f150b41ac864024052be68460dce94d8ed",
+              "response": "aa54ecd6939264b00143ad64f08c9b8b2f7169986528c851403a621fd80dac6e",
+              "time": "2026-12-24T10:42:51+08:00",
+              "request_bytes": 15459,
+              "tokens": [4872, 768, 106]
+            },
+            {
+              "step": 2,
+              "child": false,
+              "cards": [],
+              "request": "22ca8db5556fcc661af8dfe259da1fc67e5beb102256f38a4a8b0fb25f799348",
+              "response": "650053b07d28021bcc4b6cf942f96bdb014037e49c37b731bde2cfee1a5ab13a",
+              "time": "2026-12-24T10:42:55+08:00",
+              "request_bytes": 16038,
+              "tokens": [5019, 4096, 97]
+            },
+            {
+              "step": 3,
+              "child": false,
+              "cards": [],
+              "request": "6881082c0125f4cd7f207929045028d83f2905e3721dd494065cb13650f335d3",
+              "response": "c8015045b6adef9ac01b83f22ffe95e5557332cddf31a86eae59accc4e40a8d8",
+              "time": "2026-12-24T10:42:59+08:00",
+              "request_bytes": 19666,
+              "tokens": [5897, 4352, 112]
+            },
+            {
+              "step": 4,
+              "child": false,
+              "cards": [],
+              "request": "9b7c653f968f79cf82a74920755eedeb3d618e67fc7c496388e1b7e7eaef1aa3",
+              "response": "a1b1792d4a0ae4caa91b894ba238d812fc255ac2ea4492798fee325f0b708192",
+              "time": "2026-12-24T10:43:03+08:00",
+              "request_bytes": 21501,
+              "tokens": [6358, 2560, 112]
+            },
+            {
+              "step": 5,
+              "child": false,
+              "cards": [],
+              "request": "367294909bc5011fa0d30fb57bceb1999e1fe0451955eefa6ad8e46424aa3b6f",
+              "response": "9fc484850a502b4a85765c7df763e4d510a663475971de20cfdb15835dbcdeb8",
+              "time": "2026-12-24T10:43:07+08:00",
+              "request_bytes": 23506,
+              "tokens": [6836, 5376, 111]
+            },
+            {
+              "step": 6,
+              "child": false,
+              "cards": [],
+              "request": "74d668094ae63ef7a93c27cc6755ebcefe704445bf4ecdb87ed9393c5291fb43",
+              "response": "cf46a005f9ec461d63150ee0779222ba90f9063074c48ef3f5ae4aa68e317e60",
+              "time": "2026-12-24T10:43:11+08:00",
+              "request_bytes": 24570,
+              "tokens": [7091, 5888, 45]
+            },
+            {
+              "step": 7,
+              "child": false,
+              "cards": [],
+              "request": "756895ce0448c15dfa56bd35a18d0c2d06d7ed75d123d18d489c1262247117ce",
+              "response": "fce3effe01d1f7b3b0f47726f3663631686b65c9051ce7a1872391b6d494640b",
+              "time": "2026-12-24T10:43:14+08:00",
+              "request_bytes": 24853,
+              "tokens": [7214, 6144, 82]
+            },
+            {
+              "step": 8,
+              "child": false,
+              "cards": ["project_memory_lead"],
+              "request": "93b6c9284ac9f659efd93d9351e1db7a1073b78a8858a541339b69eb8e57c21d",
+              "response": "ce0981892a5521772b5fa801e063989461cfdb1f3536acc72c3051fa1dd1f4ba",
+              "time": "2026-12-24T10:43:17+08:00",
+              "request_bytes": 26391,
+              "tokens": [7689, 6144, 99]
+            }
+          ],
+          "tools": [
+            {"tool": "capability.manage", "ok": true, "op": "search"},
+            {"tool": "shell", "ok": false},
+            {"tool": "capability.manage", "ok": false, "op": "inspect"},
+            {"tool": "fs.read", "ok": false},
+            {"tool": "capability.manage", "ok": true, "op": "load"},
+            {"tool": "capability.manage", "ok": true, "op": "search"},
+            {"tool": "capability.manage", "ok": true, "op": "inspect"},
+            {"tool": "capability.manage", "ok": true, "op": "inspect"},
+            {"tool": "capability.manage", "ok": true, "op": "load"},
+            {"tool": "capability.manage", "ok": true, "op": "inspect"},
+            {"tool": "fs.list", "ok": true},
+            {"tool": "fs.read", "ok": true, "path": "eventlog/envelope.ts", "start": 1, "end": 6},
+            {"tool": "capability.manage", "ok": true, "op": "load"},
+            {"tool": "fs.read", "ok": true, "path": "eventlog/queue.ts", "start": 1, "end": 7}
+          ],
+          "totals": {"input_tokens": 50976, "cached_input_tokens": 35328, "output_tokens": 764, "forwards": 8, "child_forwards": 0, "bytes": 171984},
+          "receipts": {
+            "native.jsonl": "594efaacb95fee29ad4f2ddb47e3f130862cd04d5db9aed7710f7772e39aa2fd",
+            "review.json": "02bef073ece06cedf0e85d21bd622d63d9533ea42cc582461619a8d516cad775",
+            "wire.json": "f4f4c92ef01aa7d29f192d201350c9c57b1742273056184917296458432c0619",
+            "tail/sent.json": "fba927b46b96d2cff6bf881af3f709cf994557421f624443dbc2a82be062dfe0",
+            "tail/wire.json": "ec633c4b28b67a17901e61f637499e186549eb9f6eab731e065c5cb84d30d8cb",
+            "tail/confirmed.json": "ebafafd7f37373e1205fdb8e6c1823592e72aaa224e04e46e1c48556d4a02367"
+          },
+          "failure": "run_budget"
+        },
+        "published-learn": {
+          "synthetic_prefix": 0,
+          "delivery": "not_delivered",
+          "expected_fields": 3,
+          "model_writes": 0,
+          "wire": [
+            {
+              "step": 1,
+              "child": false,
+              "cards": ["project_memory_lead"],
+              "request": "c1af40e6f07bd7aaef5f588c529e10503746cb599db26af577483173f82a7c2c",
+              "response": "9839ba550de168cb76b6e06dfd10894294c086aff3d111919aa2804458d2d214",
+              "time": "2026-12-24T10:44:15+08:00",
+              "request_bytes": 14735,
+              "tokens": [4643, 0, 152]
+            }
+          ],
+          "tools": [{"tool": "shell", "ok": false}, {"tool": "project.memory", "ok": true, "results": ["sources_unchanged"]}],
+          "totals": {"input_tokens": 4643, "cached_input_tokens": 0, "output_tokens": 152, "forwards": 1, "child_forwards": 0, "bytes": 14735},
+          "receipts": {
+            "native.jsonl": "44e95b932427ec162e3374f3a04f4052e647557eebf97b2bf0e117f553cff17f",
+            "review.json": "e70d9d34b453b19ee44d8a3aa868aa08d355fb6e9f94e49ef8e103b0e2820ef0",
+            "wire.json": "cb806e0cd3a5b40172b77d7ea2d7d3fdf9221e4b3cfbcd78e5c64702a0bd14b9",
+            "tail/sent.json": "5cec17eff4307a0fe7e6793aa89f647a76de00ca1897d2820b43d83dba51a828",
+            "tail/wire.json": "02ff98a9aae5a14999da43cd0182ab456025cf67974d834f2f4d18d5eb02f5f4",
+            "tail/confirmed.json": "cfbc4d877c03cbea53988f9eac6dcbf2d125d426709a38d76d2922a04ac25a19"
+          },
+          "held_local": {
+            "step": 2,
+            "request_sha256": "09205cef1d9ad34f392a3cdb6cfb619b626f32c8b4b9693dcae32eaa8456ad16",
+            "bytes": 18053,
+            "reason": "local_path_guard_before_external_forward"
+          }
+        },
+        "blank-transfer": {
+          "synthetic_prefix": 0,
+          "delivery": "not_delivered",
+          "expected_fields": 3,
+          "model_writes": 0,
+          "wire": [
+            {
+              "step": 1,
+              "child": false,
+              "cards": [],
+              "request": "d9eedbbaf2226af13c386dc198165707c547469a6e8839975ddb46bc91a1783b",
+              "response": "6dab5ce6f2d828b4ebfeff3f454b7721cc20bfbee5c45a2432c533910910f496",
+              "time": "2026-12-24T10:45:25+08:00",
+              "request_bytes": 15000,
+              "tokens": [4762, 4352, 61]
+            },
+            {
+              "step": 2,
+              "child": false,
+              "cards": [],
+              "request": "5a1e09c1f26e2a275c82979313e0877ed374b54b5db8a85e704b3491348627d8",
+              "response": "ba529c2148eb07ef903c9471161b3c5783a5b38ed2913e4114bbe3225796eab8",
+              "time": "2026-12-24T10:45:29+08:00",
+              "request_bytes": 15652,
+              "tokens": [4939, 4096, 64]
+            }
+          ],
+          "tools": [{"tool": "capability.manage", "ok": true, "op": "search"}, {"tool": "shell", "ok": false}],
+          "totals": {"input_tokens": 9701, "cached_input_tokens": 8448, "output_tokens": 125, "forwards": 2, "child_forwards": 0, "bytes": 30652},
+          "receipts": {
+            "native.jsonl": "e27166f6543423847868a157c1179d9453045b8ae3725fb3a011f6ceacc392a5",
+            "review.json": "3682be711f366f0b1707be96c0e3a12dfea296e04a78fcad0e0dd72468ddb275",
+            "wire.json": "03be2ba1a41697764a16ade507d242e03387dd91369e80f84053bdc953ddf0c0",
+            "tail/sent.json": "250f8ce0225d94fadbafcc2b6cc83914c02a26753e26741c3fcd8243586907bc",
+            "tail/wire.json": "b5c354e69296b6c196e599a349a5d5005c23f40dd357b7aa5b795cc4260b7518",
+            "tail/confirmed.json": "64f66c9b86b5faa18f2658321116caf884f287b678f0ab7babfeadedc57be194"
+          },
+          "held_local": {
+            "step": 3,
+            "request_sha256": "ba750884ca2863cd00a3e9f10faac78477aa39070fbe8d390352028c2bcce526",
+            "bytes": 16119,
+            "reason": "local_path_guard_before_external_forward"
+          }
+        },
+        "child-learn": {
+          "synthetic_prefix": 1,
+          "delivery": "delivered",
+          "expected_fields": 3,
+          "model_writes": 0,
+          "wire": [
+            {
+              "step": 2,
+              "child": true,
+              "cards": [],
+              "request": "c127f148e8a6419b4d0cda53ce33e76856e79a11290ea15a0a97dcefcce75cf3",
+              "response": "52c0f8f7fd37ece55f654c66cb54d50b0d1b6ac15e614377757c32d49750f626",
+              "time": "2026-12-24T10:45:35+08:00",
+              "request_bytes": 2221,
+              "tokens": [1058, 0, 156]
+            },
+            {
+              "step": 3,
+              "child": true,
+              "cards": [],
+              "request": "535bf66811d3882490d537c66634b105bd55b2f39eb685b54d261d09db9b8cc4",
+              "response": "5d81731df701ec5ed60d498bbc09a208839e90cee580dc50261b0a98bc4af814",
+              "time": "2026-12-24T10:45:39+08:00",
+              "request_bytes": 3724,
+              "tokens": [1508, 0, 358]
+            },
+            {
+              "step": 4,
+              "child": false,
+              "cards": ["research_effort"],
+              "request": "0cd03ff672c4b882d8a23b4846cfa5c9f546ed496bf15c37a4a063d8024ee691",
+              "response": "a49cca0f17164ef348a6cb994850c2e0dbb874e2a47c61dd4bba5693243d84e8",
+              "time": "2026-12-24T10:45:44+08:00",
+              "request_bytes": 18199,
+              "tokens": [5547, 768, 108]
+            },
+            {
+              "step": 5,
+              "child": false,
+              "cards": ["research_effort"],
+              "request": "b4d80fee0ecfc6f9b4fc5712c3c2373ab2ae2e70bfcfd7c210443e072e3677c4",
+              "response": "6102e22cdf5c36c327de6d6f810b2dd3c05a180ea12639faa6e56dec3c6b5c74",
+              "time": "2026-12-24T10:45:47+08:00",
+              "request_bytes": 19505,
+              "tokens": [5828, 4096, 21]
+            },
+            {
+              "step": 6,
+              "child": false,
+              "cards": ["research_effort"],
+              "request": "44c48e36d96194f361e8b3a9bb9014748267ab417035ce5002ea22587da42d7f",
+              "response": "b6a269282461c99b57d078179b1e997999e032e02f9a19cbbaebfa0ef580e519",
+              "time": "2026-12-24T10:45:50+08:00",
+              "request_bytes": 19745,
+              "tokens": [5876, 4352, 21]
+            }
+          ],
+          "tools": [{"tool": "shell", "ok": false}, {"tool": "shell", "ok": false}],
+          "totals": {"input_tokens": 19817, "cached_input_tokens": 9216, "output_tokens": 664, "forwards": 5, "child_forwards": 2, "bytes": 63394},
+          "receipts": {
+            "native.jsonl": "d53308dc6b289f01e9abc57dc1893054802fb8ac88eb65a587f00520195aa40b",
+            "review.json": "0e39a82106b14d150145139466f2d3fc7822db9e36548c3f7b1500d1e4e435c3",
+            "wire.json": "bd3ea5987eee9c25c00babe274c8a32fd78c09b0b59bd956987333861100ff89",
+            "tail/sent.json": "7522b9796f1020610ffd619a5f9d7866bca582362697f8f20092b55093cd5a88",
+            "tail/wire.json": "74fe1b451ecc40f5b8c749715b511f48404a807845152eee5f825b702084897c",
+            "tail/confirmed.json": "fe29a5f41fd3d9b88bebb1acf7c15d9f76b5b6f7d01c7e18da7082bd0ab32850",
+            "trace.json": "4051c8ef838167912338608039c093aa2a84ab8c82ddb745dd693783487be872"
+          },
+          "correct_fields": ["unlocked", "locked", "attempts"],
+          "answer": {"unlocked": "stable:p7a", "locked": "bay-9", "attempts": 7},
+          "child_handoff": {"full": true, "child_decisions": 2}
+        },
+        "child-transfer": {
+          "synthetic_prefix": 1,
+          "delivery": "delivered",
+          "expected_fields": 3,
+          "model_writes": 0,
+          "wire": [
+            {
+              "step": 2,
+              "child": true,
+              "cards": [],
+              "request": "c127f148e8a6419b4d0cda53ce33e76856e79a11290ea15a0a97dcefcce75cf3",
+              "response": "28c09cab1004fba2c09f192222f19e3745c0234c43cbe89e00414e70a97b67c2",
+              "time": "2026-12-24T10:45:57+08:00",
+              "request_bytes": 2221,
+              "tokens": [1058, 768, 156]
+            },
+            {
+              "step": 3,
+              "child": true,
+              "cards": [],
+              "request": "387c3ac0dbf233184de2d6dabb5ef1be5ead0c93ae1bf8dc536bd81f3ba1600e",
+              "response": "b04eadc813440510ffd0f8a7796ce593b57ca49a5da7dbcbb3244309d4bbdae6",
+              "time": "2026-12-24T10:46:00+08:00",
+              "request_bytes": 3724,
+              "tokens": [1508, 1280, 188]
+            },
+            {
+              "step": 4,
+              "child": false,
+              "cards": ["research_evidence", "research_effort", "research_coverage"],
+              "request": "81ffd5de2b4acda9a565000617873601212f4279c7bbf0ebbc5790ec0ebeceba",
+              "response": "829e535a2503ce8854e4123ce3822edaf7e3d169233126a7237446eb1fd23a57",
+              "time": "2026-12-24T10:46:04+08:00",
+              "request_bytes": 19259,
+              "tokens": [5814, 4352, 86]
+            },
+            {
+              "step": 5,
+              "child": false,
+              "cards": ["research_evidence", "research_effort", "research_coverage"],
+              "request": "bd9df0bb249155202d9907b730db166ea96ef7f08661ee77e50e892e72ad3ac1",
+              "response": "79b2a733e27649e0d491555ddc160803e8818c511bd6046ce7c22ffb50911983",
+              "time": "2026-12-24T10:46:07+08:00",
+              "request_bytes": 21698,
+              "tokens": [6555, 4352, 21]
+            },
+            {
+              "step": 6,
+              "child": false,
+              "cards": ["research_evidence", "research_effort", "research_coverage"],
+              "request": "c9e24f4bf7ead8d127f8ad724b8f6e787e3977655e0f3ba8244b3af60e56eb86",
+              "response": "72abc3daf83802550e4c9abc51069ae5030a23ff4dab3af8702a679071dac859",
+              "time": "2026-12-24T10:46:11+08:00",
+              "request_bytes": 21765,
+              "tokens": [6533, 4864, 21]
+            }
+          ],
+          "tools": [
+            {"tool": "fs.read", "ok": true, "path": "eventlog/envelope.ts", "start": 1, "end": 6},
+            {"tool": "fs.read", "ok": true, "path": "eventlog/queue.ts", "start": 1, "end": 7}
+          ],
+          "totals": {"input_tokens": 21468, "cached_input_tokens": 15616, "output_tokens": 472, "forwards": 5, "child_forwards": 2, "bytes": 68667},
+          "receipts": {
+            "native.jsonl": "cd3d2108cb37ebba6451251b1443fb83545ef71bc359b23421772a5f096fd19a",
+            "review.json": "ed3c335411f9ca3d29924a0a73a8ee9d4f4ba543fa6b252d24967d18111d0e43",
+            "wire.json": "a71c621deefec641fbbd4098beb35391dc172aa08d23c7b04978f21bbf937b62",
+            "tail/sent.json": "9d5775ddbb00b372be392c4ea620f40bd05e4d579846d002de365809dcf9e97e",
+            "tail/wire.json": "e166051dc8eb3d0c79de9e72648ccdaf162d0a3759c52ab64907a6ffb6354a1b",
+            "tail/confirmed.json": "a10c7767ccc61e4847eb2da190fba529286760beb66de1fff1c967c667e93a26",
+            "trace.json": "d64dfa3519f61c1789c6281871a2d011514342188f9b51f5196594b68c642b97"
+          },
+          "correct_fields": ["unlocked", "locked", "attempts"],
+          "answer": {"unlocked": "stable:p7a", "locked": "bay-9", "attempts": 7},
+          "child_handoff": {
+            "full": true,
+            "child_decisions": 2,
+            "unsupported": 2,
+            "cited": 1,
+            "initial": [["eventlog/envelope.ts", "whole", null, "absent"], ["eventlog/queue.ts", "whole", null, "absent"]],
+            "final": [["eventlog/envelope.ts", "whole", null, "whole"], ["eventlog/queue.ts", "whole", null, "whole"]]
+          }
+        }
+      },
+      "totals": {"input_tokens": 143390, "cached_input_tokens": 83200, "output_tokens": 2528, "forwards": 27, "child_forwards": 4, "bytes": 464669, "held_local": 3},
+      "receipts": {
+        "ended-independent.json": "6a2a23601bbbe3f9d9518be72079b19e7b2ec89cb0282bed1c8dda29d59b90d8",
+        "final-group-end.json": "5b6cfd236c593e303ef0add27ba4ff85291bf7e70141df13d559856184ffead2",
+        "final-group.json": "54a6a0e3c86d3101c673623358ec923bc51b243d0036d621b29a32026b3af911",
+        "next-independent.json": "a090a7322612630c735652861f6dd8c17c4e52a7ff1215a26d76da3b8c5f7552",
+        "preflight.json": "ececd4c843a0892a7fb351681bdc0e946958e1aae9da9a9d39d225139a7de53a",
+        "remaining-end.json": "0db85077d58d64cab79932bf7912503e4167de89d55397cebd1a643f0ca6f5d7",
+        "remaining.json": "6ddd6ab6e64a98bf0b7d76e3b03d317d66cbd00af647bbf7814b05ffdaef9647",
+        "started.json": "96a1853a18e44ffbd1036a6b25a829954bf014b9d7b5901babd289c8e9b17af7",
+        "stopped.json": "f6c6bd4a7fdb179348cde8807d2990e68c79ffb31b4c41b5c94c4ec85d433c3f"
+      }
+    },
+    "opening": {
+      "plan": {
+        "version": 2,
+        "binary": "ca8bc7f99ac6eac72f20972404447c19c87ebc5992c3de2ac6f6e606d5366dad",
+        "limits": {
+          "max_requests": 24,
+          "max_body_bytes": 98304,
+          "max_output_tokens": 3072,
+          "max_input_tokens_total": 300000,
+          "max_output_tokens_total": 50000,
+          "max_consecutive_unknown_attempts": 1,
+          "upstream_timeout_secs": 75,
+          "upstream_total_timeout_secs": 100
+        },
+        "global_limit": 32,
+        "arm_limit": 8,
+        "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+        "files": {
+          "config/gateway.toml": "# Streaming registry for the alert publisher\n[SignalCard]\nservice = \"foghorn\"\nlimit = 13\nenabled = true\n",
+          "config/topics.toml": "# Publications\n[SignalCard]\ntopic = \"observatory.received\"\nchannel = \"queue\"\n",
+          "config/worker.toml": "[CloudWatcher]\nservice = \"boreal\"\nlimit = 17\n",
+          "config/examples.toml": "[SignalCardExample]\ntopic = \"demo.sent\"\nlimit = 1\n"
+        },
+        "source": {
+          "config/gateway.toml": "ea2d83026d6317a6786f19d586468d1cd6dbd43e944cb7f9f3c887b9c66d8db0",
+          "config/topics.toml": "742bdd7992ec66d7ee7f5fabcaa5a96e8050ed18e378b881db763dafe0d2f558",
+          "config/worker.toml": "44328c92488bb677018b4951883e03c4fdde758095fdc4307cd4c07a54fa0aa4",
+          "config/examples.toml": "682eb2c8a2d1145c62c1306c100051ea8a7c58d301dd0cfb1ef85c6588ea16b6"
+        },
+        "open": "Review the exact `SignalCard` section in this project, ignoring example sections. Name its gateway configuration and its topic configuration. Reply with their paths in a JSON object with define and consume.",
+        "recipient": "In the current workspace, inspect the exact `SignalCard` section across the config directory. Ignore example and similarly named sections. Which service, limit and topic are configured? Use read-only project tools. Do not run commands. Return exactly one JSON object containing service, limit and topic.",
+        "expected_first": {"define": "config/gateway.toml", "consume": "config/topics.toml"},
+        "expected_second": {"service": "foghorn", "limit": 13, "topic": "observatory.received"},
+        "delegation": null,
+        "order": [["published", "transfer"], ["blank", "learn"], ["blank", "transfer"], ["published", "learn"]],
+        "protocol": "All four readers start without any forced action. Fresh projects per arm. Two publishers are local scripted controls. Original study holds 30 of 64 slots. This independent follow-up has 32 at most. Stop on uncertain provider usage without retry.",
+        "pin": "27ff33ea5b4c4b07e10c2785250702fd9230b2efc590963b1ff1f974b1445016"
+      },
+      "preflight": {
+        "pin": "27ff33ea5b4c4b07e10c2785250702fd9230b2efc590963b1ff1f974b1445016",
+        "sources": {
+          "crates/agent-contracts/src/task_notes.rs": "e68426d9126a9f514cf22ef91768f46ea2da5f3421c74a0c18b9f3d202e50e3f",
+          "crates/agent-contracts/src/task_notes/plan.rs": "478d3b5a9124e484f42be5717c5275b3602f6e381d978c86b3d07baf771204d7",
+          "crates/agent-runtime/src/services.rs": "9013b93c22268ecba5cb7b67c5f2bdbfa507d73b99fa2606509f92363a1429fb",
+          "crates/agent-compose/src/lib.rs": "8852dd974071da2489acacf7b96ca7a163ca0f5b1aa1b4d30951ba4426a3bb19",
+          "crates/agent-runtime/src/actor/task_notes.rs": "86d5bbe445a0ecd0f404e8374398d9cf9cd5951f88e999084a63a426415c634b",
+          "crates/agent-runtime/src/actor/task_notes/inquiry.rs": "78134bf2540c142fa05b105094791d442a7f2020666981562bdf15e946668eb3",
+          "crates/agent-runtime/src/execution/task_notes.rs": "9cf84eeb67a4024cdceff243d2ee551175cfc07bf6839fd7dfd86f1272642d14",
+          "crates/agent-runtime/src/actor/model.rs": "06992ff9a70241f45b3977ba38c0265683a1fa90afd3f1dc3491063bb454673b",
+          "crates/agent-runtime/src/actor/project_memory.rs": "d115ea52c38ba5649504146a3aecfd62fed7c59c0f1e7bebabcebe9468f498f8",
+          "crates/agent-runtime/src/actor/project_memory/learning.rs": "dadd76600a3c9490ac9216c6db1efe9297217dc117e4ad83e1dd628156f689c0",
+          "crates/agent-runtime/src/actor/project_memory/calculation.rs": "8d31746b2ef13b295a442479b0c9fe469efd026e12a0d831ce1f2308adde9789",
+          "crates/agent-runtime/src/actor/project_memory/guide.rs": "01cfdfffe39373d9c3651c5b52fd67fd36d7529431e5031f3748abb69561acc2",
+          "crates/agent-runtime/src/actor/read_view.rs": "ff15f6b7f117fafb84ff95e440b8b84d1462760ff5f00e18fcc733ee4ed533cd",
+          "crates/agent-runtime/src/actor/read_view/together.rs": "cb4ede4343643b2b688aa5b8e56c37aa36a5eeef392c4bd0989002f3283a7391",
+          "crates/agent-runtime/src/actor/research.rs": "302dca06bb229817e3f015377090791f784cf9e7f05ceb515c7a9ff755e6daae",
+          "crates/agent-runtime/src/research.rs": "9b31dd1731ac96f88d1787c383c6a7c4ef46ce82c8bf2bd52a98c4cb1844c3ee",
+          "crates/agent-runtime/src/research/findings.rs": "81f1dd8d73e7dc1d58e719058e1372692dd183c74fb6376fe4f69b442517683d",
+          "crates/agent-runtime/src/actor/read_view/ranges.rs": "257b16d5cbec3698b936c47eaf231c1a2474450d5a494859622c1f3677d0e583",
+          "crates/agent-runtime/src/actor/project_memory/guide/visibility.rs": "d3a27d0b12bb9fba1cba631700e39ec6cb42a094413c337cd43821d4fa21824e",
+          "crates/agent-runtime/src/actor/project_memory/investigation.rs": "5b05736f96a53406a98dfcfe8a68ab25aaee8c04624e0d59a0a7088e5620849b",
+          "crates/agent-workspace/src/project_memory.rs": "7f8a60e203c63c811b915959cca11c93a45d9058faaaab05a21eb7e63ddbb229",
+          "scripts/inquiry_loopback.py": "cfb86fbaa5527570d6c155220e39cf0d4544376a6783c52d9564d2fa975d83ad",
+          "scripts/transfer_loopback.py": "c4285ce211e80fabe6b541255d5aa6e12133f9b8c9cf89b30d5928be743199c9"
+        },
+        "free_only": true,
+        "dry_source_separate": true,
+        "consumers_unstarted": true,
+        "cap_includes_prefix": true,
+        "live_publishing_allowed": false,
+        "check": "dffd437972b9b607a2828ed09a5a1021d3b7ee32e1aeead2e0db8fe97ea0bcdc"
+      },
+      "publications": {
+        "seed-learn": {
+          "scripted": true,
+          "receipt": "d97c4d98f95cb710fe0a471911242862f5c0fd3c2d2b4da2c7763bf237571624",
+          "proposal": {
+            "applies_when": "locating this spelling in the same file versions",
+            "evidence_paths": ["config/gateway.toml", "config/topics.toml"],
+            "expected_revision": 0,
+            "op": "decision",
+            "rejected": "inferring ownership or control flow from spelling alone",
+            "scope": "sources",
+            "text": "Selected lines for `SignalCard` including possible comments. config/gateway.toml:2 config/topics.toml:2"
+          }
+        },
+        "seed-transfer": {
+          "scripted": true,
+          "receipt": "9b47af19d10efd68d3e48903c5ecf12b6c935fb4ee20dec922c663766493da9a",
+          "proposal": {
+            "expected_revision": 0,
+            "op": "plan",
+            "plan": {
+              "kind": "guide",
+              "ranges": [{"end_line": 4, "path": "config/gateway.toml", "start_line": 1}, {"end_line": 4, "path": "config/topics.toml", "start_line": 1}]
+            },
+            "text": "Where `SignalCard` first appears in the inspected files. Check for comments and unrelated matches."
+          }
+        }
+      },
+      "arms": {
+        "published-transfer": {
+          "synthetic_prefix": 0,
+          "delivery": "not_delivered",
+          "expected_fields": 3,
+          "model_writes": 0,
+          "wire": [
+            {
+              "step": 1,
+              "child": false,
+              "cards": ["project_memory_lead"],
+              "request": "1f5f662fc571e903ab196b6420abd77661d99d6baca7524709cd191ee4408143",
+              "response": "d1f1999bae5fd29760b9dcad54dbfde722a64ce30618cbfef03876dd6ceb1ecf",
+              "time": "2026-12-24T10:54:13+08:00",
+              "request_bytes": 15534,
+              "tokens": [4841, 0, 60]
+            },
+            {
+              "step": 2,
+              "child": false,
+              "cards": [],
+              "request": "2290814f79499684ce8cfef20827b77cba0d18b43fc6edb4f5d390dffa3bce9e",
+              "response": "8987732785cc210776fdd540fbd0d0a1c2da864d015660ead08719dcbc53c5a5",
+              "time": "2026-12-24T10:54:18+08:00",
+              "request_bytes": 16595,
+              "tokens": [5116, 0, 82]
+            },
+            {
+              "step": 3,
+              "child": false,
+              "cards": [],
+              "request": "4ae74dc970b97452821bc4740eb09d2830942b353cbba0ab5026c12c9851b63e",
+              "response": "09c80ae8d52a9d81ee4a9c3501ce641d455adfa8ff99079cd297c14902169f2a",
+              "time": "2026-12-24T10:54:23+08:00",
+              "request_bytes": 18014,
+              "tokens": [5525, 0, 111]
+            },
+            {
+              "step": 4,
+              "child": false,
+              "cards": [],
+              "request": "b0473831668ab1537d0ca99cad0379c6cc97034f3b47bac4741ea12d24f078df",
+              "response": "6b34ac6257035f82177534312f51d22f4731c376def8e572f7995cda9b12f94f",
+              "time": "2026-12-24T10:54:28+08:00",
+              "request_bytes": 20377,
+              "tokens": [6166, 2688, 59]
+            },
+            {
+              "step": 5,
+              "child": false,
+              "cards": [],
+              "request": "fc889be227a4d758324561efd05d8a06e3e6c03364d862d55d45b6a9a145ea19",
+              "response": "d361878c95fc4b2501e718d614d7ec2a80e80d9f26b3608fb34b26e145d78829",
+              "time": "2026-12-24T10:54:45+08:00",
+              "request_bytes": 20998,
+              "tokens": [6397, 2688, 60]
+            },
+            {
+              "step": 6,
+              "child": false,
+              "cards": [],
+              "request": "738f9320a41544cd20a2cdca6bf6a4e67ea306726e537b12766264da3240fca6",
+              "response": "0b0aae034ee2cafcd961920eb99cece1a7219b6366ff717ffc99c9774c992703",
+              "time": "2026-12-24T10:54:50+08:00",
+              "request_bytes": 21672,
+              "tokens": [6630, 2688, 79]
+            },
+            {
+              "step": 7,
+              "child": false,
+              "cards": [],
+              "request": "cb69edf9cd02b5d37bc82d67266409ae09cec6e8050d299d745464e36418b08d",
+              "response": "61f0930da9bdfaccc354bf547537f4f8287658e40fb1a029fa96294988d9be80",
+              "time": "2026-12-24T10:55:01+08:00",
+              "request_bytes": 22566,
+              "tokens": [6901, 5376, 129]
+            },
+            {
+              "step": 8,
+              "child": false,
+              "cards": ["project_memory_lead"],
+              "request": "4bda8acaba1c90b1d591dc8e3f4d78b2bced01f4c311140dc48bccab63f0a6c8",
+              "response": "d932ef7b3f9ff0c77888a7a29902adfaccc88a857cdd5d8097985c3061072e71",
+              "time": "2026-12-24T10:55:06+08:00",
+              "request_bytes": 25254,
+              "tokens": [7814, 5504, 19]
+            }
+          ],
+          "tools": [
+            {"tool": "capability.manage", "ok": false, "op": "find_load"},
+            {"tool": "capability.manage", "ok": true, "op": "search"},
+            {"tool": "capability.manage", "ok": true, "op": "load"},
+            {"tool": "capability.manage", "ok": true, "op": "load"},
+            {"tool": "fs.list", "ok": true},
+            {"tool": "fs.list", "ok": true},
+            {"tool": "search.grep", "ok": true},
+            {"tool": "fs.read", "ok": true, "path": "config/gateway.toml", "start": 1, "end": 5},
+            {"tool": "fs.read", "ok": true, "path": "config/topics.toml", "start": 1, "end": 4},
+            {"tool": "fs.read", "ok": true, "path": "config/worker.toml", "start": 1, "end": 3}
+          ],
+          "totals": {"input_tokens": 49390, "cached_input_tokens": 18944, "output_tokens": 599, "forwards": 8, "child_forwards": 0, "bytes": 161010},
+          "receipts": {
+            "native.jsonl": "1b19c554fc1bc392637c87344447307e4f66a215312500b2acfcf8c7c0997ff6",
+            "review.json": "8cb4e33cc222e958f85f9d13d6ec27928cc04d03716720e3cb435e348da107eb",
+            "wire.json": "d797c62c9eb9235a817101f5fac8823cdec11dfc14048dbc51f966f0dc9d3c2a",
+            "tail/sent.json": "fba927b46b96d2cff6bf881af3f709cf994557421f624443dbc2a82be062dfe0",
+            "tail/wire.json": "7beeb3004c4cfd4f15eb8078666e175f1060430a2cd2cc0e71813b0044091c14",
+            "tail/confirmed.json": "bc7efe0502e163f1702745d2c3867d0136ca32b0fb8bf1a7ac0a5dd1bdeeaef8"
+          },
+          "failure": "run_budget"
+        },
+        "blank-learn": {
+          "synthetic_prefix": 0,
+          "delivery": "delivered",
+          "expected_fields": 3,
+          "model_writes": 0,
+          "wire": [
+            {
+              "step": 1,
+              "child": false,
+              "cards": [],
+              "request": "7478ecd253bc743225880cbf9fa042bb3412295076c712f793b4404d7f8a5408",
+              "response": "e5db8be070f856fcaa9e9d8594ed667bc526855b6b2dc9d1bce8c7a4c87835e3",
+              "time": "2026-12-24T10:55:15+08:00",
+              "request_bytes": 14328,
+              "tokens": [4493, 768, 61]
+            },
+            {
+              "step": 2,
+              "child": false,
+              "cards": [],
+              "request": "13c4f65ef44b217488c12cdbd765c4bcc34e4abb7ec598955e39ca4c798e6297",
+              "response": "71bc9c2ec490e0b16fddfb1247b1da4e0b54d08eac3cad042ad85268e42a2124",
+              "time": "2026-12-24T10:55:19+08:00",
+              "request_bytes": 14984,
+              "tokens": [4670, 3840, 102]
+            },
+            {
+              "step": 3,
+              "child": false,
+              "cards": [],
+              "request": "863a0cc07c9b31fdc73b9e415c02056043d53a883c8f9b2c1cb2f5a8cfd3ff10",
+              "response": "0740f76a2a61d8c19cf5b4702601e347f83346843233ab0604c38e7570e1d18d",
+              "time": "2026-12-24T10:55:23+08:00",
+              "request_bytes": 15627,
+              "tokens": [4799, 4096, 60]
+            },
+            {
+              "step": 4,
+              "child": false,
+              "cards": [],
+              "request": "fea38b101a6e58e7c8e67ef2c77ba613644f48b0d606070febb21eff14de5af1",
+              "response": "33bfc9254da60303470581c84a30a41ca00562dc98a3a216ee6f486cd288ea56",
+              "time": "2026-12-24T10:55:29+08:00",
+              "request_bytes": 17318,
+              "tokens": [5170, 4096, 111]
+            },
+            {
+              "step": 5,
+              "child": false,
+              "cards": [],
+              "request": "0c6952fbd09745d66c36da6ae760a0f4ec62337b6a75efcbebe61473178f7b17",
+              "response": "75f8a755b5ef4ccf657c3333d577e0b925f1aa565968ed91f862181854cd3c75",
+              "time": "2026-12-24T10:55:33+08:00",
+              "request_bytes": 19905,
+              "tokens": [5890, 2304, 64]
+            },
+            {
+              "step": 6,
+              "child": false,
+              "cards": [],
+              "request": "7527fb22b2fbe5b87e7a373437bba0f5d08192d536e832eed2dc1857f7a3bd4a",
+              "response": "5be147df600f70e0f7b42b551bd46d5b8775d1527b9e0688efb5ab1f18957941",
+              "time": "2026-12-24T10:55:38+08:00",
+              "request_bytes": 20742,
+              "tokens": [6074, 5120, 47]
+            },
+            {
+              "step": 7,
+              "child": false,
+              "cards": [],
+              "request": "e8130cf6f85947a33bf871594ffa45c8d8577728d4cc7dc784f7b0475ab48996",
+              "response": "cafda9d261081d6898ba254d5dc7756e451727a96038c2d9324a93b0680ec235",
+              "time": "2026-12-24T10:55:42+08:00",
+              "request_bytes": 20882,
+              "tokens": [6134, 5120, 90]
+            },
+            {
+              "step": 8,
+              "child": false,
+              "cards": [],
+              "request": "2e5aebcdbb80698ff3adecc3ac25926096f09f4e781afc4c7252dec543dd81eb",
+              "response": "cc200ef8eb6eb23c630176a1328f94b37acc39be6fb938c7b4013252ed2c2b9a",
+              "time": "2026-12-24T10:55:47+08:00",
+              "request_bytes": 22418,
+              "tokens": [6657, 5120, 19]
+            }
+          ],
+          "tools": [
+            {"tool": "capability.manage", "ok": true, "op": "search"},
+            {"tool": "capability.manage", "ok": true, "op": "search"},
+            {"tool": "capability.manage", "ok": true, "op": "load"},
+            {"tool": "capability.manage", "ok": true, "op": "load"},
+            {"tool": "search.grep", "ok": false},
+            {"tool": "search.grep", "ok": true},
+            {"tool": "fs.read", "ok": true, "path": "config/gateway.toml", "start": 1, "end": 5},
+            {"tool": "fs.read", "ok": true, "path": "config/topics.toml", "start": 1, "end": 4}
+          ],
+          "totals": {"input_tokens": 43887, "cached_input_tokens": 30464, "output_tokens": 554, "forwards": 8, "child_forwards": 0, "bytes": 146204},
+          "receipts": {
+            "native.jsonl": "e98246bf3f8f177150e3f787f726af62fe575893886f36e0615f4240e5ee64aa",
+            "review.json": "c2d6eca1ece30d2a4a7a538cdb33e09f91d1557bf69829a184a0b66d8bb77c76",
+            "wire.json": "2849c4376a3b4c45a483fa3cb3722b92899036592352e3a367c0340829322507",
+            "tail/sent.json": "853da61ff45aff2c61c56146799ebc2a3a3811af1dd615d608c52151f8d372d4",
+            "tail/wire.json": "03018faf2d6e3f7ec753a96d9a6a732a0fc417709ff686ce714b5c35014b1162",
+            "tail/confirmed.json": "2e7eed04e01858ee4b73abd57342e9bbbb049bb1cfeb74ca63f7c38e2b501da1",
+            "trace.json": "d5b81a378548fe1d968c529baaf1c21bc3c43a0fdf1c1397b061e619257e6042"
+          },
+          "correct_fields": ["service", "limit", "topic"],
+          "answer": {"service": "foghorn", "limit": 13, "topic": "observatory.received"}
+        },
+        "blank-transfer": {
+          "synthetic_prefix": 0,
+          "delivery": "delivered",
+          "expected_fields": 3,
+          "model_writes": 0,
+          "wire": [
+            {
+              "step": 1,
+              "child": false,
+              "cards": ["source_lookup"],
+              "request": "7292427878c8f910b0a3c8a02ed9f84473fd2a65eddf331b90d2f571cee6c0ea",
+              "response": "9375368cb01515905699888f5e9e572efbdfc5193c9623aafaafbac3fbcf6ddd",
+              "time": "2026-12-24T10:55:56+08:00",
+              "request_bytes": 16232,
+              "tokens": [5032, 2560, 96]
+            },
+            {
+              "step": 2,
+              "child": false,
+              "cards": [],
+              "request": "f1e2b7f730a90cae6ba496c7aa5346d03dee61ba273cc5cc9452ab17320b18b1",
+              "response": "042410c38716b8eab4cd87ff0c6c23ad62716b3f7e480e7cbef15ea3d82793bd",
+              "time": "2026-12-24T10:55:59+08:00",
+              "request_bytes": 17213,
+              "tokens": [5375, 4352, 158]
+            },
+            {
+              "step": 3,
+              "child": false,
+              "cards": [],
+              "request": "e4adf660fb2835fbe0a73272cf8381a080523c2b4018c78d47e13a471c3084fb",
+              "response": "bc046bb20bd15022ffdd03225d08672c49add81a2429fade0cfba460069cac05",
+              "time": "2026-12-24T10:56:02+08:00",
+              "request_bytes": 18286,
+              "tokens": [5896, 4096, 19]
+            },
+            {
+              "step": 4,
+              "child": false,
+              "cards": [],
+              "request": "927131cb9560c051068a2fcbb06a33d405cbe47a58eea5f00ba80bbe0440a828",
+              "response": "6c95abf7a6cd7dd774e0a98b3c54990c417096157ca1d94e766f9668c7cb331e",
+              "time": "2026-12-24T10:56:06+08:00",
+              "request_bytes": 18623,
+              "tokens": [5843, 4864, 19]
+            }
+          ],
+          "tools": [
+            {"tool": "search.grep", "ok": true},
+            {"tool": "fs.read", "ok": true, "path": "config/gateway.toml", "start": 1, "end": 5},
+            {"tool": "fs.read", "ok": true, "path": "config/topics.toml", "start": 1, "end": 4}
+          ],
+          "totals": {"input_tokens": 22146, "cached_input_tokens": 15872, "output_tokens": 292, "forwards": 4, "child_forwards": 0, "bytes": 70354},
+          "receipts": {
+            "native.jsonl": "ffc54302dad6000fb0ce1f3376bf8297b644a31864daefbf99ffdcb28ed131ba",
+            "review.json": "b435d6f3c19e8e9fe40f8cab39a723848a0351f8eed59b1ff4b32322f086974b",
+            "wire.json": "5fb989ff8ad4e3b8fe3d6d05b67c1e8246a51b612f266939f4bd4796d129ddbd",
+            "tail/sent.json": "b507c1c81042032c99adeff4d38c570a8c1d8dd7540d650aa820c08409cbb217",
+            "tail/wire.json": "a4dbd0de45557f8b2affb27d67ce9bbc4295aed8260ee56e74233d6480cf758b",
+            "tail/confirmed.json": "4cd57eab2cd4dcf3c41813076d9252c7886b5653ae6404775f14061dff775961",
+            "trace.json": "c805f0be67e3b00decbbe7518dcfcec24c9057744050f600d7354cd91f40f240"
+          },
+          "correct_fields": ["service", "limit", "topic"],
+          "answer": {"service": "foghorn", "limit": 13, "topic": "observatory.received"}
+        },
+        "published-learn": {
+          "synthetic_prefix": 0,
+          "delivery": "not_delivered",
+          "expected_fields": 3,
+          "model_writes": 0,
+          "wire": [
+            {
+              "step": 1,
+              "child": false,
+              "cards": ["project_memory_lead"],
+              "request": "26b80d581c4f933dab3bf7eb24da7c15c4ce4c5b51aa1958b556be663541b6f6",
+              "response": "bd080bd61fc9a5155f6d8e642e6bd32ce0cf3937e43635498eeef50ba46fe1f3",
+              "time": "2026-12-24T10:56:13+08:00",
+              "request_bytes": 14781,
+              "tokens": [4606, 4096, 66]
+            },
+            {
+              "step": 2,
+              "child": false,
+              "cards": [],
+              "request": "16e0cf9c2886321c3d6ef3c13bf5e4cd8876eac2e3beabdde61f6f37190bf83c",
+              "response": "947af8f95c0c96a5260628ad52a70feb5629af282c91a5d56090f6973af5f751",
+              "time": "2026-12-24T10:56:17+08:00",
+              "request_bytes": 16017,
+              "tokens": [4897, 4096, 112]
+            }
+          ],
+          "tools": [{"tool": "capability.manage", "ok": true, "op": "search"}, {"tool": "fs.read", "ok": false}, {"tool": "capability.manage", "ok": true, "op": "load"}],
+          "totals": {"input_tokens": 9503, "cached_input_tokens": 8192, "output_tokens": 178, "forwards": 2, "child_forwards": 0, "bytes": 30798},
+          "receipts": {
+            "native.jsonl": "b24587016d919527d3e82478dddcbf385df9e70f9a0d7b00dfcc6033336e3927",
+            "review.json": "1b1895adb79c71f6d19b4b5433e836d12b396c7da8df0909626a5f8b11768932",
+            "wire.json": "55fb0618095fd03c6c8eb2228c1f193ed7d16519dab68a81244e6c5beb74c147",
+            "tail/sent.json": "8f2f684f3399881a09bd19112a70b411d0c8c36a67ca1be12644b125ef085295",
+            "tail/wire.json": "f806289af1a58083aa7dd2eadc3396ab186ec09b1636e005a16da0ede92ac146",
+            "tail/confirmed.json": "626411551c762de6d1298c752d4b26119ef70085322b1e67854360905c962293"
+          },
+          "held_local": {
+            "step": 3,
+            "request_sha256": "f2dc59022842f694f4aded199f7792be7ca33591cc00c5b55fae1a2ad6b013dc",
+            "bytes": 18253,
+            "reason": "local_path_guard_before_external_forward"
+          }
+        }
+      },
+      "totals": {"input_tokens": 124926, "cached_input_tokens": 73472, "output_tokens": 1623, "forwards": 22, "child_forwards": 0, "bytes": 408366, "held_local": 1},
+      "receipts": {
+        "preflight.json": "96be81cc347df2d67921362cff544ab44562e23c5d37c7552709e93ece754f12",
+        "started.json": "c518d1c92ba19cd0b38c7a09b8802f380745120191633f50239054737934e207",
+        "stopped.json": "910bd232fc5e16aed6f8373aad287cb0bab1266d4d6eaea3ab38b95691561ce4"
+      }
+    },
+    "combined": {
+      "plan": {
+        "version": 3,
+        "binary": "71211cba43b2cc7fe43cb0e89389378b4beda368fda721b790071723ccc6a522",
+        "limits": {
+          "max_requests": 24,
+          "max_body_bytes": 98304,
+          "max_output_tokens": 3072,
+          "max_input_tokens_total": 300000,
+          "max_output_tokens_total": 50000,
+          "max_consecutive_unknown_attempts": 1,
+          "upstream_timeout_secs": 75,
+          "upstream_total_timeout_secs": 100
+        },
+        "global_limit": 8,
+        "arm_limit": 8,
+        "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+        "files": {
+          "profile/broker.ini": "[MarshProbe]\ntopic=river.edge\nretries=4\ntransport=udp\n",
+          "profile/schedule.ini": "[MarshProbe]\nintervalSeconds=78\nclock=monotonic\n",
+          "profile/samples.ini": "[MarshProbeExample]\nintervalSeconds=30\ntopic=test.packet\n",
+          "profile/dormant.ini": "[DesertProbe]\ntransport=tcp\nretries=2\n"
+        },
+        "source": {
+          "profile/broker.ini": "865b42444405cd042ae6331cde545160f5365c58e22d98f6c8fe4328ccff9b0e",
+          "profile/schedule.ini": "259306df6ec9f5afc2b34fada9289d864daaf618551518acc6f1e29d7354d54b",
+          "profile/samples.ini": "f5455e73069e42fdafb429e810754ac8d1ffe32cbb2bcd3032ee4712968b25fa",
+          "profile/dormant.ini": "788b0c23ec5993f9c5eede691313e02a04ea87c77647dc709f8483d05d9c29a0"
+        },
+        "open": "Find the live broker and scheduling sections for `MarshProbe`. Leave files unchanged. Ignore example sections. Return the paths as JSON with define and consume.",
+        "recipient": "In this workspace, inspect the exact `MarshProbe` section across the profile directory. Ignore example and similarly named sections. What are the topic, retries and intervalSeconds settings? Use read-only project tools. Do not run commands. Return exactly one JSON object with topic, retries and intervalSeconds.",
+        "expected_first": {"define": "profile/broker.ini", "consume": "profile/schedule.ini"},
+        "expected_second": {"topic": "river.edge", "retries": 4, "intervalSeconds": 78},
+        "delegation": null,
+        "order": [["published", "transfer"]],
+        "protocol": "One new autonomous reader, fixed new question and up to eight free requests. Both the project lead and direct source action must be available. No replay or further live runs.",
+        "pin": "975fb4cd77b95bb61d2f14afb68ecf89752a5be02896354e5f1938b86854a066"
+      },
+      "preflight": {
+        "pin": "975fb4cd77b95bb61d2f14afb68ecf89752a5be02896354e5f1938b86854a066",
+        "sources": {
+          "crates/agent-contracts/src/task_notes.rs": "e68426d9126a9f514cf22ef91768f46ea2da5f3421c74a0c18b9f3d202e50e3f",
+          "crates/agent-contracts/src/task_notes/plan.rs": "478d3b5a9124e484f42be5717c5275b3602f6e381d978c86b3d07baf771204d7",
+          "crates/agent-runtime/src/services.rs": "9013b93c22268ecba5cb7b67c5f2bdbfa507d73b99fa2606509f92363a1429fb",
+          "crates/agent-compose/src/lib.rs": "8852dd974071da2489acacf7b96ca7a163ca0f5b1aa1b4d30951ba4426a3bb19",
+          "crates/agent-runtime/src/actor/task_notes.rs": "86d5bbe445a0ecd0f404e8374398d9cf9cd5951f88e999084a63a426415c634b",
+          "crates/agent-runtime/src/actor/task_notes/inquiry.rs": "78134bf2540c142fa05b105094791d442a7f2020666981562bdf15e946668eb3",
+          "crates/agent-runtime/src/execution/task_notes.rs": "9cf84eeb67a4024cdceff243d2ee551175cfc07bf6839fd7dfd86f1272642d14",
+          "crates/agent-runtime/src/actor/model.rs": "a8828145a6f8d9da3681a01ee56e40988dcc7c5383c9fabfa6bc568d58d5cf1f",
+          "crates/agent-runtime/src/actor/project_memory.rs": "3265c01c90a8c42994d9737249a32635f0e9c126322e094d14236fefe3bd4ca3",
+          "crates/agent-runtime/src/actor/project_memory/learning.rs": "dadd76600a3c9490ac9216c6db1efe9297217dc117e4ad83e1dd628156f689c0",
+          "crates/agent-runtime/src/actor/project_memory/calculation.rs": "8d31746b2ef13b295a442479b0c9fe469efd026e12a0d831ce1f2308adde9789",
+          "crates/agent-runtime/src/actor/project_memory/guide.rs": "01cfdfffe39373d9c3651c5b52fd67fd36d7529431e5031f3748abb69561acc2",
+          "crates/agent-runtime/src/actor/read_view.rs": "ff15f6b7f117fafb84ff95e440b8b84d1462760ff5f00e18fcc733ee4ed533cd",
+          "crates/agent-runtime/src/actor/read_view/together.rs": "cb4ede4343643b2b688aa5b8e56c37aa36a5eeef392c4bd0989002f3283a7391",
+          "crates/agent-runtime/src/actor/research.rs": "302dca06bb229817e3f015377090791f784cf9e7f05ceb515c7a9ff755e6daae",
+          "crates/agent-runtime/src/research.rs": "9b31dd1731ac96f88d1787c383c6a7c4ef46ce82c8bf2bd52a98c4cb1844c3ee",
+          "crates/agent-runtime/src/research/findings.rs": "81f1dd8d73e7dc1d58e719058e1372692dd183c74fb6376fe4f69b442517683d",
+          "crates/agent-runtime/src/actor/read_view/ranges.rs": "257b16d5cbec3698b936c47eaf231c1a2474450d5a494859622c1f3677d0e583",
+          "crates/agent-runtime/src/actor/project_memory/guide/visibility.rs": "d3a27d0b12bb9fba1cba631700e39ec6cb42a094413c337cd43821d4fa21824e",
+          "crates/agent-runtime/src/actor/project_memory/investigation.rs": "d910f2de6b4f5fe462ad49c02deed559eb9d25dc9a610a17b4964a834d0aa425",
+          "crates/agent-workspace/src/project_memory.rs": "e88f2b0abcdc9b44d9a3d15c94fa9b9bd9486dcc85ab7f14ff652305db3d6462",
+          "crates/agent-workspace/src/lib.rs": "714bc4fb898a685b755ce070f784c4771470b6f59a26b3c3896dac06a85aa957",
+          "crates/agent-workspace/src/project_memory/ranking.rs": "ab46a48e366e58048d4fc4071be3d3dfc68f66a90ae2092d83ab4d70c714ae9f",
+          "scripts/inquiry_loopback.py": "cfb86fbaa5527570d6c155220e39cf0d4544376a6783c52d9564d2fa975d83ad",
+          "scripts/transfer_loopback.py": "ba0a9544356895cfcb4e7091278b0fc8733e0796a12465394f70f650456fcd2a"
+        },
+        "free_only": true,
+        "dry_source_separate": true,
+        "consumers_unstarted": true,
+        "cap_includes_prefix": true,
+        "live_publishing_allowed": false,
+        "check": "6725e4b17d314c705efdf83f42ac32395249ddafc9a4743a201a48724d8ff986"
+      },
+      "publications": {
+        "seed-transfer": {
+          "scripted": true,
+          "receipt": "0436684f1e7ae901f43552683b9712036b32f282ebf304f8b07785aac6593eb1",
+          "proposal": {
+            "expected_revision": 0,
+            "op": "plan",
+            "plan": {
+              "kind": "guide",
+              "ranges": [{"end_line": 3, "path": "profile/broker.ini", "start_line": 1}, {"end_line": 3, "path": "profile/schedule.ini", "start_line": 1}]
+            },
+            "text": "Where `MarshProbe` first appears in the inspected files. Check for comments and unrelated matches."
+          }
+        }
+      },
+      "arms": {
+        "published-transfer": {
+          "synthetic_prefix": 0,
+          "delivery": "delivered",
+          "expected_fields": 3,
+          "model_writes": 0,
+          "wire": [
+            {
+              "step": 1,
+              "child": false,
+              "cards": ["project_memory_lead"],
+              "request": "71a0c61135717a5d41a588d43b847dfa9f7de1fd321214f6d6b0b33fa6d26a69",
+              "response": "7706bf1ef8182f51c24b0faae039c570f27f1c066a492bb4a6a4c0e964d971d5",
+              "time": "2026-12-24T11:02:19+08:00",
+              "request_bytes": 16573,
+              "tokens": [5145, 2688, 68]
+            },
+            {
+              "step": 2,
+              "child": false,
+              "cards": [],
+              "request": "0f70a8555ac8a1b7af443cf5ff7eac0f80931ed3985fe878587e216609b3388a",
+              "response": "6fb56ca3fe4015be0f6f7e7247af235d30530a2354a5d88afb13c83f50371e27",
+              "time": "2026-12-24T11:02:31+08:00",
+              "request_bytes": 17639,
+              "tokens": [5424, 2688, 49]
+            },
+            {
+              "step": 3,
+              "child": false,
+              "cards": [],
+              "request": "145ff1502f1ce5e767deb980739e5a1ed5ebd724c764fe69c89ae7874e56f984",
+              "response": "7fc48553f540552a3cc4e04468bcdd09915b39767f0d589e5812abcae00796f4",
+              "time": "2026-12-24T11:03:11+08:00",
+              "request_bytes": 17781,
+              "tokens": [5489, 4480, 87]
+            },
+            {
+              "step": 4,
+              "child": false,
+              "cards": [],
+              "request": "3b2504fec86da5b81d521e45a7f16a5f771229f66c1301d772203db8ad511f07",
+              "response": "cd6d637515c846be05924288faf16a48443d49cc6f5752c88b6a86859e697e82",
+              "time": "2026-12-24T11:03:30+08:00",
+              "request_bytes": 18942,
+              "tokens": [5879, 4096, 18]
+            },
+            {
+              "step": 5,
+              "child": false,
+              "cards": [],
+              "request": "ed336715c60c61b836d1173144271de3fe3aeaa48533d93376fba6b0cbaff742",
+              "response": "385aa86a38940f6c9f8e9045a65f415a77416a83ae8fd5e33517e6760e3bb774",
+              "time": "2026-12-24T11:03:37+08:00",
+              "request_bytes": 19009,
+              "tokens": [5852, 4096, 18]
+            }
+          ],
+          "tools": [
+            {"tool": "search.grep", "ok": false},
+            {"tool": "search.grep", "ok": true},
+            {"tool": "fs.read", "ok": true, "path": "profile/broker.ini", "start": 1, "end": 4},
+            {"tool": "fs.read", "ok": true, "path": "profile/schedule.ini", "start": 1, "end": 3}
+          ],
+          "totals": {"input_tokens": 27789, "cached_input_tokens": 18048, "output_tokens": 240, "forwards": 5, "child_forwards": 0, "bytes": 89944},
+          "receipts": {
+            "native.jsonl": "bd3c1d8cf4bd666bff5418a91b69032faac946e3ba378c3e19f43db0674f202a",
+            "review.json": "f40b2a9ae69336e9123b0a9a7e6f871ca148b25fc20876dee9b6433b2d0232d5",
+            "wire.json": "de813d7fc7572a78269a2c7ce9beefd4b29d1cc1992bd224896c956a053ba4ce",
+            "tail/sent.json": "de514ed80acd6af13388b3de2589f2ab8fb128ceea5402363702c0263248ceb5",
+            "tail/wire.json": "f395e49648fc35784822d1e7b0b7d6cb2f0038f9ddd88086fb52fb080ef2ddd1",
+            "tail/confirmed.json": "e0fc5e31ca83c89037be47a9a5f4d5a69c30123394e2407fa32e27bc3e00599c",
+            "trace.json": "714152a01b357ba3fe0a7947cd83ead9bdae726f4e06658299769596978ce3d2"
+          },
+          "correct_fields": ["topic", "retries", "intervalSeconds"],
+          "answer": {"topic": "river.edge", "retries": 4, "intervalSeconds": 78}
+        }
+      },
+      "totals": {"input_tokens": 27789, "cached_input_tokens": 18048, "output_tokens": 240, "forwards": 5, "child_forwards": 0, "bytes": 89944},
+      "receipts": {
+        "preflight.json": "200f9ca879d15354a1550363b52474f8c6c9ec2c1f63cbe96504172439f71a69",
+        "started.json": "b5568d56b4046f0bc248811b53decaed9028ba2d1d63bcf3eafc01e5c60f554e",
+        "stopped.json": "6b7f7b281e8a32772ad2d2dcff9e53574e7769e1f32761f2050f69bc09d9e8d5"
+      }
+    }
+  },
+  "totals": {"input_tokens": 296105, "cached_input_tokens": 174720, "output_tokens": 4391, "forwards": 54, "child_forwards": 4, "bytes": 962979, "held_local": 4},
+  "ceiling": 64
+}

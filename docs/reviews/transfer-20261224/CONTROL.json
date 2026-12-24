@@ -1,0 +1,3357 @@
+{
+  "base": "1aed790308be46134f72d99ca5ef9f6199428908",
+  "source": {
+    "crates/agent-contracts/src/task_notes.rs": "e68426d9126a9f514cf22ef91768f46ea2da5f3421c74a0c18b9f3d202e50e3f",
+    "crates/agent-contracts/src/task_notes/plan.rs": "478d3b5a9124e484f42be5717c5275b3602f6e381d978c86b3d07baf771204d7",
+    "crates/agent-runtime/src/services.rs": "9013b93c22268ecba5cb7b67c5f2bdbfa507d73b99fa2606509f92363a1429fb",
+    "crates/agent-compose/src/lib.rs": "8852dd974071da2489acacf7b96ca7a163ca0f5b1aa1b4d30951ba4426a3bb19",
+    "crates/agent-runtime/src/actor/task_notes.rs": "86d5bbe445a0ecd0f404e8374398d9cf9cd5951f88e999084a63a426415c634b",
+    "crates/agent-runtime/src/actor/task_notes/inquiry.rs": "78134bf2540c142fa05b105094791d442a7f2020666981562bdf15e946668eb3",
+    "crates/agent-runtime/src/execution/task_notes.rs": "9cf84eeb67a4024cdceff243d2ee551175cfc07bf6839fd7dfd86f1272642d14",
+    "crates/agent-runtime/src/actor/model.rs": "a8828145a6f8d9da3681a01ee56e40988dcc7c5383c9fabfa6bc568d58d5cf1f",
+    "crates/agent-runtime/src/actor/project_memory.rs": "3265c01c90a8c42994d9737249a32635f0e9c126322e094d14236fefe3bd4ca3",
+    "crates/agent-runtime/src/actor/project_memory/learning.rs": "dd03d24a5ef368b3c25d49be01e77da81252fb2789bb5968f88329914ec23f85",
+    "crates/agent-runtime/src/actor/project_memory/calculation.rs": "8d31746b2ef13b295a442479b0c9fe469efd026e12a0d831ce1f2308adde9789",
+    "crates/agent-runtime/src/actor/project_memory/guide.rs": "01cfdfffe39373d9c3651c5b52fd67fd36d7529431e5031f3748abb69561acc2",
+    "crates/agent-runtime/src/actor/read_view.rs": "ff15f6b7f117fafb84ff95e440b8b84d1462760ff5f00e18fcc733ee4ed533cd",
+    "crates/agent-runtime/src/actor/read_view/together.rs": "cb4ede4343643b2b688aa5b8e56c37aa36a5eeef392c4bd0989002f3283a7391",
+    "crates/agent-runtime/src/actor/research.rs": "302dca06bb229817e3f015377090791f784cf9e7f05ceb515c7a9ff755e6daae",
+    "crates/agent-runtime/src/research.rs": "9b31dd1731ac96f88d1787c383c6a7c4ef46ce82c8bf2bd52a98c4cb1844c3ee",
+    "crates/agent-runtime/src/research/findings.rs": "81f1dd8d73e7dc1d58e719058e1372692dd183c74fb6376fe4f69b442517683d",
+    "crates/agent-runtime/src/actor/read_view/ranges.rs": "257b16d5cbec3698b936c47eaf231c1a2474450d5a494859622c1f3677d0e583",
+    "crates/agent-runtime/src/actor/project_memory/guide/visibility.rs": "d3a27d0b12bb9fba1cba631700e39ec6cb42a094413c337cd43821d4fa21824e",
+    "crates/agent-runtime/src/actor/project_memory/investigation.rs": "d910f2de6b4f5fe462ad49c02deed559eb9d25dc9a610a17b4964a834d0aa425",
+    "crates/agent-workspace/src/project_memory.rs": "e88f2b0abcdc9b44d9a3d15c94fa9b9bd9486dcc85ab7f14ff652305db3d6462",
+    "crates/agent-workspace/src/lib.rs": "714bc4fb898a685b755ce070f784c4771470b6f59a26b3c3896dac06a85aa957",
+    "crates/agent-workspace/src/project_memory/ranking.rs": "ab46a48e366e58048d4fc4071be3d3dfc68f66a90ae2092d83ab4d70c714ae9f",
+    "scripts/inquiry_loopback.py": "cfb86fbaa5527570d6c155220e39cf0d4544376a6783c52d9564d2fa975d83ad",
+    "scripts/transfer_loopback.py": "85e474ded6bc4d6c87b75253bcc628f23b641c2ef533a57020d80413a2dd2698",
+    "scripts/transfer_cost_loopback.py": "bb93a0ae391486d22d10859eb299c909eef1869c6bf5c3894e4c9296c4e03d9f"
+  },
+  "live_receipt": "b609623b91bac9b7a84c601acc04d96995780c8a4b63b0a4d0a86ec927a3633f",
+  "programs": {"windows": "b3a4d29194debfea7494ffb9794e04f3ea01a391d77b0f4ba8dc7e5640d9c82b", "ubuntu": "44d0aede7b45663d69cecfd9571e40bd7c43d78775b4b925052e24f50fe9d9e1"},
+  "controls": {"windows": "77a24ae42686f27ebc56026717c9cfcaaed796aa5a865567fa2927082ce28dfa", "ubuntu": "1a8c933fdff4e213071218df2d482d66f2390bf01a1da3327335099859ae9dae"},
+  "groups": {
+    "transfer": {
+      "ordinary": {
+        "parent": 6,
+        "child": 0,
+        "answer": "{\"lane\": \"quartz\", \"timeout\": 47, \"alert\": \"cobalt\"}",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true], ["harbor/archive.py", 1, 3, true], ["harbor/header.py", 1, 2, true]],
+        "note_writes": 0,
+        "tools": [["fs.read", true], ["fs.read", true], ["fs.read", true], ["fs.read", true]],
+        "requests_bytes": [100863, 100875],
+        "approvals": [],
+        "trace": "72208eac9e811019e22016a4d980d7cf4c3e178cdd7b00be814d75879a045f6a",
+        "dispatch_consumption_sha256": "b73dc74d8b4003577cb82023fd246b02f24fec19733b0a03a978e2c2fb5d0fe6",
+        "visible": [[5, ["lesson_candidate"]]]
+      },
+      "unassisted": {
+        "parent": 6,
+        "child": 0,
+        "answer": "{\"lane\": \"quartz\", \"timeout\": 47, \"alert\": \"cobalt\"}",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true], ["harbor/archive.py", 1, 3, true], ["harbor/header.py", 1, 2, true]],
+        "note_writes": 0,
+        "tools": [["fs.read", true], ["fs.read", true], ["fs.read", true], ["fs.read", true]],
+        "requests_bytes": [106293, 106305],
+        "approvals": [],
+        "trace": "4699df2e0fe08ab5e6b093bd77a2e2d22ffb12ec8eb14f504ad4fca573f73a3e",
+        "dispatch_consumption_sha256": "bf05183f7474592bd853baea42a3ccfb6fee7df30acba04ef95833a19527a198",
+        "visible": [[1, ["source_lookup"]], [5, ["lesson_candidate"]]]
+      },
+      "known-paths": {
+        "parent": 4,
+        "child": 0,
+        "answer": "{\"lane\": \"quartz\", \"timeout\": 47, \"alert\": \"cobalt\"}",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 0,
+        "tools": [["fs.read", true], ["fs.read", true]],
+        "requests_bytes": [66585, 66593],
+        "approvals": [],
+        "trace": "30545aaede8933913bbaeb425319f9c9edb0a2ca3bc152d118eb7db804bbf0f9",
+        "dispatch_consumption_sha256": "514e0890dde2720f3c9d5cdb10bf0d2baa21be34a4aef8696b82c297bddf847f",
+        "visible": [[1, ["source_lookup"]]]
+      },
+      "skip": {
+        "parent": 4,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 0,
+        "tools": [["fs.read", true], ["fs.read", true]],
+        "requests_bytes": [66730, 66738],
+        "approvals": [],
+        "trace": "c8a07ac58b4e2485a162a8b23cd7de4ff26b53e7786338ae608ab5c841614aee",
+        "dispatch_consumption_sha256": "3a135606afc9b04dc89353c83bf033203c70c7a7db557d5ccd526816e9c1e941",
+        "visible": [[1, ["source_lookup"]], [3, ["lesson_candidate"]]]
+      },
+      "save": {
+        "parent": 5,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 1,
+        "tools": [["fs.read", true], ["fs.read", true], ["task.notes", true]],
+        "requests_bytes": [91582, 91592],
+        "approvals": [],
+        "trace": "e3417a95fa4bf2018bce2ca98488ae2d73cab436ed827d1273c911ad9a85954b",
+        "dispatch_consumption_sha256": "c1788596ab47118d2cbb04af3240113db7c02529504c08e318e62f44f472badc",
+        "visible": [[1, ["source_lookup"]], [3, ["lesson_candidate"]]]
+      },
+      "private": {
+        "parent": 3,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [],
+        "note_writes": 0,
+        "tools": [["project.memory", true]],
+        "requests_bytes": [46066, 46072],
+        "approvals": [],
+        "trace": "c867c2e6512ee639e4b0becdb6ae9b4bdaabfe8d304893b35b3e90f86df0cfaf",
+        "dispatch_consumption_sha256": "23f1a2b927c0b83c23ac45d31ba2a79a6f67f28f61c658839ee3824325c3dc1a",
+        "project_pages": [[2, "full", 161], [3, "full", 161]],
+        "visible": [[1, ["source_lookup"]]]
+      },
+      "denied": {
+        "parent": 6,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 1,
+        "tools": [["fs.read", true], ["fs.read", true], ["task.notes", true], ["project.memory", false]],
+        "requests_bytes": [114329, 114341],
+        "approvals": [["project.memory", false]],
+        "trace": "51ee8e3f0b577216a08a74b1f6413ae74855eab1a71e94d4e1786103befc0301",
+        "dispatch_consumption_sha256": "539aa4ee0c66ff02a5773df7c043464e687d66b31a34996446ce8a6442a02776",
+        "visible": [[1, ["source_lookup"]], [3, ["lesson_candidate"]]]
+      },
+      "after-denial": {
+        "parent": 3,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [],
+        "note_writes": 0,
+        "tools": [["project.memory", true]],
+        "requests_bytes": [46086, 46092],
+        "approvals": [],
+        "trace": "cf8300a2acd8bec03043a05cd3b6deb9e80fcc57f9249edb3387a69ecb00c583",
+        "dispatch_consumption_sha256": "96e34989209b39adfbc4647b446432faa6953b2aea893462ae248947b65cf6d0",
+        "project_pages": [[2, "full", 161], [3, "full", 161]],
+        "visible": [[1, ["source_lookup"]]]
+      },
+      "share": {
+        "parent": 6,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 1,
+        "tools": [["fs.read", true], ["fs.read", true], ["task.notes", true], ["project.memory", true]],
+        "requests_bytes": [113335, 113347],
+        "approvals": [["project.memory", true]],
+        "trace": "af3cac867e70c67d935a1e2485c376695ca47b2f049ebb36220f69fbedb1cdca",
+        "dispatch_consumption_sha256": "53f7dc026fbef2db721b246332006f72b6e2ed2d057c451289eb3e03b62ab9f9",
+        "visible": [[1, ["source_lookup"]], [3, ["lesson_candidate"]]],
+        "details": [
+          [
+            1,
+            {
+              "source_lookup": {
+                "find_source": {"literal": true, "pattern": "HarborRoute"},
+                "optional": "If you need locations, use the available workspace text search. Capability discovery lists tools. Respect the requested scope and verify relevant matches."
+              }
+            }
+          ],
+          [
+            3,
+            {
+              "lesson_candidate": {
+                "candidate": "temp5",
+                "optional": "Skip if done. No reread needed. To save these locations locally, use task.notes retain alone now with candidate and new id, or edit the plan. Sharing requires approval.",
+                "proposal": {
+                  "expected_revision": 0,
+                  "op": "plan",
+                  "plan": {
+                    "kind": "guide",
+                    "ranges": [{"end_line": 5, "path": "harbor/policy.py", "start_line": 3}, {"end_line": 5, "path": "harbor/dispatch.py", "start_line": 4}]
+                  },
+                  "text": "Selected references to `HarborRoute`. Check their meaning at these locations."
+                },
+                "source": "selected_lines"
+              }
+            }
+          ]
+        ]
+      },
+      "returned": {
+        "parent": 5,
+        "child": 0,
+        "answer": "{\"lane\": \"quartz\", \"timeout\": 47, \"alert\": \"cobalt\"}",
+        "reads": [["harbor/policy.py", 3, 5, false], ["harbor/dispatch.py", 4, 5, false]],
+        "note_writes": 0,
+        "tools": [["project.memory", true], ["fs.read", true], ["fs.read", true]],
+        "requests_bytes": [89477, 89487],
+        "approvals": [],
+        "trace": "53bc275f443b87edb9cc09daae744752562cbd208f84d1b8b7b06e88e15b19b2",
+        "dispatch_consumption_sha256": "242b2e25582405537a0df5c03030811d5b30cb1ad69fcf26897f6162deaadef5",
+        "project_pages": [[2, "summary", 934], [3, "summary", 934], [4, "summary", 934], [5, "summary", 934]],
+        "hits": [["sources_unchanged", "source_bound", "routing", []]],
+        "visible": [[1, ["project_memory_lead"]], [2, ["source_guide"]], [3, ["source_guide"]], [4, ["source_guide"]]],
+        "details": [
+          [
+            1,
+            {
+              "project_memory_lead": {
+                "alternative": "For direct workspace text search, use find_source within the requested scope. Capability discovery only lists tools.",
+                "basis": "directive",
+                "find_source": {"literal": true, "pattern": "HarborRoute"},
+                "guide_files": 2,
+                "lookup": {"limit": 1, "op": "search", "query": "pub0"},
+                "matched_terms": ["harbor", "harborroute"],
+                "optional": "To find likely files and lines, use project memory search with lookup. Verify current contents. Skip if you know the paths."
+              }
+            }
+          ],
+          [
+            2,
+            {
+              "source_guide": {
+                "choice": "On one read, keep_lines can select lines from that page and earlier reads. [] clears the selection and dismisses this guide.",
+                "guidance": "Optional locations only. Inspect the lines you need with fs.read. A location cannot establish the answer. Search with view=full for the publication evidence.",
+                "id": "routing",
+                "in_request": [],
+                "not_in_request": [{"end_line": 5, "path": "harbor/policy.py", "start_line": 3}, {"end_line": 5, "path": "harbor/dispatch.py", "start_line": 4}],
+                "revision": 1,
+                "selected": []
+              }
+            }
+          ],
+          [
+            3,
+            {
+              "source_guide": {
+                "choice": "On one read, keep_lines can select lines from that page and earlier reads. [] clears the selection and dismisses this guide.",
+                "guidance": "Optional locations only. Inspect the lines you need with fs.read. A location cannot establish the answer. Search with view=full for the publication evidence.",
+                "id": "routing",
+                "in_request": ["harbor/policy.py:3-5"],
+                "not_in_request": [{"end_line": 5, "path": "harbor/dispatch.py", "start_line": 4}],
+                "revision": 1,
+                "selected": ["harbor/policy.py:3-5"]
+              }
+            }
+          ],
+          [
+            4,
+            {
+              "source_guide": {
+                "choice": "On one read, keep_lines can select lines from that page and earlier reads. [] clears the selection and dismisses this guide.",
+                "guidance": "Optional locations only. Inspect the lines you need with fs.read. A location cannot establish the answer. Search with view=full for the publication evidence.",
+                "id": "routing",
+                "in_request": ["harbor/policy.py:3-5", "harbor/dispatch.py:4-5"],
+                "not_in_request": [],
+                "revision": 1,
+                "selected": ["harbor/policy.py:3-5", "harbor/dispatch.py:4-5"]
+              }
+            }
+          ]
+        ]
+      },
+      "direct": {
+        "parent": 5,
+        "child": 0,
+        "answer": "{\"lane\": \"quartz\", \"timeout\": 47, \"alert\": \"cobalt\"}",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 0,
+        "tools": [["search.grep", true], ["fs.read", true], ["fs.read", true]],
+        "requests_bytes": [84691, 84701],
+        "approvals": [],
+        "trace": "6bcd6d3a4df8aeb0c908f6eefd9ba6f6d06e79bd7d6fe064b600b8ea2f4862ba",
+        "dispatch_consumption_sha256": "510155841384fa53de2cf2416c336b61f838d11eb0714b024f820f69282d25cf",
+        "visible": [[1, ["project_memory_lead"]]],
+        "details": [
+          [
+            1,
+            {
+              "project_memory_lead": {
+                "alternative": "For direct workspace text search, use find_source within the requested scope. Capability discovery only lists tools.",
+                "basis": "directive",
+                "find_source": {"literal": true, "pattern": "HarborRoute"},
+                "guide_files": 2,
+                "lookup": {"limit": 1, "op": "search", "query": "pub0"},
+                "matched_terms": ["harbor", "harborroute"],
+                "optional": "To find likely files and lines, use project memory search with lookup. Verify current contents. Skip if you know the paths."
+              }
+            }
+          ]
+        ]
+      },
+      "guide-only": {
+        "parent": 3,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [],
+        "note_writes": 0,
+        "tools": [["project.memory", true]],
+        "requests_bytes": [48263, 48269],
+        "approvals": [],
+        "trace": "75b7bb8326e882ee2e3efb5b33f8a6404a8972e0549ab571836e37f63ab86127",
+        "dispatch_consumption_sha256": "aedb8dc2510bf80bdb97fe838ce413c3e0f41fea37ff1d6175ba0ae62528250e",
+        "project_pages": [[2, "summary", 934], [3, "summary", 934]],
+        "hits": [["sources_unchanged", "source_bound", "routing", []]],
+        "visible": [[1, ["project_memory_lead"]], [2, ["source_guide"]], [3, ["source_guide"]]]
+      },
+      "full": {
+        "parent": 3,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [],
+        "note_writes": 0,
+        "tools": [["project.memory", true]],
+        "requests_bytes": [52340, 52346],
+        "approvals": [],
+        "trace": "c848be555e881c6709d3238eef63dbee12d3a685422e7e4f459a70af1e14898d",
+        "dispatch_consumption_sha256": "e44b9174d40c2b90e111191749f0bb88b7c0c056826244164a76e41fd1a990f9",
+        "project_pages": [[2, "full", 2334], [3, "full", 2334]],
+        "hits": [["sources_unchanged", "source_bound", "routing", []]],
+        "visible": [[1, ["project_memory_lead"]], [2, ["source_guide"]], [3, ["source_guide"]]]
+      },
+      "summary": {
+        "parent": 3,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [],
+        "note_writes": 0,
+        "tools": [["project.memory", true]],
+        "requests_bytes": [48150, 48156],
+        "approvals": [],
+        "trace": "f41e4327c97e4cff92417675eaac4e81be8b3a7af8c3175bd1915ed78b0f6d45",
+        "dispatch_consumption_sha256": "2810a8e19aeb7f4f8c26b3480a9114703257083278024851fe370e7185fdbd51",
+        "project_pages": [[2, "summary", 934], [3, "summary", 934]],
+        "hits": [["sources_unchanged", "source_bound", "routing", []]],
+        "visible": [[1, ["project_memory_lead"]]]
+      },
+      "dismiss": {
+        "parent": 4,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/dispatch.py", 4, 5, false]],
+        "note_writes": 0,
+        "tools": [["project.memory", true], ["fs.read", true]],
+        "requests_bytes": [67478, 67486],
+        "approvals": [],
+        "trace": "205c2905f1d8b5214b83ea461211693c4ae071fd30e6a838dcc5a2494381e7b2",
+        "dispatch_consumption_sha256": "d3437cc13d9a2f205abde750bd3f3601156c9fd313f29bb70584fdaf45ad5fd5",
+        "project_pages": [[2, "summary", 934], [3, "summary", 934], [4, "summary", 934]],
+        "hits": [["sources_unchanged", "source_bound", "routing", []]],
+        "visible": [[1, ["project_memory_lead"]], [2, ["source_guide"]]]
+      },
+      "partial": {
+        "parent": 4,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 3, 4, false]],
+        "note_writes": 0,
+        "tools": [["project.memory", true], ["fs.read", true]],
+        "requests_bytes": [68617, 68625],
+        "approvals": [],
+        "trace": "d749a04f4e57a95b6946f4dba023ae1bc1dc70a87e8e501376b6b8b97474bd71",
+        "dispatch_consumption_sha256": "777bb48e7132a2b4a36cf55861d29048f3496b25d461369c506bb323c2d48f13",
+        "project_pages": [[2, "summary", 934], [3, "summary", 934], [4, "summary", 934]],
+        "hits": [["sources_unchanged", "source_bound", "routing", []]],
+        "visible": [[1, ["project_memory_lead"]], [2, ["source_guide"]], [3, ["source_guide"]], [4, ["source_guide"]]],
+        "details": [
+          [
+            1,
+            {
+              "project_memory_lead": {
+                "alternative": "For direct workspace text search, use find_source within the requested scope. Capability discovery only lists tools.",
+                "basis": "directive",
+                "find_source": {"literal": true, "pattern": "HarborRoute"},
+                "guide_files": 2,
+                "lookup": {"limit": 1, "op": "search", "query": "pub0"},
+                "matched_terms": ["harbor", "harborroute", "policy", "their"],
+                "optional": "To find likely files and lines, use project memory search with lookup. Verify current contents. Skip if you know the paths."
+              }
+            }
+          ],
+          [
+            2,
+            {
+              "source_guide": {
+                "choice": "On one read, keep_lines can select lines from that page and earlier reads. [] clears the selection and dismisses this guide.",
+                "guidance": "Optional locations only. Inspect the lines you need with fs.read. A location cannot establish the answer. Search with view=full for the publication evidence.",
+                "id": "routing",
+                "in_request": [],
+                "not_in_request": [{"end_line": 5, "path": "harbor/policy.py", "start_line": 3}, {"end_line": 5, "path": "harbor/dispatch.py", "start_line": 4}],
+                "revision": 1,
+                "selected": []
+              }
+            }
+          ],
+          [
+            3,
+            {
+              "source_guide": {
+                "choice": "On one read, keep_lines can select lines from that page and earlier reads. [] clears the selection and dismisses this guide.",
+                "guidance": "Optional locations only. Inspect the lines you need with fs.read. A location cannot establish the answer. Search with view=full for the publication evidence.",
+                "id": "routing",
+                "in_request": [],
+                "not_in_request": [{"end_line": 5, "path": "harbor/policy.py", "start_line": 3}, {"end_line": 5, "path": "harbor/dispatch.py", "start_line": 4}],
+                "revision": 1,
+                "selected": []
+              }
+            }
+          ],
+          [
+            4,
+            {
+              "source_guide": {
+                "guidance": "Check whether the evidence already supports the answer. Report concrete gaps. No need to visit every location.",
+                "id": "routing",
+                "in_request": [],
+                "not_in_request": [{"end_line": 5, "path": "harbor/policy.py", "start_line": 3}, {"end_line": 5, "path": "harbor/dispatch.py", "start_line": 4}],
+                "revision": 1
+              }
+            }
+          ]
+        ]
+      },
+      "learn": {
+        "parent": 3,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [],
+        "note_writes": 0,
+        "tools": [["project.memory", true]],
+        "requests_bytes": [47981, 47987],
+        "approvals": [],
+        "trace": "17c264fec3a6b4892677cef3474ff9202bc0483487f9bcb8f1d50f65b30e1fd2",
+        "dispatch_consumption_sha256": "8c5bc168847c284ccc65bdfaa07170d68852215c7947467013353f3dc0d43997",
+        "project_pages": [[2, "full", 2334], [3, "full", 2334]],
+        "hits": [["sources_unchanged", "source_bound", "routing", []]],
+        "visible": [[1, ["project_memory_lead"]]]
+      },
+      "stale": {
+        "parent": 4,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 7, true]],
+        "note_writes": 0,
+        "tools": [["project.memory", true], ["fs.read", true]],
+        "requests_bytes": [71072, 71080],
+        "approvals": [],
+        "trace": "e8a4226d9eab302c6f62ce4d0c8ce34b8a5b63ad1a4d0219e8c6282ffb255961",
+        "dispatch_consumption_sha256": "72844fe4eeb053d32a58ac86c9d4a079077da71ed847f636abca32e884cd21e9",
+        "project_pages": [[2, "full", 2200], [3, "full", 2200], [4, "full", 2200]],
+        "hits": [["source_changed", "source_bound", "routing", ["harbor/policy.py"]]],
+        "visible": [[1, ["project_memory_lead"]]]
+      }
+    },
+    "choices": {
+      "unedited": {
+        "parent": 6,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true], ["harbor/archive.py", 1, 3, true], ["harbor/header.py", 1, 2, true]],
+        "note_writes": 0,
+        "tools": [["fs.read", true], ["fs.read", true], ["fs.read", true], ["fs.read", true]],
+        "requests_bytes": [105859, 105871],
+        "approvals": [],
+        "trace": "48b920994418be581b858487b829f5b6fda16f9911c5338548ecbab1f91542d9",
+        "dispatch_consumption_sha256": "97621b60650199cd09d1d8115c8770166b12e762a158caef41cab992fbe2c526",
+        "visible": [[1, ["source_lookup"]], [5, ["lesson_candidate"]]]
+      },
+      "legacy": {
+        "parent": 5,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 0,
+        "tools": [["fs.read", true], ["fs.read", true], ["task.notes", false]],
+        "requests_bytes": [80494, 80504],
+        "approvals": [],
+        "trace": "7a3250e8ed5b5a18afb6a548a83dff7e3fe840093c1b6eb9b776627064b3d8d9",
+        "dispatch_consumption_sha256": "8ae158073e3bf95883b3e3758631ade36c2817dd72229d67fc692cc38c3ec75c",
+        "visible": []
+      },
+      "disabled": {
+        "parent": 5,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 0,
+        "tools": [["fs.read", true], ["fs.read", true], ["task.notes", false]],
+        "requests_bytes": [65848, 65858],
+        "approvals": [],
+        "trace": "52206c5288b3161c7cbd844e50b607fa079391454fccfb59dc3ceeacf8a21344",
+        "dispatch_consumption_sha256": "50774bab42ea166d54a35544aca46f1198209aa4f7acc4cfb0a084173908271b",
+        "visible": []
+      },
+      "outside": {
+        "parent": 5,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 0,
+        "tools": [["fs.read", true], ["fs.read", true], ["task.notes", false]],
+        "requests_bytes": [85034, 85044],
+        "approvals": [],
+        "trace": "17942a8608618c65bb037f8d3ca035dddbf21ee0d7c9f0c023301428d51dceaf",
+        "dispatch_consumption_sha256": "2d8bac887b980d6e882eecd2b324f0ca6d60d0f79efbcbefef6e00c317a58169",
+        "visible": [[1, ["source_lookup"]], [3, ["lesson_candidate"]]],
+        "details": [
+          [
+            1,
+            {
+              "source_lookup": {
+                "find_source": {"literal": true, "pattern": "HarborRoute"},
+                "optional": "If you need locations, use the available workspace text search. Capability discovery lists tools. Respect the requested scope and verify relevant matches."
+              }
+            }
+          ],
+          [
+            3,
+            {
+              "lesson_candidate": {
+                "candidate": "temp7",
+                "optional": "Skip if done. No reread needed. To save these locations locally, use task.notes retain alone now with candidate and new id, or edit the plan. Sharing requires approval.",
+                "proposal": {
+                  "expected_revision": 0,
+                  "op": "plan",
+                  "plan": {
+                    "kind": "guide",
+                    "ranges": [{"end_line": 5, "path": "harbor/policy.py", "start_line": 3}, {"end_line": 5, "path": "harbor/dispatch.py", "start_line": 4}]
+                  },
+                  "text": "Selected references to `HarborRoute`. Check their meaning at these locations."
+                },
+                "source": "selected_lines"
+              }
+            }
+          ]
+        ]
+      },
+      "too-late": {
+        "parent": 5,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 0,
+        "tools": [["fs.read", true], ["fs.read", true], ["task.notes", false]],
+        "requests_bytes": [85030, 85040],
+        "approvals": [],
+        "trace": "9e4c0b1cf1841562907c839c8398d2c926b580503e774137b8aa80c60518ba54",
+        "dispatch_consumption_sha256": "f4e97f424ae8e25701b3842d9e4b1e22ec249529378928358eed3dae485f3002",
+        "visible": [[1, ["source_lookup"]], [3, ["lesson_candidate"]]]
+      },
+      "past-eof": {
+        "parent": 5,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 0,
+        "tools": [["fs.read", true], ["fs.read", true], ["task.notes", false]],
+        "requests_bytes": [84781, 84791],
+        "approvals": [],
+        "trace": "ef0f607a12deaea469236785f74fb39909c9d07200dac73fec8067acd396e04f",
+        "dispatch_consumption_sha256": "1e34eec4ae3d1d24ebb080cf33f83803428d96310e009f73742172ec140d3344",
+        "visible": [[1, ["source_lookup"]]]
+      },
+      "partial": {
+        "parent": 5,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 3, 5, false], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 0,
+        "tools": [["fs.read", true], ["fs.read", true], ["task.notes", false]],
+        "requests_bytes": [85492, 85502],
+        "approvals": [],
+        "trace": "e18c16380f5576d3bd2d9b9cc36a97fd4b5a9323e9c9e467b63e94e52e47f48f",
+        "dispatch_consumption_sha256": "86c9c28a91939eb773b0b049bffab4f529637f52186a3ec3e2973c282d81b4cf",
+        "visible": [[1, ["source_lookup"]]],
+        "details": [
+          [
+            1,
+            {
+              "source_lookup": {
+                "find_source": {"literal": true, "pattern": "HarborRoute"},
+                "optional": "If you need locations, use the available workspace text search. Capability discovery lists tools. Respect the requested scope and verify relevant matches."
+              }
+            }
+          ]
+        ]
+      },
+      "unselected": {
+        "parent": 5,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 1,
+        "tools": [["fs.read", true], ["fs.read", true], ["task.notes", true]],
+        "requests_bytes": [89822, 89832],
+        "approvals": [],
+        "trace": "13037ed5603c8dbc2c353dc9b3043e1bf450b5d3fa3d41ee6463e98c9e85f836",
+        "dispatch_consumption_sha256": "dd0c5b9d332926ed49407accef5da791d239c62be314bf661d13a720485a8ca6",
+        "visible": [[1, ["source_lookup"]]]
+      },
+      "edited": {
+        "parent": 5,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 1,
+        "tools": [["fs.read", true], ["fs.read", true], ["task.notes", true]],
+        "requests_bytes": [92014, 92024],
+        "approvals": [],
+        "trace": "6a541de7ca519a73bb2323caed7ad50a044f15650457f130238d29a3c07db8de",
+        "dispatch_consumption_sha256": "abe72e372d82b54687da7901a7cb987950ecde7915aa9d069b0a3dbbd506cf3a",
+        "visible": [[1, ["source_lookup"]], [3, ["lesson_candidate"]]],
+        "details": [
+          [
+            1,
+            {
+              "source_lookup": {
+                "find_source": {"literal": true, "pattern": "HarborRoute"},
+                "optional": "If you need locations, use the available workspace text search. Capability discovery lists tools. Respect the requested scope and verify relevant matches."
+              }
+            }
+          ],
+          [
+            3,
+            {
+              "lesson_candidate": {
+                "candidate": "temp9",
+                "optional": "Skip if done. No reread needed. To save these locations locally, use task.notes retain alone now with candidate and new id, or edit the plan. Sharing requires approval.",
+                "proposal": {
+                  "expected_revision": 0,
+                  "op": "plan",
+                  "plan": {
+                    "kind": "guide",
+                    "ranges": [{"end_line": 5, "path": "harbor/policy.py", "start_line": 3}, {"end_line": 5, "path": "harbor/dispatch.py", "start_line": 4}]
+                  },
+                  "text": "Selected references to `HarborRoute`. Check their meaning at these locations."
+                },
+                "source": "selected_lines"
+              }
+            }
+          ]
+        ]
+      },
+      "decision": {
+        "parent": 5,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 0,
+        "tools": [["fs.read", true], ["fs.read", true], ["task.notes", false]],
+        "requests_bytes": [84844, 84854],
+        "approvals": [],
+        "trace": "70e93a9f16c0256478eed18894b70b43ddb2ddd1364f60dbf1e3e79f6f151af6",
+        "dispatch_consumption_sha256": "1f5b9135fde2293a044866372368ad2a637a6f92ba12188a854aa5da76e17c6f",
+        "visible": [[1, ["source_lookup"]], [3, ["lesson_candidate"]]]
+      },
+      "wrong": {
+        "parent": 5,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 0,
+        "tools": [["fs.read", true], ["fs.read", true], ["task.notes", false]],
+        "requests_bytes": [84494, 84504],
+        "approvals": [],
+        "trace": "4c3d201024413e40bd414cde6c3ac72a94297a1962e5b09e5a6fd77ae16fe31e",
+        "dispatch_consumption_sha256": "754438567a160ebb38ff8f00e178ad4f9122d59aae188a514ef5f81ad9a6b5dd",
+        "visible": [[1, ["source_lookup"]], [3, ["lesson_candidate"]]]
+      },
+      "expired": {
+        "parent": 6,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 0,
+        "tools": [["fs.read", true], ["fs.read", true], ["task.notes", true], ["task.notes", false]],
+        "requests_bytes": [102513, 102525],
+        "approvals": [],
+        "trace": "8722f7d590c18201d6e1e50932fe24832624ec7da54771835310a7d2604a4acc",
+        "dispatch_consumption_sha256": "5b5c5e687aadb3732c62a6db23fb6a01ff5b32494ebe83a3a6bf14203072febf",
+        "visible": [[1, ["source_lookup"]], [3, ["lesson_candidate"]]]
+      },
+      "raced": {
+        "parent": 6,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true], ["harbor/policy.py", 1, 6, true]],
+        "note_writes": 0,
+        "tools": [["fs.read", true], ["fs.read", true], ["task.notes", false], ["fs.read", true]],
+        "requests_bytes": [103060, 103072],
+        "approvals": [],
+        "trace": "ed3e495735dd950971db0a9ac535dac0457799f9cb57e7982d14bceab4fc0a53",
+        "dispatch_consumption_sha256": "c6aed57ffe02f4a4fac60ed3a14af534dc3b2a6d915e30e92c5659635005919a",
+        "range_references": [[5, "harbor/policy.py", [3, 5]], [6, "harbor/policy.py", [3, 5]]],
+        "visible": [[1, ["source_lookup"]], [3, ["lesson_candidate"]]]
+      }
+    },
+    "versions": {
+      "before": {
+        "parent": 6,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 1,
+        "tools": [["fs.read", true], ["fs.read", true], ["task.notes", true], ["project.memory", true]],
+        "requests_bytes": [113375, 113387],
+        "approvals": [["project.memory", true]],
+        "trace": "6557f79325eeb2385198efeebe54c128e900c5576d13e2cd564d79587a690997",
+        "dispatch_consumption_sha256": "eaa2326b5bf96e5f37a4e37c5b7d6b8c442069ea08849024d6230137307bcfa3",
+        "visible": [[1, ["source_lookup"]], [3, ["lesson_candidate"]]]
+      },
+      "reader": {
+        "parent": 3,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [],
+        "note_writes": 0,
+        "tools": [["project.memory", true]],
+        "requests_bytes": [49205, 49211],
+        "approvals": [],
+        "trace": "6406fa3075b89c5fcf3b9d5f5af29d3390a716061379c27b89e3cb27067d3ecb",
+        "dispatch_consumption_sha256": "07919f2724c4f4fa583e94c440bc160b2f46fce14d77fefa492e86f6dda3134f",
+        "project_pages": [[2, "summary", 935], [3, "summary", 935]],
+        "hits": [["sources_unchanged", "source_bound", "routing", []]],
+        "visible": [[1, ["project_memory_lead"]], [2, ["source_guide"]], [3, ["source_guide"]]]
+      },
+      "replace": {
+        "parent": 5,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 1,
+        "tools": [["fs.read", true], ["fs.read", true], ["task.notes", true], ["project.memory", true]],
+        "requests_bytes": [101127, 101137],
+        "approvals": [["project.memory", true]],
+        "trace": "44f694ca1dd57680d141198cc0a6cbc4b8134243d0eae2bdc638ee085c22e410",
+        "dispatch_consumption_sha256": "c84cc28eaba990e212732ed1a793a4e51b9f05d9c56b671c370b721693f434ee",
+        "visible": [[1, ["project_memory_lead"]]]
+      },
+      "new-head": {
+        "parent": 3,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [],
+        "note_writes": 0,
+        "tools": [["project.memory", true]],
+        "requests_bytes": [49104, 49110],
+        "approvals": [],
+        "trace": "b30b4af0aa64efee13c69cfa2cd545982c60542e27bb51f4374beacbc980d9bd",
+        "dispatch_consumption_sha256": "424da79873d473f05d84237932d844c8a04ff5c32270f05f99be4f397c2bc3de",
+        "project_pages": [[2, "summary", 942], [3, "summary", 942]],
+        "hits": [["sources_unchanged", "source_bound", "routing", []]],
+        "visible": [[1, ["project_memory_lead"]], [2, ["source_guide"]], [3, ["source_guide"]]]
+      },
+      "cas": {
+        "parent": 4,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 0,
+        "tools": [["fs.read", true], ["fs.read", true], ["task.notes", false]],
+        "requests_bytes": [83789, 83797],
+        "approvals": [],
+        "trace": "b8beb055fbb2a1dc24c4cf4eb70b2a350bb6e4a752eb99be3240c4de14b3fc61",
+        "dispatch_consumption_sha256": "554b755aac32641c50ecce0fea1547d22a86187e86909298c1d0dcd67c1bd26c",
+        "visible": [[1, ["project_memory_lead"]]],
+        "details": [
+          [
+            1,
+            {
+              "project_memory_lead": {
+                "alternative": "For direct workspace text search, use find_source within the requested scope. Capability discovery only lists tools.",
+                "basis": "directive",
+                "find_source": {"literal": true, "pattern": "HarborRoute"},
+                "guide_files": 2,
+                "lookup": {"limit": 1, "op": "search", "query": "pub1"},
+                "matched_terms": ["delivery", "harbor", "harborroute", "policy"],
+                "optional": "To find likely files and lines, use project memory search with lookup. Verify current contents. Skip if you know the paths."
+              }
+            }
+          ]
+        ]
+      },
+      "withdraw": {
+        "parent": 2,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [],
+        "note_writes": 0,
+        "tools": [["project.memory", true]],
+        "requests_bytes": [37920, 37924],
+        "approvals": [["project.memory", true]],
+        "trace": "0763d681e00f3da67b48bd62557bf2a252f0a42b835b4e2d5749be5facbb445c",
+        "dispatch_consumption_sha256": "1ea4b5161e8cca24c8b3834931d9cced6cbd9cffb0fddd10884355e0f6d50c68",
+        "visible": [[1, ["project_memory_lead"]]]
+      },
+      "retired": {
+        "parent": 3,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [],
+        "note_writes": 0,
+        "tools": [["project.memory", true]],
+        "requests_bytes": [46066, 46072],
+        "approvals": [],
+        "trace": "beaeac88fa92beac4b0ea4d79710f59dfaa7f9bf3e45a3b8c9a1dec2f3c9461d",
+        "dispatch_consumption_sha256": "f063ec963c93bdbd0e53012d87b5d81ff6896ce2c28db417bc4d533e20a6bdea",
+        "project_pages": [[2, "full", 161], [3, "full", 161]],
+        "visible": [[1, ["source_lookup"]]]
+      }
+    },
+    "ambiguous": {
+      "one": {
+        "parent": 6,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 1,
+        "tools": [["fs.read", true], ["fs.read", true], ["task.notes", true], ["project.memory", true]],
+        "requests_bytes": [112905, 112917],
+        "approvals": [["project.memory", true]],
+        "trace": "69900449901758176ae90c51994cb681806851c16b71d406cb72c6f3d2c79c2b",
+        "dispatch_consumption_sha256": "d97ce57f0ba6c7075906b1eaf4ad8c091f18f0d188a720cbcec1d8cb605c53d5",
+        "visible": [[1, ["source_lookup"]]]
+      },
+      "two": {
+        "parent": 6,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 1,
+        "tools": [["fs.read", true], ["fs.read", true], ["task.notes", true], ["project.memory", true]],
+        "requests_bytes": [113252, 113264],
+        "approvals": [["project.memory", true]],
+        "trace": "541ab4a59d98e3432423239ff57472e5b6988a6a114662bdc22821a07ee409bc",
+        "dispatch_consumption_sha256": "5a9716556397734a73ee5bfd287bd9ed3bb21bde944259b0b64d9887daf0ba7e",
+        "visible": [[1, ["project_memory_lead"]]]
+      },
+      "two-matches": {
+        "parent": 3,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [],
+        "note_writes": 0,
+        "tools": [["project.memory", true]],
+        "requests_bytes": [55926, 55932],
+        "approvals": [],
+        "trace": "d2fbb36dcba295a3728838062f8086e8765e1c698be6307aeb5db24422304d56",
+        "dispatch_consumption_sha256": "969abb42224c245d3a57322298c6007e599ba06118c801597e006d30d2debc00",
+        "project_pages": [[2, "full", 4466], [3, "full", 4466]],
+        "hits": [["sources_unchanged", "source_bound", "routing", []], ["sources_unchanged", "source_bound", "routing", []]],
+        "visible": [[1, ["project_memory_lead"]]]
+      },
+      "compare": {
+        "parent": 3,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [],
+        "note_writes": 0,
+        "tools": [["project.memory", true]],
+        "requests_bytes": [49812, 49818],
+        "approvals": [],
+        "trace": "a22f749093931a87d8facb3812154a5d8a137071956c690d0486e9ae305060ba",
+        "dispatch_consumption_sha256": "58dc7d20dc3ef5a2007cd56433b31bbff5a3747175a719a68f9531a99d3ecc5e",
+        "project_pages": [[2, "summary", 1657], [3, "summary", 1657]],
+        "hits": [["sources_unchanged", "source_bound", "routing", []], ["sources_unchanged", "source_bound", "routing", []]],
+        "visible": [[1, ["project_memory_lead"]]],
+        "details": [
+          [
+            1,
+            {
+              "project_memory_lead": {
+                "alternative": "For direct workspace text search, use find_source within the requested scope. Capability discovery only lists tools.",
+                "basis": "directive",
+                "find_source": {"literal": true, "pattern": "HarborRoute"},
+                "lookup": {"limit": 4, "op": "search", "query": "delivery harbor harborroute policy", "view": "summary"},
+                "matched_terms": ["delivery", "harbor", "harborroute", "policy"],
+                "optional": "Multiple related publications. Compare summaries with project memory search before choosing an exact ID. Check current sources.",
+                "related_records": 2
+              }
+            }
+          ]
+        ]
+      },
+      "one-of-two": {
+        "parent": 3,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [],
+        "note_writes": 0,
+        "tools": [["project.memory", true]],
+        "requests_bytes": [51396, 51402],
+        "approvals": [],
+        "trace": "0c5ee6ad32e81c66e3e2baed25c88cef2763858b9a0ad04dcdc289440d5dc1b4",
+        "dispatch_consumption_sha256": "a5bf1266a22ea38aa3e97a53e2a1cd46ca287f7758738056449501031c8da41a",
+        "project_pages": [[2, "full", 2409], [3, "full", 2409]],
+        "hits": [["sources_unchanged", "source_bound", "routing", []]],
+        "visible": [[1, ["project_memory_lead"]]]
+      }
+    },
+    "research": {
+      "scope": {
+        "parent": 5,
+        "child": 3,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 4, 5, false]],
+        "note_writes": 0,
+        "tools": [["fs.read", true], ["fs.read", true], ["research.request", true]],
+        "requests_bytes": [100901, 100911],
+        "approvals": [],
+        "trace": "05d5b685a8c210f9a0b6ce254bbebe3866e486a7c6f4b13b5036a4ca95b68fe0",
+        "dispatch_consumption_sha256": "63d2f008b127676702a4d694b14b5b462c9f58e351ac2557754f0bcadffae98d",
+        "scopes": [
+          [1, {"available_paths": ["harbor/dispatch.py", "harbor/policy.py"], "max_child_decisions": 5, "optional": true, "tool": "research.request"}],
+          [
+            2,
+            {
+              "available_paths": ["harbor/dispatch.py", "harbor/policy.py"],
+              "guidance": "One-based path positions in this request. Delegate only a gap or an independent check worth the shared decisions. Skip if supported.",
+              "max_child_decisions": 5,
+              "optional": true,
+              "part_in_parent": [],
+              "tool": "research.request",
+              "whole_in_parent": [2]
+            }
+          ],
+          [
+            3,
+            {
+              "available_paths": ["harbor/dispatch.py", "harbor/policy.py"],
+              "guidance": "One-based path positions in this request. Delegate only a gap or an independent check worth the shared decisions. Skip if supported.",
+              "max_child_decisions": 5,
+              "optional": true,
+              "part_in_parent": [1],
+              "tool": "research.request",
+              "whole_in_parent": [2]
+            }
+          ]
+        ],
+        "visible": [
+          [1, ["source_lookup"]],
+          [7, ["research_evidence", "research_effort", "research_coverage"]],
+          [8, ["research_evidence", "research_effort", "research_coverage"]]
+        ],
+        "details": [
+          [
+            1,
+            {
+              "source_lookup": {
+                "find_source": {"literal": true, "pattern": "HarborRoute"},
+                "optional": "If you need locations, use the available workspace text search. Capability discovery lists tools. Respect the requested scope and verify relevant matches."
+              }
+            }
+          ],
+          [
+            7,
+            {
+              "research_evidence": {
+                "claims": [
+                  ["harbor/policy.py", 4, 5, "The defaults select the regular lane and timeout.", "    lane = \"quartz\"\n    timeout = 47"],
+                  ["harbor/dispatch.py", 4, 5, "Alerts take a separate branch.", "def lane(alert):\n    return \"cobalt\" if alert else HarborRoute.lane"]
+                ],
+                "columns": ["path", "first", "last", "child_claim", "observed_lines"],
+                "guidance": "Only the cited lines were checked. Test the inference, including exceptions, before relying on it.",
+                "open": [],
+                "unsupported_citations": 0
+              },
+              "research_effort": {
+                "child_analysis_included": true,
+                "child_decisions_this_turn": 3,
+                "guidance": "Finish if supported. Check only gaps that could change the answer. Limits are ceilings, further calls may be unavailable.",
+                "max_additional_decisions": 17,
+                "observed_request_slots_including_this": 18
+              },
+              "research_coverage": {
+                "columns": ["path", "child", "first_child_gap", "parent_in_request"],
+                "failed_reads": 0,
+                "files": [["harbor/dispatch.py", "whole", null, "partial"], ["harbor/policy.py", "whole", null, "whole"]],
+                "guidance": "Compare the two columns separately. Check only gaps relevant to your answer. Coverage does not resolve the child's questions or verify conclusions."
+              }
+            }
+          ],
+          [
+            8,
+            {
+              "research_evidence": {
+                "claims": [
+                  ["harbor/policy.py", 4, 5, "The defaults select the regular lane and timeout.", "    lane = \"quartz\"\n    timeout = 47"],
+                  ["harbor/dispatch.py", 4, 5, "Alerts take a separate branch.", "def lane(alert):\n    return \"cobalt\" if alert else HarborRoute.lane"]
+                ],
+                "columns": ["path", "first", "last", "child_claim", "observed_lines"],
+                "guidance": "Only the cited lines were checked. Test the inference, including exceptions, before relying on it.",
+                "open": [],
+                "unsupported_citations": 0
+              },
+              "research_effort": {
+                "child_analysis_included": true,
+                "child_decisions_this_turn": 3,
+                "guidance": "Finish if supported. Check only gaps that could change the answer. Limits are ceilings, further calls may be unavailable.",
+                "max_additional_decisions": 16,
+                "observed_request_slots_including_this": 17
+              },
+              "research_coverage": {
+                "columns": ["path", "child", "first_child_gap", "parent_in_request"],
+                "failed_reads": 0,
+                "files": [["harbor/dispatch.py", "whole", null, "partial"], ["harbor/policy.py", "whole", null, "whole"]],
+                "guidance": "Compare the two columns separately. Check only gaps relevant to your answer. Coverage does not resolve the child's questions or verify conclusions."
+              }
+            }
+          ]
+        ]
+      },
+      "gaps": {
+        "parent": 4,
+        "child": 2,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true]],
+        "note_writes": 0,
+        "tools": [["research.request", true], ["fs.read", true]],
+        "requests_bytes": [76260, 76268],
+        "approvals": [],
+        "trace": "c700bc5b1c2a91d950404863b384ac3dd73d15ec5614d341c1b9854569140bfe",
+        "dispatch_consumption_sha256": "c935c97b3524a67e35f296330824bfc1c9582b9f535cd25f0189800f742835e8",
+        "scopes": [[1, {"available_paths": ["harbor/dispatch.py", "harbor/policy.py"], "max_child_decisions": 5, "optional": true, "tool": "research.request"}]],
+        "visible": [
+          [1, ["source_lookup"]],
+          [4, ["research_evidence", "research_effort", "research_coverage"]],
+          [5, ["research_evidence", "research_effort", "research_coverage"]],
+          [6, ["research_evidence", "research_effort", "research_coverage"]]
+        ],
+        "details": [
+          [
+            1,
+            {
+              "source_lookup": {
+                "find_source": {"literal": true, "pattern": "HarborRoute"},
+                "optional": "If you need locations, use the available workspace text search. Capability discovery lists tools. Respect the requested scope and verify relevant matches."
+              }
+            }
+          ],
+          [
+            4,
+            {
+              "research_evidence": {
+                "claims": [],
+                "columns": ["path", "first", "last", "child_claim", "observed_lines"],
+                "guidance": "Only the cited lines were checked. Test the inference, including exceptions, before relying on it.",
+                "open": ["Does the active policy have any overrides?"],
+                "unsupported_citations": 2
+              },
+              "research_effort": {
+                "child_analysis_included": true,
+                "child_decisions_this_turn": 2,
+                "guidance": "Finish if supported. Check only gaps that could change the answer. Limits are ceilings, further calls may be unavailable.",
+                "max_additional_decisions": 20,
+                "observed_request_slots_including_this": 21
+              },
+              "research_coverage": {
+                "columns": ["path", "child", "first_child_gap", "parent_in_request"],
+                "failed_reads": 0,
+                "files": [["harbor/dispatch.py", "unread", null, "absent"], ["harbor/policy.py", "partial", 3, "absent"]],
+                "guidance": "Compare the two columns separately. Check only gaps relevant to your answer. Coverage does not resolve the child's questions or verify conclusions."
+              }
+            }
+          ],
+          [
+            5,
+            {
+              "research_evidence": {
+                "claims": [],
+                "columns": ["path", "first", "last", "child_claim", "observed_lines"],
+                "guidance": "Only the cited lines were checked. Test the inference, including exceptions, before relying on it.",
+                "open": ["Does the active policy have any overrides?"],
+                "unsupported_citations": 2
+              },
+              "research_effort": {
+                "child_analysis_included": true,
+                "child_decisions_this_turn": 2,
+                "guidance": "Finish if supported. Check only gaps that could change the answer. Limits are ceilings, further calls may be unavailable.",
+                "max_additional_decisions": 19,
+                "observed_request_slots_including_this": 20
+              },
+              "research_coverage": {
+                "columns": ["path", "child", "first_child_gap", "parent_in_request"],
+                "failed_reads": 0,
+                "files": [["harbor/dispatch.py", "unread", null, "absent"], ["harbor/policy.py", "partial", 3, "whole"]],
+                "guidance": "Compare the two columns separately. Check only gaps relevant to your answer. Coverage does not resolve the child's questions or verify conclusions."
+              }
+            }
+          ],
+          [
+            6,
+            {
+              "research_evidence": {
+                "claims": [],
+                "columns": ["path", "first", "last", "child_claim", "observed_lines"],
+                "guidance": "Only the cited lines were checked. Test the inference, including exceptions, before relying on it.",
+                "open": ["Does the active policy have any overrides?"],
+                "unsupported_citations": 2
+              },
+              "research_effort": {
+                "child_analysis_included": true,
+                "child_decisions_this_turn": 2,
+                "guidance": "Finish if supported. Check only gaps that could change the answer. Limits are ceilings, further calls may be unavailable.",
+                "max_additional_decisions": 18,
+                "observed_request_slots_including_this": 19
+              },
+              "research_coverage": {
+                "columns": ["path", "child", "first_child_gap", "parent_in_request"],
+                "failed_reads": 0,
+                "files": [["harbor/dispatch.py", "unread", null, "absent"], ["harbor/policy.py", "partial", 3, "whole"]],
+                "guidance": "Compare the two columns separately. Check only gaps relevant to your answer. Coverage does not resolve the child's questions or verify conclusions."
+              }
+            }
+          ]
+        ]
+      },
+      "limit": {
+        "parent": 3,
+        "child": 2,
+        "answer": "Inspection recorded.",
+        "reads": [],
+        "note_writes": 0,
+        "tools": [["research.request", true]],
+        "requests_bytes": [55687, 55693],
+        "approvals": [],
+        "trace": "5390a25b1e578ab9932c3e75c7234f39627c2acf30b146fe52e33d5e61c20c57",
+        "dispatch_consumption_sha256": "587b40e06c0d17aa95683c802910e51fc53603cf7bf96ca49fe76084b197a008",
+        "scopes": [[1, {"available_paths": ["harbor/dispatch.py", "harbor/policy.py"], "max_child_decisions": 5, "optional": true, "tool": "research.request"}]],
+        "visible": [[1, ["source_lookup"]], [4, ["research_effort", "research_coverage"]], [5, ["research_effort", "research_coverage"]]]
+      },
+      "one-page": {
+        "parent": 3,
+        "child": 2,
+        "answer": "Inspection recorded.",
+        "reads": [],
+        "note_writes": 0,
+        "tools": [["research.request", true]],
+        "requests_bytes": [55392, 55398],
+        "approvals": [],
+        "trace": "f2f77a9dc5e9d87cfe718fa3f4c340ded608dac8c64308d973c853c1e65e1213",
+        "dispatch_consumption_sha256": "4fb0c470e8ad4e19de9e6f6963ca56f79447f18610afd684cb1708a89aa34c71",
+        "scopes": [[1, {"available_paths": ["harbor/dispatch.py", "harbor/policy.py"], "max_child_decisions": 5, "optional": true, "tool": "research.request"}]],
+        "visible": [[1, ["source_lookup"]], [4, ["research_effort", "research_coverage"]], [5, ["research_effort", "research_coverage"]]]
+      },
+      "reserved": {
+        "parent": 3,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true]],
+        "note_writes": 0,
+        "tools": [["fs.read", true]],
+        "requests_bytes": [49222, 49228],
+        "approvals": [],
+        "trace": "fc05ead08e7f1657d61a5dcdc6b6fb4ce53a71e9337d1407e6bafe9c4b46c9d0",
+        "dispatch_consumption_sha256": "c2b0b18f4ccfc8787751b9b50740a98b5f29951475f7640906f9dfeabea94a4e",
+        "visible": [[1, ["source_lookup"]]]
+      },
+      "sized": {
+        "parent": 4,
+        "child": 2,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true]],
+        "note_writes": 0,
+        "tools": [["fs.read", true], ["research.request", true]],
+        "requests_bytes": [76511, 76519],
+        "approvals": [],
+        "trace": "68503ca97b946789c0980e7432557d46f52c39670f925ff97017723927c3c727",
+        "dispatch_consumption_sha256": "58ebc05f5fb119ecbd21f689c81f8d2d31e7d54453dbfd91e7cf18d17e8a3fe4",
+        "scopes": [
+          [1, {"available_paths": ["harbor/dispatch.py", "harbor/policy.py"], "max_child_decisions": 3, "optional": true, "tool": "research.request"}],
+          [
+            2,
+            {
+              "available_paths": ["harbor/dispatch.py", "harbor/policy.py"],
+              "guidance": "One-based path positions in this request. Delegate only a gap or an independent check worth the shared decisions. Skip if supported.",
+              "max_child_decisions": 2,
+              "optional": true,
+              "part_in_parent": [],
+              "tool": "research.request",
+              "whole_in_parent": [2]
+            }
+          ]
+        ],
+        "visible": [[1, ["source_lookup"]], [5, ["research_effort", "research_coverage"]], [6, ["research_effort", "research_coverage"]]],
+        "details": [
+          [
+            1,
+            {
+              "source_lookup": {
+                "find_source": {"literal": true, "pattern": "HarborRoute"},
+                "optional": "If you need locations, use the available workspace text search. Capability discovery lists tools. Respect the requested scope and verify relevant matches."
+              }
+            }
+          ],
+          [
+            5,
+            {
+              "research_effort": {
+                "child_analysis_included": false,
+                "child_decisions_this_turn": 2,
+                "guidance": "Finish if supported. Check only gaps that could change the answer. Limits are ceilings, further calls may be unavailable.",
+                "max_additional_decisions": 19,
+                "observed_request_slots_including_this": 2
+              },
+              "research_coverage": {
+                "columns": ["path", "child", "first_child_gap", "parent_in_request"],
+                "failed_reads": 0,
+                "files": [["harbor/dispatch.py", "whole", null, "absent"], ["harbor/policy.py", "whole", null, "whole"]],
+                "guidance": "Compare the two columns separately. Check only gaps relevant to your answer. Coverage does not resolve the child's questions or verify conclusions."
+              }
+            }
+          ],
+          [
+            6,
+            {
+              "research_effort": {
+                "child_analysis_included": false,
+                "child_decisions_this_turn": 2,
+                "guidance": "Report any gaps with the evidence at hand.",
+                "max_additional_decisions": 18,
+                "observed_request_slots_including_this": 1
+              },
+              "research_coverage": {
+                "columns": ["path", "child", "first_child_gap", "parent_in_request"],
+                "failed_reads": 0,
+                "files": [["harbor/dispatch.py", "whole", null, "absent"], ["harbor/policy.py", "whole", null, "whole"]],
+                "guidance": "Compare the two columns separately. Check only gaps relevant to your answer. Coverage does not resolve the child's questions or verify conclusions."
+              }
+            }
+          ]
+        ]
+      },
+      "ample": {
+        "parent": 4,
+        "child": 3,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true]],
+        "note_writes": 0,
+        "tools": [["fs.read", true], ["research.request", true]],
+        "requests_bytes": [81330, 81338],
+        "approvals": [],
+        "trace": "7f073abdad9d7fde02d9831caf67bf6457666a9de9e4b082a4d65a8a120d205c",
+        "dispatch_consumption_sha256": "3a2590ac7071fa7cbc3292f46c2c518cf67c1d5b214680582c60605060dd7385",
+        "scopes": [
+          [1, {"available_paths": ["harbor/dispatch.py", "harbor/policy.py"], "max_child_decisions": 4, "optional": true, "tool": "research.request"}],
+          [
+            2,
+            {
+              "available_paths": ["harbor/dispatch.py", "harbor/policy.py"],
+              "guidance": "One-based path positions in this request. Delegate only a gap or an independent check worth the shared decisions. Skip if supported.",
+              "max_child_decisions": 3,
+              "optional": true,
+              "part_in_parent": [],
+              "tool": "research.request",
+              "whole_in_parent": [2]
+            }
+          ]
+        ],
+        "visible": [
+          [1, ["source_lookup"]],
+          [6, ["research_evidence", "research_effort", "research_coverage"]],
+          [7, ["research_evidence", "research_effort", "research_coverage"]]
+        ],
+        "details": [
+          [
+            1,
+            {
+              "source_lookup": {
+                "find_source": {"literal": true, "pattern": "HarborRoute"},
+                "optional": "If you need locations, use the available workspace text search. Capability discovery lists tools. Respect the requested scope and verify relevant matches."
+              }
+            }
+          ],
+          [
+            6,
+            {
+              "research_evidence": {
+                "claims": [
+                  ["harbor/policy.py", 4, 5, "The defaults select the regular lane and timeout.", "    lane = \"quartz\"\n    timeout = 47"],
+                  ["harbor/dispatch.py", 4, 5, "Alerts take a separate branch.", "def lane(alert):\n    return \"cobalt\" if alert else HarborRoute.lane"]
+                ],
+                "columns": ["path", "first", "last", "child_claim", "observed_lines"],
+                "guidance": "Only the cited lines were checked. Test the inference, including exceptions, before relying on it.",
+                "open": [],
+                "unsupported_citations": 0
+              },
+              "research_effort": {
+                "child_analysis_included": true,
+                "child_decisions_this_turn": 3,
+                "guidance": "Finish if supported. Check only gaps that could change the answer. Limits are ceilings, further calls may be unavailable.",
+                "max_additional_decisions": 18,
+                "observed_request_slots_including_this": 2
+              },
+              "research_coverage": {
+                "columns": ["path", "child", "first_child_gap", "parent_in_request"],
+                "failed_reads": 0,
+                "files": [["harbor/dispatch.py", "whole", null, "absent"], ["harbor/policy.py", "whole", null, "whole"]],
+                "guidance": "Compare the two columns separately. Check only gaps relevant to your answer. Coverage does not resolve the child's questions or verify conclusions."
+              }
+            }
+          ],
+          [
+            7,
+            {
+              "research_evidence": {
+                "claims": [
+                  ["harbor/policy.py", 4, 5, "The defaults select the regular lane and timeout.", "    lane = \"quartz\"\n    timeout = 47"],
+                  ["harbor/dispatch.py", 4, 5, "Alerts take a separate branch.", "def lane(alert):\n    return \"cobalt\" if alert else HarborRoute.lane"]
+                ],
+                "columns": ["path", "first", "last", "child_claim", "observed_lines"],
+                "guidance": "Only the cited lines were checked. Test the inference, including exceptions, before relying on it.",
+                "open": [],
+                "unsupported_citations": 0
+              },
+              "research_effort": {
+                "child_analysis_included": true,
+                "child_decisions_this_turn": 3,
+                "guidance": "Report any gaps with the evidence at hand.",
+                "max_additional_decisions": 17,
+                "observed_request_slots_including_this": 1
+              },
+              "research_coverage": {
+                "columns": ["path", "child", "first_child_gap", "parent_in_request"],
+                "failed_reads": 0,
+                "files": [["harbor/dispatch.py", "whole", null, "absent"], ["harbor/policy.py", "whole", null, "whole"]],
+                "guidance": "Compare the two columns separately. Check only gaps relevant to your answer. Coverage does not resolve the child's questions or verify conclusions."
+              }
+            }
+          ]
+        ]
+      },
+      "no-meter": {
+        "parent": 3,
+        "child": 3,
+        "answer": "Inspection recorded.",
+        "reads": [],
+        "note_writes": 0,
+        "tools": [["research.request", true]],
+        "requests_bytes": [59969, 59975],
+        "approvals": [],
+        "trace": "c4aa71858c211584d134bd95db12eab3ec64f7065dab1c6fba6ee2a731d28ca7",
+        "dispatch_consumption_sha256": "ed9c7a29104422db7d20864516e57aeef547a16c7f582de600a639b51f1d324b",
+        "scopes": [[1, {"available_paths": ["harbor/dispatch.py", "harbor/policy.py"], "max_child_decisions": 5, "optional": true, "tool": "research.request"}]],
+        "visible": [
+          [1, ["source_lookup"]],
+          [5, ["research_evidence", "research_effort", "research_coverage"]],
+          [6, ["research_evidence", "research_effort", "research_coverage"]]
+        ],
+        "details": [
+          [
+            1,
+            {
+              "source_lookup": {
+                "find_source": {"literal": true, "pattern": "HarborRoute"},
+                "optional": "If you need locations, use the available workspace text search. Capability discovery lists tools. Respect the requested scope and verify relevant matches."
+              }
+            }
+          ],
+          [
+            5,
+            {
+              "research_evidence": {
+                "claims": [
+                  ["harbor/policy.py", 4, 5, "The defaults select the regular lane and timeout.", "    lane = \"quartz\"\n    timeout = 47"],
+                  ["harbor/dispatch.py", 4, 5, "Alerts take a separate branch.", "def lane(alert):\n    return \"cobalt\" if alert else HarborRoute.lane"]
+                ],
+                "columns": ["path", "first", "last", "child_claim", "observed_lines"],
+                "guidance": "Only the cited lines were checked. Test the inference, including exceptions, before relying on it.",
+                "open": [],
+                "unsupported_citations": 0
+              },
+              "research_effort": {
+                "child_analysis_included": true,
+                "child_decisions_this_turn": 3,
+                "guidance": "Finish if supported. Check only gaps that could change the answer. Limits are ceilings, further calls may be unavailable.",
+                "max_additional_decisions": 19,
+                "observed_request_slots_including_this": null
+              },
+              "research_coverage": {
+                "columns": ["path", "child", "first_child_gap", "parent_in_request"],
+                "failed_reads": 0,
+                "files": [["harbor/dispatch.py", "whole", null, "absent"], ["harbor/policy.py", "whole", null, "absent"]],
+                "guidance": "Compare the two columns separately. Check only gaps relevant to your answer. Coverage does not resolve the child's questions or verify conclusions."
+              }
+            }
+          ],
+          [
+            6,
+            {
+              "research_evidence": {
+                "claims": [
+                  ["harbor/policy.py", 4, 5, "The defaults select the regular lane and timeout.", "    lane = \"quartz\"\n    timeout = 47"],
+                  ["harbor/dispatch.py", 4, 5, "Alerts take a separate branch.", "def lane(alert):\n    return \"cobalt\" if alert else HarborRoute.lane"]
+                ],
+                "columns": ["path", "first", "last", "child_claim", "observed_lines"],
+                "guidance": "Only the cited lines were checked. Test the inference, including exceptions, before relying on it.",
+                "open": [],
+                "unsupported_citations": 0
+              },
+              "research_effort": {
+                "child_analysis_included": true,
+                "child_decisions_this_turn": 3,
+                "guidance": "Finish if supported. Check only gaps that could change the answer. Limits are ceilings, further calls may be unavailable.",
+                "max_additional_decisions": 18,
+                "observed_request_slots_including_this": null
+              },
+              "research_coverage": {
+                "columns": ["path", "child", "first_child_gap", "parent_in_request"],
+                "failed_reads": 0,
+                "files": [["harbor/dispatch.py", "whole", null, "absent"], ["harbor/policy.py", "whole", null, "absent"]],
+                "guidance": "Compare the two columns separately. Check only gaps relevant to your answer. Coverage does not resolve the child's questions or verify conclusions."
+              }
+            }
+          ]
+        ]
+      },
+      "outside": {
+        "parent": 3,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [],
+        "note_writes": 0,
+        "tools": [["research.request", false]],
+        "requests_bytes": [49809, 49815],
+        "approvals": [],
+        "trace": "ca4972b4f16428252e36221320b1c6717aeed3863e5136a9c696175c3404819d",
+        "dispatch_consumption_sha256": "87d208d776107e5d4e289ac4e5241dc72ad5039bd256188ee72141e1a86cd02e",
+        "scopes": [
+          [1, {"available_paths": ["harbor/dispatch.py", "harbor/policy.py"], "max_child_decisions": 5, "optional": true, "tool": "research.request"}],
+          [2, {"available_paths": ["harbor/dispatch.py", "harbor/policy.py"], "max_child_decisions": 5, "optional": true, "tool": "research.request"}],
+          [3, {"available_paths": ["harbor/dispatch.py", "harbor/policy.py"], "max_child_decisions": 5, "optional": true, "tool": "research.request"}]
+        ],
+        "visible": [[1, ["source_lookup"]]],
+        "details": [
+          [
+            1,
+            {
+              "source_lookup": {
+                "find_source": {"literal": true, "pattern": "HarborRoute"},
+                "optional": "If you need locations, use the available workspace text search. Capability discovery lists tools. Respect the requested scope and verify relevant matches."
+              }
+            }
+          ]
+        ]
+      },
+      "legacy": {
+        "parent": 4,
+        "child": 3,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true]],
+        "note_writes": 0,
+        "tools": [["fs.read", true], ["research.request", true]],
+        "requests_bytes": [75679, 75687],
+        "approvals": [],
+        "trace": "c86d05f539307fd4ecce70e6fd8d0da81c0dba3fb366e6577d1c14338946a1c5",
+        "dispatch_consumption_sha256": "de1715be92083bf67c68e4bd2bd20162087af8703636d165d8ad36504368984c",
+        "scopes": [
+          [1, {"available_paths": ["harbor/dispatch.py", "harbor/policy.py"], "max_child_decisions": 5, "optional": true, "tool": "research.request"}],
+          [2, {"available_paths": ["harbor/dispatch.py", "harbor/policy.py"], "max_child_decisions": 5, "optional": true, "tool": "research.request"}]
+        ],
+        "visible": [[6, ["research_evidence", "research_effort"]], [7, ["research_evidence", "research_effort"]]]
+      }
+    },
+    "startup": {
+      "find": {
+        "parent": 5,
+        "child": 0,
+        "answer": "{\"lane\": \"quartz\", \"timeout\": 47, \"alert\": \"cobalt\"}",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 0,
+        "tools": [["search.grep", true], ["fs.read", true], ["fs.read", true]],
+        "requests_bytes": [84330, 84340],
+        "approvals": [],
+        "trace": "6379fd9818bf4af9f5319bd0257b19d466d4734d25010462358ec8aaefda52d3",
+        "dispatch_consumption_sha256": "d848745ae0b45f0dc0ce916532e7431581e7955abe5997ba9abe5d6f183b24a2",
+        "visible": [[1, ["source_lookup"]]],
+        "details": [
+          [
+            1,
+            {
+              "source_lookup": {
+                "find_source": {"literal": true, "pattern": "HarborRoute"},
+                "optional": "If you need locations, use the available workspace text search. Capability discovery lists tools. Respect the requested scope and verify relevant matches."
+              }
+            }
+          ]
+        ]
+      },
+      "no-search": {
+        "parent": 2,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [],
+        "note_writes": 0,
+        "tools": [],
+        "requests_bytes": [29286, 29290],
+        "approvals": [],
+        "trace": "7407f2be8ea659253602d4e97253674711effc1b86588d22484eefc031f211e0",
+        "dispatch_consumption_sha256": "04002ec6bc0b5ca2e3efc99e68e894aafb562a95e0efa67a81fff4ce07102730",
+        "visible": []
+      },
+      "learn": {
+        "parent": 2,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [],
+        "note_writes": 0,
+        "tools": [],
+        "requests_bytes": [27858, 27862],
+        "approvals": [],
+        "trace": "ab0825b0f7283a9a98dad802d64a7a9f50418c020e8106546d2a2d4faf933211",
+        "dispatch_consumption_sha256": "a90e0abbbcfb9bb0fefc1356f2b8b5c8f5564d47d365f8ef5092a225592c6444",
+        "visible": []
+      },
+      "no-autonomy": {
+        "parent": 2,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [],
+        "note_writes": 0,
+        "tools": [],
+        "requests_bytes": [21980, 21984],
+        "approvals": [],
+        "trace": "0a331e491cd61bdf50d5b48834994a0eb1abbb2a71221759506891f4fb35bdcd",
+        "dispatch_consumption_sha256": "34c59a982a5b2567032f7acbb6b11f84695b7d18168c7475160d18194cac2f2e",
+        "visible": []
+      },
+      "unspecified": {
+        "parent": 2,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [],
+        "note_writes": 0,
+        "tools": [],
+        "requests_bytes": [29040, 29044],
+        "approvals": [],
+        "trace": "0bacd2a5c1c1be8d8931c7284a96713e9a5d8011d511420789af06c1cd0ddfcc",
+        "dispatch_consumption_sha256": "6b52de6c785695347712a7595d09d6cf5143642a310ac86685cabe09aeae1215",
+        "visible": []
+      },
+      "ambiguous": {
+        "parent": 2,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [],
+        "note_writes": 0,
+        "tools": [],
+        "requests_bytes": [29072, 29076],
+        "approvals": [],
+        "trace": "8241b413ef1df7a783e4fc0e462976b2fab7b81105ed48856cdbc2e3556ecdd4",
+        "dispatch_consumption_sha256": "da44804ab8fab35da33435d3fa4d1ed4f882bdbd7f9e185057bfeb72a54ffff0",
+        "visible": []
+      },
+      "view": {
+        "parent": 6,
+        "child": 0,
+        "answer": "Inspection recorded.",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 1,
+        "tools": [["fs.read", true], ["fs.read", true], ["context.manage", true], ["task.notes", true]],
+        "requests_bytes": [127406, 127418],
+        "approvals": [],
+        "trace": "b2a499deb74e63796391c61f41a5f20f193dc2126e0856d2e6b0ad930eaf7116",
+        "dispatch_consumption_sha256": "40ee9a7b1da377ad8592d653a3b874ffaf67bcf1025da66855c592caa4bce494",
+        "visible": [[1, ["source_lookup"]], [4, ["lesson_candidate"]]],
+        "details": [
+          [
+            1,
+            {
+              "source_lookup": {
+                "find_source": {"literal": true, "pattern": "HarborRoute"},
+                "optional": "If you need locations, use the available workspace text search. Capability discovery lists tools. Respect the requested scope and verify relevant matches."
+              }
+            }
+          ],
+          [
+            4,
+            {
+              "lesson_candidate": {
+                "candidate": "temp15",
+                "optional": "Skip if done. To view these lines together without rereading, context.manage view accepts plan.ranges as ranges. To save locally, use task.notes retain alone now with candidate and new id, or edit the plan. Sharing requires approval.",
+                "proposal": {
+                  "expected_revision": 0,
+                  "op": "plan",
+                  "plan": {
+                    "kind": "guide",
+                    "ranges": [{"end_line": 5, "path": "harbor/policy.py", "start_line": 3}, {"end_line": 5, "path": "harbor/dispatch.py", "start_line": 4}]
+                  },
+                  "text": "Selected references to `HarborRoute`. Check their meaning at these locations."
+                },
+                "source": "selected_lines"
+              }
+            }
+          ]
+        ]
+      },
+      "batch": {
+        "parent": 5,
+        "child": 0,
+        "answer": "{\"lane\": \"quartz\", \"timeout\": 47, \"alert\": \"cobalt\"}",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true], ["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 0,
+        "tools": [["fs.read", true], ["fs.read", true], ["fs.read", true], ["fs.read", true]],
+        "requests_bytes": [87196, 87206],
+        "approvals": [],
+        "trace": "275d79d96546a4d4bcc4f5c5b53eaeecb0ac5d231670564f2bcc8853da319726",
+        "dispatch_consumption_sha256": "7796ec059224b7b3ed1df341e158361e5349293662aec270168865c9b6c33e50",
+        "range_references": [[4, "harbor/policy.py", [3, 5]], [4, "harbor/dispatch.py", [4, 5]], [5, "harbor/policy.py", [3, 5]], [5, "harbor/dispatch.py", [4, 5]]],
+        "visible": [[1, ["source_lookup"]]],
+        "details": [
+          [
+            1,
+            {
+              "source_lookup": {
+                "find_source": {"literal": true, "pattern": "HarborRoute"},
+                "optional": "If you need locations, use the available workspace text search. Capability discovery lists tools. Respect the requested scope and verify relevant matches."
+              }
+            }
+          ]
+        ]
+      },
+      "explicit-file": {
+        "parent": 5,
+        "child": 0,
+        "answer": "{\"lane\": \"quartz\", \"timeout\": 47, \"alert\": \"cobalt\"}",
+        "reads": [["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true], ["harbor/policy.py", 1, 6, true], ["harbor/dispatch.py", 1, 5, true]],
+        "note_writes": 0,
+        "tools": [["fs.read", true], ["fs.read", true], ["fs.read", true], ["fs.read", true]],
+        "requests_bytes": [88768, 88778],
+        "approvals": [],
+        "trace": "ed4d3677841088453c1b53b1ffeded6ce022a4fd2f447b256e8f70360e91e851",
+        "dispatch_consumption_sha256": "e123a0c1c8f0c3e88a1ef2f92907ee617e7304ddef538f6c2f8b98120fbb2d4f",
+        "visible": [[1, ["source_lookup"]]]
+      }
+    }
+  },
+  "totals": {"cases": 62, "delivered": 62, "parents": 259, "children": 20, "local_writes": 10},
+  "normalized": "b821baf87a1af57ac4edf9bf964cf5aba643114b52f7ea685681f640e0d9bd69",
+  "wire_examples": {
+    "transfer/returned": [
+      {
+        "request": 1,
+        "bytes": 15938,
+        "child": false,
+        "grep": true,
+        "schema_bytes": 11949,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": null,
+        "common_items": null,
+        "prefix_bytes_lower_bound": null
+      },
+      {
+        "request": 2,
+        "bytes": 16715,
+        "child": false,
+        "grep": false,
+        "schema_bytes": 11046,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": true,
+        "common_items": 2,
+        "prefix_bytes_lower_bound": 1024
+      },
+      {
+        "request": 3,
+        "bytes": 18390,
+        "child": false,
+        "grep": false,
+        "schema_bytes": 11046,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": false,
+        "common_items": 5,
+        "prefix_bytes_lower_bound": 2048
+      },
+      {
+        "request": 4,
+        "bytes": 19500,
+        "child": false,
+        "grep": false,
+        "schema_bytes": 11046,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": false,
+        "common_items": 7,
+        "prefix_bytes_lower_bound": 3072
+      },
+      {
+        "request": 5,
+        "bytes": 18934,
+        "child": false,
+        "grep": false,
+        "schema_bytes": 11046,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": false,
+        "common_items": 9,
+        "prefix_bytes_lower_bound": 4096
+      }
+    ],
+    "transfer/direct": [
+      {
+        "request": 1,
+        "bytes": 15938,
+        "child": false,
+        "grep": true,
+        "schema_bytes": 11949,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": null,
+        "common_items": null,
+        "prefix_bytes_lower_bound": null
+      },
+      {
+        "request": 2,
+        "bytes": 16573,
+        "child": false,
+        "grep": true,
+        "schema_bytes": 11949,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": false,
+        "common_items": 2,
+        "prefix_bytes_lower_bound": 1024
+      },
+      {
+        "request": 3,
+        "bytes": 16577,
+        "child": false,
+        "grep": false,
+        "schema_bytes": 11046,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": true,
+        "common_items": 5,
+        "prefix_bytes_lower_bound": 1024
+      },
+      {
+        "request": 4,
+        "bytes": 17732,
+        "child": false,
+        "grep": false,
+        "schema_bytes": 11046,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": false,
+        "common_items": 7,
+        "prefix_bytes_lower_bound": 2048
+      },
+      {
+        "request": 5,
+        "bytes": 17871,
+        "child": false,
+        "grep": false,
+        "schema_bytes": 11046,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": false,
+        "common_items": 9,
+        "prefix_bytes_lower_bound": 3072
+      }
+    ],
+    "transfer/full": [
+      {
+        "request": 1,
+        "bytes": 15938,
+        "child": false,
+        "grep": true,
+        "schema_bytes": 11949,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": null,
+        "common_items": null,
+        "prefix_bytes_lower_bound": null
+      },
+      {
+        "request": 2,
+        "bytes": 18206,
+        "child": false,
+        "grep": false,
+        "schema_bytes": 11046,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": true,
+        "common_items": 2,
+        "prefix_bytes_lower_bound": 1024
+      },
+      {
+        "request": 3,
+        "bytes": 18196,
+        "child": false,
+        "grep": false,
+        "schema_bytes": 11046,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": false,
+        "common_items": 5,
+        "prefix_bytes_lower_bound": 4096
+      }
+    ],
+    "transfer/unassisted": [
+      {
+        "request": 1,
+        "bytes": 15615,
+        "child": false,
+        "grep": true,
+        "schema_bytes": 11949,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": null,
+        "common_items": null,
+        "prefix_bytes_lower_bound": null
+      },
+      {
+        "request": 2,
+        "bytes": 16165,
+        "child": false,
+        "grep": false,
+        "schema_bytes": 11046,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": true,
+        "common_items": 2,
+        "prefix_bytes_lower_bound": 1024
+      },
+      {
+        "request": 3,
+        "bytes": 17328,
+        "child": false,
+        "grep": false,
+        "schema_bytes": 11046,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": false,
+        "common_items": 5,
+        "prefix_bytes_lower_bound": 2048
+      },
+      {
+        "request": 4,
+        "bytes": 18246,
+        "child": false,
+        "grep": false,
+        "schema_bytes": 11046,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": false,
+        "common_items": 7,
+        "prefix_bytes_lower_bound": 2048
+      },
+      {
+        "request": 5,
+        "bytes": 19756,
+        "child": false,
+        "grep": false,
+        "schema_bytes": 11046,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": false,
+        "common_items": 9,
+        "prefix_bytes_lower_bound": 3072
+      },
+      {
+        "request": 6,
+        "bytes": 19183,
+        "child": false,
+        "grep": false,
+        "schema_bytes": 11046,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": false,
+        "common_items": 11,
+        "prefix_bytes_lower_bound": 3072
+      }
+    ],
+    "startup/batch": [
+      {
+        "request": 1,
+        "bytes": 15615,
+        "child": false,
+        "grep": true,
+        "schema_bytes": 11949,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": null,
+        "common_items": null,
+        "prefix_bytes_lower_bound": null
+      },
+      {
+        "request": 2,
+        "bytes": 16155,
+        "child": false,
+        "grep": false,
+        "schema_bytes": 11046,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": true,
+        "common_items": 2,
+        "prefix_bytes_lower_bound": 1024
+      },
+      {
+        "request": 3,
+        "bytes": 17308,
+        "child": false,
+        "grep": false,
+        "schema_bytes": 11046,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": false,
+        "common_items": 5,
+        "prefix_bytes_lower_bound": 2048
+      },
+      {
+        "request": 4,
+        "bytes": 19293,
+        "child": false,
+        "grep": false,
+        "schema_bytes": 11046,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": false,
+        "common_items": 4,
+        "prefix_bytes_lower_bound": 1024
+      },
+      {
+        "request": 5,
+        "bytes": 18825,
+        "child": false,
+        "grep": false,
+        "schema_bytes": 11046,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": false,
+        "common_items": 8,
+        "prefix_bytes_lower_bound": 2048
+      }
+    ],
+    "research/sized": [
+      {
+        "request": 1,
+        "bytes": 16360,
+        "child": false,
+        "grep": true,
+        "schema_bytes": 12556,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": null,
+        "common_items": null,
+        "prefix_bytes_lower_bound": null
+      },
+      {
+        "request": 2,
+        "bytes": 17505,
+        "child": false,
+        "grep": false,
+        "schema_bytes": 11653,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": true,
+        "common_items": 2,
+        "prefix_bytes_lower_bound": 1024
+      },
+      {
+        "request": 3,
+        "bytes": 2166,
+        "child": true,
+        "grep": false,
+        "schema_bytes": 475,
+        "core_schemas": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "tools_changed": true,
+        "common_items": 0,
+        "prefix_bytes_lower_bound": 0
+      },
+      {
+        "request": 4,
+        "bytes": 2920,
+        "child": true,
+        "grep": false,
+        "schema_bytes": 475,
+        "core_schemas": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "tools_changed": false,
+        "common_items": 1,
+        "prefix_bytes_lower_bound": 0
+      },
+      {
+        "request": 5,
+        "bytes": 18805,
+        "child": false,
+        "grep": false,
+        "schema_bytes": 11046,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": true,
+        "common_items": 0,
+        "prefix_bytes_lower_bound": 0
+      },
+      {
+        "request": 6,
+        "bytes": 18755,
+        "child": false,
+        "grep": false,
+        "schema_bytes": 11046,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": false,
+        "common_items": 7,
+        "prefix_bytes_lower_bound": 2048
+      }
+    ],
+    "research/ample": [
+      {
+        "request": 1,
+        "bytes": 16360,
+        "child": false,
+        "grep": true,
+        "schema_bytes": 12556,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": null,
+        "common_items": null,
+        "prefix_bytes_lower_bound": null
+      },
+      {
+        "request": 2,
+        "bytes": 17094,
+        "child": false,
+        "grep": false,
+        "schema_bytes": 11653,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": true,
+        "common_items": 2,
+        "prefix_bytes_lower_bound": 1024
+      },
+      {
+        "request": 3,
+        "bytes": 2166,
+        "child": true,
+        "grep": false,
+        "schema_bytes": 475,
+        "core_schemas": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "tools_changed": true,
+        "common_items": 0,
+        "prefix_bytes_lower_bound": 0
+      },
+      {
+        "request": 4,
+        "bytes": 2904,
+        "child": true,
+        "grep": false,
+        "schema_bytes": 475,
+        "core_schemas": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "tools_changed": false,
+        "common_items": 1,
+        "prefix_bytes_lower_bound": 0
+      },
+      {
+        "request": 5,
+        "bytes": 3379,
+        "child": true,
+        "grep": false,
+        "schema_bytes": 475,
+        "core_schemas": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "tools_changed": false,
+        "common_items": 1,
+        "prefix_bytes_lower_bound": 0
+      },
+      {
+        "request": 6,
+        "bytes": 19739,
+        "child": false,
+        "grep": false,
+        "schema_bytes": 11046,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": true,
+        "common_items": 0,
+        "prefix_bytes_lower_bound": 0
+      },
+      {
+        "request": 7,
+        "bytes": 19688,
+        "child": false,
+        "grep": false,
+        "schema_bytes": 11046,
+        "core_schemas": "7b13f52442e86f15c3c6b080cc6fd6572c9ca0c19d6fe0c8491fd22f51a965c8",
+        "tools_changed": false,
+        "common_items": 7,
+        "prefix_bytes_lower_bound": 2048
+      }
+    ]
+  },
+  "cost": {
+    "short-serial": {
+      "sources": {
+        "harbor/policy.py": "2e9f74052a84fd8a9214623654f3206154919cdc063878ffa19d4645498caca3",
+        "harbor/dispatch.py": "9cd2c0eb85b2339e39653017d1c280e1a115eedee223cb6586779c3ba596f4b1",
+        "harbor/archive.py": "7bc8e1ab70c801ac0d4e72631a4930a15b7056b160ef7a106ca5429e4bd7c1a1",
+        "harbor/header.py": "f69af79577d91dd42d7e9874d54fa5ebbb69a33067c9675c4bfb60f5883d7eb6"
+      },
+      "extra_lines": 0,
+      "windows_receipt": "990bc3d6adeaafcdfa0bf2639dc2f6b46505c75114f613b68e43095570e5d721",
+      "ubuntu_receipt": "c98c8ddef0957f5906ae4c8d5937a9871c137828f55d3952886a1834cde1a92c",
+      "strategies": {
+        "scan": {
+          "turns": [
+            {
+              "answer": {"consumer": "harbor/dispatch.py", "policy": "harbor/policy.py"},
+              "requests": 5,
+              "reads": 2,
+              "lines": 11,
+              "body_bytes": 84491,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 84501,
+              "trace": "ccdf13c89a0cfe10cfb1a53d4b2b092c7cb0456aec472267a76fc436fcae79c0",
+              "windows_wire": "cc229edc30e4193ef4012e24c337c58750f2ae2938f38fcc7fdfafe18604a69e"
+            },
+            {
+              "answer": {"lane": "quartz", "timeout": 47},
+              "requests": 6,
+              "reads": 4,
+              "lines": 16,
+              "body_bytes": 105894,
+              "tools": ["fs.read", "fs.read", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 105906,
+              "trace": "2996f9b09ea6978af7a89b96affdc860b74ac80c053b624c0d47b275af1730cb",
+              "windows_wire": "6bf078ceb90fc31183d6dcd585bf4be787b3c832cbdc17037eac7d5a02df6489"
+            },
+            {
+              "answer": {"alert": "cobalt", "lane": "quartz"},
+              "requests": 6,
+              "reads": 4,
+              "lines": 16,
+              "body_bytes": 105942,
+              "tools": ["fs.read", "fs.read", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 105954,
+              "trace": "8fefbb4d51482de797dc5d5944f7e3010d107bce4314b91ade9fc5afdcb6b5c0",
+              "windows_wire": "e912573e51753be9edc772d2e8bca1a1b6164c48c9989a85cd391bf7d6f86c89"
+            },
+            {
+              "answer": {"alert": "cobalt", "timeout": 47},
+              "requests": 6,
+              "reads": 4,
+              "lines": 16,
+              "body_bytes": 105901,
+              "tools": ["fs.read", "fs.read", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 105913,
+              "trace": "1c61421985c1c8e0a1b279a44ce44e1a52da2b8644a29bddd90fbc85dbd8da8f",
+              "windows_wire": "5f9df21d1a813494c8c1f3b3e03c773f11f4d44a29ed60ea8ed8eeb6a40a5c9f"
+            }
+          ],
+          "totals": {"requests": 23, "reads": 14, "lines": 59, "body_bytes": 402228, "writes": 0, "ubuntu_bytes": 402274}
+        },
+        "search": {
+          "turns": [
+            {
+              "answer": {"consumer": "harbor/dispatch.py", "policy": "harbor/policy.py"},
+              "requests": 5,
+              "reads": 2,
+              "lines": 11,
+              "body_bytes": 84491,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 84501,
+              "trace": "8267e1f2688a75b08ce3d60a2d68dabf4ac61ec5d65b9c8ef42de10d559d6b59",
+              "windows_wire": "995772e668ee38ab1ae11c013faed6651e09f5705c33bae649c67975207efa24"
+            },
+            {
+              "answer": {"lane": "quartz", "timeout": 47},
+              "requests": 5,
+              "reads": 2,
+              "lines": 11,
+              "body_bytes": 84150,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 84160,
+              "trace": "63b61a3cf9ab9bf8fd364c81e152a373c93454606901568be5515a9d2323dcdb",
+              "windows_wire": "c9fcd2f215c7a751c8617cfd2867f496d1129373528c1a992e485f7b8490bc7e"
+            },
+            {
+              "answer": {"alert": "cobalt", "lane": "quartz"},
+              "requests": 5,
+              "reads": 2,
+              "lines": 11,
+              "body_bytes": 84191,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 84201,
+              "trace": "bf448676c8d4262484d03b6f9b251b9adff41c5d64aa5de98ff2806929c2dad8",
+              "windows_wire": "39f267cae7c9d7609aa8d61c08ba052a4e33dc7a02c72a80a0a4482f5a870c64"
+            },
+            {
+              "answer": {"alert": "cobalt", "timeout": 47},
+              "requests": 5,
+              "reads": 2,
+              "lines": 11,
+              "body_bytes": 84156,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 84166,
+              "trace": "f37259403b6539caa8d024ece4d19de88419c8b226b44244bcd6451c6dcf2d0d",
+              "windows_wire": "bf6729c806e6d240e62300483107bf8f45cbba033fc7e16a81b7c3d368eefd59"
+            }
+          ],
+          "totals": {"requests": 20, "reads": 8, "lines": 44, "body_bytes": 336988, "writes": 0, "ubuntu_bytes": 337028}
+        },
+        "nearby": {
+          "turns": [
+            {
+              "answer": {"consumer": "harbor/dispatch.py", "policy": "harbor/policy.py"},
+              "requests": 5,
+              "reads": 2,
+              "lines": 11,
+              "body_bytes": 84491,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 84501,
+              "trace": "b2e4a5c02e79840cce622cecbd196eafafa41b80e79d58a5eb8f11f03c76b2b1",
+              "windows_wire": "ffc96c80ef12ae2c825dbcac24218bfc29f438e5552f2d1152aab7a4182516ff"
+            },
+            {
+              "answer": {"lane": "quartz", "timeout": 47},
+              "requests": 5,
+              "reads": 2,
+              "lines": 7,
+              "body_bytes": 84252,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 84262,
+              "trace": "3806d7c7bb68658145429ca2c07243bcf600434beda15b75a9015f3de6ec5817",
+              "windows_wire": "7472fde18081de26d496adeff1a40d3040a407306fb9441c5eeaae935a5edd63"
+            },
+            {
+              "answer": {"alert": "cobalt", "lane": "quartz"},
+              "requests": 5,
+              "reads": 2,
+              "lines": 7,
+              "body_bytes": 84293,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 84303,
+              "trace": "ab893dbe61b469c9beab95623eee1bd6c0a4d08e0456c05629c1e2f94c7c2137",
+              "windows_wire": "ffe52f52eb674c0c8dc35fb83e2ff854f2560b53a980e243bbec6c617a814feb"
+            },
+            {
+              "answer": {"alert": "cobalt", "timeout": 47},
+              "requests": 5,
+              "reads": 2,
+              "lines": 7,
+              "body_bytes": 84258,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 84268,
+              "trace": "6b13e4e1ef5550569391d264ac6117f87d56e6ae62836b2f3377ae6a77ce0a00",
+              "windows_wire": "334ef3f1576e15eea79619f5b23c7a390378303f04d927d563fd69cf65231046"
+            }
+          ],
+          "totals": {"requests": 20, "reads": 8, "lines": 32, "body_bytes": 337294, "writes": 0, "ubuntu_bytes": 337334}
+        },
+        "known": {
+          "turns": [
+            {
+              "answer": {"consumer": "harbor/dispatch.py", "policy": "harbor/policy.py"},
+              "requests": 5,
+              "reads": 2,
+              "lines": 11,
+              "body_bytes": 84491,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 84501,
+              "trace": "8ec2a7018989cafb02ba3b07dc09384fe62b18b7ffc3c6f8b8d796268aa5806a",
+              "windows_wire": "6ab41b32bc0980aaa4600cf69a221b59157e8349e74d0ac8d04b5d38cf14bba5"
+            },
+            {
+              "answer": {"lane": "quartz", "timeout": 47},
+              "requests": 4,
+              "reads": 2,
+              "lines": 11,
+              "body_bytes": 66336,
+              "tools": ["fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 66344,
+              "trace": "d9ecf140d0e4aacb48066aa0ef52d94e1c821fec25556411affc1f836f5be295",
+              "windows_wire": "03959777c37287d2979b95531eb4a715b80ca9c7a7ee3d700087907e005fbfef"
+            },
+            {
+              "answer": {"alert": "cobalt", "lane": "quartz"},
+              "requests": 4,
+              "reads": 2,
+              "lines": 11,
+              "body_bytes": 66370,
+              "tools": ["fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 66378,
+              "trace": "4e85bd81f15d64f96abfca2d7e9c3c83ac772a54456b5d923f1a8944b50e3267",
+              "windows_wire": "7c8aa400ec8bcf4a356d0e2f6861660107ba32a0c34a9b9c20057396557fbca2"
+            },
+            {
+              "answer": {"alert": "cobalt", "timeout": 47},
+              "requests": 4,
+              "reads": 2,
+              "lines": 11,
+              "body_bytes": 66341,
+              "tools": ["fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 66349,
+              "trace": "e092a1c18560f9ca4a273ddd6898ec42dc2ec7809c7f1eccd42db5ae7e9ab88b",
+              "windows_wire": "4e2f9c3adab1f0e43049584bf09b39f3391156fb798990edfb39e096043b3347"
+            }
+          ],
+          "totals": {"requests": 17, "reads": 8, "lines": 44, "body_bytes": 283538, "writes": 0, "ubuntu_bytes": 283572}
+        },
+        "guide": {
+          "turns": [
+            {
+              "answer": {"consumer": "harbor/dispatch.py", "policy": "harbor/policy.py"},
+              "requests": 7,
+              "reads": 2,
+              "lines": 11,
+              "body_bytes": 131913,
+              "tools": ["search.grep", "fs.read", "fs.read", "task.notes", "project.memory"],
+              "project_memory_calls": 1,
+              "writes": 1,
+              "ubuntu_bytes": 131927,
+              "trace": "ac03dfed07ae48f5eb80f447de9957c5dc0667db3fdca034cb308fe52ec244d6",
+              "windows_wire": "89909a4c80ac680a664e314d955aab950a0b09fc726b602605bd365eeb730af9"
+            },
+            {
+              "answer": {"lane": "quartz", "timeout": 47},
+              "requests": 5,
+              "reads": 2,
+              "lines": 5,
+              "body_bytes": 89202,
+              "tools": ["project.memory", "fs.read", "fs.read"],
+              "project_memory_calls": 1,
+              "writes": 0,
+              "ubuntu_bytes": 89212,
+              "trace": "2526a59a6a91e693de03c9f85026b623c367979a36a66dced7790e4168bfb04a",
+              "windows_wire": "63b49cd329d8e40428156acd92eb8c59143cf463f35aa7341a3148a8dedb17c8"
+            },
+            {
+              "answer": {"alert": "cobalt", "lane": "quartz"},
+              "requests": 5,
+              "reads": 2,
+              "lines": 5,
+              "body_bytes": 89243,
+              "tools": ["project.memory", "fs.read", "fs.read"],
+              "project_memory_calls": 1,
+              "writes": 0,
+              "ubuntu_bytes": 89253,
+              "trace": "3a6675d5de23824693642714d1fe64b07cc45475beefc27673542b5f4fcd3b0d",
+              "windows_wire": "7dcdfdbe5bcab76aa6fbc2efc8d28abcea75102c61cd3c808316424d16b55286"
+            },
+            {
+              "answer": {"alert": "cobalt", "timeout": 47},
+              "requests": 5,
+              "reads": 2,
+              "lines": 5,
+              "body_bytes": 89208,
+              "tools": ["project.memory", "fs.read", "fs.read"],
+              "project_memory_calls": 1,
+              "writes": 0,
+              "ubuntu_bytes": 89218,
+              "trace": "2a82814edb9c15d6d5a0a4690f6342b613f5d6e097fb68cfcc58d7a8b0041108",
+              "windows_wire": "6f9e9ed32a32603a1e53beb53a2b90f08e81bf3cf627a304502c8be5649aa40f"
+            }
+          ],
+          "totals": {"requests": 22, "reads": 8, "lines": 26, "body_bytes": 399566, "writes": 1, "ubuntu_bytes": 399610}
+        }
+      }
+    },
+    "short-batch": {
+      "sources": {
+        "harbor/policy.py": "2e9f74052a84fd8a9214623654f3206154919cdc063878ffa19d4645498caca3",
+        "harbor/dispatch.py": "9cd2c0eb85b2339e39653017d1c280e1a115eedee223cb6586779c3ba596f4b1",
+        "harbor/archive.py": "7bc8e1ab70c801ac0d4e72631a4930a15b7056b160ef7a106ca5429e4bd7c1a1",
+        "harbor/header.py": "f69af79577d91dd42d7e9874d54fa5ebbb69a33067c9675c4bfb60f5883d7eb6"
+      },
+      "extra_lines": 0,
+      "windows_receipt": "e312e12d3b895f6a7121591d54c9581390bafb8bd64a6de049432ba88508f3c2",
+      "ubuntu_receipt": "97f8a06a083da2d472eea3f6396396d3d3a3914152033ba319d58016c2103f31",
+      "strategies": {
+        "scan": {
+          "turns": [
+            {
+              "answer": {"consumer": "harbor/dispatch.py", "policy": "harbor/policy.py"},
+              "requests": 5,
+              "reads": 2,
+              "lines": 11,
+              "body_bytes": 84491,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 84501,
+              "trace": "a9347aee0463d33db74c81273eddc726f878af173c5f6bf32debec1695b40b2b",
+              "windows_wire": "0839fe0343f53d1a27bbe70fb84f8ff049481a31d6c3333eb27cfd85e319b163"
+            },
+            {
+              "answer": {"lane": "quartz", "timeout": 47},
+              "requests": 3,
+              "reads": 4,
+              "lines": 16,
+              "body_bytes": 53400,
+              "tools": ["fs.read", "fs.read", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 53406,
+              "trace": "39e337a897767e156e748aa930eb7e04c416abaf6c942ec60e48fec896b9af0d",
+              "windows_wire": "cfbd07185045872fbdc0664d8e65068c621751e1102d3fc7a4d23478cc79dd51"
+            },
+            {
+              "answer": {"alert": "cobalt", "lane": "quartz"},
+              "requests": 3,
+              "reads": 4,
+              "lines": 16,
+              "body_bytes": 53427,
+              "tools": ["fs.read", "fs.read", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 53433,
+              "trace": "f2cbf594723589c423c92086768dc2c7016537e4f7015e642d8235eeb39e8a53",
+              "windows_wire": "14023c311bca2c62ef10ff5ab48aeac335519b4cda8a9402c45862a52b35fba2"
+            },
+            {
+              "answer": {"alert": "cobalt", "timeout": 47},
+              "requests": 3,
+              "reads": 4,
+              "lines": 16,
+              "body_bytes": 53404,
+              "tools": ["fs.read", "fs.read", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 53410,
+              "trace": "f1a8b1edeccb1b34ce3742ccb16edd9b6da57157dfc59f25acd8cadde157b353",
+              "windows_wire": "0deb80963fb6db921e8862ac9d618e9fe96760d5975aa257ee7dc4977bbd4eb5"
+            }
+          ],
+          "totals": {"requests": 14, "reads": 14, "lines": 59, "body_bytes": 244722, "writes": 0, "ubuntu_bytes": 244750}
+        },
+        "search": {
+          "turns": [
+            {
+              "answer": {"consumer": "harbor/dispatch.py", "policy": "harbor/policy.py"},
+              "requests": 5,
+              "reads": 2,
+              "lines": 11,
+              "body_bytes": 84491,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 84501,
+              "trace": "2ed927ef29a5e75a25c8adc7a30bd9a946037a621eedef11b786286be71adb4c",
+              "windows_wire": "46a466a22a4b4215134d352d8bd890817d3821f5712b5c2d22f12c617631d421"
+            },
+            {
+              "answer": {"lane": "quartz", "timeout": 47},
+              "requests": 4,
+              "reads": 2,
+              "lines": 11,
+              "body_bytes": 67500,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 67508,
+              "trace": "8fd45140900c2ff8da259955aab9a818c7b8cb6b2b2e9534bc4e096de47b5818",
+              "windows_wire": "a82e6a3dcbd18693d952c509b88e567d83ea87a991cf6a5361c8df5065e5de77"
+            },
+            {
+              "answer": {"alert": "cobalt", "lane": "quartz"},
+              "requests": 4,
+              "reads": 2,
+              "lines": 11,
+              "body_bytes": 67534,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 67542,
+              "trace": "9fe0dc24f40d109e069d1a1555f556011cba3feb6f89e56d0220c3e4ba6a9e1b",
+              "windows_wire": "20e0397fa36f13611d54418307e9f31c114d086ccbe91aaa3817f5a5dc5a3c59"
+            },
+            {
+              "answer": {"alert": "cobalt", "timeout": 47},
+              "requests": 4,
+              "reads": 2,
+              "lines": 11,
+              "body_bytes": 67505,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 67513,
+              "trace": "d5f689bb31e6b2bc32c8e0faf4b6d87c633f5bfecb9b79d2d9784af0cf35f691",
+              "windows_wire": "531165b4de4267170d6e8d62cc633132ebf4c0a1430eae171e02f0631b2d5598"
+            }
+          ],
+          "totals": {"requests": 17, "reads": 8, "lines": 44, "body_bytes": 287030, "writes": 0, "ubuntu_bytes": 287064}
+        },
+        "nearby": {
+          "turns": [
+            {
+              "answer": {"consumer": "harbor/dispatch.py", "policy": "harbor/policy.py"},
+              "requests": 5,
+              "reads": 2,
+              "lines": 11,
+              "body_bytes": 84491,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 84501,
+              "trace": "c72f8f233685e66b4a3621eb5f51d14cf2c41b3ccd1e6f7f960c4add10fb0cf5",
+              "windows_wire": "c2591dd20a46e79f5088001f0abc5a4ca74f58f79ec473b0f403e1fd59234ae1"
+            },
+            {
+              "answer": {"lane": "quartz", "timeout": 47},
+              "requests": 4,
+              "reads": 2,
+              "lines": 7,
+              "body_bytes": 67650,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 67658,
+              "trace": "cec8ca97a9ec7f35d4d9b1d0ce8140ef99ba4ef91c415c602ea2642ed282b0cd",
+              "windows_wire": "0fe96fd26350fcb83b363c4ae2c4495e105440e096d1e44564c106596976f284"
+            },
+            {
+              "answer": {"alert": "cobalt", "lane": "quartz"},
+              "requests": 4,
+              "reads": 2,
+              "lines": 7,
+              "body_bytes": 67684,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 67692,
+              "trace": "8fce6269a00eed8193b54c198c38b7d0b3bbbd6c102b6d4d23c1e209715f2fb2",
+              "windows_wire": "4e6836ca10cae93bfc9fcb491a62c0e7e7883ad3d879d4765ffb42c94d0ac2ba"
+            },
+            {
+              "answer": {"alert": "cobalt", "timeout": 47},
+              "requests": 4,
+              "reads": 2,
+              "lines": 7,
+              "body_bytes": 67655,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 67663,
+              "trace": "a411df0b58b035f1c78d9439538e2045b7cfe818f53a2c9f10a180b4828f48c5",
+              "windows_wire": "917166a5874044b6ff1c6121367c305393d0e46febbe3dfc5a8699b48deda768"
+            }
+          ],
+          "totals": {"requests": 17, "reads": 8, "lines": 32, "body_bytes": 287480, "writes": 0, "ubuntu_bytes": 287514}
+        },
+        "known": {
+          "turns": [
+            {
+              "answer": {"consumer": "harbor/dispatch.py", "policy": "harbor/policy.py"},
+              "requests": 5,
+              "reads": 2,
+              "lines": 11,
+              "body_bytes": 84491,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 84501,
+              "trace": "262ae863439808461cacbcc2d8f748cc531e3c5160b1d0e74c1ade4752ae0ec7",
+              "windows_wire": "1f732a30d15ef64c623d0093f0d3057c8389bb67844fbbc0fc9147de971853a1"
+            },
+            {
+              "answer": {"lane": "quartz", "timeout": 47},
+              "requests": 3,
+              "reads": 2,
+              "lines": 11,
+              "body_bytes": 50133,
+              "tools": ["fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 50139,
+              "trace": "666678cb2ef53d0511af38ee3140e91714adf84e119a4a6ffad7b0fb57e7a67a",
+              "windows_wire": "49086d74c67f1a7d6110efcf967958e497e20e807329dbcff62372f84fc852b6"
+            },
+            {
+              "answer": {"alert": "cobalt", "lane": "quartz"},
+              "requests": 3,
+              "reads": 2,
+              "lines": 11,
+              "body_bytes": 50160,
+              "tools": ["fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 50166,
+              "trace": "42e8a20bd70a1aa600de6a60f524e90deba84c22e3a39061f6b75f82357057b1",
+              "windows_wire": "f801b56856a934c590047fe1f4f911db76f415a5ca2bba38ff2bb788fce14602"
+            },
+            {
+              "answer": {"alert": "cobalt", "timeout": 47},
+              "requests": 3,
+              "reads": 2,
+              "lines": 11,
+              "body_bytes": 50137,
+              "tools": ["fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 50143,
+              "trace": "71e87f51f67bb5f40e14d8dab9b520aac5321f030ffb8bb4af9c1875493a7484",
+              "windows_wire": "94f7fe593835008591add60f714fdafec147dc14fff17a26d02d5febdaaa274b"
+            }
+          ],
+          "totals": {"requests": 14, "reads": 8, "lines": 44, "body_bytes": 234921, "writes": 0, "ubuntu_bytes": 234949}
+        },
+        "guide": {
+          "turns": [
+            {
+              "answer": {"consumer": "harbor/dispatch.py", "policy": "harbor/policy.py"},
+              "requests": 7,
+              "reads": 2,
+              "lines": 11,
+              "body_bytes": 131913,
+              "tools": ["search.grep", "fs.read", "fs.read", "task.notes", "project.memory"],
+              "project_memory_calls": 1,
+              "writes": 1,
+              "ubuntu_bytes": 131927,
+              "trace": "c95bbee858018eb0fd6e3efdfa44b9d269a10aa23a2e3fa40fccde1063e1e905",
+              "windows_wire": "6d59f1c247551ce6a1e0ba9eda967fc0c9acb12e181a1ed000c48283d3f32e86"
+            },
+            {
+              "answer": {"lane": "quartz", "timeout": 47},
+              "requests": 4,
+              "reads": 2,
+              "lines": 5,
+              "body_bytes": 70354,
+              "tools": ["project.memory", "fs.read", "fs.read"],
+              "project_memory_calls": 1,
+              "writes": 0,
+              "ubuntu_bytes": 70362,
+              "trace": "41a18c2b0e245d3809c3e9866147e1b3dd04a4a26e4cba7c9c839780290b2502",
+              "windows_wire": "a3c2362f38ae33553bfef9f7ff8e355a51a9e8560842fcef15d32cf098c4d9dd"
+            },
+            {
+              "answer": {"alert": "cobalt", "lane": "quartz"},
+              "requests": 4,
+              "reads": 2,
+              "lines": 5,
+              "body_bytes": 70388,
+              "tools": ["project.memory", "fs.read", "fs.read"],
+              "project_memory_calls": 1,
+              "writes": 0,
+              "ubuntu_bytes": 70396,
+              "trace": "211386b501c1010e87f2cf4b8464f3aef31329671376029b7ca89fdf7485327a",
+              "windows_wire": "824766911fbd127734dbda911b06fe47073c383a0c135ee1238cf302e9451dd0"
+            },
+            {
+              "answer": {"alert": "cobalt", "timeout": 47},
+              "requests": 4,
+              "reads": 2,
+              "lines": 5,
+              "body_bytes": 70359,
+              "tools": ["project.memory", "fs.read", "fs.read"],
+              "project_memory_calls": 1,
+              "writes": 0,
+              "ubuntu_bytes": 70367,
+              "trace": "5b2e46ca0a09c7366c5d05730a1fcc31aed32641bab4a81fedf4948cb534e0c3",
+              "windows_wire": "6aaa920a741d84d5c04742edbdc3a5cfdc6d398e561edd2096ac0e680ee28f87"
+            }
+          ],
+          "totals": {"requests": 19, "reads": 8, "lines": 26, "body_bytes": 343014, "writes": 1, "ubuntu_bytes": 343052}
+        }
+      }
+    },
+    "long-serial": {
+      "sources": {
+        "harbor/policy.py": "d32bbf2b0914585b42975472593706f2d031aaa75774b88f46fa07871f67a219",
+        "harbor/dispatch.py": "2964d6e208ecf780c7f97b0c1fdf7a18b556a06aeb4af433b5c8e73607bda219",
+        "harbor/archive.py": "57a5b1716b580bad6968f41b4297c59cf2add094d47b53b97743f9c4a9bffa8b",
+        "harbor/header.py": "0cbe846da669a4ec688a9120a3b5f9cb057ac82d963f5d296ab226bd0ef6f489"
+      },
+      "extra_lines": 32,
+      "windows_receipt": "672835a45ddf82ea36e0dd367a9e87dae6b8a7ee5fcb5bf59d4e5780a1a13f44",
+      "ubuntu_receipt": "86a734d6321f41bc2143d7db84b3d6e274228b8c9a96c21496fc483669d4745b",
+      "strategies": {
+        "scan": {
+          "turns": [
+            {
+              "answer": {"consumer": "harbor/dispatch.py", "policy": "harbor/policy.py"},
+              "requests": 5,
+              "reads": 2,
+              "lines": 75,
+              "body_bytes": 87581,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 87591,
+              "trace": "78e201a6494dfc0085bb31d0c9e4e7c5884f8ad5a5fef752d365a3a1af003542",
+              "windows_wire": "381ab1377b7057fbd601a2e2d7dcc568060914cb4937584b09c64b3cfa0ff111"
+            },
+            {
+              "answer": {"lane": "quartz", "timeout": 47},
+              "requests": 6,
+              "reads": 4,
+              "lines": 144,
+              "body_bytes": 127436,
+              "tools": ["fs.read", "fs.read", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 127448,
+              "trace": "7796ae81f2830808540862c7352d9b0e5f44579cd19aa75a07298b9394c9f131",
+              "windows_wire": "95ee6036a9a6f985519d4cc4b7c798e7da3e3f1abb2176cb0d7432d838857a50"
+            },
+            {
+              "answer": {"alert": "cobalt", "lane": "quartz"},
+              "requests": 6,
+              "reads": 4,
+              "lines": 144,
+              "body_bytes": 127484,
+              "tools": ["fs.read", "fs.read", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 127496,
+              "trace": "ca69b07171b9f307893be55b8e9efce9a752a4de68313f565bb753f6a7c34810",
+              "windows_wire": "6b886fc14139f102e2837a2fcb1be164a066c0273f7c6ee07bbdf9ba12a548c6"
+            },
+            {
+              "answer": {"alert": "cobalt", "timeout": 47},
+              "requests": 6,
+              "reads": 4,
+              "lines": 144,
+              "body_bytes": 127443,
+              "tools": ["fs.read", "fs.read", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 127455,
+              "trace": "e9945a364f836a2542e4b4374f528d2d8f8d525f08a7385f3aa466fd46de6ed0",
+              "windows_wire": "1ddb4c006499becec575bd0de10378c8f94a51df5eee3724c970dd1648aeda55"
+            }
+          ],
+          "totals": {"requests": 23, "reads": 14, "lines": 507, "body_bytes": 469944, "writes": 0, "ubuntu_bytes": 469990}
+        },
+        "search": {
+          "turns": [
+            {
+              "answer": {"consumer": "harbor/dispatch.py", "policy": "harbor/policy.py"},
+              "requests": 5,
+              "reads": 2,
+              "lines": 75,
+              "body_bytes": 87581,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 87591,
+              "trace": "f1fe22c9ac15617d6c9d08fb68092b2eec6a7d1beec7b0a4776b7cf0955ea035",
+              "windows_wire": "e137216af934c63ac48dcb07aedbaa01d07ce8129c3d16f590f011bb6a6e21b5"
+            },
+            {
+              "answer": {"lane": "quartz", "timeout": 47},
+              "requests": 5,
+              "reads": 2,
+              "lines": 75,
+              "body_bytes": 91860,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 91870,
+              "trace": "900558db2490e1ef27d34ae0fe61cdb1264443c2bc66396838eefe0f1efe4990",
+              "windows_wire": "6dc4f30eb3ca518f96870d6c608f940ff5dbb08c7f77c6b0d65d42d4d59c7c9f"
+            },
+            {
+              "answer": {"alert": "cobalt", "lane": "quartz"},
+              "requests": 5,
+              "reads": 2,
+              "lines": 75,
+              "body_bytes": 91901,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 91911,
+              "trace": "dbcd9a760ea0529fee297be332ca7e17f7656a6f825efb2507194463ef3f979a",
+              "windows_wire": "8cf4cf98991b30a748fff4259809455a55b5819ffe671d3807e5fd503975e063"
+            },
+            {
+              "answer": {"alert": "cobalt", "timeout": 47},
+              "requests": 5,
+              "reads": 2,
+              "lines": 75,
+              "body_bytes": 91866,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 91876,
+              "trace": "ecb69b89c3b0778392168ace08d042f06523473a1e8081a85c881d73c8def3cc",
+              "windows_wire": "71e4a828abd9f711e155e7477ba984a686169736375249c793219698333b70c2"
+            }
+          ],
+          "totals": {"requests": 20, "reads": 8, "lines": 300, "body_bytes": 363208, "writes": 0, "ubuntu_bytes": 363248}
+        },
+        "nearby": {
+          "turns": [
+            {
+              "answer": {"consumer": "harbor/dispatch.py", "policy": "harbor/policy.py"},
+              "requests": 5,
+              "reads": 2,
+              "lines": 75,
+              "body_bytes": 87581,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 87591,
+              "trace": "e3cd999c5e8d3830f61dd670d9905ab3762351d3ae630505004c8196fae7b84e",
+              "windows_wire": "3b5bcfd95d573144cba596dc42f805737c625780c4bf8d9c95628ee121dddfb8"
+            },
+            {
+              "answer": {"lane": "quartz", "timeout": 47},
+              "requests": 5,
+              "reads": 2,
+              "lines": 9,
+              "body_bytes": 85222,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 85232,
+              "trace": "e7ffcceb4c301b9f7baee21de1fb3ecccfff5ed328212c09f9737ead21c46f96",
+              "windows_wire": "21faec1686aa8fa4080f006f8a81aac32580b72ab0ad83e133697ef89312a051"
+            },
+            {
+              "answer": {"alert": "cobalt", "lane": "quartz"},
+              "requests": 5,
+              "reads": 2,
+              "lines": 9,
+              "body_bytes": 85263,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 85273,
+              "trace": "47d4fe94704b0d88914817ca6a4c01e3858465e03acbb113fe6be7cd8d070d91",
+              "windows_wire": "9e3da8c8b1c253ec0c47309d72ed124e513b0eb0b128b194bbd6c7bbb1e7d41d"
+            },
+            {
+              "answer": {"alert": "cobalt", "timeout": 47},
+              "requests": 5,
+              "reads": 2,
+              "lines": 9,
+              "body_bytes": 85228,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 85238,
+              "trace": "af97a721b7ae656b9bba923b306ab61c0f366ede4b5bf62f12007e5c29a6169b",
+              "windows_wire": "fcfb43bb687720f5cc3b77be14d1591b1ae98161462230473d5ab36b18ef4e99"
+            }
+          ],
+          "totals": {"requests": 20, "reads": 8, "lines": 102, "body_bytes": 343294, "writes": 0, "ubuntu_bytes": 343334}
+        },
+        "known": {
+          "turns": [
+            {
+              "answer": {"consumer": "harbor/dispatch.py", "policy": "harbor/policy.py"},
+              "requests": 5,
+              "reads": 2,
+              "lines": 75,
+              "body_bytes": 87581,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 87591,
+              "trace": "d2d938f4c71e4feaa9236a9f68c7055746327499f45281e33337ebc78f4947c8",
+              "windows_wire": "8e81d4fe4912db7a0893ba1f9e5854bbf22c53944ea52c8678dcc72df467f34e"
+            },
+            {
+              "answer": {"lane": "quartz", "timeout": 47},
+              "requests": 4,
+              "reads": 2,
+              "lines": 75,
+              "body_bytes": 74046,
+              "tools": ["fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 74054,
+              "trace": "26577f8f9bfa6db1efd565e5eef4d6d6bd6f021759fafd14de1ab09c5696ea84",
+              "windows_wire": "af1a618cddffa6fdbde3bd38214718fb667479c7aef85e71f14b260221e4315c"
+            },
+            {
+              "answer": {"alert": "cobalt", "lane": "quartz"},
+              "requests": 4,
+              "reads": 2,
+              "lines": 75,
+              "body_bytes": 74080,
+              "tools": ["fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 74088,
+              "trace": "1eb875297a6ce56afc3cb8aef878606719e8d11cd4b67c94beb10b423ca6ac4f",
+              "windows_wire": "81f6651170cf7028e9287293f275f42155b78fd9e77e88c8a77bb921da88e1d1"
+            },
+            {
+              "answer": {"alert": "cobalt", "timeout": 47},
+              "requests": 4,
+              "reads": 2,
+              "lines": 75,
+              "body_bytes": 74051,
+              "tools": ["fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 74059,
+              "trace": "b37dfdc795adce67cec86f67afbcfbf5f5f61adde5127411cec60e69b3f51646",
+              "windows_wire": "365a2af0bdb75e413bd59b984c0fc6eaf1cbd197a1483338be4f8f17da348047"
+            }
+          ],
+          "totals": {"requests": 17, "reads": 8, "lines": 300, "body_bytes": 309758, "writes": 0, "ubuntu_bytes": 309792}
+        },
+        "guide": {
+          "turns": [
+            {
+              "answer": {"consumer": "harbor/dispatch.py", "policy": "harbor/policy.py"},
+              "requests": 7,
+              "reads": 2,
+              "lines": 75,
+              "body_bytes": 144269,
+              "tools": ["search.grep", "fs.read", "fs.read", "task.notes", "project.memory"],
+              "project_memory_calls": 1,
+              "writes": 1,
+              "ubuntu_bytes": 144283,
+              "trace": "2e3238ba6fb6183d150502577a89f341c0b47b34e10da6dc63dabf4a293e589c",
+              "windows_wire": "8c498d2423aa1f64e7ea955034a4a30bef74daa30acae1ece2882a8a6c90c562"
+            },
+            {
+              "answer": {"lane": "quartz", "timeout": 47},
+              "requests": 5,
+              "reads": 2,
+              "lines": 5,
+              "body_bytes": 89665,
+              "tools": ["project.memory", "fs.read", "fs.read"],
+              "project_memory_calls": 1,
+              "writes": 0,
+              "ubuntu_bytes": 89675,
+              "trace": "5a094ebe12c19a6593e46d89c1b6b1efb6dc369a2398b66885490126a8364774",
+              "windows_wire": "6f45a5261f2b69dbdbd6f3952694dcbf7e148f17d3e33a460f413d1c89947b2f"
+            },
+            {
+              "answer": {"alert": "cobalt", "lane": "quartz"},
+              "requests": 5,
+              "reads": 2,
+              "lines": 5,
+              "body_bytes": 89706,
+              "tools": ["project.memory", "fs.read", "fs.read"],
+              "project_memory_calls": 1,
+              "writes": 0,
+              "ubuntu_bytes": 89716,
+              "trace": "a20280034efbabf7fc3c639dc64361c464be5bb2a7fcba4f3b73aeba46fde616",
+              "windows_wire": "34733d3ba0c430fe6ab9b33ee49925ceeab421b255d01536bdaefc2083da2d67"
+            },
+            {
+              "answer": {"alert": "cobalt", "timeout": 47},
+              "requests": 5,
+              "reads": 2,
+              "lines": 5,
+              "body_bytes": 89671,
+              "tools": ["project.memory", "fs.read", "fs.read"],
+              "project_memory_calls": 1,
+              "writes": 0,
+              "ubuntu_bytes": 89681,
+              "trace": "d9b805783e60109694fe2d39e03040b867051c4d1aba7ee16160bbfa704db236",
+              "windows_wire": "01296b3a0d78b82a222d123af5b1e62b8276732ea5dec7049d47dfaaf823981f"
+            }
+          ],
+          "totals": {"requests": 22, "reads": 8, "lines": 90, "body_bytes": 413311, "writes": 1, "ubuntu_bytes": 413355}
+        }
+      }
+    },
+    "long-batch": {
+      "sources": {
+        "harbor/policy.py": "d32bbf2b0914585b42975472593706f2d031aaa75774b88f46fa07871f67a219",
+        "harbor/dispatch.py": "2964d6e208ecf780c7f97b0c1fdf7a18b556a06aeb4af433b5c8e73607bda219",
+        "harbor/archive.py": "57a5b1716b580bad6968f41b4297c59cf2add094d47b53b97743f9c4a9bffa8b",
+        "harbor/header.py": "0cbe846da669a4ec688a9120a3b5f9cb057ac82d963f5d296ab226bd0ef6f489"
+      },
+      "extra_lines": 32,
+      "windows_receipt": "18f70ce8129be8abf48608c7a6307cdc5d1f986beca9f5477eaf72f35cebbf58",
+      "ubuntu_receipt": "e5d9cb85339b84bbfbfe1b5ce73f30f150430f4c2050e3e58d0dd156abd7ed75",
+      "strategies": {
+        "scan": {
+          "turns": [
+            {
+              "answer": {"consumer": "harbor/dispatch.py", "policy": "harbor/policy.py"},
+              "requests": 5,
+              "reads": 2,
+              "lines": 75,
+              "body_bytes": 87581,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 87591,
+              "trace": "4609450e4154e249375140c2b0f5a658af992eb0876e651463c25f30ad7dad12",
+              "windows_wire": "b9277f7db80f99acb9dc03bc865f3de6566c7b9b098ab75abcb66ab614fb9831"
+            },
+            {
+              "answer": {"lane": "quartz", "timeout": 47},
+              "requests": 3,
+              "reads": 4,
+              "lines": 144,
+              "body_bytes": 65739,
+              "tools": ["fs.read", "fs.read", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 65745,
+              "trace": "42be29cca090286b5a7a9fff743b3264f57dfb0d26ec4c66c72e5ea3762de1f6",
+              "windows_wire": "11f569e33799580c45bf3c88d61c36a3117d7aaa91e10e8b7c1ba84e50f3b336"
+            },
+            {
+              "answer": {"alert": "cobalt", "lane": "quartz"},
+              "requests": 3,
+              "reads": 4,
+              "lines": 144,
+              "body_bytes": 65766,
+              "tools": ["fs.read", "fs.read", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 65772,
+              "trace": "449237764c2a5e939869abef2440d7aaf28ab595d03a6a4befd7338f69513cbb",
+              "windows_wire": "9b604e6f2099822c215d2e69c58ac1836e13e67f3799a343b3145721f8e3ed19"
+            },
+            {
+              "answer": {"alert": "cobalt", "timeout": 47},
+              "requests": 3,
+              "reads": 4,
+              "lines": 144,
+              "body_bytes": 65743,
+              "tools": ["fs.read", "fs.read", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 65749,
+              "trace": "3b076ce8f6d636b556783d48ad40036f6814bcf0d7fa40dfc3bd6089c948ae67",
+              "windows_wire": "1d220636d6945f3f050f61a8faa9f6e856eab426e93a4e602bd383b9bfec3701"
+            }
+          ],
+          "totals": {"requests": 14, "reads": 14, "lines": 507, "body_bytes": 284829, "writes": 0, "ubuntu_bytes": 284857}
+        },
+        "search": {
+          "turns": [
+            {
+              "answer": {"consumer": "harbor/dispatch.py", "policy": "harbor/policy.py"},
+              "requests": 5,
+              "reads": 2,
+              "lines": 75,
+              "body_bytes": 87581,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 87591,
+              "trace": "bb2b30c1679ec7ddaf1d6571449127a2ebfd094e0375f6e52c6088fbaa180666",
+              "windows_wire": "8f2f854326b48eb4c99d18533870de334a31308d161d43a689d60ef3f04a9ba6"
+            },
+            {
+              "answer": {"lane": "quartz", "timeout": 47},
+              "requests": 4,
+              "reads": 2,
+              "lines": 75,
+              "body_bytes": 73668,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 73676,
+              "trace": "ca79d50214b4fd489f33af2a1c5cdb347b33ddfd42b9b051dbb0bbf8714bebb2",
+              "windows_wire": "ee53327fdbf903211730014d5dd18a22cbd45a33e6f9c1573489ed33cad0922a"
+            },
+            {
+              "answer": {"alert": "cobalt", "lane": "quartz"},
+              "requests": 4,
+              "reads": 2,
+              "lines": 75,
+              "body_bytes": 73702,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 73710,
+              "trace": "d0be39ae245265b30cd40259eb6743462d0862ae891eb53b7d453af130310c63",
+              "windows_wire": "6181a5d5dd0a0380a3707f4cae00a067a1bd2938db67f1bf84a8756c799d4fb5"
+            },
+            {
+              "answer": {"alert": "cobalt", "timeout": 47},
+              "requests": 4,
+              "reads": 2,
+              "lines": 75,
+              "body_bytes": 73673,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 73681,
+              "trace": "4b6d71602ddae4b9a19fdd56ed8c6a63a3534d6cd45430cead097adca7ebbf51",
+              "windows_wire": "6a71795257538b1fbebaaa6df08259a536e505549fa5d7f3f8e6e71e28eda442"
+            }
+          ],
+          "totals": {"requests": 17, "reads": 8, "lines": 300, "body_bytes": 308624, "writes": 0, "ubuntu_bytes": 308658}
+        },
+        "nearby": {
+          "turns": [
+            {
+              "answer": {"consumer": "harbor/dispatch.py", "policy": "harbor/policy.py"},
+              "requests": 5,
+              "reads": 2,
+              "lines": 75,
+              "body_bytes": 87581,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 87591,
+              "trace": "a01940c270bf0e2eaba06bc4e0abac2bc5c78b9eedd5f87c05342e26f667dc46",
+              "windows_wire": "38932344bb71f94c7d0b2f7eab53dedb93e69d3a2796c63c2ebbc02ff3951819"
+            },
+            {
+              "answer": {"lane": "quartz", "timeout": 47},
+              "requests": 4,
+              "reads": 2,
+              "lines": 9,
+              "body_bytes": 68300,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 68308,
+              "trace": "dfbde0efe6c388a5c75331db0fe54fba080d17e7cdbc98aa17581db3528d148b",
+              "windows_wire": "873536b3d4d363a821c89eff684560638b8d2ffc6baab55647f29710e530777c"
+            },
+            {
+              "answer": {"alert": "cobalt", "lane": "quartz"},
+              "requests": 4,
+              "reads": 2,
+              "lines": 9,
+              "body_bytes": 68334,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 68342,
+              "trace": "b171d69180929067d3eb3c90ec7a911092e80ec50e03a038498087e74bb5dc3f",
+              "windows_wire": "b98bbfe8a05190124b31c8f3029cdebede4681ecc953f09669135ba4e3958ee5"
+            },
+            {
+              "answer": {"alert": "cobalt", "timeout": 47},
+              "requests": 4,
+              "reads": 2,
+              "lines": 9,
+              "body_bytes": 68305,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 68313,
+              "trace": "b8cd54dcb2ae7ce64edb80eec97ca75773eb7f9b0092b96cc1abf9d9d8ab709d",
+              "windows_wire": "96fbe7f68ce4f1268e3344a1f793d24ec1cae9aa442782c9dee0039fa8e0f2f4"
+            }
+          ],
+          "totals": {"requests": 17, "reads": 8, "lines": 102, "body_bytes": 292520, "writes": 0, "ubuntu_bytes": 292554}
+        },
+        "known": {
+          "turns": [
+            {
+              "answer": {"consumer": "harbor/dispatch.py", "policy": "harbor/policy.py"},
+              "requests": 5,
+              "reads": 2,
+              "lines": 75,
+              "body_bytes": 87581,
+              "tools": ["search.grep", "fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 87591,
+              "trace": "c95bb7a80301b5857b3c7a5e18392905005483b55de7c7cecc4a3109d23746d4",
+              "windows_wire": "37585d3f8a0d39e3f0aa9a03d3e01195c8e891899272db1f16b03ea3e17c740e"
+            },
+            {
+              "answer": {"lane": "quartz", "timeout": 47},
+              "requests": 3,
+              "reads": 2,
+              "lines": 75,
+              "body_bytes": 56301,
+              "tools": ["fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 56307,
+              "trace": "575852488f85de88472c6cbaa62a201ae046c18c94e65e32859915f5a304dcc8",
+              "windows_wire": "13932829af778383b68e232d2dc2f756d22b45fc606a4923d943016f049dd624"
+            },
+            {
+              "answer": {"alert": "cobalt", "lane": "quartz"},
+              "requests": 3,
+              "reads": 2,
+              "lines": 75,
+              "body_bytes": 56328,
+              "tools": ["fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 56334,
+              "trace": "433742853cd89bc96be5384468b26912a5181b10e193ab5529dbd47e46e8167f",
+              "windows_wire": "f9f662f84222929859decaab565c0d75cd1e1cdec7374b39cc829b3c8af17f77"
+            },
+            {
+              "answer": {"alert": "cobalt", "timeout": 47},
+              "requests": 3,
+              "reads": 2,
+              "lines": 75,
+              "body_bytes": 56305,
+              "tools": ["fs.read", "fs.read"],
+              "project_memory_calls": 0,
+              "writes": 0,
+              "ubuntu_bytes": 56311,
+              "trace": "8a91837abc22096d96910255832be3ce71b7909b186fd6fd15c7f0df3e189e49",
+              "windows_wire": "a6b8e3e127655eb7b442e401cc37586540252a53328928b26bba8632437a107e"
+            }
+          ],
+          "totals": {"requests": 14, "reads": 8, "lines": 300, "body_bytes": 256515, "writes": 0, "ubuntu_bytes": 256543}
+        },
+        "guide": {
+          "turns": [
+            {
+              "answer": {"consumer": "harbor/dispatch.py", "policy": "harbor/policy.py"},
+              "requests": 7,
+              "reads": 2,
+              "lines": 75,
+              "body_bytes": 144269,
+              "tools": ["search.grep", "fs.read", "fs.read", "task.notes", "project.memory"],
+              "project_memory_calls": 1,
+              "writes": 1,
+              "ubuntu_bytes": 144283,
+              "trace": "d6d5dfaf004222f6dacb596b795024013308f8b104870d180a8b76d50e1c6ad9",
+              "windows_wire": "da4bfdb443491b999fd9bb37fcc03df2f77fd24a36e5630d474a1bfbb0398371"
+            },
+            {
+              "answer": {"lane": "quartz", "timeout": 47},
+              "requests": 4,
+              "reads": 2,
+              "lines": 5,
+              "body_bytes": 70812,
+              "tools": ["project.memory", "fs.read", "fs.read"],
+              "project_memory_calls": 1,
+              "writes": 0,
+              "ubuntu_bytes": 70820,
+              "trace": "f5f4c2e2fdf5e272e13235f2ca3acd3c4dd7db793aa362bd43f5768e8a6468ad",
+              "windows_wire": "a8e2a2154372958358c5952d39bd180d8e723ce65681e34eb7921179fe9ffa4a"
+            },
+            {
+              "answer": {"alert": "cobalt", "lane": "quartz"},
+              "requests": 4,
+              "reads": 2,
+              "lines": 5,
+              "body_bytes": 70846,
+              "tools": ["project.memory", "fs.read", "fs.read"],
+              "project_memory_calls": 1,
+              "writes": 0,
+              "ubuntu_bytes": 70854,
+              "trace": "51e943812ab6043b5bfa8bb52728ad33c7467f47892723b195d85d8c10429ef5",
+              "windows_wire": "9cddb086046d8fe1b633194c161f784bf8f17eb2dd29f02147b614a2cbc53467"
+            },
+            {
+              "answer": {"alert": "cobalt", "timeout": 47},
+              "requests": 4,
+              "reads": 2,
+              "lines": 5,
+              "body_bytes": 70817,
+              "tools": ["project.memory", "fs.read", "fs.read"],
+              "project_memory_calls": 1,
+              "writes": 0,
+              "ubuntu_bytes": 70825,
+              "trace": "67fddd67e5a3aef8e5d57746e66e3d51bd355ac304d7b21448f168dc1ed520e5",
+              "windows_wire": "df5c926ca9612195ee64d74c73f803d63f893501e155ae7c23a28521454d9910"
+            }
+          ],
+          "totals": {"requests": 19, "reads": 8, "lines": 90, "body_bytes": 356744, "writes": 1, "ubuntu_bytes": 356782}
+        }
+      }
+    }
+  },
+  "validation": {
+    "ubuntu_workspace": {"binaries": 149, "doctests": 18, "passed": 4798, "failed": 0, "ignored": 33, "log": "986e72db67df269d298a6caad6ed09f580b6e718aa6175c3383633b3948aae02"},
+    "python": {
+      "windows": {
+        "scripts/tests": {"passed": 653, "skipped": 22, "log": "c6cd93370922de7234bb36e78c4eb1b5c8175b5a206f4de05c38f013a8ff1d50"},
+        "scripts/package_endurance_v3/tests": {"passed": 40, "skipped": 0, "log": "bca7e59f1a744e3f4bcdae1f8f883f488606b1ac29727fa379f82e953deeec98"},
+        "scripts/package_endurance_v4/tests": {"passed": 31, "skipped": 0, "log": "e8c35ad32ab63931f8292358a15cd9eb757d371646c6dd1fa6a7172422de3626"},
+        "scripts/billing_endurance": {"passed": 29, "skipped": 0, "log": "f433632dbca8df3e59d04e656666dd62fd90c38797b5bcb9dc577bd4866f8641"}
+      },
+      "ubuntu": {
+        "scripts/tests": {"passed": 639, "skipped": 36, "log": "bb2cfd976b74c84220cad39d307914a0e1ecd5b887744a165122d09ac8484509"},
+        "scripts/package_endurance_v3/tests": {"passed": 39, "skipped": 1, "log": "3b14e5e09b446f85481dfaca5cd9aa31dc004f1a0defb1ebfa265e6ac481ca35"},
+        "scripts/package_endurance_v4/tests": {"passed": 31, "skipped": 0, "log": "607e152f885692a184473e3f60ef4b1271458fdb56cbf085f91f2fa380709281"},
+        "scripts/billing_endurance": {"passed": 29, "skipped": 0, "log": "f616fe5193e1628deae4b4c4cc677351ce8bd80676ef7608e1fe798aa551d1f0"}
+      }
+    },
+    "windows_native": {
+      "context_evidence": {"exit_code": 0, "log": "ad555cb52f589c735f40a32a0262e81265ef16f9a4eaac9d2b59ad642632abc3"},
+      "review_recovery": {"exit_code": 0, "log": "b732654c9957dbd828f1967ed05de9080c090d7f41ee79a8d77227794d847f9d"},
+      "task_note_history": {"exit_code": 0, "log": "9ab6426e66f2a5a6bbbcb1897819aa3b7b866a6fa4a2b58f78ba9cee52e72c30"},
+      "project_recall": {"exit_code": 0, "log": "f0a7c4cf6407fe2caa63dedf5866cc8c1103bfedd54ff3a94d5c2e578b0a35dd"},
+      "decision_sources": {"exit_code": 0, "log": "e4ff3142cdd83766dae3b5d39aa9182acf02586bd60a3e2605e88185209a0764"},
+      "natural_note_recall": {"exit_code": 0, "log": "0fb02dd055c979f116961376d19febfd7e991a254a4f07efd3ed825678f874b0"},
+      "handoff_revalidation": {"exit_code": 0, "log": "9f63a0d37a113f1baaa53905b54c51f1b8327a77b3b23b20f19262dcfa41a241"},
+      "handoff_write_revalidation": {"exit_code": 0, "log": "fe6fbc716b31dfeb9c1a1bf293a872f7ee79edd36fd5aa004c5c1d2001054dac"},
+      "reply_evidence": {"exit_code": 0, "log": "ec00c05caa101875df3d3bc50e2fd742ed61ada8c7bde938fbcfb04084480ab9"},
+      "search_refresh": {"exit_code": 0, "log": "00caeff349f6010dc3797b5ede2e0d9c833cba0326dba58c0096785b0bf540bc"},
+      "long_context_resume": {"exit_code": 0, "log": "a7000da3fd5646e3673e669554e188839083ffeecae00601a4022ee51bea8914"},
+      "model_initiative": {"exit_code": 0, "log": "6602ff7cada5d37ad215cd5b1d09c7db3b59e07fb42276232904761446292738"},
+      "evidence_choice": {"exit_code": 0, "log": "b36797897832d2bff15e6110d13697272c405bf2ae57111ef8d3279e8c107aa3"},
+      "open_task": {"exit_code": 0, "log": "f8734458e0f13c0b946e1a3d12d7d0611fbd297f5ed61f22126c9d54be9fa9ab"},
+      "cumulative_closeout": {"exit_code": 0, "log": "595fb85d8e600709b9c7af94328fbf88c41b84c3125d8bf915265507fb0de64b"}
+    },
+    "legacy_sessions": {
+      "learning": {"cases": 54, "outcome": "42a6a96d1e192f12520b44d294c566c87e03e4340df9a708230e34d2e46a9492"},
+      "inquiry": {"cases": 27, "outcome": "7393335b0eb63675723c4f5dc23b272033ae40d9da64f972aa1d12cb7b5ac9fc"},
+      "investigate": {"cases": 10, "outcome": "28cbe1f8b4bb4c5e684cc0a589ba7820e6ba5e3b43e13e1c730ed82aaaff21b6"}
+    },
+    "long_and_missing_fixture_checks": [
+      "tests::modern_trace_with_no_ack_does_not_consume_preview_items",
+      "directive_long::tb157_thousand_dialogue_turns_keep_scoped_amendments_through_gc_and_cold_restore",
+      "tests::distill::long_task_10k_turns_keeps_the_working_set_episode_bounded",
+      "completion::thousand_completed_tasks_stay_bounded_and_searchable",
+      "completed_tasks_release_hot_budgets_across_many_tasks_and_reopens"
+    ],
+    "linux_programs": "310fd537bfc3bbf7d074d145818f7e1fa7bdf83c7a3dfb8a7ed862d6e14ec4fd",
+    "trace_fixture": {"path": "docs/reviews/core-verification-audit-20261125/zero-ack.ndjson", "sha256": "5db3e4036f9f110cad34aad8ca0d030b3787c05a92e917a476c8cee8d9e1fbde"},
+    "adapter": {"executable": "d09ed02427258c4f884b51c96d270abcc6927fa49c286e39e200091d3ab1369b", "fixture": "ef1e36a8ec0f44d29bdb5de16eb5e877dcbc83c9d27b4e33e0afa551fbac98b2"},
+    "cold_resume": {
+      "binary_sha256": "b3a4d29194debfea7494ffb9794e04f3ea01a391d77b0f4ba8dc7e5640d9c82b",
+      "seed": "paired-routing-42",
+      "external_model_calls": 0,
+      "arms": [
+        {
+          "changed": false,
+          "edit_during_answer": false,
+          "warm_requests": 14,
+          "cold_requests": 1,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        {
+          "changed": true,
+          "edit_during_answer": false,
+          "warm_requests": 14,
+          "cold_requests": 2,
+          "warm_final_noise_notes": 9,
+          "cold_reads": ["src/router.rs"],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        {
+          "changed": true,
+          "edit_during_answer": true,
+          "warm_requests": 14,
+          "cold_requests": 3,
+          "warm_final_noise_notes": 9,
+          "cold_reads": ["src/router.rs"],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        }
+      ]
+    },
+    "range_control": {
+      "baseline": "00de72796a81346df714fd887d1794c3853d4bbf47b6ce0f7faa5fae62edd714",
+      "outcome": "8717ac0e76a1ff56b8afed0c733f30e224a9de9b15b5abf8aaae13f731c1afb1",
+      "modes": {"off": [0, 322812], "available": [0, 322664], "selected": [3, 331188]}
+    },
+    "focused": 12,
+    "windows_tests": {
+      "contracts": {"binaries": 3, "doctests": 0, "passed": 941, "failed": 0, "ignored": 7, "log": "8297685962c13d1af8a1a9a4bcf744d086d53229668c0c3ab28b53567f78798b"},
+      "runtime": {"binaries": 1, "doctests": 0, "passed": 975, "failed": 0, "ignored": 2, "log": "807ca320a205bd5755ec2f982f5500cdbf87c7db020646af3878399a0d1e969b"},
+      "compose": {"binaries": 5, "doctests": 0, "passed": 175, "failed": 0, "ignored": 5, "log": "eb3fab84b22ae3ce6012b3e49f98886e381d493718e3b856c0da784dbc627287"},
+      "actor": {"binaries": 10, "doctests": 0, "passed": 108, "failed": 0, "ignored": 0, "log": "c393abf22c43541bf4aa6b8f0057c051ea6adb067c5f5660c9e94326f82bb055"},
+      "standards": {"binaries": 2, "doctests": 0, "passed": 8, "failed": 0, "ignored": 0, "log": "129a5009a492a5eb8d5a0841f8f10a173e84befd4f6f64008fbf85bf567a8920"},
+      "cli": {"binaries": 2, "doctests": 0, "passed": 25, "failed": 0, "ignored": 0, "log": "96a669df6e9fc562fb847cb781401c2d2db23dc6d6f4c295fd7be434c98b0607"}
+    },
+    "clippy_workspace_all_targets": true,
+    "fmt": true,
+    "source_inventory_count": 7293
+  }
+}

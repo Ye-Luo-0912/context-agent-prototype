@@ -132,6 +132,37 @@ impl ResearchConfig {
         message
     }
 
+    /// The parent can compare the exact authorized path list to this
+    /// dispatch. Keep the child independent of any parent assessment.
+    pub(crate) fn comparison_scope(
+        &self,
+        decisions: usize,
+        visible: &[agent_contracts::FileBodyWindow],
+    ) -> Option<ModelMessage> {
+        let mut whole = Vec::new();
+        let mut partial = Vec::new();
+        for (i, path) in self.paths.iter().enumerate() {
+            let mut windows = visible
+                .iter()
+                .filter(|w| w.complete && &w.path == path && w.revision.is_some());
+            if windows.clone().any(|w| w.covers_file) {
+                whole.push(i + 1);
+            } else if windows.next().is_some() {
+                partial.push(i + 1);
+            }
+        }
+        if whole.is_empty() && partial.is_empty() {
+            return None;
+        }
+        let mut msg=ModelMessage::user(json!({
+            "tool":agent_contracts::RESEARCH_REQUEST_TOOL,"optional":true,"available_paths":self.paths,
+            "max_child_decisions":decisions,"whole_in_parent":whole,"part_in_parent":partial,
+            "guidance":"One-based path positions in this request. Delegate only a gap or an independent check worth the shared decisions. Skip if supported."
+        }).to_string());
+        msg.name = Some("research_scope".into());
+        Some(msg)
+    }
+
     fn scope_digest(&self) -> ContentDigest {
         ContentDigest::sha256_bytes(json!(self.paths).to_string().as_bytes())
     }
@@ -265,6 +296,7 @@ pub(crate) struct ResearchMessages {
     pub(crate) report: ModelMessage,
     pub(crate) compact: Option<ModelMessage>,
     pub(crate) findings: Option<findings::Findings>,
+    pub(crate) progress: Option<findings::Progress>,
 }
 
 impl ResearchMessages {
@@ -664,18 +696,21 @@ impl ResearchCoverage {
         .await
         .map_err(|_| ResearchStopReason::ReadWorkerFailed)??;
 
-        let (compact, all_shown) = self.compact_handoff(report);
+        let (compact, windows_shown) = self.compact_handoff(report);
+        let progress = extract.then(|| self.checked_progress(&checked)).flatten();
         let ResearchReport::Final(content) = report else {
-            let findings = if extract && all_shown {
-                self.collect_findings("", checked)
-                    .filter(|f| !f.whole.is_empty())
-            } else {
-                None
-            };
+            let findings =
+                if extract && windows_shown && self.sources.len() == self.allowed_paths.len() {
+                    self.collect_findings("", checked)
+                        .filter(|f| !f.whole.is_empty())
+                } else {
+                    None
+                };
             return Ok(ResearchMessages {
                 report: compact,
                 compact: None,
                 findings,
+                progress: progress.filter(|_| windows_shown),
             });
         };
         let mut coverage = Vec::with_capacity(self.allowed_paths.len());
@@ -716,6 +751,7 @@ impl ResearchCoverage {
         Ok(ResearchMessages {
             report,
             compact: Some(compact),
+            progress,
             findings: if extract && truncated.is_empty() {
                 self.collect_findings(content, checked)
             } else {
@@ -756,7 +792,7 @@ impl ResearchCoverage {
             }
             ResearchReport::Final(_) => "Coverage only. Consult current sources for findings.",
         };
-        let all_shown = rows.len() == total_windows && rows.len() == self.allowed_paths.len();
+        let all_shown = rows.len() == total_windows;
         let note = ModelMessage::user(format!(
             "READ-ONLY RESEARCH HANDOFF\n\
              {status} Verified reads [path, revision, first line, last line, partial last line]: [{}]. \

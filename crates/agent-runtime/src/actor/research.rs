@@ -15,6 +15,8 @@ const LOCAL_WORK_TIMEOUT: Duration = Duration::from_secs(2);
 #[derive(Default)]
 pub(super) struct ResearchState {
     choice: Option<ResearchChoice>,
+    // Bind the admitted cap without rewriting the model's original call.
+    admitted_limit: Option<usize>,
     history: Option<Box<ResearchHistory>>,
     decisions: usize,
     operation_id: Option<OperationId>,
@@ -77,6 +79,7 @@ impl ResearchState {
             .as_ref()
             .and_then(|c| c.request.max_decisions)
             .unwrap_or(MAX_CHILD_DECISIONS)
+            .min(self.admitted_limit.unwrap_or(MAX_CHILD_DECISIONS))
     }
 
     fn close(&mut self) {
@@ -129,6 +132,23 @@ impl RuntimeActor {
     }
 
     pub(super) fn research_offer(&self) -> Option<usize> {
+        self.research_room(true)
+    }
+
+    // An autonomous ordinary reply may still need a separate review. Do
+    // not delegate that decision or spend its input and output allowance.
+    fn parent_reserve(&self) -> usize {
+        let pending = self.services.transfer()
+            && self.autonomous_enabled()
+            && self
+                .state
+                .task_id
+                .and_then(|id| self.state.autonomous_budgets.get(&id))
+                .is_some_and(|b| b.reviews_used < b.review_limit);
+        1 + usize::from(pending)
+    }
+
+    fn research_room(&self, before_parent: bool) -> Option<usize> {
         let config = self.services.research()?;
         let turn = self.state.turn.as_ref()?;
         if !config.model_dispatch
@@ -139,11 +159,34 @@ impl RuntimeActor {
         {
             return None;
         }
-        // At least one read, one child answer and a parent decision.
+        // Reserve a child read and answer in addition to the parent tail.
+        let reserve = self.parent_reserve();
         let spare = self
             .decision_round_limit()
             .saturating_sub(self.research_decisions_used())
-            .saturating_sub(1);
+            .saturating_sub(reserve);
+        // Before dispatch the ledger still includes this parent decision.
+        // At tool admission it has already been spent. Normal token guards
+        // also apply at every child dispatch.
+        let spare = if self.services.transfer()
+            && let Some(snapshot) = self
+                .services
+                .model_transport()
+                .cumulative_budget_feedback()
+                .map(|f| f.sanitized())
+                .filter(|f| f.state == CumulativeBudgetState::Current)
+                .and_then(|f| f.snapshot)
+        {
+            if snapshot.exhausted() {
+                return None;
+            }
+            let slots = snapshot
+                .remaining_forwards()
+                .saturating_sub(reserve as u64 + u64::from(before_parent));
+            spare.min(slots as usize)
+        } else {
+            spare
+        };
         (spare >= 2).then_some(spare.min(MAX_CHILD_DECISIONS))
     }
 
@@ -157,7 +200,7 @@ impl RuntimeActor {
             super::tools::require_admitted_tool_result(RESEARCH_REQUEST_TOOL, output, identity)
                 .map_err(|_| "unconfirmed_request")?;
             let identity = identity.ok_or("unconfirmed_request")?;
-            let limit = self.research_offer().ok_or("research_unavailable")?;
+            let limit = self.research_room(false).ok_or("research_unavailable")?;
             let config = self.services.research().ok_or("research_unavailable")?;
             let turn = self.state.turn.as_mut().ok_or("turn_unavailable")?;
             let offered = turn.tool_surface.as_ref().is_some_and(|surface| {
@@ -200,6 +243,7 @@ impl RuntimeActor {
                 .max_decisions
                 .unwrap_or(MAX_CHILD_DECISIONS)
                 .min(limit);
+            turn.research.admitted_limit = self.services.transfer().then_some(cap);
             turn.research.choice = Some(choice);
             Ok(cap)
         })();
@@ -264,7 +308,7 @@ impl RuntimeActor {
             .ok_or(refuse)?;
         let room = super::evidence_review::parent_review_room(
             &ledger,
-            1,
+            self.parent_reserve() as u64,
             transport.capabilities().max_output_tokens as u64,
             output_cap as u64,
             self.closeout_body_bytes(&parent).map(|size| size as u64),
@@ -336,11 +380,17 @@ impl RuntimeActor {
             .filter(|feedback| feedback.state == CumulativeBudgetState::Current)
             .and_then(|feedback| feedback.snapshot);
         let deadline = self.research_local_deadline();
-        // The current decision has already been reserved by the normal turn
-        // funnel. Leave at least one subsequent decision for the parent.
+        // The current decision has already been reserved. Conserve the
+        // parent handoff and its next review for model-selected research.
+        let reserve = if parent.is_some() {
+            self.parent_reserve()
+        } else {
+            1
+        };
         let decision_room = self
             .decision_round_limit()
-            .saturating_sub(self.research_decisions_used());
+            .saturating_sub(self.research_decisions_used())
+            .saturating_sub(reserve - 1);
         let stop = if turn.research.decisions >= turn.research.limit() {
             Some(ResearchStopReason::ChildDecisionLimit)
         } else if decision_room == 0 {
@@ -351,10 +401,10 @@ impl RuntimeActor {
             Some(ResearchStopReason::UnsupportedModel)
         } else if remaining.as_ref().is_some_and(|budget| {
             budget.exhausted()
-                || budget.remaining_forwards() <= 1
+                || budget.remaining_forwards() <= reserve as u64
                 || (parent.is_some()
                     && turn.research.decisions == 0
-                    && budget.remaining_forwards() < 3)
+                    && budget.remaining_forwards() < reserve as u64 + 2)
         }) {
             Some(ResearchStopReason::SharedProviderBudget)
         } else {
@@ -426,7 +476,7 @@ impl RuntimeActor {
                 .saturating_sub(research.decisions)
                 .min(decision_room);
             let slots = remaining.as_ref().map_or(slots, |s| {
-                slots.min(s.remaining_forwards().saturating_sub(1) as usize)
+                slots.min(s.remaining_forwards().saturating_sub(reserve as u64) as usize)
             });
             let mut note=ModelMessage::user(serde_json::json!({
                 "decisions_left_including_this":slots,

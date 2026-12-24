@@ -82,7 +82,102 @@ fn line(s: &str) -> bool {
     !s.trim().is_empty() && s.chars().count() <= 160 && !s.chars().any(char::is_control)
 }
 
+pub(crate) struct Progress {
+    entries: Vec<(String, Option<String>, ReadState)>,
+    failed_reads: usize,
+}
+
+enum ReadState {
+    Whole,
+    Gap(usize),
+    Unread,
+    Unconfirmed,
+}
+
+impl Progress {
+    pub(crate) fn message(
+        &self,
+        visible: &[agent_contracts::FileBodyWindow],
+    ) -> Option<ModelMessage> {
+        let mut rows = Vec::new();
+        for (path, revision, state) in &self.entries {
+            let mut parent = "absent";
+            for w in visible
+                .iter()
+                .filter(|w| w.complete && &w.path == path && w.revision.is_some())
+            {
+                if revision.is_some() && w.revision != *revision {
+                    parent = "different_version";
+                    break;
+                }
+                if w.covers_file {
+                    parent = "whole";
+                } else if parent == "absent" {
+                    parent = "partial";
+                }
+            }
+            let (child, first) = match state {
+                ReadState::Whole => ("whole", None),
+                ReadState::Unread => ("unread", None),
+                ReadState::Gap(start) => ("partial", Some(*start)),
+                ReadState::Unconfirmed => ("unconfirmed", None),
+            };
+            rows.push(json!([path, child, first, parent]));
+        }
+        let text=json!({
+            "columns":["path","child","first_child_gap","parent_in_request"],
+            "files":rows,"failed_reads":self.failed_reads,
+            "guidance":"Compare the two columns separately. Check only gaps relevant to your answer. Coverage does not resolve the child's questions or verify conclusions."
+        }).to_string();
+        if text.len() > 1024 {
+            return None;
+        }
+        let mut msg = ModelMessage::user(text);
+        msg.name = Some("research_coverage".into());
+        Some(msg)
+    }
+}
+
 impl ResearchCoverage {
+    pub(super) fn checked_progress(&self, checked: &BTreeMap<String, String>) -> Option<Progress> {
+        if self.source_changed || self.allowed_paths.len() > 8 {
+            return None;
+        }
+        let mut entries = Vec::new();
+        for path in &self.allowed_paths {
+            let Some(source) = self.sources.get(path) else {
+                entries.push((path.clone(), None, ReadState::Unread));
+                continue;
+            };
+            let state = checked
+                .get(path)
+                .and_then(|body| {
+                    if !reconstructs(source, body) {
+                        return None;
+                    }
+                    let mut next = 1;
+                    for w in &source.windows {
+                        if w.start > next {
+                            break;
+                        }
+                        let last = w.end.checked_sub(usize::from(w.partial_line))?;
+                        next = next.max(last.checked_add(1)?);
+                    }
+                    Some(if next > body.lines().count() {
+                        ReadState::Whole
+                    } else {
+                        ReadState::Gap(next)
+                    })
+                })
+                .unwrap_or(ReadState::Unconfirmed);
+            entries.push((path.clone(), Some(source.revision.to_string()), state));
+        }
+        Some(Progress {
+            entries,
+            failed_reads: self.failed_reads,
+        })
+    }
+
     /// Called only when re-reading a child report on the already authorized
     /// path set. Copy nothing beyond an unbroken run of complete lines.
     fn covers(&self, path: &str, start: usize, end: usize) -> bool {
@@ -103,11 +198,9 @@ impl ResearchCoverage {
         // retained window cannot supply lines outside the authorized page.
         let mut checked = checked;
         checked.retain(|path, body| {
-            self.sources.get(path).is_some_and(|s| {
-                s.windows.iter().all(|w| {
-                    read_page(body, w.start, w.lines_requested).is_some_and(|(got, _, _)| got == *w)
-                })
-            })
+            self.sources
+                .get(path)
+                .is_some_and(|s| reconstructs(s, body))
         });
         let mut whole = BTreeMap::new();
         if self.allowed_paths.len() == self.sources.len()
@@ -210,6 +303,15 @@ impl ResearchCoverage {
     }
 }
 
+fn reconstructs(source: &SourceRecord, body: &str) -> bool {
+    !source.windows.is_empty()
+        && source.windows.iter().all(|w| {
+            w.start > 0
+                && w.lines_requested > 0
+                && read_page(body, w.start, w.lines_requested).is_some_and(|(got, _, _)| got == *w)
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -235,6 +337,99 @@ mod tests {
         };
         (coverage, BTreeMap::from([(path, body)]))
     }
+    #[test]
+    fn coverage_keeps_missing_pages_and_versions_separate_from_parent_reads() {
+        let (mut coverage, mut bodies) = sample();
+        coverage.allowed_paths.insert("s.py".into());
+        let path = "r.py".to_owned();
+        let w = SourceWindow {
+            start: 1,
+            end: 1,
+            lines_requested: 1,
+            partial_line: false,
+        };
+        let rev = coverage.sources[&path].revision.to_string();
+        coverage.sources.get_mut(&path).unwrap().windows = BTreeSet::from([
+            w,
+            SourceWindow {
+                start: 3,
+                end: 3,
+                ..w
+            },
+        ]);
+        let parent = agent_contracts::FileBodyWindow {
+            path: path.clone(),
+            revision: Some(rev),
+            start_line: Some(1),
+            end_line: Some(3),
+            complete: true,
+            covers_file: true,
+        };
+        let show = |c: &ResearchCoverage,
+                    b: &BTreeMap<String, String>,
+                    v: &[agent_contracts::FileBodyWindow]|
+         -> Value {
+            serde_json::from_str(&c.checked_progress(b).unwrap().message(v).unwrap().content)
+                .unwrap()
+        };
+        let data = show(&coverage, &bodies, std::slice::from_ref(&parent));
+        assert_eq!(
+            data["files"],
+            json!([
+                ["r.py", "partial", 2, "whole"],
+                ["s.py", "unread", null, "absent"]
+            ])
+        );
+        coverage
+            .sources
+            .get_mut(&path)
+            .unwrap()
+            .windows
+            .insert(SourceWindow {
+                start: 2,
+                end: 2,
+                ..w
+            });
+        let data = show(
+            &coverage,
+            &bodies,
+            &[agent_contracts::FileBodyWindow {
+                revision: Some("different".into()),
+                ..parent
+            }],
+        );
+        assert_eq!(
+            data["files"][0],
+            json!(["r.py", "whole", null, "different_version"])
+        );
+        bodies.clear();
+        assert_eq!(show(&coverage, &bodies, &[])["files"][0][1], "unconfirmed");
+        coverage.source_changed = true;
+        assert!(coverage.checked_progress(&bodies).is_none());
+    }
+
+    #[test]
+    fn a_clipped_line_or_unreconstructible_page_never_becomes_coverage() {
+        let (mut c, mut b) = sample();
+        let raw = format!("one\n{}\nthird", "z".repeat(MAX_PAGE_BYTES + 1));
+        let (w, _, _) = read_page(&raw, 1, 3).unwrap();
+        assert!(w.partial_line);
+        let source = c.sources.get_mut("r.py").unwrap();
+        source.windows = BTreeSet::from([w]);
+        source.revision = ContentDigest::sha256_bytes(raw.as_bytes());
+        b.insert("r.py".into(), raw);
+        let msg = c.checked_progress(&b).unwrap().message(&[]).unwrap();
+        let data: Value = serde_json::from_str(&msg.content).unwrap();
+        assert_eq!(data["files"][0], json!(["r.py", "partial", 2, "absent"]));
+        assert!(!msg.content.contains("third"));
+        c.sources.get_mut("r.py").unwrap().windows = BTreeSet::from([SourceWindow {
+            partial_line: false,
+            ..w
+        }]);
+        let msg = c.checked_progress(&b).unwrap().message(&[]).unwrap();
+        assert!(msg.content.contains("unconfirmed"));
+    }
+
     #[test]
     fn cites_only_covered_lines_and_never_treats_claims_as_authority() {
         let (mut c, b) = sample();

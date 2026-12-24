@@ -18,7 +18,7 @@ use std::collections::{BTreeMap, BTreeSet};
 const MAX_STEPS: usize = 96;
 const MAX_CARD_BYTES: usize = 1536;
 
-fn message(name: &str, body: Value) -> Option<ModelMessage> {
+pub(super) fn message(name: &str, body: Value) -> Option<ModelMessage> {
     let text = body.to_string();
     if text.len() > MAX_CARD_BYTES {
         return None;
@@ -81,9 +81,27 @@ impl Candidate {
         )
     }
 
-    pub(in crate::actor) fn message(&self) -> Option<ModelMessage> {
+    pub(in crate::actor) fn message(&self, specs: &[ToolSpec]) -> Option<ModelMessage> {
         let mut proposal = serde_json::to_value(&self.kind).ok()?;
         proposal.as_object_mut()?.remove("id");
+        if proposal["plan"]["kind"] == "guide" {
+            proposal.as_object_mut()?.remove("evidence_paths");
+            let switch = specs.iter().any(|s| {
+                s.name == agent_contracts::CONTEXT_MANAGE
+                    && s.input_schema["properties"].get("ranges").is_some()
+            });
+            return message(
+                "lesson_candidate",
+                json!({
+                    "source":self.source,"proposal":proposal,"candidate":self.token,
+                    "optional":if switch {
+                        "Skip if done. To view these lines together without rereading, context.manage view accepts plan.ranges as ranges. To save locally, use task.notes retain alone now with candidate and new id, or edit the plan. Sharing requires approval."
+                    }else{
+                        "Skip if done. No reread needed. To save these locations locally, use task.notes retain alone now with candidate and new id, or edit the plan. Sharing requires approval."
+                    }
+                }),
+            );
+        }
         message(
             "lesson_candidate",
             json!({
@@ -157,6 +175,7 @@ impl ActiveTurn {
     }
 
     pub(in crate::actor) fn consume_learning(&mut self, op: OperationId) {
+        self.consume_guide_reads(op);
         let recall = &mut self.project_recall;
         let Some(staged) = recall.staged.as_mut() else {
             return;
@@ -459,7 +478,7 @@ fn same_sources(pages: &Pages, expected: &[FileBodyWindow]) -> bool {
         })
 }
 
-fn source_only(turn: &ActiveTurn) -> bool {
+fn source_only(turn: &ActiveTurn, allow_navigation: bool) -> bool {
     let Some(steps) = turn
         .turn_frame
         .steps
@@ -468,6 +487,26 @@ fn source_only(turn: &ActiveTurn) -> bool {
         return false;
     };
     let steps = match steps {
+        [
+            rest @ ..,
+            TurnFrameStep::AssistantToolCalls {
+                calls,
+                response_state: None,
+                ..
+            },
+            TurnFrameStep::ToolResult {
+                output,
+                disposition: ToolResultDisposition::TransientNoPersist,
+                ..
+            },
+        ] if allow_navigation
+            && output.ok
+            && output.metadata["read_range_view"] == true
+            && matches!(calls.as_slice(),[call] if call.name==agent_contracts::CONTEXT_MANAGE
+                    && call.id==output.call_id && call.arguments["op"]=="view") =>
+        {
+            rest
+        }
         [
             rest @ ..,
             TurnFrameStep::AssistantToolCalls {
@@ -487,7 +526,33 @@ fn source_only(turn: &ActiveTurn) -> bool {
                 calls,
                 response_state: None,
                 ..
-            } => !calls.is_empty() && calls.iter().all(|c| c.name == "fs.read"),
+            } => {
+                !calls.is_empty()
+                    && calls.iter().all(|c| {
+                        c.name == "fs.read"
+                            || allow_navigation
+                                && matches!(
+                                    c.name.as_str(),
+                                    "search.grep" | "fs.list" | "capability.manage"
+                                )
+                    })
+            }
+            // Finding the source is allowed on the way to a guide. These
+            // observations never provide any of its file or line evidence.
+            TurnFrameStep::ToolResult {
+                output,
+                facts: Some(facts),
+                ..
+            } if allow_navigation
+                && matches!(
+                    output.tool_name.as_str(),
+                    "search.grep" | "fs.list" | "capability.manage"
+                ) =>
+            {
+                output.ok
+                    && output.native_execution_facts().is_some()
+                    && facts.may_mutate_workspace() == Some(false)
+            }
             TurnFrameStep::ToolResult {
                 output,
                 facts: Some(facts),
@@ -538,8 +603,16 @@ impl RuntimeActor {
         let question = &input.turn_frame.user_message;
         let values = calculation::inputs(question);
         let mut advice = Advice::default();
-        let published = if values.is_some() {
-            self.checked_recall(input).await
+        let published = if values.is_some() || self.services.transfer() {
+            match self.checked_lookup(input).await {
+                Some(calculation::Lookup::Rule(recalled)) => Some(recalled),
+                Some(calculation::Lookup::Guide(guide)) => {
+                    advice.review = Some(guide.message(turn, input, visible)?);
+                    advice.dependency = Some(guide.dependency);
+                    return Some(advice);
+                }
+                None => None,
+            }
         } else {
             None
         };
@@ -555,8 +628,20 @@ impl RuntimeActor {
                 .iter()
                 .any(super::super::task_notes::inquiry::offered);
         let investigation = offer.then(|| self.investigation_pages()).flatten();
-        let primary = values.is_some() && source_only(turn);
-        if investigation.is_none() && !primary && published.is_none() && findings.is_none() {
+        let primary = values.is_some() && source_only(turn, false);
+        let selected = (offer
+            && self.services.transfer()
+            && self.services.range_views()
+            && values.is_none()
+            && source_only(turn, true))
+        .then(|| super::guide::selected(turn))
+        .flatten();
+        if investigation.is_none()
+            && !primary
+            && published.is_none()
+            && findings.is_none()
+            && selected.is_none()
+        {
             return None;
         }
         let mut pages = whole_pages(turn, input, visible);
@@ -674,6 +759,17 @@ impl RuntimeActor {
             }
             if automatic {
                 advice.candidate = Candidate::from_trace(turn, &trace, values);
+            }
+        } else if let Some(windows) = selected {
+            pages = super::guide::selected_pages(turn, input, visible, &windows)?;
+            if let Some(note) = super::guide::from_selection(question, &windows, &pages) {
+                advice.candidate = Candidate::new(turn, "selected_lines", note);
+            }
+        } else if automatic && values.is_none() && self.services.transfer() {
+            if super::super::read_view::last_selection(turn).is_none()
+                && let Some(note) = super::guide::from_pages(question, &pages)
+            {
+                advice.candidate = Candidate::new(turn, "observed_guide", note);
             }
         } else if automatic
             && values.is_none()

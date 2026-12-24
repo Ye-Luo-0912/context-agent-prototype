@@ -12,6 +12,28 @@ pub(in crate::actor) fn offered(spec: &ToolSpec) -> bool {
         && spec.input_schema["properties"].get("plan").is_some()
 }
 
+pub(in crate::actor) fn guide_offered(spec: &ToolSpec) -> bool {
+    offered(spec)
+        && spec.input_schema["properties"]["plan"]["properties"]["kind"]["enum"]
+            .as_array()
+            .is_some_and(|kinds| kinds.iter().any(|k| k == "guide"))
+}
+
+pub(in crate::actor) fn transfer_schema() -> Value {
+    let mut plan = schema();
+    let fields = &mut plan["properties"];
+    fields["kind"]["enum"] = json!(["inquiry", "rule", "guide"]);
+    fields["ranges"] = json!({
+        "type":"array", "minItems":1, "maxItems":4,
+        "items":{"type":"object","additionalProperties":false,
+            "required":["path","start_line","end_line"],
+            "properties":{"path":{"type":"string","minLength":1,"maxLength":agent_contracts::MAX_RESOURCE_PATH_CHARS},
+                "start_line":{"type":"integer","minimum":1},"end_line":{"type":"integer","minimum":1}}},
+        "description":"For guide, mark 1-8 lines per visible whole file, once per path. Paths supply evidence_paths."
+    });
+    plan
+}
+
 pub(in crate::actor) fn schema() -> Value {
     let line = json!({"type":"string","maxLength":128,"minLength":1});
     json!({

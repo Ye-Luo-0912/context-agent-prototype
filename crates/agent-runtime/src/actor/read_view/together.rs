@@ -122,8 +122,8 @@ pub(super) fn competing(
     None
 }
 
-pub(in crate::actor) fn offer_on_read(turn: &ActiveTurn, spec: &mut ToolSpec) {
-    if !turn.view_usage.pressure.offered && competing(turn, None).is_none() {
+pub(in crate::actor) fn offer_on_read(turn: &ActiveTurn, spec: &mut ToolSpec, early: bool) {
+    if !early && !turn.view_usage.pressure.offered && competing(turn, None).is_none() {
         return;
     }
     if let Some(props) = spec

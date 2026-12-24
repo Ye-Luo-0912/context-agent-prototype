@@ -7,6 +7,47 @@ const MIN_FILES: usize = 4;
 const MAX_STEPS: usize = 96;
 
 impl RuntimeActor {
+    /// Offer a route for an explicitly named symbol on the first parent
+    /// request. Never infer terms from credentials, tool results or notes.
+    pub(in crate::actor) fn initial_symbol(&self) -> Option<&str> {
+        if !self.services.transfer() || self.state.recovery_required {
+            return None;
+        }
+        let turn = self.state.turn.as_ref()?;
+        let recall = &turn.project_recall;
+        if recall.directive_revision != Some(turn.execution.directive_revision)
+            || recall.lesson_start != turn.turn_frame.steps.len()
+        {
+            return None;
+        }
+        super::guide::subject(&turn.turn_frame.user_message)
+    }
+
+    fn symbol_search(&self, input: &ModelInput) -> Option<serde_json::Value> {
+        let symbol = self.initial_symbol()?;
+        if self.state.turn.as_ref()?.turn_frame.user_message != input.turn_frame.user_message
+            || !input.tool_schemas.iter().any(|s| {
+                s.name == "search.grep"
+                    && s.risk == agent_contracts::ToolRisk::ReadOnly
+                    && s.input_schema["properties"]["literal"]["type"] == "boolean"
+                    && s.input_schema["properties"]["pattern"]["type"] == "string"
+            })
+        {
+            return None;
+        }
+        Some(serde_json::json!({"pattern":symbol,"literal":true}))
+    }
+
+    pub(in crate::actor) fn symbol_search_hint(&self, input: &ModelInput) -> Option<ModelMessage> {
+        let search = self.symbol_search(input)?;
+        let mut note=ModelMessage::user(serde_json::json!({
+            "find_source":search,
+            "optional":"If you need locations, use the available workspace text search. Capability discovery lists tools. Respect the requested scope and verify relevant matches."
+        }).to_string());
+        note.name = Some("source_lookup".into());
+        Some(note)
+    }
+
     pub(in crate::actor) fn investigation_pages(&self) -> Option<Vec<FileBodyWindow>> {
         if !self.services.investigation_lessons() {
             return None;
@@ -123,8 +164,9 @@ impl RuntimeActor {
     pub(super) fn investigation_lead(
         &self,
         round: usize,
-        specs: &[ToolSpec],
+        input: &ModelInput,
     ) -> Option<ModelMessage> {
+        let specs = &input.tool_schemas;
         let turn = self.state.turn.as_ref()?;
         let recall = &turn.project_recall;
         if recall.directive_revision!=Some(turn.execution.directive_revision)
@@ -133,7 +175,7 @@ impl RuntimeActor {
                  matches!(step,TurnFrameStep::AssistantToolCalls{calls,..} if calls.iter().any(|c|c.name==PROJECT_MEMORY_TOOL))) {
             return None;
         }
-        let (record, basis) =
+        let (entry, basis) =
             if let Some((_, hit)) = recall.directive_offer.as_ref().filter(|(r, _)| *r == round) {
                 (hit, "directive")
             } else {
@@ -143,11 +185,46 @@ impl RuntimeActor {
                     .filter(|(r, _)| *r == round)?;
                 (hit, "observation")
             };
-        let content=serde_json::json!({
+        let record = &entry.record;
+        let mut detail = serde_json::json!({
             "basis":basis,"matched_terms":record.matching_observation_terms,
             "lookup":{"op":"search","query":record.memory_id,"limit":1},
             "optional":"A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
-        }).to_string();
+        });
+        if self.services.transfer() {
+            if entry.related_count > 1 {
+                // A single exact ID would conceal competing publications.
+                // Keep discovery separate from a result's actual page count.
+                let terms = record
+                    .matching_observation_terms
+                    .iter()
+                    .take(4)
+                    .map(String::as_str)
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                if terms.is_empty() {
+                    return None;
+                }
+                detail["related_records"] = serde_json::json!(entry.related_count);
+                detail["lookup"] =
+                    serde_json::json!({"op":"search","query":terms,"limit":4,"view":"summary"});
+                detail["optional"] = serde_json::json!(
+                    "Multiple related publications. Compare summaries with project memory search before choosing an exact ID. Check current sources."
+                );
+            } else if let Some(count) = entry.guide_files {
+                detail["guide_files"] = serde_json::json!(count);
+                detail["optional"] = serde_json::json!(
+                    "To find likely files and lines, use project memory search with lookup. Verify current contents. Skip if you know the paths."
+                );
+            }
+            if let Some(search) = self.symbol_search(input) {
+                detail["find_source"] = search;
+                detail["alternative"] = serde_json::json!(
+                    "For direct workspace text search, use find_source within the requested scope. Capability discovery only lists tools."
+                );
+            }
+        }
+        let content = detail.to_string();
         if content.len() > 768 {
             return None;
         }

@@ -111,8 +111,13 @@ pub(super) struct Recall {
     pub closing: bool,
 }
 
+pub(super) enum Lookup {
+    Rule(Box<Recall>),
+    Guide(super::guide::ActiveGuide),
+}
+
 impl RuntimeActor {
-    pub(super) async fn checked_recall(&self, input: &ModelInput) -> Option<Recall> {
+    pub(super) async fn checked_lookup(&self, input: &ModelInput) -> Option<Lookup> {
         if !self.services.inquiry() {
             return None;
         }
@@ -131,8 +136,7 @@ impl RuntimeActor {
             && turn.autonomous_review_pending
             && matches!(tail.last(),Some(TurnFrameStep::AssistantToolCalls{calls,content,response_state:None})if calls.is_empty() && !content.trim().is_empty());
         let after = &tail[..tail.len() - usize::from(closing)];
-        if self.services.learning()
-            && (index < turn.project_recall.lesson_start || after.len() > 8 || after.len() % 2 != 0)
+        if self.services.learning() && (index < turn.project_recall.lesson_start || after.len() > 8)
         {
             return None;
         }
@@ -144,16 +148,23 @@ impl RuntimeActor {
         else {
             return None;
         };
+        let TurnFrameStep::ToolResult { output: sent, .. } =
+            input.turn_frame.steps.iter().rev().nth(tail.len())?
+        else {
+            return None;
+        };
         if output.tool_name != PROJECT_MEMORY_TOOL
             || !output.ok
             || output.native_execution_facts().is_none()
             || input.turn_frame.user_message != turn.turn_frame.user_message
-            || !matches!(input.turn_frame.steps.iter().rev().nth(tail.len()),Some(TurnFrameStep::ToolResult{output:sent,..})
-                if sent.call_id==output.call_id && sent.tool_name==output.tool_name && sent.model_content==output.model_content)
+            || sent.call_id != output.call_id
+            || sent.tool_name != output.tool_name
+            || sent.model_content != output.model_content
+                && (!self.services.transfer()
+                    || !super::guide::matches_summary(&steps[..index], output, &sent.model_content))
         {
             return None;
         }
-        let inputs = inputs(&turn.turn_frame.user_message)?;
         let mut page: ProjectMemorySearch = serde_json::from_str(&output.model_content).ok()?;
         let [hit] = page.matches.as_slice() else {
             return None;
@@ -182,19 +193,31 @@ impl RuntimeActor {
             return None;
         }
         let plan = basis.plan.as_deref()?;
-        let TaskNotePlan::Rule {
-            input_unit,
-            output_unit,
-            ..
-        } = plan
-        else {
-            return None;
-        };
-        if input_unit != &inputs.input_unit || output_unit != &inputs.output_unit {
-            return None;
-        }
         plan.validate().ok()?;
-        for pair in after.chunks_exact(2) {
+        let values = match plan {
+            TaskNotePlan::Rule {
+                input_unit,
+                output_unit,
+                ..
+            } => {
+                let values = inputs(&turn.turn_frame.user_message)?;
+                if input_unit != &values.input_unit
+                    || output_unit != &values.output_unit
+                    || !after.len().is_multiple_of(2)
+                {
+                    return None;
+                }
+                Some(values)
+            }
+            TaskNotePlan::Guide { ranges } if self.services.transfer() => {
+                if !super::guide::eligible(steps, index, after, ranges, dep, hit) {
+                    return None;
+                }
+                None
+            }
+            _ => return None,
+        };
+        for pair in after.chunks_exact(2).filter(|_| values.is_some()) {
             let [
                 TurnFrameStep::AssistantToolCalls {
                     calls,
@@ -284,20 +307,30 @@ impl RuntimeActor {
                 return None;
             }
         }
-        Some(Recall {
+        if let TaskNotePlan::Guide { ranges } = plan {
+            return Some(Lookup::Guide(super::guide::ActiveGuide {
+                ranges: ranges.clone(),
+                dependency: dep.clone(),
+                revision: hit.note_revision,
+                closing,
+            }));
+        }
+        Some(Lookup::Rule(Box::new(Recall {
             hit: page.matches.pop()?,
             dependency: dep.clone(),
-            inputs,
+            inputs: values?,
             call_step: index,
             closing,
-        })
+        })))
     }
 
     pub(in crate::actor) async fn recalled_calculation(
         &self,
         input: &ModelInput,
     ) -> Option<(ModelMessage, NoteReplyDependency)> {
-        let recalled = self.checked_recall(input).await?;
+        let Lookup::Rule(recalled) = self.checked_lookup(input).await? else {
+            return None;
+        };
         let hit = recalled.hit;
         let inputs = recalled.inputs;
         let plan = hit.source_basis.as_ref()?.plan.as_deref()?;

@@ -112,6 +112,9 @@ SEARCH = ("project_memory", {"op": "search", "query": "North dock metered berth 
 DELEGATE = ("research_request", {"question": QUESTION, "paths": PATHS, "max_decisions": 3})
 CHILD_REPORT = "dock/units.py:2 rounds up. Check the entry conditions separately."
 CARDS = {
+    "source_lookup",
+    "source_guide",
+    "research_coverage",
     "source_calculation",
     "lesson_candidate",
     "rule_comparison",
@@ -141,6 +144,7 @@ def transport(folder, limits=LIMITS):
         plans,
         inspect_request=lambda *args: callbacks["observe"](*args),
         forward_request=lambda *args: callbacks["forward"](*args),
+        additional_calls_for_request=lambda i, _: callbacks.get("additional", {}).get(i, ()),
         usage_for_request=lambda *_: {"prompt_tokens": 1100, "completion_tokens": 110, "total_tokens": 1210},
     ) as (state, endpoint):
         relay = CredentialRelay(
@@ -186,6 +190,14 @@ async def run(
     research_paths=None,
     child_reads=None,
     child_reply=None,
+    inspect_wire=None,
+    early_ranges=False,
+    feedback=True,
+    autonomy=True,
+    withdraw=False,
+    views=False,
+    additional=None,
+    no_grep=False,
 ):
     folder.mkdir(parents=True)
     snapshot = project_snapshot(project)
@@ -195,6 +207,8 @@ async def run(
 
     def observe(phase, index, req):
         nonlocal parent_count, research_count
+        if inspect_wire is not None:
+            inspect_wire(req)
         messages = req["messages"]
         tools = [t["function"]["name"] for t in req.get("tools", [])]
         is_child = "research_read" in tools
@@ -231,7 +245,10 @@ async def run(
             if callable(step):
                 step = step(notes)
             parent_count += 1
-            reply = answer
+            if callable(answer):
+                reply = answer() if step is None else ""
+            else:
+                reply = answer
         surfaces.append(
             {
                 "child": is_child,
@@ -256,8 +273,16 @@ async def run(
         return None
 
     def allow(tool, args):
+        if tool == "context.manage":
+            return views and args.get("op") == "view"
+        if tool == "search.grep":
+            return mode == "transfer" and not no_grep
         if tool == "project.memory":
-            return args.get("op") == "search" or (publish and args.get("op") == "publish")
+            return (
+                args.get("op") == "search"
+                or (publish and args.get("op") == "publish")
+                or (withdraw and delegate is None and args.get("op") == "withdraw")
+            )
         return tool in {
             "fs.read",
             "fs.list",
@@ -278,7 +303,7 @@ async def run(
         )
     ):
         state.update(mode=folder.name, round=0)
-        callbacks.update(observe=observe, forward=forward)
+        callbacks.update(observe=observe, forward=forward, additional=additional or {})
         profile = native_profile(
             folder,
             project,
@@ -294,6 +319,17 @@ async def run(
             cfg["disabled_tools"].remove("fs.write")
             cfg["always_loaded_tools"].append("fs.write")
         cfg["environment"]["FOCUS_AGENT_DECISION_NOTES"] = mode
+        if early_ranges:
+            cfg["environment"].update(FOCUS_AGENT_CONTEXT_BLOCKS="1", FOCUS_AGENT_READ_TOGETHER="1")
+        if views:
+            cfg["environment"].update(FOCUS_AGENT_CONTEXT_BLOCKS="1", FOCUS_AGENT_READ_VIEW="1")
+        if no_grep:
+            cfg["disabled_tools"].append("search.grep")
+        if not feedback:
+            cfg["environment"].pop("OPENAI_CUMULATIVE_BUDGET_FEEDBACK", None)
+            cfg["environment"].pop("OPENAI_TRUST_RELAY_STOP_REASONS", None)
+        if not autonomy:
+            cfg["environment"].pop("FOCUS_AGENT_MEMORY_AUTONOMY", None)
         if child:
             cfg["environment"]["FOCUS_AGENT_RESEARCH_PATHS"] = json.dumps(research_paths or PATHS)
         write_json(profile, cfg)

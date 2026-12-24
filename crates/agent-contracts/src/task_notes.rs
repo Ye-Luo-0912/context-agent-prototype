@@ -3,7 +3,7 @@
 //! decide whether an operation succeeded or a task is complete.
 use serde::{Deserialize, Serialize};
 mod plan;
-pub use plan::{IntegerStep, RuleExample, RuleStep, TaskNotePlan};
+pub use plan::{GuideRange, IntegerStep, RuleExample, RuleStep, TaskNotePlan};
 
 use crate::{
     AgentError, AgentResult, ContentDigest, FileBodyWindow, ResourceKey, RunId, RuntimeInputId,
@@ -188,13 +188,21 @@ impl TaskNoteArguments {
             {
                 return Err(invalid());
             }
+            let plan = self.plan.ok_or_else(invalid)?;
+            let evidence_paths = match (self.evidence_paths, plan.as_ref()) {
+                (Some(paths), _) => paths,
+                (None, TaskNotePlan::Guide { ranges }) => {
+                    ranges.iter().map(|r| r.path.clone()).collect()
+                }
+                _ => return Err(invalid()),
+            };
             return Ok(TaskNoteRequest::Plan {
                 id: self.id.ok_or_else(invalid)?,
                 expected_revision: self.expected_revision.ok_or_else(invalid)?,
                 attention: self.attention,
                 text: self.text.ok_or_else(invalid)?,
-                evidence_paths: self.evidence_paths.ok_or_else(invalid)?,
-                plan: self.plan.ok_or_else(invalid)?,
+                evidence_paths,
+                plan,
             });
         }
         if self.op == "retain" {
@@ -369,6 +377,11 @@ impl TaskNoteRequest {
                 plan,
             } => {
                 plan.validate()?;
+                if let TaskNotePlan::Guide { ranges } = plan.as_ref()
+                    && !ranges.iter().map(|r| &r.path).eq(evidence_paths.iter())
+                {
+                    return Err("guide ranges and evidence paths must agree in order".into());
+                }
                 let (kind, scope) = plan.kind_and_scope();
                 if evidence_paths.is_empty() {
                     return Err("a plan requires observed whole files".into());

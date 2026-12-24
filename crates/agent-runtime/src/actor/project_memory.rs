@@ -6,7 +6,7 @@ use agent_contracts::{
     ProjectMemoryWrite, ProjectMemoryWriteKind, TaskNote, TaskNoteApplicability, TaskNoteScope,
     TaskNoteValidity, ToolOperationIdentity,
 };
-use agent_workspace::{ProjectMemoryCandidate, ProjectMemoryDiscovery, Workspace};
+use agent_workspace::{ProjectMemoryCandidate, ProjectMemoryMatch, Workspace};
 use std::collections::VecDeque;
 use tokio::time::Instant;
 
@@ -15,6 +15,7 @@ use crate::execution::task_notes::{assess_sources, source_paths};
 use crate::execution::{ResourceRevisionChecks, check_resource_revisions_until};
 
 mod calculation;
+pub(super) mod guide;
 mod investigation;
 pub(super) mod learning;
 mod source_rule;
@@ -38,13 +39,14 @@ pub(super) struct ProjectRecall {
     examined_steps: usize,
     clues: VecDeque<ContentDigest>,
     available_until: usize,
-    observation_offer: Option<(usize, ProjectMemoryDiscovery)>,
-    directive_offer: Option<(usize, ProjectMemoryDiscovery)>,
+    observation_offer: Option<(usize, ProjectMemoryMatch)>,
+    directive_offer: Option<(usize, ProjectMemoryMatch)>,
     lesson_start: usize,
     pub(super) lesson_pending: Option<OperationId>,
     pub(super) lesson_seen: bool,
     staged: Option<Box<learning::Staged>>,
     reviewed_lookup: Option<usize>,
+    guide_reads: guide::Visibility,
 }
 
 impl ProjectRecall {
@@ -136,7 +138,7 @@ fn search_clue_line(line: &str) -> Option<&str> {
 /// dependency for auditing, precise lookup and answer-time revalidation.
 /// Use the same summary on first and subsequent presentations so it does
 /// not rewrite a previously sent prefix.
-pub(super) fn project_stale_memory_pages(frame: &mut TurnFrame) {
+pub(super) fn project_memory_pages(frame: &mut TurnFrame, transfer: bool) {
     let mut batch: &[ToolCall] = &[];
     for step in &mut frame.steps {
         match step {
@@ -159,7 +161,13 @@ pub(super) fn project_stale_memory_pages(frame: &mut TurnFrame) {
                 if let Some(call) = paired.next()
                     && paired.next().is_none()
                     && call.name == PROJECT_MEMORY_TOOL
-                    && let Some(body) = stale_page_summary(call, output)
+                    && let Some(body) = stale_page_summary(call, output).or_else(|| {
+                        if transfer && batch.len() == 1 {
+                            guide::summary(call, output)
+                        } else {
+                            None
+                        }
+                    })
                 {
                     output.model_content = body;
                 }
@@ -242,14 +250,11 @@ impl RuntimeActor {
             .is_some()
     }
 
-    async fn project_memory_match(
-        &self,
-        observations: Vec<String>,
-    ) -> Option<ProjectMemoryDiscovery> {
+    async fn project_memory_match(&self, observations: Vec<String>) -> Option<ProjectMemoryMatch> {
         let workspace = self.services.project_memory_workspace()?;
         tokio::time::timeout(
             std::time::Duration::from_millis(35),
-            workspace.discover_project_note(observations),
+            workspace.discover_project_match(observations),
         )
         .await
         .ok()?
@@ -319,10 +324,11 @@ impl RuntimeActor {
     pub(super) fn project_memory_observation_notice(
         &self,
         round: usize,
-        specs: &[ToolSpec],
+        input: &ModelInput,
     ) -> Option<ModelMessage> {
+        let specs = &input.tool_schemas;
         if self.services.investigation_lessons() {
-            return self.investigation_lead(round, specs);
+            return self.investigation_lead(round, input);
         }
         let (offered_round, record) = self
             .state
@@ -336,7 +342,7 @@ impl RuntimeActor {
         }
         let mut message = ModelMessage::user(
             serde_json::json!({
-                "project_memory": {"related_record": record, "source_status": "unchecked"},
+                "project_memory": {"related_record": record.record, "source_status": "unchecked"},
                 "basis": "recent_tool_observations",
             })
             .to_string(),

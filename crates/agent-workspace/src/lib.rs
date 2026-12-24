@@ -49,7 +49,7 @@ pub use isolation::{
 };
 pub use journal::WorkspaceEffectRecovery;
 pub use project_memory::{
-    ProjectMemoryCandidate, ProjectMemoryCandidates, ProjectMemoryDiscovery,
+    ProjectMemoryCandidate, ProjectMemoryCandidates, ProjectMemoryDiscovery, ProjectMemoryMatch,
     valid_project_session_name,
 };
 pub use remote_journal::RemoteEffectAck;

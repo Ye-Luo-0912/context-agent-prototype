@@ -19,6 +19,39 @@ pub struct RuleExample {
     pub expected: i64,
 }
 
+/// A navigation hint in a source-bound note. It names lines in a previously
+/// observed file. It carries no source text, file access or coverage credit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GuideRange {
+    pub path: String,
+    pub start_line: u32,
+    pub end_line: u32,
+}
+
+impl GuideRange {
+    pub fn valid(&self) -> bool {
+        self.start_line > 0
+            && self.end_line >= self.start_line
+            && self.end_line - self.start_line < 8
+            && self.path.len() <= crate::MAX_RESOURCE_PATH_CHARS
+            && crate::resource_path_has_exact_identity(&self.path)
+            && crate::canonical_workspace_relative_path(&self.path).as_deref() == Some(&self.path)
+    }
+
+    pub fn within_original(&self, w: &crate::FileBodyWindow) -> bool {
+        self.valid()
+            && w.complete
+            && w.covers_file
+            && self.path == w.path
+            && w.start_line == Some(1)
+            && w.end_line.is_some_and(|end| self.end_line <= end)
+            && w.revision
+                .as_deref()
+                .is_some_and(|r| r.parse::<crate::ContentDigest>().is_ok())
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum IntegerStep {
@@ -34,6 +67,9 @@ pub enum IntegerStep {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum TaskNotePlan {
+    Guide {
+        ranges: Vec<GuideRange>,
+    },
     Inquiry {
         why: String,
         next_check: String,
@@ -54,7 +90,9 @@ impl TaskNotePlan {
     pub fn kind_and_scope(&self) -> (TaskNoteKind, TaskNoteScope) {
         match self {
             Self::Inquiry { .. } => (TaskNoteKind::Hypothesis, TaskNoteScope::Task),
-            Self::Rule { .. } => (TaskNoteKind::Finding, TaskNoteScope::Sources),
+            Self::Rule { .. } | Self::Guide { .. } => {
+                (TaskNoteKind::Finding, TaskNoteScope::Sources)
+            }
         }
     }
 
@@ -63,6 +101,15 @@ impl TaskNotePlan {
             !s.trim().is_empty() && s.chars().count() <= 128 && !s.chars().any(char::is_control)
         };
         match self {
+            Self::Guide { ranges } => {
+                if !(1..=crate::MAX_TASK_NOTE_SOURCES).contains(&ranges.len())
+                    || ranges.iter().enumerate().any(|(n, r)| {
+                        !r.valid() || ranges[..n].iter().any(|earlier| earlier.path == r.path)
+                    })
+                {
+                    return Err("use one inclusive interval of 1 to 8 lines for each of 1 to 4 distinct files".into());
+                }
+            }
             Self::Inquiry {
                 why,
                 next_check,
@@ -154,6 +201,96 @@ mod tests {
     use super::*;
     use crate::TaskNoteRequest;
     use serde_json::json;
+
+    #[test]
+    fn guide_derives_exact_path_selectors_and_rejects_ambiguous_locations() {
+        let a = json!({"path":"src/a.rs","start_line":2,"end_line":9});
+        let b = json!({"path":"src/b.rs","start_line":11,"end_line":11});
+        let args = json!({"op":"plan","id":"routing","expected_revision":0,"text":"Handler entry points",
+            "plan":{"kind":"guide","ranges":[a,b]}});
+        let decoded = TaskNoteRequest::from_tool_arguments(&args).unwrap();
+        let TaskNoteRequest::Plan {
+            evidence_paths,
+            plan,
+            ..
+        } = &decoded
+        else {
+            panic!()
+        };
+        assert_eq!(evidence_paths, &["src/a.rs", "src/b.rs"]);
+        assert_eq!(
+            plan.kind_and_scope(),
+            (TaskNoteKind::Finding, TaskNoteScope::Sources)
+        );
+        assert_eq!(plan.evaluate(1, false), None);
+        assert_eq!(
+            TaskNoteRequest::from_tool_arguments(&serde_json::to_value(&decoded).unwrap()).unwrap(),
+            decoded
+        );
+        for bad in [
+            json!([]),
+            json!([a, a]),
+            json!([a, b, a, b, a]),
+            json!([{"path":"src/a.rs","start_line":0,"end_line":1}]),
+            json!([{"path":"src/a.rs","start_line":5,"end_line":4}]),
+            json!([{"path":"src/a.rs","start_line":1,"end_line":9}]),
+            json!([{"path":"../file","start_line":1,"end_line":1}]),
+            json!([{"path":"a.rs","start_line":1,"end_line":2,"text":"invented"}]),
+        ] {
+            let mut row = args.clone();
+            row["plan"]["ranges"] = bad;
+            assert!(TaskNoteRequest::from_tool_arguments(&row).is_err());
+        }
+        let mut other = args.clone();
+        other["evidence_paths"] = json!(["src/b.rs", "src/a.rs"]);
+        assert!(TaskNoteRequest::from_tool_arguments(&other).is_err());
+        let mut mixed = args;
+        mixed["plan"]["steps"] = json!([]);
+        assert!(TaskNoteRequest::from_tool_arguments(&mixed).is_err());
+    }
+
+    #[test]
+    fn guide_bounds_are_original_read_facts_not_coverage_or_authorization() {
+        let r = GuideRange {
+            path: "lib.rs".into(),
+            start_line: 2,
+            end_line: 3,
+        };
+        let w = crate::FileBodyWindow {
+            path: "lib.rs".into(),
+            revision: Some(crate::ContentDigest::sha256_bytes(b"a\nb\nc").to_string()),
+            start_line: Some(1),
+            end_line: Some(3),
+            complete: true,
+            covers_file: true,
+        };
+        assert!(r.within_original(&w));
+        for invalid in [
+            crate::FileBodyWindow {
+                complete: false,
+                ..w.clone()
+            },
+            crate::FileBodyWindow {
+                covers_file: false,
+                ..w.clone()
+            },
+            crate::FileBodyWindow {
+                revision: None,
+                ..w.clone()
+            },
+            crate::FileBodyWindow {
+                end_line: Some(2),
+                ..w.clone()
+            },
+            crate::FileBodyWindow {
+                path: "other.rs".into(),
+                ..w.clone()
+            },
+        ] {
+            assert!(!r.within_original(&invalid));
+        }
+    }
+
     #[test]
     fn checks_examples_and_limits_without_assuming_source_semantics() {
         let rule = json!({"kind":"rule","input_unit":"ms","output_unit":"cents","applies_when":"metered",

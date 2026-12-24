@@ -68,7 +68,7 @@ impl MemoryIndex {
         matches
     }
 
-    pub(super) fn related(&self, directive: &str) -> Option<(usize, Vec<String>)> {
+    pub(super) fn related(&self, directive: &str) -> Option<(usize, Vec<String>, usize)> {
         let mut overlapping = HashMap::<usize, usize>::new();
         let observed = terms(directive);
         let significant = |term: &String| {
@@ -80,6 +80,7 @@ impl MemoryIndex {
                 *overlapping.entry(index).or_default() += 1;
             }
         }
+        let related = overlapping.values().filter(|n| **n >= 2).count();
         let (index, _) = overlapping
             .into_iter()
             .filter(|(_, count)| *count >= 2)
@@ -119,6 +120,7 @@ impl MemoryIndex {
                 .take(6)
                 .map(|(_, term)| term)
                 .collect(),
+            related,
         ))
     }
 
@@ -239,7 +241,9 @@ mod tests {
             ]),
             recent_queries: Mutex::default(),
         };
-        let (row, words) = index.related("invoice pending 状态 unrelated").unwrap();
+        let (row, words, related) = index.related("invoice pending 状态 unrelated").unwrap();
+        assert_eq!(related, 1);
+        assert_eq!(index.related("invoice pending visible").unwrap().2, 2);
         assert_eq!(row, 1);
         assert_eq!(words, ["pending", "状态", "invoice"]);
         assert!(index.related("invoice alone").is_none());

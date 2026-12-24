@@ -799,6 +799,63 @@ JSONL 客户端发送 `start` 后，收到 `approval_requested` 会看到工具�
 
 空间允许时，`research_effort` 给出本回合子决策数、是否包含分析、当前父决策之后的轮次上限，以及包含当前请求的传输层剩余次数。缺少当前预算快照时，请求余量为 `null`。输入输出额度和审批仍独立生效。父模型自行决定补查、交付或说明限制。以上信息不改变完成策略。[回归与实模结果](reviews/learning-20261224/REPORT.md)
 
+### 保存和使用行段导航
+
+在可以使用项目记忆和工作区版本核验的命名会话中，`FOCUS_AGENT_MEMORY_AUTONOMY=1` 配合 `FOCUS_AGENT_DECISION_NOTES=transfer`。该模式包含 `learn` 的能力，默认关闭。可以按需要再打开下面的选行和委派选项。
+
+#### 从哪里开始
+
+当前指令中用一对反引号点名一个 4 至 48 字节的标识符，首字符为英文字母，其余可用英文字母、数字和下划线。第一次决策时，Runtime 可以优先展示可用的只读源码搜索。模型可以用 `source_lookup.find_source` 的参数自行搜索，按请求限制搜索范围。点名多个符号、工具未启用或请求没有空间时，不保证有这项提示。
+
+已有相关发布时，`project_memory_lead` 可以同时列出 `lookup` 和 `find_source`。前者用于查询项目记忆，后者用于直接搜索工作区。若索引定位到一条导航，`guide_files` 只是涉及的文件数。若多个记录都满足索引相关条件，`related_records` 显示数量，先建议摘要查询。摘要搜索与索引关联的匹配条件不同，以工具返回的页数和状态为准。模型可以再按确切的 `memory_id` 查看某一条，或跳过记忆。
+
+#### 从当前工作集选择行段
+
+打开 `FOCUS_AGENT_CONTEXT_BLOCKS=1` 和 `FOCUS_AGENT_READ_TOGETHER=1` 后，在这个模式中第一次读取就可以用 `fs.read.keep_lines`。假设已经完整读到 `harbor/policy.py`，读取另一个文件时可以保留两处内容。
+
+```json
+{"path":"harbor/dispatch.py","keep_lines":["harbor/policy.py:3-5","harbor/dispatch.py:4-5"]}
+```
+
+若两份原文都读过，配置 `FOCUS_AGENT_CONTEXT_BLOCKS=1` 和 `FOCUS_AGENT_READ_VIEW=1` 后也可以单独调用 `context.manage`。
+
+```json
+{"op":"view","ranges":[{"path":"harbor/policy.py","start_line":3,"end_line":5},{"path":"harbor/dispatch.py","start_line":4,"end_line":5}]}
+```
+
+选择只影响本回合的装配偏好。反复读取同一版本时，较早且与较新选段逐字节相同的可选副本可能变成带 `body_in_this_entry=false` 的短引用。最新读取、用户明确点名的文件、需要核验的来源和不同版本另行保护。是否真的看到正文以实际请求和消费回执为准。
+
+#### 自主保留、修订与发布
+
+模型在一次只读调查中明确选中两至四份原件的短行段，或按前述四文件条件发现同名标识符后，可能收到临时 `lesson_candidate`。可以忽略，或在收到的当次决策中单独用 `task.notes retain` 确认并指定新 ID。也可以直接写下更有价值的说明和行段，无需先有候选。例如调用 `task.notes`。
+
+```json
+{
+  "op":"plan",
+  "id":"routing",
+  "expected_revision":0,
+  "text":"HarborRoute 的默认配置和告警分支位置",
+  "plan":{"kind":"guide","ranges":[
+    {"path":"harbor/policy.py","start_line":3,"end_line":5},
+    {"path":"harbor/dispatch.py","start_line":4,"end_line":5}
+  ]}
+}
+```
+
+使用一至四个互不重复的精确项目相对路径，每份文件一段，每段一至八行，行号从 1 开始、含首尾。`evidence_paths` 可省略，若填写必须与 `ranges` 的路径及顺序一致。检索命中、目录名和子模型读取均不能充当父方的原件。每处都要有父模型在本回合内直接读取的完整原页。若先前确实消费过同一次完整读取，当前仍看到与该页吻合的明确选段，导航可以在这个选段内保存位置。只读过片段或当前已不可见时不能借此保存。规则和普通判断仍要求当次可见的完整文件。
+
+先核对任务本地的持久化回执。更新时沿用同一 ID 和确切的 `expected_revision`，旧修订号不能覆盖新版本。跨任务使用仍需另行批准 `project.memory publish`。撤回继续走 `project.memory withdraw`。导航本身保存声明和位置，不自动复制源码正文。用户和模型提供的说明仍可能含敏感内容，发布前需检查。已保存 `guide` 的项目与会话应使用支持该变体的版本，旧的严格解码器可能拒绝读取。Rust 客户端对 `TaskNotePlan` 的穷举匹配需要处理 `Guide`。
+
+#### 下次任务按需复核
+
+模型单独调用 `project.memory` 搜索，恰好一条完整、适用、未换版的已发布导航命中时，默认可把当前请求里的长证据行缩为摘要，并通过 `source_guide` 列出 `in_request` 和 `not_in_request`。显式 `view=full` 保留原始结果，显式 `view=summary` 不自动展开。原始工具回执仍可审计。缺页项可以直接作为 `fs.read` 参数使用。只读一部分不能消除整段缺口。设置了选行的任务还会看到 `selected`。后续最多跟随四次相关同版读取，支持批读。读取时成功提交空的 `keep_lines` 可放下这次导航。指令切换、来源变化、撤回、其他操作或空间不足也会使提示退出。导航不强制读完所有位置，也不会触发任务关闭。
+
+#### 决定是否委派
+
+沿用[只读子研究配置](CONFIGURATION.md#read-only-research-child)，设 `FOCUS_AGENT_RESEARCH_DISPATCH=model` 并明确允许路径。委派前，`research_scope` 的 `whole_in_parent` 和 `part_in_parent` 使用 `available_paths` 从 1 开始的位置。委派后，`research_coverage` 分列子模型的完整、局部、未读和未确认状态，以及父请求当前看到的范围。子模型有中断处时只给第一个缺失行号。截断行仍算缺口，无法还原的页面标为未确认。该提示最多覆盖八个委派路径、1,024 字节，超过 8 KiB 的文件不额外推断完整性。
+
+可用的子决策上限同时考虑本回合和当前可确认的请求余量。父方至少留一次答复机会，自动执行仍有待用复核时再留一次。每次子调用仍独立检查输入和输出预算，未知用量不会自动释放。父模型可自行补查、给出带限制的结论或停止调查。详见[真实试验与重复任务成本](reviews/transfer-20261224/REPORT.md)。
+
 ### 从核算中选择一条候选判断
 
 配合 `FOCUS_AGENT_ANSWER_REVIEW=derive` 和 `FOCUS_AGENT_MEMORY_AUTONOMY=1`，可把 `FOCUS_AGENT_DECISION_NOTES` 设为 `candidate`。独立核验模型可以提出一条经验，明确适用条件、排除的方案和引用的核验项。只有这些项通过算术检查且所引用的文件全部是本回合完整读过的原件，父模型才有机会看到 `decision_candidate`。它是未经证实的建议。

@@ -1124,6 +1124,18 @@ fn validate_note(note: &TaskNote) -> Result<(), String> {
         && let Some(plan) = basis.plan.as_deref()
     {
         plan.validate()?;
+        if let agent_contracts::TaskNotePlan::Guide { ranges } = plan
+            && (ranges.len() != note.evidence.len()
+                || !ranges.iter().zip(&note.evidence).all(|(range, e)| {
+                    e.observed_body
+                        .as_ref()
+                        .is_some_and(|w| range.within_original(w))
+                }))
+        {
+            return Err(
+                "guide requires intervals within the corresponding whole file reads".into(),
+            );
+        }
         if plan.kind_and_scope() != (note.kind, basis.scope)
             || note.evidence.is_empty()
             || note.evidence.iter().any(|e| {

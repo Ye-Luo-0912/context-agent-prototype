@@ -182,6 +182,7 @@ pub struct RuntimeServices {
     investigation_lessons: bool,
     inquiry: bool,
     learning: bool,
+    transfer: bool,
     pub(crate) investigation_views: bool,
     view_evidence: bool,
     question_context: bool,
@@ -444,6 +445,7 @@ impl RuntimeServices {
             investigation_lessons: false,
             inquiry: false,
             learning: false,
+            transfer: false,
             investigation_views: false,
             view_evidence: false,
             question_context: false,
@@ -1115,6 +1117,7 @@ impl RuntimeServices {
         self.investigation_lessons = false;
         self.inquiry = false;
         self.learning = false;
+        self.transfer = false;
         self.rule_candidates = false;
         self
     }
@@ -1125,6 +1128,7 @@ impl RuntimeServices {
         self.investigation_lessons = enabled;
         self.inquiry = false;
         self.learning = false;
+        self.transfer = false;
         self
     }
 
@@ -1132,6 +1136,7 @@ impl RuntimeServices {
     pub fn with_inquiry(mut self, enabled: bool) -> Self {
         self.inquiry = enabled;
         self.learning = false;
+        self.transfer = false;
         self
     }
 
@@ -1139,19 +1144,32 @@ impl RuntimeServices {
     /// rules with independent read evidence. No extra model dispatch.
     pub fn with_learning(mut self, enabled: bool) -> Self {
         self.learning = enabled;
+        self.transfer = false;
         self
     }
 
+    /// Expose reusable line guides, early read preferences and bounded
+    /// comparisons of parent and delegated coverage. No implicit tools.
+    pub fn with_transfer(mut self, enabled: bool) -> Self {
+        self.transfer = enabled;
+        self
+    }
+
+    pub(crate) fn transfer(&self) -> bool {
+        self.transfer && self.decision_notes()
+    }
+
     pub(crate) fn learning(&self) -> bool {
-        self.learning && self.decision_notes()
+        (self.learning || self.transfer) && self.decision_notes()
     }
 
     pub(crate) fn inquiry(&self) -> bool {
-        (self.inquiry || self.learning) && self.decision_notes()
+        (self.inquiry || self.learning || self.transfer) && self.decision_notes()
     }
 
     pub(crate) fn investigation_lessons(&self) -> bool {
-        (self.investigation_lessons || self.inquiry || self.learning) && self.decision_notes()
+        (self.investigation_lessons || self.inquiry || self.learning || self.transfer)
+            && self.decision_notes()
     }
 
     pub fn with_rule_candidates(mut self, enabled: bool) -> Self {
@@ -1198,6 +1216,7 @@ impl RuntimeServices {
                 || self.investigation_lessons
                 || self.inquiry
                 || self.learning
+                || self.transfer
                 || self.rule_candidates && self.derive_fields)
             && self.resource_version_oracle().is_some()
     }

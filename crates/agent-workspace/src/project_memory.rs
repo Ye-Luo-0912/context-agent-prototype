@@ -141,6 +141,14 @@ pub struct ProjectMemoryDiscovery {
     pub matching_observation_terms: Vec<String>,
 }
 
+/// Shape of a published index match, before source checks. No filenames
+/// or note content. Keep the original discovery contract independent.
+pub struct ProjectMemoryMatch {
+    pub record: ProjectMemoryDiscovery,
+    pub related_count: usize,
+    pub guide_files: Option<usize>,
+}
+
 pub fn valid_project_session_name(value: &str) -> bool {
     (1..=64).contains(&value.len())
         && value.as_bytes()[0].is_ascii_alphanumeric()
@@ -292,6 +300,16 @@ impl Workspace {
         &self,
         observations: Vec<String>,
     ) -> AgentResult<Option<ProjectMemoryDiscovery>> {
+        Ok(self
+            .discover_project_match(observations)
+            .await?
+            .map(|v| v.record))
+    }
+
+    pub async fn discover_project_match(
+        &self,
+        observations: Vec<String>,
+    ) -> AgentResult<Option<ProjectMemoryMatch>> {
         let scope = self.project_memory_scope()?;
         tokio::task::spawn_blocking(move || {
             let Some(catalog) = scope.search_catalog()? else {
@@ -300,18 +318,31 @@ impl Workspace {
             let entry = observations
                 .iter()
                 .find_map(|text| catalog.index().related(&text.to_lowercase()))
-                .and_then(|(index, terms)| {
+                .and_then(|(index, terms, count)| {
                     catalog
                         .catalog
                         .entries
                         .get(index)
-                        .map(|entry| (entry, terms))
+                        .map(|entry| (entry, terms, count))
                 });
             Ok(entry.map(
-                |(entry, matching_observation_terms)| ProjectMemoryDiscovery {
-                    memory_id: scope.entry_id(entry),
-                    note_id: entry.note.id.clone(),
-                    matching_observation_terms,
+                |(entry, matching_observation_terms, related_count)| ProjectMemoryMatch {
+                    record: ProjectMemoryDiscovery {
+                        memory_id: scope.entry_id(entry),
+                        note_id: entry.note.id.clone(),
+                        matching_observation_terms,
+                    },
+                    related_count,
+                    guide_files: entry.note.basis.as_ref().and_then(|b| {
+                        let plan = b.plan.as_deref()?;
+                        let agent_contracts::TaskNotePlan::Guide { ranges } = plan else {
+                            return None;
+                        };
+                        (plan.kind_and_scope() == (entry.note.kind, b.scope)
+                            && plan.validate().is_ok()
+                            && entry.note.evidence.len() == ranges.len())
+                        .then_some(ranges.len())
+                    }),
                 },
             ))
         })

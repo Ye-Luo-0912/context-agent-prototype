@@ -150,6 +150,16 @@ impl RuntimeActor {
                 evidence_paths,
                 plan,
             } => {
+                if matches!(plan.as_ref(), agent_contracts::TaskNotePlan::Guide { .. })
+                    && (!self.services.transfer()
+                        || !turn.tool_surface.as_ref().is_some_and(|surface| {
+                            surface.specs.iter().any(inquiry::guide_offered)
+                        }))
+                {
+                    return Err(AgentError::InvalidRequest(
+                        "a guide was not offered for this decision".into(),
+                    ));
+                }
                 let (kind, scope) = plan.kind_and_scope();
                 (
                     TaskNoteRequest::Put {
@@ -405,7 +415,7 @@ impl RuntimeActor {
                 .steps
                 .get(..seen.consumed_steps())
                 .unwrap_or(&[]);
-            for source in &note.evidence {
+            for (index, source) in note.evidence.iter().enumerate() {
                 let visible = source.observed_body.as_ref().is_some_and(|w| {
                     w.complete && w.covers_file && seen.previous().contains(w)
                         && steps.iter().any(|step|matches!(step,
@@ -413,7 +423,11 @@ impl RuntimeActor {
                             if output.call_id == source.call_id &&
                                super::evidence_review::admitted_file_window(output, facts).as_ref() == Some(w)))
                 });
-                if !visible {
+                let guide_visible = self.services.transfer()
+                    && matches!(note.basis.as_ref().and_then(|b|b.plan.as_deref()),
+                        Some(agent_contracts::TaskNotePlan::Guide {ranges})
+                            if ranges.get(index).is_some_and(|r|turn.visible_guide_excerpt(source,r)));
+                if !visible && !guide_visible {
                     return Err(AgentError::InvalidRequest(
                         "decision requires complete current-turn files visible at the deciding request".into(),
                     ));

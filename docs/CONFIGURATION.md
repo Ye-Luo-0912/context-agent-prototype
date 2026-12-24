@@ -311,6 +311,39 @@ no extra model calls. The ordinary question and its evidence take priority.
 See [examples and limits](AGENT_RUNTIME_SESSION.md#选择保留经验并检查反例)
 and the [evaluation record](reviews/learning-20261224/REPORT.md).
 
+### Reusable source locations
+
+In a shared named session, set `FOCUS_AGENT_MEMORY_AUTONOMY=1` and
+`FOCUS_AGENT_DECISION_NOTES=transfer` to extend `learn`. The option is off
+by default. It requires a source version oracle. A model can save
+`task.notes` plans of kind `guide`, with one short line interval per file.
+Only approved project publication makes the guide available across tasks.
+The guide carries a model-authored description and versioned locations.
+Actual file reads, project lookups and delegation still require their
+ordinary tool calls.
+
+For an explicit identifier in backticks, the initial request can surface
+workspace text search alongside project recall. Discovery can suggest a
+summary search for several related publications. A unique, applicable
+guide can project a compact result and a separate `source_guide` with
+current visibility. Request `view=full` to see the original evidence.
+
+- With `FOCUS_AGENT_CONTEXT_BLOCKS=1` and `FOCUS_AGENT_READ_TOGETHER=1`,
+  `fs.read.keep_lines` is available from the first eligible read. An
+  accepted empty selection clears the active ranges and dismisses a
+  followed guide. Only redundant copies of optional excerpts may shrink.
+- With `FOCUS_AGENT_CONTEXT_BLOCKS=1` and `FOCUS_AGENT_READ_VIEW=1`, use
+  `context.manage` with `op=view` and `ranges` to select lines from existing
+  reads. Neither choice writes a task note by itself.
+- With [model-selected research](#read-only-research-child), the parent
+  can compare its own visible pages against the child's checked progress.
+  A model-selected child leaves room for a parent reply and one further
+  review when the active autonomous policy has an unused review.
+
+Older readers may reject persisted guides. See the
+[workflow and compatibility notes](AGENT_RUNTIME_SESSION.md#保存和使用行段导航)
+and [cost comparison](reviews/transfer-20261224/REPORT.md).
+
 ### Verification notes
 
 Set both `FOCUS_AGENT_MEMORY_AUTONOMY=1` and `FOCUS_AGENT_VERIFICATION_NOTES=1`
