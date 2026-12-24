@@ -62,6 +62,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn guide_assessments_accept_only_a_candidate_and_typed_verdict() {
+        let valid = json!({"op":"assess_guide","candidate":"a".repeat(32),"verdict":"defer"});
+        assert!(matches!(
+            TaskNoteRequest::from_tool_arguments(&valid).unwrap(),
+            TaskNoteRequest::AssessGuide {
+                verdict: agent_contracts::GuideVerdict::Defer,
+                ..
+            }
+        ));
+        for (k, v) in [
+            ("candidate", json!("no")),
+            ("verdict", json!("publish")),
+            ("id", json!("x")),
+            ("expected_revision", json!(1)),
+            ("text", json!("write")),
+            ("attention", json!("focus")),
+            ("evidence_paths", json!(["x"])),
+            ("op", json!("list")),
+            ("op", json!("retain")),
+        ] {
+            let mut args = valid.clone();
+            args[k] = v;
+            assert!(TaskNoteRequest::from_tool_arguments(&args).is_err(), "{k}");
+        }
+    }
+
+    #[test]
     fn attention_requires_a_current_revision_and_cannot_mutate_content() {
         let args = json!({"op":"attention","id":"plan","expected_revision":2,"attention":"focus"});
         assert!(matches!(

@@ -306,7 +306,7 @@ agent-session --session=review --review --turn=<失败回合ID> --export-failure
 {"question":"哪一个配置项决定路由选择？请给出来源和不确定之处。","paths":["src/routes.rs","src/config.rs"],"max_decisions":3}
 ```
 
-问题最多 400 字符，一次选 1 至 8 份已允许的文件，子决策上限可选 2 至 5 次。父模型写入问题的文字会交给子模型，父对话和之前的读取结果不会自动转发。工具回执 `requested` 只表示请求已登记。预算不足时可在父请求的 `research_status` 看到原因。只有实际收到的交接才能作为建议。完整结论进入父请求后，Runtime 会在答复前复核所依赖的来源版本。续接时若原交接不可用，由父模型决定是否重新委派。
+普通调查的问题最多 400 字符，一次选 1 至 8 份已允许的文件，子决策上限可选 2 至 5 次。另有[定向取证与挑战假设](#调查哪些行何时停止)选项。父模型写入问题和假设的文字会交给子模型，父对话和之前的读取结果不会自动转发。工具回执 `requested` 只表示请求已登记。预算不足时可在父请求的 `research_status` 看到原因。只有实际收到的交接才能作为建议。完整结论进入父请求后，Runtime 会在答复前复核所依赖的来源版本。续接时若原交接不可用，由父模型决定是否重新委派。
 
 只读研究默认关闭。操作方设置 `FOCUS_AGENT_RESEARCH_MODE=sequential` 或 `dynamic`，并用 `FOCUS_AGENT_RESEARCH_PATHS` 选定 1 至 32 个相对路径后，省略调度选项或指定 `automatic` 会沿用原有的自动调查。子任务和父任务共享预算，至少为父答复留一次决策。完整建议放不下时，可只给出复核过的读取范围，也可能省略。遇到子决策上限，或者遇到已确认结算的输出上限时，交接只列读取范围和缺口。
 
@@ -904,6 +904,99 @@ JSONL 客户端发送 `start` 后，收到 `approval_requested` 会看到工具�
 子模型引用了未完整读到的行时，`research_evidence.unverified_ranges` 可以列出经过版本检查、在文件范围内、父模型当前还没看到的短引用位置。它不带未读原文。父模型可以选择补读或说明限制。补读后相应提示退出，`unsupported_citations` 仍保留原计数。
 
 旧检查点缺少 `guide_history` 时按空记录恢复。写入新历史、委派字段或停止原因后，使用支持这些字段的版本恢复。Rust 调用方构造 `ResearchRequest` 时可将 `gaps_only` 设为 `None`，穷举 `ResearchStopReason` 时处理 `ParentPagesVisible`，直接构造 `ProjectMemoryMatch` 时补 `guide_revision`。详见[成本、缓存与失败记录](reviews/adaptive-20261224/REPORT.md)。
+
+### 让模型评价导航和指定调查目标
+
+共享命名会话能核验工作区版本时，可以把下面两项加入 `environment`。新实验模式包含 `adaptive` 能力，默认关闭。启用本身不会读取文件、写笔记或启动子模型。
+
+```json
+{
+  "FOCUS_AGENT_MEMORY_AUTONOMY":"1",
+  "FOCUS_AGENT_DECISION_NOTES":"deliberate"
+}
+```
+
+#### 从哪里读起
+
+当前指令只点名一个反引号包围的项目相对路径时，`source_start` 可给出已开放的工具和参数。目录要带结尾斜杠，如 `harbor/`。文件可以写 `harbor/policy.py`。提示没有验证路径是否存在。路径只接受有明确边界的简短拼写，跳过绝对路径、隐藏目录、上级跳转和多个候选。
+
+没有点名路径或标识符，首次却把工作区根目录当文件读时，可以提示列目录。若用户明确点名目录，短暂查找能力或收到该目录的文件读取错误后，还可以重新提供 `fs.list`。成功列出内容、已读取文件、遇到审批拒绝或超过短序列限制时退出。能力查找列出可用工具，文件名应从工作区读取结果确认。
+
+#### 如何评价和放下导航
+
+先单独执行 `project.memory` 搜索。主体、版本、证据和可用工具都符合条件时，父模型可在 `source_guide.assessment` 或补齐后的 `guide_review.assessment` 看到一次候选。模型可忽略它，或紧接着单独调用 `task.notes`。以下候选只示意格式，实际调用必须使用当前请求中收到的值。
+
+```json
+{"op":"assess_guide","candidate":"0123456789abcdef0123456789abcdef","verdict":"defer"}
+```
+
+| `verdict` | 当前任务中的效果 |
+| --- | --- |
+| `useful` | 要求本次请求已看全所指行段。下次出现同版线索时提示先前评价。 |
+| `defer` | 优先考虑已知入口或直接搜索，仍可选择检索。 |
+| `retire` | 不再主动推荐这一版导航。显式项目查询仍可找到原记录。 |
+| `reset` | 清除当前任务对这一版的偏好，恢复一般推荐条件。 |
+
+评价只改变当前任务的展示选择。它不会增加阅读次数、验证内容、修改项目排名或撤回发布。每个任务最多保留八个不同公开身份的偏好，依据包含当次缺口、直接阅读和范围外行数。该上限与八次滚动查询记录分开。新修订不会沿用旧版偏好。达到上限后先重置一个现有选择，不自动淘汰已停用项。
+
+发布已撤回时，也可以用不带 ID 的 `task.notes` 列表查看 `guide_preferences`。把其中一行的 `reset_candidate` 作为 `candidate` 传给上面的操作，并指定 `reset`。该候选只允许重置本地偏好，不能恢复发布、修改原文或改成其他评价。
+
+#### 如何提议修订或合并
+
+另启用 `FOCUS_AGENT_CONTEXT_BLOCKS=1` 和 `FOCUS_AGENT_READ_TOGETHER=1`。在同一指令里明确查询导航，再用父模型自己的完整原件和选行决定新的范围。修改一份导航涉及的行段时，可以得到 `revised_guide`。如果最近两条独立查询的导航各自贡献了对方没有的文件，且选区覆盖两边的文件，可以得到 `combined_guide`。每个文件仍限一个 1–8 行的区间，总共最多四个文件。两次查询不能用一页模糊匹配替代。
+
+模型可以忽略 `lesson_candidate`，也可以立即使用 `task.notes retain` 和新的本地 ID，或按 `task.notes plan` 自行改写。保存候选前会复验相应的公开版本和所依据原件。保存后的依据来自父方原生读取。两份旧发布都不会自动改变。公开修订仍需原发布者和单独批准，保留或撤回旧发布按既有流程处理。
+
+#### 调查哪些行，何时停止
+
+还需启用[模型选择的只读子研究](CONFIGURATION.md#read-only-research-child)，并在操作员配置中允许所选路径。普通调查仍可只提供问题和路径。需要明确停止条件时，父模型可以在单独一次 `research.request` 中追加 `review`。每份文件一个目标，每个目标 1–3 行，文件与目标一一对应，最多四份。目标指定需要复核的内容，实际授权仍按既有文件范围和 Core 逐次审批执行。
+
+只需取证时，可以让子模型在一次读取批次中收集原文。
+
+```json
+{
+  "question":"找出普通和告警事件的默认分支。",
+  "paths":["harbor/policy.py","harbor/dispatch.py"],
+  "max_decisions":1,
+  "gaps_only":true,
+  "review":{"intent":"collect","targets":[
+    {"path":"harbor/policy.py","start_line":4,"end_line":5},
+    {"path":"harbor/dispatch.py","start_line":4,"end_line":5}
+  ]}
+}
+```
+
+`collect` 是唯一可将子决策上限设为 1 的调查。请求全部路径先通过范围检查。`gaps_only` 仅跳过已完整可见、同版且确实包含目标行的父页。全部目标完整读到且没有读失败时，以 `target_lines_read` 结束，不额外请求子模型解释。提前返回意见但没读齐时，以 `collection_incomplete` 结束，保留可复核的读取范围，不将意见当作正式分析。预算先用尽时仍给出相应预算原因。
+
+希望子模型主动寻找反例时，使用 `challenge`。提供不超过 192 字符的单行假设，保留至少两次子决策的额度，不能同时开启 `gaps_only`。
+
+```json
+{
+  "question":"告警分支是否使用普通默认值？请查找能推翻假设的条件。",
+  "paths":["harbor/policy.py","harbor/dispatch.py"],
+  "max_decisions":3,
+  "review":{
+    "intent":"challenge",
+    "hypothesis":"普通事件和告警事件总是使用同一条线路。",
+    "targets":[
+      {"path":"harbor/policy.py","start_line":4,"end_line":5},
+      {"path":"harbor/dispatch.py","start_line":4,"end_line":5}
+    ]
+  }
+}
+```
+
+子模型在 `research_goal` 中看到假设、目标和本次已读取的位置。它可用 `supports`、`contradicts` 或 `unresolved` 表达判断，另列短引用 `claims` 与未决问题 `open`。父模型的 `research_check` 将目标原文与子意见并列。只有所有目标行都被可核引文覆盖、没有读失败、无效引文和未决问题，且子方给出明确方向时，`cited_verdict` 才可能为真。推理是否正确仍由父模型结合任务判断。原文片段不计为父方读取，不直接生成可发布经验。
+
+每个摘录最多 256 字节，整张检查提示最多 2,048 个正文 UTF-8 字节。截断行不能计入覆盖。放不下时可以只给范围和未决状态，或省略提示。每次重新呈现前核验来源版本，冷恢复还需重新授权。切换到不支持该目标的模式时不复用该定向交接。
+
+#### 为答复留出空间
+
+当只剩一个可用于子方的请求时，工具只允许 `collect`。父方答复及尚未使用的自主复核仍单独预留，输入和输出额度仍需通过检查。有配置但无法确认的累计账本不会产生可用次数。未配置账本时沿用任务决策上限。
+
+已进入只读调查的自主任务，如果可信累计账本显示只剩一次请求、没有未决预留，且没有必须继续执行的验收要求，可以把这一次留给普通文本答复。在工具省略审计中可看到 `provider_budget_finalization`。来源过期时仍拒绝旧答案。这不授予新权限，也不把 `OperatorClosureOnly` 任务标为已完成。
+
+旧检查点缺少 `guide_preferences` 时按空集合读取。写有新字段的检查点和新事件应使用兼容版本读取。Rust 客户端构造 `ResearchRequest` 时为普通调查传 `review: None`，对 `TaskNoteRequest::AssessGuide`、`RuntimeEvent::GuideAssessed`、`ResearchStopReason::TargetLinesRead`、`ResearchStopReason::CollectionIncomplete` 和 `ToolSurfaceOmissionReason::ProviderBudgetFinalization` 补充穷举处理。详见[本次验证与限制](reviews/deliberate-20261224/REPORT.md)。
 
 ### 从核算中选择一条候选判断
 

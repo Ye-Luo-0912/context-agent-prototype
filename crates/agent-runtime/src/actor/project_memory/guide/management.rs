@@ -1,0 +1,394 @@
+//! Optional, task-local guide judgements. Only the most recent consumed
+//! offer can be accepted. A revision or a combination is a new proposal
+//! based on the parent's own selected, visible pages.
+use super::*;
+use crate::execution::task_notes::{
+    guide_history::{Assessment, Preferences, Visit},
+    observations::Key,
+};
+use agent_contracts::{GuideVerdict, TaskNotePlan};
+
+pub(in crate::actor::project_memory) struct Consulted {
+    key: Key,
+    step: usize,
+    ranges: Vec<GuideRange>,
+    files: Vec<FileBodyWindow>,
+}
+
+pub(in crate::actor::project_memory) struct Offer {
+    token: String,
+    through: usize,
+    revision: u64,
+    visit: Visit,
+    visible: bool,
+}
+
+pub(in crate::actor) struct Change {
+    pub assessment: Assessment,
+    pub updated: Preferences,
+}
+
+pub(in crate::actor::project_memory) fn offered(spec: &ToolSpec) -> bool {
+    spec.name == "task.notes"
+        && spec.input_schema["properties"].get("verdict").is_some()
+        && spec.input_schema["properties"]["op"]["enum"]
+            .as_array()
+            .is_some_and(|ops| ops.iter().any(|op| op == "assess_guide"))
+}
+
+fn fresh_token() -> String {
+    ContentDigest::sha256_bytes(OperationId::new().to_string().as_bytes()).to_string()[..32].into()
+}
+
+pub(super) fn present(
+    guide: &ActiveGuide,
+    current: Option<GuideVerdict>,
+    visible: bool,
+    message: &mut Option<ModelMessage>,
+) -> Option<String> {
+    let token = fresh_token();
+    let (name, mut body) = match &*message {
+        Some(card) => (
+            "source_guide",
+            serde_json::from_str::<serde_json::Value>(&card.content).ok()?,
+        ),
+        None if visible => (
+            "guide_review",
+            json!({"id":guide.dependency.note_id, "revision":guide.revision}),
+        ),
+        None => return None,
+    };
+    body["assessment"] = json!({
+        "candidate":token,"current":current,"all_visible":visible,
+        "optional":"Skip or call task.notes assess_guide alone now. Useful needs visible lines. Defer favors direct search. Retire hides this version from suggestions. Reset restores suggestions."
+    });
+    *message = Some(super::super::learning::message(name, body)?);
+    Some(token)
+}
+
+pub(super) fn consumed(
+    turn: &mut ActiveTurn,
+    guide: &ActiveGuide,
+    token: Option<String>,
+    visible: bool,
+    visit: &Visit,
+    first: bool,
+) {
+    let Some(token) = token else { return };
+    if first {
+        let prior = &mut turn.project_recall.consultations;
+        prior.retain(|c| c.key.memory_id != guide.key.memory_id);
+        if prior.len() == 2 {
+            prior.pop_front();
+        }
+        prior.push_back(Consulted {
+            key: guide.key,
+            step: guide.lookup_step,
+            ranges: guide.ranges.clone(),
+            files: guide.dependency.files.clone(),
+        });
+    }
+    turn.project_recall.assessment_offer = Some(Box::new(Offer {
+        token,
+        through: turn.turn_frame.steps.len(),
+        revision: turn.execution.directive_revision,
+        visit: visit.clone(),
+        visible,
+    }));
+}
+
+/// A task-local list can clear a preference even after withdrawal.
+/// Only an actual consumed listing receives these one-decision tokens.
+pub(in crate::actor::project_memory) fn listing(
+    turn: &ActiveTurn,
+    owner: TaskId,
+    input: &ModelInput,
+) -> Option<(ModelMessage, Vec<(String, Key)>)> {
+    if !input.tool_schemas.iter().any(offered) {
+        return None;
+    }
+    let [
+        ..,
+        TurnFrameStep::AssistantToolCalls {
+            calls,
+            response_state: None,
+            ..
+        },
+        TurnFrameStep::ToolResult { output, .. },
+    ] = turn
+        .turn_frame
+        .steps
+        .get(turn.project_recall.lesson_start..)?
+    else {
+        return None;
+    };
+    let [call] = calls.as_slice() else {
+        return None;
+    };
+    if call.name != "task.notes"
+        || output.tool_name != call.name
+        || !output.ok
+        || call.id.is_empty()
+        || call.id != output.call_id
+        || !matches!(
+            TaskNoteRequest::from_tool_arguments(&call.arguments),
+            Ok(TaskNoteRequest::List {
+                id: None,
+                revision: None
+            })
+        )
+        || !matches!(input.turn_frame.steps.last(),Some(TurnFrameStep::ToolResult{output:sent,..})
+            if sent.call_id==call.id && sent.model_content==output.model_content)
+    {
+        return None;
+    }
+    let mut rows = Vec::new();
+    let mut keys = Vec::new();
+    for a in turn.execution.task_notes.guide_preferences.for_owner(owner) {
+        let key = a.visit.key;
+        let id = fresh_token();
+        rows.push(json!([key.memory_id, key.revision, a.verdict, id]));
+        keys.push((id, key));
+    }
+    if keys.is_empty() {
+        return None;
+    }
+    let card = super::super::learning::message(
+        "guide_preferences",
+        json!({
+            "columns":["memory_id","revision","verdict","reset_candidate"],"rows":rows,
+            "optional":"To clear one local preference, use assess_guide alone now with verdict reset and its reset_candidate as candidate. Source status unchecked."
+        }),
+    )?;
+    Some((card, keys))
+}
+
+impl ActiveTurn {
+    pub(in crate::actor) fn prepare_assessment(
+        &self,
+        owner: TaskId,
+        candidate: &str,
+        verdict: GuideVerdict,
+    ) -> AgentResult<Change> {
+        let unavailable = || {
+            AgentError::InvalidRequest(
+            "assess_guide needs the exact candidate on the immediately preceding consumed request".into())
+        };
+        let notes = &self.execution.task_notes;
+        if !self
+            .tool_surface
+            .as_ref()
+            .is_some_and(|s| s.specs.iter().any(offered))
+        {
+            return Err(unavailable());
+        }
+        if verdict == GuideVerdict::Reset
+            && let Some(key) = self.requested_reset(candidate)
+        {
+            let old = notes
+                .guide_preferences
+                .for_owner(owner)
+                .find(|a| a.visit.key == key)
+                .ok_or_else(unavailable)?;
+            let assessment = Assessment {
+                visit: old.visit.clone(),
+                verdict,
+            };
+            let updated = notes
+                .guide_preferences
+                .updated(&assessment)
+                .ok_or_else(unavailable)?;
+            return Ok(Change {
+                assessment,
+                updated,
+            });
+        }
+        let offer = self
+            .project_recall
+            .assessment_offer
+            .as_ref()
+            .ok_or_else(unavailable)?;
+        if candidate != offer.token
+            || offer.visit.owner != owner
+            || self.execution.directive_revision != offer.revision
+            || self.project_recall.directive_revision != Some(offer.revision)
+            || (verdict == GuideVerdict::Reset
+                && notes
+                    .guide_preferences
+                    .get(owner, offer.visit.key)
+                    .is_none())
+            || !matches!(self.turn_frame.steps.get(offer.through..), Some([TurnFrameStep::AssistantToolCalls{calls,..}]) if calls.len()==1)
+            || !notes.guide_history.is_current(&offer.visit)
+        {
+            return Err(unavailable());
+        }
+        if verdict == GuideVerdict::Useful && !offer.visible {
+            return Err(AgentError::InvalidRequest(
+                "useful needs all indicated lines visible in the deciding request".into(),
+            ));
+        }
+        let assessment = Assessment {
+            visit: offer.visit.clone(),
+            verdict,
+        };
+        let updated = notes.guide_preferences.updated(&assessment).ok_or_else(||AgentError::InvalidRequest(
+            "guide preference limit reached. Reset a previous preference before adding another.".into()))?;
+        Ok(Change {
+            assessment,
+            updated,
+        })
+    }
+}
+
+/// Check the current catalog identity and every original version. A
+/// withdrawn head, missing artifact or an unknown source invalidates the
+/// invitation. Both the projection and write boundary run this check.
+pub(in crate::actor) async fn confirm(services: &RuntimeServices, keys: &[Key]) -> AgentResult<()> {
+    let unavailable = || {
+        AgentError::InvalidRequest(
+            "consulted guide changed or unavailable. Check the current publication again.".into(),
+        )
+    };
+    let workspace = services
+        .project_memory_workspace()
+        .ok_or_else(unavailable)?;
+    let until = Instant::now() + crate::actor::revalidation::REVALIDATION_TIMEOUT;
+    let mut expected = std::collections::BTreeMap::new();
+    for key in keys {
+        let result = tokio::time::timeout_at(
+            until,
+            workspace.search_project_notes(key.memory_id.to_string(), 1),
+        )
+        .await
+        .map_err(|_| unavailable())?
+        .map_err(|_| unavailable())?;
+        let [head] = result.matches.as_slice() else {
+            return Err(unavailable());
+        };
+        let note = &head.note;
+        let basis = note.basis.as_ref().ok_or_else(unavailable)?;
+        let plan = basis.plan.as_deref().ok_or_else(unavailable)?;
+        let TaskNotePlan::Guide { ranges } = plan else {
+            return Err(unavailable());
+        };
+        if head.memory_id != key.memory_id
+            || note.revision != key.revision
+            || head.superseded_by_revision.is_some()
+            || basis.scope != TaskNoteScope::Sources
+            || head
+                .artifacts
+                .iter()
+                .flatten()
+                .any(|s| *s != ProjectArtifactStatus::Verified)
+            || ranges.len() != note.evidence.len()
+            || plan.validate().is_err()
+        {
+            return Err(unavailable());
+        }
+        let mut files = Vec::new();
+        for (range, e) in ranges.iter().zip(&note.evidence) {
+            let w = e.observed_body.as_ref().ok_or_else(unavailable)?;
+            if !e.ok || e.tool != "fs.read" || !range.within_original(w) {
+                return Err(unavailable());
+            }
+            if let Some(old) = expected.insert(w.path.clone(), w.revision.clone())
+                && old != w.revision
+            {
+                return Err(unavailable());
+            }
+            files.push(w);
+        }
+        if plan.source_binding(note.task_id, &note.id, files) != key.binding {
+            return Err(unavailable());
+        }
+    }
+    let observed = check_resource_revisions_until(
+        services.resource_version_oracle().ok_or_else(unavailable)?,
+        expected.keys().cloned().collect(),
+        until,
+    )
+    .await;
+    if expected.is_empty()
+        || expected
+            .iter()
+            .any(|(p, d)| !matches!(observed.get(p),Some(Ok(Some(now))) if Some(now)==d.as_ref()))
+    {
+        return Err(unavailable());
+    }
+    Ok(())
+}
+
+/// Offer edits only after an explicit selection that includes the consulted
+/// locations' files. Never splice stored claims or copy their bodies.
+pub(in crate::actor::project_memory) async fn proposal(
+    services: &RuntimeServices,
+    turn: &ActiveTurn,
+    input: &ModelInput,
+    visible: &[FileBodyWindow],
+) -> Option<(&'static str, TaskNoteRequest, Vec<Key>)> {
+    let (at, windows) = crate::actor::read_view::selected_ranges(turn)?;
+    let recall = &turn.project_recall;
+    if recall.consultations.is_empty()
+        || at + 1 != turn.turn_frame.steps.len()
+        || !(1..=MAX_TASK_NOTE_SOURCES).contains(&windows.len())
+        || !matches!(turn.turn_frame.steps.last(),Some(TurnFrameStep::ToolResult{output,..})
+            if output.ok && (output.tool_name==agent_contracts::CONTEXT_MANAGE ||
+                    output.tool_name=="fs.read" && output.metadata["keep_lines_status"]["applied"]==true))
+    {
+        return None;
+    }
+    let latest = recall.consultations.back()?;
+    // An unrelated, unconfirmed or ambiguous later query ends this edit.
+    if latest.step >= at
+        || turn.turn_frame.steps[latest.step + 1..].iter().any(|s| {
+            matches!(s,TurnFrameStep::AssistantToolCalls{calls,..}if calls.iter().any(|c|
+            !matches!(c.name.as_str(),"fs.read"|"context.manage")))
+        })
+    {
+        return None;
+    }
+    let includes = |g: &Consulted| {
+        g.files.iter().all(|f| {
+            windows
+                .iter()
+                .any(|w| w.path == f.path && w.revision == f.revision)
+        })
+    };
+    if !includes(latest) {
+        return None;
+    }
+    let pages = super::selected_pages(turn, input, visible, &windows)?;
+    let proposal = super::from_selection(&turn.turn_frame.user_message, &windows, &pages)?;
+    let TaskNoteRequest::Plan { plan, .. } = &proposal else {
+        return None;
+    };
+    let TaskNotePlan::Guide { ranges } = plan.as_ref() else {
+        return None;
+    };
+    if latest.ranges.len() == ranges.len() && latest.ranges.iter().all(|r| ranges.contains(r)) {
+        return None;
+    }
+    let mut keys = vec![latest.key];
+    if let Some(older) = recall
+        .consultations
+        .front()
+        .filter(|c| c.key != latest.key && includes(c))
+        && older
+            .files
+            .iter()
+            .any(|a| !latest.files.iter().any(|b| a.path == b.path))
+        && latest
+            .files
+            .iter()
+            .any(|a| !older.files.iter().any(|b| a.path == b.path))
+    {
+        keys.push(older.key)
+    }
+    confirm(services, &keys).await.ok()?;
+    let source = if keys.len() == 2 {
+        "combined_guide"
+    } else {
+        "revised_guide"
+    };
+    Some((source, proposal, keys))
+}

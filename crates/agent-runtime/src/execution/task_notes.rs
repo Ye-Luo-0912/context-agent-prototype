@@ -315,6 +315,8 @@ struct Attention {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TaskNotes {
+    #[serde(default, skip_serializing_if = "guide_history::Preferences::is_empty")]
+    pub(crate) guide_preferences: guide_history::Preferences,
     #[serde(default, skip_serializing_if = "guide_history::History::is_empty")]
     pub(crate) guide_history: guide_history::History,
     #[serde(default, skip_serializing_if = "observations::History::is_empty")]
@@ -346,6 +348,7 @@ impl TaskNotes {
             && self.attention.is_empty()
             && self.rule_history.is_empty()
             && self.guide_history.is_empty()
+            && self.guide_preferences.is_empty()
     }
 
     pub(crate) fn attention(&self, note: &TaskNote) -> TaskNoteAttention {
@@ -791,6 +794,7 @@ impl TaskNotes {
 
     pub(crate) fn validate(&self, task: Option<TaskId>) -> Result<(), String> {
         self.guide_history.validate(task)?;
+        self.guide_preferences.validate(task)?;
         self.rule_history.validate(task)?;
         if self.entries.len() > MAX_TASK_NOTES {
             return Err("too many task notes".into());

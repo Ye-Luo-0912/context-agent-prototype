@@ -485,6 +485,9 @@ fn model_request_metadata(
 /// runs; destructured back to the original names so the tail reads
 /// exactly as it did when it ran inline.
 pub(super) struct ModelRoundPlan {
+    // If the configured ledger was awaited before choosing child modes,
+    // never repeat that I/O on a later pack of this same parent decision.
+    early_budget_refresh: bool,
     memory_opportunity: Option<Box<super::task_notes::verified::Opportunity>>,
     memory_watch: Option<Box<super::project_memory::watch::Offer>>,
     prior_reply_to: Option<ContentDigest>,
@@ -1755,7 +1758,23 @@ impl RuntimeActor {
                 .into(),
             });
         }
-        let offer_research = self.research_offer().is_some()
+        let early_budget_refresh = self.services.deliberate_guides()
+            && self.services.research().is_some_and(|c| c.model_dispatch)
+            && self
+                .services
+                .model_transport()
+                .cumulative_budget_feedback()
+                .is_some_and(|f| {
+                    f.sanitized().state == agent_contracts::CumulativeBudgetState::Awaiting
+                })
+            && self.closeout_body_bytes(&ModelInput::default()).is_some();
+        if early_budget_refresh {
+            // The opening schema, scope message and Core-side admission
+            // should agree on whether only a read batch can still fit.
+            let _ = self.refresh_budget().await;
+        }
+        let research_slots = self.research_offer();
+        let offer_research = research_slots.is_some()
             && self
                 .services
                 .tools()
@@ -1794,6 +1813,20 @@ impl RuntimeActor {
                 tool_name: "search.grep".into(),
                 demand: ToolSurfaceDemand::PreferSurface,
                 reason: "locate a named source symbol".into(),
+            });
+        }
+        if let Some(tool) = self.startup_tool()
+            && !requirements.iter().any(|r| r.tool_name == tool)
+            && self
+                .services
+                .tools()
+                .inspect_tool(tool)
+                .is_some_and(|s| s.risk == agent_contracts::ToolRisk::ReadOnly)
+        {
+            requirements.push(ToolSurfaceRequirement {
+                tool_name: tool.into(),
+                demand: ToolSurfaceDemand::PreferSurface,
+                reason: "inspect an explicit entry or recover a failed first read".into(),
             });
         }
         if self.offer_correction_memory() {
@@ -1928,6 +1961,9 @@ impl RuntimeActor {
             spec.input_schema["properties"]["gaps_only"] = serde_json::json!({
                 "type":"boolean","description":"True to delegate only missing files. Current whole parent pages are skipped. Omit for independent review of all chosen paths."
             });
+            if self.services.deliberate_guides() {
+                crate::research::review::offer(spec, research_slots == Some(1));
+            }
         }
         if self.services.memory_autonomy
             && let Some(spec) = candidates.specs.iter_mut().find(|s| s.name == "task.notes")
@@ -1940,6 +1976,9 @@ impl RuntimeActor {
             ops.push(serde_json::json!("attention"));
             if self.services.inquiry() {
                 ops.push(serde_json::json!("plan"));
+            }
+            if self.services.deliberate_guides() {
+                ops.push(serde_json::json!("assess_guide"));
             }
             if self.services.decision_notes() {
                 ops.push(serde_json::json!("decision"));
@@ -1977,6 +2016,15 @@ impl RuntimeActor {
                 properties["rejected"] = serde_json::json!({
                     "type":"string","minLength":1,"maxLength":agent_contracts::MAX_TASK_NOTE_TEXT,
                     "description":"For decision only. The alternative ruled out by the sources."
+                });
+            }
+            if self.services.deliberate_guides() {
+                properties["candidate"]["description"] = serde_json::json!(
+                    "Use retain with a lesson_candidate and new id, or assess_guide with the current assessment candidate and verdict. Call alone."
+                );
+                properties["verdict"] = serde_json::json!({
+                    "type":"string","enum":["useful","defer","retire","reset"],
+                    "description":"assess_guide only. Local to this version and task. List to reset a preference. No publication or deletion."
                 });
             }
             if self.services.inquiry() {
@@ -2234,6 +2282,12 @@ impl RuntimeActor {
             || self.requested_suite_sequence().is_some()
         {
             Some(TextOnlyFinalizationReason::SuiteObservationReply)
+        } else if !completion_requested
+            && !verification_due
+            && unavailable_must.is_empty()
+            && self.last_investigation_request()
+        {
+            Some(TextOnlyFinalizationReason::LastProviderRequest)
         } else {
             None
         };
@@ -2277,6 +2331,9 @@ impl RuntimeActor {
             }
             Some(TextOnlyFinalizationReason::DecisionBudgetExhausted) => {
                 surface_plan.force_budget_finalization()
+            }
+            Some(TextOnlyFinalizationReason::LastProviderRequest) => {
+                surface_plan.force_provider_reply()
             }
             Some(TextOnlyFinalizationReason::SuiteObservationReply) => {
                 surface_plan.force_suite_observation_reply()
@@ -2679,6 +2736,7 @@ impl RuntimeActor {
             },
         };
         let plan = ModelRoundPlan {
+            early_budget_refresh,
             memory_opportunity,
             memory_watch,
             prior_reply_to,
@@ -2771,6 +2829,7 @@ impl RuntimeActor {
             None
         };
         let ModelRoundPlan {
+            early_budget_refresh,
             memory_opportunity,
             memory_watch,
             prior_reply_to,
@@ -3350,6 +3409,7 @@ impl RuntimeActor {
                 .iter()
                 .any(|spec| spec.name == "verify.run");
             let next_plan = ModelRoundPlan {
+                early_budget_refresh,
                 memory_opportunity,
                 memory_watch,
                 prior_reply_to,
@@ -3444,7 +3504,9 @@ impl RuntimeActor {
                 }
             }
         }
-        let mut wire = Box::pin(self.closeout_wire_room(&final_inputs.actual.input)).await;
+        let mut wire =
+            Box::pin(self.closeout_wire_room(&final_inputs.actual.input, early_budget_refresh))
+                .await;
         let evidence_review = evidence_review.filter(|review| {
             review.matches_parent(
                 &final_inputs.actual.input,
@@ -3579,6 +3641,7 @@ impl RuntimeActor {
         // Reprice each projection on every repack, including trusted byte limits.
         let mut checked_findings = None;
         let mut research_progress = None;
+        let mut research_review = None;
         let (research_included, research_findings) = if let Some(packet) =
             Box::pin(self.current_research_report()).await
         {
@@ -3600,6 +3663,7 @@ impl RuntimeActor {
             }
             if included && full_scope && self.services.transfer() {
                 research_progress = packet.progress;
+                research_review = packet.review;
             }
             (included, included && findings)
         } else {
@@ -3642,7 +3706,13 @@ impl RuntimeActor {
             }
         }
         if let Some(notice) = self
-            .project_memory_observation_notice(model_round, &final_inputs.actual.input)
+            .startup_hint(
+                &final_inputs.actual.input,
+                &final_inputs.actual.body_cache_stats.file_body_windows,
+            )
+            .or_else(|| {
+                self.project_memory_observation_notice(model_round, &final_inputs.actual.input)
+            })
             .or_else(|| self.symbol_search_hint(&final_inputs.actual.input))
         {
             let notice =
@@ -3797,6 +3867,17 @@ impl RuntimeActor {
         let mut offered_lesson = false;
         let mut learning = None;
         if self.services.learning() && materialized.required_misses.is_empty() {
+            if let Some(msg) = research_review {
+                let priced =
+                    final_inputs.price_state_note(msg, extra_note_limit, wire.as_ref(), |input| {
+                        self.closeout_body_bytes(input)
+                    });
+                if final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut())
+                    && let Some(turn) = &self.state.turn
+                {
+                    reply_sources.bind_research_revisions(turn.research.delegated_revisions());
+                }
+            }
             if let Some(findings) = checked_findings.as_ref().filter(|f| !f.coverage_only) {
                 let recheck = if self.services.adaptive_guides()
                     && final_inputs
@@ -4300,6 +4381,7 @@ impl RuntimeActor {
                         .iter()
                         .any(|spec| spec.name == "verify.run");
                     let next_plan = ModelRoundPlan {
+                        early_budget_refresh,
                         memory_opportunity,
                         memory_watch,
                         prior_reply_to,
@@ -5777,7 +5859,23 @@ impl RuntimeActor {
             .closeout_request_body_bytes(&request)
     }
 
-    async fn closeout_wire_room(&self, input: &ModelInput) -> Option<RunInputRoom> {
+    async fn refresh_budget(&self) -> Option<agent_contracts::CumulativeBudgetFeedback> {
+        let transport = self.services.model_transport();
+        let cancel = CancellationToken::new();
+        let fresh = tokio::time::timeout(
+            Duration::from_millis(220),
+            transport.refresh_closeout_budget(&cancel),
+        )
+        .await;
+        cancel.cancel();
+        Some(fresh.ok()??.sanitized())
+    }
+
+    async fn closeout_wire_room(
+        &self,
+        input: &ModelInput,
+        early_refresh: bool,
+    ) -> Option<RunInputRoom> {
         // An explicitly configured relay applies the same input reservation
         // to ordinary and autonomous replies. Both a trusted ledger and a
         // deterministic transport quote are required for local repacking.
@@ -5794,15 +5892,8 @@ impl RuntimeActor {
         }
         // Other protocols keep their ordinary feedback cycle.
         let body_bytes = self.closeout_body_bytes(input)?;
-        if feedback.state == agent_contracts::CumulativeBudgetState::Awaiting {
-            let cancel = CancellationToken::new();
-            let fresh = tokio::time::timeout(
-                Duration::from_millis(220),
-                transport.refresh_closeout_budget(&cancel),
-            )
-            .await;
-            cancel.cancel();
-            feedback = fresh.ok()??.sanitized();
+        if feedback.state == agent_contracts::CumulativeBudgetState::Awaiting && !early_refresh {
+            feedback = self.refresh_budget().await?;
         }
         if feedback.state != agent_contracts::CumulativeBudgetState::Current {
             return None;
@@ -5833,6 +5924,9 @@ impl RuntimeActor {
         }
         let snapshot = feedback.snapshot?;
         let remaining = snapshot.remaining_forwards();
+        if remaining == 1 && self.last_investigation_request() {
+            return Some("RUN BUDGET CLOSEOUT remaining_requests=1. Give the supported answer now. State exactly what could not be verified. This reply does not close the durable task.".into());
+        }
         let headroom = agent_contracts::CLOSEOUT_REQUEST_HEADROOM;
         let low = remaining <= headroom
             || snapshot.input_remaining().is_some_and(|tokens| {

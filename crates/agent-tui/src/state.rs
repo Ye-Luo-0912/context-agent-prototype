@@ -1064,6 +1064,7 @@ impl AppState {
             | RuntimeEvent::AutonomousModelChangeAuthorized { .. }
             | RuntimeEvent::ModelAttempt { .. }
             | RuntimeEvent::TaskNoteRecorded { .. }
+            | RuntimeEvent::GuideAssessed { .. }
             | RuntimeEvent::ResearchStopped { .. }
             | RuntimeEvent::TaskNoteAttentionChanged { .. } => {}
             RuntimeEvent::RunStarted => self.status = "ready".into(),

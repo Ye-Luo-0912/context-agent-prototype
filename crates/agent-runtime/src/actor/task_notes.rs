@@ -1,6 +1,8 @@
+use super::project_memory::guide::management;
 use super::*;
 use crate::checkpoint::CheckpointDebtReason;
 use crate::execution::task_notes::TaskNotes;
+use crate::execution::task_notes::observations::Key;
 use agent_contracts::{TaskNote, TaskNoteAttention, TaskNoteBasis, TaskNoteRequest};
 use std::sync::atomic::{AtomicU8, Ordering};
 use tokio::time::Instant;
@@ -68,7 +70,22 @@ struct TaskNoteCheckpoint {
 
 /// A note and its optional task-local preference use the same admission,
 /// cancellation gate and checkpoint. A preference alone never revises text.
-pub(super) struct NoteChange {
+pub(super) enum NoteChange {
+    Note(Box<ContentChange>),
+    Guide(Box<management::Change>),
+}
+
+impl NoteChange {
+    fn changed(&self) -> bool {
+        match self {
+            Self::Note(c) => c.note_changed || c.attention_changed,
+            Self::Guide(_) => true,
+        }
+    }
+}
+
+pub(super) struct ContentChange {
+    consulted: Vec<Key>,
     note: TaskNote,
     decision: bool,
     verification: bool,
@@ -179,6 +196,7 @@ impl RuntimeActor {
         };
         match request {
             TaskNoteRequest::Plan { .. }
+            | TaskNoteRequest::AssessGuide { .. }
             | TaskNoteRequest::Retain { .. }
             | TaskNoteRequest::Decision { .. }
             | TaskNoteRequest::Attention { .. }
@@ -305,7 +323,7 @@ impl RuntimeActor {
             | TaskNoteRequest::Retain { attention, .. }
             | TaskNoteRequest::Decision { attention, .. }
             | TaskNoteRequest::Put { attention, .. } => *attention,
-            TaskNoteRequest::List { .. } => None,
+            TaskNoteRequest::List { .. } | TaskNoteRequest::AssessGuide { .. } => None,
         };
         // Check both directions. A dispatcher cannot turn an attention-only
         // operation into a content write by dropping the optional field.
@@ -345,6 +363,23 @@ impl RuntimeActor {
                 ));
             }
         }
+        if let TaskNoteRequest::AssessGuide { candidate, verdict } = &request {
+            if !self.services.deliberate_guides() || identity.generation != self.state.generation {
+                return Err(AgentError::InvalidRequest(
+                    "guide assessment was not offered".into(),
+                ));
+            }
+            let owner = identity
+                .task_id
+                .ok_or_else(|| AgentError::InvalidRequest("missing guide task".into()))?;
+            let change = turn.prepare_assessment(owner, candidate, *verdict)?;
+            return Ok(NoteChange::Guide(Box::new(change)));
+        }
+        let consulted = if lesson.is_some() {
+            turn.proposal_basis()
+        } else {
+            Vec::new()
+        };
         let request = if verification {
             turn.project_recall
                 .verification_offer
@@ -435,7 +470,8 @@ impl RuntimeActor {
             }
         }
         let attention_changed = attention.is_some_and(|mode| notes.attention(&note) != mode);
-        Ok(NoteChange {
+        Ok(NoteChange::Note(Box::new(ContentChange {
+            consulted,
             note,
             decision,
             verification,
@@ -443,7 +479,7 @@ impl RuntimeActor {
             put,
             attention,
             attention_changed,
-        })
+        })))
     }
 
     /// Park an admitted tool while it checks the note's evidence and waits
@@ -471,7 +507,7 @@ impl RuntimeActor {
             )
         });
         let change = match prepared {
-            Ok(change) if change.note_changed || change.attention_changed => change,
+            Ok(change) if change.changed() => change,
             Ok(change) => {
                 format_change_response(
                     output,
@@ -508,6 +544,18 @@ impl RuntimeActor {
         let op_tx = op_tx.clone();
         tokio::spawn(async move {
             let verify = async {
+                let change = match &change {
+                    NoteChange::Guide(choice)
+                        if choice.assessment.verdict == agent_contracts::GuideVerdict::Reset =>
+                    {
+                        return Ok(());
+                    }
+                    NoteChange::Guide(choice) => {
+                        return management::confirm(&services, &[choice.assessment.visit.key])
+                            .await;
+                    }
+                    NoteChange::Note(note) => note,
+                };
                 if change.note_changed {
                     let references = change
                         .note
@@ -522,6 +570,9 @@ impl RuntimeActor {
                 }
                 if change.verification {
                     verified::recheck(&services, &change.note).await?;
+                }
+                if !change.consulted.is_empty() {
+                    management::confirm(&services, &change.consulted).await?;
                 }
                 Ok(())
             };
@@ -587,19 +638,35 @@ impl RuntimeActor {
         };
         match *result {
             Ok(change) => {
-                if change.note_changed {
-                    self.install_task_note(&change.note);
-                }
-                if let Some(mode) = change.attention {
-                    let turn = self.state.turn.as_mut().expect("current note turn");
-                    turn.execution.task_notes.set_attention(&change.note, mode);
-                    self.state
-                        .tasks
-                        .get_mut(change.note.task_id)
-                        .expect("current note task")
-                        .resume
-                        .task_notes
-                        .set_attention(&change.note, mode);
+                match &change {
+                    NoteChange::Guide(choice) => {
+                        let owner = choice.assessment.visit.owner;
+                        let turn = self.state.turn.as_mut().expect("current note turn");
+                        turn.execution.task_notes.guide_preferences = choice.updated.clone();
+                        self.state
+                            .tasks
+                            .get_mut(owner)
+                            .expect("current note task")
+                            .resume
+                            .task_notes
+                            .guide_preferences = choice.updated.clone();
+                    }
+                    NoteChange::Note(content) => {
+                        if content.note_changed {
+                            self.install_task_note(&content.note);
+                        }
+                        if let Some(mode) = content.attention {
+                            let turn = self.state.turn.as_mut().expect("current note turn");
+                            turn.execution.task_notes.set_attention(&content.note, mode);
+                            self.state
+                                .tasks
+                                .get_mut(content.note.task_id)
+                                .expect("current note task")
+                                .resume
+                                .task_notes
+                                .set_attention(&content.note, mode);
+                        }
+                    }
                 }
                 if self.checkpoint_store().is_some() {
                     self.accrue_checkpoint_debt(CheckpointDebtReason::TaskNotesChanged);
@@ -809,6 +876,20 @@ async fn persist_task_note(
             completion.operation.generation,
         )?;
     }
+    let change = match change {
+        NoteChange::Guide(choice) => {
+            let a = &choice.assessment;
+            return core
+                .emit_event_durable(RuntimeEvent::GuideAssessed {
+                    task_id: a.visit.owner,
+                    memory_id: a.visit.key.memory_id,
+                    revision: a.visit.key.revision,
+                    verdict: a.verdict,
+                })
+                .await;
+        }
+        NoteChange::Note(c) => c,
+    };
     let note = &change.note;
     if !change.note_changed {
         return core
@@ -836,9 +917,24 @@ fn format_change_response(
     project_memory_available: bool,
     decision_checks: bool,
 ) {
+    let persistence = if durable { "checkpoint" } else { "memory_only" };
+    let change = match change {
+        NoteChange::Guide(choice) => {
+            let a = &choice.assessment;
+            output.summary = "Guide preference recorded for this task".into();
+            output.metadata = serde_json::json!({
+                "guide_assessment":a.verdict,"memory_id":a.visit.key.memory_id,"revision":a.visit.key.revision,
+                "storage_scope":"task_local","persistence":persistence,"checkpoint_sequence":checkpoint_sequence,
+                "publication_changed":false,"interpretation_verified":false,
+                "basis":{"reads":a.visit.reads,"outside_lines":a.visit.outside,"missing":a.visit.missing,"reached":a.visit.reached}
+            });
+            output.model_content = output.metadata.to_string();
+            return;
+        }
+        NoteChange::Note(c) => c,
+    };
     let note = &change.note;
     let changed = change.note_changed;
-    let persistence = if durable { "checkpoint" } else { "memory_only" };
     if !change.put {
         output.summary = format!(
             "Task-local attention for {} at revision {}",

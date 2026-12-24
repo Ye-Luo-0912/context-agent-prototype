@@ -38,6 +38,8 @@ pub(crate) enum TextOnlyFinalizationReason {
     /// The host decision budget is exhausted (`model_round >=
     /// max_tool_rounds`): the reserved last round answers in plain text.
     DecisionBudgetExhausted,
+    /// Last settled allocation slot for a read-only investigation.
+    LastProviderRequest,
     /// Repeated calls against a Core-confirmed exhausted grant are closed
     /// with an ordinary answer. Task completion remains operator-owned.
     AuthorityGrantExhausted,
@@ -549,6 +551,13 @@ impl RoundSurfacePlan {
         );
     }
 
+    pub(crate) fn force_provider_reply(&mut self) {
+        self.force_text_finalization(
+            TextOnlyFinalizationReason::LastProviderRequest,
+            ToolSurfaceOmissionReason::ProviderBudgetFinalization,
+        );
+    }
+
     pub(crate) fn force_authority_finalization(&mut self) {
         self.force_text_finalization(
             TextOnlyFinalizationReason::AuthorityGrantExhausted,
@@ -760,6 +769,7 @@ impl RoundSurfacePlan {
                     reason,
                     ToolSurfaceOmissionReason::CompletionFinalization
                         | ToolSurfaceOmissionReason::DecisionBudgetFinalization
+                        | ToolSurfaceOmissionReason::ProviderBudgetFinalization
                         | ToolSurfaceOmissionReason::AuthorityExhaustedFinalization
                         | ToolSurfaceOmissionReason::SuiteObservationReply
                         | ToolSurfaceOmissionReason::CompletionAuthorityUnavailable

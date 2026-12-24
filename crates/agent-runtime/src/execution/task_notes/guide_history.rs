@@ -3,9 +3,69 @@
 //! No raw paths, ranges, bodies, questions, grants or model scores persist.
 use super::observations::Key;
 use super::*;
+use agent_contracts::GuideVerdict;
 
 const RETAINED: usize = 8;
 const MAX_CARD_BYTES: usize = 1536;
+
+/// Explicit choices have a separate lifetime from rolling visit counts.
+/// Keeping a retired version out of discovery must not depend on recency.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Assessment {
+    pub visit: Visit,
+    pub verdict: GuideVerdict,
+}
+
+#[derive(Default, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub(crate) struct Preferences(Vec<Assessment>);
+
+impl Preferences {
+    pub(crate) fn for_owner(&self, owner: TaskId) -> impl Iterator<Item = &Assessment> {
+        self.0.iter().filter(move |a| a.visit.owner == owner)
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub(super) fn validate(&self, owner: Option<TaskId>) -> Result<(), String> {
+        let mut seen = HashSet::new();
+        if self.0.len() > RETAINED
+            || self.0.iter().any(|a| {
+                !a.visit.valid()
+                    || owner.is_some_and(|id| a.visit.owner != id)
+                    || a.verdict == GuideVerdict::Reset
+                    || a.visit.dismissed
+                    || !seen.insert(a.visit.key.memory_id)
+            })
+        {
+            return Err("invalid guide assessments".into());
+        }
+        Ok(())
+    }
+
+    pub(crate) fn get(&self, owner: TaskId, key: Key) -> Option<GuideVerdict> {
+        self.0
+            .iter()
+            .find(|a| a.visit.owner == owner && a.visit.key == key)
+            .map(|a| a.verdict)
+    }
+
+    pub(crate) fn updated(&self, a: &Assessment) -> Option<Self> {
+        let mut next = self.clone();
+        let key = a.visit.key;
+        if a.verdict == GuideVerdict::Reset {
+            next.0.retain(|p| p.visit.key != key);
+        } else {
+            next.0.retain(|p| p.visit.key.memory_id != key.memory_id);
+            next.0.push(a.clone());
+        }
+        next.validate(Some(a.visit.owner)).ok()?;
+        Some(next)
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -60,6 +120,9 @@ pub(crate) struct Summary {
 }
 
 impl History {
+    pub(crate) fn is_current(&self, visit: &Visit) -> bool {
+        self.0.back() == Some(visit) && !visit.dismissed
+    }
     pub(super) fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -154,6 +217,74 @@ mod tests {
             dismissed: false,
             hint_bytes: 128,
         }
+    }
+
+    #[test]
+    fn preferences_do_not_follow_a_new_binding_or_evict_a_retired_head() {
+        let owner = TaskId::new();
+        let mut prefs = Preferences::default();
+        let mut rating = Assessment {
+            visit: sample(owner),
+            verdict: GuideVerdict::Retire,
+        };
+        let original = rating.clone();
+        prefs = prefs.updated(&rating).unwrap();
+        assert_eq!(
+            prefs.get(owner, original.visit.key),
+            Some(GuideVerdict::Retire)
+        );
+        assert_eq!(prefs.get(TaskId::new(), original.visit.key), None);
+        assert_eq!(
+            prefs.get(
+                owner,
+                Key {
+                    binding: ContentDigest::sha256_bytes(b"new"),
+                    ..original.visit.key
+                }
+            ),
+            None
+        );
+        assert_eq!(
+            prefs.get(
+                owner,
+                Key {
+                    revision: 2,
+                    ..original.visit.key
+                }
+            ),
+            None
+        );
+        for i in 1..RETAINED {
+            rating.visit.key.memory_id = ContentDigest::sha256_bytes(&i.to_be_bytes());
+            prefs = prefs.updated(&rating).unwrap();
+        }
+        rating.visit.key.memory_id = ContentDigest::sha256_bytes(b"extra");
+        assert!(prefs.updated(&rating).is_none());
+        assert_eq!(
+            prefs.get(owner, original.visit.key),
+            Some(GuideVerdict::Retire)
+        );
+        let reset = Assessment {
+            verdict: GuideVerdict::Reset,
+            ..original.clone()
+        };
+        let next = prefs.updated(&reset).unwrap();
+        assert_eq!(next.get(owner, original.visit.key), None);
+        assert!(next.updated(&rating).is_some());
+        let mut cp = TaskNotes {
+            guide_preferences: prefs,
+            ..Default::default()
+        };
+        assert!(!cp.is_empty());
+        let restored: TaskNotes =
+            serde_json::from_value(serde_json::to_value(&cp).unwrap()).unwrap();
+        assert_eq!(restored, cp);
+        assert!(restored.validate(Some(owner)).is_ok());
+        assert!(restored.validate(Some(TaskId::new())).is_err());
+        cp.guide_preferences.0[0].verdict = GuideVerdict::Reset;
+        assert!(cp.validate(Some(owner)).is_err());
+        cp.guide_preferences.0[0] = cp.guide_preferences.0[1].clone();
+        assert!(cp.validate(Some(owner)).is_err());
     }
 
     #[test]

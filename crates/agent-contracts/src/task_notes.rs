@@ -91,9 +91,24 @@ pub enum TaskNoteAttention {
     Watch,
 }
 
+/// A local, reversible presentation choice for a single consulted public
+/// guide. It never changes a publication, grants access or proves a claim.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GuideVerdict {
+    Useful,
+    Defer,
+    Retire,
+    Reset,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum TaskNoteRequest {
+    AssessGuide {
+        candidate: String,
+        verdict: GuideVerdict,
+    },
     Plan {
         id: String,
         expected_revision: u64,
@@ -158,6 +173,7 @@ pub enum TaskNoteRequest {
 #[serde(deny_unknown_fields)]
 struct TaskNoteArguments {
     op: String,
+    verdict: Option<GuideVerdict>,
     plan: Option<Box<TaskNotePlan>>,
     candidate: Option<String>,
     id: Option<String>,
@@ -174,6 +190,32 @@ struct TaskNoteArguments {
 
 impl TaskNoteArguments {
     fn request(self) -> AgentResult<TaskNoteRequest> {
+        if self.verdict.is_some() || self.op == "assess_guide" {
+            let invalid = || {
+                AgentError::InvalidRequest(
+                    "assess_guide takes only the current candidate and verdict".into(),
+                )
+            };
+            if self.op != "assess_guide"
+                || self.plan.is_some()
+                || self.id.is_some()
+                || self.expected_revision.is_some()
+                || self.attention.is_some()
+                || self.kind.is_some()
+                || self.scope.is_some()
+                || self.text.is_some()
+                || self.evidence_call_ids.is_some()
+                || self.evidence_paths.is_some()
+                || self.applies_when.is_some()
+                || self.rejected.is_some()
+            {
+                return Err(invalid());
+            }
+            return Ok(TaskNoteRequest::AssessGuide {
+                candidate: self.candidate.ok_or_else(invalid)?,
+                verdict: self.verdict.ok_or_else(invalid)?,
+            });
+        }
         if self.plan.is_some() || self.op == "plan" {
             let invalid = || {
                 AgentError::InvalidRequest("task.notes plan needs id, expected_revision, text, plan, evidence_paths and optional attention".into())
@@ -368,6 +410,11 @@ impl TaskNoteRequest {
 
     pub fn validate(&self) -> Result<(), String> {
         match self {
+            Self::AssessGuide { candidate, .. } => {
+                if candidate.len() != 32 || !candidate.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    return Err("assess_guide requires the exact offered candidate".into());
+                }
+            }
             Self::Plan {
                 id,
                 expected_revision,

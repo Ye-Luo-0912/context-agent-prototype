@@ -8,6 +8,7 @@ use agent_contracts::{
 };
 use agent_workspace::Workspace;
 pub(crate) mod findings;
+pub(crate) mod review;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -121,13 +122,14 @@ impl ResearchConfig {
     }
 
     pub(crate) fn scope_message(&self, decisions: usize) -> ModelMessage {
-        let mut message = ModelMessage::user(
-            json!({
-                "tool": agent_contracts::RESEARCH_REQUEST_TOOL,
-                "optional": true, "available_paths":self.paths, "max_child_decisions":decisions,
-            })
-            .to_string(),
-        );
+        let mut scope = json!({
+            "tool": agent_contracts::RESEARCH_REQUEST_TOOL,
+            "optional": true, "available_paths":self.paths, "max_child_decisions":decisions,
+        });
+        if decisions == 1 {
+            scope["collect_only"] = json!(true);
+        }
+        let mut message = ModelMessage::user(scope.to_string());
         message.name = Some("research_scope".into());
         message
     }
@@ -154,11 +156,18 @@ impl ResearchConfig {
         if whole.is_empty() && partial.is_empty() {
             return None;
         }
-        let mut msg=ModelMessage::user(json!({
+        let mut scope = json!({
             "tool":agent_contracts::RESEARCH_REQUEST_TOOL,"optional":true,"available_paths":self.paths,
             "max_child_decisions":decisions,"whole_in_parent":whole,"part_in_parent":partial,
             "guidance":"One-based path positions in this request. Delegate only a gap or an independent check worth the shared decisions. Skip if supported."
-        }).to_string());
+        });
+        if decisions == 1 {
+            scope["collect_only"] = json!(true);
+            scope["guidance"] = json!(
+                "One-based positions. Only one child read batch fits. Collect missing lines or skip."
+            );
+        }
+        let mut msg = ModelMessage::user(scope.to_string());
         msg.name = Some("research_scope".into());
         Some(msg)
     }
@@ -211,6 +220,8 @@ pub(crate) struct ResearchHistory {
 #[serde(rename_all = "snake_case")]
 pub(crate) enum ResearchReport {
     Final(String),
+    TargetLinesRead,
+    CollectionIncomplete,
     DecisionLimited,
     OutputLimited,
 }
@@ -270,9 +281,26 @@ impl RetainedResearchHandoff {
             })
             && match &self.report {
                 ResearchReport::Final(report) => {
-                    !report.trim().is_empty() && report.chars().count() <= MAX_REPORT_CHARS
+                    !self
+                        .choice
+                        .as_ref()
+                        .is_some_and(|c| c.request.collection_only())
+                        && !report.trim().is_empty()
+                        && report.chars().count() <= MAX_REPORT_CHARS
                 }
+                ResearchReport::CollectionIncomplete => self.choice.as_ref().is_some_and(|c| {
+                    c.request.collection_only()
+                        && c.request
+                            .review
+                            .as_ref()
+                            .is_some_and(|r| !self.coverage.collection_complete(r))
+                }),
                 ResearchReport::DecisionLimited | ResearchReport::OutputLimited => true,
+                ResearchReport::TargetLinesRead => self
+                    .choice
+                    .as_ref()
+                    .and_then(|choice| choice.request.review.as_ref())
+                    .is_some_and(|goal| self.coverage.collection_complete(goal)),
             }
     }
 
@@ -293,6 +321,7 @@ impl RetainedResearchHandoff {
 }
 
 pub(crate) struct ResearchMessages {
+    pub review: Option<ModelMessage>,
     pub(crate) report: ModelMessage,
     pub(crate) compact: Option<ModelMessage>,
     pub(crate) findings: Option<findings::Findings>,
@@ -653,7 +682,7 @@ impl ResearchCoverage {
         workspace: &Workspace,
         report: &ResearchReport,
     ) -> Result<ResearchMessages, ResearchStopReason> {
-        self.finish_checked(workspace, report, false).await
+        self.finish_checked(workspace, report, false, None).await
     }
 
     pub(crate) async fn finish_checked(
@@ -661,6 +690,7 @@ impl ResearchCoverage {
         workspace: &Workspace,
         report: &ResearchReport,
         extract: bool,
+        goal: Option<&agent_contracts::ResearchReview>,
     ) -> Result<ResearchMessages, ResearchStopReason> {
         if self.source_changed {
             return Err(ResearchStopReason::SourceVersionChanged);
@@ -673,40 +703,62 @@ impl ResearchCoverage {
         if matches!(report, ResearchReport::Final(content) if content.trim().is_empty()) {
             return Err(ResearchStopReason::EmptyResponse);
         }
-        let observed: Vec<_> = self
-            .sources
-            .iter()
-            .map(|(path, source)| (path.clone(), source.revision))
-            .collect();
+        let (compact, windows_shown) = self.compact_handoff(report);
+        let coverage = self.clone();
+        let detail = extract.then(|| report.clone());
+        let goal = goal.cloned().filter(|_| extract);
         let workspace = workspace.clone();
-        let checked = tokio::task::spawn_blocking(move || {
+        let (progress, findings, review) = tokio::task::spawn_blocking(move || {
             let mut checked = BTreeMap::new();
-            for (path, expected) in observed {
-                let (body, current) = read_source(&workspace, &path)
+            for (path, source) in &coverage.sources {
+                let (body, current) = read_source(&workspace, path)
                     .map_err(|_| ResearchStopReason::SourceRevalidationFailed)?;
-                if current != expected {
+                if current != source.revision {
                     return Err(ResearchStopReason::SourceVersionChanged);
                 }
-                if extract && body.len() <= 8192 {
-                    checked.insert(path, body);
+                // Targeted checks are limited to four approved files. Rebuild
+                // each page on the worker, including short excerpts from large
+                // sources, without sending whole large files to the actor.
+                if goal.is_some() && !findings::reconstructs(source, &body) {
+                    return Err(ResearchStopReason::SourceRevalidationFailed);
+                }
+                if extract && (body.len() <= 8192 || goal.is_some()) {
+                    checked.insert(path.clone(), body);
                 }
             }
-            Ok(checked)
+            let progress = extract
+                .then(|| coverage.checked_progress(&checked))
+                .flatten();
+            let targets = goal.as_ref().map(|g| coverage.checked_targets(g, &checked));
+            let (findings, verdict) = match detail {
+                Some(ResearchReport::Final(content))
+                    if content.trim().len() <= MAX_REPORT_BYTES =>
+                {
+                    coverage.review_findings(&content, checked, goal.as_ref())
+                }
+                Some(ResearchReport::DecisionLimited | ResearchReport::OutputLimited)
+                    if goal.is_none()
+                        && windows_shown
+                        && coverage.sources.len() == coverage.allowed_paths.len() =>
+                {
+                    (
+                        coverage
+                            .collect_findings("", checked)
+                            .filter(|f| !f.whole.is_empty()),
+                        None,
+                    )
+                }
+                _ => (None, None),
+            };
+            let review = targets.and_then(|t| t.message(verdict, findings.as_ref()));
+            Ok((progress, findings, review))
         })
         .await
         .map_err(|_| ResearchStopReason::ReadWorkerFailed)??;
 
-        let (compact, windows_shown) = self.compact_handoff(report);
-        let progress = extract.then(|| self.checked_progress(&checked)).flatten();
         let ResearchReport::Final(content) = report else {
-            let findings =
-                if extract && windows_shown && self.sources.len() == self.allowed_paths.len() {
-                    self.collect_findings("", checked)
-                        .filter(|f| !f.whole.is_empty())
-                } else {
-                    None
-                };
             return Ok(ResearchMessages {
+                review,
                 report: compact,
                 compact: None,
                 findings,
@@ -749,14 +801,11 @@ impl ResearchCoverage {
             self.failed_reads
         ));
         Ok(ResearchMessages {
+            review,
             report,
             compact: Some(compact),
             progress,
-            findings: if extract && truncated.is_empty() {
-                self.collect_findings(content, checked)
-            } else {
-                None
-            },
+            findings,
         })
     }
 
@@ -789,6 +838,12 @@ impl ResearchCoverage {
             }
             ResearchReport::OutputLimited => {
                 "Partial (model_output_limit). Child findings are unresolved."
+            }
+            ResearchReport::TargetLinesRead => {
+                "Requested lines read. No child conclusion. Check the returned evidence or reread the source."
+            }
+            ResearchReport::CollectionIncomplete => {
+                "Incomplete target collection. Use only checked lines or state any remaining gap."
             }
             ResearchReport::Final(_) => "Coverage only. Consult current sources for findings.",
         };

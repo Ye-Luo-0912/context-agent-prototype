@@ -10,14 +10,14 @@ const MAX_STEPS: usize = 96;
 // the current directive. Never use a path, failed arguments or the memory
 // text as search terms. Failed calls cannot relax a policy restriction.
 #[derive(Clone, Copy)]
-enum SearchReason {
+pub(super) enum SearchReason {
     Initial,
     ReadFailed,
     Unresolved,
     Changed,
 }
 
-fn after_first_exchange(steps: &[TurnFrameStep]) -> Option<SearchReason> {
+pub(super) fn after_first_exchange(steps: &[TurnFrameStep]) -> Option<SearchReason> {
     use agent_contracts::ToolFailureClass::{InvalidRequest, PathNotFound};
 
     let [
@@ -340,15 +340,31 @@ impl RuntimeActor {
                 && let Some((revision, binding)) = entry.guide_revision
                 && let Some(owner) = self.state.task_id
             {
-                let stats = self.guide_summary(
-                    turn,
-                    owner,
-                    crate::execution::task_notes::observations::Key {
-                        memory_id: record.memory_id,
-                        revision,
-                        binding,
-                    },
-                );
+                let key = crate::execution::task_notes::observations::Key {
+                    memory_id: record.memory_id,
+                    revision,
+                    binding,
+                };
+                if self.services.deliberate_guides()
+                    && let Some(verdict) =
+                        turn.execution.task_notes.guide_preferences.get(owner, key)
+                {
+                    use agent_contracts::GuideVerdict;
+                    let reason = match verdict {
+                        GuideVerdict::Retire => return None,
+                        GuideVerdict::Defer => {
+                            "You deferred this guide. Prefer a known entry or direct search. Explicit lookup is still available."
+                        }
+                        GuideVerdict::Useful => {
+                            "You marked this version useful. Recheck the current sources before relying on it."
+                        }
+                        GuideVerdict::Reset => return None,
+                    };
+                    detail["optional"] = serde_json::json!(reason);
+                    detail["task_preference"] = serde_json::json!(verdict);
+                    detail.as_object_mut()?.remove("alternative");
+                }
+                let stats = self.guide_summary(turn, owner, key);
                 if stats.lookups > 0 {
                     detail["past_use"] = serde_json::json!({
                         "lookups":stats.lookups, "already_visible":stats.already_visible,

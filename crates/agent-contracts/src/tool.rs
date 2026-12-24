@@ -2220,6 +2220,50 @@ pub const MAX_RESEARCH_REQUEST_PATHS: usize = 8;
 pub const MAX_RESEARCH_PATH_BYTES: usize = 180;
 pub const MAX_RESEARCH_QUESTION_CHARS: usize = 400;
 
+/// Parent-selected goal for a scoped read-only child. Collection stops
+/// on observed lines. A challenge always needs a separate interpretation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ResearchIntent {
+    Collect,
+    Challenge,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResearchReview {
+    pub intent: ResearchIntent,
+    pub targets: Vec<crate::GuideRange>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hypothesis: Option<String>,
+}
+
+impl ResearchReview {
+    fn validate(&self, paths: &[String], gaps_only: bool) -> Result<(), String> {
+        if !(1..=4).contains(&self.targets.len())
+            || self.targets.len() != paths.len()
+            || self.targets.iter().enumerate().any(|(i, r)| {
+                !r.valid()
+                    || r.end_line - r.start_line > 2
+                    || !paths.contains(&r.path)
+                    || self.targets[..i]
+                        .iter()
+                        .any(|previous| previous.path == r.path)
+            })
+        {
+            return Err(
+                "review needs one 1-3 line target per selected file, up to four files".into(),
+            );
+        }
+        match (&self.intent, &self.hypothesis) {
+            (ResearchIntent::Collect, None) => Ok(()),
+            (ResearchIntent::Challenge, Some(s)) if !gaps_only && !s.trim().is_empty()
+                && s.chars().count() <= 192 && !s.chars().any(char::is_control) => Ok(()),
+            _ => Err("challenge needs an independent review and a one-line hypothesis; collect takes no hypothesis".into()),
+        }
+    }
+}
+
 /// One read-only investigation proposed by the parent. The actor checks
 /// these paths against the operator scope before any child can be admitted.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -2233,9 +2277,17 @@ pub struct ResearchRequest {
     /// Omission preserves the independent investigation contract.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gaps_only: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review: Option<ResearchReview>,
 }
 
 impl ResearchRequest {
+    pub fn collection_only(&self) -> bool {
+        self.review
+            .as_ref()
+            .is_some_and(|r| r.intent == ResearchIntent::Collect)
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         if self.question.trim().is_empty()
             || self.question.chars().count() > MAX_RESEARCH_QUESTION_CHARS
@@ -2246,11 +2298,14 @@ impl ResearchRequest {
         {
             return Err("research.request needs a short nonempty question".into());
         }
+        let minimum = if self.collection_only() { 1 } else { 2 };
         if self
             .max_decisions
-            .is_some_and(|n| !(2..=MAX_RESEARCH_DECISIONS).contains(&n))
+            .is_some_and(|n| !(minimum..=MAX_RESEARCH_DECISIONS).contains(&n))
         {
-            return Err("research.request max_decisions must be between 2 and 5".into());
+            return Err(format!(
+                "research.request max_decisions must be between {minimum} and 5"
+            ));
         }
         if !(1..=MAX_RESEARCH_REQUEST_PATHS).contains(&self.paths.len())
             || self.paths.iter().enumerate().any(|(i, path)| {
@@ -2262,6 +2317,9 @@ impl ResearchRequest {
             })
         {
             return Err("research.request needs 1 to 8 distinct exact relative file paths".into());
+        }
+        if let Some(review) = &self.review {
+            review.validate(&self.paths, self.gaps_only == Some(true))?;
         }
         Ok(())
     }
@@ -2615,6 +2673,9 @@ pub enum ToolSurfaceOmissionReason {
     /// The actor reserved the last configured decision for an honest final
     /// response. This says nothing about durable task acceptance.
     DecisionBudgetFinalization,
+    /// This read-only investigation has one confirmed provider request
+    /// left. This does not mean the task's own decision budget is exhausted.
+    ProviderBudgetFinalization,
     /// Repeated calls need a standing grant that Core says is exhausted.
     AuthorityExhaustedFinalization,
     /// Reply to an explicit request to report an already observed test run.
@@ -2631,6 +2692,7 @@ impl ToolSurfaceOmissionReason {
             Self::CompletionAuthorityUnavailable => "durable closure authority unavailable",
             Self::CompletionFinalization => "completion repair finalization",
             Self::DecisionBudgetFinalization => "decision budget finalization",
+            Self::ProviderBudgetFinalization => "last provider request for a read-only reply",
             Self::AuthorityExhaustedFinalization => "exhausted grant finalization",
             Self::SuiteObservationReply => "test run observation reply",
         }

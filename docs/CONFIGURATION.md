@@ -36,8 +36,10 @@ pages from those files. All three settings also work in a session profile's
 
 In `model` mode the parent can receive a user-role `research_scope` listing
 the available files. The tool accepts `question` (1–400 characters), `paths`
-(1–8 distinct members of the list) and optional `max_decisions` (2–5,
-default 5). The child receives the question and chosen paths. The parent
+(1–8 distinct members of the list) and optional `max_decisions` (normally
+2–5, default 5). Only [targeted collection](#evaluating-guides-and-delegating-checks)
+can use a single decision. The child receives the question, chosen paths
+and any review objective the parent provides. The parent
 transcript is never copied wholesale. A parent can quote information in the
 question. Each child read still needs Core authorization.
 
@@ -373,6 +375,35 @@ extends `transfer`. It adds no implicit model, file or publication calls.
 The checkpoint stores up to eight visits per task. Older strict readers
 may reject new fields. See the [usage and compatibility guide](AGENT_RUNTIME_SESSION.md#按缺口选择读取和委派)
 and [measurements](reviews/adaptive-20261224/REPORT.md).
+
+### Evaluating guides and delegating checks
+
+Set `FOCUS_AGENT_MEMORY_AUTONOMY=1` and `FOCUS_AGENT_DECISION_NOTES=deliberate`
+in a named shared workspace with source version checks. This experimental
+mode extends `adaptive` and is off by default.
+
+- A single backtick-quoted relative file or directory with a trailing
+  slash can offer a direct starting point. A failed root read can expose
+  directory listing. A short discovery detour can preserve the user's
+  named directory. No path is automatically read.
+- Use `task.notes` with `op=assess_guide`, a current assessment candidate
+  and `verdict` set to `useful`, `defer`, `retire` or `reset`. A task can
+  hold eight such preferences, separate from its rolling usage statistics.
+  Explicit project search remains available. A task-local list can offer
+  reset-only candidates even after withdrawal. An explicit selection of
+  current original pages can propose a revised or combined local guide.
+  Publication still needs its own approved request.
+- In model-selected research, an optional `review` names one short target
+  per selected file, up to four files. `intent=collect` can use one batch
+  and stop after complete reads. `intent=challenge` requires an independent
+  review with a hypothesis. A cited verdict remains a model opinion.
+- A confirmed last provider request can be reserved for a text reply
+  on eligible read-only tasks. This neither waives evidence requirements
+  nor changes the task's completion policy.
+
+Older strict readers may reject new fields or stop reasons. See
+[examples and compatibility](AGENT_RUNTIME_SESSION.md#让模型评价导航和指定调查目标)
+and [measurements and limitations](reviews/deliberate-20261224/REPORT.md).
 
 ### Verification notes
 

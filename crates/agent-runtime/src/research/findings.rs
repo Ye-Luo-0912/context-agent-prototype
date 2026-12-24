@@ -70,6 +70,8 @@ impl Lesson {
 #[derive(Debug)]
 pub(crate) struct Findings {
     pub message: ModelMessage,
+    pub(super) cited_ranges: Vec<(String, usize, usize)>,
+    pub(super) has_gaps: bool,
     // Untrusted pointers only. Never evidence for coverage, a probe or a lesson.
     unchecked: Vec<(agent_contracts::GuideRange, String)>,
     pub lesson: Option<Lesson>,
@@ -191,6 +193,7 @@ impl ResearchCoverage {
             };
             let state = checked
                 .get(path)
+                .filter(|body| body.len() <= MAX_BYTES)
                 .and_then(|body| {
                     if !reconstructs(source, body) {
                         return None;
@@ -272,6 +275,7 @@ impl ResearchCoverage {
         let mut paths = BTreeSet::new();
         let mut unresolved = Vec::new();
         let mut rejected = 0usize;
+        let mut cited_ranges = Vec::new();
         let mut unchecked = Vec::new();
         if let Some(reply) = parsed {
             if !(1..=4).contains(&reply.claims.len())
@@ -302,6 +306,7 @@ impl ResearchCoverage {
                 })();
                 if let Some(quote) = quote {
                     paths.insert(path.clone());
+                    cited_ranges.push((path.clone(), start, end));
                     rows.push(json!([path, start, end, claim, quote]));
                 } else {
                     rejected += 1;
@@ -357,6 +362,8 @@ impl ResearchCoverage {
         message.name = Some("research_evidence".into());
         Some(Findings {
             message,
+            cited_ranges,
+            has_gaps: rejected != 0 || !unresolved.is_empty() || self.failed_reads != 0,
             unchecked,
             lesson,
             probe,
@@ -367,7 +374,7 @@ impl ResearchCoverage {
     }
 }
 
-fn reconstructs(source: &SourceRecord, body: &str) -> bool {
+pub(super) fn reconstructs(source: &SourceRecord, body: &str) -> bool {
     !source.windows.is_empty()
         && source.windows.iter().all(|w| {
             w.start > 0

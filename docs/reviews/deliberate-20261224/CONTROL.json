@@ -1,0 +1,581 @@
+{
+  "version": "deliberate.controls.v1",
+  "base": "dadd2d24d4670de724f084dc278c9339727693e1",
+  "source": {
+    "crates/agent-compose/src/lib.rs": "932ff9f23ab6dfdcd11e12f16e4f2c0f7f2e261e8d18e7e2bdf27591ba10dea5",
+    "crates/agent-contracts/src/tool.rs": "63b96519e0b38d7dc9662abe0b60e3bfd862c86f91da87726c9d7fa72284e257",
+    "crates/agent-contracts/src/event.rs": "e1879d8746523175768d60066e7292f922137a3a1a0d18b21c98bf8b7cafcd0c",
+    "crates/agent-contracts/src/task_notes.rs": "04ec4bfeaffb3dcff1d19ed274a8c8d88cb12192056d2ae51892aab0cce73e77",
+    "crates/agent-runtime/src/services.rs": "79fd33e37fd5dbcb2ac8b11a6bae99b9be70c58115ab6343e5e1537b69b36d8e",
+    "crates/agent-runtime/src/actor/model.rs": "5e9d18fd57bcf4a6f4a15a0a640d2f2cb2ebc62cebedf27f4beaed44f2cf66c1",
+    "crates/agent-runtime/src/actor/project_memory.rs": "e861254368408de202bd9571fb75a7441d981b0b71c0555aa35083ce1114f799",
+    "crates/agent-runtime/src/actor/project_memory/learning.rs": "5276e1aef1d812debd3ff6d9cfa904890d96ede9d9bd1051a1120caeb615b750",
+    "crates/agent-runtime/src/actor/project_memory/guide.rs": "28345f64af04990debd9736188a97a8e8331d6d759ef5f21d5eb8c3b3afb6182",
+    "crates/agent-runtime/src/actor/project_memory/guide/usage.rs": "39efa9c18ba58aaa4251dfad67e3babf8c3dcaa0f9050dea9cd7f691382cd8d6",
+    "crates/agent-runtime/src/actor/project_memory/investigation.rs": "27ada52f403115b77f9ae379559c0c742296f1e8bc071b1effe8eab6e1326491",
+    "crates/agent-runtime/src/actor/project_memory/guide/management.rs": "c047d7e1ebb1f747ff40b85fcbf745d807a3ef58b50d0ccbcc63ef3592883365",
+    "crates/agent-runtime/src/actor/project_memory/startup.rs": "178dcff5a0e79929c822c39197b54a27dd9c0675f87d40737c5978346a8fcf62",
+    "crates/agent-runtime/src/actor/research.rs": "047d54acac709cccb714a7b8e11ca661b61f4df15dbf0d215dd57eff70ba1505",
+    "crates/agent-runtime/src/actor/task_notes.rs": "1a92386c42d1f6dd85f411f0ec09dd147dca5990e7cdb3bf064db968c29cc43d",
+    "crates/agent-runtime/src/execution/task_notes.rs": "aae9eb294145ffaa0945923704fdf91d006759fef1007d4d5fc03f0bec6cfa10",
+    "crates/agent-runtime/src/execution/task_notes/guide_history.rs": "9851b08ed144d43816cd18595fe1bc3151d42a03a92d7a84c4ad22ae5c43d40c",
+    "crates/agent-runtime/src/research.rs": "14c7c9a95564178150370a0d164afdfea8c3816a255a9ce94bb13aae1c38bec4",
+    "crates/agent-runtime/src/research/findings.rs": "5db9611d73cff4d2e43e0e03fdcca676364864eba7d98ed732b6e7e0eeb7125f",
+    "crates/agent-runtime/src/research/review.rs": "cafe5ce8f2827ccb8f7da7bb696e2de40ba44f64470be26232ae1ae06e0c84b4",
+    "crates/agent-tui/src/state.rs": "7057079ec16c07b1d4c52aceaf1665c8b81bdf62aaff94b2cef9a792663deb92",
+    "crates/tool-runtime/src/tools/task_notes.rs": "eea80cfa483799ff12067acdb059dd25e725fe345ef059b982e83a3394e71fd1",
+    "crates/agent-runtime/src/actor/autonomy.rs": "dd558c480bf41645cd7536e427000c6fbea6a929a6c5be2543dca6b7f69ea1bc",
+    "crates/agent-runtime/src/surface.rs": "b7e6226e70333afade2e571c9076576d0673290a59ae74fe414453aefa3432e8",
+    "scripts/deliberate_loopback.py": "2e4e7aef1262112df6627fefb6145c58bb4591d950abcfec87853e52bf957596",
+    "scripts/inquiry_loopback.py": "87094235a2bfb961874bb463e13393307cf709b88410f556f52899254fc4abbd"
+  },
+  "manifest_sha256": "b2a17aa8b851e113003d340234c084889ed63487627fd776604be0e2fe2b6a32",
+  "manifest_count": 7306,
+  "platform_order": ["Windows", "Ubuntu WSL"],
+  "external_model_calls_in_local_controls": 0,
+  "live_sha256": "029cce20a70e762b5bd1a6e35149e33e5e8c39a418d5f381d5df28e0744a8f01",
+  "changed_rust_files_since_provider_observation": [
+    "crates/agent-contracts/src/tool.rs",
+    "crates/agent-runtime/src/actor/model.rs",
+    "crates/agent-runtime/src/actor/project_memory/startup.rs",
+    "crates/agent-runtime/src/actor/autonomy.rs",
+    "crates/agent-runtime/src/surface.rs"
+  ],
+  "deliberate": {
+    "programs": ["c27fa0bd3b65a55ff34571c1b2dff5a0f4eef614d9598bef08b39a196b6166ea", "a4e8f6a4ffe3fe840690b92706edb49839963afc875e0079efa60b2206241d40"],
+    "results_sha256": ["beda8301aa8cd30f943a3ac0204bc6565b0d37a1ff2f3d102e15a50981fdd643", "c8d245a538dd0130ee50fbc92e53d44b191b1fd06f5dd6a01c5c1d16d265a9d9"],
+    "columns": [
+      "delivered",
+      "parent",
+      "child",
+      "direct_lines",
+      "writes",
+      "assessments",
+      "approvals",
+      "request_bytes",
+      "child_bytes",
+      "last_parent_bytes",
+      "schema_bytes",
+      "target_reports",
+      "same_role_pairs",
+      "tools_changed",
+      "prefix_lower_bound"
+    ],
+    "paired_fields": ["request_bytes", "child_bytes", "last_parent_bytes", "schema_bytes", "prefix_lower_bound"],
+    "groups": {
+      "startup": {
+        "known": [true, 3, 0, 6, 0, [], [], [47429, 47435], [0, 0], [16440, 16442], [33831, 33831], 0, null, null, null],
+        "directory": [true, 3, 0, 0, 0, [], [], [47237, 47243], [0, 0], [16007, 16009], [34491, 34491], 0, null, null, null],
+        "wrong-path": [true, 4, 0, 6, 0, [], [], [64841, 64849], [0, 0], [16922, 16924], [45108, 45108], 0, null, null, null],
+        "root": [true, 4, 0, 0, 0, [], [], [64249, 64257], [0, 0], [16538, 16540], [45768, 45768], 0, null, null, null],
+        "prior": [true, 3, 0, 0, 0, [], [], [45978, 45984], [0, 0], [15930, 15932], [33222, 33222], 0, null, null, null],
+        "off": [true, 3, 0, 0, 0, [], [], [34923, 34929], [0, 0], [12243, 12245], [22179, 22179], 0, null, null, null],
+        "absent": [true, 3, 0, 0, 0, [], [], [46799, 46805], [0, 0], [16260, 16262], [33831, 33831], 0, null, null, null],
+        "unsafe": [true, 3, 0, 0, 0, [], [], [46485, 46491], [0, 0], [16100, 16102], [33831, 33831], 0, null, null, null],
+        "hidden": [true, 2, 0, 0, 0, [], [], [29496, 29500], [0, 0], [15023, 15025], [22554, 22554], 0, null, null, null],
+        "multiple": [true, 3, 0, 0, 0, [], [], [46494, 46500], [0, 0], [16105, 16107], [33831, 33831], 0, null, null, null],
+        "absolute": [true, 2, 0, 0, 0, [], [], [29506, 29510], [0, 0], [15028, 15030], [22554, 22554], 0, null, null, null],
+        "ordinary": [true, 2, 0, 0, 0, [], [], [29578, 29582], [0, 0], [15064, 15066], [22554, 22554], 0, null, null, null],
+        "twice": [true, 4, 0, 0, 0, [], [], [63852, 63860], [0, 0], [16503, 16505], [45438, 45438], 0, null, null, null],
+        "symbol": [true, 3, 0, 0, 0, [], [], [49404, 49410], [0, 0], [16277, 16279], [35637, 35637], 0, null, null, null]
+      },
+      "preference": {
+        "setup": [true, 5, 0, 11, 1, [], [["project.memory", true]], [98570, 98580], [0, 0], [21659, 21661], [57288, 57288], 0, null, null, null],
+        "helpful": [true, 6, 0, 11, 0, ["useful"], [], [109900, 109912], [0, 0], [19624, 19626], [68565, 68565], 0, null, null, null],
+        "defer": [true, 3, 0, 0, 0, ["defer"], [], [57081, 57087], [0, 0], [19149, 19151], [34734, 34734], 0, null, null, null],
+        "retire": [true, 3, 0, 0, 0, ["retire"], [], [57618, 57624], [0, 0], [19327, 19329], [34734, 34734], 0, null, null, null],
+        "manual-0": [true, 2, 0, 0, 0, [], [], [38281, 38285], [0, 0], [19805, 19807], [23457, 23457], 0, null, null, null],
+        "manual-1": [true, 2, 0, 0, 0, [], [], [38615, 38619], [0, 0], [19972, 19974], [23457, 23457], 0, null, null, null],
+        "manual-2": [true, 2, 0, 0, 0, [], [], [38949, 38953], [0, 0], [20139, 20141], [23457, 23457], 0, null, null, null],
+        "manual-3": [true, 2, 0, 0, 0, [], [], [39283, 39287], [0, 0], [20306, 20308], [23457, 23457], 0, null, null, null],
+        "manual-4": [true, 2, 0, 0, 0, [], [], [39617, 39621], [0, 0], [20473, 20475], [23457, 23457], 0, null, null, null],
+        "manual-5": [true, 2, 0, 0, 0, [], [], [39951, 39955], [0, 0], [20640, 20642], [23457, 23457], 0, null, null, null],
+        "manual-6": [true, 2, 0, 0, 0, [], [], [40284, 40288], [0, 0], [20806, 20808], [23457, 23457], 0, null, null, null],
+        "manual-7": [true, 2, 0, 0, 0, [], [], [40618, 40622], [0, 0], [20973, 20975], [23457, 23457], 0, null, null, null],
+        "manual-8": [true, 2, 0, 0, 0, [], [], [40952, 40956], [0, 0], [21140, 21142], [23457, 23457], 0, null, null, null],
+        "independent": [true, 3, 0, 0, 0, [], [], [49719, 49725], [0, 0], [16494, 16496], [34734, 34734], 0, null, null, null],
+        "reset": [true, 3, 0, 0, 0, ["reset"], [], [62272, 62278], [0, 0], [20992, 20994], [34734, 34734], 0, null, null, null],
+        "restored": [true, 2, 0, 0, 0, [], [], [42075, 42079], [0, 0], [21468, 21470], [23457, 23457], 0, null, null, null]
+      },
+      "versions": {
+        "setup": [true, 5, 0, 11, 1, [], [["project.memory", true]], [98570, 98580], [0, 0], [21659, 21661], [57288, 57288], 0, null, null, null],
+        "retire": [true, 4, 0, 0, 0, ["retire"], [], [67304, 67312], [0, 0], [17140, 17142], [46011, 46011], 0, null, null, null],
+        "replace": [true, 5, 0, 11, 1, [], [["project.memory", true]], [102548, 102558], [0, 0], [22787, 22789], [57288, 57288], 0, null, null, null],
+        "next": [true, 3, 0, 0, 0, ["defer"], [], [51084, 51090], [0, 0], [17248, 17250], [34734, 34734], 0, null, null, null],
+        "withdraw": [true, 2, 0, 0, 0, [], [["project.memory", true]], [37911, 37915], [0, 0], [18529, 18531], [23457, 23457], 0, null, null, null],
+        "reset-only": [true, 3, 0, 0, 0, [], [], [48770, 48776], [0, 0], [16234, 16236], [34734, 34734], 0, null, null, null],
+        "replayed": [true, 2, 0, 0, 0, [], [], [32553, 32557], [0, 0], [16072, 16074], [23457, 23457], 0, null, null, null],
+        "cleared": [true, 3, 0, 0, 0, ["reset"], [], [49993, 49999], [0, 0], [16791, 16793], [34734, 34734], 0, null, null, null],
+        "empty": [true, 3, 0, 0, 0, [], [], [49841, 49847], [0, 0], [16727, 16729], [34734, 34734], 0, null, null, null]
+      },
+      "guards": {
+        "setup": [true, 5, 0, 11, 1, [], [["project.memory", true]], [98570, 98580], [0, 0], [21659, 21661], [57288, 57288], 0, null, null, null],
+        "too-soon": [true, 4, 0, 0, 0, [], [], [66806, 66814], [0, 0], [16890, 16892], [46011, 46011], 0, null, null, null],
+        "partial": [true, 5, 0, 3, 0, [], [], [88283, 88293], [0, 0], [18387, 18389], [57288, 57288], 0, null, null, null],
+        "wrong": [true, 4, 0, 0, 0, [], [], [66816, 66824], [0, 0], [16898, 16900], [46011, 46011], 0, null, null, null],
+        "expired": [true, 5, 0, 0, 0, [], [], [84083, 84093], [0, 0], [17224, 17226], [57288, 57288], 0, null, null, null],
+        "sibling": [true, 4, 0, 6, 0, [], [], [69500, 69508], [0, 0], [18238, 18240], [46011, 46011], 0, null, null, null],
+        "unsupported": [true, 4, 0, 0, 0, [], [], [67016, 67024], [0, 0], [17345, 17347], [45199, 45199], 0, null, null, null],
+        "race": [true, 5, 0, 6, 0, [], [], [86227, 86237], [0, 0], [18258, 18260], [57288, 57288], 0, null, null, null],
+        "other-task": [true, 4, 0, 0, 0, [], [], [66866, 66874], [0, 0], [16918, 16920], [46011, 46011], 0, null, null, null]
+      },
+      "revision": {
+        "setup": [true, 5, 0, 11, 1, [], [["project.memory", true]], [98570, 98580], [0, 0], [21659, 21661], [57288, 57288], 0, null, null, null],
+        "ignore": [true, 4, 0, 11, 0, [], [], [71850, 71858], [0, 0], [18636, 18638], [46011, 46011], 0, null, null, null],
+        "retain": [true, 5, 0, 11, 1, [], [], [98231, 98241], [0, 0], [22557, 22559], [57288, 57288], 0, null, null, null],
+        "published": [true, 3, 0, 0, 0, [], [], [49711, 49717], [0, 0], [16490, 16492], [34734, 34734], 0, null, null, null],
+        "edit": [true, 5, 0, 11, 1, [], [], [98353, 98363], [0, 0], [22626, 22628], [57288, 57288], 0, null, null, null],
+        "same": [true, 4, 0, 11, 0, [], [], [71168, 71176], [0, 0], [18611, 18613], [46011, 46011], 0, null, null, null],
+        "partial": [true, 4, 0, 4, 0, [], [], [71793, 71801], [0, 0], [18919, 18921], [46011, 46011], 0, null, null, null]
+      },
+      "combine": {
+        "first": [true, 5, 0, 6, 1, [], [["project.memory", true]], [90809, 90819], [0, 0], [19784, 19786], [57288, 57288], 0, null, null, null],
+        "second": [true, 5, 0, 5, 1, [], [["project.memory", true]], [91327, 91337], [0, 0], [19836, 19838], [57288, 57288], 0, null, null, null],
+        "catalog": [true, 3, 0, 0, 0, [], [], [54837, 54843], [0, 0], [18851, 18853], [35637, 35637], 0, null, null, null],
+        "combine": [true, 6, 0, 11, 1, [], [], [120358, 120370], [0, 0], [23945, 23947], [68565, 68565], 0, null, null, null],
+        "unchanged": [true, 3, 0, 0, 0, [], [], [54845, 54851], [0, 0], [18855, 18857], [35637, 35637], 0, null, null, null],
+        "no-originals": [true, 5, 0, 5, 0, [], [], [92379, 92389], [0, 0], [20367, 20369], [57288, 57288], 0, null, null, null],
+        "race": [true, 7, 0, 17, 0, [], [], [134541, 134555], [0, 0], [20784, 20786], [79842, 79842], 0, null, null, null]
+      },
+      "research": {
+        "ordinary": [true, 3, 3, 0, 0, [], [], [62324, 62330], [8120, 8120], [18445, 18447], [37627, 37627], 0, null, null, null],
+        "collect": [true, 3, 2, 0, 0, [], [], [58661, 58667], [4618, 4618], [18385, 18387], [37152, 37152], 2, null, null, null],
+        "narrow": [true, 4, 1, 6, 0, [], [], [76546, 76554], [1941, 1941], [19543, 19545], [49422, 49422], 2, null, null, null],
+        "whole": [true, 5, 0, 11, 0, [], [], [93202, 93212], [0, 0], [19095, 19097], [61692, 61692], 0, null, null, null],
+        "challenge": [true, 3, 3, 0, 0, [], [], [64344, 64350], [8154, 8154], [19459, 19461], [37627, 37627], 2, null, null, null],
+        "wrong-judgment": [true, 3, 3, 0, 0, [], [], [64382, 64388], [8174, 8174], [19468, 19470], [37627, 37627], 2, null, null, null]
+      },
+      "boundaries": {
+        "challenge-gaps": [true, 3, 0, 0, 0, [], [], [54215, 54221], [0, 0], [18450, 18452], [39138, 39138], 0, null, null, null],
+        "moved-target": [true, 3, 0, 0, 0, [], [], [54013, 54019], [0, 0], [18349, 18351], [39138, 39138], 0, null, null, null],
+        "duplicate": [true, 3, 0, 0, 0, [], [], [53989, 53995], [0, 0], [18337, 18339], [39138, 39138], 0, null, null, null],
+        "too-wide": [true, 3, 0, 0, 0, [], [], [53987, 53993], [0, 0], [18336, 18338], [39138, 39138], 0, null, null, null],
+        "one-unbounded": [true, 3, 0, 0, 0, [], [], [53885, 53891], [0, 0], [18285, 18287], [39138, 39138], 0, null, null, null],
+        "wrong-purpose": [true, 3, 0, 0, 0, [], [], [54979, 54985], [0, 0], [18742, 18744], [39138, 39138], 0, null, null, null],
+        "disabled": [true, 3, 0, 0, 0, [], [], [52740, 52746], [0, 0], [18068, 18070], [36465, 36465], 0, null, null, null],
+        "scope": [true, 3, 0, 0, 0, [], [], [53689, 53695], [0, 0], [18187, 18189], [39138, 39138], 0, null, null, null],
+        "open": [true, 3, 3, 0, 0, [], [], [64334, 64340], [8134, 8134], [19443, 19445], [37627, 37627], 2, null, null, null],
+        "insufficient": [true, 3, 3, 0, 0, [], [], [63912, 63918], [8166, 8166], [19216, 19218], [37627, 37627], 2, null, null, null],
+        "unsupported": [true, 3, 3, 0, 0, [], [], [64270, 64276], [8218, 8218], [19369, 19371], [37627, 37627], 2, null, null, null],
+        "parse": [true, 3, 3, 0, 0, [], [], [62800, 62806], [8138, 8138], [18674, 18676], [37627, 37627], 2, null, null, null],
+        "uncertain": [true, 3, 3, 0, 0, [], [], [64300, 64306], [8154, 8154], [19416, 19418], [37627, 37627], 2, null, null, null],
+        "budget": [true, 3, 2, 0, 0, [], [], [60339, 60345], [4996, 4996], [18859, 18861], [37152, 37152], 2, null, null, null],
+        "partial": [true, 3, 2, 0, 0, [], [], [58213, 58219], [4618, 4618], [18140, 18142], [37152, 37152], 2, null, null, null],
+        "past-end": [true, 5, 2, 11, 0, [], [], [100525, 100535], [4483, 4483], [20485, 20487], [62642, 62642], 2, null, null, null],
+        "large": [true, 3, 2, 0, 0, [], [], [58659, 58665], [4614, 4614], [18386, 18388], [37152, 37152], 2, null, null, null],
+        "clipped": [true, 3, 2, 0, 0, [], [], [61505, 61511], [7646, 7646], [18272, 18274], [37152, 37152], 2, null, null, null]
+      },
+      "restoration": {
+        "first": [true, 3, 2, 0, 0, [], [], [58603, 58609], [4614, 4614], [18337, 18339], [37152, 37152], 2, null, null, null],
+        "reopen": [true, 1, 0, 0, 0, [], [], [18565, 18567], [0, 0], [18565, 18567], [12180, 12180], 1, null, null, null],
+        "changed": [true, 2, 0, 7, 0, [], [], [39474, 39478], [0, 0], [20984, 20986], [28734, 28734], 0, null, null, null]
+      },
+      "budget": {
+        "tiny": [true, 2, 0, 0, 0, [], [], [31785, 31789], [0, 0], [15708, 15710], [23457, 23457], 0, null, null, null],
+        "batch": [true, 3, 1, 0, 0, [], [], [57128, 57134], [1995, 1995], [18802, 18804], [36601, 36601], 2, null, null, null],
+        "after-read": [true, 4, 1, 6, 0, [], [], [77703, 77711], [1941, 1941], [19727, 19729], [49346, 49346], 2, null, null, null],
+        "ordinary": [true, 3, 0, 0, 0, [], [], [52603, 52609], [0, 0], [17460, 17462], [36126, 36126], 0, null, null, null],
+        "opinion": [true, 3, 0, 0, 0, [], [], [52300, 52306], [0, 0], [17319, 17321], [36126, 36126], 0, null, null, null],
+        "one-claim": [true, 3, 0, 0, 0, [], [], [52441, 52447], [0, 0], [17372, 17374], [36126, 36126], 0, null, null, null],
+        "incomplete": [true, 3, 1, 0, 0, [], [], [56710, 56716], [1995, 1995], [18572, 18574], [36601, 36601], 2, null, null, null],
+        "no-ledger": [true, 3, 1, 0, 0, [], [], [55031, 55037], [1995, 1995], [17905, 17907], [36677, 36677], 2, null, null, null]
+      },
+      "closeout": {
+        "recovery": [true, 5, 0, 11, 0, [], [], [74344, 74354], [0, 0], [7539, 7541], [46430, 46430], 0, null, null, null],
+        "last": [true, 2, 0, 11, 0, [], [], [21417, 21421], [0, 0], [6288, 6290], [11609, 11609], 0, null, null, null],
+        "late": [true, 6, 0, 0, 0, [], [], [92574, 92586], [0, 0], [6751, 6753], [58037, 58037], 0, null, null, null],
+        "room": [true, 3, 0, 6, 0, [], [], [49460, 49466], [0, 0], [16821, 16823], [34734, 34734], 0, null, null, null],
+        "unknown": [true, 3, 0, 6, 0, [], [], [47838, 47844], [0, 0], [16137, 16139], [34734, 34734], 0, null, null, null],
+        "prior": [true, 3, 0, 6, 0, [], [], [48855, 48861], [0, 0], [16620, 16622], [34125, 34125], 0, null, null, null],
+        "scope": [true, 3, 0, 0, 0, [], [], [44870, 44876], [0, 0], [15296, 15298], [33831, 33831], 0, null, null, null],
+        "bounded": [true, 5, 0, 0, 0, [], [], [81781, 81791], [0, 0], [16722, 16724], [57375, 57375], 0, null, null, null]
+      },
+      "costs": {
+        "known-adaptive": [true, 3, 0, 11, 0, [], [], [48900, 48906], [0, 0], [17351, 17353], [33222, 33222], 0, 2, 0, [3072, 3072]],
+        "recover-adaptive": [true, 6, 0, 11, 0, [], [], [100836, 100848], [0, 0], [18705, 18707], [67434, 67434], 0, 5, 2, [9216, 9216]],
+        "grep-adaptive": [true, 4, 0, 7, 0, [], [], [68066, 68074], [0, 0], [17971, 17973], [46102, 46102], 0, 3, 1, [5120, 5120]],
+        "known-deliberate": [true, 3, 0, 11, 0, [], [], [49751, 49757], [0, 0], [17562, 17564], [33831, 33831], 0, 2, 0, [3072, 3072]],
+        "recover-deliberate": [true, 5, 0, 11, 0, [], [], [85234, 85244], [0, 0], [18535, 18537], [57375, 57375], 0, 4, 1, [6144, 6144]],
+        "grep-deliberate": [true, 4, 0, 7, 0, [], [], [68908, 68916], [0, 0], [18186, 18188], [46914, 46914], 0, 3, 1, [5120, 5120]],
+        "ordinary-serial": [true, 3, 3, 0, 0, [], [], [62436, 62442], [8148, 8148], [18508, 18510], [37627, 37627], 0, 3, 0, [1024, 1024]],
+        "ordinary-batch": [true, 3, 2, 0, 0, [], [], [59751, 59757], [5470, 5470], [18504, 18506], [37152, 37152], 0, 2, 0, [1024, 1024]],
+        "collect-serial": [true, 3, 2, 0, 0, [], [], [58717, 58723], [4632, 4632], [18406, 18408], [37152, 37152], 2, 2, 0, [2048, 2048]],
+        "collect-batch": [true, 3, 1, 0, 0, [], [], [56074, 56080], [1995, 1995], [18403, 18405], [36677, 36677], 2, 1, 0, [2048, 2048]],
+        "challenge-serial": [true, 3, 3, 0, 0, [], [], [64414, 64420], [8182, 8182], [19480, 19482], [37627, 37627], 2, 3, 0, [4096, 4096]],
+        "challenge-batch": [true, 3, 2, 0, 0, [], [], [61719, 61725], [5494, 5494], [19476, 19478], [37152, 37152], 2, 2, 0, [3072, 3072]],
+        "setup": [true, 5, 0, 11, 1, [], [["project.memory", true]], [98570, 98580], [0, 0], [21659, 21661], [57288, 57288], 0, null, null, null],
+        "lookup-adaptive": [true, 4, 0, 5, 0, [], [], [70204, 70212], [0, 0], [18835, 18837], [45199, 45199], 0, 3, 1, [7168, 7168]],
+        "lookup-deliberate": [true, 4, 0, 5, 0, [], [], [71729, 71737], [0, 0], [19050, 19052], [46011, 46011], 0, 3, 1, [7168, 7168]],
+        "assess": [true, 5, 0, 5, 0, ["useful"], [], [91728, 91738], [0, 0], [19638, 19640], [57288, 57288], 0, 4, 1, [10240, 10240]]
+      }
+    },
+    "count": 121,
+    "late_source_refusal": {"parent": 2, "child": 0, "changed_during_reply": true, "delivery": "not_delivered", "text_only": true}
+  },
+  "last_request": {
+    "reproduction": {
+      "cap": 2,
+      "pre_repair_delivery": "not_delivered",
+      "failed_class": "run_budget",
+      "scheduled_review": true,
+      "trace_sha256": "c1ce65016ca8d3e27854f1d52ea9693f15d659fc4aba1823a42c492dfb70c660"
+    },
+    "checks": {
+      "last": {
+        "tool_counts": [6, 0],
+        "stops": ["cumulative_budget"],
+        "final_slot_reserved": true,
+        "delivery": "delivered",
+        "trace_sha256": "56f0f76c3c67688771c6db348699a7cda2a986afe0cf60100f8383bbd1aa6bc8"
+      },
+      "recovery": {
+        "tool_counts": [6, 6, 6, 6, 0],
+        "stops": ["cumulative_budget"],
+        "final_slot_reserved": true,
+        "delivery": "delivered",
+        "trace_sha256": "2510daf69d928bd27c03bdc2e4a7981fac86ca5cc38ad3011c03955475fb1382"
+      },
+      "late": {
+        "tool_counts": [6, 6, 6, 6, 6, 0],
+        "stops": ["cumulative_budget"],
+        "final_slot_reserved": true,
+        "delivery": "delivered",
+        "trace_sha256": "e71444cf31aa10b2b5295b21116086ca2c70977bdb956298ec8d34cf645042d8"
+      },
+      "unknown": {
+        "tool_counts": [6, 5, 5],
+        "stops": ["final_review_limit"],
+        "final_slot_reserved": false,
+        "delivery": "delivered",
+        "trace_sha256": "71f2ad88f09de5d790bd9c9277833dbf831982d63cae56a13dff78e0cff29e3b"
+      },
+      "room": {
+        "tool_counts": [6, 5, 5],
+        "stops": ["final_review_limit"],
+        "final_slot_reserved": false,
+        "delivery": "delivered",
+        "trace_sha256": "15e3ff2f389cab2425a70ea81618b626ef7cec7d078f2e6dac7b9449a4b12866"
+      },
+      "prior": {
+        "tool_counts": [6, 5, 5],
+        "stops": ["final_review_limit"],
+        "final_slot_reserved": false,
+        "delivery": "delivered",
+        "trace_sha256": "40054124a371715377606536cbe12bef6eeedfd193c8dd67efa50a87ee00576b"
+      }
+    }
+  },
+  "matched_replays": {
+    "results": {
+      "before2": {
+        "asked": 2,
+        "read_paths": ["harbor/policy.py", "harbor/dispatch.py"],
+        "body_digests": ["1e8a99929ffaf9a3630fc8532eb020aa0e0adf9183710a7670160cf549d50926", "33fcf5fbf8702fb27745ed2b18aada88c69e5a4bf923e944e5dca5e522daf4e1"],
+        "answer_coverage_in_second_request": true,
+        "delivery": "not_delivered",
+        "review_count": 1,
+        "tools": [6, 5],
+        "request_bytes": [33600, 33604],
+        "second_request_bytes": [17754, 17756],
+        "stops": ["cumulative_budget"],
+        "outcome": "failed",
+        "native_sha256": ["16044a66fb9ccd76c593a806bad30ed721ba1a73c0e97918eeb17b64da036ac3", "0285e40a1992a5d5e4fb80ee526b1da47d57749d4414aae48a66490a0faba982"],
+        "wire_sha256": ["2949eeff3cb8c934a3a27cb92a0bfa71737d292df0c49222d4c815678eb90938", "ac662115016edf09c9fe8ee31d47e28e3d881c9630c3532b544d8061d8ddb4ed"]
+      },
+      "before3": {
+        "asked": 3,
+        "read_paths": ["harbor/policy.py", "harbor/dispatch.py"],
+        "body_digests": ["1e8a99929ffaf9a3630fc8532eb020aa0e0adf9183710a7670160cf549d50926", "33fcf5fbf8702fb27745ed2b18aada88c69e5a4bf923e944e5dca5e522daf4e1"],
+        "answer_coverage_in_second_request": true,
+        "delivery": "delivered",
+        "review_count": 1,
+        "tools": [6, 5, 5],
+        "request_bytes": [51424, 51430],
+        "second_request_bytes": [17754, 17756],
+        "stops": ["final_review_limit"],
+        "outcome": "completed",
+        "native_sha256": ["d43f5ce7f653f7e04f51015793e056db9dc222d90858b020578ce616a5ba13d4", "af15948d51e898b2f0919a9f07476915fb3d6e21fd067b7788d84b4e1c5da298"],
+        "wire_sha256": ["1be03d498cc0604dacbc5f115b739364a3f5a1462517775c55057c3ee22afbd4", "1c5421bacc63204ef5e32882ac5519d936e9cdeaf578285b147049e3e541de8d"]
+      },
+      "after2": {
+        "asked": 2,
+        "read_paths": ["harbor/policy.py", "harbor/dispatch.py"],
+        "body_digests": ["1e8a99929ffaf9a3630fc8532eb020aa0e0adf9183710a7670160cf549d50926", "33fcf5fbf8702fb27745ed2b18aada88c69e5a4bf923e944e5dca5e522daf4e1"],
+        "answer_coverage_in_second_request": true,
+        "delivery": "delivered",
+        "review_count": 0,
+        "tools": [6, 0],
+        "request_bytes": [22254, 22258],
+        "second_request_bytes": [6408, 6410],
+        "stops": ["cumulative_budget"],
+        "outcome": "completed",
+        "native_sha256": ["ceb2f6d4105a565685943b310cdb132a99a44a2a28195885cea721846cfc92f6", "fbf73ad16bc453ea660c8a8da664241d5c1b7ff13a9e1af7228dee4d26ee6072"],
+        "wire_sha256": ["db6e677283c60f5fe7a7b56024adadfa061dbdd3b247f38f1f6aad2e23973047", "a9124a10c60b529a285350b4fe86fcfb7e3dd0590950df0e295f7025689a206d"]
+      },
+      "after3": {
+        "asked": 3,
+        "read_paths": ["harbor/policy.py", "harbor/dispatch.py"],
+        "body_digests": ["1e8a99929ffaf9a3630fc8532eb020aa0e0adf9183710a7670160cf549d50926", "33fcf5fbf8702fb27745ed2b18aada88c69e5a4bf923e944e5dca5e522daf4e1"],
+        "answer_coverage_in_second_request": true,
+        "delivery": "delivered",
+        "review_count": 1,
+        "tools": [6, 5, 0],
+        "request_bytes": [40078, 40084],
+        "second_request_bytes": [17754, 17756],
+        "stops": ["cumulative_budget"],
+        "outcome": "completed",
+        "native_sha256": ["7346392d8317af6044a5dfceafe95d644c4a0108393465b31969a0e37095b150", "f581b818c169e2e79f93c7dd78c94591847086a321d3f15ab064085f48fa9a66"],
+        "wire_sha256": ["fdc0b529a26bc7d684eac7c7d19d84a71c37ad1d1c78d13898fd7fff4065396c", "92d65e7bba386d39354b5d817c982bb3cd4a2b658a21c218bb5f86b1f5125064"]
+      }
+    },
+    "question": "Review the current harbor delivery using `HarborRoute`. Return JSON with \"lane\" for a normal event, \"alert\" for an alert, and \"timeout\" in seconds. Use current implementation evidence. Inspect only.",
+    "expected": {"lane": "quartz", "alert": "cobalt", "timeout": 47},
+    "settings": "deliberate",
+    "source": "scripts/transfer_loopback.py",
+    "external_model_calls": 0
+  },
+  "before_vs_after": {
+    "core": "unchanged_except_program_identities",
+    "history": "unchanged_except_program_identities",
+    "long": "unchanged_except_program_identities",
+    "busy": "unchanged_except_program_identities",
+    "small": "unchanged_except_program_identities",
+    "handoff": "unchanged_except_program_identities",
+    "research": "unchanged_except_program_identities",
+    "deliberate": {
+      "common_cases": 113,
+      "only_changed_fields": {
+        "startup/directory": ["request_bytes"],
+        "startup/root": ["request_bytes"],
+        "startup/twice": ["request_bytes"],
+        "costs/recover-deliberate": ["request_bytes"]
+      }
+    }
+  },
+  "prior_modes": {
+    "transfer": {
+      "cases": 62,
+      "groups": {"transfer": 18, "choices": 13, "versions": 7, "ambiguous": 5, "research": 10, "startup": 9},
+      "raw_sha256": ["5ffbb01da6246972593fbc659c728b0f39ca14b63ed5e169d17913ced14d1183", "2e552814dc71a63c2353edf297f0b1ba871c890f4bbc890657a27b374464f673"]
+    },
+    "learning": {
+      "cases": 54,
+      "groups": {"candidate": 10, "history": 6, "research": 8, "handoff": 6, "revision": 4, "repeat": 3, "eligibility": 6, "locations": 9, "cross_task": 2},
+      "raw_sha256": ["cba40af963f5aad3e29424827ccda3c86691e4b5965d01e13fc84456aaea6f2d", "b51ba554efc0f74dbb883f565646dc4dcd6c706c9f328b917476e5c280fafeae"]
+    },
+    "investigation": {
+      "cases": 10,
+      "groups": {"cases": 10},
+      "raw_sha256": ["8ec80231ed38df6a4181582ab9df63808eff25477f09bfeef0259fb233a1e437", "d1aac4b6699ca223c2c19209633a31326169517583afaf912ff72bd9d4e12a51"]
+    },
+    "inquiry": {
+      "cases": 27,
+      "groups": {"continuation": 6, "memory": 12, "interruption": 3, "limits": 6},
+      "raw_sha256": ["05a67e00dae6452825d0438e7ce759bbd54d90b9eab84a5c9aaa28a02e9d14a0", "b088ed02ec0a7e491cc921eb203f32cc7d50dc4f28709858cdc11a3340c62972"]
+    }
+  },
+  "adaptive": {
+    "count": 64,
+    "groups": {"selection": 16, "guides": 11, "fragments": 4, "delegation": 13, "recovery": 10, "startup": 10},
+    "history": {
+      "reader_limit": 48,
+      "reader_decisions": 39,
+      "limited_reader_decisions": 24,
+      "after_focus": {
+        "all_gaps_read": 7,
+        "already_visible": 0,
+        "broader_visits": 0,
+        "direct_reads": 14,
+        "dismissed": 0,
+        "hint_bytes": 4458,
+        "lookups": 8,
+        "other_tasks": 1,
+        "outside_lines": 0,
+        "read_lines": 35
+      },
+      "withdrawn_hits": 0,
+      "checkpoint_field": {"generations_with_history": 32, "max_visits": 8, "max_compact_bytes": 2637},
+      "answered": 12,
+      "turns": 25,
+      "external_model_calls": 0,
+      "sha256": ["baf9384e5de31ec91bbaa52ab06d72a8dd91c71900b8b44f9092b5a6df807269", "79be667da2803bc0a9afed25278ec616930b6d1e18c71881e4d436bb072356be"],
+      "visit_13": {
+        "all_gaps_read": 8,
+        "already_visible": 0,
+        "broader_visits": 0,
+        "direct_reads": 16,
+        "dismissed": 0,
+        "hint_bytes": 4477,
+        "lookups": 8,
+        "other_tasks": 0,
+        "outside_lines": 0,
+        "read_lines": 40
+      }
+    },
+    "sha256": ["829a8ea10113c5a025b983b06b153246633c08a8b2b21a4bbd010cdb31b0afe2", "f4c596ca261c30f947b59c3f6f10d6920b7cdf408d0b3056c428c017d3e2cfa7"],
+    "expected_refusal": ["partial-rejected"]
+  },
+  "prior_cost": {
+    "small": {
+      "sha256": ["a28fcf902e9ef0cc4f2f6fcb733645fafbbd719dc989410afd8232467c7dd8fd", "b5ae966d4e2b6e32875ab87d2c28d82b0227944fdca476c8b9eff2789df843b2"],
+      "post_switch_source_sha256": "376a90216b42ef60d16afe668b53feeec5398768ae128d413172141c15e16bd0",
+      "count": 42
+    },
+    "busy": {
+      "sha256": ["17e1e35bdb19050d9fa340f05618c8b7d0e2f445ac2f4458cd8e9b1f597c018d", "c2e0c30cf934c3d649a7b586981bb5348b9858b6bfdf3a799d2acb9ea5dc48d9"],
+      "post_switch_source_sha256": "556dba18c2ef024528d248ec68b0c41165e8e19c3bed6b56b4400db2d02ea882",
+      "count": 42
+    }
+  },
+  "native": {
+    "long": {
+      "seed": "a65de974e91ac63b",
+      "external_model_calls": 0,
+      "arms": [
+        {
+          "changed": false,
+          "edit_during_answer": false,
+          "warm_requests": 14,
+          "cold_requests": 1,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        {
+          "changed": true,
+          "edit_during_answer": false,
+          "warm_requests": 14,
+          "cold_requests": 2,
+          "warm_final_noise_notes": 9,
+          "cold_reads": ["src/router.rs"],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        {
+          "changed": true,
+          "edit_during_answer": true,
+          "warm_requests": 14,
+          "cold_requests": 3,
+          "warm_final_noise_notes": 9,
+          "cold_reads": ["src/router.rs"],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        }
+      ],
+      "sha256": ["21873de2081d8af8498dc4d814fbe946efd3e6b4eb51c1d8585ef242209d47a1", "00bfa5ec0c895016201265b6471c156cca8d09408936b9cceb4cbc26eef6c397"]
+    },
+    "reviews": {
+      "cases": 25,
+      "delivered": 8,
+      "expected_rejections": [
+        "recorded-recommendation",
+        "pronoun",
+        "pronoun-zh",
+        "today",
+        "today-zh",
+        "mixed-use",
+        "implicit-use",
+        "changed",
+        "parent-changed",
+        "both-changed",
+        "late",
+        "indirect",
+        "deleted",
+        "partial-reread",
+        "rolled",
+        "by-call-current",
+        "cold-late"
+      ],
+      "sha256": ["74c7f094a307150f3bf682e40ae157f2e34eaf48207ce46e7e30b5de1f07f39d", "74c7f094a307150f3bf682e40ae157f2e34eaf48207ce46e7e30b5de1f07f39d"]
+    },
+    "pressure": {
+      "long-id-read-first": {"delivery": "delivered", "requests": 4, "parent_last_original": true},
+      "long-id-verify-first": {"delivery": "delivered", "requests": 4, "parent_last_original": true},
+      "ordinary-late-edit": {"delivery": "not_delivered", "requests": 4, "parent_last_original": true},
+      "revalidated-negative": {"delivery": "delivered", "requests": 5, "parent_last_original": true},
+      "review-and-history": {"delivery": "delivered", "requests": 7, "parent_last_original": false},
+      "review-usage-2000": {"delivery": "delivered", "requests": 3, "parent_last_original": true},
+      "review-usage-2500": {"delivery": "delivered", "requests": 3, "parent_last_original": true},
+      "review-usage-3000": {"delivery": "delivered", "requests": 3, "parent_last_original": true},
+      "reviewed-late-edit": {"delivery": "not_delivered", "requests": 5, "parent_last_original": false}
+    },
+    "research": {
+      "outcome": {
+        "runs": {
+          "off": {"pattern": "PPP", "stops": [], "handoffs": 0, "complete": true},
+          "solo": {"pattern": "PPP", "stops": [], "handoffs": 0, "complete": true},
+          "delegate": {"pattern": "PCCPPP", "stops": [], "handoffs": 3, "complete": true},
+          "resume": {"pattern": "P", "stops": [], "handoffs": 1, "complete": true},
+          "changed": {"pattern": "PCCP", "stops": [], "handoffs": 1, "complete": true},
+          "new_scope": {"pattern": "P", "stops": [], "handoffs": 0, "complete": true}
+        },
+        "budget_runs": {
+          "24200": {"pattern": "PPPP", "stops": [{"kind": "shared_provider_budget"}], "handoffs": 0, "complete": true},
+          "30000": {"pattern": "PCCPPP", "stops": [], "handoffs": 3, "complete": true}
+        }
+      },
+      "sha256": ["3912da2a814a4ce1a6541f372ef972eb221afd5446c12f0dfb7f7c0c14169ea5", "38a8dce1f90ca2e69fdc9f3f9117438578c4f5f13688510d030e0cfa2dad2e27"]
+    },
+    "handoff": {
+      "outcome": {
+        "off": {"seed": [11, 2, true], "resume": [3, 0, true], "changed": [1, 0, true]},
+        "control": {"seed": [11, 2, true], "resume": [3, 0, true], "changed": [1, 0, true]},
+        "selected": {"seed": [11, 2, true], "resume": [3, 0, true], "changed": [1, 0, true]},
+        "invalid": {"requests": 5, "rejected_bad_selection": true, "rejected_answer_published": false, "anchor_changed": false},
+        "budget": {"53750": [12, false], "54200": [12, true]}
+      },
+      "sha256": ["8f72578449f733d176e21c89a7ff75035d74c69fb290cd34dc573e120fd7b075", "a8d240b6cbb2b642396f39886ae30d4041f059c934a10dedaa08a18659e9d1da"]
+    }
+  },
+  "before_closeout_fix": {
+    "programs": ["5b61257985f1bdcead46b4a1a84f31c2300a6b8528a6dfbf21726904770bb041", "0cc01d5962f5d9f682d7c86d3bb3dc248a031a732ba0c48688f452d731c7bf6d"],
+    "count": 113,
+    "results": ["58850b8866e44286920671dae62bb23681e9e050c18c66fff034912cd5ad5408", "2bedb6954915c61d4e8981bda9fba237a8f1662527de809acd2e9ac6b7fb5ede"],
+    "windows": {"passed": 2242, "failed": 0, "ignored": 14, "programs": 23, "doctests": 0},
+    "ubuntu": {"passed": 4808, "failed": 0, "ignored": 33, "programs": 149, "doctests": 18, "log": "c9bd451bf5f6a64b946489f7e8ad73f39bb40b8c8b64ef56e1b944411639bf7f"},
+    "checks": {"fmt": "pass", "workspace_clippy_sha256": "0590d444e291e1277383eefc68c832c4348eb00b2f3814fde00f612cce3ef536"}
+  },
+  "validation": {
+    "focused": {"passed": 40, "sha256": "70a4b6f67ad3632a918f629c1e463b13ad8135e25b9bf31bf2f845dd3fbe7798"},
+    "lint": {"fmt": "pass", "workspace_clippy_sha256": "89afab183b3e8fd3788fedbeb3c7f0487f0ad089186faf2cdc4edb5433f97490"},
+    "windows_python": {
+      "suites": {
+        "scripts/tests": {"passed": 653, "skipped": 22, "log": "00e3e16730a73330f3248c288cc2650be87569fcd02be7f02872f9c0647f482a"},
+        "scripts/package_endurance_v3/tests": {"passed": 40, "skipped": 0, "log": "87b4a45f197428a5be2fdc88780048cbbceca7c7c3a5f3cc0d87d3057d24b542"},
+        "scripts/package_endurance_v4/tests": {"passed": 31, "skipped": 0, "log": "b89f22f72c8f9ac34454d23b3953b4d712cff602d1ae9d2cd066499612bb9774"},
+        "scripts/billing_endurance": {"passed": 29, "skipped": 0, "log": "bd0ebd93f45481b41f94d9a2ef7b779162f84d6cf03c187dce91bd37a0861361"}
+      },
+      "passed": 753,
+      "skipped": 22
+    },
+    "ubuntu_python": {
+      "suites": {
+        "scripts/tests": {"passed": 639, "skipped": 36, "log": "bcbdeb9de22b72b583b9da95122877b58093035e9e97a22500c1edaa96584bbc"},
+        "scripts/package_endurance_v3/tests": {"passed": 39, "skipped": 1, "log": "2d41bcc4e42d9bb4e3a27b667e2cd03ef10ff6039fabc86dd61fb1eed67e0775"},
+        "scripts/package_endurance_v4/tests": {"passed": 31, "skipped": 0, "log": "def238436dec871b07a35568669e93277d2c7b524d59bc107aea127c4d772ce7"},
+        "scripts/billing_endurance": {"passed": 29, "skipped": 0, "log": "521ef90a22b018b784c6ef0cb3a2906c055b5754e723216525520fe11181977f"}
+      },
+      "passed": 738,
+      "skipped": 37
+    },
+    "windows": {
+      "targets": {
+        "contracts": {"passed": 942, "failed": 0, "ignored": 7, "programs": 3, "doctests": 0, "log": "8ab2b3445e7fad80fd157f2fe03e821bb2f932de303a808390d399142a6ebce9"},
+        "runtime": {"passed": 986, "failed": 0, "ignored": 2, "programs": 1, "doctests": 0, "log": "71ea521c81f9fdec61c11d7967a43378acbf355f0e08d416d33995f9fc6511de"},
+        "compose": {"passed": 175, "failed": 0, "ignored": 5, "programs": 5, "doctests": 0, "log": "a3bd8b60384de02e40bef2ac99b1b59024767cddd364df7c8d013624ec4ec3d7"},
+        "actor": {"passed": 108, "failed": 0, "ignored": 0, "programs": 10, "doctests": 0, "log": "0ce5a71d1d4866b0303649f420250432580178ed9d4d08c5b7f58714659a3821"},
+        "standards": {"passed": 8, "failed": 0, "ignored": 0, "programs": 2, "doctests": 0, "log": "a9e2b921e8d6f7388f7f7247ad96c65538d7d5133796d46d3896c9b56f0f49e5"},
+        "cli": {"passed": 25, "failed": 0, "ignored": 0, "programs": 2, "doctests": 0, "log": "51349657899148c0556fb4f88acf391edaec1fc80de6fbbba38f59161871966e"}
+      },
+      "total": {"passed": 2244, "failed": 0, "ignored": 14, "programs": 23, "doctests": 0}
+    },
+    "ubuntu_workspace": {"passed": 4810, "failed": 0, "ignored": 33, "programs": 149, "doctests": 18, "log": "8e6d6946e35a3fbb5ba013fde3a84b01bf4db49cd07bd08672f3e01b9af9cb7d"},
+    "r2-ubuntu-build": "ce11572d06df48e83ee95d72918862891b50b7c88207d02b84c5cc13e3783220",
+    "r2-ubuntu-check": "b49c89b0164d67d7149ac2cb4027d0eabb8c3364c9906965f7414b5653366491",
+    "r2-precompile": "3890b01294b0fe24bd6cee73ff2f4c3705d591183087a4d1b4100b80ad6587d0"
+  }
+}

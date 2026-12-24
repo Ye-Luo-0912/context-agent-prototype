@@ -170,7 +170,8 @@ impl RuntimeActor {
         {
             return None;
         }
-        // Reserve a child read and answer in addition to the parent tail.
+        // A single slot is usable only for explicit collection. A judgment
+        // still needs both a child read and a report in addition to the tail.
         let reserve = self.parent_reserve();
         let spare = self
             .decision_round_limit()
@@ -179,14 +180,26 @@ impl RuntimeActor {
         // Before dispatch the ledger still includes this parent decision.
         // At tool admission it has already been spent. Normal token guards
         // also apply at every child dispatch.
-        let spare = if self.services.transfer()
-            && let Some(snapshot) = self
-                .services
-                .model_transport()
-                .cumulative_budget_feedback()
-                .map(|f| f.sanitized())
-                .filter(|f| f.state == CumulativeBudgetState::Current)
-                .and_then(|f| f.snapshot)
+        let feedback = self
+            .services
+            .transfer()
+            .then(|| {
+                self.services
+                    .model_transport()
+                    .cumulative_budget_feedback()
+                    .map(|f| f.sanitized())
+            })
+            .flatten();
+        if self.services.deliberate_guides()
+            && feedback
+                .as_ref()
+                .is_some_and(|f| f.state != CumulativeBudgetState::Current || f.snapshot.is_none())
+        {
+            return None;
+        }
+        let spare = if let Some(snapshot) = feedback
+            .filter(|f| f.state == CumulativeBudgetState::Current)
+            .and_then(|f| f.snapshot)
         {
             if snapshot.exhausted() {
                 return None;
@@ -198,7 +211,8 @@ impl RuntimeActor {
         } else {
             spare
         };
-        (spare >= 2).then_some(spare.min(MAX_CHILD_DECISIONS))
+        (spare >= 2 || spare == 1 && self.services.deliberate_guides())
+            .then_some(spare.min(MAX_CHILD_DECISIONS))
     }
 
     pub(super) fn accept_research_request(
@@ -212,11 +226,17 @@ impl RuntimeActor {
                 .map_err(|_| "unconfirmed_request")?;
             let identity = identity.ok_or("unconfirmed_request")?;
             let limit = self.research_room(false).ok_or("research_unavailable")?;
+            if limit == 1 && !request.collection_only() {
+                return Err("only_target_collection_fits");
+            }
             let config = self.services.research().ok_or("research_unavailable")?;
             let turn = self.state.turn.as_mut().ok_or("turn_unavailable")?;
             let offered = turn.tool_surface.as_ref().is_some_and(|surface| {
                 surface.specs.iter().any(|s| {
                     s.name == RESEARCH_REQUEST_TOOL
+                        && (request.review.is_none()
+                            || self.services.deliberate_guides()
+                                && s.input_schema["properties"].get("review").is_some())
                         && (request.gaps_only.is_none()
                             || self.services.adaptive_guides()
                                 && s.input_schema["properties"].get("gaps_only").is_some())
@@ -324,9 +344,13 @@ impl RuntimeActor {
                 let Some(Ok(Some(now))) = checked.get(*path) else {
                     return true;
                 };
-                !pages
-                    .iter()
-                    .any(|w| w.path == **path && w.revision.as_ref() == Some(now))
+                !pages.iter().any(|w| {
+                    w.path == **path
+                        && w.revision.as_ref() == Some(now)
+                        && choice.request.review.as_ref().is_none_or(|review| {
+                            review.targets.iter().any(|r| r.within_original(w))
+                        })
+                })
             })
             .cloned()
             .collect();
@@ -341,6 +365,9 @@ impl RuntimeActor {
             return true;
         }
         if let Some(choice) = turn.research.choice.as_mut() {
+            if let Some(review) = &mut choice.request.review {
+                review.targets.retain(|r| retained.contains(&r.path));
+            }
             choice.request.paths = retained;
         }
         false
@@ -372,6 +399,11 @@ impl RuntimeActor {
             "x".repeat(1024),
             serde_json::json!(choice.request.question)
         )));
+        if let Some(review) = &choice.request.review {
+            parent
+                .current_state_frame
+                .push(crate::research::review::reserve(review));
+        }
         if super::model::pack_estimate(&parent, self.services.price_dense_input()) > parent_limit {
             return Err(ResearchStopReason::ContextWindowExceeded);
         }
@@ -474,6 +506,11 @@ impl RuntimeActor {
             .decision_round_limit()
             .saturating_sub(self.research_decisions_used())
             .saturating_sub(reserve - 1);
+        let collection = turn
+            .research
+            .choice
+            .as_ref()
+            .is_some_and(|c| c.request.collection_only());
         let stop = if turn.research.decisions >= turn.research.limit() {
             Some(ResearchStopReason::ChildDecisionLimit)
         } else if decision_room == 0 {
@@ -487,6 +524,7 @@ impl RuntimeActor {
                 || budget.remaining_forwards() <= reserve as u64
                 || (parent.is_some()
                     && turn.research.decisions == 0
+                    && !collection
                     && budget.remaining_forwards() < reserve as u64 + 2)
         }) {
             Some(ResearchStopReason::SharedProviderBudget)
@@ -515,6 +553,10 @@ impl RuntimeActor {
             return false;
         };
         let research = &mut turn.research;
+        let targeted = research
+            .choice
+            .as_ref()
+            .is_some_and(|c| c.request.review.is_some());
         if research.history.is_none() {
             let (config, goal) = if config.model_dispatch {
                 let Some(choice) = research.choice.as_ref() else {
@@ -554,6 +596,13 @@ impl RuntimeActor {
             }
         };
         if parent.is_some() {
+            if let Some(review) = research
+                .choice
+                .as_ref()
+                .and_then(|c| c.request.review.as_ref())
+            {
+                input.current_state_frame.push(history.review_goal(review));
+            }
             let slots = research
                 .limit()
                 .saturating_sub(research.decisions)
@@ -563,7 +612,8 @@ impl RuntimeActor {
             });
             let mut note=ModelMessage::user(serde_json::json!({
                 "decisions_left_including_this":slots,
-                "guidance": if slots == 1 { "Return your findings now, including any unresolved questions." } else {"Finish early when the evidence is sufficient."}
+                "guidance": if collection {"Use research.read to batch remaining targets. No final call is needed when coverage is complete."}
+                else if slots == 1 { "Return your findings now, including any unresolved questions." } else {"Finish early when the evidence is sufficient."}
             }).to_string());
             note.name = Some("research_budget".into());
             input.current_state_frame.push(note);
@@ -582,10 +632,8 @@ impl RuntimeActor {
             }
             // Spend only slack after the ordinary child and its parent's
             // reserved handoff have passed admission.
-            let format = self
-                .services
-                .learning()
-                .then(crate::research::findings::request);
+            let format =
+                (self.services.learning() && !targeted).then(crate::research::findings::request);
             for note in overlap.into_iter().chain(format) {
                 input.current_state_frame.push(note);
                 let size = crate::budget::model_message_tokens(&input.into_messages())
@@ -640,6 +688,11 @@ impl RuntimeActor {
             return false;
         };
         if Some(retained.task_id) != self.state.task_id
+            || !self.services.deliberate_guides()
+                && retained
+                    .choice
+                    .as_ref()
+                    .is_some_and(|c| c.request.review.is_some())
             || !retained.matches(
                 config,
                 turn.execution.directive_revision,
@@ -826,6 +879,18 @@ impl RuntimeActor {
             {
                 self.stop_research(ResearchStopReason::NonFinalResponse)
                     .await;
+            } else if research
+                .choice
+                .as_ref()
+                .is_some_and(|c| c.request.collection_only())
+            {
+                // Collection authorized a bounded transfer of observed lines.
+                // An early free-text answer is neither a report nor evidence.
+                self.close_research(
+                    ResearchStopReason::CollectionIncomplete,
+                    Some(ResearchReport::CollectionIncomplete),
+                )
+                .await;
             } else if content.trim().is_empty() {
                 self.stop_research(ResearchStopReason::EmptyResponse).await;
             } else {
@@ -869,6 +934,19 @@ impl RuntimeActor {
         .await;
         cancel.cancel();
         match read {
+            Ok(Ok(()))
+                if research
+                    .choice
+                    .as_ref()
+                    .and_then(|c| c.request.review.as_ref())
+                    .is_some_and(|review| history.collection_complete(review)) =>
+            {
+                self.close_research(
+                    ResearchStopReason::TargetLinesRead,
+                    Some(ResearchReport::TargetLinesRead),
+                )
+                .await;
+            }
             Ok(Ok(())) if last_decision => {
                 self.stop_research(ResearchStopReason::ChildDecisionLimit)
                     .await;
@@ -893,6 +971,13 @@ impl RuntimeActor {
                 workspace,
                 &handoff.report,
                 self.services.learning() && self.state.turn.as_ref()?.research.choice.is_some(),
+                self.state
+                    .turn
+                    .as_ref()?
+                    .research
+                    .choice
+                    .as_ref()
+                    .and_then(|c| c.request.review.as_ref()),
             ),
         )
         .await

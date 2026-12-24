@@ -2336,6 +2336,9 @@ impl RuntimeActor {
                     Some(crate::surface::TextOnlyFinalizationReason::DecisionBudgetExhausted) => {
                         AutonomousStopReason::DecisionBudget
                     }
+                    Some(crate::surface::TextOnlyFinalizationReason::LastProviderRequest) => {
+                        AutonomousStopReason::CumulativeBudget
+                    }
                     Some(crate::surface::TextOnlyFinalizationReason::AuthorityGrantExhausted) => {
                         AutonomousStopReason::AuthorityBoundary
                     }
@@ -2531,6 +2534,9 @@ impl RuntimeActor {
                         }
                         crate::surface::TextOnlyFinalizationReason::DecisionBudgetExhausted => {
                             AutonomousStopReason::DecisionBudget
+                        }
+                        crate::surface::TextOnlyFinalizationReason::LastProviderRequest => {
+                            AutonomousStopReason::CumulativeBudget
                         }
                         crate::surface::TextOnlyFinalizationReason::SuiteObservationReply => {
                             return None;

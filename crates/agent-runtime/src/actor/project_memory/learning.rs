@@ -29,6 +29,7 @@ pub(super) fn message(name: &str, body: Value) -> Option<ModelMessage> {
 }
 
 pub(in crate::actor) struct Candidate {
+    pub(super) consulted: Vec<Key>,
     token: String,
     revision: u64,
     source: &'static str,
@@ -39,6 +40,7 @@ impl Candidate {
     fn new(turn: &ActiveTurn, source: &'static str, kind: TaskNoteRequest) -> Option<Self> {
         kind.validate().ok()?;
         Some(Self {
+            consulted: Vec::new(),
             token: ContentDigest::sha256_bytes(OperationId::new().to_string().as_bytes())
                 .to_string()[..32]
                 .into(),
@@ -136,6 +138,7 @@ impl Candidate {
 }
 
 pub(in crate::actor) struct Staged {
+    resets: Vec<(String, Key)>,
     guide: Option<Box<super::guide::usage::Step>>,
     operation: OperationId,
     revision: u64,
@@ -147,6 +150,7 @@ pub(in crate::actor) struct Staged {
 
 #[derive(Default)]
 pub(in crate::actor) struct Advice {
+    resets: Vec<(String, Key)>,
     pub(super) guide: Option<Box<super::guide::usage::Step>>,
     pub(in crate::actor) review: Option<ModelMessage>,
     pub(in crate::actor) candidate: Option<Candidate>,
@@ -157,6 +161,26 @@ pub(in crate::actor) struct Advice {
 }
 
 impl ActiveTurn {
+    pub(super) fn requested_reset(&self, candidate: &str) -> Option<Key> {
+        let s = self.project_recall.staged.as_ref()?;
+        if s.revision != self.execution.directive_revision
+            || !matches!(self.turn_frame.steps.get(s.consumed?..),Some([TurnFrameStep::AssistantToolCalls{calls,..}]) if calls.len()==1)
+        {
+            return None;
+        }
+        s.resets
+            .iter()
+            .find(|(id, _)| id == candidate)
+            .map(|(_, key)| *key)
+    }
+    pub(in crate::actor) fn proposal_basis(&self) -> Vec<Key> {
+        self.project_recall
+            .staged
+            .as_ref()
+            .and_then(|s| s.candidate.as_ref())
+            .map(|c| c.consulted.clone())
+            .unwrap_or_default()
+    }
     pub(in crate::actor) fn stage_learning(
         &mut self,
         op: OperationId,
@@ -172,6 +196,7 @@ impl ActiveTurn {
         });
         self.project_recall.staged = (shown || offered || guide.is_some()).then(|| {
             Box::new(Staged {
+                resets: if shown { advice.resets } else { Vec::new() },
                 guide,
                 operation: op,
                 revision: self.execution.directive_revision,
@@ -186,6 +211,7 @@ impl ActiveTurn {
     pub(in crate::actor) fn consume_learning(&mut self, op: OperationId) {
         self.consume_guide_reads(op);
         let recall = &mut self.project_recall;
+        recall.assessment_offer = None;
         let Some(staged) = recall.staged.as_mut() else {
             return;
         };
@@ -602,12 +628,46 @@ impl RuntimeActor {
         let question = &input.turn_frame.user_message;
         let values = calculation::inputs(question);
         let mut advice = Advice::default();
+        if self.services.deliberate_guides()
+            && let Some((card, keys)) = super::guide::management::listing(turn, owner, input)
+        {
+            advice.review = Some(card);
+            advice.resets = keys;
+            return Some(advice);
+        }
+        if self.services.deliberate_guides()
+            && allow_candidate
+            && !recall.lesson_seen
+            && values.is_none()
+            && self.handoff_decisions_used(turn) < self.decision_round_limit()
+            && input
+                .tool_schemas
+                .iter()
+                .any(super::super::task_notes::verified::offered)
+            && input
+                .tool_schemas
+                .iter()
+                .any(super::super::task_notes::inquiry::offered)
+            && let Some((source, kind, keys)) = Box::pin(super::guide::management::proposal(
+                &self.services,
+                turn,
+                input,
+                visible,
+            ))
+            .await
+            && let Some(mut candidate) = Candidate::new(turn, source, kind)
+        {
+            candidate.consulted = keys;
+            advice.candidate = Some(candidate);
+        }
         let published = if values.is_some() || self.services.transfer() {
             match self.checked_lookup(input).await {
                 Some(calculation::Lookup::Rule(recalled)) => Some(recalled),
                 Some(calculation::Lookup::Guide(guide)) => {
                     if self.services.adaptive_guides() {
-                        return self.guide_advice(owner, turn, guide, input, visible);
+                        let mut response = self.guide_advice(owner, turn, guide, input, visible)?;
+                        response.candidate = advice.candidate.take();
+                        return Some(response);
                     }
                     advice.review = Some(guide.message(turn, input, visible)?);
                     advice.dependency = Some(guide.dependency);
@@ -618,6 +678,9 @@ impl RuntimeActor {
         } else {
             None
         };
+        if advice.candidate.is_some() {
+            return Some(advice);
+        }
         let offer = allow_candidate
             && !recall.lesson_seen
             && self.handoff_decisions_used(turn) < self.decision_round_limit()

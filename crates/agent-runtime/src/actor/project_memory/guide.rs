@@ -7,6 +7,7 @@ use agent_contracts::{
     visible_body_windows_cover,
 };
 use serde_json::json;
+pub(in crate::actor) mod management;
 pub(super) mod usage;
 mod visibility;
 pub(super) use visibility::Visibility;

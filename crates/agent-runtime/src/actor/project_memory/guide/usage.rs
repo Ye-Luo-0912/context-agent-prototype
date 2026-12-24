@@ -48,6 +48,7 @@ pub(in crate::actor::project_memory) struct Cursor {
 }
 
 pub(in crate::actor::project_memory) struct Step {
+    assessment: Option<String>,
     pub first: bool,
     pub hint_bytes: u32,
     owner: TaskId,
@@ -170,6 +171,31 @@ impl RuntimeActor {
             advice.dependency = Some(guide.dependency.clone());
         }
 
+        let ready = previous.is_some_and(|v| v.last_shown.files() > 0) && missing.files() == 0;
+        let assessment = if self.services.deliberate_guides()
+            && !guide.released
+            && (advice.review.is_some() || ready)
+            && input.tool_schemas.iter().any(super::management::offered)
+        {
+            let current = turn
+                .execution
+                .task_notes
+                .guide_preferences
+                .get(owner, guide.key);
+            let token = super::management::present(
+                &guide,
+                current,
+                missing.files() == 0,
+                &mut advice.review,
+            );
+            if token.is_some() {
+                advice.dependency = Some(guide.dependency.clone());
+            }
+            token
+        } else {
+            None
+        };
+
         // Pair each candidate window with the exact direct result on the
         // outgoing transcript. Count it only after the consumption ack.
         let mut reads = Vec::new();
@@ -204,6 +230,7 @@ impl RuntimeActor {
             }
         }
         advice.guide = Some(Box::new(Step {
+            assessment,
             owner,
             guide,
             presented: missing,
@@ -242,6 +269,16 @@ impl Step {
                     .guide_history
                     .observe(None, &visit)
             {
+                if self.hint_bytes > 0 {
+                    super::management::consumed(
+                        turn,
+                        &self.guide,
+                        self.assessment,
+                        self.presented.files() == 0,
+                        &visit,
+                        true,
+                    );
+                }
                 turn.project_recall.guide_visit = Some(Box::new(Cursor {
                     lookup: self.guide.lookup_step,
                     through,
@@ -294,11 +331,21 @@ impl Step {
             .guide_history
             .observe(Some(&cursor.visit), &visit)
         {
-            cursor.visit = visit;
+            cursor.visit = visit.clone();
             cursor.through = through;
             cursor.remaining = remaining;
             if self.hint_bytes != 0 || self.presented.files() == 0 {
                 cursor.last_shown = self.presented;
+            }
+            if self.hint_bytes > 0 {
+                super::management::consumed(
+                    turn,
+                    &self.guide,
+                    self.assessment,
+                    self.presented.files() == 0,
+                    &visit,
+                    false,
+                );
             }
         }
     }

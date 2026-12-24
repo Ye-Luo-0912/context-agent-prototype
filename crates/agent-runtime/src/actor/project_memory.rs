@@ -19,6 +19,7 @@ pub(super) mod guide;
 mod investigation;
 pub(super) mod learning;
 mod source_rule;
+mod startup;
 pub(super) mod watch;
 
 const MAX_SOURCE_CHECKS: usize = MAX_TASK_NOTE_SOURCES * MAX_RESOURCE_TOUCHES;
@@ -49,6 +50,9 @@ pub(super) struct ProjectRecall {
     guide_reads: guide::Visibility,
     // Only the currently followed, already consumed public lookup.
     guide_visit: Option<Box<guide::usage::Cursor>>,
+    // At most two consumed publications on the current directive. No bodies.
+    consultations: VecDeque<guide::management::Consulted>,
+    assessment_offer: Option<Box<guide::management::Offer>>,
 }
 
 impl ProjectRecall {

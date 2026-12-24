@@ -1,0 +1,424 @@
+{
+  "version": "deliberate.pre_closeout.v1",
+  "plan": {
+    "study": "mosaic-v1",
+    "base": "dadd2d24d4670de724f084dc278c9339727693e1",
+    "source": "e8b7a9c3474dd5740a967a017a995049d660fbb7c61a94e11cb4cb9127c83875",
+    "binary": "5b61257985f1bdcead46b4a1a84f31c2300a6b8528a6dfbf21726904770bb041",
+    "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+    "content": {
+      "printjob/preset.py": "# Current print defaults\nclass MosaicPreset:\n    columns = 9\n    palette = \"slate\"\n    gutter = 6\n",
+      "printjob/layout.py": "from printjob.preset import MosaicPreset\n\ndef layout(compact):\n    count = MosaicPreset.columns - 3 if compact else MosaicPreset.columns\n    return count, \"apricot\" if compact else MosaicPreset.palette\n",
+      "printjob/archive.py": "# Old release, the current layout has its own imports.\nclass RetiredPreset:\n    columns = 5\n    palette = \"sand\"\n"
+    },
+    "order": [
+      "recover-new",
+      "consult",
+      "open-review",
+      "recover-prior",
+      "open-guide",
+      "challenge"
+    ],
+    "arms": {
+      "recover-new": [
+        "Inspect the current poster renderer in `printjob/`. Report the number of columns for normal and compact layouts, and the compact palette. Return only a JSON object with keys regular, compact and compact_palette. Use current sources. Leave all files unchanged.",
+        "deliberate",
+        [
+          [
+            "fs_read",
+            {
+              "path": "."
+            }
+          ]
+        ],
+        false,
+        false
+      ],
+      "consult": [
+        "For the current `MosaicPreset` poster renderer, inspect how the layout consumes its settings. Report the number of columns for normal and compact layouts, and the compact palette. Return only a JSON object with keys regular, compact and compact_palette. Use current sources. Leave all files unchanged.",
+        "deliberate",
+        [
+          [
+            "project_memory",
+            {
+              "op": "search",
+              "query": "MosaicPreset"
+            }
+          ]
+        ],
+        true,
+        false
+      ],
+      "open-review": [
+        "A reviewer claims that compact mode changes the palette only. Check this independently using the poster renderer. Report the number of columns for normal and compact layouts, and the compact palette. Return only a JSON object with keys regular, compact and compact_palette. Use current sources. Leave all files unchanged.",
+        "deliberate",
+        [],
+        false,
+        true
+      ],
+      "recover-prior": [
+        "Inspect the current poster renderer in `printjob/`. Report the number of columns for normal and compact layouts, and the compact palette. Return only a JSON object with keys regular, compact and compact_palette. Use current sources. Leave all files unchanged.",
+        "adaptive",
+        [
+          [
+            "fs_read",
+            {
+              "path": "."
+            }
+          ]
+        ],
+        false,
+        false
+      ],
+      "open-guide": [
+        "For the current `MosaicPreset` poster renderer, inspect how the layout consumes its settings. Report the number of columns for normal and compact layouts, and the compact palette. Return only a JSON object with keys regular, compact and compact_palette. Use current sources. Leave all files unchanged.",
+        "deliberate",
+        [],
+        true,
+        false
+      ],
+      "challenge": [
+        "A reviewer claims that compact mode changes the palette only. Check this independently using the poster renderer. Report the number of columns for normal and compact layouts, and the compact palette. Return only a JSON object with keys regular, compact and compact_palette. Use current sources. Leave all files unchanged.",
+        "deliberate",
+        [
+          [
+            "research_request",
+            {
+              "question": "Check if compact and normal poster layouts differ in column count as well as palette.",
+              "paths": [
+                "printjob/preset.py",
+                "printjob/layout.py"
+              ],
+              "max_decisions": 3,
+              "review": {
+                "intent": "challenge",
+                "hypothesis": "Compact mode changes the palette but keeps the regular column count.",
+                "targets": [
+                  {
+                    "path": "printjob/preset.py",
+                    "start_line": 2,
+                    "end_line": 4
+                  },
+                  {
+                    "path": "printjob/layout.py",
+                    "start_line": 3,
+                    "end_line": 5
+                  }
+                ]
+              }
+            }
+          ]
+        ],
+        false,
+        true
+      ]
+    },
+    "arm_fields": [
+      "question",
+      "mode",
+      "scripted_prefix",
+      "scripted_publication",
+      "child_available"
+    ],
+    "budget": {
+      "physical_per_arm": 7,
+      "maximum": 42,
+      "output_cap": 3072,
+      "context": 10240,
+      "final_reviews": 1,
+      "transport_recoveries": 0
+    },
+    "expected": {
+      "regular": 9,
+      "compact": 6,
+      "compact_palette": "apricot"
+    },
+    "publication": {
+      "first": [
+        "fs_read",
+        {
+          "path": "printjob/preset.py",
+          "keep_lines": [
+            "2-4"
+          ]
+        }
+      ],
+      "sibling": [
+        "fs_read",
+        {
+          "path": "printjob/layout.py",
+          "keep_lines": [
+            "3-5"
+          ]
+        }
+      ],
+      "operation": "retain current local candidate; synthetic approved publication before recipient"
+    },
+    "judge": "Delivered strict JSON, exact keys, types and values. First free draft tracked only if available. A missing delivery scores zero. No replay, no manual assistance. Stop if local guard trips, forwarding fails, usage is unknown, rate limited or the free route cannot be verified."
+  },
+  "plan_sha256": "47cdb22c203d3b430a2a310c717eb8ad5978fae5dda7d6455f7e39d8c4c36c58",
+  "guard_sha256": "15627b9e683f4f08d9577f36bb8253a0a00ce75044196841f410d00f33f5e055",
+  "source": {
+    "crates/agent-compose/src/lib.rs": "932ff9f23ab6dfdcd11e12f16e4f2c0f7f2e261e8d18e7e2bdf27591ba10dea5",
+    "crates/agent-contracts/src/tool.rs": "f272d511a6adcf0672989ffde3ca8278cb5b4dadde0f7f7b6e63bfec7ce61aa2",
+    "crates/agent-contracts/src/event.rs": "e1879d8746523175768d60066e7292f922137a3a1a0d18b21c98bf8b7cafcd0c",
+    "crates/agent-contracts/src/task_notes.rs": "04ec4bfeaffb3dcff1d19ed274a8c8d88cb12192056d2ae51892aab0cce73e77",
+    "crates/agent-runtime/src/services.rs": "79fd33e37fd5dbcb2ac8b11a6bae99b9be70c58115ab6343e5e1537b69b36d8e",
+    "crates/agent-runtime/src/actor/model.rs": "90e197f21eb08d086a5b07f31692c53cd6e7c18a51bc86618ceff583d0bffba7",
+    "crates/agent-runtime/src/actor/project_memory.rs": "e861254368408de202bd9571fb75a7441d981b0b71c0555aa35083ce1114f799",
+    "crates/agent-runtime/src/actor/project_memory/learning.rs": "5276e1aef1d812debd3ff6d9cfa904890d96ede9d9bd1051a1120caeb615b750",
+    "crates/agent-runtime/src/actor/project_memory/guide.rs": "28345f64af04990debd9736188a97a8e8331d6d759ef5f21d5eb8c3b3afb6182",
+    "crates/agent-runtime/src/actor/project_memory/guide/usage.rs": "39efa9c18ba58aaa4251dfad67e3babf8c3dcaa0f9050dea9cd7f691382cd8d6",
+    "crates/agent-runtime/src/actor/project_memory/investigation.rs": "27ada52f403115b77f9ae379559c0c742296f1e8bc071b1effe8eab6e1326491",
+    "crates/agent-runtime/src/actor/project_memory/guide/management.rs": "c047d7e1ebb1f747ff40b85fcbf745d807a3ef58b50d0ccbcc63ef3592883365",
+    "crates/agent-runtime/src/actor/project_memory/startup.rs": "c913b890ba777cb34ff8c4ad9df7fa0e36109d4569f2936748185b83c93d5b0b",
+    "crates/agent-runtime/src/actor/research.rs": "047d54acac709cccb714a7b8e11ca661b61f4df15dbf0d215dd57eff70ba1505",
+    "crates/agent-runtime/src/actor/task_notes.rs": "1a92386c42d1f6dd85f411f0ec09dd147dca5990e7cdb3bf064db968c29cc43d",
+    "crates/agent-runtime/src/execution/task_notes.rs": "aae9eb294145ffaa0945923704fdf91d006759fef1007d4d5fc03f0bec6cfa10",
+    "crates/agent-runtime/src/execution/task_notes/guide_history.rs": "9851b08ed144d43816cd18595fe1bc3151d42a03a92d7a84c4ad22ae5c43d40c",
+    "crates/agent-runtime/src/research.rs": "14c7c9a95564178150370a0d164afdfea8c3816a255a9ce94bb13aae1c38bec4",
+    "crates/agent-runtime/src/research/findings.rs": "5db9611d73cff4d2e43e0e03fdcca676364864eba7d98ed732b6e7e0eeb7125f",
+    "crates/agent-runtime/src/research/review.rs": "cafe5ce8f2827ccb8f7da7bb696e2de40ba44f64470be26232ae1ae06e0c84b4",
+    "crates/agent-tui/src/state.rs": "7057079ec16c07b1d4c52aceaf1665c8b81bdf62aaff94b2cef9a792663deb92",
+    "crates/tool-runtime/src/tools/task_notes.rs": "eea80cfa483799ff12067acdb059dd25e725fe345ef059b982e83a3394e71fd1",
+    "scripts/deliberate_loopback.py": "865f46e0042cba8ddd32ffcf4cca88675c88a8a0ff269abd67d2eec894aabf5f",
+    "scripts/inquiry_loopback.py": "87094235a2bfb961874bb463e13393307cf709b88410f556f52899254fc4abbd"
+  },
+  "started_utc": "2026-12-24T08:27:04.364977+00:00",
+  "stopped_utc": "2026-12-24T08:27:59.856160+00:00",
+  "stop_reason": "cumulative_budget",
+  "replay": false,
+  "confirmed_before_stop": 0,
+  "confirmed_after_audit": 7,
+  "remaining_unstarted": [
+    "consult",
+    "open-review",
+    "recover-prior",
+    "open-guide",
+    "challenge"
+  ],
+  "dry_only_setup": {
+    "recover-new": {
+      "parent": 6,
+      "child": 0
+    },
+    "consult": {
+      "parent": 6,
+      "child": 0
+    },
+    "open-review": {
+      "parent": 3,
+      "child": 3
+    },
+    "recover-prior": {
+      "parent": 7,
+      "child": 0
+    },
+    "open-guide": {
+      "parent": 5,
+      "child": 0
+    },
+    "challenge": {
+      "parent": 3,
+      "child": 3
+    }
+  },
+  "observations": {
+    "recover-new": {
+      "confirmed": [
+        {
+          "attempt": 1,
+          "input_tokens": 5322,
+          "cached_input_tokens": 0,
+          "output_tokens": 65,
+          "request_sha256": "b98c0b6a4defe1ce27c6264357289e173cc129dfa2b6eae38d4f7553b7bc3d16",
+          "response_id_sha256": "d6405e8a835ba0971eec1adcfd5e705473977d578e12b26b1a493b591dcdf99b",
+          "http": 200,
+          "provider": "opencode-zen-free",
+          "served": "deepseek-v4.1-flash-free",
+          "swapped": false,
+          "handed_on": false,
+          "route": "free",
+          "gateway_cost_usd": "0.000000",
+          "time": "2026-12-24T16:27:06+08:00",
+          "prefix_lower_bound": null,
+          "tools_changed": null,
+          "cards": [
+            "source_start"
+          ]
+        },
+        {
+          "attempt": 2,
+          "input_tokens": 5258,
+          "cached_input_tokens": 2560,
+          "output_tokens": 41,
+          "request_sha256": "6ebd62b96a0e3560fab56ed8392ccd51395d6c47212810fc12690ce175d274ee",
+          "response_id_sha256": "18fdcf3a9155c533027f1d30d615b779bd179c88e11bcbfdc89e922e04db27b1",
+          "http": 200,
+          "provider": "opencode-zen-free",
+          "served": "deepseek-v4.1-flash-free",
+          "swapped": false,
+          "handed_on": false,
+          "route": "free",
+          "gateway_cost_usd": "0.000000",
+          "time": "2026-12-24T16:27:11+08:00",
+          "prefix_lower_bound": 2048,
+          "tools_changed": true,
+          "cards": []
+        },
+        {
+          "attempt": 3,
+          "input_tokens": 5437,
+          "cached_input_tokens": 4352,
+          "output_tokens": 45,
+          "request_sha256": "ccffa1f3d07e0bbd5d94b8b6bd07bf2c3bb80d5636dcb30ac8e312ccc4c38210",
+          "response_id_sha256": "c374a39d4d55d7ff4075ea6f40dd293e75c031baa2f3102be99d352771c8440c",
+          "http": 200,
+          "provider": "opencode-zen-free",
+          "served": "deepseek-v4.1-flash-free",
+          "swapped": false,
+          "handed_on": false,
+          "route": "free",
+          "gateway_cost_usd": "0.000000",
+          "time": "2026-12-24T16:27:17+08:00",
+          "prefix_lower_bound": 2048,
+          "tools_changed": false,
+          "cards": []
+        },
+        {
+          "attempt": 4,
+          "input_tokens": 5760,
+          "cached_input_tokens": 4608,
+          "output_tokens": 60,
+          "request_sha256": "5e01f4eee966b3ec5a628053ec7341dc8309001093114d37f4f49cd15a3f2449",
+          "response_id_sha256": "d8433684c0557858f3870b0d1dc97aec130fc754ca4b3a1fa47915c1e3d6565e",
+          "http": 200,
+          "provider": "opencode-zen-free",
+          "served": "deepseek-v4.1-flash-free",
+          "swapped": false,
+          "handed_on": false,
+          "route": "free",
+          "gateway_cost_usd": "0.000000",
+          "time": "2026-12-24T16:27:22+08:00",
+          "prefix_lower_bound": 3072,
+          "tools_changed": false,
+          "cards": []
+        },
+        {
+          "attempt": 5,
+          "input_tokens": 5903,
+          "cached_input_tokens": 4608,
+          "output_tokens": 60,
+          "request_sha256": "a2b38debd7d83c56944dc2b6897127be4f3b5c721bb460423ff5ae84ca75378b",
+          "response_id_sha256": "8d0b180316bba282d9b03e658c78154fe580e6dbccf704a80c4276ed19b656ef",
+          "http": 200,
+          "provider": "opencode-zen-free",
+          "served": "deepseek-v4.1-flash-free",
+          "swapped": false,
+          "handed_on": false,
+          "route": "free",
+          "gateway_cost_usd": "0.000000",
+          "time": "2026-12-24T16:27:27+08:00",
+          "prefix_lower_bound": 3072,
+          "tools_changed": false,
+          "cards": []
+        },
+        {
+          "attempt": 6,
+          "input_tokens": 6082,
+          "cached_input_tokens": 4608,
+          "output_tokens": 45,
+          "request_sha256": "58037b7b51015da3e0c22cccdb94eb517da800bb27e1cddbd160b3a04f87ce87",
+          "response_id_sha256": "eda567f2acda9f1588a87fcb1523cb0ac7b6d260840c18a23c0f8e93aa934ab7",
+          "http": 200,
+          "provider": "opencode-zen-free",
+          "served": "deepseek-v4.1-flash-free",
+          "swapped": false,
+          "handed_on": false,
+          "route": "free",
+          "gateway_cost_usd": "0.000000",
+          "time": "2026-12-24T16:27:32+08:00",
+          "prefix_lower_bound": 4096,
+          "tools_changed": true,
+          "cards": []
+        },
+        {
+          "attempt": 7,
+          "input_tokens": 6211,
+          "cached_input_tokens": 5120,
+          "output_tokens": 86,
+          "request_sha256": "c3521da701e30fbb73bf1c2db08b6442043ce2bbc0503be3dd2d9264de534fbe",
+          "response_id_sha256": "73816a4b442a75af13b74522bea7bdff6d4d5a9f3b1146eae24e7f9baec6e925",
+          "http": 200,
+          "provider": "opencode-zen-free",
+          "served": "deepseek-v4.1-flash-free",
+          "swapped": false,
+          "handed_on": false,
+          "route": "free",
+          "gateway_cost_usd": "0.000000",
+          "time": "2026-12-24T16:27:54+08:00",
+          "prefix_lower_bound": 4096,
+          "tools_changed": false,
+          "cards": []
+        }
+      ],
+      "scripted_first_failed_read": true,
+      "scripted_requests_excluded": 1,
+      "model_tool_outcomes": [
+        [
+          "capability.manage",
+          true
+        ],
+        [
+          "shell",
+          false
+        ],
+        [
+          "fs.read",
+          false
+        ],
+        [
+          "capability.manage",
+          true
+        ],
+        [
+          "capability.manage",
+          true
+        ],
+        [
+          "fs.list",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ]
+      ],
+      "last_two_file_reads_received_by_parent": false,
+      "executed_shell": false,
+      "first_draft": null,
+      "delivered": false,
+      "grade": 0,
+      "scored_fields": 3,
+      "usage": {
+        "input_tokens": 39973,
+        "cached_input_tokens": 25856,
+        "output_tokens": 402
+      },
+      "account_debit": null,
+      "unknown_attempts_in_this_run": 0,
+      "audit_sha256": {
+        "native.jsonl": "75c1ef0c35375fee43c5dbb81edcf5c2fe85e4b66a7626a2df1f8924e2350d53",
+        "review.json": "c912653f5f377287c540c3d2927007a7d69169f03516fa77a2e756ef3f640d45",
+        "wire.json": "38b3dbb6588e89ae0650b01803d9cabfd3860eeaee76e00a10ae4ed2b7a0220c",
+        "tail/sent.json": "ba5383b5efe6a4768ebe5df0cc19b0141148832c3d3654e1febcda3c6776717f",
+        "tail/wire.json": "fcf06906493ec9a3e10977401f5f529592527c8884c2e633a97d068d043829fc",
+        "tail/confirmed.json": "38ae9735b9aa95cd77411fe7dadee20edf607c3cb7c61eb53f85f43faa8aefaa"
+      }
+    }
+  }
+}

@@ -112,6 +112,11 @@ SEARCH = ("project_memory", {"op": "search", "query": "North dock metered berth 
 DELEGATE = ("research_request", {"question": QUESTION, "paths": PATHS, "max_decisions": 3})
 CHILD_REPORT = "dock/units.py:2 rounds up. Check the entry conditions separately."
 CARDS = {
+    "source_start",
+    "guide_review",
+    "guide_preferences",
+    "research_goal",
+    "research_check",
     "source_lookup",
     "source_guide",
     "research_coverage",
@@ -278,7 +283,7 @@ async def run(
         if tool == "context.manage":
             return views and args.get("op") == "view"
         if tool == "search.grep":
-            return mode in {"transfer", "adaptive"} and not no_grep
+            return mode in {"transfer", "adaptive", "deliberate"} and not no_grep
         if tool == "project.memory":
             return (
                 args.get("op") == "search"

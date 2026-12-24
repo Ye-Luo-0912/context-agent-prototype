@@ -23,6 +23,10 @@ pub const MAX_PINNED_CONTENT_CHARS: usize = 2_000;
 pub enum ResearchStopReason {
     /// The parent explicitly requested gaps only and no page was missing.
     ParentPagesVisible,
+    /// The child read the explicitly requested lines. No model verdict.
+    TargetLinesRead,
+    /// The child stopped before all requested lines could be collected.
+    CollectionIncomplete,
     MissingWorkspace,
     UnsupportedModel,
     SharedDecisionBudget,
@@ -238,6 +242,12 @@ pub enum RuntimeEvent {
         note_id: String,
         revision: u64,
         attention: crate::TaskNoteAttention,
+    },
+    GuideAssessed {
+        task_id: TaskId,
+        memory_id: crate::ContentDigest,
+        revision: u64,
+        verdict: crate::GuideVerdict,
     },
     /// 用户输入入账。`input.lifecycle` 区分 Applied（已 ingest）与
     /// Rejected（忙/非法，未 ingest）。事件名保留兼容；不是“一律成功”。

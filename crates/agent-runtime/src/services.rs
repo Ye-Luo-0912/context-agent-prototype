@@ -184,6 +184,7 @@ pub struct RuntimeServices {
     learning: bool,
     transfer: bool,
     adaptive: bool,
+    deliberate: bool,
     pub(crate) investigation_views: bool,
     view_evidence: bool,
     question_context: bool,
@@ -448,6 +449,7 @@ impl RuntimeServices {
             learning: false,
             transfer: false,
             adaptive: false,
+            deliberate: false,
             investigation_views: false,
             view_evidence: false,
             question_context: false,
@@ -1121,6 +1123,7 @@ impl RuntimeServices {
         self.learning = false;
         self.transfer = false;
         self.adaptive = false;
+        self.deliberate = false;
         self.rule_candidates = false;
         self
     }
@@ -1133,6 +1136,7 @@ impl RuntimeServices {
         self.learning = false;
         self.transfer = false;
         self.adaptive = false;
+        self.deliberate = false;
         self
     }
 
@@ -1142,6 +1146,7 @@ impl RuntimeServices {
         self.learning = false;
         self.transfer = false;
         self.adaptive = false;
+        self.deliberate = false;
         self
     }
 
@@ -1151,6 +1156,7 @@ impl RuntimeServices {
         self.learning = enabled;
         self.transfer = false;
         self.adaptive = false;
+        self.deliberate = false;
         self
     }
 
@@ -1159,6 +1165,7 @@ impl RuntimeServices {
     pub fn with_transfer(mut self, enabled: bool) -> Self {
         self.transfer = enabled;
         self.adaptive = false;
+        self.deliberate = false;
         self
     }
 
@@ -1166,15 +1173,27 @@ impl RuntimeServices {
     /// These require the same memory and version checks as transfer.
     pub fn with_adaptive_guides(mut self, enabled: bool) -> Self {
         self.adaptive = enabled;
+        self.deliberate = false;
         self
     }
 
+    /// Let models evaluate exact guide versions, recover a first action
+    /// and delegate a bounded check. It grants no new tool permissions.
+    pub fn with_deliberate_guides(mut self, enabled: bool) -> Self {
+        self.deliberate = enabled;
+        self
+    }
+
+    pub(crate) fn deliberate_guides(&self) -> bool {
+        self.deliberate && self.decision_notes() && self.project_memory_workspace().is_some()
+    }
+
     pub(crate) fn adaptive_guides(&self) -> bool {
-        self.adaptive && self.transfer()
+        self.deliberate_guides() || self.adaptive && self.transfer()
     }
 
     pub(crate) fn transfer(&self) -> bool {
-        (self.transfer || self.adaptive) && self.decision_notes()
+        self.deliberate_guides() || (self.transfer || self.adaptive) && self.decision_notes()
     }
 
     pub(crate) fn learning(&self) -> bool {
@@ -1235,6 +1254,7 @@ impl RuntimeServices {
                 || self.learning
                 || self.transfer
                 || self.adaptive
+                || self.deliberate && self.project_memory_workspace().is_some()
                 || self.rule_candidates && self.derive_fields)
             && self.resource_version_oracle().is_some()
     }
