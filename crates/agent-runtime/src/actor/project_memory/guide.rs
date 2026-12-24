@@ -8,6 +8,7 @@ use agent_contracts::{
 };
 use serde_json::json;
 pub(in crate::actor) mod management;
+pub(in crate::actor) mod renew;
 pub(super) mod usage;
 mod visibility;
 pub(super) use visibility::Visibility;

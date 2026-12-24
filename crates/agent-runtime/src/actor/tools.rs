@@ -1749,6 +1749,8 @@ impl RuntimeActor {
                             content,
                             tool_calls,
                             response_state,
+                            completion.operation.operation_id,
+                            &usage,
                         ))
                         .await;
                         self.advance_turn(op_tx).await;

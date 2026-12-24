@@ -3,7 +3,7 @@
 use super::*;
 use crate::actor::evidence_review::{admitted_file_window, unique_file_review_source};
 use crate::execution::task_notes::{
-    guide_outcomes::{Comparison, Outcome, Route, Transfer},
+    guide_outcomes::{Closing, Comparison, Outcome, Route, Transfer},
     observations::Key,
 };
 use agent_contracts::{FileBodyWindow, ResourceFreshness};
@@ -19,6 +19,8 @@ pub(super) struct Trace {
     // Last unmodified parent reads which survived assembly.
     pages: Vec<FileBodyWindow>,
     through: usize,
+    review_steps: Vec<usize>,
+    submitted: bool,
 }
 
 fn question(turn: &ActiveTurn) -> ContentDigest {
@@ -118,12 +120,18 @@ impl ActiveTurn {
                 next: None,
                 pages: Vec::new(),
                 through: end,
+                review_steps: Vec::new(),
+                submitted: false,
             }));
         }
         let Some(trace) = recall.comparison.as_mut() else {
             return;
         };
-        if trace.owner != owner || trace.revision != current || trace.next.is_some() {
+        if trace.owner != owner
+            || trace.revision != current
+            || trace.next.is_some()
+            || trace.submitted
+        {
             recall.comparison = None;
             return;
         }
@@ -177,6 +185,56 @@ impl ActiveTurn {
             .retain(|w| self.view_usage.pressure.previous().contains(w));
     }
 
+    /// The Actor scheduled a review of a model draft. An arbitrary empty
+    /// tool batch, continuation or commentary cannot substitute for it.
+    pub(in crate::actor) fn note_route_review(&mut self) {
+        if let Some(t) = self.project_recall.comparison.as_mut()
+            && t.next.is_none()
+            && t.through.checked_add(1) == Some(self.turn_frame.steps.len())
+        {
+            t.review_steps.push(t.through);
+        }
+    }
+
+    /// Called only after take_disposition_answer checked the bound report,
+    /// admitted identity, successful standalone batch and active revisions.
+    /// This flag permits counting a *later commit*, never delivering one.
+    pub(in crate::actor) fn note_route_submission(&mut self) {
+        let Some(t) = self.project_recall.comparison.as_mut() else {
+            return;
+        };
+        let Some(
+            [
+                TurnFrameStep::AssistantToolCalls { calls, .. },
+                TurnFrameStep::ToolResult { output, .. },
+            ],
+        ) = self.turn_frame.steps.get(t.through..)
+        else {
+            return;
+        };
+        let [call] = calls.as_slice() else { return };
+        t.submitted = t.next.is_none()
+            && call.name == "task.manage"
+            && output.tool_name == call.name
+            && !call.id.is_empty()
+            && output.call_id == call.id
+            && output.ok
+            && output.metadata["execution_disposition_accepted"] == true
+            && output.metadata["final_answer_submitted"] == true
+            && call.arguments.as_object().is_some_and(|obj| obj.len() == 3)
+            && call.arguments["execution_disposition"]["evidence_call_ids"]
+                .as_array()
+                .is_some_and(|ids| {
+                    !ids.is_empty()
+                        && ids.iter().all(|id| {
+                            id.as_str()
+                                .and_then(|id| unique_file_review_source(&self.turn_frame, id))
+                                .and_then(|(out, facts)| admitted_file_window(out, facts?))
+                                .is_some_and(|w| t.pages.contains(&w))
+                        })
+                });
+    }
+
     pub(in crate::actor) fn record_route_after_commit(&mut self, owner: Option<TaskId>) {
         let Some(trace) = self.project_recall.comparison.take() else {
             return;
@@ -185,7 +243,8 @@ impl ActiveTurn {
             || !self.nonempty_reply_emitted
             || owner != Some(trace.owner)
             || trace.next.is_some()
-            || trace.through != self.turn_frame.steps.len()
+            || trace.through.checked_add(usize::from(trace.submitted) * 2)
+                != Some(self.turn_frame.steps.len())
             || trace.pages.is_empty()
             || trace.revision != self.execution.directive_revision
             || trace.question != question(self)
@@ -195,7 +254,7 @@ impl ActiveTurn {
         let Some(steps) = self
             .turn_frame
             .steps
-            .get(self.project_recall.lesson_start..)
+            .get(self.project_recall.lesson_start..trace.through)
         else {
             return;
         };
@@ -205,8 +264,18 @@ impl ActiveTurn {
         let mut lookups = 0;
         let mut seen = std::collections::BTreeSet::new();
         let mut pending = std::collections::BTreeMap::new();
-        for step in steps {
+        let mut reviews = 0u16;
+        for (i, step) in steps.iter().enumerate() {
             match step {
+                TurnFrameStep::AssistantToolCalls { calls, content, .. }
+                    if calls.is_empty()
+                        && !content.trim().is_empty()
+                        && pending.is_empty()
+                        && trace.review_steps.get(usize::from(reviews))
+                            == Some(&(self.project_recall.lesson_start + i)) =>
+                {
+                    reviews += 1;
+                }
                 TurnFrameStep::AssistantToolCalls { calls: batch, .. } => {
                     if batch.is_empty() || !pending.is_empty() || batch.len() > 96 {
                         return;
@@ -263,7 +332,10 @@ impl ActiveTurn {
                 }
             }
         }
-        if !pending.is_empty() {
+        if !pending.is_empty()
+            || usize::from(reviews) != trace.review_steps.len()
+            || trace.decisions != batches + reviews + 1
+        {
             return;
         }
         let route = match lookups {
@@ -302,6 +374,10 @@ impl ActiveTurn {
             tools: calls,
             searches,
             after_assessment: trace.after_assessment,
+            closing: (reviews > 0 || trace.submitted).then_some(Closing {
+                reviews,
+                submitted: trace.submitted,
+            }),
         });
     }
 }

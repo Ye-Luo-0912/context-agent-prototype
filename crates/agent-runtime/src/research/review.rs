@@ -159,6 +159,23 @@ pub(crate) fn parent_covers_target(
 }
 
 impl ResearchCoverage {
+    pub(crate) fn only_quoted_targets(&self, goal: &ResearchReview, shown: &[GuideRange]) -> bool {
+        self.collection_complete(goal)
+            && goal.targets == shown
+            && self.allowed_paths.len() == shown.len()
+            && self.sources.len() == shown.len()
+            && shown.iter().all(|r| {
+                self.sources.get(&r.path).is_some_and(|s| {
+                    s.windows.len() == 1
+                        && s.windows.first().is_some_and(|w| {
+                            !w.partial_line
+                                && w.start == r.start_line as usize
+                                && w.end == r.end_line as usize
+                        })
+                })
+            })
+    }
+
     /// At most three lines per target. Remove already observed edges.
     /// Split an interior gap only when the four-call batch can still
     /// represent every file. All calls remain subject to Core admission.
@@ -551,6 +568,21 @@ mod tests {
         collect.paths.push("other".into());
         collect.review.as_mut().unwrap().targets = vec![target.clone(), target];
         assert!(collect.validate().is_err());
+    }
+
+    #[test]
+    fn only_a_complete_exact_quoted_collect_can_replace_file_progress() {
+        let (mut coverage, _) = sample();
+        let review = request(ResearchIntent::Collect).review.unwrap();
+        assert!(!coverage.only_quoted_targets(&review, &review.targets));
+        coverage.sources.get_mut("state.py").unwrap().windows =
+            BTreeSet::from([read_page("one\ntwo\nthree\nfour", 2, 2).unwrap().0]);
+        assert!(coverage.only_quoted_targets(&review, &review.targets));
+        assert!(!coverage.only_quoted_targets(&review, &[]));
+        let challenge = request(ResearchIntent::Challenge).review.unwrap();
+        assert!(!coverage.only_quoted_targets(&challenge, &challenge.targets));
+        coverage.failed_reads = 1;
+        assert!(!coverage.only_quoted_targets(&review, &review.targets));
     }
 
     #[test]

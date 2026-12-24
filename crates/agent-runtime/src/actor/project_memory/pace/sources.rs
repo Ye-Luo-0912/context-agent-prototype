@@ -196,13 +196,13 @@ pub(super) fn choices(
     })
 }
 
-/// A short-lived count of complete native pages in the last batch. It says
+/// A short-lived set of complete native pages in the last batch. It says
 /// nothing about files not read, answer quality, or authority to close.
-pub(super) fn recent_batch(
-    turn: &ActiveTurn,
+pub(super) fn recent_batch<'a>(
+    turn: &'a ActiveTurn,
     input: &ModelInput,
     visible: &[FileBodyWindow],
-) -> Option<usize> {
+) -> Option<&'a [agent_contracts::ToolCall]> {
     let all = turn
         .turn_frame
         .steps
@@ -243,7 +243,83 @@ pub(super) fn recent_batch(
             return None;
         }
     }
-    Some(seen.len())
+    Some(calls)
+}
+
+/// Notice a single, identical reread only when both receipts are still
+/// present and the previous parent actually consumed the first original.
+/// Never suppress a tool, renew a lease or interpret the user's intent.
+pub(super) fn repeated_original(
+    turn: &ActiveTurn,
+    input: &ModelInput,
+    visible: &[FileBodyWindow],
+) -> bool {
+    let start = turn.project_recall.lesson_start;
+    let all = &turn.turn_frame.steps;
+    let Some(
+        [
+            before @ ..,
+            TurnFrameStep::AssistantToolCalls { calls, .. },
+            TurnFrameStep::ToolResult {
+                output: last,
+                facts: Some(facts),
+                disposition: ToolResultDisposition::PersistObservation,
+                ..
+            },
+        ],
+    ) = all.get(start..)
+    else {
+        return false;
+    };
+    let [call] = calls.as_slice() else {
+        return false;
+    };
+    if call.name != "fs.read"
+        || last.call_id != call.id
+        || call.id.is_empty()
+        || last.artifact_ref.is_some()
+        || call.arguments.get("keep_lines").is_some()
+        || before.len() > 96
+        || turn.view_usage.pressure.consumed_steps() != start + before.len()
+    {
+        return false;
+    }
+    let Some(w) = admitted_file_window(last, facts) else {
+        return false;
+    };
+    let unchanged = |out: &ToolOutput| {
+        unique_file_review_source(&turn.turn_frame, &out.call_id).is_some()
+            && unique_file_review_source(&input.turn_frame, &out.call_id)
+                .is_some_and(|(sent, _)| sent.ok && sent.model_content == out.model_content)
+    };
+    if !w.covers_file
+        || !visible.contains(&w)
+        || !turn.view_usage.pressure.previous().contains(&w)
+        || !unchanged(last)
+        || !turn.execution.fact_for(&w.path).is_some_and(|f| {
+            f.freshness == agent_contracts::ResourceFreshness::Fresh
+                && w.revision.as_ref() == Some(&f.digest)
+        })
+    {
+        return false;
+    }
+    let mut matches = before.iter().filter_map(|step| {
+        let TurnFrameStep::ToolResult {
+            output,
+            facts: Some(f),
+            disposition: ToolResultDisposition::PersistObservation,
+            ..
+        } = step
+        else {
+            return None;
+        };
+        (output.artifact_ref.is_none()
+            && output.model_content == last.model_content
+            && admitted_file_window(output, f).as_ref() == Some(&w)
+            && unchanged(output))
+        .then_some(())
+    });
+    matches.next().is_some() && matches.next().is_none()
 }
 
 #[cfg(test)]

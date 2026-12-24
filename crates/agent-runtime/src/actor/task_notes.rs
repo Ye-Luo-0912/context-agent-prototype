@@ -86,6 +86,7 @@ impl NoteChange {
 
 pub(super) struct ContentChange {
     consulted: Vec<Key>,
+    replacement: Option<Box<super::project_memory::guide::renew::Renewal>>,
     note: TaskNote,
     decision: bool,
     verification: bool,
@@ -375,10 +376,10 @@ impl RuntimeActor {
             let change = turn.prepare_assessment(owner, candidate, *verdict)?;
             return Ok(NoteChange::Guide(Box::new(change)));
         }
-        let consulted = if lesson.is_some() {
+        let (consulted, replacement) = if lesson.is_some() {
             turn.proposal_basis()
         } else {
-            Vec::new()
+            Default::default()
         };
         let request = if verification {
             turn.project_recall
@@ -472,6 +473,7 @@ impl RuntimeActor {
         let attention_changed = attention.is_some_and(|mode| notes.attention(&note) != mode);
         Ok(NoteChange::Note(Box::new(ContentChange {
             consulted,
+            replacement,
             note,
             decision,
             verification,
@@ -573,6 +575,9 @@ impl RuntimeActor {
                 }
                 if !change.consulted.is_empty() {
                     management::confirm(&services, &change.consulted).await?;
+                }
+                if let Some(renewal) = &change.replacement {
+                    renewal.confirm_save(&services, &change.note).await?;
                 }
                 Ok(())
             };

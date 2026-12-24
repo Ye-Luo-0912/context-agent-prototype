@@ -15,6 +15,14 @@ pub(crate) enum Route {
     Guide,
 }
 
+/// Counts only. A submitted model claim is distinct from verification.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Closing {
+    pub reviews: u16,
+    pub submitted: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Outcome {
@@ -29,6 +37,8 @@ pub(crate) struct Outcome {
     pub tools: u16,
     pub searches: u16,
     pub after_assessment: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closing: Option<Closing>,
 }
 
 impl Outcome {
@@ -41,6 +51,12 @@ impl Outcome {
             && (1..=self.tools).contains(&self.batches)
             && self.decisions > self.batches
             && self.batches + self.tools <= MAX_STEPS
+            && self.closing.is_none_or(|c| {
+                (c.reviews > 0 || c.submitted)
+                    && c.reviews <= MAX_STEPS
+                    && self.decisions == self.batches + c.reviews + 1
+                    && self.batches + self.tools + c.reviews <= MAX_STEPS
+            })
             && self.searches < self.tools
             && (self.route != Route::Guide || self.tools >= self.searches + 2)
     }
@@ -57,6 +73,8 @@ struct Costs {
     tools: u32,
     searches: u32,
     rated_here: u16,
+    reviews: u32,
+    submitted: u16,
     low: Option<(u16, u16, u16)>,
     high: (u16, u16, u16),
 }
@@ -68,6 +86,10 @@ impl Costs {
         self.tools += u32::from(x.tools);
         self.searches += u32::from(x.searches);
         self.rated_here += u16::from(x.owner == owner && x.after_assessment);
+        if let Some(c) = x.closing {
+            self.reviews += u32::from(c.reviews);
+            self.submitted += u16::from(c.submitted);
+        }
         let (a, b, c) = self.low.unwrap_or((u16::MAX, u16::MAX, u16::MAX));
         self.low = Some((a.min(x.decisions), b.min(x.tools), c.min(x.batches)));
         self.high = (
@@ -111,6 +133,15 @@ pub(crate) struct Comparison {
     direct: [u32; 5],
     guide: [u32; 5],
     pub lower_work: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    closing: Option<ClosingTotals>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+struct ClosingTotals {
+    // Direct, then guide. Exclude this control from acquisition tools.
+    reviews: [u32; 2],
+    submitted: [u16; 2],
 }
 
 /// Other questions never add votes to the current question's statistics.
@@ -203,6 +234,11 @@ impl History {
             direct: direct.totals(),
             guide: guide.totals(),
             lower_work: Costs::lower_work(&direct, &guide),
+            closing: (direct.reviews + guide.reviews > 0 || direct.submitted + guide.submitted > 0)
+                .then_some(ClosingTotals {
+                    reviews: [direct.reviews, guide.reviews],
+                    submitted: [direct.submitted, guide.submitted],
+                }),
         })
     }
 
@@ -305,6 +341,7 @@ mod tests {
             batches,
             searches: 0,
             after_assessment: true,
+            closing: None,
         }
     }
 
@@ -314,6 +351,62 @@ mod tests {
                 turn: TurnId::new(),
                 ..row.clone()
             });
+        }
+    }
+
+    #[test]
+    fn closing_costs_are_separate_from_navigation_and_cannot_invent_savings() {
+        let owner = TaskId::new();
+        let mut direct = case(owner, Route::Direct, 2, 3);
+        let guide = case(owner, Route::Guide, 2, 3);
+        let previous = serde_json::to_value(&direct).unwrap();
+        assert!(previous.get("closing").is_none());
+        assert_eq!(serde_json::from_value::<Outcome>(previous).unwrap(), direct);
+        direct.closing = Some(Closing {
+            reviews: 1,
+            submitted: false,
+        });
+        assert!(!direct.valid());
+        direct.decisions += 1;
+        let mut h = History::default();
+        twice(&mut h, &direct);
+        twice(
+            &mut h,
+            &Outcome {
+                closing: Some(Closing {
+                    reviews: 0,
+                    submitted: true,
+                }),
+                ..guide.clone()
+            },
+        );
+        h.validate(Some(owner)).unwrap();
+        let c = h
+            .compare(owner, guide.key, guide.question, std::iter::empty())
+            .unwrap();
+        assert_eq!(c.lower_work, "mixed");
+        assert_eq!(
+            c.closing.unwrap(),
+            ClosingTotals {
+                reviews: [2, 0],
+                submitted: [0, 2]
+            }
+        );
+        for invalid in [
+            Closing {
+                reviews: 0,
+                submitted: false,
+            },
+            Closing {
+                reviews: u16::MAX,
+                submitted: true,
+            },
+        ] {
+            let bad = Outcome {
+                closing: Some(invalid),
+                ..guide.clone()
+            };
+            assert!(!bad.valid());
         }
     }
 

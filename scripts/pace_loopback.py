@@ -196,7 +196,7 @@ def checkpoint_rows(root, owner):
             for r in rows:
                 check(
                     r["owner"] == owner
-                    and set(r)
+                    and set(r) - {"closing"}
                     == {
                         "owner",
                         "turn",
@@ -212,6 +212,14 @@ def checkpoint_rows(root, owner):
                     },
                     "checkpoint stored extra detail",
                 )
+                if "closing" in r:
+                    entry = r["closing"]
+                    check(
+                        set(entry) == {"reviews", "submitted"}
+                        and type(entry["submitted"]) is bool
+                        and r["decisions"] == r["batches"] + 1 + entry["reviews"],
+                        "bad closing counts",
+                    )
                 check(
                     set(r["key"]) == {"memory_id", "revision", "binding"}
                     and not any(

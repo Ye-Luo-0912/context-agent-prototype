@@ -112,6 +112,7 @@ SEARCH = ("project_memory", {"op": "search", "query": "North dock metered berth 
 DELEGATE = ("research_request", {"question": QUESTION, "paths": PATHS, "max_decisions": 3})
 CHILD_REPORT = "dock/units.py:2 rounds up. Check the entry conditions separately."
 CARDS = {
+    "guide_maintenance",
     "evidence_pace",
     "source_start",
     "guide_review",

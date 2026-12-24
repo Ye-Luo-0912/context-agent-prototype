@@ -1388,9 +1388,13 @@ impl RuntimeActor {
         {
             return None;
         }
-        let bound = self.state.turn.as_mut()?.autonomous_report.as_mut()?;
+        let turn = self.state.turn.as_mut()?;
+        let bound = turn.autonomous_report.as_mut()?;
         let answer = bound.final_answer.take()?;
         bound.final_answer_taken = true;
+        if bound.report.kind == ExecutionDispositionKind::ReadyForReview {
+            turn.note_route_submission();
+        }
         Some(answer)
     }
 
@@ -2638,6 +2642,9 @@ impl RuntimeActor {
                 Vec::new(),
                 response_state.cloned(),
             );
+            if !explicit_continue && !content.trim().is_empty() {
+                turn.note_route_review();
+            }
             if requested_continue {
                 turn.autonomous_continue_cursor = Some(ContinueCursor {
                     steps: turn.turn_frame.steps.len(),

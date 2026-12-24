@@ -15,6 +15,43 @@ pub(in crate::actor::project_memory) struct Consulted {
     files: Vec<FileBodyWindow>,
 }
 
+fn differs(earlier: &Consulted, later: &[GuideRange], files: &[FileBodyWindow]) -> usize {
+    earlier
+        .ranges
+        .iter()
+        .zip(&earlier.files)
+        .filter(|(a, file)| {
+            later.iter().zip(files).any(|(b, current)| {
+                a.path == b.path
+                    && *a != b
+                    && file.revision.is_some()
+                    && file.revision == current.revision
+            })
+        })
+        .count()
+}
+
+pub(super) fn different_locations(turn: &ActiveTurn, guide: &ActiveGuide) -> usize {
+    turn.project_recall
+        .consultations
+        .back()
+        .filter(|prior| prior.key.memory_id != guide.key.memory_id)
+        .map_or(0, |prior| {
+            differs(prior, &guide.ranges, &guide.dependency.files)
+        })
+}
+
+fn contains_both(a: &Consulted, b: &Consulted, ranges: &[GuideRange]) -> bool {
+    differs(a, &b.ranges, &b.files) > 0
+        && a.ranges.iter().chain(&b.ranges).all(|original| {
+            ranges.iter().any(|r| {
+                r.path == original.path
+                    && r.start_line <= original.start_line
+                    && r.end_line >= original.end_line
+            })
+        })
+}
+
 pub(in crate::actor::project_memory) struct Offer {
     token: String,
     through: usize,
@@ -45,6 +82,8 @@ pub(super) fn present(
     notes_tool: String,
     current: Option<GuideVerdict>,
     visible: bool,
+    different: usize,
+    dismissed: bool,
     message: &mut Option<ModelMessage>,
 ) -> Option<String> {
     let token = fresh_token();
@@ -63,7 +102,20 @@ pub(super) fn present(
         "tool":notes_tool,"op":"assess_guide","candidate":token,"current":current,"all_visible":visible,
         "optional":"Skip or call alone. Useful needs visible lines. Defer favors direct search. Retire hides this version. Reset restores suggestions."
     });
-    *message = Some(super::super::learning::message(name, body)?);
+    let baseline = super::super::learning::message(name, body.clone())?;
+    if different > 0 {
+        body["different_locations"] = json!(different);
+        body["guidance"] = json!(
+            "An earlier guide pointed to different lines of the same file version. Compare the originals before selecting a shared range. Different locations can support the same conclusion."
+        );
+    }
+    if dismissed {
+        body["assessment"]["review_reason"] = json!("repeated_dismissal");
+        body["assessment"]["optional"] = json!(
+            "You dismissed this guide repeatedly without filling the gaps. Check relevance. Skip, defer, or retire this version locally. Call alone."
+        );
+    }
+    *message = Some(super::super::learning::message(name, body).unwrap_or(baseline));
     Some(token)
 }
 
@@ -241,66 +293,94 @@ impl ActiveTurn {
     }
 }
 
-/// Check the current catalog identity and every original version. A
-/// withdrawn head, missing artifact or an unknown source invalidates the
-/// invitation. Both the projection and write boundary run this check.
-pub(in crate::actor) async fn confirm(services: &RuntimeServices, keys: &[Key]) -> AgentResult<()> {
-    let unavailable = || {
-        AgentError::InvalidRequest(
-            "consulted guide changed or unavailable. Check the current publication again.".into(),
-        )
-    };
+pub(super) struct Head {
+    pub key: Key,
+    pub owner: TaskId,
+    pub id: String,
+    pub files: Vec<FileBodyWindow>,
+}
+
+fn unavailable() -> AgentError {
+    AgentError::InvalidRequest(
+        "consulted guide changed or unavailable. Check the current publication again.".into(),
+    )
+}
+
+/// Check only the exact published head and its original binding here.
+/// An active consultation separately requires unchanged source versions.
+/// A renewal instead requires entirely new, current direct evidence.
+pub(super) async fn head(
+    services: &RuntimeServices,
+    id: ContentDigest,
+    revision: u64,
+    until: Instant,
+) -> AgentResult<Head> {
     let workspace = services
         .project_memory_workspace()
         .ok_or_else(unavailable)?;
-    let until = Instant::now() + crate::actor::revalidation::REVALIDATION_TIMEOUT;
-    let mut expected = std::collections::BTreeMap::new();
-    for key in keys {
-        let result = tokio::time::timeout_at(
-            until,
-            workspace.search_project_notes(key.memory_id.to_string(), 1),
-        )
+    let result = tokio::time::timeout_at(until, workspace.search_project_notes(id.to_string(), 1))
         .await
         .map_err(|_| unavailable())?
         .map_err(|_| unavailable())?;
-        let [head] = result.matches.as_slice() else {
-            return Err(unavailable());
-        };
-        let note = &head.note;
-        let basis = note.basis.as_ref().ok_or_else(unavailable)?;
-        let plan = basis.plan.as_deref().ok_or_else(unavailable)?;
-        let TaskNotePlan::Guide { ranges } = plan else {
-            return Err(unavailable());
-        };
-        if head.memory_id != key.memory_id
-            || note.revision != key.revision
-            || head.superseded_by_revision.is_some()
-            || basis.scope != TaskNoteScope::Sources
-            || head
-                .artifacts
-                .iter()
-                .flatten()
-                .any(|s| *s != ProjectArtifactStatus::Verified)
-            || ranges.len() != note.evidence.len()
-            || plan.validate().is_err()
-        {
+    let [head] = result.matches.as_slice() else {
+        return Err(unavailable());
+    };
+    let note = &head.note;
+    let basis = note.basis.as_ref().ok_or_else(unavailable)?;
+    let plan = basis.plan.as_deref().ok_or_else(unavailable)?;
+    let TaskNotePlan::Guide { ranges } = plan else {
+        return Err(unavailable());
+    };
+    if head.memory_id != id
+        || note.revision != revision
+        || head.superseded_by_revision.is_some()
+        || basis.scope != TaskNoteScope::Sources
+        || note.kind != TaskNoteKind::Finding
+        || head
+            .artifacts
+            .iter()
+            .flatten()
+            .any(|s| *s != ProjectArtifactStatus::Verified)
+        || ranges.len() != note.evidence.len()
+        || plan.validate().is_err()
+    {
+        return Err(unavailable());
+    }
+    let mut files = Vec::new();
+    for (r, e) in ranges.iter().zip(&note.evidence) {
+        let w = e.observed_body.as_ref().ok_or_else(unavailable)?;
+        if !e.ok || e.tool != "fs.read" || !r.within_original(w) {
             return Err(unavailable());
         }
-        let mut files = Vec::new();
-        for (range, e) in ranges.iter().zip(&note.evidence) {
-            let w = e.observed_body.as_ref().ok_or_else(unavailable)?;
-            if !e.ok || e.tool != "fs.read" || !range.within_original(w) {
-                return Err(unavailable());
-            }
-            if let Some(old) = expected.insert(w.path.clone(), w.revision.clone())
+        files.push(w.clone());
+    }
+    let binding = plan.source_binding(note.task_id, &note.id, &files);
+    Ok(Head {
+        key: Key {
+            memory_id: id,
+            revision,
+            binding,
+        },
+        owner: note.task_id,
+        id: note.id.clone(),
+        files,
+    })
+}
+
+pub(in crate::actor) async fn confirm(services: &RuntimeServices, keys: &[Key]) -> AgentResult<()> {
+    let until = Instant::now() + crate::actor::revalidation::REVALIDATION_TIMEOUT;
+    let mut expected = std::collections::BTreeMap::new();
+    for key in keys {
+        let current = head(services, key.memory_id, key.revision, until).await?;
+        if current.key != *key {
+            return Err(unavailable());
+        }
+        for w in current.files {
+            if let Some(old) = expected.insert(w.path, w.revision.clone())
                 && old != w.revision
             {
                 return Err(unavailable());
             }
-            files.push(w);
-        }
-        if plan.source_binding(note.task_id, &note.id, files) != key.binding {
-            return Err(unavailable());
         }
     }
     let observed = check_resource_revisions_until(
@@ -370,23 +450,29 @@ pub(in crate::actor::project_memory) async fn proposal(
         return None;
     }
     let mut keys = vec![latest.key];
+    let mut overlapping = false;
     if let Some(older) = recall
         .consultations
         .front()
         .filter(|c| c.key != latest.key && includes(c))
-        && older
+    {
+        let distinct = older
             .files
             .iter()
             .any(|a| !latest.files.iter().any(|b| a.path == b.path))
-        && latest
-            .files
-            .iter()
-            .any(|a| !older.files.iter().any(|b| a.path == b.path))
-    {
-        keys.push(older.key)
+            && latest
+                .files
+                .iter()
+                .any(|a| !older.files.iter().any(|b| a.path == b.path));
+        overlapping = contains_both(older, latest, ranges);
+        if distinct || overlapping {
+            keys.push(older.key)
+        }
     }
     confirm(services, &keys).await.ok()?;
-    let source = if keys.len() == 2 {
+    let source = if overlapping {
+        "overlapping_guides"
+    } else if keys.len() == 2 {
         "combined_guide"
     } else {
         "revised_guide"

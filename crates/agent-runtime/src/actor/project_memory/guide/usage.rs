@@ -212,6 +212,16 @@ impl RuntimeActor {
                 .task_notes
                 .guide_preferences
                 .get(owner, guide.key);
+            let dismissed = if first && missing.files() > 0 && current.is_none() {
+                let local = turn.execution.task_notes.guide_history.summary(
+                    owner,
+                    guide.key,
+                    std::iter::empty(),
+                );
+                local.dismissed >= 2 && local.all_gaps_read == 0
+            } else {
+                false
+            };
             let token = super::management::present(
                 &guide,
                 self.services
@@ -219,6 +229,12 @@ impl RuntimeActor {
                     .model_tool_name("task.notes"),
                 current,
                 missing.files() == 0,
+                if first {
+                    super::management::different_locations(turn, &guide)
+                } else {
+                    0
+                },
+                dismissed,
                 &mut advice.review,
             );
             if token.is_some() {

@@ -11,6 +11,7 @@ use agent_contracts::{
 
 const MAX_CHILD_OUTPUT_TOKENS: usize = 768;
 const LOCAL_WORK_TIMEOUT: Duration = Duration::from_secs(2);
+mod spend;
 
 #[derive(Default)]
 pub(super) struct ResearchState {
@@ -22,6 +23,7 @@ pub(super) struct ResearchState {
     parent_pages_skipped: usize,
     history: Option<Box<ResearchHistory>>,
     decisions: usize,
+    cost: spend::Observed,
     operation_id: Option<OperationId>,
     last_operation_id: Option<OperationId>,
     closed: bool,
@@ -35,6 +37,17 @@ struct ResearchHandoff {
 }
 
 impl ResearchState {
+    /// A target-only collection is fully represented by its checked ranges
+    /// only if all quotes survived pricing in this particular parent pack.
+    pub(super) fn fully_quoted_collection(&self, quoted: &[agent_contracts::GuideRange]) -> bool {
+        self.parent_targets().is_some_and(|(goal, coverage)| {
+            self.handoff
+                .as_ref()
+                .is_some_and(|h| h.report == ResearchReport::TargetLinesRead)
+                && coverage.only_quoted_targets(goal, quoted)
+        })
+    }
+
     pub(super) fn parent_targets(
         &self,
     ) -> Option<(&agent_contracts::ResearchReview, &ResearchCoverage)> {
@@ -153,6 +166,17 @@ impl RuntimeActor {
         });
         if state.parent_pages_skipped > 0 {
             data["parent_pages_skipped"] = serde_json::json!(state.parent_pages_skipped);
+        }
+        if self.services.deliberate_guides() {
+            data["child_tokens"] = serde_json::json!(state.cost.for_turn(state.decisions));
+            if state.decisions == 0 {
+                data["restored_handoff"] = serde_json::json!(true);
+            }
+            if room > 0 && slots.is_none_or(|n| n > 1) {
+                data["guidance"] = serde_json::json!(
+                    "Answer if supported. Check only decisive gaps. Limits may shrink."
+                );
+            }
         }
         let mut note = ModelMessage::user(data.to_string());
         note.name = Some("research_effort".into());
@@ -880,6 +904,8 @@ impl RuntimeActor {
         content: String,
         calls: Vec<ToolCall>,
         response_state: Option<ModelResponseState>,
+        operation: OperationId,
+        usage: &ModelUsage,
     ) {
         let deadline = self.research_local_deadline();
         let core = self.core.clone();
@@ -891,6 +917,9 @@ impl RuntimeActor {
             return;
         };
         let research = &mut turn.research;
+        if research.operation_id == Some(operation) && self.services.deliberate_guides() {
+            research.cost.observe(research.decisions, operation, usage);
+        }
         research.operation_id = None;
         if calls.is_empty() {
             if response_state

@@ -40,6 +40,34 @@ fn room(local: usize, feedback: Option<agent_contracts::CumulativeBudgetFeedback
 }
 
 impl RuntimeActor {
+    fn ready_choice(
+        &self,
+        input: &ModelInput,
+        batch: &[agent_contracts::ToolCall],
+    ) -> Option<serde_json::Value> {
+        let task = self.state.tasks.get(self.state.task_id?)?;
+        let turn = self.state.turn.as_ref()?;
+        let properties = &input
+            .tool_schemas
+            .iter()
+            .find(|s| s.name == "task.manage")?
+            .input_schema["properties"];
+        if properties["final_answer"]["type"]!="string"
+            || properties["base_anchor_revision"]["type"]!="integer"
+            || !properties["execution_disposition"]["properties"]["kind"]["enum"].as_array()?
+                .iter().any(|k|k=="ready_for_review")
+            || batch.iter().any(|c| c.id.is_empty() || c.id.len()>128 || !c.id.bytes().all(|b|b.is_ascii_alphanumeric()||b"-_.:".contains(&b)))
+            || turn.turn_frame.steps.get(turn.project_recall.lesson_start..)?.iter().any(|s|
+                 matches!(s,TurnFrameStep::ToolResult{output,..}if !output.ok||output.tool_name==agent_contracts::RESEARCH_REQUEST_TOOL)) {
+            return None;
+        }
+        Some(
+            json!({"tool":self.services.model_transport().model_tool_name("task.manage"),
+            "base_anchor_revision":task.anchor.revision,
+            "available_read_ids":batch.iter().map(|c|&c.id).collect::<Vec<_>>() }),
+        )
+    }
+
     pub(in crate::actor) fn evidence_pace(
         &self,
         input: &ModelInput,
@@ -52,6 +80,7 @@ impl RuntimeActor {
         let turn = self.state.turn.as_ref()?;
         if turn.turn_frame.user_message != input.turn_frame.user_message
             || turn.autonomous_review_pending
+            || admitted_quotes.is_some_and(|q| turn.research.fully_quoted_collection(q))
         {
             return None;
         }
@@ -100,11 +129,17 @@ impl RuntimeActor {
         let batch = (room.actions <= 3 && options.is_none() && gaps.is_empty() && has_evidence)
             .then(|| sources::recent_batch(turn, input, visible))
             .flatten();
+        let repeat = has_evidence
+            && options.is_none()
+            && gaps.is_empty()
+            && batch.is_none()
+            && sources::repeated_original(turn, input, visible);
         // No recurring general checklist. Offer help at a concrete branch,
         // on a small complete directory, or just before losing the last read.
         if options.is_none()
             && gaps.is_empty()
             && batch.is_none()
+            && !repeat
             && room.actions > 2
             && !(research.is_some() && has_evidence)
         {
@@ -145,10 +180,15 @@ impl RuntimeActor {
                     .map(|path| json!({"path":path}))
                     .collect::<Vec<_>>()
             );
-        } else if let Some(count) = batch {
-            data["whole_files_in_last_batch"] = json!(count);
+        } else if let Some(reads) = batch {
+            data["whole_files_in_last_batch"] = json!(reads.len());
             data["guidance"] = json!(
                 "Check the requested facts against the visible files. Answer now if supported. Only investigate gaps that could change the answer."
+            );
+        } else if repeat {
+            data["same_original_read_again"] = json!(true);
+            data["guidance"] = json!(
+                "This whole file was already visible at the same version. Answer if supported. Otherwise check a different source or state the gap."
             );
         } else if room.actions == 1 {
             data["read_tool"] = json!(transport.model_tool_name("fs.read"));
@@ -156,6 +196,18 @@ impl RuntimeActor {
         if let Some(slots) = research {
             data["research"] = json!({"tool":transport.model_tool_name(agent_contracts::RESEARCH_REQUEST_TOOL),
                 "child_ceiling":slots,"collect_only":slots==1});
+        }
+        if let Some(reads) = batch
+            && let Some(choice) = self.ready_choice(input, reads)
+        {
+            let mut offer = data.clone();
+            offer["if_supported"] = choice;
+            offer["guidance"] = json!(
+                "Check the requested facts. If supported, answer normally or call the indicated tool alone with final_answer and execution_disposition {kind: ready_for_review, reason, evidence_call_ids}. Cite only relevant reads. Otherwise check the decisive gap."
+            );
+            if offer.to_string().len() <= 768 {
+                data = offer;
+            }
         }
         let content = data.to_string();
         if content.len() > 768 {

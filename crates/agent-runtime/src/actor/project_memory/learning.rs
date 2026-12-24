@@ -30,6 +30,7 @@ pub(super) fn message(name: &str, body: Value) -> Option<ModelMessage> {
 
 pub(in crate::actor) struct Candidate {
     pub(super) consulted: Vec<Key>,
+    replacement: Option<Box<super::guide::renew::Renewal>>,
     token: String,
     revision: u64,
     source: &'static str,
@@ -41,6 +42,7 @@ impl Candidate {
         kind.validate().ok()?;
         Some(Self {
             consulted: Vec::new(),
+            replacement: None,
             token: ContentDigest::sha256_bytes(OperationId::new().to_string().as_bytes())
                 .to_string()[..32]
                 .into(),
@@ -88,6 +90,15 @@ impl Candidate {
         proposal.as_object_mut()?.remove("id");
         if proposal["plan"]["kind"] == "guide" {
             proposal.as_object_mut()?.remove("evidence_paths");
+            if self.replacement.is_some() {
+                return message(
+                    "lesson_candidate",
+                    json!({
+                        "source":self.source,"proposal":proposal,"candidate":self.token,
+                        "optional":"Check these new locations against the originals. To save locally, use retain alone with this candidate and a new id. Edit as a new plan or skip. The old publication is unchanged."
+                    }),
+                );
+            }
             let switch = specs.iter().any(|s| {
                 s.name == agent_contracts::CONTEXT_MANAGE
                     && s.input_schema["properties"].get("ranges").is_some()
@@ -138,6 +149,7 @@ impl Candidate {
 }
 
 pub(in crate::actor) struct Staged {
+    renewal: Option<Box<super::guide::renew::Renewal>>,
     resets: Vec<(String, Key)>,
     guide: Option<Box<super::guide::usage::Step>>,
     operation: OperationId,
@@ -150,6 +162,7 @@ pub(in crate::actor) struct Staged {
 
 #[derive(Default)]
 pub(in crate::actor) struct Advice {
+    renewal: Option<Box<super::guide::renew::Renewal>>,
     resets: Vec<(String, Key)>,
     pub(super) guide: Option<Box<super::guide::usage::Step>>,
     pub(in crate::actor) review: Option<ModelMessage>,
@@ -173,12 +186,14 @@ impl ActiveTurn {
             .find(|(id, _)| id == candidate)
             .map(|(_, key)| *key)
     }
-    pub(in crate::actor) fn proposal_basis(&self) -> Vec<Key> {
+    pub(in crate::actor) fn proposal_basis(
+        &self,
+    ) -> (Vec<Key>, Option<Box<super::guide::renew::Renewal>>) {
         self.project_recall
             .staged
             .as_ref()
             .and_then(|s| s.candidate.as_ref())
-            .map(|c| c.consulted.clone())
+            .map(|c| (c.consulted.clone(), c.replacement.clone()))
             .unwrap_or_default()
     }
     pub(in crate::actor) fn stage_learning(
@@ -196,6 +211,7 @@ impl ActiveTurn {
         });
         self.project_recall.staged = (shown || offered || guide.is_some()).then(|| {
             Box::new(Staged {
+                renewal: advice.renewal.filter(|_| shown),
                 resets: if shown { advice.resets } else { Vec::new() },
                 guide,
                 operation: op,
@@ -223,6 +239,9 @@ impl ActiveTurn {
             return;
         }
         staged.consumed = Some(self.turn_frame.steps.len());
+        if let Some(renewal) = staged.renewal.take() {
+            recall.renewal = Some(renewal);
+        }
         if staged.candidate.is_some() {
             recall.lesson_seen = true;
         }
@@ -274,7 +293,11 @@ impl ActiveTurn {
 // Decode only original numbered pages which survived actual packing.
 // Require unique call identities and an unchanged byte digest. A child read
 // or a previous turn can never supply an observation for a local write.
-fn whole_pages(turn: &ActiveTurn, input: &ModelInput, visible: &[FileBodyWindow]) -> Pages {
+pub(super) fn whole_pages(
+    turn: &ActiveTurn,
+    input: &ModelInput,
+    visible: &[FileBodyWindow],
+) -> Pages {
     let mut pages = BTreeMap::new();
     let mut seen = HashSet::new();
     let Some(steps) = turn
@@ -637,6 +660,22 @@ impl RuntimeActor {
             return Some(advice);
         }
         if self.services.deliberate_guides()
+            && values.is_none()
+            && !turn.autonomous_review_pending
+            && let Some((msg, renewal, dependency)) = Box::pin(super::guide::renew::notice(
+                &self.services,
+                turn,
+                input,
+                owner,
+            ))
+            .await
+        {
+            advice.review = Some(msg);
+            advice.renewal = Some(renewal);
+            advice.dependency = Some(dependency);
+            return Some(advice);
+        }
+        if self.services.deliberate_guides()
             && allow_candidate
             && !recall.lesson_seen
             && values.is_none()
@@ -649,17 +688,28 @@ impl RuntimeActor {
                 .tool_schemas
                 .iter()
                 .any(super::super::task_notes::inquiry::offered)
-            && let Some((source, kind, keys)) = Box::pin(super::guide::management::proposal(
+        {
+            if let Some(renewal) = recall.renewal.as_ref()
+                && let Some(note) =
+                    Box::pin(renewal.proposal(&self.services, turn, input, visible)).await
+                && let Some(mut candidate) = Candidate::new(turn, "renewed_guide", note)
+            {
+                candidate.replacement = Some(renewal.clone());
+                advice.candidate = Some(candidate);
+                return Some(advice);
+            }
+            if let Some((source, kind, keys)) = Box::pin(super::guide::management::proposal(
                 &self.services,
                 turn,
                 input,
                 visible,
             ))
             .await
-            && let Some(mut candidate) = Candidate::new(turn, source, kind)
-        {
-            candidate.consulted = keys;
-            advice.candidate = Some(candidate);
+                && let Some(mut candidate) = Candidate::new(turn, source, kind)
+            {
+                candidate.consulted = keys;
+                advice.candidate = Some(candidate);
+            }
         }
         let published = if values.is_some() || self.services.transfer() {
             match self.checked_lookup(input).await {

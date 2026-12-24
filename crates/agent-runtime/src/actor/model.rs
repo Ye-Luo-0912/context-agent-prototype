@@ -3998,6 +3998,16 @@ impl RuntimeActor {
                     });
                 final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
             }
+            if admitted_quotes.as_deref().is_some_and(|quoted| {
+                self.state
+                    .turn
+                    .as_ref()
+                    .is_some_and(|t| t.research.fully_quoted_collection(quoted))
+            }) {
+                // The handoff already carries the complete window set. Do
+                // not present a whole-file gap for a satisfied line request.
+                research_progress = None;
+            }
             if let Some(msg) = research_progress
                 .and_then(|p| p.message(&final_inputs.actual.body_cache_stats.file_body_windows))
             {

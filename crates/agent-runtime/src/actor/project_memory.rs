@@ -57,6 +57,8 @@ pub(super) struct ProjectRecall {
     guide_visit: Option<Box<guide::usage::Cursor>>,
     // At most two consumed publications on the current directive. No bodies.
     consultations: VecDeque<guide::management::Consulted>,
+    // A stale publication can invite a fresh investigation, never a visit.
+    renewal: Option<Box<guide::renew::Renewal>>,
     assessment_offer: Option<Box<guide::management::Offer>>,
     // Only active between the initial opportunity and this turn's commit.
     comparison: Option<Box<outcomes::Trace>>,
