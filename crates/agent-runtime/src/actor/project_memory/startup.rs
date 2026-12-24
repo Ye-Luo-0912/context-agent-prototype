@@ -10,6 +10,15 @@ struct Entry<'a> {
     path: &'a str,
 }
 
+pub(super) fn plain_path(path: &str) -> bool {
+    path.len() <= 180
+        && path
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"._-/".contains(&b))
+        && !path.split('/').any(|c| c.is_empty() || c.starts_with('.'))
+        && agent_contracts::canonical_workspace_relative_path(path).as_deref() == Some(path)
+}
+
 fn entry<'a>(text: &'a str, attempted: Option<&str>) -> Option<Entry<'a>> {
     let mut parts = text.split('`');
     parts.next()?;
@@ -27,13 +36,7 @@ fn entry<'a>(text: &'a str, attempted: Option<&str>) -> Option<Entry<'a>> {
     }
     let directory = quoted.ends_with('/');
     let path = quoted.strip_suffix('/').unwrap_or(quoted);
-    if path.len() > 180
-        || !path
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"._-/".contains(&b))
-        || path.split('/').any(|c| c.is_empty() || c.starts_with('.'))
-        || agent_contracts::canonical_workspace_relative_path(path).as_deref() != Some(path)
-    {
+    if !plain_path(path) {
         return None;
     }
     if directory {

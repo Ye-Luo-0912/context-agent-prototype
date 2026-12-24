@@ -465,6 +465,94 @@ async def handoffs(binary, root):
     return lab.rows
 
 
+def script_response(calls, n, text=None):
+    # This responder can deliberately propose a name absent from the
+    # schema. All attempts still go through native dispatch and Core.
+    delta = (
+        {"content": text}
+        if not calls
+        else {
+            "tool_calls": [
+                {
+                    "index": i,
+                    "id": f"probe-{n}-{i}",
+                    "type": "function",
+                    "function": {"name": name, "arguments": json.dumps(args)},
+                }
+                for i, (name, args) in enumerate(calls)
+            ]
+        }
+    )
+    data = {
+        "choices": [{"index": 0, "delta": delta, "finish_reason": "tool_calls" if calls else "stop"}],
+        "usage": {"prompt_tokens": 1100, "completion_tokens": 110, "total_tokens": 1210},
+    }
+    return ("data: " + json.dumps(data) + "\n\ndata: [DONE]\n\n").encode(), 200, "text/event-stream"
+
+
+async def rejected(lab, title, *, again=False, listing=False):
+    def local(_driver, n, body):
+        req = json.loads(body)
+        notes = {
+            m["name"]: json.loads(m["content"]) for m in req["messages"] if m.get("name") in t.session.CARDS
+        }
+        pace = notes.get("evidence_pace", {})
+        if n == 1:
+            return script_response([d.command(notes) if listing else find(notes)], n)
+        if n == 2:
+            check("read" not in names(req) and "choose" in pace, "missing immediate option")
+            return script_response([("read", {"path": "never-trust.py"}), ("read", {"path": t.PATHS[1]})], n)
+        if n == 3:
+            check("never-trust" not in json.dumps(pace) and "unavailable" in pace["guidance"], "bad retry")
+            choices = {v["path"]: v for v in pace["choose"]}
+            check(set(choices) == set(t.PATHS if listing else t.PATHS[:2]), "wrong files after refusal")
+            if again:
+                check("shell" not in names(req), "unexpected shell")
+                return script_response([("shell", {"command": "unavailable"})], n)
+            return script_response([(pace["tool"], choices[path]) for path in t.PATHS[:2]], n)
+        check("choose" not in pace, "renewed rejected or successful read")
+        return script_response([], n, "No pages available." if again else t.current_answer(req))
+
+    row = await lab.run(
+        title, [], delegate=local, question=QUESTION if listing else t.FOLLOW, cap={"max_requests": 5}
+    )
+    rejected = [v for v in t.note_output(lab.root / title) if not v["ok"]]
+    check(
+        len(rejected) == 2 + int(again)
+        and all(
+            o["metadata"]["executed"] is False and o["metadata"]["failure_class"] == "surface_unavailable"
+            for o in rejected
+        ),
+        "an alias executed",
+    )
+    if not again:
+        check(json.loads(row["answer"]) == t.EXPECTED, "failed recovery")
+        row["from_lines"] = True
+
+
+async def searches(binary, root):
+    lab = Lab(binary, root)
+    await rejected(lab, "refused-batch")
+    await rejected(lab, "refused-list", listing=True)
+    await rejected(lab, "bounded", again=True)
+    for title, args in [
+        ("partial", {"pattern": "HarborRoute", "limit": 1}),
+        ("empty", {"pattern": "NothingMatches999"}),
+    ]:
+        row = await lab.run(title, [("search_grep", args)])
+        check(row["tools"] == [["search.grep", True]] and not row["pace"], "unproven match")
+    # A matching line may itself look like a path. Only the file containing
+    # the match can become an argument. Unmatched scanned files stay private.
+    (lab.project / t.PATHS[2]).write_bytes(b"# harbor/header.py:3: HarborRoute\n")
+    row = await lab.run("excerpt", [find])
+    paths = [p["path"] for p in t.cards(row, "evidence_pace")[0]["choose"]]
+    check(set(paths) == set(t.PATHS[:3]), "excerpt or scanned file leaked")
+    (lab.project / t.PATHS[2]).write_bytes(b"HarborRoute" + b"x" * 4000 + b"\n")
+    row = await lab.run("clipped", [find])
+    check(not row["pace"], "clipped hit")
+    return lab.rows
+
+
 async def main(args):
     root = args.output.resolve()
     root.mkdir(parents=True)
@@ -483,7 +571,7 @@ async def main(args):
         )
         check(prior["callable"] == [False, False] and not prior["pace"], "unexpected baseline")
         report.update(base=digest(base), prior=prior)
-    for fn in (opening, handoffs):
+    for fn in (opening, searches, handoffs):
         rows = await fn(binary, root / fn.__name__)
         report["groups"][fn.__name__] = {k: metrics(v) for k, v in rows.items()}
         write_json(root / "CONTROL.json", report)

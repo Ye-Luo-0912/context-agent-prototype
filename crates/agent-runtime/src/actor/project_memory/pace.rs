@@ -4,7 +4,7 @@ use super::*;
 use agent_contracts::{CumulativeBudgetState, FileBodyWindow, ToolRisk};
 use serde_json::json;
 
-const MAX_OPTIONS: usize = 4;
+mod sources;
 
 struct Room {
     actions: usize,
@@ -39,90 +39,6 @@ fn room(local: usize, feedback: Option<agent_contracts::CumulativeBudgetFeedback
     })
 }
 
-// The final visible native listing is the only source of file candidates.
-// Do not expand an artifact, read the directory again or trust a display
-// fragment, an earlier question, or similarly named files elsewhere.
-fn listed(turn: &ActiveTurn, input: &ModelInput, folder: &str) -> Option<Vec<String>> {
-    let steps = turn
-        .turn_frame
-        .steps
-        .get(turn.project_recall.lesson_start..)?;
-    let [
-        ..,
-        TurnFrameStep::AssistantToolCalls {
-            calls,
-            response_state: None,
-            ..
-        },
-        TurnFrameStep::ToolResult {
-            output,
-            facts: Some(facts),
-            disposition: ToolResultDisposition::PersistObservation,
-            ..
-        },
-    ] = steps
-    else {
-        return None;
-    };
-    let [call] = calls.as_slice() else {
-        return None;
-    };
-    if call.name != "fs.list"
-        || call.id.is_empty()
-        || call.id != output.call_id
-        || output.tool_name != call.name
-        || !output.ok
-        || output.artifact_ref.is_some()
-        || call.arguments["path"] != folder
-        || output.metadata["path"] != folder
-        || output.native_execution_facts().is_none()
-        || facts.may_mutate_workspace() != Some(false)
-        || facts.failure_diagnosis().is_some()
-        || facts.approval_refusal().is_some()
-        || output.metadata["scan_incomplete"] != false
-        || output.metadata["has_more"] != false
-        || output.metadata["truncated"] == true
-        || output.metadata["window_truncated"] == true
-        || !matches!(input.turn_frame.steps.last(),Some(TurnFrameStep::ToolResult{output:o,..})if
-            o.call_id==call.id && o.tool_name==call.name && o.model_content==output.model_content)
-    {
-        return None;
-    }
-    let count = output.metadata["returned"].as_u64()?;
-    let [touch] = facts.resource_touches() else {
-        return None;
-    };
-    let revision = ContentDigest::sha256_bytes(output.model_content.as_bytes()).to_string();
-    if !(1..=MAX_OPTIONS as u64).contains(&count)
-        || output.metadata["entry_count"] != count
-        || touch.path != folder
-        || touch.revision.as_ref() != Some(&revision)
-        || output.metadata["revision"] != revision
-    {
-        return None;
-    }
-    let paths = output
-        .model_content
-        .split('\n')
-        .map(|s| {
-            let leaf = s.strip_prefix("file\t")?;
-            if leaf.starts_with('.')
-                || leaf.is_empty()
-                || !leaf
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
-            {
-                return None;
-            }
-            let p = format!("{folder}/{leaf}");
-            (p.len() <= 180
-                && agent_contracts::canonical_workspace_relative_path(&p).as_deref() == Some(&p))
-            .then_some(p)
-        })
-        .collect::<Option<Vec<_>>>()?;
-    (paths.len() == count as usize).then_some(paths)
-}
-
 impl RuntimeActor {
     pub(in crate::actor) fn evidence_pace(
         &self,
@@ -154,9 +70,7 @@ impl RuntimeActor {
         if !read {
             return None;
         }
-        let options = self
-            .named_directory()
-            .and_then(|folder| listed(turn, input, folder));
+        let options = sources::choices(turn, input, visible, self.named_directory());
         let research = input
             .current_state_frame
             .iter()
@@ -211,10 +125,20 @@ impl RuntimeActor {
             data["guidance"] = json!(
                 "Uncovered child targets. Read relevant gaps together now or state limitations. Check interpretations independently."
             );
-        } else if let Some(paths) = options {
+        } else if let Some(options) = options {
             data["tool"] = json!(transport.model_tool_name("fs.read"));
+            if options.recovery {
+                data["guidance"] = json!(
+                    "The last tool names were unavailable. Call exactly the tool below for relevant files in one batch using these relative paths. No shell or discovery needed."
+                );
+            } else if options.search {
+                data["guidance"] = json!(
+                    "Search matches only. Use this exact tool name with the relevant arguments together to inspect the files. No shell or discovery needed."
+                );
+            }
             data["choose"] = json!(
-                paths
+                options
+                    .paths
                     .into_iter()
                     .map(|path| json!({"path":path}))
                     .collect::<Vec<_>>()

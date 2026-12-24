@@ -400,10 +400,27 @@ mode extends `adaptive` and is off by default.
 - A confirmed last provider request can be reserved for a text reply
   on eligible read-only tasks. This neither waives evidence requirements
   nor changes the task's completion policy.
+- The same mode can show `evidence_pace` with at most four read options
+  from a small, complete user-named directory or the visible results of
+  a complete native search. Advisory counts leave one opportunity for a
+  reply. Unknown budget feedback suppresses the card. A single remaining
+  collection request can show the child a batch of read arguments. A
+  checked handoff can show the parent the remaining target lines.
+- Transport adapters that rename tools should implement
+  `ModelTransport::model_tool_name` and forward the method in wrappers.
+  The default preserves canonical names. The method only formats hints.
+  It cannot grant, load, alias or execute tools.
+- Optional `guide_outcomes` checkpoint data retains up to eight committed
+  routes per task. A comparison requires the same question, publication
+  and final direct file windows, with at least two replies per route.
+  It can consider up to 32 other retained tasks in this session. Explicit
+  preferences stay local to the task. A cost comparison does not measure
+  correctness or billing. Missing history is read as empty.
 
 Older strict readers may reject new fields or stop reasons. See
-[examples and compatibility](AGENT_RUNTIME_SESSION.md#让模型评价导航和指定调查目标)
-and [measurements and limitations](reviews/deliberate-20261224/REPORT.md).
+[examples and compatibility](AGENT_RUNTIME_SESSION.md#让模型评价导航和指定调查目标),
+[read options and route comparisons](AGENT_RUNTIME_SESSION.md#如何使用剩余的读取机会)
+and [measurements and limitations](reviews/evidence-pace-20261224/REPORT.md).
 
 ### Verification notes
 

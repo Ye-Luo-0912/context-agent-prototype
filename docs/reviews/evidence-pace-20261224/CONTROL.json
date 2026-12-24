@@ -1,0 +1,1764 @@
+{
+  "version": "evidence-pace.controls.v1",
+  "platforms": ["Windows", "Ubuntu WSL"],
+  "external_model_calls_in_controls": 0,
+  "source": {
+    "base": "baa185650c91f7df2d85a3197f08b5297b81d806",
+    "tracked": 7306,
+    "sha256": "fc1ad6c1f29eb705154e36511b14ba8dac757d89f7627a8ee8ef0257186eeeaf",
+    "files": 7311,
+    "overlay": {
+      "crates/agent-contracts/src/model.rs": "1b0d5c5c1fcf95b51df8e3ef50610fefd50530b71d890f8bd44a9bc08cadcb5d",
+      "crates/provider-openai/src/lib.rs": "9cb15e875d79ec6082758a29781e4e542306c4ac38a75f0dcb86a5a40786afe1",
+      "crates/provider-openai/src/retry.rs": "bd35d129d7b79d052356a33f80f1ef8a8c5497d4fa5e3e1d963f028cd58ee52e",
+      "crates/agent-compose/src/model_request_log.rs": "e1a16928126fcf070fde8379d1fddf8e53cdeb79246fb9ba00ed70ce7aa1c4f2",
+      "crates/agent-runtime/src/actor/model.rs": "b659cc8847e95d7c5b5130c09e3fac145ed800093fac95ac933476f367d34ce3",
+      "crates/agent-runtime/src/actor/project_memory.rs": "406b49fba072d9e9cdbfa7065f782d2a2a5d4800c6845fb1404fb6c3fed03877",
+      "crates/agent-runtime/src/actor/project_memory/startup.rs": "0bb25281a4fdaf62d0efb486ef6af6f6b6f0def4da6a955e5efa369a2add7cee",
+      "crates/agent-runtime/src/actor/project_memory/investigation.rs": "ea6b00199b2e675e034cb6c1a83720323509e8544b545c33685a5938ba661d31",
+      "crates/agent-runtime/src/actor/project_memory/guide/usage.rs": "c300a5d8b2052c8f80cfdbf92411e9a5c715e08105ab2124cf25ccb4cdf1380a",
+      "crates/agent-runtime/src/actor/project_memory/learning.rs": "998a8a293288f7f6feee3fee443e674d6145a4ea04995062c3652c755344ad1b",
+      "crates/agent-runtime/src/actor/project_memory/pace.rs": "e879a1502a579360e1a1ef7007768f462149f0e0b9e99f51ca62296bd7db1b2c",
+      "crates/agent-runtime/src/actor/project_memory/outcomes.rs": "1ed23bd3f281f5de5e0fb685975c947561e4b07b851e53f08e512131118a67ed",
+      "crates/agent-runtime/src/execution/task_notes.rs": "e116abfc0ba70fbb562bacc6dc031bba46e4a63b60310e698327ab6e08d29074",
+      "crates/agent-runtime/src/execution/task_notes/guide_outcomes.rs": "f00bb0669aa077d7d9173d116157176519a3ed7a4610837883436eff4339c2b9",
+      "crates/agent-runtime/src/actor/turn.rs": "2f3f41fe2c7c72f95248e5bf6f869d8a03935c6d3aaeffa9f36a14c77796cd52",
+      "crates/agent-runtime/src/actor/project_memory/guide/management.rs": "5fae7f2e2d5510f3f621b81043655c06786e81edaca86d90c60e81c1a34422c9",
+      "crates/agent-runtime/src/actor/research.rs": "8f5c58f24490dad39f8c39114c265c30694f8780becf3369b8e18ac71c07d24c",
+      "crates/agent-runtime/src/research.rs": "72c1338eb6e95d9ade91f4ca5cd380668bd26026449245b1b2af62f802dfbe1e",
+      "crates/agent-runtime/src/research/review.rs": "2b13746ada0c0dddb8d90e4a5c03f8f2c971f473477309674d527a1d32d0fae8",
+      "crates/agent-runtime/src/actor/project_memory/pace/sources.rs": "89748d1d70c0e9656e5907e6a435c1932e843df4bd64c1fc2c2ccac6edc05a45",
+      "scripts/pace_loopback.py": "521d5f6db9b48872b0ac8c5b642e52de18ccf4edfe261bfd1b8ad9ba6354fe18",
+      "scripts/inquiry_loopback.py": "d69db5fc87cb6a60df6435dd62a7214c48d9ad038b040a588473dab8581aa987",
+      "scripts/deliberate_loopback.py": "0935dcc62e71ed85e9ddebc0afe594546a94e3ea076b0af2ae166178fa01cc17"
+    }
+  },
+  "earlier": {
+    "commit": "e19eeb430041f457d0326504def03a61009c2695",
+    "live_data_sha256": "4c254d1b3bfe5d661bf5a88d81a8f81d67f054def8fee02fabfa60a6862eb46f",
+    "build": {
+      "source": "2fd71407da689bb3401aba7d51a58b0cd6163df46bb904009faace6f8f5aaaf7",
+      "count": 7310,
+      "windows": {
+        "targets": {
+          "contracts": {"passed": 942, "failed": 0, "ignored": 7, "programs": 3, "doctests": 0, "log": "440ca3bc5237484f25444384d6c0fb9f24d77dce3254bb6258d1451cad0fbc12"},
+          "runtime": {"passed": 991, "failed": 0, "ignored": 2, "programs": 1, "doctests": 0, "log": "5d7b37f932a0fd1f0ec2be6f40649253cd2bcf7e4c4cabf830a32f738e740a21"},
+          "compose": {"passed": 175, "failed": 0, "ignored": 5, "programs": 5, "doctests": 0, "log": "1b8fe0b628e2fb4e033db3a28cc96f965843d887fe43680b4f66edcf69bea73b"},
+          "actor": {"passed": 108, "failed": 0, "ignored": 0, "programs": 10, "doctests": 0, "log": "4eb7320a7c182b1ea0af29c2953f8430f2d2cdbf0f0e410d69dddb8963963e4f"},
+          "standards": {"passed": 8, "failed": 0, "ignored": 0, "programs": 2, "doctests": 0, "log": "687a46728901f58ebeb475cd425f99cbf9152713f35174f9a764b6ebdf1109d9"},
+          "cli": {"passed": 25, "failed": 0, "ignored": 0, "programs": 2, "doctests": 0, "log": "33d6ced58b0a09d0b2b69a1d7e6f14d1ac9711f771bffe32d3759e746fb4c6b0"}
+        },
+        "total": {"passed": 2249, "failed": 0, "ignored": 14, "programs": 23, "doctests": 0}
+      },
+      "ubuntu": {"passed": 4815, "failed": 0, "ignored": 33, "programs": 149, "doctests": 18, "log": "1bcdfa07da259f6ac2011eccf0d5c51528f4874f762b1c60a260648b076c3b72"},
+      "windows_lint": {"fmt": "pass", "workspace_clippy_sha256": "9a50f27c93f0b7ed93091509d9e57cdb05a624328a74f552d959dca0b19946be"},
+      "windows_focused": {"passed": 50, "sha256": "9c8eb90c132891fa5c72ac185829d5fc5c1f93c4937a9f7f39e22f2622a05dfc"},
+      "ubuntu_build": "c07b036f953a6cbfbb90178794066b04acb80e63b9d384b7249d26571bf15541",
+      "ubuntu_check": "08d6d3eb588dcb1be09b73b537622778118441448dde5b6091c9f79044e19391",
+      "ubuntu_fmt": "pass"
+    },
+    "sessions": {
+      "sha256": ["7cb1aff5f8360fae1049323d6d685f824d53059d824192d4c25fa20b4f1cc316", "73d466b7558b57b4a17b19dc9a3c5042644bab437bb8098e7d148e7cc421bc65"],
+      "programs": {
+        "base": ["fbf545528792c7148730c660e1d41b06cc989c1d5587c1a0918f7787eb30659e", "a4e8f6a4ffe3fe840690b92706edb49839963afc875e0079efa60b2206241d40"],
+        "binary": ["76aaedf728ed4db50def5d83a0480ffd78301e2c5313ae0b6e8001dc1826bd90", "9ff586685d88c24028db5bef592cc3d71a0faf58d73c529fcc86c498923bbe81"],
+        "adapter": ["e792f7d91b43dc9c0c814378ec9e5957dff6e4a04cf4acf12bcb324f1dc4b803", "3fae301737ba7ad1a3773c0fdbac1209ca52bf7fe72311a4b4e89e310b96709a"]
+      },
+      "groups": {"opening": 13, "handoffs": 7, "direct": 12, "guide": 12, "mixed": 18},
+      "delivered": 61,
+      "derived_from_lines": 33
+    },
+    "controls": {
+      "deliberate": ["3a149884a30b672dcb5b66a26659ed51ce175054768c40fc2bec9219ea86c97a", "6c543163ddf8f197a0f2328ff91187fd93cdc541c31727629584fcaa54290a4f"],
+      "core": ["b19ae721a6b7c28738a71105e16f57a869a3dcd4095a7c26c652aea3eab38ccd", "c33e4e8d190d58500bee91104322865dbf2b04d5fd6b4d5b63af76999f48474b"],
+      "history": ["0347ef19f46a135db453f6e9a9b6d0080edc3529516049522c62fecff44bea99", "6c56f55440d37ca2a1295e845bab1b36af72d80265a31244f2f108918856fef1"],
+      "transfer": ["e7fa89875cad88d3dae7ce817409ab7bfa11737d8326bbc518c280d16675afba", "a43c1b2b9fbdc4217a2284783e083b9cccfd270d2d0848f427d45ded5473aa14"],
+      "learning": ["d5f4b64be5e1372cf9f3078535d9955221bc9c4f54c1c023470ef26e324f3e77", "dc0ce30876ca788b1bce2299e21372260b7a18d0b1d9f5c33b92274d11a02157"],
+      "investigation": ["cfd8052d95c07373b940737b9d6e41c9749105f6a8b01d05e3693052299d51bb", "f24ba19ab686497f2406e2a20cbe7506e2c381515ead28c0ac53488b14e1bc6b"],
+      "inquiry": ["fc2a11174c52a94f2307ecab87b88189cfefe443e7b889d4fb87d1c8201daabc", "874b27c619a5c2f85594f1fddd1a2ade25953a36cc8d63901ed55ba26bf1213e"],
+      "small": ["4fbbb0a28c106ead3831135e1709527da75bbe9611651b6e305e6a13908169cd", "a57f88c0a2293c1eb2536f61858794a820d5a5bc676b8ad256eafab904f2083e"],
+      "busy": ["94ba3c24319650dc2e973db972418358585aac6ef58561975ccf4ac99f842d73", "5a4b8a783a747ecbd4a9ee752186055435a480fe85c1037ad219270adc747b6b"],
+      "long": ["655ed8bab8fd37b57f7e02813d4d2ad68f86601c2e14d3f43e308d1f051c5bf2", "a110f43590a62a1f4031868ab4932e4f09b0f2e9491991d106284de74ec46c40"],
+      "reviews": ["74c7f094a307150f3bf682e40ae157f2e34eaf48207ce46e7e30b5de1f07f39d", "74c7f094a307150f3bf682e40ae157f2e34eaf48207ce46e7e30b5de1f07f39d"],
+      "research": ["3912da2a814a4ce1a6541f372ef972eb221afd5446c12f0dfb7f7c0c14169ea5", "38a8dce1f90ca2e69fdc9f3f9117438578c4f5f13688510d030e0cfa2dad2e27"],
+      "handoff": ["8f72578449f733d176e21c89a7ff75035d74c69fb290cd34dc573e120fd7b075", "a8d240b6cbb2b642396f39886ae30d4041f059c934a10dedaa08a18659e9d1da"]
+    }
+  },
+  "changes_after_live": {
+    "fields": ["group", "case", "additional_request_bytes_each_os"],
+    "changed": [
+      ["opening", "search", 57],
+      ["guide", "repeat-0", 364],
+      ["guide", "repeat-3", 364],
+      ["mixed", "repeat-0", 364],
+      ["mixed", "repeat-3", 364],
+      ["mixed", "roll-0", 364],
+      ["mixed", "roll-1", 364],
+      ["mixed", "roll-2", 364],
+      ["mixed", "roll-3", 364],
+      ["mixed", "roll-4", 364],
+      ["costs", "grep-deliberate", 368]
+    ]
+  },
+  "wire": {
+    "columns": ["prefix_bytes_lower_bound", "tools_changed", "settings_changed"],
+    "base": {
+      "observations": [[null, null, null], [1024, false, false], [1024, false, false], [1024, true, false]],
+      "windows": [15105, 17040, 16952, 7226],
+      "ubuntu": [15107, 17042, 16954, 7228],
+      "sha256": ["0da30d350df1b19c745702ec2f47c7a3e3e71053f6096cdcbad8252d88d592f5", "03f47d199be62b33eff808a0c903019f3b18b2ff7dea14afc939e7dc045a1480"]
+    },
+    "current": {
+      "observations": [[null, null, null], [1024, false, false], [1024, false, false], [1024, true, false]],
+      "windows": [15072, 17241, 17401, 7226],
+      "ubuntu": [15074, 17243, 17403, 7228],
+      "sha256": ["eced1f5826264230aab5be7296c5ab4da53b45e507c53889797b08b10a2e684f", "98f933ad727dce754c3c5cc3c98644ed324eafa3303da6c3b8418259aee84298"]
+    }
+  },
+  "storage": {"direct": {"max_samples": 4, "max_bytes": 2071}, "mixed": {"max_samples": 8, "max_bytes": 4143}, "guide": {"max_samples": 4, "max_bytes": 2071}},
+  "pressure_agreement": {
+    "count": 9,
+    "common_sha256": "f29e56e5ca28440952a7653c4fe594ac0f000f7269e0a21e3c03a91331fa070d",
+    "late_edit_refusals": ["ordinary-late-edit", "reviewed-late-edit"]
+  },
+  "pace": {
+    "platforms": ["Windows", "Ubuntu"],
+    "results_sha256": ["8093f25364e60a0c3c892f5815b8597bd6c5dacd77c4711d3a9c4a6d523ac825", "4d9cf21f85ea5f2d99e44fb501251ecb944e8de7a0ac56c6c78d79ae64254965"],
+    "binaries": {
+      "base": ["fbf545528792c7148730c660e1d41b06cc989c1d5587c1a0918f7787eb30659e", "a4e8f6a4ffe3fe840690b92706edb49839963afc875e0079efa60b2206241d40"],
+      "binary": ["7c7280881eb7bf88f647834cd453b2b3ba4f704fbedb9e54152666dc38ff8f0e", "b38750e7d1e9aedf4f42af0a5661903a526c6a632e888c8e6d874773d451b59a"],
+      "adapter": ["b477801c96205b29c6a44cf54f6e4c1292201255d3ff3583b4c58344947327ed", "ef2d7b75c7bbe0b4da8d22b3a2839e2f23a1c09ab2ec0c6de294d039390cfe65"]
+    },
+    "groups": {
+      "opening": {
+        "direct": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [39177, 39183],
+          "last_parent_bytes": [6846, 6848],
+          "schema_bytes": [23216, 23216],
+          "tools": [["fs.list", true], ["fs.read", true], ["fs.read", true]],
+          "pace": [[1, "provider", 2, 0, 0], [2, "provider", 1, 4, 0]],
+          "from_lines": true
+        },
+        "retry": {
+          "delivered": true,
+          "parent": 4,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [56910, 56918],
+          "last_parent_bytes": [7210, 7212],
+          "schema_bytes": [34823, 34823],
+          "tools": [["fs.read", false], ["fs.list", true], ["fs.read", true], ["fs.read", true]],
+          "pace": [[2, "provider", 2, 0, 0], [3, "provider", 1, 4, 0]],
+          "from_lines": true
+        },
+        "search": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [40540, 40546],
+          "last_parent_bytes": [6832, 6834],
+          "schema_bytes": [24362, 24362],
+          "tools": [["search.grep", true], ["fs.read", true], ["fs.read", true]],
+          "pace": [[1, "provider", 2, 0, 0], [2, "provider", 1, 2, 0]],
+          "from_lines": true
+        },
+        "known": {
+          "delivered": true,
+          "parent": 2,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [21292, 21296],
+          "last_parent_bytes": [6265, 6267],
+          "schema_bytes": [11279, 11279],
+          "tools": [["fs.read", true], ["fs.read", true]],
+          "pace": [[1, "provider", 1, 0, 0]],
+          "from_lines": true
+        },
+        "local": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "request_bytes": [47770, 47776],
+          "last_parent_bytes": [15920, 15922],
+          "schema_bytes": [34491, 34491],
+          "tools": [["fs.list", true]],
+          "pace": [[2, "task", 2, 4, 0]],
+          "from_lines": false
+        },
+        "partial": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "request_bytes": [48083, 48089],
+          "last_parent_bytes": [16437, 16439],
+          "schema_bytes": [34491, 34491],
+          "tools": [["fs.list", true]],
+          "from_lines": false
+        },
+        "transfer": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "direct_lines": 6,
+          "request_bytes": [47172, 47178],
+          "last_parent_bytes": [16458, 16460],
+          "schema_bytes": [33138, 33138],
+          "tools": [["fs.read", true]],
+          "from_lines": false
+        },
+        "adaptive": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "direct_lines": 6,
+          "request_bytes": [47256, 47262],
+          "last_parent_bytes": [16486, 16488],
+          "schema_bytes": [33222, 33222],
+          "tools": [["fs.read", true]],
+          "from_lines": false
+        },
+        "disabled": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "direct_lines": 6,
+          "request_bytes": [36213, 36219],
+          "last_parent_bytes": [12805, 12807],
+          "schema_bytes": [22179, 22179],
+          "tools": [["fs.read", true]],
+          "from_lines": false
+        },
+        "unrelated": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "direct_lines": 6,
+          "request_bytes": [47087, 47093],
+          "last_parent_bytes": [16404, 16406],
+          "schema_bytes": [33831, 33831],
+          "tools": [["fs.read", true]],
+          "from_lines": false
+        },
+        "crowded": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "request_bytes": [47317, 47323],
+          "last_parent_bytes": [16054, 16056],
+          "schema_bytes": [34491, 34491],
+          "tools": [["fs.list", true]],
+          "from_lines": false
+        },
+        "hidden": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "request_bytes": [47241, 47247],
+          "last_parent_bytes": [16016, 16018],
+          "schema_bytes": [34491, 34491],
+          "tools": [["fs.list", true]],
+          "from_lines": false
+        },
+        "unsafe": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "request_bytes": [47265, 47271],
+          "last_parent_bytes": [16028, 16030],
+          "schema_bytes": [34491, 34491],
+          "tools": [["fs.list", true]],
+          "from_lines": false
+        }
+      },
+      "searches": {
+        "refused-batch": {
+          "delivered": true,
+          "parent": 5,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [77439, 77449],
+          "last_parent_bytes": [7495, 7497],
+          "schema_bytes": [46916, 46916],
+          "tools": [["search.grep", true], ["read", false], ["read", false], ["fs.read", true], ["fs.read", true]],
+          "pace": [[2, "provider", 3, 2, 0], [3, "provider", 2, 2, 0], [4, "provider", 1, 0, 0]],
+          "from_lines": true
+        },
+        "refused-list": {
+          "delivered": true,
+          "parent": 5,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [75956, 75966],
+          "last_parent_bytes": [7531, 7533],
+          "schema_bytes": [45770, 45770],
+          "tools": [["fs.list", true], ["read", false], ["read", false], ["fs.read", true], ["fs.read", true]],
+          "pace": [[2, "provider", 3, 4, 0], [3, "provider", 2, 4, 0], [4, "provider", 1, 0, 0]],
+          "from_lines": true
+        },
+        "bounded": {
+          "delivered": true,
+          "parent": 5,
+          "child": 0,
+          "request_bytes": [74715, 74725],
+          "last_parent_bytes": [6194, 6196],
+          "schema_bytes": [46916, 46916],
+          "tools": [["search.grep", true], ["read", false], ["read", false], ["shell", false]],
+          "pace": [[2, "provider", 3, 2, 0], [3, "provider", 2, 2, 0], [4, "provider", 1, 0, 0]],
+          "from_lines": false
+        },
+        "partial": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "request_bytes": [49366, 49372],
+          "last_parent_bytes": [16428, 16430],
+          "schema_bytes": [35637, 35637],
+          "tools": [["search.grep", true]],
+          "from_lines": false
+        },
+        "empty": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "request_bytes": [48584, 48590],
+          "last_parent_bytes": [16037, 16039],
+          "schema_bytes": [35637, 35637],
+          "tools": [["search.grep", true]],
+          "from_lines": false
+        },
+        "excerpt": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "request_bytes": [49217, 49223],
+          "last_parent_bytes": [16153, 16155],
+          "schema_bytes": [35637, 35637],
+          "tools": [["search.grep", true]],
+          "pace": [[2, "provider", 22, 3, 0]],
+          "from_lines": false
+        },
+        "clipped": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "request_bytes": [50854, 50860],
+          "last_parent_bytes": [17172, 17174],
+          "schema_bytes": [35637, 35637],
+          "tools": [["search.grep", true]],
+          "from_lines": false
+        }
+      },
+      "handoffs": {
+        "batch": {
+          "delivered": true,
+          "parent": 3,
+          "child": 1,
+          "request_bytes": [57362, 57368],
+          "child_bytes": [1965, 1965],
+          "last_parent_bytes": [18802, 18804],
+          "schema_bytes": [36601, 36601],
+          "target_reports": 2,
+          "tools": [["research.request", true]],
+          "pace": [[3, "provider", 1, 0, 0]],
+          "from_lines": true
+        },
+        "miss": {
+          "delivered": true,
+          "parent": 4,
+          "child": 1,
+          "direct_lines": 2,
+          "request_bytes": [77084, 77092],
+          "child_bytes": [1965, 1965],
+          "last_parent_bytes": [19152, 19154],
+          "schema_bytes": [47954, 47954],
+          "target_reports": 3,
+          "tools": [["research.request", true], ["fs.read", true]],
+          "pace": [[3, "provider", 2, 0, 1], [4, "provider", 1, 0, 0]],
+          "from_lines": true
+        },
+        "line": {
+          "delivered": true,
+          "parent": 5,
+          "child": 1,
+          "direct_lines": 2,
+          "request_bytes": [98950, 98960],
+          "child_bytes": [1965, 1965],
+          "last_parent_bytes": [20178, 20180],
+          "schema_bytes": [60699, 60699],
+          "target_reports": 3,
+          "tools": [["fs.read", true], ["research.request", true], ["fs.read", true]],
+          "pace": [[2, "provider", 4, 0, 0], [4, "provider", 2, 0, 1], [5, "provider", 1, 0, 0]],
+          "from_lines": true
+        },
+        "prior": {
+          "delivered": true,
+          "parent": 4,
+          "child": 1,
+          "direct_lines": 2,
+          "request_bytes": [78007, 78015],
+          "child_bytes": [1965, 1965],
+          "last_parent_bytes": [19629, 19631],
+          "schema_bytes": [49346, 49346],
+          "target_reports": 2,
+          "tools": [["fs.read", true], ["research.request", true]],
+          "pace": [[2, "provider", 3, 0, 0], [4, "provider", 1, 0, 0]],
+          "from_lines": true
+        },
+        "denied": {
+          "delivered": true,
+          "parent": 3,
+          "child": 1,
+          "request_bytes": [56743, 56749],
+          "child_bytes": [1965, 1965],
+          "last_parent_bytes": [18639, 18641],
+          "schema_bytes": [36677, 36677],
+          "target_reports": 2,
+          "tools": [["research.request", true]],
+          "from_lines": false
+        },
+        "collect-only": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "direct_lines": 6,
+          "request_bytes": [55149, 55155],
+          "last_parent_bytes": [18592, 18594],
+          "schema_bytes": [38986, 38986],
+          "tools": [["fs.read", true]],
+          "pace": [[2, "provider", 3, 0, 0]],
+          "from_lines": false
+        },
+        "solo": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [40799, 40805],
+          "last_parent_bytes": [6474, 6476],
+          "schema_bytes": [23459, 23459],
+          "tools": [["fs.read", true], ["fs.read", true]],
+          "pace": [[1, "provider", 2, 0, 0], [2, "provider", 1, 0, 0]],
+          "from_lines": true
+        }
+      },
+      "direct": {
+        "setup": {
+          "delivered": true,
+          "parent": 5,
+          "child": 0,
+          "direct_lines": 11,
+          "writes": 1,
+          "approvals": [["project.memory", true]],
+          "request_bytes": [98524, 98534],
+          "last_parent_bytes": [21659, 21661],
+          "schema_bytes": [57288, 57288],
+          "tools": [["fs.read", true], ["fs.read", true], ["task.notes", true], ["project.memory", true]],
+          "from_lines": false
+        },
+        "helpful": {
+          "delivered": true,
+          "parent": 5,
+          "child": 0,
+          "direct_lines": 11,
+          "assessments": ["useful"],
+          "request_bytes": [91597, 91607],
+          "last_parent_bytes": [19648, 19650],
+          "schema_bytes": [57288, 57288],
+          "tools": [["project.memory", true], ["fs.read", true], ["fs.read", true], ["task.notes", true]],
+          "from_lines": true
+        },
+        "repeat-0": {
+          "delivered": true,
+          "parent": 2,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [37087, 37091],
+          "last_parent_bytes": [18567, 18569],
+          "schema_bytes": [23457, 23457],
+          "tools": [["fs.read", true], ["fs.read", true]],
+          "opinion": "useful",
+          "from_lines": true
+        },
+        "repeat-1": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [63731, 63737],
+          "last_parent_bytes": [22865, 22867],
+          "schema_bytes": [39416, 39416],
+          "tools": [["project.memory", true], ["fs.read", true], ["fs.read", true]],
+          "opinion": "useful",
+          "from_lines": true
+        },
+        "repeat-2": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [64579, 64585],
+          "last_parent_bytes": [23046, 23048],
+          "schema_bytes": [39416, 39416],
+          "tools": [["project.memory", true], ["fs.read", true], ["fs.read", true]],
+          "opinion": "useful",
+          "from_lines": true
+        },
+        "repeat-3": {
+          "delivered": true,
+          "parent": 2,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [40964, 40968],
+          "last_parent_bytes": [21511, 21513],
+          "schema_bytes": [25798, 25798],
+          "tools": [["fs.read", true], ["fs.read", true]],
+          "opinion": "useful",
+          "from_lines": true
+        },
+        "observe": {
+          "delivered": true,
+          "parent": 1,
+          "child": 0,
+          "request_bytes": [19880, 19882],
+          "last_parent_bytes": [19880, 19882],
+          "schema_bytes": [12180, 12180],
+          "lead": {
+            "columns": ["replies", "decisions", "tools", "searches", "after_rating_here"],
+            "direct": [2, 4, 4, 0, 2],
+            "guide": [2, 6, 6, 0, 2],
+            "lower_work": "direct"
+          },
+          "opinion": "useful",
+          "from_lines": false
+        },
+        "other-question": {
+          "delivered": true,
+          "parent": 1,
+          "child": 0,
+          "request_bytes": [19392, 19394],
+          "last_parent_bytes": [19392, 19394],
+          "schema_bytes": [12180, 12180],
+          "opinion": "useful",
+          "from_lines": false
+        },
+        "focus": {
+          "delivered": true,
+          "parent": 2,
+          "child": 0,
+          "request_bytes": [34567, 34571],
+          "last_parent_bytes": [17853, 17855],
+          "schema_bytes": [25798, 25798],
+          "lead": {
+            "columns": ["replies", "decisions", "tools", "searches", "after_rating_here"],
+            "direct": [2, 4, 4, 0, 0],
+            "guide": [2, 6, 6, 0, 0],
+            "lower_work": "direct"
+          },
+          "from_lines": false
+        },
+        "publish-update": {
+          "delivered": true,
+          "parent": 5,
+          "child": 0,
+          "direct_lines": 11,
+          "writes": 1,
+          "approvals": [["project.memory", true]],
+          "request_bytes": [102627, 102637],
+          "last_parent_bytes": [22871, 22873],
+          "schema_bytes": [57288, 57288],
+          "tools": [["fs.read", true], ["fs.read", true], ["task.notes", true], ["project.memory", true]],
+          "from_lines": false
+        },
+        "new-version": {
+          "delivered": true,
+          "parent": 2,
+          "child": 0,
+          "request_bytes": [36777, 36781],
+          "last_parent_bytes": [20110, 20112],
+          "schema_bytes": [25798, 25798],
+          "tools": [["project.memory", true]],
+          "from_lines": false
+        },
+        "separate": {
+          "delivered": true,
+          "parent": 2,
+          "child": 0,
+          "request_bytes": [31270, 31274],
+          "last_parent_bytes": [15205, 15207],
+          "schema_bytes": [23457, 23457],
+          "from_lines": false
+        }
+      },
+      "guide": {
+        "setup": {
+          "delivered": true,
+          "parent": 5,
+          "child": 0,
+          "direct_lines": 11,
+          "writes": 1,
+          "approvals": [["project.memory", true]],
+          "request_bytes": [98524, 98534],
+          "last_parent_bytes": [21659, 21661],
+          "schema_bytes": [57288, 57288],
+          "tools": [["fs.read", true], ["fs.read", true], ["task.notes", true], ["project.memory", true]],
+          "from_lines": false
+        },
+        "helpful": {
+          "delivered": true,
+          "parent": 5,
+          "child": 0,
+          "direct_lines": 11,
+          "assessments": ["useful"],
+          "request_bytes": [91597, 91607],
+          "last_parent_bytes": [19648, 19650],
+          "schema_bytes": [57288, 57288],
+          "tools": [["project.memory", true], ["fs.read", true], ["fs.read", true], ["task.notes", true]],
+          "from_lines": true
+        },
+        "repeat-0": {
+          "delivered": true,
+          "parent": 4,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [75418, 75426],
+          "last_parent_bytes": [19035, 19037],
+          "schema_bytes": [46914, 46914],
+          "tools": [["search.grep", true], ["fs.read", true], ["fs.read", true]],
+          "pace": [[2, "task", 73, 2, 0]],
+          "opinion": "useful",
+          "from_lines": true
+        },
+        "repeat-1": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [63976, 63982],
+          "last_parent_bytes": [22865, 22867],
+          "schema_bytes": [39416, 39416],
+          "tools": [["project.memory", true], ["fs.read", true], ["fs.read", true]],
+          "opinion": "useful",
+          "from_lines": true
+        },
+        "repeat-2": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [64642, 64648],
+          "last_parent_bytes": [23046, 23048],
+          "schema_bytes": [39416, 39416],
+          "tools": [["project.memory", true], ["fs.read", true], ["fs.read", true]],
+          "opinion": "useful",
+          "from_lines": true
+        },
+        "repeat-3": {
+          "delivered": true,
+          "parent": 4,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [85215, 85223],
+          "last_parent_bytes": [21980, 21982],
+          "schema_bytes": [53937, 53937],
+          "tools": [["search.grep", true], ["fs.read", true], ["fs.read", true]],
+          "pace": [[2, "task", 63, 2, 0]],
+          "opinion": "useful",
+          "from_lines": true
+        },
+        "observe": {
+          "delivered": true,
+          "parent": 1,
+          "child": 0,
+          "request_bytes": [19872, 19874],
+          "last_parent_bytes": [19872, 19874],
+          "schema_bytes": [12180, 12180],
+          "lead": {"columns": ["replies", "decisions", "tools", "searches", "after_rating_here"], "direct": [2, 8, 6, 2, 2], "guide": [2, 6, 6, 0, 2], "lower_work": "guide"},
+          "opinion": "useful",
+          "from_lines": false
+        },
+        "defer": {
+          "delivered": true,
+          "parent": 4,
+          "child": 0,
+          "direct_lines": 11,
+          "assessments": ["defer"],
+          "request_bytes": [90430, 90438],
+          "last_parent_bytes": [23873, 23875],
+          "schema_bytes": [53034, 53034],
+          "tools": [["project.memory", true], ["fs.read", true], ["fs.read", true], ["task.notes", true]],
+          "lead": {"columns": ["replies", "decisions", "tools", "searches", "after_rating_here"], "direct": [2, 8, 6, 2, 2], "guide": [2, 6, 6, 0, 2], "lower_work": "guide"},
+          "opinion": "useful",
+          "from_lines": true
+        },
+        "deferred": {
+          "delivered": true,
+          "parent": 1,
+          "child": 0,
+          "request_bytes": [20237, 20239],
+          "last_parent_bytes": [20237, 20239],
+          "schema_bytes": [12180, 12180],
+          "lead": {"columns": ["replies", "decisions", "tools", "searches", "after_rating_here"], "direct": [2, 8, 6, 2, 2], "guide": [2, 6, 6, 0, 2], "lower_work": "guide"},
+          "opinion": "defer",
+          "from_lines": false
+        },
+        "retire": {
+          "delivered": true,
+          "parent": 4,
+          "child": 0,
+          "direct_lines": 11,
+          "assessments": ["retire"],
+          "request_bytes": [91942, 91950],
+          "last_parent_bytes": [24260, 24262],
+          "schema_bytes": [53034, 53034],
+          "tools": [["project.memory", true], ["fs.read", true], ["fs.read", true], ["task.notes", true]],
+          "lead": {"columns": ["replies", "decisions", "tools", "searches", "after_rating_here"], "direct": [2, 8, 6, 2, 2], "guide": [2, 6, 6, 0, 2], "lower_work": "guide"},
+          "opinion": "defer",
+          "from_lines": true
+        },
+        "retired": {
+          "delivered": true,
+          "parent": 1,
+          "child": 0,
+          "request_bytes": [19992, 19994],
+          "last_parent_bytes": [19992, 19994],
+          "schema_bytes": [12180, 12180],
+          "from_lines": false
+        },
+        "separate": {
+          "delivered": true,
+          "parent": 2,
+          "child": 0,
+          "request_bytes": [31257, 31261],
+          "last_parent_bytes": [15205, 15207],
+          "schema_bytes": [23457, 23457],
+          "from_lines": false
+        }
+      },
+      "mixed": {
+        "setup": {
+          "delivered": true,
+          "parent": 5,
+          "child": 0,
+          "direct_lines": 11,
+          "writes": 1,
+          "approvals": [["project.memory", true]],
+          "request_bytes": [98524, 98534],
+          "last_parent_bytes": [21659, 21661],
+          "schema_bytes": [57288, 57288],
+          "tools": [["fs.read", true], ["fs.read", true], ["task.notes", true], ["project.memory", true]],
+          "from_lines": false
+        },
+        "helpful": {
+          "delivered": true,
+          "parent": 5,
+          "child": 0,
+          "direct_lines": 11,
+          "assessments": ["useful"],
+          "request_bytes": [91597, 91607],
+          "last_parent_bytes": [19648, 19650],
+          "schema_bytes": [57288, 57288],
+          "tools": [["project.memory", true], ["fs.read", true], ["fs.read", true], ["task.notes", true]],
+          "from_lines": true
+        },
+        "repeat-0": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [56897, 56903],
+          "last_parent_bytes": [18990, 18992],
+          "schema_bytes": [35637, 35637],
+          "tools": [["search.grep", true], ["fs.read", true], ["fs.read", true]],
+          "pace": [[2, "task", 73, 2, 0]],
+          "opinion": "useful",
+          "from_lines": true
+        },
+        "repeat-1": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [63974, 63980],
+          "last_parent_bytes": [22865, 22867],
+          "schema_bytes": [39416, 39416],
+          "tools": [["project.memory", true], ["fs.read", true], ["fs.read", true]],
+          "opinion": "useful",
+          "from_lines": true
+        },
+        "repeat-2": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [64642, 64648],
+          "last_parent_bytes": [23046, 23048],
+          "schema_bytes": [39416, 39416],
+          "tools": [["project.memory", true], ["fs.read", true], ["fs.read", true]],
+          "opinion": "useful",
+          "from_lines": true
+        },
+        "repeat-3": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [63750, 63756],
+          "last_parent_bytes": [21935, 21937],
+          "schema_bytes": [40319, 40319],
+          "tools": [["search.grep", true], ["fs.read", true], ["fs.read", true]],
+          "pace": [[2, "task", 64, 2, 0]],
+          "opinion": "useful",
+          "from_lines": true
+        },
+        "observe": {
+          "delivered": true,
+          "parent": 1,
+          "child": 0,
+          "request_bytes": [19862, 19864],
+          "last_parent_bytes": [19862, 19864],
+          "schema_bytes": [12180, 12180],
+          "lead": {"columns": ["replies", "decisions", "tools", "searches", "after_rating_here"], "direct": [2, 6, 6, 2, 2], "guide": [2, 6, 6, 0, 2], "lower_work": "mixed"},
+          "opinion": "useful",
+          "from_lines": false
+        },
+        "preview": {
+          "delivered": true,
+          "parent": 2,
+          "child": 0,
+          "request_bytes": [42935, 42939],
+          "last_parent_bytes": [22906, 22908],
+          "schema_bytes": [25798, 25798],
+          "tools": [["project.memory", true]],
+          "lead": {"columns": ["replies", "decisions", "tools", "searches", "after_rating_here"], "direct": [2, 6, 6, 2, 2], "guide": [2, 6, 6, 0, 2], "lower_work": "mixed"},
+          "opinion": "useful",
+          "from_lines": false
+        },
+        "failed": {
+          "delivered": true,
+          "parent": 4,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [87527, 87535],
+          "last_parent_bytes": [22464, 22466],
+          "schema_bytes": [53937, 53937],
+          "tools": [["fs.read", false], ["fs.read", true], ["fs.read", true]],
+          "lead": {"columns": ["replies", "decisions", "tools", "searches", "after_rating_here"], "direct": [2, 6, 6, 2, 2], "guide": [2, 6, 6, 0, 2], "lower_work": "mixed"},
+          "opinion": "useful",
+          "from_lines": true
+        },
+        "incomplete": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "direct_lines": 6,
+          "request_bytes": [67533, 67539],
+          "last_parent_bytes": [23836, 23838],
+          "schema_bytes": [39416, 39416],
+          "tools": [["project.memory", true], ["fs.read", true]],
+          "lead": {"columns": ["replies", "decisions", "tools", "searches", "after_rating_here"], "direct": [2, 6, 6, 2, 2], "guide": [2, 6, 6, 0, 2], "lower_work": "mixed"},
+          "opinion": "useful",
+          "from_lines": false
+        },
+        "duplicate-lookup": {
+          "delivered": true,
+          "parent": 5,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [119720, 119730],
+          "last_parent_bytes": [25574, 25576],
+          "schema_bytes": [66652, 66652],
+          "tools": [["project.memory", true], ["project.memory", true], ["fs.read", true], ["fs.read", true]],
+          "lead": {"columns": ["replies", "decisions", "tools", "searches", "after_rating_here"], "direct": [2, 6, 6, 2, 2], "guide": [2, 6, 6, 0, 2], "lower_work": "mixed"},
+          "opinion": "useful",
+          "from_lines": true
+        },
+        "cancel": {
+          "delivered": false,
+          "parent": 4,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [72123, 72131],
+          "last_parent_bytes": [19578, 19580],
+          "schema_bytes": [47191, 47191],
+          "tools": [["project.memory", true], ["fs.read", true], ["fs.read", true]],
+          "from_lines": false
+        },
+        "roll-0": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [67326, 67332],
+          "last_parent_bytes": [23054, 23056],
+          "schema_bytes": [40319, 40319],
+          "tools": [["search.grep", true], ["fs.read", true], ["fs.read", true]],
+          "pace": [[2, "task", 46, 2, 0]],
+          "lead": {"columns": ["replies", "decisions", "tools", "searches", "after_rating_here"], "direct": [2, 6, 6, 2, 2], "guide": [2, 6, 6, 0, 2], "lower_work": "mixed"},
+          "opinion": "useful",
+          "from_lines": true
+        },
+        "roll-1": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [67954, 67960],
+          "last_parent_bytes": [23264, 23266],
+          "schema_bytes": [40319, 40319],
+          "tools": [["search.grep", true], ["fs.read", true], ["fs.read", true]],
+          "pace": [[2, "task", 43, 2, 0]],
+          "lead": {"columns": ["replies", "decisions", "tools", "searches", "after_rating_here"], "direct": [3, 9, 9, 3, 3], "guide": [2, 6, 6, 0, 2], "lower_work": "mixed"},
+          "opinion": "useful",
+          "from_lines": true
+        },
+        "roll-2": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [68586, 68592],
+          "last_parent_bytes": [23474, 23476],
+          "schema_bytes": [40319, 40319],
+          "tools": [["search.grep", true], ["fs.read", true], ["fs.read", true]],
+          "pace": [[2, "task", 40, 2, 0]],
+          "lead": {
+            "columns": ["replies", "decisions", "tools", "searches", "after_rating_here"],
+            "direct": [4, 12, 12, 4, 4],
+            "guide": [2, 6, 6, 0, 2],
+            "lower_work": "mixed"
+          },
+          "opinion": "useful",
+          "from_lines": true
+        },
+        "roll-3": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [69218, 69224],
+          "last_parent_bytes": [23684, 23686],
+          "schema_bytes": [40319, 40319],
+          "tools": [["search.grep", true], ["fs.read", true], ["fs.read", true]],
+          "pace": [[2, "task", 37, 2, 0]],
+          "lead": {
+            "columns": ["replies", "decisions", "tools", "searches", "after_rating_here"],
+            "direct": [5, 15, 15, 5, 5],
+            "guide": [2, 6, 6, 0, 2],
+            "lower_work": "mixed"
+          },
+          "opinion": "useful",
+          "from_lines": true
+        },
+        "roll-4": {
+          "delivered": true,
+          "parent": 3,
+          "child": 0,
+          "direct_lines": 11,
+          "request_bytes": [69848, 69854],
+          "last_parent_bytes": [23894, 23896],
+          "schema_bytes": [40319, 40319],
+          "tools": [["search.grep", true], ["fs.read", true], ["fs.read", true]],
+          "pace": [[2, "task", 34, 2, 0]],
+          "lead": {
+            "columns": ["replies", "decisions", "tools", "searches", "after_rating_here"],
+            "direct": [6, 18, 18, 6, 6],
+            "guide": [2, 6, 6, 0, 2],
+            "lower_work": "mixed"
+          },
+          "opinion": "useful",
+          "from_lines": true
+        },
+        "separate": {
+          "delivered": true,
+          "parent": 2,
+          "child": 0,
+          "request_bytes": [31257, 31261],
+          "last_parent_bytes": [15205, 15207],
+          "schema_bytes": [23457, 23457],
+          "from_lines": false
+        }
+      }
+    },
+    "cases": 69,
+    "delivered": 68,
+    "derived": 35,
+    "prior": {
+      "callable": [false, false],
+      "parent": 4,
+      "bytes": [56323, 56331],
+      "steps": [["fs.read", false], ["fs.list", true], ["fs.read", true], ["fs.read", true]],
+      "answers": {"lane": "quartz", "timeout": 47, "alert": "cobalt"},
+      "pace": 0,
+      "tool_bytes": [[11607, 11607, 11607, 2], [11607, 11607, 11607, 2]]
+    },
+    "current": {
+      "callable": [true, true],
+      "parent": 4,
+      "bytes": [56940, 56948],
+      "steps": [["fs.read", false], ["fs.list", true], ["fs.read", true], ["fs.read", true]],
+      "answers": {"lane": "quartz", "timeout": 47, "alert": "cobalt"},
+      "pace": 2,
+      "tool_bytes": [[11607, 11607, 11607, 2], [11607, 11607, 11607, 2]]
+    }
+  },
+  "deliberate": {
+    "programs": ["7c7280881eb7bf88f647834cd453b2b3ba4f704fbedb9e54152666dc38ff8f0e", "b38750e7d1e9aedf4f42af0a5661903a526c6a632e888c8e6d874773d451b59a"],
+    "results_sha256": ["7202596aa9963d5d26c15ca77f440691b4c09df26d3258862befda5da7e696d9", "177ac7dcb70e27dd62dc2be05e065fd4da68329e7845907f9e59b75be1cd6eb2"],
+    "columns": [
+      "delivered",
+      "parent",
+      "child",
+      "direct_lines",
+      "writes",
+      "assessments",
+      "approvals",
+      "request_bytes",
+      "child_bytes",
+      "last_parent_bytes",
+      "schema_bytes",
+      "target_reports",
+      "same_role_pairs",
+      "tools_changed",
+      "prefix_lower_bound"
+    ],
+    "paired_fields": ["request_bytes", "child_bytes", "last_parent_bytes", "schema_bytes", "prefix_lower_bound"],
+    "groups": {
+      "startup": {
+        "known": [true, 3, 0, 6, 0, [], [], [47408, 47414], [0, 0], [16440, 16442], [33831, 33831], 0, null, null, null],
+        "directory": [true, 3, 0, 0, 0, [], [], [47583, 47589], [0, 0], [16007, 16009], [34491, 34491], 0, null, null, null],
+        "wrong-path": [true, 4, 0, 6, 0, [], [], [64799, 64807], [0, 0], [16922, 16924], [45108, 45108], 0, null, null, null],
+        "root": [true, 4, 0, 0, 0, [], [], [64216, 64224], [0, 0], [16538, 16540], [45768, 45768], 0, null, null, null],
+        "prior": [true, 3, 0, 0, 0, [], [], [45978, 45984], [0, 0], [15930, 15932], [33222, 33222], 0, null, null, null],
+        "off": [true, 3, 0, 0, 0, [], [], [34923, 34929], [0, 0], [12243, 12245], [22179, 22179], 0, null, null, null],
+        "absent": [true, 3, 0, 0, 0, [], [], [46799, 46805], [0, 0], [16260, 16262], [33831, 33831], 0, null, null, null],
+        "unsafe": [true, 3, 0, 0, 0, [], [], [46485, 46491], [0, 0], [16100, 16102], [33831, 33831], 0, null, null, null],
+        "hidden": [true, 2, 0, 0, 0, [], [], [29496, 29500], [0, 0], [15023, 15025], [22554, 22554], 0, null, null, null],
+        "multiple": [true, 3, 0, 0, 0, [], [], [46494, 46500], [0, 0], [16105, 16107], [33831, 33831], 0, null, null, null],
+        "absolute": [true, 2, 0, 0, 0, [], [], [29506, 29510], [0, 0], [15028, 15030], [22554, 22554], 0, null, null, null],
+        "ordinary": [true, 2, 0, 0, 0, [], [], [29578, 29582], [0, 0], [15064, 15066], [22554, 22554], 0, null, null, null],
+        "twice": [true, 4, 0, 0, 0, [], [], [63819, 63827], [0, 0], [16503, 16505], [45438, 45438], 0, null, null, null],
+        "symbol": [true, 3, 0, 0, 0, [], [], [49304, 49310], [0, 0], [16277, 16279], [35637, 35637], 0, null, null, null]
+      },
+      "preference": {
+        "setup": [true, 5, 0, 11, 1, [], [["project.memory", true]], [98524, 98534], [0, 0], [21659, 21661], [57288, 57288], 0, null, null, null],
+        "helpful": [true, 6, 0, 11, 0, ["useful"], [], [109844, 109856], [0, 0], [19624, 19626], [68565, 68565], 0, null, null, null],
+        "defer": [true, 3, 0, 0, 0, ["defer"], [], [57177, 57183], [0, 0], [19149, 19151], [34734, 34734], 0, null, null, null],
+        "retire": [true, 3, 0, 0, 0, ["retire"], [], [57714, 57720], [0, 0], [19327, 19329], [34734, 34734], 0, null, null, null],
+        "manual-0": [true, 2, 0, 0, 0, [], [], [38264, 38268], [0, 0], [19834, 19836], [23457, 23457], 0, null, null, null],
+        "manual-1": [true, 2, 0, 0, 0, [], [], [38598, 38602], [0, 0], [20001, 20003], [23457, 23457], 0, null, null, null],
+        "manual-2": [true, 2, 0, 0, 0, [], [], [38932, 38936], [0, 0], [20168, 20170], [23457, 23457], 0, null, null, null],
+        "manual-3": [true, 2, 0, 0, 0, [], [], [39266, 39270], [0, 0], [20335, 20337], [23457, 23457], 0, null, null, null],
+        "manual-4": [true, 2, 0, 0, 0, [], [], [39600, 39604], [0, 0], [20502, 20504], [23457, 23457], 0, null, null, null],
+        "manual-5": [true, 2, 0, 0, 0, [], [], [39934, 39938], [0, 0], [20669, 20671], [23457, 23457], 0, null, null, null],
+        "manual-6": [true, 2, 0, 0, 0, [], [], [40267, 40271], [0, 0], [20835, 20837], [23457, 23457], 0, null, null, null],
+        "manual-7": [true, 2, 0, 0, 0, [], [], [40601, 40605], [0, 0], [21002, 21004], [23457, 23457], 0, null, null, null],
+        "manual-8": [true, 2, 0, 0, 0, [], [], [40935, 40939], [0, 0], [21169, 21171], [23457, 23457], 0, null, null, null],
+        "independent": [true, 3, 0, 0, 0, [], [], [49631, 49637], [0, 0], [16494, 16496], [34734, 34734], 0, null, null, null],
+        "reset": [true, 3, 0, 0, 0, ["reset"], [], [62255, 62261], [0, 0], [20992, 20994], [34734, 34734], 0, null, null, null],
+        "restored": [true, 2, 0, 0, 0, [], [], [41987, 41991], [0, 0], [21497, 21499], [23457, 23457], 0, null, null, null]
+      },
+      "versions": {
+        "setup": [true, 5, 0, 11, 1, [], [["project.memory", true]], [98524, 98534], [0, 0], [21659, 21661], [57288, 57288], 0, null, null, null],
+        "retire": [true, 4, 0, 0, 0, ["retire"], [], [67216, 67224], [0, 0], [17140, 17142], [46011, 46011], 0, null, null, null],
+        "replace": [true, 5, 0, 11, 1, [], [["project.memory", true]], [102431, 102441], [0, 0], [22787, 22789], [57288, 57288], 0, null, null, null],
+        "next": [true, 3, 0, 0, 0, ["defer"], [], [50996, 51002], [0, 0], [17248, 17250], [34734, 34734], 0, null, null, null],
+        "withdraw": [true, 2, 0, 0, 0, [], [["project.memory", true]], [37794, 37798], [0, 0], [18529, 18531], [23457, 23457], 0, null, null, null],
+        "reset-only": [true, 3, 0, 0, 0, [], [], [48724, 48730], [0, 0], [16234, 16236], [34734, 34734], 0, null, null, null],
+        "replayed": [true, 2, 0, 0, 0, [], [], [32507, 32511], [0, 0], [16072, 16074], [23457, 23457], 0, null, null, null],
+        "cleared": [true, 3, 0, 0, 0, ["reset"], [], [49947, 49953], [0, 0], [16791, 16793], [34734, 34734], 0, null, null, null],
+        "empty": [true, 3, 0, 0, 0, [], [], [49795, 49801], [0, 0], [16727, 16729], [34734, 34734], 0, null, null, null]
+      },
+      "guards": {
+        "setup": [true, 5, 0, 11, 1, [], [["project.memory", true]], [98524, 98534], [0, 0], [21659, 21661], [57288, 57288], 0, null, null, null],
+        "too-soon": [true, 4, 0, 0, 0, [], [], [66718, 66726], [0, 0], [16890, 16892], [46011, 46011], 0, null, null, null],
+        "partial": [true, 5, 0, 3, 0, [], [], [88224, 88234], [0, 0], [18387, 18389], [57288, 57288], 0, null, null, null],
+        "wrong": [true, 4, 0, 0, 0, [], [], [66728, 66736], [0, 0], [16898, 16900], [46011, 46011], 0, null, null, null],
+        "expired": [true, 5, 0, 0, 0, [], [], [83995, 84005], [0, 0], [17224, 17226], [57288, 57288], 0, null, null, null],
+        "sibling": [true, 4, 0, 6, 0, [], [], [69412, 69420], [0, 0], [18238, 18240], [46011, 46011], 0, null, null, null],
+        "unsupported": [true, 4, 0, 0, 0, [], [], [67016, 67024], [0, 0], [17345, 17347], [45199, 45199], 0, null, null, null],
+        "race": [true, 5, 0, 6, 0, [], [], [86139, 86149], [0, 0], [18258, 18260], [57288, 57288], 0, null, null, null],
+        "other-task": [true, 4, 0, 0, 0, [], [], [66778, 66786], [0, 0], [16918, 16920], [46011, 46011], 0, null, null, null]
+      },
+      "revision": {
+        "setup": [true, 5, 0, 11, 1, [], [["project.memory", true]], [98524, 98534], [0, 0], [21659, 21661], [57288, 57288], 0, null, null, null],
+        "ignore": [true, 4, 0, 11, 0, [], [], [71765, 71773], [0, 0], [18636, 18638], [46011, 46011], 0, null, null, null],
+        "retain": [true, 5, 0, 11, 1, [], [], [98146, 98156], [0, 0], [22557, 22559], [57288, 57288], 0, null, null, null],
+        "published": [true, 3, 0, 0, 0, [], [], [49623, 49629], [0, 0], [16490, 16492], [34734, 34734], 0, null, null, null],
+        "edit": [true, 5, 0, 11, 1, [], [], [98268, 98278], [0, 0], [22626, 22628], [57288, 57288], 0, null, null, null],
+        "same": [true, 4, 0, 11, 0, [], [], [71083, 71091], [0, 0], [18611, 18613], [46011, 46011], 0, null, null, null],
+        "partial": [true, 4, 0, 4, 0, [], [], [71734, 71742], [0, 0], [18919, 18921], [46011, 46011], 0, null, null, null]
+      },
+      "combine": {
+        "first": [true, 5, 0, 6, 1, [], [["project.memory", true]], [90763, 90773], [0, 0], [19784, 19786], [57288, 57288], 0, null, null, null],
+        "second": [true, 5, 0, 5, 1, [], [["project.memory", true]], [91210, 91220], [0, 0], [19836, 19838], [57288, 57288], 0, null, null, null],
+        "catalog": [true, 3, 0, 0, 0, [], [], [54758, 54764], [0, 0], [18851, 18853], [35637, 35637], 0, null, null, null],
+        "combine": [true, 6, 0, 11, 1, [], [], [120346, 120358], [0, 0], [23945, 23947], [68565, 68565], 0, null, null, null],
+        "unchanged": [true, 3, 0, 0, 0, [], [], [54766, 54772], [0, 0], [18855, 18857], [35637, 35637], 0, null, null, null],
+        "no-originals": [true, 5, 0, 5, 0, [], [], [92367, 92377], [0, 0], [20367, 20369], [57288, 57288], 0, null, null, null],
+        "race": [true, 7, 0, 17, 0, [], [], [134529, 134543], [0, 0], [20784, 20786], [79842, 79842], 0, null, null, null]
+      },
+      "research": {
+        "ordinary": [true, 3, 3, 0, 0, [], [], [62278, 62284], [8120, 8120], [18445, 18447], [37627, 37627], 0, null, null, null],
+        "collect": [true, 3, 2, 0, 0, [], [], [58525, 58531], [4528, 4528], [18385, 18387], [37152, 37152], 2, null, null, null],
+        "narrow": [true, 4, 1, 6, 0, [], [], [76790, 76798], [1896, 1896], [19543, 19545], [49422, 49422], 2, null, null, null],
+        "whole": [true, 5, 0, 11, 0, [], [], [93826, 93836], [0, 0], [19095, 19097], [61692, 61692], 0, null, null, null],
+        "challenge": [true, 3, 3, 0, 0, [], [], [64394, 64400], [8250, 8250], [19459, 19461], [37627, 37627], 2, null, null, null],
+        "wrong-judgment": [true, 3, 3, 0, 0, [], [], [64432, 64438], [8270, 8270], [19468, 19470], [37627, 37627], 2, null, null, null]
+      },
+      "boundaries": {
+        "challenge-gaps": [true, 3, 0, 0, 0, [], [], [54169, 54175], [0, 0], [18450, 18452], [39138, 39138], 0, null, null, null],
+        "moved-target": [true, 3, 0, 0, 0, [], [], [53967, 53973], [0, 0], [18349, 18351], [39138, 39138], 0, null, null, null],
+        "duplicate": [true, 3, 0, 0, 0, [], [], [53943, 53949], [0, 0], [18337, 18339], [39138, 39138], 0, null, null, null],
+        "too-wide": [true, 3, 0, 0, 0, [], [], [53941, 53947], [0, 0], [18336, 18338], [39138, 39138], 0, null, null, null],
+        "one-unbounded": [true, 3, 0, 0, 0, [], [], [53839, 53845], [0, 0], [18285, 18287], [39138, 39138], 0, null, null, null],
+        "wrong-purpose": [true, 3, 0, 0, 0, [], [], [54933, 54939], [0, 0], [18742, 18744], [39138, 39138], 0, null, null, null],
+        "disabled": [true, 3, 0, 0, 0, [], [], [52740, 52746], [0, 0], [18068, 18070], [36465, 36465], 0, null, null, null],
+        "scope": [true, 3, 0, 0, 0, [], [], [53643, 53649], [0, 0], [18187, 18189], [39138, 39138], 0, null, null, null],
+        "open": [true, 3, 3, 0, 0, [], [], [64384, 64390], [8230, 8230], [19443, 19445], [37627, 37627], 2, null, null, null],
+        "insufficient": [true, 3, 3, 0, 0, [], [], [63962, 63968], [8262, 8262], [19216, 19218], [37627, 37627], 2, null, null, null],
+        "unsupported": [true, 3, 3, 0, 0, [], [], [64678, 64684], [8314, 8314], [19369, 19371], [37627, 37627], 2, null, null, null],
+        "parse": [true, 3, 3, 0, 0, [], [], [62850, 62856], [8234, 8234], [18674, 18676], [37627, 37627], 2, null, null, null],
+        "uncertain": [true, 3, 3, 0, 0, [], [], [64350, 64356], [8250, 8250], [19416, 19418], [37627, 37627], 2, null, null, null],
+        "budget": [true, 3, 2, 0, 0, [], [], [60667, 60673], [5060, 5060], [18859, 18861], [37152, 37152], 2, null, null, null],
+        "partial": [true, 3, 2, 0, 0, [], [], [58387, 58393], [4478, 4478], [18140, 18142], [37152, 37152], 2, null, null, null],
+        "past-end": [true, 5, 2, 11, 0, [], [], [101417, 101427], [4393, 4393], [20485, 20487], [62642, 62642], 2, null, null, null],
+        "large": [true, 3, 2, 0, 0, [], [], [58523, 58529], [4524, 4524], [18386, 18388], [37152, 37152], 2, null, null, null],
+        "clipped": [true, 3, 2, 0, 0, [], [], [61742, 61748], [7571, 7571], [18272, 18274], [37152, 37152], 2, null, null, null]
+      },
+      "restoration": {
+        "first": [true, 3, 2, 0, 0, [], [], [58467, 58473], [4524, 4524], [18337, 18339], [37152, 37152], 2, null, null, null],
+        "reopen": [true, 1, 0, 0, 0, [], [], [18519, 18521], [0, 0], [18519, 18521], [12180, 12180], 1, null, null, null],
+        "changed": [true, 2, 0, 7, 0, [], [], [39759, 39763], [0, 0], [21315, 21317], [28734, 28734], 0, null, null, null]
+      },
+      "budget": {
+        "tiny": [true, 2, 0, 0, 0, [], [], [31973, 31977], [0, 0], [15708, 15710], [23457, 23457], 0, null, null, null],
+        "batch": [true, 3, 1, 0, 0, [], [], [57362, 57368], [1965, 1965], [18802, 18804], [36601, 36601], 2, null, null, null],
+        "after-read": [true, 4, 1, 6, 0, [], [], [78204, 78212], [1878, 1878], [19727, 19729], [49346, 49346], 2, null, null, null],
+        "ordinary": [true, 3, 0, 0, 0, [], [], [52557, 52563], [0, 0], [17460, 17462], [36126, 36126], 0, null, null, null],
+        "opinion": [true, 3, 0, 0, 0, [], [], [52254, 52260], [0, 0], [17319, 17321], [36126, 36126], 0, null, null, null],
+        "one-claim": [true, 3, 0, 0, 0, [], [], [52395, 52401], [0, 0], [17372, 17374], [36126, 36126], 0, null, null, null],
+        "incomplete": [true, 3, 1, 0, 0, [], [], [56993, 56999], [1965, 1965], [18572, 18574], [36601, 36601], 2, null, null, null],
+        "no-ledger": [true, 3, 1, 0, 0, [], [], [54955, 54961], [1965, 1965], [17905, 17907], [36677, 36677], 2, null, null, null]
+      },
+      "closeout": {
+        "recovery": [true, 5, 0, 11, 0, [], [], [74928, 74938], [0, 0], [7539, 7541], [46430, 46430], 0, null, null, null],
+        "last": [true, 2, 0, 11, 0, [], [], [21694, 21698], [0, 0], [6288, 6290], [11609, 11609], 0, null, null, null],
+        "late": [true, 6, 0, 0, 0, [], [], [93125, 93137], [0, 0], [6751, 6753], [58037, 58037], 0, null, null, null],
+        "room": [true, 3, 0, 6, 0, [], [], [49414, 49420], [0, 0], [16821, 16823], [34734, 34734], 0, null, null, null],
+        "unknown": [true, 3, 0, 6, 0, [], [], [47792, 47798], [0, 0], [16137, 16139], [34734, 34734], 0, null, null, null],
+        "prior": [true, 3, 0, 6, 0, [], [], [48855, 48861], [0, 0], [16620, 16622], [34125, 34125], 0, null, null, null],
+        "scope": [true, 3, 0, 0, 0, [], [], [44870, 44876], [0, 0], [15296, 15298], [33831, 33831], 0, null, null, null],
+        "bounded": [true, 5, 0, 0, 0, [], [], [81682, 81692], [0, 0], [16722, 16724], [57375, 57375], 0, null, null, null]
+      },
+      "costs": {
+        "known-adaptive": [true, 3, 0, 11, 0, [], [], [48900, 48906], [0, 0], [17351, 17353], [33222, 33222], 0, 2, 0, [3072, 3072]],
+        "recover-adaptive": [true, 6, 0, 11, 0, [], [], [100836, 100848], [0, 0], [18705, 18707], [67434, 67434], 0, 5, 2, [9216, 9216]],
+        "grep-adaptive": [true, 4, 0, 7, 0, [], [], [68066, 68074], [0, 0], [17971, 17973], [46102, 46102], 0, 3, 1, [5120, 5120]],
+        "known-deliberate": [true, 3, 0, 11, 0, [], [], [49730, 49736], [0, 0], [17562, 17564], [33831, 33831], 0, 2, 0, [3072, 3072]],
+        "recover-deliberate": [true, 5, 0, 11, 0, [], [], [85547, 85557], [0, 0], [18535, 18537], [57375, 57375], 0, 4, 1, [6144, 6144]],
+        "grep-deliberate": [true, 4, 0, 7, 0, [], [], [69230, 69238], [0, 0], [18186, 18188], [46914, 46914], 0, 3, 1, [5120, 5120]],
+        "ordinary-serial": [true, 3, 3, 0, 0, [], [], [62390, 62396], [8148, 8148], [18508, 18510], [37627, 37627], 0, 3, 0, [1024, 1024]],
+        "ordinary-batch": [true, 3, 2, 0, 0, [], [], [59705, 59711], [5470, 5470], [18504, 18506], [37152, 37152], 0, 2, 0, [1024, 1024]],
+        "collect-serial": [true, 3, 2, 0, 0, [], [], [58581, 58587], [4542, 4542], [18406, 18408], [37152, 37152], 2, 2, 0, [2048, 2048]],
+        "collect-batch": [true, 3, 1, 0, 0, [], [], [55983, 55989], [1950, 1950], [18403, 18405], [36677, 36677], 2, 1, 0, [2048, 2048]],
+        "challenge-serial": [true, 3, 3, 0, 0, [], [], [64464, 64470], [8278, 8278], [19480, 19482], [37627, 37627], 2, 3, 0, [4096, 4096]],
+        "challenge-batch": [true, 3, 2, 0, 0, [], [], [61737, 61743], [5558, 5558], [19476, 19478], [37152, 37152], 2, 2, 0, [3072, 3072]],
+        "setup": [true, 5, 0, 11, 1, [], [["project.memory", true]], [98524, 98534], [0, 0], [21659, 21661], [57288, 57288], 0, null, null, null],
+        "lookup-adaptive": [true, 4, 0, 5, 0, [], [], [70204, 70212], [0, 0], [18835, 18837], [45199, 45199], 0, 3, 1, [7168, 7168]],
+        "lookup-deliberate": [true, 4, 0, 5, 0, [], [], [71644, 71652], [0, 0], [19050, 19052], [46011, 46011], 0, 3, 1, [7168, 7168]],
+        "assess": [true, 5, 0, 5, 0, ["useful"], [], [91643, 91653], [0, 0], [19638, 19640], [57288, 57288], 0, 4, 1, [10240, 10240]]
+      }
+    },
+    "count": 121,
+    "late_source_refusal": {"parent": 2, "child": 0, "changed_during_reply": true, "delivery": "not_delivered", "text_only": true}
+  },
+  "adaptive": {
+    "sha256": ["b3d4a8872b37d86a29072a6fe576d1edda8a26db2c71debf17f7c18f651da2ef", "6c0702be2025e577db501226367cd638907b8c751f490a81aca7861875157354"],
+    "programs": ["7c7280881eb7bf88f647834cd453b2b3ba4f704fbedb9e54152666dc38ff8f0e", "b38750e7d1e9aedf4f42af0a5661903a526c6a632e888c8e6d874773d451b59a"],
+    "adapters": ["b477801c96205b29c6a44cf54f6e4c1292201255d3ff3583b4c58344947327ed", "ef2d7b75c7bbe0b4da8d22b3a2839e2f23a1c09ab2ec0c6de294d039390cfe65"],
+    "columns": ["delivered", "parent", "child", "direct_lines", "guide_cards", "recheck_cards", "writes", "approvals", "windows_bytes", "ubuntu_bytes"],
+    "before_new_task": {
+      "all_gaps_read": 2,
+      "already_visible": 1,
+      "broader_visits": 1,
+      "direct_reads": 5,
+      "dismissed": 1,
+      "hint_bytes": 2111,
+      "lookups": 4,
+      "other_tasks": 0,
+      "outside_lines": 6,
+      "read_lines": 19
+    },
+    "after_new_task": {
+      "all_gaps_read": 2,
+      "already_visible": 1,
+      "broader_visits": 1,
+      "direct_reads": 5,
+      "dismissed": 1,
+      "hint_bytes": 2657,
+      "lookups": 5,
+      "other_tasks": 1,
+      "outside_lines": 6,
+      "read_lines": 19
+    },
+    "groups": {
+      "selection": {
+        "marked": [true, 3, 0, 11, 0, 0, 0, [], 50791, 50797],
+        "single": [true, 3, 0, 6, 0, 0, 0, [], 48030, 48036],
+        "own-page": [true, 3, 0, 6, 0, 0, 0, [], 48244, 48250],
+        "past-eof": [true, 4, 0, 14, 0, 0, 0, [], 68306, 68314],
+        "invalid": [true, 4, 0, 14, 0, 0, 0, [], 68298, 68306],
+        "zero": [true, 4, 0, 14, 0, 0, 0, [], 68252, 68260],
+        "unmarked": [true, 4, 0, 14, 0, 0, 0, [], 68265, 68273],
+        "same-path": [true, 4, 0, 15, 0, 0, 0, [], 67555, 67563],
+        "mixed": [true, 4, 0, 14, 0, 0, 0, [], 68322, 68330],
+        "missing-file": [true, 4, 0, 9, 0, 0, 0, [], 69847, 69855],
+        "outside-page": [true, 4, 0, 11, 0, 0, 0, [], 68144, 68152],
+        "legacy": [true, 3, 0, 11, 0, 0, 0, [], 50322, 50328],
+        "no-autonomy": [true, 3, 0, 6, 0, 0, 0, [], 35824, 35830],
+        "qualified": [true, 5, 0, 11, 0, 0, 1, [], 92232, 92242],
+        "partial": [true, 4, 0, 5, 0, 0, 0, [], 69185, 69193],
+        "unpublished": [true, 3, 0, 0, 0, 0, 0, [], 47320, 47326]
+      },
+      "guides": {
+        "save": [true, 5, 0, 11, 0, 0, 1, [["project.memory", true]], 97237, 97247],
+        "targeted": [true, 4, 0, 5, 1, 0, 0, [], 70121, 70129],
+        "wide": [true, 4, 0, 11, 2, 0, 0, [], 74895, 74903],
+        "dismiss": [true, 4, 0, 5, 1, 0, 0, [], 86744, 86752],
+        "already": [true, 4, 0, 11, 1, 0, 0, [], 81831, 81839],
+        "inspect": [true, 2, 0, 0, 1, 0, 0, [], 41032, 41036],
+        "private": [true, 3, 0, 0, 1, 0, 0, [], 48802, 48808],
+        "next-task": [true, 3, 0, 0, 1, 0, 0, [], 54747, 54753],
+        "replace": [true, 5, 0, 11, 0, 0, 1, [["project.memory", true]], 101268, 101278],
+        "revision": [true, 2, 0, 0, 1, 0, 0, [], 36088, 36092],
+        "changed": [true, 3, 0, 7, 0, 0, 0, [], 60533, 60539]
+      },
+      "fragments": {
+        "seed": [true, 6, 0, 11, 0, 0, 1, [["project.memory", true]], 113113, 113125],
+        "middle": [true, 7, 0, 5, 3, 0, 0, [], 130637, 130651],
+        "pieces": [true, 6, 0, 5, 3, 0, 0, [], 106661, 106673],
+        "reopen": [true, 2, 0, 0, 1, 0, 0, [], 39997, 40001]
+      },
+      "delegation": {
+        "visible": [true, 5, 0, 11, 0, 0, 0, [], 89803, 89813],
+        "independent": [true, 5, 3, 11, 0, 0, 0, [], 102344, 102354],
+        "explicit": [true, 5, 3, 11, 0, 0, 0, [], 102312, 102322],
+        "part": [true, 5, 2, 8, 0, 0, 0, [], 97636, 97646],
+        "outside": [true, 4, 0, 3, 0, 0, 0, [], 70218, 70226],
+        "old-mode": [true, 4, 0, 6, 0, 0, 0, [], 71734, 71742],
+        "unseen": [true, 3, 3, 0, 0, 0, 0, [], 61390, 61396],
+        "no-view": [true, 5, 0, 11, 0, 0, 0, [], 88176, 88186],
+        "reserve": [true, 4, 2, 6, 0, 0, 0, [], 78412, 78420],
+        "abstain": [true, 3, 3, 0, 0, 2, 0, [], 61266, 61272],
+        "whole": [true, 4, 3, 6, 0, 1, 0, [], 80923, 80931],
+        "narrow": [true, 4, 3, 2, 0, 1, 0, [], 81130, 81138],
+        "bad-citations": [true, 3, 3, 0, 0, 0, 0, [], 60771, 60777]
+      },
+      "recovery": {
+        "partial-handoff": [true, 4, 2, 6, 0, 0, 0, [], 77527, 77535],
+        "restored": [true, 1, 0, 0, 0, 0, 0, [], 19287, 19289],
+        "source-race": [true, 5, 3, 12, 0, 0, 0, [], 98480, 98490],
+        "denied": [true, 6, 0, 11, 0, 0, 1, [["project.memory", false]], 114147, 114159],
+        "empty": [true, 3, 0, 0, 0, 0, 0, [], 47296, 47302],
+        "one": [true, 6, 0, 11, 0, 0, 1, [["project.memory", true]], 113073, 113085],
+        "partial-rejected": [false, 4, 0, 3, 0, 0, 0, [], 72767, 72775],
+        "no-grep": [true, 4, 0, 7, 0, 0, 0, [], 70244, 70252],
+        "two": [true, 6, 0, 11, 0, 0, 1, [["project.memory", true]], 113420, 113432],
+        "multiple": [true, 3, 0, 0, 0, 0, 0, [], 57152, 57158]
+      },
+      "startup": {
+        "guide": [true, 6, 0, 11, 0, 0, 1, [["project.memory", true]], 113153, 113165],
+        "directory": [true, 5, 0, 11, 0, 0, 0, [], 86547, 86557],
+        "missing": [true, 5, 0, 11, 0, 0, 0, [], 86968, 86978],
+        "legacy": [true, 3, 0, 0, 0, 0, 0, [], 47759, 47765],
+        "no-search": [true, 3, 0, 0, 0, 0, 0, [], 46758, 46764],
+        "no-name": [true, 3, 0, 0, 0, 0, 0, [], 46301, 46307],
+        "two-names": [true, 3, 0, 0, 0, 0, 0, [], 46328, 46334],
+        "not-initial": [true, 3, 0, 6, 0, 0, 0, [], 48405, 48411],
+        "mixed": [true, 3, 0, 6, 0, 0, 0, [], 49097, 49103],
+        "twice": [true, 4, 0, 0, 0, 0, 0, [], 66021, 66029]
+      }
+    },
+    "count": 64,
+    "expected_refusal": ["partial-rejected"]
+  },
+  "history": {
+    "reader_limit": 48,
+    "reader_decisions": 39,
+    "limited_reader_decisions": 24,
+    "after_focus": {
+      "all_gaps_read": 7,
+      "already_visible": 0,
+      "broader_visits": 0,
+      "direct_reads": 14,
+      "dismissed": 0,
+      "hint_bytes": 4458,
+      "lookups": 8,
+      "other_tasks": 1,
+      "outside_lines": 0,
+      "read_lines": 35
+    },
+    "withdrawn_hits": 0,
+    "checkpoint_field": {"generations_with_history": 32, "max_visits": 8, "max_compact_bytes": 2637},
+    "answered": 12,
+    "turns": 25,
+    "external_model_calls": 0,
+    "sha256": ["a1ff1ad4b0d794a8697092a125e294260fc2e915df9355e65c565a5f3971dcc7", "ecd69dd219a14dba6818b85a61d214fd26c2943775adf981e7a9b50f0bc6a467"],
+    "visit_13": {
+      "all_gaps_read": 8,
+      "already_visible": 0,
+      "broader_visits": 0,
+      "direct_reads": 16,
+      "dismissed": 0,
+      "hint_bytes": 4477,
+      "lookups": 8,
+      "other_tasks": 0,
+      "outside_lines": 0,
+      "read_lines": 40
+    }
+  },
+  "past_modes": {
+    "transfer": {
+      "cases": 62,
+      "groups": {"transfer": 18, "choices": 13, "versions": 7, "ambiguous": 5, "research": 10, "startup": 9},
+      "raw_sha256": ["13facf013a1946e4acb59ef8826310c82d240e3ec5ec364df330e13948d7ecbf", "bcedbfc5c3f8695a130af6f5f50d7d0f629bc779dc0ff706ce8b14b1acb38bc4"]
+    },
+    "learning": {
+      "cases": 54,
+      "groups": {"candidate": 10, "history": 6, "research": 8, "handoff": 6, "revision": 4, "repeat": 3, "eligibility": 6, "locations": 9, "cross_task": 2},
+      "raw_sha256": ["05060b0c34641aaef15ebb672e2140613e6c987681a447b2e7adb00970a9fc23", "dffb94537460be226dc69205651e6aa02da5cab77dbd58bceb2efadc93a5022e"]
+    },
+    "investigation": {
+      "cases": 10,
+      "groups": {"cases": 10},
+      "raw_sha256": ["f672ed57092ed3b59733c1984aa45686490b2e37e3b295777cc60f6c06a1fbb6", "e661cf9a77532958dd2570e1365787f2790f783f9b2fe4608ad95182b861057e"]
+    },
+    "inquiry": {
+      "cases": 27,
+      "groups": {"continuation": 6, "memory": 12, "interruption": 3, "limits": 6},
+      "raw_sha256": ["2e52ac1e6f5e22c11e03d5012a9ea112df0dda6206e1f51d56de09a8cc241dbf", "5643fbe13c7959d118892ed18d688188af3528e31af22b8e2974f0ba344479e2"]
+    }
+  },
+  "native": {
+    "long": {
+      "seed": "a65de974e91ac63b",
+      "external_model_calls": 0,
+      "arms": [
+        {
+          "changed": false,
+          "edit_during_answer": false,
+          "warm_requests": 14,
+          "cold_requests": 1,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        {
+          "changed": true,
+          "edit_during_answer": false,
+          "warm_requests": 14,
+          "cold_requests": 2,
+          "warm_final_noise_notes": 9,
+          "cold_reads": ["src/router.rs"],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        {
+          "changed": true,
+          "edit_during_answer": true,
+          "warm_requests": 14,
+          "cold_requests": 3,
+          "warm_final_noise_notes": 9,
+          "cold_reads": ["src/router.rs"],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        }
+      ],
+      "sha256": ["7ac030775d258167e4649e1a546fe1fd7a3748686ab36182c60eefa2e943224b", "a45acf0a2d069fa06a3c6036bbad81d4c9daa5c169f411c931a41f6f62102bf8"]
+    },
+    "reviews": {
+      "cases": 25,
+      "delivered": 8,
+      "expected_rejections": [
+        "recorded-recommendation",
+        "pronoun",
+        "pronoun-zh",
+        "today",
+        "today-zh",
+        "mixed-use",
+        "implicit-use",
+        "changed",
+        "parent-changed",
+        "both-changed",
+        "late",
+        "indirect",
+        "deleted",
+        "partial-reread",
+        "rolled",
+        "by-call-current",
+        "cold-late"
+      ],
+      "sha256": ["74c7f094a307150f3bf682e40ae157f2e34eaf48207ce46e7e30b5de1f07f39d", "74c7f094a307150f3bf682e40ae157f2e34eaf48207ce46e7e30b5de1f07f39d"]
+    },
+    "pressure": {
+      "long-id-read-first": {"delivery": "delivered", "requests": 4, "parent_last_original": true},
+      "long-id-verify-first": {"delivery": "delivered", "requests": 4, "parent_last_original": true},
+      "ordinary-late-edit": {"delivery": "not_delivered", "requests": 4, "parent_last_original": true},
+      "revalidated-negative": {"delivery": "delivered", "requests": 5, "parent_last_original": true},
+      "review-and-history": {"delivery": "delivered", "requests": 7, "parent_last_original": false},
+      "review-usage-2000": {"delivery": "delivered", "requests": 3, "parent_last_original": true},
+      "review-usage-2500": {"delivery": "delivered", "requests": 3, "parent_last_original": true},
+      "review-usage-3000": {"delivery": "delivered", "requests": 3, "parent_last_original": true},
+      "reviewed-late-edit": {"delivery": "not_delivered", "requests": 5, "parent_last_original": false}
+    },
+    "research": {
+      "outcome": {
+        "runs": {
+          "off": {"pattern": "PPP", "stops": [], "handoffs": 0, "complete": true},
+          "solo": {"pattern": "PPP", "stops": [], "handoffs": 0, "complete": true},
+          "delegate": {"pattern": "PCCPPP", "stops": [], "handoffs": 3, "complete": true},
+          "resume": {"pattern": "P", "stops": [], "handoffs": 1, "complete": true},
+          "changed": {"pattern": "PCCP", "stops": [], "handoffs": 1, "complete": true},
+          "new_scope": {"pattern": "P", "stops": [], "handoffs": 0, "complete": true}
+        },
+        "budget_runs": {
+          "24200": {"pattern": "PPPP", "stops": [{"kind": "shared_provider_budget"}], "handoffs": 0, "complete": true},
+          "30000": {"pattern": "PCCPPP", "stops": [], "handoffs": 3, "complete": true}
+        }
+      },
+      "sha256": ["3912da2a814a4ce1a6541f372ef972eb221afd5446c12f0dfb7f7c0c14169ea5", "38a8dce1f90ca2e69fdc9f3f9117438578c4f5f13688510d030e0cfa2dad2e27"]
+    },
+    "handoff": {
+      "outcome": {
+        "off": {"seed": [11, 2, true], "resume": [3, 0, true], "changed": [1, 0, true]},
+        "control": {"seed": [11, 2, true], "resume": [3, 0, true], "changed": [1, 0, true]},
+        "selected": {"seed": [11, 2, true], "resume": [3, 0, true], "changed": [1, 0, true]},
+        "invalid": {"requests": 5, "rejected_bad_selection": true, "rejected_answer_published": false, "anchor_changed": false},
+        "budget": {"53750": [12, false], "54200": [12, true]}
+      },
+      "sha256": ["8f72578449f733d176e21c89a7ff75035d74c69fb290cd34dc573e120fd7b075", "a8d240b6cbb2b642396f39886ae30d4041f059c934a10dedaa08a18659e9d1da"]
+    }
+  },
+  "prior_cost": {
+    "small": {
+      "sha256": ["7ec90af8cdc42de79da6641fbb7403fcb82bbbf1082d6ece904679dbf7396ce4", "629dd626d8dc8a7b508fceb441c8ff6ef745e564d6ebbe705cb903aa1bd64f31"],
+      "post_switch_source_sha256": "376a90216b42ef60d16afe668b53feeec5398768ae128d413172141c15e16bd0",
+      "count": 42
+    },
+    "busy": {
+      "sha256": ["ae4b0d590a3dac2facb4e9bf0f93a4455dfeda839a7796c58aa27982058edba3", "02c2ec31b1ebcd323fe0f20cbf3af1eedca4ef8cf90e75956cce017c72232936"],
+      "post_switch_source_sha256": "556dba18c2ef024528d248ec68b0c41165e8e19c3bed6b56b4400db2d02ea882",
+      "count": 42
+    }
+  },
+  "python": {
+    "windows": {
+      "suites": {
+        "scripts/tests": {"passed": 653, "skipped": 22, "log": "3fff79fb34ca9f0306115ec3066ea0c20ea72b04d1541c6242c839e7ecb18049"},
+        "scripts/package_endurance_v3/tests": {"passed": 40, "skipped": 0, "log": "c4c46e1c3add95a2629ab2ca3067fa57db1ed3de8f3b307ee5d5b9077cc5529c"},
+        "scripts/package_endurance_v4/tests": {"passed": 31, "skipped": 0, "log": "af84c285be794c18a4931c087ad68c6504f918f6d1aeb988861729626b41ec12"},
+        "scripts/billing_endurance": {"passed": 29, "skipped": 0, "log": "e05ec828fd081eeb90e9dd7432058828f5fafbe7283fffe4b080904737fba901"}
+      },
+      "passed": 753,
+      "skipped": 22
+    },
+    "ubuntu": {
+      "suites": {
+        "scripts/tests": {"passed": 639, "skipped": 36, "log": "31fcc21ddcfb75f6a491fec9560cd86b9e9e0f0b8b0c04b32fe66f62168b5286"},
+        "scripts/package_endurance_v3/tests": {"passed": 39, "skipped": 1, "log": "635eaa10776b3dd8d83c50a80f00194fed52497ce5eba78b351b48d01e423b5d"},
+        "scripts/package_endurance_v4/tests": {"passed": 31, "skipped": 0, "log": "fcc473eef56596be54976d16385606851ef8e6687af3afedaecd62ee700d733d"},
+        "scripts/billing_endurance": {"passed": 29, "skipped": 0, "log": "f2a9be1abb7fa444896d8ba55ee355d49192e48f6e89cd7a258da2b1d48dc6a3"}
+      },
+      "passed": 738,
+      "skipped": 37
+    }
+  },
+  "validation": {
+    "source": "fc1ad6c1f29eb705154e36511b14ba8dac757d89f7627a8ee8ef0257186eeeaf",
+    "count": 7311,
+    "windows": {
+      "targets": {
+        "contracts": {"passed": 942, "failed": 0, "ignored": 7, "programs": 3, "doctests": 0, "log": "363c87fcef28ca5492f7b97e9d60b90765462f6bdc62a4d58db8f91205620697"},
+        "runtime": {"passed": 993, "failed": 0, "ignored": 2, "programs": 1, "doctests": 0, "log": "1893533fefc035ba25752576cd7ae8782d3464dee26b4c27a7ee3a7a4764c0d2"},
+        "compose": {"passed": 175, "failed": 0, "ignored": 5, "programs": 5, "doctests": 0, "log": "bc976ebe03dcd260af262c82279c966b8d1cf8b4cfc525c14699c996c5800ee2"},
+        "actor": {"passed": 108, "failed": 0, "ignored": 0, "programs": 10, "doctests": 0, "log": "f92617a5d736d58486e8763ad18a9ea799fa6db762b42121a9f9fa2dc5590540"},
+        "standards": {"passed": 8, "failed": 0, "ignored": 0, "programs": 2, "doctests": 0, "log": "e1c9c78bdc20e41bd21e958c7a9260529ee1ade594503c7a74d22f5bff791c69"},
+        "cli": {"passed": 25, "failed": 0, "ignored": 0, "programs": 2, "doctests": 0, "log": "47b97b7b398e8fced6c35ce3534fc94abf5f8c1ce6206f81bdfca818f1451470"}
+      },
+      "total": {"passed": 2251, "failed": 0, "ignored": 14, "programs": 23, "doctests": 0}
+    },
+    "ubuntu": {"passed": 4817, "failed": 0, "ignored": 33, "programs": 149, "doctests": 18, "log": "9f73d300eae3de5b2a7bcdc035585415b2b147ef5baec683cdde98007978de68"},
+    "windows_lint": {"fmt": "pass", "workspace_clippy_sha256": "c51a71f54357e3ac53cc48b8385030b0b53825cacd6196a208d8006998d6ea0b"},
+    "windows_focused": {"passed": 52, "sha256": "1c8d11b70626e8f161c39fffa6ee89294a203bef886352f034594dda6a70d5df"},
+    "ubuntu_build": "74634118776c8e1348485e43f602e41286a32de389edeadf85218492143aff77",
+    "ubuntu_check": "f5f15a60a615585aaf076497d31b5c877ebe78e52d015e3efe61a881c02eee26",
+    "ubuntu_fmt": "pass",
+    "ubuntu_clippy": {"fmt": "pass", "workspace_clippy_sha256": "420af731abd8c9bf50a73e4919d2bbd3e909f1b388b27fa02f85862274612c33"},
+    "windows_workspace": {"passed": 4784, "failed": 0, "ignored": 35, "programs": 149, "doctests": 18, "log": "07e5e1c0521ff5f74579b5bd95d071ad84b388f8ead16e52b442a7acf1ecedc7"},
+    "windows_build_sha256": "4abfe0965fdd831345d9cd20c47f362aa24d5087b3b32dd543bd8b2ad4d96039",
+    "windows_node_22_executable_sha256": "923a41f268ab49ede2e3363fbdd9e790609e385c6f3ca880b4ee9a56a8133e5a"
+  },
+  "native_ci": {
+    "windows_path_retry": {
+      "decision_origin_native": {
+        "path_chars": 269,
+        "extended_path_bytes": 28131,
+        "log": "1b7bbdb83725bfca84b4ca047867cb4922c95417437eb2035054525b5e47ec89",
+        "rechecked": "same binary and script, short temporary output root"
+      }
+    },
+    "names": 21,
+    "source": ".github/workflows/ci.yml:104-174",
+    "workspace_binaries": ["7c7280881eb7bf88f647834cd453b2b3ba4f704fbedb9e54152666dc38ff8f0e", "30d28fb70a79d6f4bb58dfb00c85d880fa787c34862f1c60250e11ac7dd7b1ab"],
+    "extra": {
+      "smoke_delivery_verification": {
+        "directory_flag": "--work",
+        "options": "--candidate",
+        "exit": [0, 0],
+        "logs_sha256": ["3e176345edb219728b2c6f88bbf5ecc8a4343a38e0f9436630ef7017e084770d", "5a25980847399ea98d9fe6528c523de4d8e93bebf483c658dcddd01fb5555d72"]
+      },
+      "python_unittest_subprocess_native": {
+        "directory_flag": "--output",
+        "options": null,
+        "exit": [0, 0],
+        "logs_sha256": ["189538623001f267b92f99ee77afd91fdfbe450fb2ba16ef15339448459c04d4", "3e3f9355703078375aaf22f9acd398723dda6fe81dae1f6c1e13729564a6829e"]
+      },
+      "cumulative_closeout_native": {
+        "directory_flag": "--output",
+        "options": null,
+        "exit": [0, 0],
+        "logs_sha256": ["595fb85d8e600709b9c7af94328fbf88c41b84c3125d8bf915265507fb0de64b", "bbd6e84f3878676c5ed4addf874181750ef20b879eb0a5802a52d0b20cf15078"]
+      },
+      "suite_observation_native": {
+        "directory_flag": "--work",
+        "options": null,
+        "exit": [0, 0],
+        "logs_sha256": ["1fe3ca6c7dfc953359e29a72ddd1d30d0b515015947ff310abb7b2b297edc29c", "e2b88a88a90469f3dec74f14ca6586043a529df7e993648360bd97ea3eedfce9"]
+      },
+      "conditional_verification_native": {
+        "directory_flag": "--work",
+        "options": null,
+        "exit": [0, 0],
+        "logs_sha256": ["772c096a23eb226630108a442f93f0b9760a489d616080a789d563f724e950ff", "81980aa8c717910fc317e870fa7f979ddfc6d65ed629a03988f45e37e6a301de"]
+      },
+      "task_note_selection_trial": {
+        "directory_flag": "--work",
+        "options": null,
+        "exit": [0, 0],
+        "logs_sha256": ["0c1901e15cdd340c2cc99b7999875645153961dc8e7ac1fb82a699cc8a117d3e", "b568970f9bb8a6ec86d9dcff23739a373f08b2a42fa41a77218456ce94fd2e76"]
+      },
+      "project_recall_native": {
+        "directory_flag": "--work",
+        "options": null,
+        "exit": [0, 0],
+        "logs_sha256": ["f0a7c4cf6407fe2caa63dedf5866cc8c1103bfedd54ff3a94d5c2e578b0a35dd", "7cdb0a2823eca0bd7f75e705b148c05203c3a0a4f8b056dc9dc8420466949dd4"]
+      },
+      "task_note_history_native": {
+        "directory_flag": "--work",
+        "options": null,
+        "exit": [0, 0],
+        "logs_sha256": ["9ab6426e66f2a5a6bbbcb1897819aa3b7b866a6fa4a2b58f78ba9cee52e72c30", "f75360a8c06316121e0fb117bd24f07181cf16a006430406d50c0e46c3cd6816"]
+      },
+      "decision_sources_native": {
+        "directory_flag": "--work",
+        "options": null,
+        "exit": [0, 0],
+        "logs_sha256": ["e4ff3142cdd83766dae3b5d39aa9182acf02586bd60a3e2605e88185209a0764", "4371b1365ce4ae49c44ee243f7c0a2230c4834d03de8dea472a417f835d8e1f1"]
+      },
+      "natural_note_recall_native": {
+        "directory_flag": "--work",
+        "options": null,
+        "exit": [0, 0],
+        "logs_sha256": ["0fb02dd055c979f116961376d19febfd7e991a254a4f07efd3ed825678f874b0", "6d99557df1bcb58e612c4ad12dded5ad74aa005ff2c3fc6365f4b871e3ef81ac"]
+      },
+      "handoff_revalidation_native": {
+        "directory_flag": "--work",
+        "options": null,
+        "exit": [0, 0],
+        "logs_sha256": ["9f63a0d37a113f1baaa53905b54c51f1b8327a77b3b23b20f19262dcfa41a241", "67255428d4ed4bf3199d3865b3be09fdf0127f7c4cd109167e44af2ae5777ffc"]
+      },
+      "handoff_write_revalidation_native": {
+        "directory_flag": "--work",
+        "options": null,
+        "exit": [0, 0],
+        "logs_sha256": ["fe6fbc716b31dfeb9c1a1bf293a872f7ee79edd36fd5aa004c5c1d2001054dac", "a8971cb5be9639d1de4ff811f7ee54abbdd69f070bf1f5c00a3892dcfe1d6e89"]
+      },
+      "decision_origin_native": {
+        "directory_flag": "--work",
+        "options": null,
+        "exit": [0, 0],
+        "logs_sha256": ["a26ce42b711b4e7dceff50a145c3cb7fd010a21fa6e61f51c927577ac7aae1b9", "4c0f93159ce5a7d5f36bb07a02058e634c024fc0f1a0fa53e5d5c84e9c73a8d5"]
+      },
+      "reply_evidence_native": {
+        "directory_flag": "--work",
+        "options": null,
+        "exit": [0, 0],
+        "logs_sha256": ["ec00c05caa101875df3d3bc50e2fd742ed61ada8c7bde938fbcfb04084480ab9", "4c7cc94db392b37a3e6c1af578bcd00e26da119dabfd70b278cc8db6dd5ad4a5"]
+      },
+      "search_refresh_native": {
+        "directory_flag": "--work",
+        "options": null,
+        "exit": [0, 0],
+        "logs_sha256": ["00caeff349f6010dc3797b5ede2e0d9c833cba0326dba58c0096785b0bf540bc", "b508e26d50e6ed45f1b874c484d3253b535f7da1bb832fbc0293ad94f8e6cb5c"]
+      },
+      "task_takeover_native": {
+        "directory_flag": "--work",
+        "options": null,
+        "exit": [0, 0],
+        "logs_sha256": ["b6ad66e4e88611b67e589d928e624f9a096a78799a5ff71cc945d168a785cb69", "98e71521e479c520744149a08fe7d815512ad3e99a8bd66960658db954398d68"]
+      },
+      "model_initiative_native": {
+        "directory_flag": "--work",
+        "options": null,
+        "exit": [0, 0],
+        "logs_sha256": ["6602ff7cada5d37ad215cd5b1d09c7db3b59e07fb42276232904761446292738", "6eb526f2e82fa1a9c4230ead0f2487abf107f8bd816853505e5b505d808acb91"]
+      },
+      "evidence_choice_native": {
+        "directory_flag": "--work",
+        "options": null,
+        "exit": [0, 0],
+        "logs_sha256": ["b36797897832d2bff15e6110d13697272c405bf2ae57111ef8d3279e8c107aa3", "b17d1c6727009eb84651deddbbcb67042e14ace998f742c50c6b2e155ff1ab08"]
+      },
+      "open_task_native": {
+        "directory_flag": "--work",
+        "options": null,
+        "exit": [0, 0],
+        "logs_sha256": ["f8734458e0f13c0b946e1a3d12d7d0611fbd297f5ed61f22126c9d54be9fa9ab", "21465d4f074c6332acffa57719ab8620f834c882ca186830099b947440210ce5"]
+      },
+      "long_context_resume_native": {
+        "directory_flag": "--output",
+        "options": "--seed paired-routing-42",
+        "exit": [0, 0],
+        "logs_sha256": ["a7000da3fd5646e3673e669554e188839083ffeecae00601a4022ee51bea8914", "610b0c84c9399c1d2a213fdfd918f46c5f6011e7e6e7aac4e0aff852af6b6177"]
+      },
+      "review_cache_trial": {
+        "directory_flag": "--work",
+        "options": "--capture --holdout",
+        "exit": [0, 0],
+        "logs_sha256": ["d7cb0ead2a98a4e242b8736c69440fe8dbe3f7c78500040228b1e12bccd6ea2e", "69f03524b21713c7b1ca3045e949f18ccb1160c00a872de94bb9bdc2f2d772a5"]
+      }
+    },
+    "ubuntu_first_missing_cmake": {
+      "smoke_delivery_verification": "9243d873dee70c8f74e2ca1afb6573c25d7bae103a0dbec17cf658d94d8fb335",
+      "suite_observation_native": "edf7ff5842d01eea95417fb961175ac41dc56042afba5c09022d75df2c56521b",
+      "conditional_verification_native": "e77524e1cc2b12dd448ab03ed9ab1fe09f4d0ffb48a626fc1b9ee903decb88e5"
+    },
+    "ubuntu_cmake_recheck": "4.3.4",
+    "already_counted": ["context_evidence_native --pressure", "review_recovery_native"]
+  },
+  "rolling": {
+    "ubuntu": {
+      "baseline": {
+        "execution": {
+          "changed": false,
+          "edit_during_answer": false,
+          "warm_requests": 26,
+          "cold_requests": 1,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        "bytes": 1120458,
+        "stages": {
+          "after_roll": {"requests": 16, "bytes": 883270, "prefix_bytes": 21680},
+          "before_roll": {"requests": 10, "bytes": 228095, "prefix_bytes": 143638},
+          "cold_resume": {"requests": 1, "bytes": 9093, "prefix_bytes": 1150}
+        }
+      },
+      "candidate": {
+        "execution": {
+          "changed": false,
+          "edit_during_answer": false,
+          "warm_requests": 26,
+          "cold_requests": 1,
+          "warm_final_noise_notes": 2,
+          "cold_reads": [],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        "bytes": 754998,
+        "stages": {
+          "after_roll": {"requests": 16, "bytes": 517810, "prefix_bytes": 38673},
+          "before_roll": {"requests": 10, "bytes": 228095, "prefix_bytes": 143638},
+          "cold_resume": {"requests": 1, "bytes": 9093, "prefix_bytes": 1150}
+        }
+      },
+      "holdout": {
+        "changed": false,
+        "edit_during_answer": false,
+        "warm_requests": 27,
+        "cold_requests": 1,
+        "warm_final_noise_notes": 2,
+        "cold_reads": [],
+        "delivery": "delivered",
+        "archived_background_fetched": true,
+        "failures": []
+      },
+      "sha256": "7060091b5abfabb87ad3bee41a1a684c8f0431626f938101a7563ead619ca89b"
+    },
+    "windows": {
+      "baseline": {
+        "execution": {
+          "changed": false,
+          "edit_during_answer": false,
+          "warm_requests": 26,
+          "cold_requests": 1,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        "bytes": 1120404,
+        "stages": {
+          "after_roll": {"requests": 16, "bytes": 883238, "prefix_bytes": 21648},
+          "before_roll": {"requests": 10, "bytes": 228075, "prefix_bytes": 143620},
+          "cold_resume": {"requests": 1, "bytes": 9091, "prefix_bytes": 1148}
+        }
+      },
+      "candidate": {
+        "execution": {
+          "changed": false,
+          "edit_during_answer": false,
+          "warm_requests": 26,
+          "cold_requests": 1,
+          "warm_final_noise_notes": 2,
+          "cold_reads": [],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        "bytes": 754944,
+        "stages": {
+          "after_roll": {"requests": 16, "bytes": 517778, "prefix_bytes": 38641},
+          "before_roll": {"requests": 10, "bytes": 228075, "prefix_bytes": 143620},
+          "cold_resume": {"requests": 1, "bytes": 9091, "prefix_bytes": 1148}
+        }
+      },
+      "holdout": {
+        "changed": false,
+        "edit_during_answer": false,
+        "warm_requests": 27,
+        "cold_requests": 1,
+        "warm_final_noise_notes": 2,
+        "cold_reads": [],
+        "delivery": "delivered",
+        "archived_background_fetched": true,
+        "failures": []
+      },
+      "sha256": "2ad628b51c359765eb63b7fb259349705f17ca1bb3304e31400ce4e49a95142d"
+    }
+  }
+}

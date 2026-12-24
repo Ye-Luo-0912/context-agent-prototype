@@ -998,6 +998,35 @@ JSONL 客户端发送 `start` 后，收到 `approval_requested` 会看到工具�
 
 旧检查点缺少 `guide_preferences` 时按空集合读取。写有新字段的检查点和新事件应使用兼容版本读取。Rust 客户端构造 `ResearchRequest` 时为普通调查传 `review: None`，对 `TaskNoteRequest::AssessGuide`、`RuntimeEvent::GuideAssessed`、`ResearchStopReason::TargetLinesRead`、`ResearchStopReason::CollectionIncomplete` 和 `ToolSurfaceOmissionReason::ProviderBudgetFinalization` 补充穷举处理。详见[本次验证与限制](reviews/deliberate-20261224/REPORT.md)。
 
+#### 如何使用剩余的读取机会
+
+`deliberate` 沿用上面的开关。模型收到的导航、评价和研究提示使用本次请求实际开放的函数名。例如在 OpenAI 兼容请求中，`fs.list` 通常显示为 `fs_list`，`fs.read` 显示为 `fs_read`。模型可以直接取用提示中的工具名和参数。Core 仍按内部工具身份、当前权限和参数逐次检查。拼错的名称不会被自动映射或执行。
+
+在符合条件的只读调查中，`evidence_pace` 提供保留一次答复后最多还可调用工具的轮数。它也会在目录列举、搜索或子研究交接后提供一次具体选择。下面是一张可能收到的提示，示例省略说明文字。
+
+```json
+{
+  "basis": "provider",
+  "tool_rounds_before_reply_at_most": 1,
+  "tool": "fs_read",
+  "choose": [{"path":"harbor/dispatch.py"},{"path":"harbor/policy.py"}]
+}
+```
+
+模型可以在同一轮发出两次独立读取，只选其中一项，或已有足够证据时直接作答。每个对象是一次调用的参数。只有完整列出用户明确点名的小目录，或当前可见的原生搜索结果与检索记录吻合时，才提供最多四个路径。搜索结果中未命中的文件、正文中提到的路径和失败调用里的路径不会被当作候选。整批请求都因工具未开放而在执行前被拒绝时，可根据仍然可见的上一次结果再提示一次。分页、隐藏项、截断、审批拒绝或读失败都不会触发这种重试。
+
+`basis=task` 表示上界来自任务决策限制，`basis=provider` 表示可信的当前累计账本给出了更紧或相同的上界。上界包含当前这一轮工具决策，不能保证输入、输出额度或后续请求一定可用。账本未确认、尚有预留或用量未决时，省略这张提示。提示作为 user 消息计入本轮预算，正文最多 768 字节，放不下可以省略。答复能否提交仍按原有证据要求检查。
+
+只剩一次子请求且目标为 `collect` 时，子模型在 `research_goal.batch_arguments` 中看到未完成目标的 `path`、`start_line` 和 `line_count`。子方仍要自己调用 `read_tool`。父模型看到 `research_check` 时，`evidence_pace.uncovered_targets` 可以指出子方未覆盖且父方当前同版原文中也缺少的行，以 `start_line` 和 `end_line` 表示。交接读取失败或换版时不生成这组补读参数。意见、引用和父方直接读取的证明仍分别处理。
+
+#### 评价之后怎样比较实际工作量
+
+唯一匹配的已发布导航在本次指令开场实际展示后，系统可以记录本回合如何取得原文。记录只在非空答复提交后产生。单纯看到提示、提前换指令、取消、失败、仅查到导航、放下导航、补读不齐、评价或写笔记、委派都不能充当成功样本。计入查导航这一路径还要求仅查一次，且之后确实补齐先前缺失的范围。
+
+下次遇到相同问题和同一公开版本时，`project_memory_lead.route_history` 可以给出对照。两边最后一次父请求中可见的直接读取文件、版本、范围和整页标记必须相同。至少各有两条已提交答复，只能有一组符合条件的原文组合。每行按 `columns` 依次列出答复数、已消费父决策、工具调用、列目录或源码搜索，以及本任务做过明确评价之后的答复数。只有一边每次的父决策和工具批次都更少、调用数也不更多，才显示 `lower_work=direct` 或 `guide`。其余显示 `mixed`。单独少一次答复复核没有优势。历史工作量无法证明答案正确、当前源码新鲜或费用更低。模型仍可另选，`defer` 和 `retire` 继续生效。
+
+检查点中的 `guide_outcomes` 最多保留每任务最近八条符合条件的样本。它保存身份、摘要、计数和当时是否已有评价，不保存问题、路径、原文或答案。比较时还可取同一命名会话最多 32 个其他保留任务的记录，不向当前任务转移其评价。清除偏好、淘汰滚动记录和删除历史检查点的语义各自独立。旧检查点缺少本字段时视为空。严格的旧读取器可能拒绝含新字段的检查点，降级前应保留原始会话副本。[验证结果与限制](reviews/evidence-pace-20261224/REPORT.md)
+
 ### 从核算中选择一条候选判断
 
 配合 `FOCUS_AGENT_ANSWER_REVIEW=derive` 和 `FOCUS_AGENT_MEMORY_AUTONOMY=1`，可把 `FOCUS_AGENT_DECISION_NOTES` 设为 `candidate`。独立核验模型可以提出一条经验，明确适用条件、排除的方案和引用的核验项。只有这些项通过算术检查且所引用的文件全部是本回合完整读过的原件，父模型才有机会看到 `decision_candidate`。它是未经证实的建议。

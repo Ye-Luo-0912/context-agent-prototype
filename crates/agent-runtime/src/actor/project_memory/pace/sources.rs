@@ -1,0 +1,313 @@
+//! User-level read options only. Never reopen a directory or show files
+//! merely because they were scanned. A retry is derived exclusively from
+//! the previous visible result, never from rejected tool arguments.
+use super::*;
+use crate::actor::project_memory::startup::plain_path;
+use agent_contracts::{SearchObservation, ToolExecutionFacts, ToolOutput, grep::SearchFilter};
+use std::collections::BTreeSet;
+
+const MAX_OPTIONS: usize = 4;
+
+pub(super) struct Choices {
+    pub paths: Vec<String>,
+    pub search: bool,
+    pub recovery: bool,
+}
+
+fn result_before_refusal(steps: &[TurnFrameStep]) -> Option<(&[TurnFrameStep], bool)> {
+    let index = steps
+        .iter()
+        .rposition(|s| matches!(s, TurnFrameStep::AssistantToolCalls { .. }))?;
+    let TurnFrameStep::AssistantToolCalls {
+        calls,
+        response_state: None,
+        ..
+    } = &steps[index]
+    else {
+        return None;
+    };
+    let results = &steps[index + 1..];
+    if calls.len() != results.len() || !(1..=MAX_OPTIONS).contains(&calls.len()) {
+        return None;
+    }
+    let mut seen = BTreeSet::new();
+    for (call, result) in calls.iter().zip(results) {
+        let TurnFrameStep::ToolResult {
+            output,
+            disposition,
+            ..
+        } = result
+        else {
+            return None;
+        };
+        if output.ok {
+            return Some((steps, false));
+        }
+        if *disposition != ToolResultDisposition::TransientNoPersist
+            || output.failure_class() != Some(agent_contracts::ToolFailureClass::SurfaceUnavailable)
+            || output.metadata["executed"] != false
+            || call.id.is_empty()
+            || call.id != output.call_id
+            || call.name != output.tool_name
+            || !seen.insert(&call.id)
+        {
+            return None;
+        }
+    }
+    Some((&steps[..index], true))
+}
+
+fn listed(output: &ToolOutput, facts: &ToolExecutionFacts, folder: &str) -> Option<Vec<String>> {
+    let count = output.metadata["returned"].as_u64()?;
+    let [touch] = facts.resource_touches() else {
+        return None;
+    };
+    let revision = ContentDigest::sha256_bytes(output.model_content.as_bytes()).to_string();
+    if !(1..=MAX_OPTIONS as u64).contains(&count)
+        || output.metadata["entry_count"] != count
+        || output.metadata["path"] != folder
+        || touch.path != folder
+        || touch.revision.as_ref() != Some(&revision)
+        || output.metadata["revision"] != revision
+        || output.native_execution_facts()?.resource_touches() != facts.resource_touches()
+    {
+        return None;
+    }
+    let mut paths = Vec::new();
+    for line in output.model_content.split('\n') {
+        let leaf = line.strip_prefix("file\t")?;
+        let path = format!("{folder}/{leaf}");
+        if leaf.contains('/') || !plain_path(&path) || paths.contains(&path) {
+            return None;
+        }
+        paths.push(path);
+    }
+    (paths.len() == count as usize).then_some(paths)
+}
+
+fn hits(
+    search: &SearchObservation,
+    body: &str,
+    count: u64,
+    visible: &[FileBodyWindow],
+) -> Option<Vec<String>> {
+    if !search.complete
+        || !search.is_bounded()
+        || !(1..=16).contains(&count)
+        || body.len() > 16384
+        || body.split('\n').count() != count as usize
+    {
+        return None;
+    }
+    let mut paths = BTreeSet::new();
+    for line in body.split('\n') {
+        // The excerpt after the line number is arbitrary workspace data.
+        // Resolve only an exact leading file key in the native observation.
+        let (candidate, tail) = line.split_once(':')?;
+        let (number, _) = tail.split_once(": ")?;
+        let (path, digest) = search.files.get_key_value(candidate)?;
+        if !plain_path(path) || number.parse::<u32>().ok()? == 0 {
+            return None;
+        }
+        let revision = digest.to_string();
+        if !visible.iter().any(|w| {
+            w.path == *path && w.complete && w.covers_file && w.revision.as_ref() == Some(&revision)
+        }) {
+            paths.insert(path.clone());
+        }
+    }
+    (1..=MAX_OPTIONS)
+        .contains(&paths.len())
+        .then(|| paths.into_iter().collect())
+}
+
+fn searched(
+    output: &ToolOutput,
+    facts: &ToolExecutionFacts,
+    args: &serde_json::Value,
+    visible: &[FileBodyWindow],
+) -> Option<Vec<String>> {
+    let search = facts.search_observation()?;
+    let meta = &output.metadata;
+    if output.native_execution_facts()?.search_observation() != Some(search)
+        || meta["hits"] != meta["returned"]
+        || meta["hits_total"] != meta["returned"]
+        || meta["scan_complete"] != true
+        || meta["clipped_hit_lines"] != 0
+        || meta["walk_budget_reached"] != false
+        || meta["scan_batch"] != 1
+        || !args["cursor"].is_null()
+        || !args["scan_continuation"].is_null()
+        || args.to_string().len() > 1024
+    {
+        return None;
+    }
+    let filter: SearchFilter = serde_json::from_value(args.clone()).ok()?;
+    if filter.query_digest(&search.scope, args["pattern"].as_str()?) != search.query {
+        return None;
+    }
+    hits(
+        search,
+        &output.model_content,
+        meta["returned"].as_u64()?,
+        visible,
+    )
+}
+
+pub(super) fn choices(
+    turn: &ActiveTurn,
+    input: &ModelInput,
+    visible: &[FileBodyWindow],
+    folder: Option<&str>,
+) -> Option<Choices> {
+    let all = turn
+        .turn_frame
+        .steps
+        .get(turn.project_recall.lesson_start..)?;
+    let (steps, recovery) = result_before_refusal(all)?;
+    let [
+        ..,
+        TurnFrameStep::AssistantToolCalls {
+            calls,
+            response_state: None,
+            ..
+        },
+        TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            disposition: ToolResultDisposition::PersistObservation,
+            ..
+        },
+    ] = steps
+    else {
+        return None;
+    };
+    let [call] = calls.as_slice() else {
+        return None;
+    };
+    if call.id.is_empty()
+        || call.id != output.call_id
+        || output.tool_name != call.name
+        || !output.ok
+        || output.artifact_ref.is_some()
+        || facts.may_mutate_workspace() != Some(false)
+        || facts.failure_diagnosis().is_some()
+        || facts.approval_refusal().is_some()
+        || output.metadata["scan_incomplete"] != false
+        || output.metadata["has_more"] != false
+        || output.metadata["truncated"] == true
+        || output.metadata["window_truncated"] == true
+    {
+        return None;
+    }
+    let emitted =
+        |s: &TurnFrameStep| matches!(s,TurnFrameStep::ToolResult{output:o,..}if o.call_id==call.id);
+    if all.iter().filter(|s| emitted(s)).count() != 1 {
+        return None;
+    }
+    let mut sent = input.turn_frame.steps.iter().filter(|s| emitted(s));
+    let TurnFrameStep::ToolResult { output: shown, .. } = sent.next()? else {
+        return None;
+    };
+    if sent.next().is_some()
+        || !shown.ok
+        || shown.tool_name != call.name
+        || shown.model_content != output.model_content
+    {
+        return None;
+    }
+    let paths = match call.name.as_str() {
+        "fs.list" if call.arguments["path"] == folder? => listed(output, facts, folder?)?,
+        "search.grep" => searched(output, facts, &call.arguments, visible)?,
+        _ => return None,
+    };
+    Some(Choices {
+        paths,
+        search: call.name == "search.grep",
+        recovery,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agent_contracts::{ToolCall, ToolFailureClass, TurnFrame, tool_failure_output};
+
+    #[test]
+    fn match_only_visible_prefixes_and_exclude_whole_current_pages() {
+        let revision = ContentDigest::sha256_bytes(b"revision");
+        let mut search = SearchObservation {
+            scope: ".".into(),
+            query: revision,
+            files: ["hit.py", "near.py", "other.py", ".hidden.py"]
+                .into_iter()
+                .map(|p| (p.to_string(), revision))
+                .collect(),
+            directories: [(".".into(), revision)].into_iter().collect(),
+            complete: true,
+        };
+        let text = "hit.py:1: other.py:2: fake\nhit.py:4: something\nnear.py:2: match";
+        assert_eq!(hits(&search, text, 3, &[]).unwrap(), ["hit.py", "near.py"]);
+        let mut view = FileBodyWindow {
+            path: "hit.py".into(),
+            revision: Some(revision.to_string()),
+            start_line: Some(1),
+            end_line: Some(5),
+            complete: true,
+            covers_file: true,
+        };
+        assert_eq!(
+            hits(&search, text, 3, std::slice::from_ref(&view)).unwrap(),
+            ["near.py"]
+        );
+        view.complete = false;
+        assert_eq!(hits(&search, text, 3, &[view]).unwrap().len(), 2);
+        assert!(hits(&search, text, 2, &[]).is_none());
+        for invalid in [
+            "other.rs:1: missing",
+            ".hidden.py:4: private",
+            "hit.py:0: invalid",
+            "hit.py:1: ok\nnear.py:3: extra",
+        ] {
+            assert!(hits(&search, invalid, 1, &[]).is_none());
+        }
+        search.complete = false;
+        assert!(hits(&search, text, 3, &[]).is_none());
+    }
+
+    #[test]
+    fn only_paired_never_executed_surface_refusals_allow_an_immediate_retry() {
+        let mut frame = TurnFrame::new("Find the source.");
+        frame.push_tool_calls(vec![ToolCall {
+            id: "a".into(),
+            name: "unavailable".into(),
+            arguments: json!({"path":"not-a-candidate.rs"}),
+        }]);
+        for (class, executed, id, allowed) in [
+            (ToolFailureClass::SurfaceUnavailable, false, "a", true),
+            (ToolFailureClass::SurfaceUnavailable, true, "a", false),
+            (ToolFailureClass::SurfaceUnavailable, false, "b", false),
+            (ToolFailureClass::ApprovalDenied, false, "a", false),
+        ] {
+            let mut tail = frame.clone();
+            tail.push_tool_result_with(
+                tool_failure_output(
+                    id.to_owned(),
+                    "unavailable".to_owned(),
+                    class,
+                    String::new(),
+                    String::new(),
+                    json!({"executed":executed}),
+                ),
+                None,
+                ToolResultDisposition::TransientNoPersist,
+                ToolExecutionFacts::empty(),
+            );
+            assert_eq!(
+                result_before_refusal(&tail.steps)
+                    .is_some_and(|(steps, retry)| retry && steps.is_empty()),
+                allowed
+            );
+        }
+    }
+}
