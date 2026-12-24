@@ -35,6 +35,14 @@ struct ResearchHandoff {
 }
 
 impl ResearchState {
+    pub(super) fn parent_targets(
+        &self,
+    ) -> Option<(&agent_contracts::ResearchReview, &ResearchCoverage)> {
+        let goal = self.choice.as_ref()?.request.review.as_ref()?;
+        let handoff = self.handoff.as_ref()?;
+        (self.closed && handoff.coverage.can_suggest_targets()).then_some((goal, &handoff.coverage))
+    }
+
     pub(super) fn inquiry_decisions(&self, question: &str) -> Option<usize> {
         (self.choice.as_ref()?.request.question == question).then_some(self.decisions)
     }
@@ -134,7 +142,7 @@ impl RuntimeActor {
         Some(note)
     }
 
-    fn research_decisions_used(&self) -> usize {
+    pub(super) fn research_decisions_used(&self) -> usize {
         let round = self.state.turn.as_ref().map_or(0, |turn| turn.model_round);
         self.state
             .task_id
@@ -596,13 +604,6 @@ impl RuntimeActor {
             }
         };
         if parent.is_some() {
-            if let Some(review) = research
-                .choice
-                .as_ref()
-                .and_then(|c| c.request.review.as_ref())
-            {
-                input.current_state_frame.push(history.review_goal(review));
-            }
             let slots = research
                 .limit()
                 .saturating_sub(research.decisions)
@@ -610,9 +611,19 @@ impl RuntimeActor {
             let slots = remaining.as_ref().map_or(slots, |s| {
                 slots.min(s.remaining_forwards().saturating_sub(reserve as u64) as usize)
             });
+            if let Some(review) = research
+                .choice
+                .as_ref()
+                .and_then(|c| c.request.review.as_ref())
+            {
+                let tool = transport.model_tool_name("research.read");
+                input
+                    .current_state_frame
+                    .push(history.review_goal(review, &tool, slots));
+            }
             let mut note=ModelMessage::user(serde_json::json!({
                 "decisions_left_including_this":slots,
-                "guidance": if collection {"Use research.read to batch remaining targets. No final call is needed when coverage is complete."}
+                "guidance": if collection {"Read missing lines together. Collection stops on complete coverage."}
                 else if slots == 1 { "Return your findings now, including any unresolved questions." } else {"Finish early when the evidence is sufficient."}
             }).to_string());
             note.name = Some("research_budget".into());

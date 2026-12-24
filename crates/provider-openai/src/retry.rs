@@ -783,6 +783,10 @@ fn bounded_cache_attempt_limit(current: u32, max_attempts: u32) -> u32 {
 
 #[async_trait]
 impl<T: ModelTransport> ModelTransport for RetryingTransport<T> {
+    fn model_tool_name(&self, canonical: &str) -> String {
+        self.inner.model_tool_name(canonical)
+    }
+
     fn cumulative_budget_feedback(&self) -> Option<agent_contracts::CumulativeBudgetFeedback> {
         self.inner.cumulative_budget_feedback()
     }

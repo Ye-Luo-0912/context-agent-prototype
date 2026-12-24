@@ -3617,12 +3617,19 @@ impl RuntimeActor {
                 .any(|s| s.name == agent_contracts::RESEARCH_REQUEST_TOOL)
             && let Some(config) = self.services.research()
         {
+            let name = agent_contracts::RESEARCH_REQUEST_TOOL;
+            let tool = if self.services.deliberate_guides() {
+                self.services.model_transport().model_tool_name(name)
+            } else {
+                name.to_owned()
+            };
             let extended = self
                 .services
                 .transfer()
                 .then(|| {
                     config.comparison_scope(
                         decisions,
+                        &tool,
                         &final_inputs.actual.body_cache_stats.file_body_windows,
                     )
                 })
@@ -3634,7 +3641,7 @@ impl RuntimeActor {
             };
             let scope = extended
                 .and_then(&mut price)
-                .or_else(|| price(config.scope_message(decisions)));
+                .or_else(|| price(config.scope_message(decisions, &tool)));
             final_inputs.append_priced_state_note(scope, extra_note_limit, wire.as_mut());
         }
         // Research competes only for the room left by current parent evidence.
@@ -3705,6 +3712,7 @@ impl RuntimeActor {
                 final_inputs.actual.body_cache_stats.restored_project_call = Some(call_id);
             }
         }
+        let mut lead_shown = false;
         if let Some(notice) = self
             .startup_hint(
                 &final_inputs.actual.input,
@@ -3715,11 +3723,14 @@ impl RuntimeActor {
             })
             .or_else(|| self.symbol_search_hint(&final_inputs.actual.input))
         {
+            let lead = notice.name.as_deref() == Some("project_memory_lead");
             let notice =
                 final_inputs.price_state_note(notice, extra_note_limit, wire.as_ref(), |input| {
                     self.closeout_body_bytes(input)
                 });
-            final_inputs.append_priced_state_note(notice, extra_note_limit, wire.as_mut());
+            lead_shown =
+                final_inputs.append_priced_state_note(notice, extra_note_limit, wire.as_mut())
+                    && lead;
         }
         if let Some(notice) = self.project_memory_continuation_notice(surface_plan.specs()) {
             let notice =
@@ -4322,6 +4333,19 @@ impl RuntimeActor {
                 });
             final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
         }
+        if materialized.required_misses.is_empty()
+            && !self.round_verification().is_some_and(|p| p.due)
+            && let Some(message) = self.evidence_pace(
+                &final_inputs.actual.input,
+                &final_inputs.actual.body_cache_stats.file_body_windows,
+            )
+        {
+            let priced =
+                final_inputs.price_state_note(message, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+        }
         if let Some(room) = wire.as_ref() {
             let body_bytes = room.body_bytes;
             let reservation = body_bytes.saturating_add(room.overhead);
@@ -4890,6 +4914,11 @@ impl RuntimeActor {
             );
         }
         turn.project_recall.maintenance_offered |= memory_included;
+        if self.services.deliberate_guides()
+            && let Some(owner) = self.state.task_id
+        {
+            turn.stage_route(owner, operation_id, &input, lead_shown);
+        }
         if self.services.transfer()
             && (self.services.range_views() || self.services.adaptive_guides())
         {

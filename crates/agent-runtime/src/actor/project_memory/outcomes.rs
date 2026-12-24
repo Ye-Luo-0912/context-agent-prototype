@@ -1,0 +1,287 @@
+//! Compare routes only when a real lead preceded the work and the same
+//! final evidence reached the parent. Previews and failed turns do not vote.
+use super::*;
+use crate::actor::evidence_review::{admitted_file_window, unique_file_review_source};
+use crate::execution::task_notes::{
+    guide_outcomes::{Comparison, Outcome, Route},
+    observations::Key,
+};
+use agent_contracts::{FileBodyWindow, ResourceFreshness};
+
+pub(super) struct Trace {
+    owner: TaskId,
+    key: Key,
+    revision: u64,
+    question: ContentDigest,
+    after_assessment: bool,
+    decisions: u16,
+    next: Option<OperationId>,
+    // Last unmodified parent reads which survived assembly.
+    pages: Vec<FileBodyWindow>,
+    through: usize,
+}
+
+fn question(turn: &ActiveTurn) -> ContentDigest {
+    ContentDigest::sha256_bytes(turn.turn_frame.user_message.as_bytes())
+}
+
+impl RuntimeActor {
+    pub(super) fn route_comparison(
+        &self,
+        turn: &ActiveTurn,
+        owner: TaskId,
+        key: Key,
+    ) -> Option<Comparison> {
+        turn.execution.task_notes.guide_outcomes.compare(
+            owner,
+            key,
+            question(turn),
+            self.state
+                .tasks
+                .list_records()
+                .iter()
+                .rev()
+                .filter(|t| t.id != owner)
+                .map(|t| (t.id, &t.resume.task_notes.guide_outcomes)),
+        )
+    }
+}
+
+impl ActiveTurn {
+    pub(in crate::actor) fn stage_route(
+        &mut self,
+        owner: TaskId,
+        op: OperationId,
+        input: &ModelInput,
+        lead: bool,
+    ) {
+        let recall = &mut self.project_recall;
+        let current = self.execution.directive_revision;
+        let end = self.turn_frame.steps.len();
+        if recall.directive_revision != Some(current)
+            || self.turn_frame.user_message != input.turn_frame.user_message
+            || end.saturating_sub(recall.lesson_start) > 96
+        {
+            recall.comparison = None;
+            return;
+        }
+        if lead
+            && end == recall.lesson_start
+            && recall.comparison.is_none()
+            && input
+                .current_state_frame
+                .iter()
+                .any(|m| m.name.as_deref() == Some("project_memory_lead"))
+            && let Some((round, entry)) = &recall.directive_offer
+            && *round == self.model_round
+            && entry.related_count == 1
+            && entry.guide_files.is_some()
+            && let Some((revision, binding)) = entry.guide_revision
+        {
+            let key = Key {
+                memory_id: entry.record.memory_id,
+                revision,
+                binding,
+            };
+            recall.comparison = Some(Box::new(Trace {
+                owner,
+                key,
+                revision: current,
+                question: ContentDigest::sha256_bytes(self.turn_frame.user_message.as_bytes()),
+                after_assessment: self
+                    .execution
+                    .task_notes
+                    .guide_preferences
+                    .get(owner, key)
+                    .is_some(),
+                decisions: 0,
+                next: None,
+                pages: Vec::new(),
+                through: end,
+            }));
+        }
+        let Some(trace) = recall.comparison.as_mut() else {
+            return;
+        };
+        if trace.owner != owner || trace.revision != current || trace.next.is_some() {
+            recall.comparison = None;
+            return;
+        }
+        trace.next = Some(op);
+        trace.through = end;
+        trace.pages.clear();
+        for step in &self.turn_frame.steps[recall.lesson_start..] {
+            let TurnFrameStep::ToolResult {
+                output,
+                facts: Some(facts),
+                disposition: ToolResultDisposition::PersistObservation,
+                ..
+            } = step
+            else {
+                continue;
+            };
+            if output.tool_name != "fs.read" {
+                continue;
+            }
+            let Some(w) = admitted_file_window(output, facts) else {
+                continue;
+            };
+            if output.artifact_ref.is_none()
+                && unique_file_review_source(&self.turn_frame, &output.call_id).is_some()
+                && unique_file_review_source(&input.turn_frame, &output.call_id)
+                    .is_some_and(|(sent, _)| sent.model_content == output.model_content)
+                && !trace.pages.contains(&w)
+            {
+                trace.pages.push(w);
+                if trace.pages.len() > MAX_TASK_NOTE_SOURCES {
+                    trace.pages.clear();
+                    break;
+                }
+            }
+        }
+    }
+
+    pub(super) fn consume_route(&mut self, op: OperationId) {
+        let Some(t) = self.project_recall.comparison.as_mut() else {
+            return;
+        };
+        if t.next.take() != Some(op)
+            || t.revision != self.execution.directive_revision
+            || t.through != self.turn_frame.steps.len()
+        {
+            self.project_recall.comparison = None;
+            return;
+        }
+        t.decisions = t.decisions.saturating_add(1);
+        t.pages
+            .retain(|w| self.view_usage.pressure.previous().contains(w));
+    }
+
+    pub(in crate::actor) fn record_route_after_commit(&mut self, owner: Option<TaskId>) {
+        let Some(trace) = self.project_recall.comparison.take() else {
+            return;
+        };
+        if self.turn_state != TurnState::Committed
+            || !self.nonempty_reply_emitted
+            || owner != Some(trace.owner)
+            || trace.next.is_some()
+            || trace.through != self.turn_frame.steps.len()
+            || trace.pages.is_empty()
+            || trace.revision != self.execution.directive_revision
+            || trace.question != question(self)
+        {
+            return;
+        }
+        let Some(steps) = self
+            .turn_frame
+            .steps
+            .get(self.project_recall.lesson_start..)
+        else {
+            return;
+        };
+        let mut batches = 0u16;
+        let mut calls = 0u16;
+        let mut searches = 0u16;
+        let mut lookups = 0;
+        let mut seen = std::collections::BTreeSet::new();
+        let mut pending = std::collections::BTreeMap::new();
+        for step in steps {
+            match step {
+                TurnFrameStep::AssistantToolCalls { calls: batch, .. } => {
+                    if batch.is_empty() || !pending.is_empty() || batch.len() > 96 {
+                        return;
+                    }
+                    batches += 1;
+                    for c in batch {
+                        if c.id.is_empty() || !seen.insert(c.id.as_str()) {
+                            return;
+                        }
+                        pending.insert(c.id.as_str(), c.name.as_str());
+                        match c.name.as_str() {
+                            "fs.read" => {}
+                            "fs.list" | "search.grep" => searches += 1,
+                            PROJECT_MEMORY_TOOL if c.arguments["op"] == "search" => lookups += 1,
+                            "capability.manage"
+                                if matches!(
+                                    c.arguments["op"].as_str(),
+                                    Some("search" | "inspect" | "load" | "find_load")
+                                ) => {}
+                            _ => return,
+                        }
+                        calls += 1;
+                    }
+                }
+                TurnFrameStep::ToolResult {
+                    output,
+                    facts,
+                    disposition,
+                    ..
+                } => {
+                    if !output.ok
+                        || pending.remove(output.call_id.as_str())
+                            != Some(output.tool_name.as_str())
+                        || facts.as_ref().is_some_and(|f| {
+                            f.approval_refusal().is_some()
+                                || f.failure_diagnosis().is_some()
+                                || f.may_mutate_workspace() == Some(true)
+                        })
+                    {
+                        return;
+                    }
+                    // A disappeared or clipped page would make a longer route
+                    // look like a route which acquired less evidence.
+                    if output.tool_name == "fs.read"
+                        && (*disposition != ToolResultDisposition::PersistObservation
+                            || output.artifact_ref.is_some()
+                            || !facts
+                                .as_ref()
+                                .and_then(|f| admitted_file_window(output, f))
+                                .is_some_and(|w| trace.pages.contains(&w)))
+                    {
+                        return;
+                    }
+                }
+            }
+        }
+        if !pending.is_empty() {
+            return;
+        }
+        let route = match lookups {
+            0 => Route::Direct,
+            1 if self
+                .project_recall
+                .guide_visit
+                .as_ref()
+                .is_some_and(|v| v.filled(trace.owner, trace.key)) =>
+            {
+                Route::Guide
+            }
+            _ => return,
+        };
+        let mut scope = Vec::new();
+        for w in &trace.pages {
+            let Some(f) = self.execution.fact_for(&w.path) else {
+                return;
+            };
+            if f.freshness != ResourceFreshness::Fresh || w.revision.as_ref() != Some(&f.digest) {
+                return;
+            }
+            scope.push((&w.path, &f.digest, w.start_line, w.end_line, w.covers_file));
+        }
+        scope.sort();
+        let evidence = ContentDigest::sha256_bytes(serde_json::json!(scope).to_string().as_bytes());
+        self.execution.task_notes.guide_outcomes.record(Outcome {
+            owner: trace.owner,
+            turn: self.turn_id,
+            key: trace.key,
+            question: trace.question,
+            evidence,
+            route,
+            decisions: trace.decisions,
+            batches,
+            tools: calls,
+            searches,
+            after_assessment: trace.after_assessment,
+        });
+    }
+}

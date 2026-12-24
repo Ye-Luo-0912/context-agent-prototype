@@ -131,6 +131,19 @@ impl RuntimeActor {
 
     pub(in crate::actor) fn symbol_search_hint(&self, input: &ModelInput) -> Option<ModelMessage> {
         let (search, reason) = self.symbol_search(input)?;
+        if self.services.deliberate_guides() {
+            let mut note=ModelMessage::user(serde_json::json!({
+                "tool":self.services.model_transport().model_tool_name("search.grep"),
+                "find_source":search,
+                "optional": match reason {
+                    SearchReason::ReadFailed=>"The file read failed. Locate the symbol with this available tool. Verify matches.",
+                    SearchReason::Changed=>"Recheck complete changed sources. Use this search for current implementations.",
+                    _=>"Search the workspace directly if needed. Verify matches within the requested scope."
+                }
+            }).to_string());
+            note.name = Some("source_lookup".into());
+            return Some(note);
+        }
         let optional = match reason {
             SearchReason::Initial => {
                 "If you need locations, use the available workspace text search. Capability discovery lists tools. Respect the requested scope and verify relevant matches."
@@ -331,6 +344,21 @@ impl RuntimeActor {
                     "For direct workspace text search, use find_source within the requested scope. Capability discovery only lists tools."
                 );
             }
+            if self.services.deliberate_guides() {
+                let transport = self.services.model_transport();
+                detail["lookup_tool"] =
+                    serde_json::json!(transport.model_tool_name(PROJECT_MEMORY_TOOL));
+                if detail.get("find_source").is_some() {
+                    detail["search_tool"] =
+                        serde_json::json!(transport.model_tool_name("search.grep"));
+                    detail.as_object_mut()?.remove("alternative");
+                }
+                if entry.related_count == 1 {
+                    detail["optional"] = serde_json::json!(
+                        "Use lookup if helpful, or inspect sources directly. Verify current contents."
+                    );
+                }
+            }
             // Before the model decides to look up a unique guide it may
             // compare its own past use to a direct search. This projection
             // never loads a source or records a visit.
@@ -363,6 +391,33 @@ impl RuntimeActor {
                     detail["optional"] = serde_json::json!(reason);
                     detail["task_preference"] = serde_json::json!(verdict);
                     detail.as_object_mut()?.remove("alternative");
+                }
+                if self.services.deliberate_guides()
+                    && basis == "directive"
+                    && let Some(prior) = self.route_comparison(turn, owner, key)
+                {
+                    // A long symbol or a narrow note budget must not turn
+                    // optional historical evidence into a lost action.
+                    let without_history = detail.clone();
+                    let deferred = detail["task_preference"] == "defer";
+                    detail["optional"] = serde_json::json!(match prior.lower_work {
+                        "direct" =>
+                            "Direct inspection took fewer decisions for matching file reads. Try it if still applicable.",
+                        "guide" if !deferred =>
+                            "Guide lookup took fewer decisions for matching file reads. Verify current sources.",
+                        _ if deferred =>
+                            "Prefer direct inspection as requested. The comparison is historical only.",
+                        _ =>
+                            "No consistent cost advantage for matching file reads. Choose by relevance.",
+                    });
+                    detail["route_history"] = serde_json::json!(prior);
+                    detail["sources_checked_now"] = serde_json::json!(false);
+                    if detail.to_string().len() > 768 {
+                        detail.as_object_mut()?.remove("matched_terms");
+                    }
+                    if detail.to_string().len() > 768 {
+                        detail = without_history;
+                    }
                 }
                 let stats = self.guide_summary(turn, owner, key);
                 if stats.lookups > 0 {

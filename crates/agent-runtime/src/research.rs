@@ -121,9 +121,9 @@ impl ResearchConfig {
         self
     }
 
-    pub(crate) fn scope_message(&self, decisions: usize) -> ModelMessage {
+    pub(crate) fn scope_message(&self, decisions: usize, tool: &str) -> ModelMessage {
         let mut scope = json!({
-            "tool": agent_contracts::RESEARCH_REQUEST_TOOL,
+            "tool":tool,
             "optional": true, "available_paths":self.paths, "max_child_decisions":decisions,
         });
         if decisions == 1 {
@@ -139,6 +139,7 @@ impl ResearchConfig {
     pub(crate) fn comparison_scope(
         &self,
         decisions: usize,
+        tool: &str,
         visible: &[agent_contracts::FileBodyWindow],
     ) -> Option<ModelMessage> {
         let mut whole = Vec::new();
@@ -157,7 +158,7 @@ impl ResearchConfig {
             return None;
         }
         let mut scope = json!({
-            "tool":agent_contracts::RESEARCH_REQUEST_TOOL,"optional":true,"available_paths":self.paths,
+            "tool":tool,"optional":true,"available_paths":self.paths,
             "max_child_decisions":decisions,"whole_in_parent":whole,"part_in_parent":partial,
             "guidance":"One-based path positions in this request. Delegate only a gap or an independent check worth the shared decisions. Skip if supported."
         });

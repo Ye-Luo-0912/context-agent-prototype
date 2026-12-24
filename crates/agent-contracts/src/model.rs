@@ -1412,6 +1412,13 @@ pub fn completion_validity(
 pub trait ModelTransport: Send + Sync {
     fn capabilities(&self) -> ModelCapabilities;
 
+    /// Exact spelling used by this transport for an already selected tool.
+    /// Presentation only. Admission and tool identity keep the canonical ID.
+    /// This accessor must not perform I/O or change the request.
+    fn model_tool_name(&self, canonical: &str) -> String {
+        canonical.to_owned()
+    }
+
     /// Optional configured cache behavior, independent of model aliases.
     fn cache_capabilities(&self) -> Option<crate::ModelCacheCapabilities> {
         None

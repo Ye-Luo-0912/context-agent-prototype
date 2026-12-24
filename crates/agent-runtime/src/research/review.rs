@@ -66,32 +66,50 @@ impl ResearchHistory {
         self.coverage.collection_complete(goal)
     }
 
-    pub(crate) fn review_goal(&self, goal: &ResearchReview) -> ModelMessage {
-        let rows = goal
-            .targets
-            .iter()
-            .map(|r| {
-                let state = self.coverage.covers_target(r);
-                json!([r.path, r.start_line, r.end_line, state])
-            })
-            .collect::<Vec<_>>();
+    pub(crate) fn review_goal(
+        &self,
+        goal: &ResearchReview,
+        read_tool: &str,
+        slots: usize,
+    ) -> ModelMessage {
         let guidance = match goal.intent {
-            ResearchIntent::Collect => {
-                "Batch the requested lines with research.read. Stop on complete coverage. No interpretation required."
-            }
+            ResearchIntent::Collect => "Batch remaining targets. No interpretation required.",
             ResearchIntent::Challenge => {
                 "Try to disprove the hypothesis. Inspect the targets and relevant exceptions independently. Finish with JSON {\"verdict\":\"supports|contradicts|unresolved\",\"claims\":[[\"path\",1,2,\"reason\"]],\"open\":[]}. Cite 1-3 complete lines per claim. State gaps."
             }
         };
-        named(
-            "research_goal",
-            json!({
-                "intent":goal.intent,"hypothesis":goal.hypothesis,
-                "columns":["path","first","last","already_read"],"targets":rows,
-                "guidance":guidance,
-            })
-            .to_string(),
-        )
+        let mut data = json!({
+            "intent":goal.intent,"hypothesis":goal.hypothesis,
+            "read_tool":read_tool,"guidance":guidance,
+        });
+        if slots == 1 && goal.intent == ResearchIntent::Collect {
+            let calls = goal
+                .targets
+                .iter()
+                .filter(|r| r.valid() && !self.coverage.covers_target(r))
+                .map(|r| {
+                    json!({"path":r.path,"start_line":r.start_line,
+                    "line_count":r.end_line-r.start_line+1})
+                })
+                .collect::<Vec<_>>();
+            data["batch_arguments"] = json!(calls);
+        } else {
+            data["columns"] = json!(["path", "first", "last", "already_read"]);
+            data["targets"] = Value::Array(
+                goal.targets
+                    .iter()
+                    .map(|r| {
+                        json!([
+                            r.path,
+                            r.start_line,
+                            r.end_line,
+                            self.coverage.covers_target(r)
+                        ])
+                    })
+                    .collect(),
+            );
+        }
+        named("research_goal", data.to_string())
     }
 }
 
@@ -109,6 +127,70 @@ pub(super) struct Targets<'a> {
 }
 
 impl ResearchCoverage {
+    pub(crate) fn can_suggest_targets(&self) -> bool {
+        !self.source_changed && self.failed_reads == 0 && self.has_reads()
+    }
+
+    /// A target position is untrusted, even after a sibling page was
+    /// revalidated. Return only the intervals not accounted for by the
+    /// child or by complete same-version windows in this parent request.
+    pub(crate) fn missing_for_parent(
+        &self,
+        goal: &ResearchReview,
+        visible: &[agent_contracts::FileBodyWindow],
+        current: impl Fn(&str) -> Option<String>,
+    ) -> Vec<GuideRange> {
+        let mut result = Vec::<GuideRange>::new();
+        if !self.can_suggest_targets() {
+            return result;
+        }
+        for r in &goal.targets {
+            if !r.valid() || !self.allowed_paths.contains(&r.path) {
+                continue;
+            }
+            let source = self.sources.get(&r.path);
+            let previous = source.map(|s| s.revision.to_string());
+            let parent = current(&r.path);
+            if let (Some(a), Some(b)) = (&previous, &parent)
+                && a != b
+            {
+                continue;
+            }
+            let revision = previous.or(parent);
+            for line in r.start_line..=r.end_line {
+                if source.is_some_and(|s| s.covers(line as usize, line as usize))
+                    || visible
+                        .iter()
+                        .take(agent_contracts::MAX_VISIBLE_BODY_WINDOWS)
+                        .any(|w| {
+                            // A whole short file cannot attest to lines beyond EOF.
+                            w.path == r.path
+                                && w.complete
+                                && revision.is_some()
+                                && w.revision == revision
+                                && w.start_line.is_some_and(|n| n <= line)
+                                && w.end_line.is_some_and(|n| n >= line)
+                        })
+                {
+                    continue;
+                }
+                if let Some(last) = result.last_mut()
+                    && last.path == r.path
+                    && last.end_line.checked_add(1) == Some(line)
+                {
+                    last.end_line = line;
+                } else {
+                    result.push(GuideRange {
+                        path: r.path.clone(),
+                        start_line: line,
+                        end_line: line,
+                    });
+                }
+            }
+        }
+        result
+    }
+
     fn covers_target(&self, r: &GuideRange) -> bool {
         r.valid()
             && !self.source_changed
@@ -290,6 +372,57 @@ mod tests {
             )]),
         };
         (coverage, BTreeMap::from([(path, body)]))
+    }
+
+    #[test]
+    fn suggestions_subtract_only_matching_complete_lines_and_never_invent_eof() {
+        let (mut coverage, _) = sample();
+        let mut goal = request(ResearchIntent::Collect).review.unwrap();
+        goal.targets[0].start_line = 3;
+        goal.targets[0].end_line = 5;
+        let file = "state.py";
+        let revision = coverage.sources[file].revision.to_string();
+        let page = agent_contracts::FileBodyWindow {
+            path: file.into(),
+            revision: Some(revision.clone()),
+            start_line: Some(1),
+            end_line: Some(4),
+            covers_file: true,
+            complete: true,
+        };
+        let remaining = |c: &ResearchCoverage, w: &agent_contracts::FileBodyWindow| {
+            c.missing_for_parent(&goal, std::slice::from_ref(w), |_| Some(revision.clone()))
+                .into_iter()
+                .map(|r| (r.start_line, r.end_line))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(remaining(&coverage, &page), [(5, 5)]);
+        for bad in [
+            agent_contracts::FileBodyWindow {
+                revision: Some("stale".into()),
+                ..page.clone()
+            },
+            agent_contracts::FileBodyWindow {
+                complete: false,
+                ..page.clone()
+            },
+            agent_contracts::FileBodyWindow {
+                path: "other".into(),
+                ..page.clone()
+            },
+        ] {
+            assert_eq!(remaining(&coverage, &bad), [(4, 5)]);
+        }
+        assert!(
+            coverage
+                .missing_for_parent(&goal, &[], |_| Some("changed".into()))
+                .is_empty()
+        );
+        coverage.failed_reads = 1;
+        assert!(remaining(&coverage, &page).is_empty());
+        coverage.failed_reads = 0;
+        coverage.source_changed = true;
+        assert!(remaining(&coverage, &page).is_empty());
     }
 
     #[test]

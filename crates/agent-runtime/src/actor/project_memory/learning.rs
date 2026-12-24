@@ -210,6 +210,7 @@ impl ActiveTurn {
 
     pub(in crate::actor) fn consume_learning(&mut self, op: OperationId) {
         self.consume_guide_reads(op);
+        self.consume_route(op);
         let recall = &mut self.project_recall;
         recall.assessment_offer = None;
         let Some(staged) = recall.staged.as_mut() else {

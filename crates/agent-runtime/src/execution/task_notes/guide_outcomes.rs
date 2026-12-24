@@ -1,0 +1,383 @@
+//! Only committed, nonempty replies with the same task text and exact
+//! native file windows can contribute to this comparison. No question,
+//! path, body, answer, score or grant is retained here.
+use super::observations::Key;
+use super::*;
+
+const RETAINED: usize = 8;
+const MAX_STEPS: u16 = 96;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Route {
+    Direct,
+    Guide,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Outcome {
+    pub owner: TaskId,
+    pub turn: TurnId,
+    pub key: Key,
+    pub question: ContentDigest,
+    pub evidence: ContentDigest,
+    pub route: Route,
+    pub decisions: u16,
+    pub batches: u16,
+    pub tools: u16,
+    pub searches: u16,
+    pub after_assessment: bool,
+}
+
+impl Outcome {
+    fn valid(&self) -> bool {
+        !self.owner.0.is_nil()
+            && !self.turn.0.is_nil()
+            && self.key.revision > 0
+            && (2..=MAX_STEPS + 1).contains(&self.decisions)
+            && (1..=MAX_STEPS).contains(&self.tools)
+            && (1..=self.tools).contains(&self.batches)
+            && self.decisions > self.batches
+            && self.batches + self.tools <= MAX_STEPS
+            && self.searches < self.tools
+            && (self.route != Route::Guide || self.tools >= self.searches + 2)
+    }
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub(crate) struct History(VecDeque<Outcome>);
+
+#[derive(Default)]
+struct Costs {
+    cases: u16,
+    decisions: u32,
+    tools: u32,
+    searches: u32,
+    rated_here: u16,
+    low: Option<(u16, u16, u16)>,
+    high: (u16, u16, u16),
+}
+
+impl Costs {
+    fn add(&mut self, x: &Outcome, owner: TaskId) {
+        self.cases += 1;
+        self.decisions += u32::from(x.decisions);
+        self.tools += u32::from(x.tools);
+        self.searches += u32::from(x.searches);
+        self.rated_here += u16::from(x.owner == owner && x.after_assessment);
+        let (a, b, c) = self.low.unwrap_or((u16::MAX, u16::MAX, u16::MAX));
+        self.low = Some((a.min(x.decisions), b.min(x.tools), c.min(x.batches)));
+        self.high = (
+            self.high.0.max(x.decisions),
+            self.high.1.max(x.tools),
+            self.high.2.max(x.batches),
+        );
+    }
+
+    fn consistently_lower(&self, other: &Self) -> bool {
+        // An omitted final review alone cannot count as navigation savings.
+        other
+            .low
+            .is_some_and(|(d, t, b)| self.high.0 < d && self.high.1 <= t && self.high.2 < b)
+    }
+
+    fn totals(&self) -> [u32; 5] {
+        [
+            u32::from(self.cases),
+            self.decisions,
+            self.tools,
+            self.searches,
+            u32::from(self.rated_here),
+        ]
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) struct Comparison {
+    columns: [&'static str; 5],
+    direct: [u32; 5],
+    guide: [u32; 5],
+    pub lower_work: &'static str,
+}
+
+impl History {
+    pub(super) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+    pub(super) fn validate(&self, owner: Option<TaskId>) -> Result<(), String> {
+        let mut seen = HashSet::new();
+        if self.0.len() > RETAINED
+            || self.0.iter().any(|v| {
+                !v.valid() || owner.is_some_and(|id| id != v.owner) || !seen.insert(v.turn)
+            })
+        {
+            return Err("invalid guide outcome history".into());
+        }
+        Ok(())
+    }
+
+    pub(crate) fn record(&mut self, row: Outcome) {
+        if !row.valid()
+            || self
+                .0
+                .iter()
+                .any(|v| v.turn == row.turn || v.owner != row.owner)
+        {
+            return;
+        }
+        if self.0.len() == RETAINED {
+            self.0.pop_front();
+        }
+        self.0.push_back(row);
+    }
+
+    pub(crate) fn compare<'a>(
+        &'a self,
+        owner: TaskId,
+        key: Key,
+        question: ContentDigest,
+        others: impl Iterator<Item = (TaskId, &'a History)>,
+    ) -> Option<Comparison> {
+        let mut tasks = HashSet::new();
+        let mut turns = HashSet::new();
+        let mut groups = HashMap::<ContentDigest, (Costs, Costs)>::new();
+        for (task, h) in std::iter::once((owner, self)).chain(others.take(32)) {
+            if !tasks.insert(task) {
+                continue;
+            }
+            for x in
+                h.0.iter()
+                    .filter(|v| v.owner == task && v.key == key && v.question == question)
+            {
+                if !turns.insert(x.turn) {
+                    continue;
+                }
+                let (direct, guide) = groups.entry(x.evidence).or_default();
+                match x.route {
+                    Route::Direct => direct,
+                    Route::Guide => guide,
+                }
+                .add(x, owner);
+            }
+        }
+        // Do not select a convenient subgroup when there are competing
+        // comparable evidence sets. A single example cannot steer discovery.
+        let mut pairs = groups
+            .into_values()
+            .filter(|(d, g)| d.cases >= 2 && g.cases >= 2);
+        let (direct, guide) = pairs.next()?;
+        if pairs.next().is_some() {
+            return None;
+        }
+        Some(Comparison {
+            columns: [
+                "replies",
+                "decisions",
+                "tools",
+                "searches",
+                "after_rating_here",
+            ],
+            direct: direct.totals(),
+            guide: guide.totals(),
+            lower_work: if direct.consistently_lower(&guide) {
+                "direct"
+            } else if guide.consistently_lower(&direct) {
+                "guide"
+            } else {
+                "mixed"
+            },
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn digest(s: &str) -> ContentDigest {
+        ContentDigest::sha256_bytes(s.as_bytes())
+    }
+
+    fn case(owner: TaskId, route: Route, batches: u16, tools: u16) -> Outcome {
+        Outcome {
+            owner,
+            turn: TurnId::new(),
+            key: Key {
+                memory_id: digest("guide"),
+                revision: 1,
+                binding: digest("sources"),
+            },
+            question: digest("which?"),
+            evidence: digest("same final pages"),
+            route,
+            decisions: batches + 1,
+            tools,
+            batches,
+            searches: 0,
+            after_assessment: true,
+        }
+    }
+
+    fn twice(h: &mut History, row: &Outcome) {
+        for _ in 0..2 {
+            h.record(Outcome {
+                turn: TurnId::new(),
+                ..row.clone()
+            });
+        }
+    }
+
+    #[test]
+    fn lower_work_requires_fewer_batches_and_decisions_without_more_tools() {
+        let owner = TaskId::new();
+        let guide = case(owner, Route::Guide, 2, 3);
+        let compare = |direct: &Outcome| {
+            let mut h = History::default();
+            twice(&mut h, &guide);
+            twice(&mut h, direct);
+            h.compare(owner, guide.key, guide.question, std::iter::empty())
+                .unwrap()
+                .lower_work
+        };
+        assert_eq!(compare(&case(owner, Route::Direct, 1, 2)), "direct");
+        assert_eq!(compare(&case(owner, Route::Direct, 3, 3)), "guide");
+        assert_eq!(compare(&case(owner, Route::Direct, 1, 4)), "mixed");
+        let mut reviewed = case(owner, Route::Direct, 2, 3);
+        reviewed.decisions += 1;
+        assert_eq!(compare(&reviewed), "mixed");
+        let mut h = History::default();
+        twice(&mut h, &guide);
+        twice(&mut h, &case(owner, Route::Direct, 1, 2));
+        h.record(reviewed);
+        assert_eq!(
+            h.compare(owner, guide.key, guide.question, std::iter::empty())
+                .unwrap()
+                .lower_work,
+            "mixed"
+        );
+    }
+
+    #[test]
+    fn comparison_is_bound_to_one_question_publication_and_exact_evidence_set() {
+        let owner = TaskId::new();
+        let other = TaskId::new();
+        let direct = case(owner, Route::Direct, 1, 2);
+        let guide = case(other, Route::Guide, 2, 3);
+        let mut here = History::default();
+        let mut there = History::default();
+        twice(&mut here, &direct);
+        there.record(guide.clone());
+        let compare = |h: &History, g: &History| {
+            h.compare(
+                owner,
+                guide.key,
+                guide.question,
+                [(other, g), (other, g)].into_iter(),
+            )
+        };
+        assert!(compare(&here, &there).is_none());
+        for different in [
+            Outcome {
+                question: digest("other"),
+                ..guide.clone()
+            },
+            Outcome {
+                key: Key {
+                    revision: 2,
+                    ..guide.key
+                },
+                ..guide.clone()
+            },
+            Outcome {
+                key: Key {
+                    binding: digest("changed"),
+                    ..guide.key
+                },
+                ..guide.clone()
+            },
+            Outcome {
+                evidence: digest("other pages"),
+                ..guide.clone()
+            },
+        ] {
+            let mut changed = there.clone();
+            twice(&mut changed, &different);
+            assert!(compare(&here, &changed).is_none());
+        }
+        there.record(Outcome {
+            turn: TurnId::new(),
+            ..guide.clone()
+        });
+        let report = compare(&here, &there).unwrap();
+        assert_eq!(report.direct, [2, 4, 4, 0, 2]);
+        assert_eq!(report.guide, [2, 6, 6, 0, 0]);
+        twice(
+            &mut here,
+            &Outcome {
+                evidence: digest("new pages"),
+                ..direct
+            },
+        );
+        twice(
+            &mut there,
+            &Outcome {
+                evidence: digest("new pages"),
+                ..guide.clone()
+            },
+        );
+        assert!(compare(&here, &there).is_none());
+    }
+
+    #[test]
+    fn restored_outcomes_have_bounded_identity_checked_costs() {
+        let owner = TaskId::new();
+        let mut h = History::default();
+        let first = case(owner, Route::Direct, 1, 1);
+        h.record(first.clone());
+        h.record(first.clone());
+        h.record(case(TaskId::new(), Route::Guide, 2, 3));
+        assert_eq!(h.0.len(), 1);
+        assert!(h.validate(Some(TaskId::new())).is_err());
+        for _ in 0..RETAINED {
+            h.record(case(owner, Route::Guide, 2, 3));
+        }
+        assert_eq!(h.0.len(), RETAINED);
+        assert!(!h.0.contains(&first));
+        h.validate(Some(owner)).unwrap();
+        h.0.push_front(first.clone());
+        assert!(h.validate(Some(owner)).is_err());
+        h.0.pop_back();
+        h.0[1] = first.clone();
+        assert!(h.validate(None).is_err());
+        for bad in [
+            Outcome {
+                batches: 2,
+                ..first.clone()
+            },
+            Outcome {
+                decisions: 1,
+                ..first.clone()
+            },
+            Outcome {
+                route: Route::Guide,
+                ..first.clone()
+            },
+            Outcome {
+                searches: 1,
+                ..first.clone()
+            },
+            Outcome {
+                tools: u16::MAX,
+                ..first.clone()
+            },
+        ] {
+            assert!(
+                History(VecDeque::from([bad]))
+                    .validate(Some(owner))
+                    .is_err()
+            );
+        }
+    }
+}

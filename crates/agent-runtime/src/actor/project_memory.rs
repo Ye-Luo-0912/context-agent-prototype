@@ -18,6 +18,8 @@ mod calculation;
 pub(super) mod guide;
 mod investigation;
 pub(super) mod learning;
+mod outcomes;
+mod pace;
 mod source_rule;
 mod startup;
 pub(super) mod watch;
@@ -53,6 +55,8 @@ pub(super) struct ProjectRecall {
     // At most two consumed publications on the current directive. No bodies.
     consultations: VecDeque<guide::management::Consulted>,
     assessment_offer: Option<Box<guide::management::Offer>>,
+    // Only active between the initial opportunity and this turn's commit.
+    comparison: Option<Box<outcomes::Trace>>,
 }
 
 impl ProjectRecall {

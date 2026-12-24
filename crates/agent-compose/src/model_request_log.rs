@@ -127,6 +127,10 @@ pub(crate) struct SharedModelTransport(pub Arc<dyn ModelTransport>);
 
 #[async_trait]
 impl ModelTransport for SharedModelTransport {
+    fn model_tool_name(&self, canonical: &str) -> String {
+        self.0.model_tool_name(canonical)
+    }
+
     fn cache_capabilities(&self) -> Option<agent_contracts::ModelCacheCapabilities> {
         self.0.cache_capabilities()
     }
@@ -236,6 +240,10 @@ pub fn with_debug_model_request_log(
 
 #[async_trait]
 impl ModelTransport for DebugModelRequestTransport {
+    fn model_tool_name(&self, canonical: &str) -> String {
+        self.inner.model_tool_name(canonical)
+    }
+
     fn cache_capabilities(&self) -> Option<agent_contracts::ModelCacheCapabilities> {
         self.inner.cache_capabilities()
     }
@@ -281,6 +289,10 @@ mod tests {
     struct Recorder(Mutex<Vec<ModelRequest>>);
     #[async_trait]
     impl ModelTransport for Recorder {
+        fn model_tool_name(&self, canonical: &str) -> String {
+            format!("api_{}", canonical.replace('.', "_"))
+        }
+
         fn capabilities(&self) -> ModelCapabilities {
             ModelCapabilities::default()
         }
@@ -315,6 +327,8 @@ mod tests {
         let recorder = Arc::new(Recorder::default());
         let transport =
             DebugModelRequestTransport::new(recorder.clone(), directory.path().to_owned());
+        let transport = SharedModelTransport(Arc::new(transport));
+        assert_eq!(transport.model_tool_name("test.read"), "api_test_read");
         let input = request();
         let expected = serde_json::to_value(&input).unwrap();
         assert_eq!(

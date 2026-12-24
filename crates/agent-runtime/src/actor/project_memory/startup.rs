@@ -55,19 +55,11 @@ fn entry<'a>(text: &'a str, attempted: Option<&str>) -> Option<Entry<'a>> {
 // not force a discretionary answer on an extension, a pending reservation
 // or a ledger with unsettled usage.
 fn last_settled_slot(feedback: agent_contracts::CumulativeBudgetFeedback) -> bool {
-    let f = feedback.sanitized();
-    f.state == agent_contracts::CumulativeBudgetState::Current
-        && f.snapshot.is_some_and(|s| {
-            s.requests_used > 0
-                && s.remaining_forwards() == 1
-                && s.unknown_requests == 0
-                && s.input_reserved == 0
-                && s.output_reserved == 0
-                && !s.exhausted()
-        })
+    super::pace::settled(feedback)
+        .is_some_and(|s| s.requests_used > 0 && s.remaining_forwards() == 1)
 }
 
-fn only_inspection(steps: &[TurnFrameStep]) -> bool {
+fn only_inspection(steps: &[TurnFrameStep], checked_handoff: bool) -> bool {
     if steps.is_empty() || steps.len() > 128 {
         return false;
     }
@@ -102,6 +94,13 @@ fn only_inspection(steps: &[TurnFrameStep]) -> bool {
                     continue;
                 }
                 if output.ok && output.tool_name == "capability.manage" {
+                    continue;
+                }
+                if checked_handoff
+                    && output.ok
+                    && output.tool_name == agent_contracts::RESEARCH_REQUEST_TOOL
+                {
+                    observed = true;
                     continue;
                 }
                 let Some(f) = facts else { return false };
@@ -203,15 +202,19 @@ fn directory_retry(steps: &[TurnFrameStep], path: &str) -> bool {
 
 impl RuntimeActor {
     pub(in crate::actor) fn last_investigation_request(&self) -> bool {
-        if !self.services.deliberate_guides()
-            || !self.autonomous_enabled()
-            || self.state.recovery_required
-            || self.state.autonomous_require_verified_completion
-            || !self
+        self.inspection_context(false)
+            && self
                 .services
                 .model_transport()
                 .cumulative_budget_feedback()
                 .is_some_and(last_settled_slot)
+    }
+
+    pub(super) fn inspection_context(&self, allow_start: bool) -> bool {
+        if !self.services.deliberate_guides()
+            || !self.autonomous_enabled()
+            || self.state.recovery_required
+            || self.state.autonomous_require_verified_completion
         {
             return false;
         }
@@ -235,7 +238,13 @@ impl RuntimeActor {
                 .turn_frame
                 .steps
                 .get(turn.project_recall.lesson_start..)
-                .is_some_and(only_inspection)
+                .is_some_and(|steps| {
+                    allow_start && steps.is_empty()
+                        || only_inspection(
+                            steps,
+                            allow_start && turn.research.parent_targets().is_some(),
+                        )
+                })
     }
     fn startup_entry(&self) -> Option<Entry<'_>> {
         if !self.services.deliberate_guides() || self.state.recovery_required {
@@ -270,6 +279,11 @@ impl RuntimeActor {
         self.startup_entry().map(|a| a.tool)
     }
 
+    pub(super) fn named_directory(&self) -> Option<&str> {
+        let e = entry(&self.state.turn.as_ref()?.turn_frame.user_message, None)?;
+        (e.tool == "fs.list").then_some(e.path)
+    }
+
     pub(in crate::actor) fn startup_hint(
         &self,
         input: &ModelInput,
@@ -291,11 +305,11 @@ impl RuntimeActor {
             return None;
         }
         let mut msg=ModelMessage::user(serde_json::json!({
-            "tool":e.tool,"arguments":{"path":e.path},
+            "tool":self.services.model_transport().model_tool_name(e.tool),"arguments":{"path":e.path},
             "optional":if e.tool=="fs.list"{
-                "This directory action is already available. Use these arguments to list files. Capability search lists tools only. Stay within scope."
+                "Already callable. List files in this directory directly. Capability search lists tools, never files."
             }else{
-                "The user named an entry. Inspect it directly if relevant. The path has not been verified."
+                "User-named entry. Read directly if relevant. Existence is unchecked."
             }
         }).to_string());
         msg.name = Some("source_start".into());
@@ -364,7 +378,16 @@ mod tests {
         };
         let read = ToolExecutionFacts::empty().with_mutation_bound(false);
         append(&mut frame, "fs.read", read.clone(), "");
-        assert!(only_inspection(&frame.steps));
+        assert!(only_inspection(&frame.steps, false));
+        let mut researched = frame.clone();
+        append(
+            &mut researched,
+            agent_contracts::RESEARCH_REQUEST_TOOL,
+            read.clone(),
+            "",
+        );
+        assert!(only_inspection(&researched.steps, true));
+        assert!(!only_inspection(&researched.steps, false));
         for (name, facts, op) in [
             ("fs.write", read.clone().with_mutation_bound(true), ""),
             (
@@ -381,7 +404,7 @@ mod tests {
         ] {
             let mut other = frame.clone();
             append(&mut other, name, facts, op);
-            assert!(!only_inspection(&other.steps), "{name}");
+            assert!(!only_inspection(&other.steps, false), "{name}");
         }
     }
     #[test]

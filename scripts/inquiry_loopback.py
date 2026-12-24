@@ -112,6 +112,7 @@ SEARCH = ("project_memory", {"op": "search", "query": "North dock metered berth 
 DELEGATE = ("research_request", {"question": QUESTION, "paths": PATHS, "max_decisions": 3})
 CHILD_REPORT = "dock/units.py:2 rounds up. Check the entry conditions separately."
 CARDS = {
+    "evidence_pace",
     "source_start",
     "guide_review",
     "guide_preferences",
@@ -243,6 +244,9 @@ async def run(
                 ]
             )
             step = reads[research_count] if research_count < len(reads) else None
+            if callable(step):
+                check(delegate is None, "scripted child decision requires the local responder")
+                step = step(notes)
             research_count += 1
             reply = child_reply if child_reply is not None else CHILD_REPORT
         else:

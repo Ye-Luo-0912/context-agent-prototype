@@ -57,6 +57,20 @@ pub(in crate::actor::project_memory) struct Step {
     reads: Vec<(usize, FileBodyWindow)>,
 }
 
+impl Cursor {
+    pub(in crate::actor::project_memory) fn filled(
+        &self,
+        owner: TaskId,
+        key: crate::execution::task_notes::observations::Key,
+    ) -> bool {
+        self.visit.owner == owner
+            && self.visit.key == key
+            && !self.visit.dismissed
+            && self.visit.missing > 0
+            && self.visit.missing == self.visit.reached
+    }
+}
+
 impl ActiveGuide {
     fn missing(&self, windows: &[FileBodyWindow]) -> Gaps {
         let mut missing = Gaps::default();
@@ -85,7 +99,13 @@ impl ActiveGuide {
         })
     }
 
-    fn note(&self, gaps: Gaps, prior: Option<&Summary>, inline: bool) -> Option<ModelMessage> {
+    fn note(
+        &self,
+        gaps: Gaps,
+        prior: Option<&Summary>,
+        inline: bool,
+        tool: Option<&str>,
+    ) -> Option<ModelMessage> {
         let missing = gaps.files();
         let intervals = gaps.ranges(&self.ranges);
         let mut body = json!({
@@ -93,6 +113,11 @@ impl ActiveGuide {
             "not_in_request":intervals,
             "guidance":"Optional pointers. Read only useful gaps. Search directly if the guide is too narrow."
         });
+        if let Some(tool) = tool
+            && missing > 0
+        {
+            body["read_tool"] = json!(tool);
+        }
         if missing == 0 {
             body["guidance"] = json!(
                 "These locations are already visible. Verify the answer from the current evidence."
@@ -165,9 +190,14 @@ impl RuntimeActor {
         {
             let prior = first.then(|| self.guide_summary(turn, owner, guide.key));
             let inline = spec.input_schema["properties"].get("keep_lines").is_some();
+            let read_tool = self
+                .services
+                .deliberate_guides()
+                .then(|| self.services.model_transport().model_tool_name("fs.read"));
             advice.review = guide
-                .note(missing, prior.as_ref(), inline)
-                .or_else(|| guide.note(missing, None, false));
+                .note(missing, prior.as_ref(), inline, read_tool.as_deref())
+                .or_else(|| guide.note(missing, None, false, read_tool.as_deref()))
+                .or_else(|| guide.note(missing, None, false, None));
             advice.dependency = Some(guide.dependency.clone());
         }
 
@@ -184,6 +214,9 @@ impl RuntimeActor {
                 .get(owner, guide.key);
             let token = super::management::present(
                 &guide,
+                self.services
+                    .model_transport()
+                    .model_tool_name("task.notes"),
                 current,
                 missing.files() == 0,
                 &mut advice.review,

@@ -517,6 +517,10 @@ fn model_http_client_builder(timeout: Duration) -> reqwest::ClientBuilder {
 
 #[async_trait]
 impl ModelTransport for OpenAiProvider {
+    fn model_tool_name(&self, canonical: &str) -> String {
+        wire_names::to_wire_tool_name(canonical)
+    }
+
     fn cache_capabilities(&self) -> Option<agent_contracts::ModelCacheCapabilities> {
         self.cache_capabilities.or(match self.prompt_cache_mode {
             OpenAiPromptCacheMode::ResponsesExplicit => {

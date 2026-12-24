@@ -42,6 +42,7 @@ fn fresh_token() -> String {
 
 pub(super) fn present(
     guide: &ActiveGuide,
+    notes_tool: String,
     current: Option<GuideVerdict>,
     visible: bool,
     message: &mut Option<ModelMessage>,
@@ -59,8 +60,8 @@ pub(super) fn present(
         None => return None,
     };
     body["assessment"] = json!({
-        "candidate":token,"current":current,"all_visible":visible,
-        "optional":"Skip or call task.notes assess_guide alone now. Useful needs visible lines. Defer favors direct search. Retire hides this version from suggestions. Reset restores suggestions."
+        "tool":notes_tool,"op":"assess_guide","candidate":token,"current":current,"all_visible":visible,
+        "optional":"Skip or call alone. Useful needs visible lines. Defer favors direct search. Retire hides this version. Reset restores suggestions."
     });
     *message = Some(super::super::learning::message(name, body)?);
     Some(token)

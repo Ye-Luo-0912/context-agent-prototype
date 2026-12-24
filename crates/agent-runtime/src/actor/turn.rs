@@ -3753,6 +3753,7 @@ impl RuntimeActor {
             .is_some_and(|turn| turn.workspace_observation.is_some());
         if let Some(turn) = self.state.turn.as_mut() {
             turn.turn_state = TurnState::Committed;
+            turn.record_route_after_commit(self.state.task_id);
             // Compare entry-to-entry samples. A failed/cancelled turn never
             // advances the cursor, even if its evidence was checkpointed.
             turn.execution.workspace_baseline = turn

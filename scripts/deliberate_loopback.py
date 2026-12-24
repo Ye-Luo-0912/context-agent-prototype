@@ -42,7 +42,7 @@ class Lab(previous.Lab):
                     check(surface["child"] == (msg["name"] == "research_goal"), "wrong role")
                     if msg["name"] == "source_start":
                         check(
-                            json.loads(msg["content"])["tool"].replace(".", "_") in names,
+                            json.loads(msg["content"])["tool"] in names,
                             "unavailable tool offered",
                         )
                 if surface["child"]:
@@ -71,7 +71,7 @@ def assess(opinion, key=None):
 
 def command(notes):
     card = notes["source_start"]
-    return card["tool"].replace(".", "_"), card["arguments"]
+    return card["tool"], card["arguments"]
 
 
 async def startup(binary, root):
