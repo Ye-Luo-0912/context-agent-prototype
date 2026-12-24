@@ -12,6 +12,12 @@ use std::sync::Arc;
 async fn main() -> anyhow::Result<()> {
     let profile = std::env::args().nth(1).unwrap();
     let expected = std::env::args().nth(2).unwrap();
+    let count = std::env::args()
+        .nth(3)
+        .map(|s| s.parse::<usize>())
+        .transpose()?
+        .unwrap_or(1);
+    anyhow::ensure!((1..=8).contains(&count));
     let settings = Settings::load(std::path::Path::new(&profile))?;
     anyhow::ensure!(settings.workspace.canonicalize()? == std::env::current_dir()?.canonicalize()?);
     let session = NamedSession::inspect(&settings.workspace, &settings.state_dir, "cycle").await?;
@@ -36,15 +42,18 @@ async fn main() -> anyhow::Result<()> {
     let was = handle.status_snapshot().await?;
     anyhow::ensure!(
         was.focus_task_id.unwrap().to_string() == expected
-            && was.tasks.len() == 1
+            && was.tasks.len() == count
             && was.active_turn_id.is_none()
     );
-    handle
-        .set_focus("Audit the next rollout of the calculator".into())
-        .await?;
+    let goal = if count == 1 {
+        "Audit the next rollout of the calculator".to_string()
+    } else {
+        format!("Inspect example project, independent task {}", count + 1)
+    };
+    handle.set_focus(goal).await?;
     let snapshot = handle.status_snapshot().await?;
     let id = snapshot.focus_task_id.unwrap();
-    anyhow::ensure!(was.focus_task_id != Some(id) && snapshot.tasks.len() == 2);
+    anyhow::ensure!(was.focus_task_id != Some(id) && snapshot.tasks.len() == count + 1);
     let requirements =
         agent_runtime::work::with_task_management_requirement(&[])?.unwrap_or_default();
     handle

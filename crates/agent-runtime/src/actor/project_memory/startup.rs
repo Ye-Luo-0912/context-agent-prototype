@@ -265,7 +265,7 @@ impl RuntimeActor {
         {
             return Some(e);
         }
-        let attempted = if tail.is_empty() {
+        let attempted = if tail.is_empty() || super::refusals::single_refusal(tail) {
             None
         } else if matches!(after_first_exchange(tail), Some(SearchReason::ReadFailed)) {
             let TurnFrameStep::AssistantToolCalls { calls, .. } = &tail[0] else {

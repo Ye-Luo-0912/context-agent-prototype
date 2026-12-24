@@ -191,7 +191,7 @@ def checkpoint_rows(root, owner):
         for task in payload["tasks"]["tasks"]:
             if task["id"] != owner:
                 continue
-            rows = task["resume"]["task_notes"].get("guide_outcomes", [])
+            rows = task["resume"].get("task_notes", {}).get("guide_outcomes", [])
             check(len(rows) <= 8 and len({r["turn"] for r in rows}) == len(rows), "bad outcome ring")
             for r in rows:
                 check(

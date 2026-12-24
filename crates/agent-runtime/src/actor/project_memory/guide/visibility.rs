@@ -13,6 +13,8 @@ struct Packed {
     operation: OperationId,
     revision: u64,
     reads: Vec<(usize, FileBodyWindow)>,
+    // Direct narrow reads are solely for explicit target collection.
+    targets: Vec<(usize, FileBodyWindow)>,
 }
 
 #[derive(Default)]
@@ -22,9 +24,10 @@ pub(in crate::actor::project_memory) struct Visibility {
     whole: Vec<usize>,
     pending: Option<Box<Packed>>,
     excerpts: Vec<(usize, FileBodyWindow)>,
+    targets: Vec<usize>,
 }
 
-fn original(turn: &ActiveTurn, index: usize) -> Option<(&ToolOutput, FileBodyWindow)> {
+fn direct_page(turn: &ActiveTurn, index: usize) -> Option<(&ToolOutput, FileBodyWindow)> {
     let TurnFrameStep::ToolResult {
         output,
         facts: Some(facts),
@@ -35,8 +38,7 @@ fn original(turn: &ActiveTurn, index: usize) -> Option<(&ToolOutput, FileBodyWin
         return None;
     };
     let w = admitted_file_window(output, facts)?;
-    if !w.covers_file
-        || output.artifact_ref.is_some()
+    if output.artifact_ref.is_some()
         || !turn.execution.fact_for(&w.path).is_some_and(|f| {
             f.freshness == ResourceFreshness::Fresh && w.revision.as_ref() == Some(&f.digest)
         })
@@ -45,6 +47,19 @@ fn original(turn: &ActiveTurn, index: usize) -> Option<(&ToolOutput, FileBodyWin
     }
     unique_file_review_source(&turn.turn_frame, &output.call_id)?;
     Some((output, w))
+}
+
+fn original(turn: &ActiveTurn, index: usize) -> Option<(&ToolOutput, FileBodyWindow)> {
+    direct_page(turn, index).filter(|(_, w)| w.covers_file)
+}
+
+fn target_page(turn: &ActiveTurn, input: &ModelInput, index: usize) -> Option<FileBodyWindow> {
+    let (out, w) = direct_page(turn, index)?;
+    if w.covers_file || w.start_line.is_none() || w.end_line.is_none() {
+        return None;
+    }
+    let (sent, _) = unique_file_review_source(&input.turn_frame, &out.call_id)?;
+    (sent.ok && sent.model_content == out.model_content).then_some(w)
 }
 
 fn packed(turn: &ActiveTurn, input: &ModelInput) -> Vec<(usize, FileBodyWindow)> {
@@ -85,13 +100,23 @@ fn packed(turn: &ActiveTurn, input: &ModelInput) -> Vec<(usize, FileBodyWindow)>
 impl ActiveTurn {
     /// A gaps-only delegation can omit a page only when its original call
     /// reached the parent and the same body remains in the new preview.
-    pub(in crate::actor) fn parent_whole_pages(&self, input: &ModelInput) -> Vec<FileBodyWindow> {
+    pub(in crate::actor) fn parent_delegation_pages(
+        &self,
+        input: &ModelInput,
+        collect_targets: bool,
+    ) -> Vec<FileBodyWindow> {
         if self.project_recall.directive_revision != Some(self.execution.directive_revision)
             || self.turn_frame.user_message != input.turn_frame.user_message
+            || self
+                .turn_frame
+                .steps
+                .len()
+                .saturating_sub(self.project_recall.lesson_start)
+                > MAX_STEPS
         {
             return Vec::new();
         }
-        packed(self, input)
+        let mut pages: Vec<_> = packed(self, input)
             .into_iter()
             .filter_map(|(index, w)| {
                 (w.covers_file
@@ -99,7 +124,19 @@ impl ActiveTurn {
                     && self.view_usage.pressure.previous().contains(&w))
                 .then_some(w)
             })
-            .collect()
+            .collect();
+        if collect_targets {
+            pages.extend(
+                self.project_recall
+                    .guide_reads
+                    .targets
+                    .iter()
+                    .filter(|i| **i >= self.project_recall.lesson_start)
+                    .filter_map(|i| target_page(self, input, *i))
+                    .filter(|w| self.view_usage.pressure.previous().contains(w)),
+            );
+        }
+        pages
     }
 
     pub(in crate::actor) fn stage_guide_reads(
@@ -108,14 +145,31 @@ impl ActiveTurn {
         input: &ModelInput,
     ) {
         self.project_recall.guide_reads.excerpts.clear();
+        self.project_recall.guide_reads.targets.clear();
         let reads = packed(self, input);
-        self.project_recall.guide_reads.pending = (!reads.is_empty()).then(|| {
-            Box::new(Packed {
-                operation,
-                revision: self.execution.directive_revision,
-                reads,
-            })
-        });
+        let start = self.project_recall.lesson_start;
+        let end = self.turn_frame.steps.len();
+        let targets = if end.saturating_sub(start) <= MAX_STEPS
+            && self.turn_frame.user_message == input.turn_frame.user_message
+            && input.tool_schemas.iter().any(|s| {
+                s.name == agent_contracts::RESEARCH_REQUEST_TOOL
+                    && s.input_schema["properties"].get("review").is_some()
+            }) {
+            (start..end)
+                .filter_map(|i| target_page(self, input, i).map(|w| (i, w)))
+                .collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
+        self.project_recall.guide_reads.pending =
+            (!reads.is_empty() || !targets.is_empty()).then(|| {
+                Box::new(Packed {
+                    operation,
+                    revision: self.execution.directive_revision,
+                    reads,
+                    targets,
+                })
+            });
     }
 
     pub(in crate::actor::project_memory) fn consume_guide_reads(&mut self, op: OperationId) {
@@ -125,6 +179,11 @@ impl ActiveTurn {
         };
         if entry.operation != op || entry.revision != self.execution.directive_revision {
             return;
+        }
+        for (index, window) in entry.targets {
+            if self.view_usage.pressure.previous().contains(&window) {
+                ledger.targets.push(index);
+            }
         }
         for (index, w) in entry.reads {
             if !self.view_usage.pressure.previous().contains(&w) {

@@ -1413,6 +1413,9 @@ impl RuntimeActor {
                 turn.turn_frame.user_message.clone(),
                 {
                     let mut frame = turn.turn_frame.clone();
+                    if self.services.deliberate_guides() {
+                        super::project_memory::project_unavailable(&mut frame);
+                    }
                     turn.reply_evidence
                         .label_unconfirmed_file_reads(&mut frame, &turn.execution);
                     if self.services.memory_autonomy {
@@ -3630,6 +3633,9 @@ impl RuntimeActor {
                     config.comparison_scope(
                         decisions,
                         &tool,
+                        self.services
+                            .deliberate_guides()
+                            .then(|| self.parent_reserve()),
                         &final_inputs.actual.body_cache_stats.file_body_windows,
                     )
                 })
@@ -3649,6 +3655,7 @@ impl RuntimeActor {
         let mut checked_findings = None;
         let mut research_progress = None;
         let mut research_review = None;
+        let mut admitted_quotes = None;
         let (research_included, research_findings) = if let Some(packet) =
             Box::pin(self.current_research_report()).await
         {
@@ -3878,14 +3885,17 @@ impl RuntimeActor {
         let mut offered_lesson = false;
         let mut learning = None;
         if self.services.learning() && materialized.required_misses.is_empty() {
-            if let Some(msg) = research_review {
-                let priced =
-                    final_inputs.price_state_note(msg, extra_note_limit, wire.as_ref(), |input| {
-                        self.closeout_body_bytes(input)
-                    });
+            if let Some(card) = research_review {
+                let priced = final_inputs.price_state_note(
+                    card.message,
+                    extra_note_limit,
+                    wire.as_ref(),
+                    |input| self.closeout_body_bytes(input),
+                );
                 if final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut())
                     && let Some(turn) = &self.state.turn
                 {
+                    admitted_quotes = Some(card.quoted);
                     reply_sources.bind_research_revisions(turn.research.delegated_revisions());
                 }
             }
@@ -4338,6 +4348,7 @@ impl RuntimeActor {
             && let Some(message) = self.evidence_pace(
                 &final_inputs.actual.input,
                 &final_inputs.actual.body_cache_stats.file_body_windows,
+                admitted_quotes.as_deref(),
             )
         {
             let priced =

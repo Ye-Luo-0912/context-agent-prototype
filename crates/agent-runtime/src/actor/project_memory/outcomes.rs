@@ -3,7 +3,7 @@
 use super::*;
 use crate::actor::evidence_review::{admitted_file_window, unique_file_review_source};
 use crate::execution::task_notes::{
-    guide_outcomes::{Comparison, Outcome, Route},
+    guide_outcomes::{Comparison, Outcome, Route, Transfer},
     observations::Key,
 };
 use agent_contracts::{FileBodyWindow, ResourceFreshness};
@@ -26,6 +26,26 @@ fn question(turn: &ActiveTurn) -> ContentDigest {
 }
 
 impl RuntimeActor {
+    pub(super) fn other_guide_questions(
+        &self,
+        turn: &ActiveTurn,
+        owner: TaskId,
+        key: Key,
+    ) -> Option<Transfer> {
+        turn.execution.task_notes.guide_outcomes.transfer(
+            owner,
+            key,
+            question(turn),
+            self.state
+                .tasks
+                .list_records()
+                .iter()
+                .rev()
+                .filter(|t| t.id != owner)
+                .map(|t| (t.id, &t.resume.task_notes.guide_outcomes)),
+        )
+    }
+
     pub(super) fn route_comparison(
         &self,
         turn: &ActiveTurn,

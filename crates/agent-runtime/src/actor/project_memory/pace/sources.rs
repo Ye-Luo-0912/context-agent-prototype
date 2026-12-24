@@ -2,6 +2,7 @@
 //! merely because they were scanned. A retry is derived exclusively from
 //! the previous visible result, never from rejected tool arguments.
 use super::*;
+use crate::actor::project_memory::refusals::single_refusal;
 use crate::actor::project_memory::startup::plain_path;
 use agent_contracts::{SearchObservation, ToolExecutionFacts, ToolOutput, grep::SearchFilter};
 use std::collections::BTreeSet;
@@ -18,43 +19,13 @@ fn result_before_refusal(steps: &[TurnFrameStep]) -> Option<(&[TurnFrameStep], b
     let index = steps
         .iter()
         .rposition(|s| matches!(s, TurnFrameStep::AssistantToolCalls { .. }))?;
-    let TurnFrameStep::AssistantToolCalls {
-        calls,
-        response_state: None,
-        ..
-    } = &steps[index]
-    else {
-        return None;
-    };
-    let results = &steps[index + 1..];
-    if calls.len() != results.len() || !(1..=MAX_OPTIONS).contains(&calls.len()) {
-        return None;
+    if single_refusal(&steps[index..]) {
+        Some((&steps[..index], true))
+    } else if matches!(steps.last(),Some(TurnFrameStep::ToolResult{output,..})if output.ok) {
+        Some((steps, false))
+    } else {
+        None
     }
-    let mut seen = BTreeSet::new();
-    for (call, result) in calls.iter().zip(results) {
-        let TurnFrameStep::ToolResult {
-            output,
-            disposition,
-            ..
-        } = result
-        else {
-            return None;
-        };
-        if output.ok {
-            return Some((steps, false));
-        }
-        if *disposition != ToolResultDisposition::TransientNoPersist
-            || output.failure_class() != Some(agent_contracts::ToolFailureClass::SurfaceUnavailable)
-            || output.metadata["executed"] != false
-            || call.id.is_empty()
-            || call.id != output.call_id
-            || call.name != output.tool_name
-            || !seen.insert(&call.id)
-        {
-            return None;
-        }
-    }
-    Some((&steps[..index], true))
 }
 
 fn listed(output: &ToolOutput, facts: &ToolExecutionFacts, folder: &str) -> Option<Vec<String>> {
@@ -167,11 +138,7 @@ pub(super) fn choices(
     let (steps, recovery) = result_before_refusal(all)?;
     let [
         ..,
-        TurnFrameStep::AssistantToolCalls {
-            calls,
-            response_state: None,
-            ..
-        },
+        TurnFrameStep::AssistantToolCalls { calls, .. },
         TurnFrameStep::ToolResult {
             output,
             facts: Some(facts),

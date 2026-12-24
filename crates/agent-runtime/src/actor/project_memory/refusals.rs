@@ -1,0 +1,223 @@
+//! A pre-dispatch refusal can carry arbitrary guessed paths and arguments.
+//! Keep the call/result identity and the audit trail. Drop the arguments only
+//! from the preparation copy, before any budgeting, compaction or dispatch.
+use super::*;
+use agent_contracts::{MAX_MODEL_TOOL_CALLS_PER_ROUND, ToolCall, ToolFailureClass};
+
+fn refused(step: &TurnFrameStep, call: &ToolCall) -> bool {
+    matches!(step, TurnFrameStep::ToolResult {
+        output, disposition:ToolResultDisposition::TransientNoPersist, facts, ..
+    } if !call.id.is_empty() && output.call_id == call.id && output.tool_name == call.name
+        && !output.ok && output.failure_class()==Some(ToolFailureClass::SurfaceUnavailable)
+        && output.metadata["executed"]==false
+        && facts.as_deref().is_none_or(|f|f.approval_refusal().is_none() && f.may_mutate_workspace()!=Some(true)))
+}
+
+fn unique(calls: &[ToolCall]) -> bool {
+    let mut seen = std::collections::BTreeSet::new();
+    (1..=MAX_MODEL_TOOL_CALLS_PER_ROUND).contains(&calls.len())
+        && calls.iter().all(|c| !c.id.is_empty() && seen.insert(&c.id))
+}
+
+/// Only one wholly rejected group can re-offer a source action. It carries
+/// no path, search predicate or instruction into the new hint.
+pub(super) fn single_refusal(steps: &[TurnFrameStep]) -> bool {
+    let Some((TurnFrameStep::AssistantToolCalls { calls, .. }, results)) = steps.split_first()
+    else {
+        return false;
+    };
+    calls.len() <= 4
+        && calls.len() == results.len()
+        && unique(calls)
+        && calls
+            .iter()
+            .all(|c| results.iter().any(|step| refused(step, c)))
+}
+
+pub(in crate::actor) fn project_unavailable(frame: &mut TurnFrame) {
+    let mut tail = frame.steps.as_mut_slice();
+    while !tail.is_empty() {
+        let next = tail
+            .iter()
+            .skip(1)
+            .position(|s| matches!(s, TurnFrameStep::AssistantToolCalls { .. }))
+            .map_or(tail.len(), |n| n + 1);
+        let (group, rest) = tail.split_at_mut(next);
+        tail = rest;
+        let Some((
+            TurnFrameStep::AssistantToolCalls {
+                calls,
+                response_state,
+                ..
+            },
+            results,
+        )) = group.split_first_mut()
+        else {
+            continue;
+        };
+        if calls.len() != results.len()
+            || !results.iter().any(|s| {
+                matches!(
+                    s,
+                    TurnFrameStep::ToolResult {
+                        disposition: ToolResultDisposition::TransientNoPersist,
+                        ..
+                    }
+                )
+            })
+            || !unique(calls)
+        {
+            continue;
+        }
+        let mut changed = false;
+        for call in calls {
+            let mut paired = results.iter_mut().filter(
+                |s| matches!(s, TurnFrameStep::ToolResult{output,..} if output.call_id==call.id),
+            );
+            let Some(result) = paired.next() else {
+                continue;
+            };
+            if paired.next().is_some() || !refused(result, call) {
+                continue;
+            }
+            call.arguments = serde_json::json!({});
+            if let TurnFrameStep::ToolResult { output, .. } = result {
+                output.model_content="Tool unavailable in that request. Not executed. Arguments omitted. Use an exact name from the current tools.".into();
+            }
+            changed = true;
+        }
+        // A Responses carrier can contain the original function arguments.
+        // Use the existing explicit public replay fallback for this group.
+        if changed && let Some(old) = response_state.take() {
+            *response_state = Some(old.omit("unavailable_tool_arguments"));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agent_contracts::{
+        ModelResponseState, ToolExecutionFacts, ToolOutput, tool_failure_output,
+    };
+    use serde_json::json;
+
+    fn frame() -> TurnFrame {
+        let mut turn = TurnFrame::new("same user");
+        let calls = vec![
+            ToolCall {
+                id: "a".into(),
+                name: "shell".into(),
+                arguments: json!({"command":"reject-marker"}),
+            },
+            ToolCall {
+                id: "b".into(),
+                name: "fs.read".into(),
+                arguments: json!({"path":"allowed.rs"}),
+            },
+        ];
+        let state = ModelResponseState {
+            protocol: "openai.responses.v1".into(),
+            provider_key: "fixture".into(),
+            items: vec![
+                json!({"type":"function_call","call_id":"a","name":"shell","arguments":calls[0].arguments.to_string()}),
+            ],
+            estimated_input_tokens: Some(20),
+            phase: Some("commentary".into()),
+            omitted_reason: None,
+        };
+        turn.push_model_response("preserve commentary".into(), calls, Some(state));
+        turn.push_tool_result(
+            ToolOutput {
+                call_id: "b".into(),
+                tool_name: "fs.read".into(),
+                ok: true,
+                summary: "read".into(),
+                model_content: "keep this receipt".into(),
+                artifact_ref: None,
+                metadata: json!({}),
+            },
+            None,
+            ToolExecutionFacts::empty().with_mutation_bound(false),
+        );
+        turn.push_tool_result_with(
+            tool_failure_output(
+                "a",
+                "shell",
+                ToolFailureClass::SurfaceUnavailable,
+                "not offered",
+                "refused",
+                json!({"executed":false}),
+            ),
+            None,
+            ToolResultDisposition::TransientNoPersist,
+            ToolExecutionFacts::empty(),
+        );
+        turn
+    }
+
+    #[test]
+    fn omitted_arguments_preserve_pairs_and_invalidate_only_their_opaque_carrier() {
+        let original = frame();
+        let mut outgoing = original.clone();
+        assert!(!single_refusal(&outgoing.steps));
+        project_unavailable(&mut outgoing);
+        let wire = outgoing.messages();
+        let assistant = wire.iter().find(|m| !m.tool_calls.is_empty()).unwrap();
+        assert_eq!(assistant.tool_calls[0].arguments, json!({}));
+        assert_eq!(assistant.tool_calls[0].id, "a");
+        assert_eq!(
+            assistant.tool_calls[1].arguments,
+            json!({"path":"allowed.rs"})
+        );
+        assert_eq!(assistant.content, "preserve commentary");
+        let state = assistant.response_state.as_ref().unwrap();
+        assert!(state.items.is_empty() && state.estimated_input_tokens.is_none());
+        assert_eq!(state.phase.as_deref(), Some("commentary"));
+        assert_eq!(
+            state.omitted_reason.as_deref(),
+            Some("unavailable_tool_arguments")
+        );
+        let projected = json!(wire).to_string();
+        assert!(!projected.contains("reject-marker") && projected.contains("keep this receipt"));
+        assert!(json!(original).to_string().contains("reject-marker"));
+        assert!(
+            original
+                .messages()
+                .iter()
+                .filter_map(|m| m.response_state.as_ref())
+                .any(|s| !s.items.is_empty())
+        );
+        project_unavailable(&mut outgoing);
+        assert_eq!(wire, outgoing.messages());
+    }
+
+    #[test]
+    fn unconfirmed_or_denied_or_mismatched_results_retain_original_calls() {
+        for i in 0..7 {
+            let mut f = frame();
+            let TurnFrameStep::ToolResult {
+                output,
+                disposition,
+                ..
+            } = &mut f.steps[2]
+            else {
+                unreachable!()
+            };
+            match i {
+                0 => output.ok = true,
+                1 => output.metadata["executed"] = json!(true),
+                2 => output.metadata["failure_class"] = json!("approval_denied"),
+                3 => output.call_id = "unknown".into(),
+                4 => *disposition = ToolResultDisposition::PersistObservation,
+                5 => output.tool_name = "different".into(),
+                _ => {
+                    f.steps.pop();
+                }
+            }
+            let before = f.messages();
+            project_unavailable(&mut f);
+            assert_eq!(f.messages(), before, "case {i}");
+        }
+    }
+}

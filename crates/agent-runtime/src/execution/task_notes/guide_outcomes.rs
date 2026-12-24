@@ -1,11 +1,12 @@
-//! Only committed, nonempty replies with the same task text and exact
-//! native file windows can contribute to this comparison. No question,
-//! path, body, answer, score or grant is retained here.
+//! Compare only committed nonempty replies within a question and an
+//! exact native read set. Across questions, transfer only observations
+//! of use and agreement between independent comparisons. No raw text.
 use super::observations::Key;
 use super::*;
 
 const RETAINED: usize = 8;
 const MAX_STEPS: u16 = 96;
+const OTHER_TASKS: usize = 32;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -83,6 +84,16 @@ impl Costs {
             .is_some_and(|(d, t, b)| self.high.0 < d && self.high.1 <= t && self.high.2 < b)
     }
 
+    fn lower_work(direct: &Self, guide: &Self) -> &'static str {
+        if direct.consistently_lower(guide) {
+            "direct"
+        } else if guide.consistently_lower(direct) {
+            "guide"
+        } else {
+            "mixed"
+        }
+    }
+
     fn totals(&self) -> [u32; 5] {
         [
             u32::from(self.cases),
@@ -100,6 +111,16 @@ pub(crate) struct Comparison {
     direct: [u32; 5],
     guide: [u32; 5],
     pub lower_work: &'static str,
+}
+
+/// Other questions never add votes to the current question's statistics.
+/// Only non-identifying counts are exposed. A prior use is not a saving.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) struct Transfer {
+    adopting_tasks: usize,
+    distinct_questions: usize,
+    paired_questions: usize,
+    pub lower_work: Option<&'static str>,
 }
 
 impl History {
@@ -143,7 +164,7 @@ impl History {
         let mut tasks = HashSet::new();
         let mut turns = HashSet::new();
         let mut groups = HashMap::<ContentDigest, (Costs, Costs)>::new();
-        for (task, h) in std::iter::once((owner, self)).chain(others.take(32)) {
+        for (task, h) in std::iter::once((owner, self)).chain(others.take(OTHER_TASKS)) {
             if !tasks.insert(task) {
                 continue;
             }
@@ -181,12 +202,79 @@ impl History {
             ],
             direct: direct.totals(),
             guide: guide.totals(),
-            lower_work: if direct.consistently_lower(&guide) {
-                "direct"
-            } else if guide.consistently_lower(&direct) {
-                "guide"
+            lower_work: Costs::lower_work(&direct, &guide),
+        })
+    }
+
+    pub(crate) fn transfer<'a>(
+        &self,
+        owner: TaskId,
+        key: Key,
+        question: ContentDigest,
+        others: impl Iterator<Item = (TaskId, &'a History)>,
+    ) -> Option<Transfer> {
+        if self
+            .0
+            .iter()
+            .any(|x| x.key == key && x.question == question)
+        {
+            return None;
+        }
+        let mut tasks = HashSet::new();
+        let mut turns = HashSet::new();
+        let mut evidence = None;
+        let mut adopting = HashSet::new();
+        let mut questions = HashSet::new();
+        let mut groups = HashMap::<(TaskId, ContentDigest), (Costs, Costs)>::new();
+        for (task, h) in others.take(OTHER_TASKS) {
+            if task == owner || !tasks.insert(task) {
+                continue;
+            }
+            for x in h.0.iter().filter(|v| v.key == key) {
+                // Reject ambiguous evidence and duplicated restored samples.
+                // If this question has its own data, let only compare() speak.
+                if x.owner != task
+                    || x.question == question
+                    || !turns.insert(x.turn)
+                    || *evidence.get_or_insert(x.evidence) != x.evidence
+                {
+                    return None;
+                }
+                let (direct, guide) = groups.entry((task, x.question)).or_default();
+                match x.route {
+                    Route::Direct => direct.add(x, owner),
+                    Route::Guide => {
+                        adopting.insert(task);
+                        questions.insert(x.question);
+                        guide.add(x, owner);
+                    }
+                }
+            }
+        }
+        if adopting.len() < 2 || questions.len() < 2 {
+            return None;
+        }
+        let mut paired = HashSet::new();
+        let mut directions = HashSet::new();
+        let mut complete = true;
+        for ((_, q), (d, g)) in groups {
+            if d.cases < 2 || g.cases < 2 {
+                complete = false;
+                continue;
+            }
+            paired.insert(q);
+            directions.insert(Costs::lower_work(&d, &g));
+        }
+        Some(Transfer {
+            adopting_tasks: adopting.len(),
+            distinct_questions: questions.len(),
+            paired_questions: paired.len(),
+            lower_work: if !complete {
+                None
+            } else if directions.len() == 1 {
+                directions.into_iter().next()
             } else {
-                "mixed"
+                Some("mixed")
             },
         })
     }
@@ -227,6 +315,94 @@ mod tests {
                 ..row.clone()
             });
         }
+    }
+
+    #[test]
+    fn independent_questions_require_adoption_not_ratings_and_agreement_not_pooling() {
+        let here = TaskId::new();
+        let one = TaskId::new();
+        let two = TaskId::new();
+        let mut a = History::default();
+        let mut b = History::default();
+        let guide = case(one, Route::Guide, 2, 3);
+        let other = Outcome {
+            question: digest("other"),
+            ..case(two, Route::Guide, 2, 3)
+        };
+        let session = History::default();
+        let transfer = |x: &History, y: &History| {
+            session.transfer(
+                here,
+                guide.key,
+                digest("new"),
+                [(one, x), (two, y)].into_iter(),
+            )
+        };
+        twice(&mut a, &guide);
+        twice(&mut a, &case(one, Route::Direct, 1, 2));
+        assert!(transfer(&a, &b).is_none());
+        b.record(other.clone());
+        let shown = transfer(&a, &b).unwrap();
+        assert_eq!(
+            (
+                shown.adopting_tasks,
+                shown.distinct_questions,
+                shown.paired_questions
+            ),
+            (2, 2, 1)
+        );
+        assert_eq!(shown.lower_work, None);
+        assert!(!serde_json::to_string(&shown).unwrap().contains("rating"));
+        b.record(Outcome {
+            turn: TurnId::new(),
+            ..other.clone()
+        });
+        let mut counter = b.clone();
+        twice(
+            &mut b,
+            &Outcome {
+                question: other.question,
+                ..case(two, Route::Direct, 1, 2)
+            },
+        );
+        twice(
+            &mut counter,
+            &Outcome {
+                question: other.question,
+                ..case(two, Route::Direct, 3, 3)
+            },
+        );
+        assert_eq!(transfer(&a, &b).unwrap().lower_work, Some("direct"));
+        assert_eq!(transfer(&a, &counter).unwrap().lower_work, Some("mixed"));
+        assert!(
+            session
+                .transfer(
+                    here,
+                    guide.key,
+                    other.question,
+                    [(one, &a), (two, &b)].into_iter()
+                )
+                .is_none()
+        );
+        assert!(
+            session
+                .transfer(
+                    here,
+                    guide.key,
+                    digest("new"),
+                    [(one, &a), (one, &a)].into_iter()
+                )
+                .is_none()
+        );
+        let mut same = b.clone();
+        for x in &mut same.0 {
+            x.question = guide.question;
+        }
+        assert!(transfer(&a, &same).is_none());
+        for x in &mut b.0 {
+            x.evidence = digest("stale");
+        }
+        assert!(transfer(&a, &b).is_none());
     }
 
     #[test]

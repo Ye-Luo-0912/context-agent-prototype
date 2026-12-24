@@ -9,6 +9,9 @@ const MAX_REVIEW_BYTES: usize = 2048;
 
 pub(crate) fn offer(spec: &mut ToolSpec, one_slot: bool) {
     let props = &mut spec.input_schema["properties"];
+    props["gaps_only"]["description"] = json!(
+        "Skip current whole parent pages. For collect, skip files whose complete targets are already visible. Omit for independent investigation."
+    );
     props["review"] = schema();
     props["max_decisions"]["minimum"] = json!(1);
     props["max_decisions"]["description"] =
@@ -82,17 +85,8 @@ impl ResearchHistory {
             "intent":goal.intent,"hypothesis":goal.hypothesis,
             "read_tool":read_tool,"guidance":guidance,
         });
-        if slots == 1 && goal.intent == ResearchIntent::Collect {
-            let calls = goal
-                .targets
-                .iter()
-                .filter(|r| r.valid() && !self.coverage.covers_target(r))
-                .map(|r| {
-                    json!({"path":r.path,"start_line":r.start_line,
-                    "line_count":r.end_line-r.start_line+1})
-                })
-                .collect::<Vec<_>>();
-            data["batch_arguments"] = json!(calls);
+        if slots == 1 && goal.intent == ResearchIntent::Collect && self.coverage.failed_reads == 0 {
+            data["batch_arguments"] = Value::Array(self.coverage.last_batch(goal));
         } else {
             data["columns"] = json!(["path", "first", "last", "already_read"]);
             data["targets"] = Value::Array(
@@ -126,17 +120,92 @@ pub(super) struct Targets<'a> {
     entries: Vec<(&'static str, Option<String>)>,
 }
 
+/// Ephemeral proof of which revalidated target excerpts this particular
+/// card carries. Never reconstruct it from display strings or a checkpoint.
+pub(crate) struct ReviewCard {
+    pub message: ModelMessage,
+    pub quoted: Vec<GuideRange>,
+}
+
+// Require an actual line span even on a whole-file page. A request past
+// EOF is unresolved. Neither a pointer nor a different revision covers it.
+fn parent_has_line(
+    path: &str,
+    line: u32,
+    revision: &str,
+    visible: &[agent_contracts::FileBodyWindow],
+) -> bool {
+    visible
+        .iter()
+        .take(agent_contracts::MAX_VISIBLE_BODY_WINDOWS)
+        .any(|w| {
+            w.path == path
+                && w.complete
+                && w.revision.as_deref() == Some(revision)
+                && w.start_line.is_some_and(|n| n > 0 && n <= line)
+                && w.end_line.is_some_and(|n| n >= line)
+        })
+}
+
+pub(crate) fn parent_covers_target(
+    target: &GuideRange,
+    revision: &str,
+    visible: &[agent_contracts::FileBodyWindow],
+) -> bool {
+    target.valid()
+        && revision.parse::<ContentDigest>().is_ok()
+        && (target.start_line..=target.end_line)
+            .all(|line| parent_has_line(&target.path, line, revision, visible))
+}
+
 impl ResearchCoverage {
+    /// At most three lines per target. Remove already observed edges.
+    /// Split an interior gap only when the four-call batch can still
+    /// represent every file. All calls remain subject to Core admission.
+    fn last_batch(&self, goal: &ResearchReview) -> Vec<Value> {
+        if self.source_changed {
+            return Vec::new();
+        }
+        let mut exact = Vec::new();
+        let mut bounded = Vec::new();
+        for r in &goal.targets {
+            if !r.valid() || !self.allowed_paths.contains(&r.path) {
+                continue;
+            }
+            let source = self.sources.get(&r.path);
+            let lines = (r.start_line..=r.end_line)
+                .filter(|n| !source.is_some_and(|s| s.covers(*n as usize, *n as usize)))
+                .collect::<Vec<_>>();
+            let (Some(&lo), Some(&hi)) = (lines.first(), lines.last()) else {
+                continue;
+            };
+            let call =
+                |start: u32, n: u32| json!({"path":r.path,"start_line":start,"line_count":n});
+            bounded.push(call(lo, hi - lo + 1));
+            if lines.len() as u32 == hi - lo + 1 {
+                exact.push(call(lo, hi - lo + 1));
+            } else {
+                exact.extend(lines.iter().map(|&n| call(n, 1)));
+            }
+        }
+        if exact.len() <= MAX_BATCH_CALLS {
+            exact
+        } else {
+            bounded
+        }
+    }
+
     pub(crate) fn can_suggest_targets(&self) -> bool {
         !self.source_changed && self.failed_reads == 0 && self.has_reads()
     }
 
     /// A target position is untrusted, even after a sibling page was
     /// revalidated. Return only the intervals not accounted for by the
-    /// child or by complete same-version windows in this parent request.
+    /// quoted handoff or complete same-version windows in this parent request.
     pub(crate) fn missing_for_parent(
         &self,
         goal: &ResearchReview,
+        quoted: &[GuideRange],
         visible: &[agent_contracts::FileBodyWindow],
         current: impl Fn(&str) -> Option<String>,
     ) -> Vec<GuideRange> {
@@ -157,20 +226,13 @@ impl ResearchCoverage {
                 continue;
             }
             let revision = previous.or(parent);
+            if quoted.contains(r) && self.covers_target(r) {
+                continue;
+            }
             for line in r.start_line..=r.end_line {
-                if source.is_some_and(|s| s.covers(line as usize, line as usize))
-                    || visible
-                        .iter()
-                        .take(agent_contracts::MAX_VISIBLE_BODY_WINDOWS)
-                        .any(|w| {
-                            // A whole short file cannot attest to lines beyond EOF.
-                            w.path == r.path
-                                && w.complete
-                                && revision.is_some()
-                                && w.revision == revision
-                                && w.start_line.is_some_and(|n| n <= line)
-                                && w.end_line.is_some_and(|n| n >= line)
-                        })
+                if revision
+                    .as_deref()
+                    .is_some_and(|rev| parent_has_line(&r.path, line, rev, visible))
                 {
                     continue;
                 }
@@ -285,10 +347,11 @@ impl Targets<'_> {
         &self,
         verdict: Option<Verdict>,
         findings: Option<&findings::Findings>,
-    ) -> Option<ModelMessage> {
+    ) -> Option<ReviewCard> {
         let mut all_cited = true;
         let mut excerpts = true;
         let mut rows = Vec::new();
+        let mut included = Vec::new();
         for (r, (state, quote)) in self.goal.targets.iter().zip(&self.entries) {
             let cited = quote.is_some()
                 && findings.is_some_and(|f| {
@@ -300,6 +363,7 @@ impl Targets<'_> {
                 });
             all_cited &= cited;
             excerpts &= quote.is_some();
+            included.push(quote.as_ref().map(|q| json!(q).to_string().len()));
             rows.push(json!([
                 r.path,
                 r.start_line,
@@ -319,15 +383,34 @@ impl Targets<'_> {
             "columns":["path","first","last","child_read","cited","observed_lines"],"targets":rows,
             "guidance":"Only quoted lines were checked. Evaluate any opinion independently. Excerpts do not count as parent reads."
         });
-        if data.to_string().len() > MAX_REVIEW_BYTES {
-            for row in data["targets"].as_array_mut()? {
-                row[5] = Value::Null;
-            }
+        // When framing or JSON escaping consumes the allowance, preserve
+        // as many complete quotes as possible. Never cut a line to fit.
+        let mut content = data.to_string();
+        while content.len() > MAX_REVIEW_BYTES {
+            let (i, _) = included
+                .iter()
+                .enumerate()
+                .filter_map(|(i, n)| n.map(|n| (i, n)))
+                .max_by_key(|(_, n)| *n)?;
+            included[i] = None;
+            let row = &mut data["targets"][i];
+            row[3] = json!("read_no_excerpt");
+            row[4] = json!(false);
+            row[5] = Value::Null;
             data["all_excerpts"] = json!(false);
             data["cited_verdict"] = json!(false);
+            content = data.to_string();
         }
-        let content = data.to_string();
-        (content.len() <= MAX_REVIEW_BYTES).then(|| named("research_check", content))
+        Some(ReviewCard {
+            message: named("research_check", content),
+            quoted: self
+                .goal
+                .targets
+                .iter()
+                .zip(included)
+                .filter_map(|(r, n)| n.map(|_| r.clone()))
+                .collect(),
+        })
     }
 }
 
@@ -391,10 +474,12 @@ mod tests {
             complete: true,
         };
         let remaining = |c: &ResearchCoverage, w: &agent_contracts::FileBodyWindow| {
-            c.missing_for_parent(&goal, std::slice::from_ref(w), |_| Some(revision.clone()))
-                .into_iter()
-                .map(|r| (r.start_line, r.end_line))
-                .collect::<Vec<_>>()
+            c.missing_for_parent(&goal, &[], std::slice::from_ref(w), |_| {
+                Some(revision.clone())
+            })
+            .into_iter()
+            .map(|r| (r.start_line, r.end_line))
+            .collect::<Vec<_>>()
         };
         assert_eq!(remaining(&coverage, &page), [(5, 5)]);
         for bad in [
@@ -411,11 +496,12 @@ mod tests {
                 ..page.clone()
             },
         ] {
-            assert_eq!(remaining(&coverage, &bad), [(4, 5)]);
+            // The child saw line 3 but could not quote the full target.
+            assert_eq!(remaining(&coverage, &bad), [(3, 5)]);
         }
         assert!(
             coverage
-                .missing_for_parent(&goal, &[], |_| Some("changed".into()))
+                .missing_for_parent(&goal, &[], &[], |_| Some("changed".into()))
                 .is_empty()
         );
         coverage.failed_reads = 1;
@@ -468,6 +554,103 @@ mod tests {
     }
 
     #[test]
+    fn disjoint_pages_must_jointly_cover_the_target_at_one_current_version() {
+        let r = &request(ResearchIntent::Collect).review.unwrap().targets[0];
+        let digest = ContentDigest::sha256_bytes(b"file").to_string();
+        let page = |n| agent_contracts::FileBodyWindow {
+            path: r.path.clone(),
+            revision: Some(digest.clone()),
+            start_line: Some(n),
+            end_line: Some(n),
+            complete: true,
+            covers_file: false,
+        };
+        assert!(parent_covers_target(r, &digest, &[page(3), page(2)]));
+        assert!(!parent_covers_target(r, &digest, &[page(2), page(4)]));
+        for bad in [
+            agent_contracts::FileBodyWindow {
+                complete: false,
+                ..page(3)
+            },
+            agent_contracts::FileBodyWindow {
+                revision: None,
+                ..page(3)
+            },
+            agent_contracts::FileBodyWindow {
+                revision: Some("old".into()),
+                ..page(3)
+            },
+            agent_contracts::FileBodyWindow {
+                path: "different".into(),
+                ..page(3)
+            },
+            agent_contracts::FileBodyWindow {
+                covers_file: true,
+                ..page(2)
+            },
+        ] {
+            assert!(!parent_covers_target(r, &digest, &[page(2), bad]));
+        }
+    }
+
+    #[test]
+    fn last_batch_uses_the_unseen_edges_without_losing_other_files() {
+        let (mut coverage, _) = sample();
+        let mut goal = request(ResearchIntent::Collect).review.unwrap();
+        let source = coverage.sources.get_mut("state.py").unwrap();
+        source.windows.pop_last();
+        goal.targets[0].start_line = 1;
+        assert_eq!(
+            coverage.last_batch(&goal),
+            vec![
+                json!({"path":"state.py","start_line":1,"line_count":1}),
+                json!({"path":"state.py","start_line":3,"line_count":1})
+            ]
+        );
+        for name in ["a.rs", "b.rs", "c.rs"] {
+            coverage.allowed_paths.insert(name.into());
+            goal.targets.push(GuideRange {
+                path: name.into(),
+                start_line: 2,
+                end_line: 2,
+            });
+        }
+        let calls = coverage.last_batch(&goal);
+        assert_eq!(calls.len(), 4);
+        assert_eq!(calls[0]["line_count"], 3);
+        for r in goal.targets {
+            assert!(calls.iter().any(|v| v["path"] == r.path));
+        }
+    }
+
+    #[test]
+    fn escaped_quotes_are_priced_and_only_complete_displayed_targets_receive_credit() {
+        let mut review = request(ResearchIntent::Collect).review.unwrap();
+        review.targets = (0..4)
+            .map(|i| GuideRange {
+                path: format!("file-{i}.rs"),
+                start_line: 1,
+                end_line: 1,
+            })
+            .collect();
+        let targets = Targets {
+            goal: &review,
+            entries: vec![
+                ("read", Some("x".repeat(160))),
+                ("read", Some("y".repeat(160))),
+                ("read", Some("\u{1}".repeat(245))),
+                ("read", Some("\u{2}".repeat(245))),
+            ],
+        };
+        let card = targets.message(None, None).unwrap();
+        let data: Value = serde_json::from_str(&card.message.content).unwrap();
+        assert!(card.message.content.len() <= MAX_REVIEW_BYTES);
+        assert_eq!(data["all_excerpts"], false);
+        assert_eq!(card.quoted, review.targets[..2]);
+        assert!(data["targets"][2][5].is_null() && data["targets"][3][5].is_null());
+    }
+
+    #[test]
     fn only_exact_successful_and_complete_reads_stop_collection() {
         let (mut coverage, checked) = sample();
         let review = request(ResearchIntent::Collect).review.unwrap();
@@ -477,7 +660,8 @@ mod tests {
             .checked_targets(&review, &checked)
             .message(None, None)
             .unwrap();
-        let data: Value = serde_json::from_str(&msg.content).unwrap();
+        assert_eq!(msg.quoted, review.targets);
+        let data: Value = serde_json::from_str(&msg.message.content).unwrap();
         assert_eq!(data["targets"][0][5], "two\nthree");
         assert!(data["child_verdict"].is_null() && data["cited_verdict"] == false);
         coverage.failed_reads = 1;
@@ -495,7 +679,8 @@ mod tests {
             .checked_targets(&review, &checked)
             .message(None, None)
             .unwrap();
-        assert!(!clipped.content.contains("three"));
+        assert!(clipped.quoted.is_empty());
+        assert!(!clipped.message.content.contains("three"));
     }
 
     #[test]
@@ -512,7 +697,7 @@ mod tests {
                 .checked_targets(&review, &checked)
                 .message(verdict, findings.as_ref())
                 .unwrap();
-            serde_json::from_str::<Value>(&msg.content).unwrap()
+            serde_json::from_str::<Value>(&msg.message.content).unwrap()
         };
         assert_eq!(show(&good.to_string())["cited_verdict"], true);
         for (k, v) in [

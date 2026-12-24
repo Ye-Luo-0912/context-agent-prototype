@@ -106,6 +106,26 @@ impl ResearchState {
 }
 
 impl RuntimeActor {
+    // No feedback channel means local limits only. An explicitly unsettled
+    // channel is different: do not promise a child slot against it.
+    fn research_ledger(
+        &self,
+    ) -> Result<Option<Box<agent_contracts::CumulativeBudgetSnapshot>>, ResearchStopReason> {
+        let Some(f) = self.services.model_transport().cumulative_budget_feedback() else {
+            return Ok(None);
+        };
+        if self.services.deliberate_guides() {
+            return super::project_memory::settled_investigation_budget(f)
+                .map(Some)
+                .ok_or(ResearchStopReason::SharedProviderBudget);
+        }
+        let f = f.sanitized();
+        f.snapshot
+            .filter(|_| f.state == CumulativeBudgetState::Current)
+            .map(Some)
+            .ok_or(ResearchStopReason::SharedProviderBudget)
+    }
+
     /// The current parent round was already reserved. A transport snapshot
     /// precedes its dispatch and counts that request in its remaining slots.
     pub(super) fn research_effort(&self, analysis_included: bool) -> Option<ModelMessage> {
@@ -116,12 +136,9 @@ impl RuntimeActor {
             .decision_round_limit()
             .saturating_sub(self.research_decisions_used());
         let slots = self
-            .services
-            .model_transport()
-            .cumulative_budget_feedback()
-            .map(|f| f.sanitized())
-            .filter(|f| f.state == CumulativeBudgetState::Current)
-            .and_then(|f| f.snapshot)
+            .research_ledger()
+            .ok()
+            .flatten()
             .map(|s| s.remaining_forwards());
         let mut data = serde_json::json!({
             "child_decisions_this_turn":state.decisions,
@@ -156,7 +173,7 @@ impl RuntimeActor {
 
     // An autonomous ordinary reply may still need a separate review. Do
     // not delegate that decision or spend its input and output allowance.
-    fn parent_reserve(&self) -> usize {
+    pub(super) fn parent_reserve(&self) -> usize {
         let pending = self.services.transfer()
             && self.autonomous_enabled()
             && self
@@ -188,27 +205,14 @@ impl RuntimeActor {
         // Before dispatch the ledger still includes this parent decision.
         // At tool admission it has already been spent. Normal token guards
         // also apply at every child dispatch.
-        let feedback = self
-            .services
-            .transfer()
-            .then(|| {
-                self.services
-                    .model_transport()
-                    .cumulative_budget_feedback()
-                    .map(|f| f.sanitized())
-            })
-            .flatten();
-        if self.services.deliberate_guides()
-            && feedback
-                .as_ref()
-                .is_some_and(|f| f.state != CumulativeBudgetState::Current || f.snapshot.is_none())
-        {
-            return None;
-        }
-        let spare = if let Some(snapshot) = feedback
-            .filter(|f| f.state == CumulativeBudgetState::Current)
-            .and_then(|f| f.snapshot)
-        {
+        let ledger = if self.services.deliberate_guides() {
+            self.research_ledger().ok()?
+        } else if self.services.transfer() {
+            self.research_ledger().ok().flatten()
+        } else {
+            None
+        };
+        let spare = if let Some(snapshot) = ledger {
             if snapshot.exhausted() {
                 return None;
             }
@@ -327,8 +331,9 @@ impl RuntimeActor {
         let Some(oracle) = self.services.resource_version_oracle() else {
             return false;
         };
+        let collect_targets = self.services.deliberate_guides() && choice.request.collection_only();
         let pages: Vec<_> = turn
-            .parent_whole_pages(parent)
+            .parent_delegation_pages(parent, collect_targets)
             .into_iter()
             .filter(|w| choice.request.paths.contains(&w.path))
             .collect();
@@ -352,6 +357,12 @@ impl RuntimeActor {
                 let Some(Ok(Some(now))) = checked.get(*path) else {
                     return true;
                 };
+                if collect_targets && let Some(goal) = &choice.request.review {
+                    return !goal.targets.iter().any(|r| {
+                        r.path == **path
+                            && crate::research::review::parent_covers_target(r, now, &pages)
+                    });
+                }
                 !pages.iter().any(|w| {
                     w.path == **path
                         && w.revision.as_ref() == Some(now)
@@ -415,15 +426,10 @@ impl RuntimeActor {
         if super::model::pack_estimate(&parent, self.services.price_dense_input()) > parent_limit {
             return Err(ResearchStopReason::ContextWindowExceeded);
         }
-        let Some(feedback) = transport.cumulative_budget_feedback() else {
+        let Some(ledger) = self.research_ledger()? else {
             return Ok(());
         };
-        let feedback = feedback.sanitized();
         let refuse = ResearchStopReason::SharedProviderBudget;
-        let ledger = feedback
-            .snapshot
-            .filter(|_| feedback.state == CumulativeBudgetState::Current)
-            .ok_or(refuse)?;
         let room = super::evidence_review::parent_review_room(
             &ledger,
             self.parent_reserve() as u64,
@@ -497,11 +503,14 @@ impl RuntimeActor {
         let context_window = capabilities
             .context_window
             .unwrap_or_else(|| self.services.context_budget_tokens());
-        let remaining = transport
-            .cumulative_budget_feedback()
-            .map(|feedback| feedback.sanitized())
-            .filter(|feedback| feedback.state == CumulativeBudgetState::Current)
-            .and_then(|feedback| feedback.snapshot);
+        let remaining = match self.research_ledger() {
+            Ok(snapshot) => snapshot,
+            Err(reason) if parent.is_some() && self.services.deliberate_guides() => {
+                self.stop_research(reason).await;
+                return false;
+            }
+            Err(_) => None,
+        };
         let deadline = self.research_local_deadline();
         // The current decision has already been reserved. Conserve the
         // parent handoff and its next review for model-selected research.
@@ -590,7 +599,7 @@ impl RuntimeActor {
             .history
             .as_ref()
             .expect("research history initialized");
-        let mut input = match tokio::time::timeout_at(deadline, history.input()).await {
+        let mut input = match tokio::time::timeout_at(deadline, history.input(collection)).await {
             Ok(Ok(input)) => input,
             Ok(Err(_)) => {
                 self.stop_research(ResearchStopReason::ContextPreparationFailed)

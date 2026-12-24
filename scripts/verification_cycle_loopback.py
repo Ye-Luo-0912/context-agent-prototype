@@ -26,11 +26,12 @@ AGAIN = (
 )
 
 
-async def focus(adapter, profile, project, previous, env, nonce):
+async def focus(adapter, profile, project, previous, env, nonce, *, task_count=1):
     proc = await asyncio.create_subprocess_exec(
         str(adapter),
         str(profile),
         previous,
+        *([str(task_count)] if task_count != 1 else []),
         cwd=project,
         env={**clean_env(), **env, "OPENAI_API_KEY": nonce},
         stdout=asyncio.subprocess.PIPE,

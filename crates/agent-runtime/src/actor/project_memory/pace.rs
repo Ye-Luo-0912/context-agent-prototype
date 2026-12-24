@@ -11,7 +11,7 @@ struct Room {
     basis: &'static str,
 }
 
-pub(super) fn settled(
+pub(in crate::actor) fn settled(
     feedback: agent_contracts::CumulativeBudgetFeedback,
 ) -> Option<Box<agent_contracts::CumulativeBudgetSnapshot>> {
     let f = feedback.sanitized();
@@ -44,6 +44,7 @@ impl RuntimeActor {
         &self,
         input: &ModelInput,
         visible: &[FileBodyWindow],
+        admitted_quotes: Option<&[agent_contracts::GuideRange]>,
     ) -> Option<ModelMessage> {
         if !self.inspection_context(true) || input.tool_schemas.is_empty() {
             return None;
@@ -84,13 +85,10 @@ impl RuntimeActor {
                     .any(|s| s.name == agent_contracts::RESEARCH_REQUEST_TOOL)
             });
         let has_evidence = visible.iter().any(|w| w.complete);
-        let gaps = if input
-            .current_state_frame
-            .iter()
-            .any(|s| s.name.as_deref() == Some("research_check"))
+        let gaps = if let Some(quoted) = admitted_quotes
             && let Some((goal, coverage)) = turn.research.parent_targets()
         {
-            coverage.missing_for_parent(goal, visible, |path| {
+            coverage.missing_for_parent(goal, quoted, visible, |path| {
                 turn.execution
                     .fact_for(path)
                     .filter(|f| f.freshness == agent_contracts::ResourceFreshness::Fresh)
@@ -123,7 +121,7 @@ impl RuntimeActor {
             data["tool"] = json!(transport.model_tool_name("fs.read"));
             data["uncovered_targets"] = json!(gaps);
             data["guidance"] = json!(
-                "Uncovered child targets. Read relevant gaps together now or state limitations. Check interpretations independently."
+                "These lines are missing from the checked excerpts and your visible pages. Read relevant gaps together or state limitations."
             );
         } else if let Some(options) = options {
             data["tool"] = json!(transport.model_tool_name("fs.read"));

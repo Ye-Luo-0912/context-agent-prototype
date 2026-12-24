@@ -100,7 +100,9 @@ impl RuntimeActor {
         }
         let symbol = super::guide::subject(&turn.turn_frame.user_message)?;
         let steps = turn.turn_frame.steps.get(recall.lesson_start..)?;
-        let reason = if steps.is_empty() {
+        let reason = if steps.is_empty()
+            || self.services.deliberate_guides() && super::refusals::single_refusal(steps)
+        {
             SearchReason::Initial
         } else if self.services.adaptive_guides() {
             after_first_exchange(steps)?
@@ -417,6 +419,31 @@ impl RuntimeActor {
                     }
                     if detail.to_string().len() > 768 {
                         detail = without_history;
+                    }
+                } else if self.services.deliberate_guides()
+                    && basis == "directive"
+                    && detail.get("task_preference").is_none()
+                    && turn.turn_frame.steps.len() == recall.lesson_start
+                    && let Some(related) = self.other_guide_questions(turn, owner, key)
+                {
+                    let mut hint = detail.clone();
+                    hint["optional"] = serde_json::json!(match related.lower_work {
+                        Some("guide") =>
+                            "Other questions used fewer decisions with this guide on matching pages. Check whether it fits and verify current files.",
+                        Some("direct") =>
+                            "Other questions used fewer decisions reading directly. Prefer known paths if relevant. Check current files.",
+                        Some(_) =>
+                            "Other questions showed no consistent advantage. Choose by relevance and check current sources.",
+                        None =>
+                            "Other tasks used this guide, with insufficient cost comparisons. Check relevance and current sources.",
+                    });
+                    hint["other_questions"] = serde_json::json!(related);
+                    hint["sources_checked_now"] = serde_json::json!(false);
+                    if hint.to_string().len() > 768 {
+                        hint.as_object_mut()?.remove("matched_terms");
+                    }
+                    if hint.to_string().len() <= 768 {
+                        detail = hint;
                     }
                 }
                 let stats = self.guide_summary(turn, owner, key);
