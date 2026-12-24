@@ -7,6 +7,7 @@ use agent_contracts::{
     visible_body_windows_cover,
 };
 use serde_json::json;
+pub(super) mod usage;
 mod visibility;
 pub(super) use visibility::Visibility;
 pub(super) use visibility::selected_pages;
@@ -123,7 +124,15 @@ fn bound(
 }
 
 // Only follow the exact query through at most four of the parent's own
-// same-version reads. Other work, steering and an explicit release end it.
+// same-version reads. A release is reported only to the usage observer.
+pub(super) fn released(tail: &[TurnFrameStep]) -> bool {
+    tail.iter().any(|s| {
+        matches!(s,TurnFrameStep::ToolResult{output,..}
+        if output.tool_name=="fs.read" && output.metadata["keep_lines_status"]["applied"]==true
+           && output.metadata["keep_lines_status"]["selected_files"]==0)
+    })
+}
+
 pub(super) fn eligible(
     steps: &[TurnFrameStep],
     index: usize,
@@ -185,12 +194,6 @@ pub(super) fn eligible(
                     .files
                     .iter()
                     .any(|file| file.path == w.path && file.revision == w.revision)
-                || (call
-                    .arguments
-                    .get("keep_lines")
-                    .and_then(|v| v.as_array())
-                    .is_some_and(Vec::is_empty)
-                    && output.metadata["keep_lines_status"]["applied"] == true)
             {
                 return false;
             }
@@ -201,6 +204,9 @@ pub(super) fn eligible(
 }
 
 pub(super) struct ActiveGuide {
+    pub key: crate::execution::task_notes::observations::Key,
+    pub lookup_step: usize,
+    pub released: bool,
     pub ranges: Vec<GuideRange>,
     pub dependency: NoteReplyDependency,
     pub revision: u64,

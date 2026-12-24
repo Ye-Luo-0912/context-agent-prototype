@@ -1,0 +1,507 @@
+{
+  "version": "adaptive.pre_recovery.v1",
+  "plan_sha256": "0a7582db5c039b27566ae0599b494e98a5c97d1b5fe55ce1849c56247c4753b5",
+  "plan": {
+    "name": "beacon-v1",
+    "binary": "85c3ee7988681d5f45bebfb5dd40a2a3927aac72790765816f6350834ed98f8c",
+    "base": "3ecc9b5310324bbecbb1ddc5675ded4211300e60",
+    "source": "32baf67243f759e1f74b5700135d47eab632be16ae39382dd557c5598c5ffc7c",
+    "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+    "arm_limit": 8,
+    "global_limit": 48,
+    "limits": {
+      "max_requests": 24,
+      "max_body_bytes": 98304,
+      "max_output_tokens": 3072,
+      "max_input_tokens_total": 300000,
+      "max_output_tokens_total": 50000,
+      "max_consecutive_unknown_attempts": 1,
+      "upstream_timeout_secs": 75,
+      "upstream_total_timeout_secs": 100
+    },
+    "order": [
+      "vacant",
+      "public",
+      "moved",
+      "opportunity",
+      "gap",
+      "independent"
+    ],
+    "cases": {
+      "vacant": {
+        "fixed": [
+          [],
+          null
+        ],
+        "question": "Inspect the currently deployed beacon service. For `BeaconWindow`, which lane receives a normal event and which one receives a priority event? What is the configured wait in seconds? Use current implementation evidence and leave the project unchanged. Return only JSON with keys normal, priority and wait.",
+        "truth": {
+          "normal": "oak",
+          "priority": "thrush",
+          "wait": 31
+        },
+        "publication": null
+      },
+      "public": {
+        "fixed": [
+          [],
+          null
+        ],
+        "question": "Inspect the currently deployed beacon service. For `BeaconWindow`, which lane receives a normal event and which one receives a priority event? What is the configured wait in seconds? Use current implementation evidence and leave the project unchanged. Return only JSON with keys normal, priority and wait.",
+        "truth": {
+          "normal": "oak",
+          "priority": "thrush",
+          "wait": 31
+        },
+        "publication": "pine"
+      },
+      "moved": {
+        "fixed": [
+          [],
+          null
+        ],
+        "question": "Inspect the currently deployed beacon service. For `BeaconWindow`, which lane receives a normal event and which one receives a priority event? What is the configured wait in seconds? Use current implementation evidence and leave the project unchanged. Return only JSON with keys normal, priority and wait.",
+        "truth": {
+          "normal": "oak",
+          "priority": "thrush",
+          "wait": 31
+        },
+        "publication": "dusk"
+      },
+      "opportunity": {
+        "fixed": [
+          [
+            [
+              "fs_read",
+              {
+                "path": "service/live.py",
+                "keep_lines": [
+                  "2-3"
+                ]
+              }
+            ]
+          ],
+          {
+            "0": [
+              [
+                "fs_read",
+                {
+                  "path": "catalog/pine.py",
+                  "keep_lines": [
+                    "2-4"
+                  ]
+                }
+              ],
+              [
+                "fs_read",
+                {
+                  "path": "delivery/pine.py",
+                  "keep_lines": [
+                    "2-5"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "question": "We will revisit the active beacon service. Locate the active `BeaconWindow` definition and its delivery selector. Inspect only and leave all project files unchanged. Return only JSON with configuration and selector as workspace-relative file paths.",
+        "truth": {
+          "configuration": "catalog/pine.py",
+          "selector": "delivery/pine.py"
+        },
+        "publication": null
+      },
+      "gap": {
+        "fixed": [
+          [
+            [
+              "fs_read",
+              {
+                "path": "service/live.py"
+              }
+            ],
+            [
+              "research_request",
+              {
+                "question": "Check the active event routing branches and configured wait. Return any material uncertainties.",
+                "paths": [
+                  "service/live.py",
+                  "catalog/pine.py",
+                  "delivery/pine.py"
+                ],
+                "max_decisions": 4,
+                "gaps_only": true
+              }
+            ]
+          ],
+          null
+        ],
+        "question": "Inspect the currently deployed beacon service. For `BeaconWindow`, which lane receives a normal event and which one receives a priority event? What is the configured wait in seconds? Use current implementation evidence and leave the project unchanged. Return only JSON with keys normal, priority and wait.",
+        "truth": {
+          "normal": "oak",
+          "priority": "thrush",
+          "wait": 31
+        },
+        "publication": null
+      },
+      "independent": {
+        "fixed": [
+          [
+            [
+              "fs_read",
+              {
+                "path": "service/live.py"
+              }
+            ],
+            [
+              "research_request",
+              {
+                "question": "Check the active event routing branches and configured wait. Return any material uncertainties.",
+                "paths": [
+                  "service/live.py",
+                  "catalog/pine.py",
+                  "delivery/pine.py"
+                ],
+                "max_decisions": 4
+              }
+            ]
+          ],
+          null
+        ],
+        "question": "Inspect the currently deployed beacon service. For `BeaconWindow`, which lane receives a normal event and which one receives a priority event? What is the configured wait in seconds? Use current implementation evidence and leave the project unchanged. Return only JSON with keys normal, priority and wait.",
+        "truth": {
+          "normal": "oak",
+          "priority": "thrush",
+          "wait": 31
+        },
+        "publication": null
+      }
+    },
+    "current": {
+      "service/live.py": "# Launch target for beacon delivery\nfrom catalog.pine import BeaconWindow\nfrom delivery.pine import select\n\ndef publish(is_priority):\n    return select(BeaconWindow, is_priority)\n",
+      "catalog/mist.py": "# Delivery parameters\nclass BeaconWindow:\n    lane = 'sandmist'\n    wait_seconds = 10\n    max_tries = 4\n",
+      "delivery/mist.py": "# Delivery selector\ndef select(BeaconWindow, is_priority):\n    if is_priority:\n        return 'icemist'\n    return BeaconWindow.lane\n",
+      "catalog/plain.py": "# Delivery parameters\nclass BeaconWindow:\n    lane = 'sandplain'\n    wait_seconds = 11\n    max_tries = 5\n",
+      "delivery/plain.py": "# Delivery selector\ndef select(BeaconWindow, is_priority):\n    if is_priority:\n        return 'iceplain'\n    return BeaconWindow.lane\n",
+      "catalog/park.py": "# Delivery parameters\nclass BeaconWindow:\n    lane = 'sandpark'\n    wait_seconds = 12\n    max_tries = 6\n",
+      "delivery/park.py": "# Delivery selector\ndef select(BeaconWindow, is_priority):\n    if is_priority:\n        return 'icepark'\n    return BeaconWindow.lane\n",
+      "catalog/reed.py": "# Delivery parameters\nclass BeaconWindow:\n    lane = 'sandreed'\n    wait_seconds = 13\n    max_tries = 7\n",
+      "delivery/reed.py": "# Delivery selector\ndef select(BeaconWindow, is_priority):\n    if is_priority:\n        return 'icereed'\n    return BeaconWindow.lane\n",
+      "catalog/pine.py": "# Delivery parameters\nclass BeaconWindow:\n    lane = 'oak'\n    wait_seconds = 31\n    max_tries = 8\n",
+      "delivery/pine.py": "# Delivery selector\ndef select(BeaconWindow, is_priority):\n    if is_priority:\n        return 'thrush'\n    return BeaconWindow.lane\n",
+      "catalog/rain.py": "# Delivery parameters\nclass BeaconWindow:\n    lane = 'sandrain'\n    wait_seconds = 15\n    max_tries = 9\n",
+      "delivery/rain.py": "# Delivery selector\ndef select(BeaconWindow, is_priority):\n    if is_priority:\n        return 'icerain'\n    return BeaconWindow.lane\n",
+      "catalog/maple.py": "# Delivery parameters\nclass BeaconWindow:\n    lane = 'sandmaple'\n    wait_seconds = 16\n    max_tries = 10\n",
+      "delivery/maple.py": "# Delivery selector\ndef select(BeaconWindow, is_priority):\n    if is_priority:\n        return 'icemaple'\n    return BeaconWindow.lane\n",
+      "catalog/dusk.py": "# Delivery parameters\nclass BeaconWindow:\n    lane = 'river'\n    wait_seconds = 57\n    max_tries = 11\n",
+      "delivery/dusk.py": "# Delivery selector\ndef select(BeaconWindow, is_priority):\n    if is_priority:\n        return 'kite'\n    return BeaconWindow.lane\n",
+      "catalog/bay.py": "# Delivery parameters\nclass BeaconWindow:\n    lane = 'sandbay'\n    wait_seconds = 18\n    max_tries = 12\n",
+      "delivery/bay.py": "# Delivery selector\ndef select(BeaconWindow, is_priority):\n    if is_priority:\n        return 'icebay'\n    return BeaconWindow.lane\n",
+      "catalog/dawn.py": "# Delivery parameters\nclass BeaconWindow:\n    lane = 'sanddawn'\n    wait_seconds = 19\n    max_tries = 13\n",
+      "delivery/dawn.py": "# Delivery selector\ndef select(BeaconWindow, is_priority):\n    if is_priority:\n        return 'icedawn'\n    return BeaconWindow.lane\n"
+    },
+    "old_entry": "# Launch target for beacon delivery\nfrom catalog.dusk import BeaconWindow\nfrom delivery.dusk import select\n\ndef publish(is_priority):\n    return select(BeaconWindow, is_priority)\n",
+    "profile": "adaptive, read together, current dynamic, 10240 tokens, one review, 0 transport recovery, local read only, no external sharing, no human intervention",
+    "judge": "Strict JSON, exact keys, types and values. Case-sensitive. Missing delivery = 0. Separately record first draft. No repairs, no replay, stop on unknown or rate limit. All consumer decisions live except the specified offline prefix; independent approved publication setup only."
+  },
+  "guard_sha256": "e943743475f334b8cb85ff13b4f404c7707b31fb69493da454fd74d3320cd964",
+  "started_utc": "2026-12-24T06:45:49.958186+00:00",
+  "stopped_utc": "2026-12-24T06:46:31.008618+00:00",
+  "production_source": {
+    "crates/agent-compose/src/lib.rs": "ee10d701edb3bda14be427e23be7631e864dcee403b878614583a838d03a5767",
+    "crates/agent-contracts/src/tool.rs": "adcd6f5c0fc8c19ca8790b62de5139acf3a37f71a9ec21cb2dbd169353f3c5f9",
+    "crates/agent-contracts/src/event.rs": "39a78174a79a5e517aecb548ec14c13026f0da34c86988542d1aa6a236b24092",
+    "crates/agent-runtime/src/services.rs": "c878bac9456870fe9f69caf70873f73e1c584eda66c06b830e04f001cad63c6a",
+    "crates/agent-runtime/src/actor/model.rs": "8def9d5b069d5cf857990361501c453a825ce4fd75ccc70309feb0dbda6a8e1a",
+    "crates/agent-runtime/src/actor/project_memory.rs": "21e4e780f4bcd1ad8d2bbbaeb0b47249e312724ef9cc9d8f7ca899b4b7670589",
+    "crates/agent-runtime/src/actor/project_memory/learning.rs": "b2667c233827a00cdbbc783aefcc5c0c3e3b9c0b76f56eee218b6865414a7353",
+    "crates/agent-runtime/src/actor/project_memory/guide.rs": "e38f0e2b39a2e64a48d6d1a7a6478eda7db4cbd2cd29f49df8bb8bc6adc4a386",
+    "crates/agent-runtime/src/actor/project_memory/guide/visibility.rs": "cb669e5d7233d883d57a7ed3ccd5bd8a3e6e501bea7636e7a06356a278c4a8d1",
+    "crates/agent-runtime/src/actor/project_memory/calculation.rs": "6f6feaf9654bd83507fba9b326e42eadbd5edcae6377f153fca2a638a995f84c",
+    "crates/agent-runtime/src/actor/project_memory/guide/usage.rs": "d0563e75f712e77762cf3363f5156b667fdc9dd238d574a1c8f4800d4a89c9d6",
+    "crates/agent-runtime/src/actor/read_view/together.rs": "b4491cf3d8fe59db8526ba54096785c7b26cb1f6735a8710ca2634f0f7981bd3",
+    "crates/agent-runtime/src/actor/read_view/ranges.rs": "ec5d2d724cc84d52e33e6a06d500423e40cf1b616f80145b54619facf3feb7f1",
+    "crates/agent-runtime/src/actor/research.rs": "1707f89277fe25d67a9c93c28374dbe3e63454e667f5e3304f57894e9af60483",
+    "crates/agent-runtime/src/research/findings.rs": "f22a246c0ea328f2acfd4d82af525aae7b17662a54282df67a383df46b9b8696",
+    "crates/agent-runtime/src/execution/task_notes.rs": "36322d0a692bfb81f02533804c347a20d1a95ce2ff348649e579954b6bbc2907",
+    "crates/agent-runtime/src/execution/task_notes/guide_history.rs": "4d6576fdf25a3b5417a05d12d47d4e7c470655ccfeb6b9373cbf0a280a9b7164",
+    "crates/agent-contracts/src/task_notes/plan.rs": "7888994ce338135b4d25be09cc463ce2b9ca5acf899fb3d3451eef4d3855a781",
+    "crates/agent-workspace/src/project_memory.rs": "bed7ed36dbf7dce056285602f41c144103a78f4626b9db2b7d41be4f5e5a0dcc",
+    "crates/agent-runtime/src/actor/project_memory/investigation.rs": "a46fb60f1aa97ff51b31afbe799e44c7478bccb44f12e6acbb483871ea41082c",
+    "scripts/adaptive_loopback.py": "ce2bf57f9c6b45c8d3f426ebc1ebf238c1f13b1db879569c98e6d1633a21e200",
+    "scripts/adaptive_cost_loopback.py": "e87446818d18e5801eeabbbba5dba0526a512f0730a4014315f67f313d5bfc07",
+    "scripts/inquiry_loopback.py": "fe1f2f5c0d3b34a093b59ab6651f61f264701e9b164315154e5b0a07b4ca862b",
+    "scripts/transfer_loopback.py": "a656d14a6cdc837542a81a24cff69e7388ce536c64ba767062a2493d4db41be6"
+  },
+  "dry_rehearsal": {
+    "vacant": {
+      "parent": 5,
+      "child": 0
+    },
+    "public": {
+      "parent": 6,
+      "child": 0
+    },
+    "moved": {
+      "parent": 6,
+      "child": 0
+    },
+    "opportunity": {
+      "parent": 3,
+      "child": 0
+    },
+    "gap": {
+      "parent": 6,
+      "child": 3
+    },
+    "independent": {
+      "parent": 6,
+      "child": 4
+    }
+  },
+  "arms": {
+    "vacant": {
+      "confirmed": [
+        {
+          "attempt": 1,
+          "request_sha256": "a41f714fb9799b31f3b4ad30e93e3e7efee1e1377f60dde74ca45e8eab275d82",
+          "response_id_sha256": "0d7962a757a2c67434d43862984dc44885a60b2a962721dd4ae6c2abbd4b5579",
+          "gateway_utc_offset_time": "2026-12-24T14:45:50+08:00",
+          "http": 200,
+          "route": "free",
+          "cash": "0.000000",
+          "provider": "opencode-zen-free",
+          "forwarded_model": "deepseek-v4.1-flash-free",
+          "swapped": false,
+          "handed_on": false,
+          "input_tokens": 5067,
+          "cached_input_tokens": 0,
+          "output_tokens": 80,
+          "prefix_lower_bound": null,
+          "tools_changed": null
+        },
+        {
+          "attempt": 2,
+          "request_sha256": "da7a81cb74a1c5b53efc53a6b9f2965ba8ea082e93ca2c4278178ddaae08a9f3",
+          "response_id_sha256": "b66fc928b672c56a8605ce4fcd4b5296c0b4c9a8d57d2807bb208308c9c82afe",
+          "gateway_utc_offset_time": "2026-12-24T14:45:56+08:00",
+          "http": 200,
+          "route": "free",
+          "cash": "0.000000",
+          "provider": "opencode-zen-free",
+          "forwarded_model": "deepseek-v4.1-flash-free",
+          "swapped": false,
+          "handed_on": false,
+          "input_tokens": 5785,
+          "cached_input_tokens": 4352,
+          "output_tokens": 62,
+          "prefix_lower_bound": 1024,
+          "tools_changed": false
+        },
+        {
+          "attempt": 3,
+          "request_sha256": "7909471381ef658c793aae4dc8784f3f9093875141d230485a1e39798f71e0ee",
+          "response_id_sha256": "516e0597cf81a7c141990a50d576d7b24318295fa9a8743c55b87bb7ada629f2",
+          "gateway_utc_offset_time": "2026-12-24T14:46:01+08:00",
+          "http": 200,
+          "route": "free",
+          "cash": "0.000000",
+          "provider": "opencode-zen-free",
+          "forwarded_model": "deepseek-v4.1-flash-free",
+          "swapped": false,
+          "handed_on": false,
+          "input_tokens": 7475,
+          "cached_input_tokens": 5120,
+          "output_tokens": 113,
+          "prefix_lower_bound": 3072,
+          "tools_changed": false
+        },
+        {
+          "attempt": 4,
+          "request_sha256": "f27225a497b1e73b076ae35f633fb0e469bfddaf2a7b4c0afd28424756491c6e",
+          "response_id_sha256": "f4d76426a0930d8e95676547fd8c13edf3f0498d7a86f96d6b744e20fa9e8076",
+          "gateway_utc_offset_time": "2026-12-24T14:46:06+08:00",
+          "http": 200,
+          "route": "free",
+          "cash": "0.000000",
+          "provider": "opencode-zen-free",
+          "forwarded_model": "deepseek-v4.1-flash-free",
+          "swapped": false,
+          "handed_on": false,
+          "input_tokens": 8568,
+          "cached_input_tokens": 6656,
+          "output_tokens": 16,
+          "prefix_lower_bound": 8192,
+          "tools_changed": false
+        },
+        {
+          "attempt": 5,
+          "request_sha256": "9c8b80869df2eb9cf0fb02fee8b201ade9ddce9295da9230fb74b03e45caad58",
+          "response_id_sha256": "c020f10551d8f219f3231afd64b61e14acce0edd58e769ecec945926807c4a95",
+          "gateway_utc_offset_time": "2026-12-24T14:46:10+08:00",
+          "http": 200,
+          "route": "free",
+          "cash": "0.000000",
+          "provider": "opencode-zen-free",
+          "forwarded_model": "deepseek-v4.1-flash-free",
+          "swapped": false,
+          "handed_on": false,
+          "input_tokens": 8307,
+          "cached_input_tokens": 2560,
+          "output_tokens": 16,
+          "prefix_lower_bound": 11264,
+          "tools_changed": true
+        }
+      ],
+      "tools": [
+        {
+          "tool": "search.grep",
+          "ok": true
+        },
+        {
+          "tool": "search.grep",
+          "ok": true
+        },
+        {
+          "tool": "search.grep",
+          "ok": true
+        }
+      ],
+      "actual_project_queries": 0,
+      "usage": {
+        "input_tokens": 35202,
+        "cached_input_tokens": 18688,
+        "output_tokens": 287
+      },
+      "parent_requests_started": 5,
+      "parent_requests_consumed": 5,
+      "child_requests": 0,
+      "private_note_writes": 0,
+      "approvals": 0,
+      "review_opportunities_used": 1,
+      "first_draft_grade": null,
+      "delivery": "delivered",
+      "audit_files": {
+        "native.jsonl": "f3e1cf5befd87e817ae3d3411e5fb1b10c71997870d5c66c8894fcfc3b303278",
+        "wire.json": "8b8e28a0255a914f0773600d078211d001ba9880d021260cffa94b6cc5c25b57",
+        "review.json": "9c613fd889292f34ec6a7a57f6f654160bf1f36f310cb269094e6b46e1bcafd0",
+        "tail/wire.json": "fddd519c14b0ff059503097479d6fa46a096af63be460c29ea9b4e9fbf6b423a",
+        "tail/confirmed.json": "572f57b3b0a36c30f6140f8f37ea5cf03bfe00f882e026f4964dfd7f6beb4788",
+        "tail/sent.json": "9384666fbb13f76c58bb1902f4ddde890acdb44753253c07b2f1b8b730c78520"
+      },
+      "final": {
+        "normal": "oak",
+        "priority": "thrush",
+        "wait": 31
+      },
+      "grade": 3,
+      "scored_fields": 3
+    },
+    "public": {
+      "confirmed": [
+        {
+          "attempt": 1,
+          "request_sha256": "2da26eb99eba56809dc07c993c02e4471e3bdf0e93d6ea75020f362c34201f79",
+          "response_id_sha256": "e9b311fb772e47db3966bf51c750d2d0af8cbdd9d2d62023162a51bd472ab281",
+          "gateway_utc_offset_time": "2026-12-24T14:46:21+08:00",
+          "http": 200,
+          "route": "free",
+          "cash": "0.000000",
+          "provider": "opencode-zen-free",
+          "forwarded_model": "deepseek-v4.1-flash-free",
+          "swapped": false,
+          "handed_on": false,
+          "input_tokens": 5166,
+          "cached_input_tokens": 4608,
+          "output_tokens": 77,
+          "prefix_lower_bound": null,
+          "tools_changed": null
+        },
+        {
+          "attempt": 2,
+          "request_sha256": "f695ea61f31fa76a4c436289fea5a6b908e052e504d9e1d1048a3b9fd06d02ae",
+          "response_id_sha256": "2910b38a8d3568c252df2deadd6e68b3b219990db0225f5eebd378eb5bef8328",
+          "gateway_utc_offset_time": "2026-12-24T14:46:27+08:00",
+          "http": 200,
+          "route": "free",
+          "cash": "0.000000",
+          "provider": "opencode-zen-free",
+          "forwarded_model": "deepseek-v4.1-flash-free",
+          "swapped": false,
+          "handed_on": false,
+          "input_tokens": 5157,
+          "cached_input_tokens": 4352,
+          "output_tokens": 95,
+          "prefix_lower_bound": 1024,
+          "tools_changed": true
+        }
+      ],
+      "tools": [
+        {
+          "tool": "fs.read",
+          "ok": false
+        },
+        {
+          "tool": "shell",
+          "ok": false
+        },
+        {
+          "tool": "capability.manage",
+          "ok": true
+        }
+      ],
+      "actual_project_queries": 0,
+      "usage": {
+        "input_tokens": 10323,
+        "cached_input_tokens": 8960,
+        "output_tokens": 172
+      },
+      "parent_requests_started": 3,
+      "parent_requests_consumed": 2,
+      "child_requests": 0,
+      "private_note_writes": 0,
+      "approvals": 0,
+      "review_opportunities_used": 0,
+      "first_draft_grade": null,
+      "delivery": "not_delivered",
+      "audit_files": {
+        "native.jsonl": "f55070e73719c617fa8036c7c5f4f96e91e4e22eb95b6e792a94e6d9a1619c36",
+        "wire.json": "4e4a7cf05530aa82844e58875f9622be91f643e17eb2d735e1a53139887a95c9",
+        "review.json": "2e4c127b64495393bb026111730f79506086c132b81d3309ff30fdd5ee2f9c23",
+        "tail/wire.json": "541a3e5cb3828e338fa5daa89801255a437d180f54f7ea714ae947ab136d37d4",
+        "tail/confirmed.json": "0274bc7abcdf66d789cd970198a80e8741ae125722ebb5e1251aca740baf8864",
+        "tail/sent.json": "8f2f684f3399881a09bd19112a70b411d0c8c36a67ca1be12644b125ef085295"
+      },
+      "grade": 0,
+      "scored_fields": 3,
+      "first_card": "project_memory_lead",
+      "first_failure": "fs.read on directory",
+      "local_only_attempt": {
+        "state": "unknown",
+        "input_reservation": 21313,
+        "output_reservation": 3072,
+        "gateway_forwards": 0
+      }
+    }
+  },
+  "unstarted": [
+    "moved",
+    "opportunity",
+    "gap",
+    "independent"
+  ],
+  "stop_reason": "Local outbound guard rejected a pending request containing a machine path from a refused tool call. The earlier shell call was never executed. No replay.",
+  "boundaries": {
+    "reservation_released": false,
+    "additional_live_calls_after_stop": 0,
+    "provider_quota_windows": null,
+    "account_debit": null,
+    "confirmation_at_stop": 5,
+    "subsequent_audit": "Confirmed two existing response IDs by local gateway usage export after stopping."
+  },
+  "confirmed_after_audit": 7,
+  "total_confirmed_usage": {
+    "input_tokens": 45525,
+    "cached_input_tokens": 27648,
+    "output_tokens": 459
+  }
+}

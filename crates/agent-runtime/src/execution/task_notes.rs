@@ -19,6 +19,7 @@ use tokio::time::Instant;
 use super::freshness::{ResourceRevisionChecks, check_resource_revisions_until};
 use super::state::path_mentioned_in_query;
 
+pub(crate) mod guide_history;
 pub(crate) mod hypotheses;
 pub(crate) mod observations;
 
@@ -314,6 +315,8 @@ struct Attention {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TaskNotes {
+    #[serde(default, skip_serializing_if = "guide_history::History::is_empty")]
+    pub(crate) guide_history: guide_history::History,
     #[serde(default, skip_serializing_if = "observations::History::is_empty")]
     pub(crate) rule_history: observations::History,
     #[serde(default)]
@@ -339,7 +342,10 @@ pub struct TaskNotes {
 
 impl TaskNotes {
     pub fn is_empty(&self) -> bool {
-        self.entries.is_empty() && self.attention.is_empty() && self.rule_history.is_empty()
+        self.entries.is_empty()
+            && self.attention.is_empty()
+            && self.rule_history.is_empty()
+            && self.guide_history.is_empty()
     }
 
     pub(crate) fn attention(&self, note: &TaskNote) -> TaskNoteAttention {
@@ -784,6 +790,7 @@ impl TaskNotes {
     }
 
     pub(crate) fn validate(&self, task: Option<TaskId>) -> Result<(), String> {
+        self.guide_history.validate(task)?;
         self.rule_history.validate(task)?;
         if self.entries.len() > MAX_TASK_NOTES {
             return Err("too many task notes".into());

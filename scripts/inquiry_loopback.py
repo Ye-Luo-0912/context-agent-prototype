@@ -187,6 +187,7 @@ async def run(
     channel=None,
     interrupted=False,
     unconfirmed_source=None,
+    unconfirmed_range=None,
     research_paths=None,
     child_reads=None,
     child_reply=None,
@@ -198,6 +199,7 @@ async def run(
     views=False,
     additional=None,
     no_grep=False,
+    local_decision_limit=None,
 ):
     folder.mkdir(parents=True)
     snapshot = project_snapshot(project)
@@ -276,7 +278,7 @@ async def run(
         if tool == "context.manage":
             return views and args.get("op") == "view"
         if tool == "search.grep":
-            return mode == "transfer" and not no_grep
+            return mode in {"transfer", "adaptive"} and not no_grep
         if tool == "project.memory":
             return (
                 args.get("op") == "search"
@@ -314,6 +316,9 @@ async def run(
         )
         configure(profile, "choice" if child else "solo")
         cfg = read(profile)
+        if local_decision_limit is not None:
+            check(delegate is None, "only a local fixture can set its initial decision limit")
+            cfg["max_decisions"] = local_decision_limit
         if session == "breakpoint":
             check(delegate is None, "only a local model can exercise the cancellation fixture")
             cfg["disabled_tools"].remove("fs.write")
@@ -405,13 +410,23 @@ async def run(
                     for x in data["matches"]
                 ]
     if unconfirmed_source is not None:
+        expected = [["project.memory", True]]
+        if unconfirmed_range is not None:
+            expected.append(["fs.read", True])
+            m = outs[-1]["metadata"]
+            check(
+                m["path"] == unconfirmed_source
+                and not m["covers_file"]
+                and (m["start_line"], m["end_line"]) == unconfirmed_range,
+                "partial replacement control drift",
+            )
         check(
             not interrupted
-            and details["tools"] == [["project.memory", True]]
+            and details["tools"] == expected
             and len(details.get("hits", [])) == 1
             and details["hits"][0][0] == "source_changed"
             and details["hits"][0][-1] == [unconfirmed_source],
-            "stale refusal needs the exact changed source and no newer read",
+            "stale refusal needs the exact changed source without a whole replacement",
         )
     write_json(folder / "trace.json", details)
     print(

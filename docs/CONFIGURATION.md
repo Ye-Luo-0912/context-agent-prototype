@@ -344,6 +344,36 @@ Older readers may reject persisted guides. See the
 [workflow and compatibility notes](AGENT_RUNTIME_SESSION.md#保存和使用行段导航)
 and [cost comparison](reviews/transfer-20261224/REPORT.md).
 
+### Adaptive source guides
+
+Set `FOCUS_AGENT_MEMORY_AUTONOMY=1` and `FOCUS_AGENT_DECISION_NOTES=adaptive`
+in a shared named session with source version checks. This opt-in mode
+extends `transfer`. It adds no implicit model, file or publication calls.
+
+- The initial choice can show previous use of a unique published guide
+  within this session. Its source status is still unchecked. An explicit
+  lookup rechecks the publication and sources before projecting missing
+  line intervals. Gaps already filled in the current request are omitted.
+  An unsuccessful first lookup or an invalid or missing file on the first
+  read can surface text search once more for an explicitly named symbol.
+- With `FOCUS_AGENT_CONTEXT_BLOCKS=1` and `FOCUS_AGENT_READ_TOGETHER=1`,
+  every read in a read-only batch can mark its own returned page with
+  `"keep_lines":["this"]` or an absolute interval such as `["3-5"]`.
+  Use distinct paths. Earlier receipts remain pending until the last
+  success. Invalid or incomplete batches leave the previous selection in
+  place. A single path-qualified choice and `[]` still work as before.
+- With [model-selected research](#read-only-research-child), a parent
+  can specify `"gaps_only":true` on `research.request`. The full requested
+  path set must be allowed. Only complete, consumed parent pages still
+  visible at the same checked revision can be skipped. Omit this option
+  for an independent review. `unverified_ranges` can flag short unverified
+  citations on rechecked files. Parent reads do not retroactively validate
+  the child's claims.
+
+The checkpoint stores up to eight visits per task. Older strict readers
+may reject new fields. See the [usage and compatibility guide](AGENT_RUNTIME_SESSION.md#按缺口选择读取和委派)
+and [measurements](reviews/adaptive-20261224/REPORT.md).
+
 ### Verification notes
 
 Set both `FOCUS_AGENT_MEMORY_AUTONOMY=1` and `FOCUS_AGENT_VERIFICATION_NOTES=1`

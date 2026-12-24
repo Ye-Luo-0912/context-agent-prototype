@@ -1782,7 +1782,7 @@ impl RuntimeActor {
                 reason: "related published observations available for lookup".into(),
             });
         }
-        if self.initial_symbol().is_some()
+        if self.offer_symbol_search()
             && !requirements.iter().any(|r| r.tool_name == "search.grep")
             && self
                 .services
@@ -1919,6 +1919,15 @@ impl RuntimeActor {
             candidates
                 .specs
                 .retain(|spec| spec.name != agent_contracts::RESEARCH_REQUEST_TOOL);
+        } else if self.services.adaptive_guides()
+            && let Some(spec) = candidates
+                .specs
+                .iter_mut()
+                .find(|s| s.name == agent_contracts::RESEARCH_REQUEST_TOOL)
+        {
+            spec.input_schema["properties"]["gaps_only"] = serde_json::json!({
+                "type":"boolean","description":"True to delegate only missing files. Current whole parent pages are skipped. Omit for independent review of all chosen paths."
+            });
         }
         if self.services.memory_autonomy
             && let Some(spec) = candidates.specs.iter_mut().find(|s| s.name == "task.notes")
@@ -2001,7 +2010,12 @@ impl RuntimeActor {
                 .iter_mut()
                 .find(|spec| spec.name == "fs.read")
         {
-            super::read_view::offer_on_read(turn, spec, self.services.transfer());
+            super::read_view::offer_on_read(
+                turn,
+                spec,
+                self.services.transfer(),
+                self.services.adaptive_guides(),
+            );
         }
         if self.services.context_choices
             && let Some(spec) = candidates
@@ -3784,13 +3798,36 @@ impl RuntimeActor {
         let mut learning = None;
         if self.services.learning() && materialized.required_misses.is_empty() {
             if let Some(findings) = checked_findings.as_ref().filter(|f| !f.coverage_only) {
-                let priced = final_inputs.price_state_note(
-                    findings.message.clone(),
-                    extra_note_limit,
-                    wire.as_ref(),
-                    |input| self.closeout_body_bytes(input),
-                );
-                if !final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut()) {
+                let recheck = if self.services.adaptive_guides()
+                    && final_inputs
+                        .actual
+                        .input
+                        .tool_schemas
+                        .iter()
+                        .any(|s| s.name == "fs.read")
+                {
+                    findings.with_recheck(&final_inputs.actual.body_cache_stats.file_body_windows)
+                } else {
+                    None
+                };
+                // A navigation hint must never displace the checked citations.
+                let included = recheck
+                    .into_iter()
+                    .chain(std::iter::once_with(|| findings.message.clone()))
+                    .any(|msg| {
+                        let priced = final_inputs.price_state_note(
+                            msg,
+                            extra_note_limit,
+                            wire.as_ref(),
+                            |input| self.closeout_body_bytes(input),
+                        );
+                        final_inputs.append_priced_state_note(
+                            priced,
+                            extra_note_limit,
+                            wire.as_mut(),
+                        )
+                    });
+                if !included {
                     checked_findings = None;
                 }
             }
@@ -4771,7 +4808,9 @@ impl RuntimeActor {
             );
         }
         turn.project_recall.maintenance_offered |= memory_included;
-        if self.services.transfer() && self.services.range_views() {
+        if self.services.transfer()
+            && (self.services.range_views() || self.services.adaptive_guides())
+        {
             turn.stage_guide_reads(operation_id, &input);
         }
         if self.services.learning() {

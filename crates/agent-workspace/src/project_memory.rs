@@ -147,6 +147,8 @@ pub struct ProjectMemoryMatch {
     pub record: ProjectMemoryDiscovery,
     pub related_count: usize,
     pub guide_files: Option<usize>,
+    /// Historical identity only. No claim that the original files are current.
+    pub guide_revision: Option<(u64, ContentDigest)>,
 }
 
 pub fn valid_project_session_name(value: &str) -> bool {
@@ -325,26 +327,50 @@ impl Workspace {
                         .get(index)
                         .map(|entry| (entry, terms, count))
                 });
-            Ok(entry.map(
-                |(entry, matching_observation_terms, related_count)| ProjectMemoryMatch {
-                    record: ProjectMemoryDiscovery {
-                        memory_id: scope.entry_id(entry),
-                        note_id: entry.note.id.clone(),
-                        matching_observation_terms,
-                    },
-                    related_count,
-                    guide_files: entry.note.basis.as_ref().and_then(|b| {
-                        let plan = b.plan.as_deref()?;
+            Ok(
+                entry.map(|(entry, matching_observation_terms, related_count)| {
+                    let note = &entry.note;
+                    let guide = note.basis.as_ref().and_then(|basis| {
+                        let plan = basis.plan.as_deref()?;
                         let agent_contracts::TaskNotePlan::Guide { ranges } = plan else {
                             return None;
                         };
-                        (plan.kind_and_scope() == (entry.note.kind, b.scope)
+                        (plan.kind_and_scope() == (note.kind, basis.scope)
                             && plan.validate().is_ok()
-                            && entry.note.evidence.len() == ranges.len())
-                        .then_some(ranges.len())
-                    }),
-                },
-            ))
+                            && note.evidence.len() == ranges.len())
+                        .then_some((plan, ranges))
+                    });
+                    ProjectMemoryMatch {
+                        record: ProjectMemoryDiscovery {
+                            memory_id: scope.entry_id(entry),
+                            note_id: note.id.clone(),
+                            matching_observation_terms,
+                        },
+                        related_count,
+                        guide_files: guide.map(|(_, ranges)| ranges.len()),
+                        guide_revision: guide.and_then(|(plan, ranges)| {
+                            if ranges.iter().zip(&note.evidence).any(|(range, e)| {
+                                !e.ok
+                                    || e.tool != "fs.read"
+                                    || !e
+                                        .observed_body
+                                        .as_ref()
+                                        .is_some_and(|w| range.within_original(w))
+                            }) {
+                                return None;
+                            }
+                            let windows = note
+                                .evidence
+                                .iter()
+                                .filter_map(|e| e.observed_body.as_ref());
+                            Some((
+                                note.revision,
+                                plan.source_binding(note.task_id, &note.id, windows),
+                            ))
+                        }),
+                    }
+                }),
+            )
         })
         .await
         .map_err(|error| storage("discovery worker", error))?

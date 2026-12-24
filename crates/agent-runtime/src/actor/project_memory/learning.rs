@@ -136,6 +136,7 @@ impl Candidate {
 }
 
 pub(in crate::actor) struct Staged {
+    guide: Option<Box<super::guide::usage::Step>>,
     operation: OperationId,
     revision: u64,
     observation: Option<Observation>,
@@ -146,6 +147,7 @@ pub(in crate::actor) struct Staged {
 
 #[derive(Default)]
 pub(in crate::actor) struct Advice {
+    pub(super) guide: Option<Box<super::guide::usage::Step>>,
     pub(in crate::actor) review: Option<ModelMessage>,
     pub(in crate::actor) candidate: Option<Candidate>,
     pub(in crate::actor) dependency: Option<NoteReplyDependency>,
@@ -162,8 +164,15 @@ impl ActiveTurn {
         shown: bool,
         offered: bool,
     ) {
-        self.project_recall.staged = (shown || offered).then(|| {
+        let guide = advice.guide.and_then(|mut g| {
+            if !shown {
+                g.hint_bytes = 0;
+            }
+            (!g.first || shown).then_some(g)
+        });
+        self.project_recall.staged = (shown || offered || guide.is_some()).then(|| {
             Box::new(Staged {
+                guide,
                 operation: op,
                 revision: self.execution.directive_revision,
                 observation: advice.observation.filter(|_| shown),
@@ -193,6 +202,9 @@ impl ActiveTurn {
         if let Some(obs) = staged.observation.take() {
             self.execution.task_notes.rule_history.record(obs);
             recall.reviewed_lookup = staged.lookup_step;
+        }
+        if let Some(step) = staged.guide.take() {
+            step.consume(self);
         }
     }
 
@@ -390,25 +402,12 @@ fn signature(values: &Inputs) -> ContentDigest {
     ContentDigest::sha256_bytes(json!(set).to_string().as_bytes())
 }
 
-fn key(recall: &Recall) -> Option<Key> {
-    let hit = &recall.hit;
-    let mut paths = recall
-        .dependency
-        .files
-        .iter()
-        .map(|w| (&w.path, &w.revision))
-        .collect::<Vec<_>>();
-    paths.sort();
-    let binding = json!([
-        hit.task_id,
-        hit.note_id,
-        hit.source_basis.as_ref()?.plan,
-        paths
-    ]);
+pub(super) fn public_key(hit: &ProjectMemoryHit, dependency: &NoteReplyDependency) -> Option<Key> {
+    let plan = hit.source_basis.as_ref()?.plan.as_deref()?;
     Some(Key {
         memory_id: hit.memory_id,
         revision: hit.note_revision,
-        binding: ContentDigest::sha256_bytes(binding.to_string().as_bytes()),
+        binding: plan.source_binding(hit.task_id, &hit.note_id, &dependency.files),
     })
 }
 fn compare(
@@ -607,6 +606,9 @@ impl RuntimeActor {
             match self.checked_lookup(input).await {
                 Some(calculation::Lookup::Rule(recalled)) => Some(recalled),
                 Some(calculation::Lookup::Guide(guide)) => {
+                    if self.services.adaptive_guides() {
+                        return self.guide_advice(owner, turn, guide, input, visible);
+                    }
                     advice.review = Some(guide.message(turn, input, visible)?);
                     advice.dependency = Some(guide.dependency);
                     return Some(advice);
@@ -654,7 +656,7 @@ impl RuntimeActor {
             if recall.reviewed_lookup == Some(hit.call_step) && !hit.closing {
                 return None;
             }
-            let key = key(&hit)?;
+            let key = public_key(&hit.hit, &hit.dependency)?;
             let history = turn.execution.task_notes.rule_history.session_summary(
                 owner,
                 key,

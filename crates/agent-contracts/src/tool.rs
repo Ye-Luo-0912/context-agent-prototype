@@ -2229,6 +2229,10 @@ pub struct ResearchRequest {
     pub paths: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_decisions: Option<usize>,
+    /// Opt-in request to omit current, wholly visible parent pages.
+    /// Omission preserves the independent investigation contract.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gaps_only: Option<bool>,
 }
 
 impl ResearchRequest {

@@ -87,6 +87,24 @@ pub enum TaskNotePlan {
 }
 
 impl TaskNotePlan {
+    /// Bind an advisory history to the exact publisher, plan and original
+    /// source versions. Index discovery and subsequent checks use the same
+    /// identity. This fingerprint conveys no file access or current status.
+    pub fn source_binding<'a>(
+        &self,
+        publisher: crate::TaskId,
+        note_id: &str,
+        windows: impl IntoIterator<Item = &'a crate::FileBodyWindow>,
+    ) -> crate::ContentDigest {
+        let mut paths = windows
+            .into_iter()
+            .map(|w| (&w.path, &w.revision))
+            .collect::<Vec<_>>();
+        paths.sort();
+        let binding = serde_json::json!([publisher, note_id, self, paths]);
+        crate::ContentDigest::sha256_bytes(binding.to_string().as_bytes())
+    }
+
     pub fn kind_and_scope(&self) -> (TaskNoteKind, TaskNoteScope) {
         match self {
             Self::Inquiry { .. } => (TaskNoteKind::Hypothesis, TaskNoteScope::Task),

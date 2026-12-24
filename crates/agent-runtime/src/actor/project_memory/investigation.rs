@@ -6,25 +6,116 @@ use agent_contracts::{FileBodyWindow, ResourceFreshness};
 const MIN_FILES: usize = 4;
 const MAX_STEPS: usize = 96;
 
+// All recovery choices come from a single, completed first exchange on
+// the current directive. Never use a path, failed arguments or the memory
+// text as search terms. Failed calls cannot relax a policy restriction.
+#[derive(Clone, Copy)]
+enum SearchReason {
+    Initial,
+    ReadFailed,
+    Unresolved,
+    Changed,
+}
+
+fn after_first_exchange(steps: &[TurnFrameStep]) -> Option<SearchReason> {
+    use agent_contracts::ToolFailureClass::{InvalidRequest, PathNotFound};
+
+    let [
+        TurnFrameStep::AssistantToolCalls {
+            calls,
+            response_state: None,
+            ..
+        },
+        TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            disposition,
+            ..
+        },
+    ] = steps
+    else {
+        return None;
+    };
+    let [call] = calls.as_slice() else {
+        return None;
+    };
+    if call.id.is_empty()
+        || call.id != output.call_id
+        || call.name != output.tool_name
+        || facts.may_mutate_workspace() != Some(false)
+        || facts.approval_refusal().is_some()
+        || output.native_execution_facts().is_none()
+    {
+        return None;
+    }
+    if call.name == "fs.read" && !output.ok {
+        return matches!(
+            facts.failure_diagnosis()?.class,
+            InvalidRequest | PathNotFound
+        )
+        .then_some(SearchReason::ReadFailed);
+    }
+    if call.name != PROJECT_MEMORY_TOOL
+        || !output.ok
+        || *disposition != ToolResultDisposition::TransientNoPersist
+        || !matches!(ProjectMemoryRequest::from_tool_arguments(&call.arguments),
+            Ok(ProjectMemoryRequest::Search(q)) if q.cursor.is_none())
+    {
+        return None;
+    }
+    let response: ProjectMemorySearch = serde_json::from_str(&output.model_content).ok()?;
+    let page = response.page?;
+    if !response.advisory_only
+        || page.shown != response.matches.len()
+        || (page.usable > 0 && response.matching == 1)
+    {
+        return None;
+    }
+    Some(
+        if response.matches.iter().any(|hit| {
+            hit.status == ProjectMemoryStatus::SourceChanged
+                && hit.source_basis.as_ref().is_some_and(|b| {
+                    matches!(
+                        b.plan.as_deref(),
+                        Some(agent_contracts::TaskNotePlan::Guide { .. })
+                    )
+                })
+        }) {
+            SearchReason::Changed
+        } else {
+            SearchReason::Unresolved
+        },
+    )
+}
+
 impl RuntimeActor {
-    /// Offer a route for an explicitly named symbol on the first parent
-    /// request. Never infer terms from credentials, tool results or notes.
-    pub(in crate::actor) fn initial_symbol(&self) -> Option<&str> {
+    fn search_route(&self) -> Option<(&str, SearchReason)> {
         if !self.services.transfer() || self.state.recovery_required {
             return None;
         }
         let turn = self.state.turn.as_ref()?;
         let recall = &turn.project_recall;
-        if recall.directive_revision != Some(turn.execution.directive_revision)
-            || recall.lesson_start != turn.turn_frame.steps.len()
-        {
+        if recall.directive_revision != Some(turn.execution.directive_revision) {
             return None;
         }
-        super::guide::subject(&turn.turn_frame.user_message)
+        let symbol = super::guide::subject(&turn.turn_frame.user_message)?;
+        let steps = turn.turn_frame.steps.get(recall.lesson_start..)?;
+        let reason = if steps.is_empty() {
+            SearchReason::Initial
+        } else if self.services.adaptive_guides() {
+            after_first_exchange(steps)?
+        } else {
+            return None;
+        };
+        Some((symbol, reason))
     }
 
-    fn symbol_search(&self, input: &ModelInput) -> Option<serde_json::Value> {
-        let symbol = self.initial_symbol()?;
+    pub(in crate::actor) fn offer_symbol_search(&self) -> bool {
+        self.search_route().is_some()
+    }
+
+    fn symbol_search(&self, input: &ModelInput) -> Option<(serde_json::Value, SearchReason)> {
+        let (symbol, reason) = self.search_route()?;
         if self.state.turn.as_ref()?.turn_frame.user_message != input.turn_frame.user_message
             || !input.tool_schemas.iter().any(|s| {
                 s.name == "search.grep"
@@ -35,15 +126,32 @@ impl RuntimeActor {
         {
             return None;
         }
-        Some(serde_json::json!({"pattern":symbol,"literal":true}))
+        Some((serde_json::json!({"pattern":symbol,"literal":true}), reason))
     }
 
     pub(in crate::actor) fn symbol_search_hint(&self, input: &ModelInput) -> Option<ModelMessage> {
-        let search = self.symbol_search(input)?;
-        let mut note=ModelMessage::user(serde_json::json!({
-            "find_source":search,
-            "optional":"If you need locations, use the available workspace text search. Capability discovery lists tools. Respect the requested scope and verify relevant matches."
-        }).to_string());
+        let (search, reason) = self.symbol_search(input)?;
+        let optional = match reason {
+            SearchReason::Initial => {
+                "If you need locations, use the available workspace text search. Capability discovery lists tools. Respect the requested scope and verify relevant matches."
+            }
+            SearchReason::ReadFailed => {
+                "The first file read failed. To find paths, call search.grep with find_source within scope. Then use fs.read on a matched file. Capability discovery lists tools."
+            }
+            SearchReason::Unresolved => {
+                "The lookup did not identify one usable result. Search the workspace directly if helpful. Respect the requested scope."
+            }
+            SearchReason::Changed => {
+                "A guide has changed sources. Recheck each relevant complete file in changed_resources before relying on it. Use search.grep with find_source to locate current implementations within scope."
+            }
+        };
+        let mut note = ModelMessage::user(
+            serde_json::json!({
+                "find_source":search,
+                "optional":optional,
+            })
+            .to_string(),
+        );
         note.name = Some("source_lookup".into());
         Some(note)
     }
@@ -217,11 +325,40 @@ impl RuntimeActor {
                     "To find likely files and lines, use project memory search with lookup. Verify current contents. Skip if you know the paths."
                 );
             }
-            if let Some(search) = self.symbol_search(input) {
+            if let Some((search, _)) = self.symbol_search(input) {
                 detail["find_source"] = search;
                 detail["alternative"] = serde_json::json!(
                     "For direct workspace text search, use find_source within the requested scope. Capability discovery only lists tools."
                 );
+            }
+            // Before the model decides to look up a unique guide it may
+            // compare its own past use to a direct search. This projection
+            // never loads a source or records a visit.
+            if self.services.adaptive_guides()
+                && entry.related_count == 1
+                && entry.guide_files.is_some()
+                && let Some((revision, binding)) = entry.guide_revision
+                && let Some(owner) = self.state.task_id
+            {
+                let stats = self.guide_summary(
+                    turn,
+                    owner,
+                    crate::execution::task_notes::observations::Key {
+                        memory_id: record.memory_id,
+                        revision,
+                        binding,
+                    },
+                );
+                if stats.lookups > 0 {
+                    detail["past_use"] = serde_json::json!({
+                        "lookups":stats.lookups, "already_visible":stats.already_visible,
+                        "all_gaps_read":stats.all_gaps_read, "broader_visits":stats.broader_visits,
+                        "dismissed":stats.dismissed, "sources_checked_now":false
+                    });
+                    if detail.to_string().len() > 768 {
+                        detail.as_object_mut()?.remove("past_use");
+                    }
+                }
             }
         }
         let content = detail.to_string();
@@ -231,5 +368,64 @@ impl RuntimeActor {
         let mut m = ModelMessage::user(content);
         m.name = Some("project_memory_lead".into());
         Some(m)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agent_contracts::{
+        ApprovalRefusalKind, ApprovalRefusalObservation, RuntimeDiagnosis, ToolExecutionFacts,
+        ToolFailureClass,
+    };
+
+    #[test]
+    fn first_read_recovery_requires_a_native_diagnosis_and_never_follows_a_denial() {
+        let failed = |class| {
+            ToolExecutionFacts::empty()
+                .with_mutation_bound(false)
+                .with_failure(RuntimeDiagnosis {
+                    class,
+                    hint: String::new(),
+                })
+        };
+        let read = failed(ToolFailureClass::InvalidRequest);
+        let frame = |facts: ToolExecutionFacts| {
+            let mut frame = TurnFrame::new("Find `HarborRoute`.");
+            frame.push_tool_calls(vec![ToolCall {
+                id: "r".into(),
+                name: "fs.read".into(),
+                arguments: serde_json::json!({"path":"."}),
+            }]);
+            let out = ToolOutput {
+                call_id: "r".into(),
+                tool_name: "fs.read".into(),
+                ok: false,
+                summary: "invalid request".into(),
+                model_content: "file not found".into(),
+                artifact_ref: None,
+                metadata: serde_json::json!({"failure_class":"invalid_request"}),
+            }
+            .with_native_execution_facts(read.clone());
+            frame.push_tool_result(out, None, facts);
+            frame
+        };
+        assert!(matches!(
+            after_first_exchange(&frame(read.clone()).steps),
+            Some(SearchReason::ReadFailed)
+        ));
+        for facts in [
+            ToolExecutionFacts::empty().with_mutation_bound(false),
+            failed(ToolFailureClass::ApprovalDenied),
+            read.clone().with_mutation_bound(true),
+            read.clone()
+                .with_approval_refusal(ApprovalRefusalObservation {
+                    kind: ApprovalRefusalKind::PolicyDenied,
+                    write_target: None,
+                    write_batch: None,
+                }),
+        ] {
+            assert!(after_first_exchange(&frame(facts).steps).is_none());
+        }
     }
 }

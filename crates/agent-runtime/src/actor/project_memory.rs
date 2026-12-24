@@ -47,6 +47,8 @@ pub(super) struct ProjectRecall {
     staged: Option<Box<learning::Staged>>,
     reviewed_lookup: Option<usize>,
     guide_reads: guide::Visibility,
+    // Only the currently followed, already consumed public lookup.
+    guide_visit: Option<Box<guide::usage::Cursor>>,
 }
 
 impl ProjectRecall {

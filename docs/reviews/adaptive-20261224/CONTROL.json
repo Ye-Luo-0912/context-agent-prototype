@@ -1,0 +1,572 @@
+{
+  "version": "adaptive.controls.v1",
+  "base": "3ecc9b5310324bbecbb1ddc5675ded4211300e60",
+  "source": {
+    "crates/agent-compose/src/lib.rs": "ee10d701edb3bda14be427e23be7631e864dcee403b878614583a838d03a5767",
+    "crates/agent-contracts/src/tool.rs": "adcd6f5c0fc8c19ca8790b62de5139acf3a37f71a9ec21cb2dbd169353f3c5f9",
+    "crates/agent-contracts/src/event.rs": "39a78174a79a5e517aecb548ec14c13026f0da34c86988542d1aa6a236b24092",
+    "crates/agent-runtime/src/services.rs": "c878bac9456870fe9f69caf70873f73e1c584eda66c06b830e04f001cad63c6a",
+    "crates/agent-runtime/src/actor/model.rs": "165f401dc4eba303a255538dc11c65af027fa5268d688da9877bbb774055d860",
+    "crates/agent-runtime/src/actor/project_memory.rs": "21e4e780f4bcd1ad8d2bbbaeb0b47249e312724ef9cc9d8f7ca899b4b7670589",
+    "crates/agent-runtime/src/actor/project_memory/learning.rs": "b2667c233827a00cdbbc783aefcc5c0c3e3b9c0b76f56eee218b6865414a7353",
+    "crates/agent-runtime/src/actor/project_memory/guide.rs": "e38f0e2b39a2e64a48d6d1a7a6478eda7db4cbd2cd29f49df8bb8bc6adc4a386",
+    "crates/agent-runtime/src/actor/project_memory/guide/visibility.rs": "cb669e5d7233d883d57a7ed3ccd5bd8a3e6e501bea7636e7a06356a278c4a8d1",
+    "crates/agent-runtime/src/actor/project_memory/calculation.rs": "6f6feaf9654bd83507fba9b326e42eadbd5edcae6377f153fca2a638a995f84c",
+    "crates/agent-runtime/src/actor/project_memory/guide/usage.rs": "d0563e75f712e77762cf3363f5156b667fdc9dd238d574a1c8f4800d4a89c9d6",
+    "crates/agent-runtime/src/actor/read_view/together.rs": "b4491cf3d8fe59db8526ba54096785c7b26cb1f6735a8710ca2634f0f7981bd3",
+    "crates/agent-runtime/src/actor/read_view/ranges.rs": "ec5d2d724cc84d52e33e6a06d500423e40cf1b616f80145b54619facf3feb7f1",
+    "crates/agent-runtime/src/actor/research.rs": "1707f89277fe25d67a9c93c28374dbe3e63454e667f5e3304f57894e9af60483",
+    "crates/agent-runtime/src/research/findings.rs": "f22a246c0ea328f2acfd4d82af525aae7b17662a54282df67a383df46b9b8696",
+    "crates/agent-runtime/src/execution/task_notes.rs": "36322d0a692bfb81f02533804c347a20d1a95ce2ff348649e579954b6bbc2907",
+    "crates/agent-runtime/src/execution/task_notes/guide_history.rs": "4d6576fdf25a3b5417a05d12d47d4e7c470655ccfeb6b9373cbf0a280a9b7164",
+    "crates/agent-contracts/src/task_notes/plan.rs": "7888994ce338135b4d25be09cc463ce2b9ca5acf899fb3d3451eef4d3855a781",
+    "crates/agent-workspace/src/project_memory.rs": "bed7ed36dbf7dce056285602f41c144103a78f4626b9db2b7d41be4f5e5a0dcc",
+    "crates/agent-runtime/src/actor/project_memory/investigation.rs": "64cd0a5e8fa3abd53161072b52b2adbfbcf597814d32ab90711881f099bf3b94",
+    "scripts/adaptive_loopback.py": "17a6a9e1d8701c9c2a5f6ddf341d0bb456e923e16a04b19ae26f8987e319b036",
+    "scripts/adaptive_cost_loopback.py": "8977361649d8346b54e39582aec51a88f54fef3b98e860eb103e84760cf1776c",
+    "scripts/inquiry_loopback.py": "c742f574bb18d74c93e8f47b1c8662a39e467548c8b801a4df97661d80a2c192",
+    "scripts/transfer_loopback.py": "70fde01849ad18982ac35d4d6f265bb66ff314f7d3a4297cd247968c7d3b66b0",
+    "scripts/adaptive_history_loopback.py": "d1eb89fcc87638737d8e5fc3d45dd771026dba205108caa4de545e558d456f4e"
+  },
+  "manifest": "17caf313aa9d4300a535b31b91dc87b0d5deeb849a95b395e8a25930d8fa4c9f",
+  "manifest_files": 7302,
+  "compiled_rust_set": "f15b040bdadd6654f6084ddaa43d617ca2eafaeacdf47e595f786f244a9f4cc6",
+  "rust_delta_since_live": ["crates/agent-runtime/src/actor/model.rs", "crates/agent-runtime/src/actor/project_memory/investigation.rs"],
+  "live_receipt": "e1651e15dc086912ee7a09d163c5fa2ea005e1db581a2324928a570a6c43e7e5",
+  "published_attribution": "Synthetic local tasks only. Tool actions scripted except for the separately identified provider observation. No paid replay or metric-based authorization.",
+  "platforms": ["windows", "ubuntu_wsl"],
+  "paired_value_order": "windows,ubuntu_wsl",
+  "core": {
+    "sha256": ["6a0fa9793c14c35a17995b5b9c166db0c142586252275a04c5ff16e564b9e9f8", "c71bf9639142e3f26d0de8e11779f0b58c4ebd3e1c959dc1ba34c16d96a7fce4"],
+    "programs": ["e2eae7b9b1a8fa2f5b26d563d5849a0598ef4751871d623e8b19d2e4aabffe2a", "ad3edac9c436cb09635f454f7e24ee48290564e073d85841e6157ba0c0c3e878"],
+    "adapters": ["cecf1e7871746e10d95a94167c70b32db5960c43046d50c0505f94a6cf77ed45", "b5cca7c7784e0f7b9e41e61cb69f549b7aac1d1ba39c90b9a0ee06a671d930d1"],
+    "columns": ["delivered", "parent", "child", "direct_lines", "guide_cards", "recheck_cards", "writes", "approvals", "windows_bytes", "ubuntu_bytes"],
+    "before_new_task": {
+      "all_gaps_read": 2,
+      "already_visible": 1,
+      "broader_visits": 1,
+      "direct_reads": 5,
+      "dismissed": 1,
+      "hint_bytes": 2111,
+      "lookups": 4,
+      "other_tasks": 0,
+      "outside_lines": 6,
+      "read_lines": 19
+    },
+    "after_new_task": {
+      "all_gaps_read": 2,
+      "already_visible": 1,
+      "broader_visits": 1,
+      "direct_reads": 5,
+      "dismissed": 1,
+      "hint_bytes": 2657,
+      "lookups": 5,
+      "other_tasks": 1,
+      "outside_lines": 6,
+      "read_lines": 19
+    },
+    "groups": {
+      "selection": {
+        "marked": [true, 3, 0, 11, 0, 0, 0, [], 50791, 50797],
+        "single": [true, 3, 0, 6, 0, 0, 0, [], 48030, 48036],
+        "own-page": [true, 3, 0, 6, 0, 0, 0, [], 48244, 48250],
+        "past-eof": [true, 4, 0, 14, 0, 0, 0, [], 68306, 68314],
+        "invalid": [true, 4, 0, 14, 0, 0, 0, [], 68298, 68306],
+        "zero": [true, 4, 0, 14, 0, 0, 0, [], 68252, 68260],
+        "unmarked": [true, 4, 0, 14, 0, 0, 0, [], 68265, 68273],
+        "same-path": [true, 4, 0, 15, 0, 0, 0, [], 67555, 67563],
+        "mixed": [true, 4, 0, 14, 0, 0, 0, [], 68322, 68330],
+        "missing-file": [true, 4, 0, 9, 0, 0, 0, [], 69847, 69855],
+        "outside-page": [true, 4, 0, 11, 0, 0, 0, [], 68144, 68152],
+        "legacy": [true, 3, 0, 11, 0, 0, 0, [], 50322, 50328],
+        "no-autonomy": [true, 3, 0, 6, 0, 0, 0, [], 35824, 35830],
+        "qualified": [true, 5, 0, 11, 0, 0, 1, [], 92232, 92242],
+        "partial": [true, 4, 0, 5, 0, 0, 0, [], 69185, 69193],
+        "unpublished": [true, 3, 0, 0, 0, 0, 0, [], 47320, 47326]
+      },
+      "guides": {
+        "save": [true, 5, 0, 11, 0, 0, 1, [["project.memory", true]], 97237, 97247],
+        "targeted": [true, 4, 0, 5, 1, 0, 0, [], 70121, 70129],
+        "wide": [true, 4, 0, 11, 2, 0, 0, [], 74895, 74903],
+        "dismiss": [true, 4, 0, 5, 1, 0, 0, [], 86744, 86752],
+        "already": [true, 4, 0, 11, 1, 0, 0, [], 81831, 81839],
+        "inspect": [true, 2, 0, 0, 1, 0, 0, [], 41032, 41036],
+        "private": [true, 3, 0, 0, 1, 0, 0, [], 48802, 48808],
+        "next-task": [true, 3, 0, 0, 1, 0, 0, [], 54747, 54753],
+        "replace": [true, 5, 0, 11, 0, 0, 1, [["project.memory", true]], 101268, 101278],
+        "revision": [true, 2, 0, 0, 1, 0, 0, [], 36088, 36092],
+        "changed": [true, 3, 0, 7, 0, 0, 0, [], 60533, 60539]
+      },
+      "fragments": {
+        "seed": [true, 6, 0, 11, 0, 0, 1, [["project.memory", true]], 113113, 113125],
+        "middle": [true, 7, 0, 5, 3, 0, 0, [], 130637, 130651],
+        "pieces": [true, 6, 0, 5, 3, 0, 0, [], 106661, 106673],
+        "reopen": [true, 2, 0, 0, 1, 0, 0, [], 39997, 40001]
+      },
+      "delegation": {
+        "visible": [true, 5, 0, 11, 0, 0, 0, [], 89803, 89813],
+        "independent": [true, 5, 3, 11, 0, 0, 0, [], 102344, 102354],
+        "explicit": [true, 5, 3, 11, 0, 0, 0, [], 102312, 102322],
+        "part": [true, 5, 2, 8, 0, 0, 0, [], 97636, 97646],
+        "outside": [true, 4, 0, 3, 0, 0, 0, [], 70218, 70226],
+        "old-mode": [true, 4, 0, 6, 0, 0, 0, [], 71734, 71742],
+        "unseen": [true, 3, 3, 0, 0, 0, 0, [], 61390, 61396],
+        "no-view": [true, 5, 0, 11, 0, 0, 0, [], 88176, 88186],
+        "reserve": [true, 4, 2, 6, 0, 0, 0, [], 78412, 78420],
+        "abstain": [true, 3, 3, 0, 0, 2, 0, [], 61266, 61272],
+        "whole": [true, 4, 3, 6, 0, 1, 0, [], 80923, 80931],
+        "narrow": [true, 4, 3, 2, 0, 1, 0, [], 81130, 81138],
+        "bad-citations": [true, 3, 3, 0, 0, 0, 0, [], 60771, 60777]
+      },
+      "recovery": {
+        "partial-handoff": [true, 4, 2, 6, 0, 0, 0, [], 77527, 77535],
+        "restored": [true, 1, 0, 0, 0, 0, 0, [], 19287, 19289],
+        "source-race": [true, 5, 3, 12, 0, 0, 0, [], 98480, 98490],
+        "denied": [true, 6, 0, 11, 0, 0, 1, [["project.memory", false]], 114147, 114159],
+        "empty": [true, 3, 0, 0, 0, 0, 0, [], 47296, 47302],
+        "one": [true, 6, 0, 11, 0, 0, 1, [["project.memory", true]], 113073, 113085],
+        "partial-rejected": [false, 4, 0, 3, 0, 0, 0, [], 72767, 72775],
+        "no-grep": [true, 4, 0, 7, 0, 0, 0, [], 70244, 70252],
+        "two": [true, 6, 0, 11, 0, 0, 1, [["project.memory", true]], 113420, 113432],
+        "multiple": [true, 3, 0, 0, 0, 0, 0, [], 57152, 57158]
+      },
+      "startup": {
+        "guide": [true, 6, 0, 11, 0, 0, 1, [["project.memory", true]], 113153, 113165],
+        "directory": [true, 5, 0, 11, 0, 0, 0, [], 86547, 86557],
+        "missing": [true, 5, 0, 11, 0, 0, 0, [], 86968, 86978],
+        "legacy": [true, 3, 0, 0, 0, 0, 0, [], 47759, 47765],
+        "no-search": [true, 3, 0, 0, 0, 0, 0, [], 46758, 46764],
+        "no-name": [true, 3, 0, 0, 0, 0, 0, [], 46301, 46307],
+        "two-names": [true, 3, 0, 0, 0, 0, 0, [], 46328, 46334],
+        "not-initial": [true, 3, 0, 6, 0, 0, 0, [], 48405, 48411],
+        "mixed": [true, 3, 0, 6, 0, 0, 0, [], 49097, 49103],
+        "twice": [true, 4, 0, 0, 0, 0, 0, [], 66021, 66029]
+      }
+    },
+    "count": 64,
+    "expected_refusal": ["partial-rejected"]
+  },
+  "history": {
+    "reader_limit": 48,
+    "reader_decisions": 39,
+    "limited_reader_decisions": 24,
+    "after_focus": {
+      "all_gaps_read": 7,
+      "already_visible": 0,
+      "broader_visits": 0,
+      "direct_reads": 14,
+      "dismissed": 0,
+      "hint_bytes": 4458,
+      "lookups": 8,
+      "other_tasks": 1,
+      "outside_lines": 0,
+      "read_lines": 35
+    },
+    "withdrawn_hits": 0,
+    "checkpoint_field": {"generations_with_history": 32, "max_visits": 8, "max_compact_bytes": 2637},
+    "answered": 12,
+    "turns": 25,
+    "external_model_calls": 0,
+    "columns": ["all_gaps_read", "already_visible", "broader_visits", "direct_reads", "dismissed", "hint_bytes", "lookups", "other_tasks", "outside_lines", "read_lines"],
+    "before_lookup": [
+      null,
+      [1, 0, 1, 2, 0, 368, 1, 0, 6, 11],
+      [2, 0, 2, 4, 0, 932, 2, 0, 12, 22],
+      [3, 0, 3, 6, 0, 1497, 3, 0, 18, 33],
+      [4, 0, 4, 8, 0, 2063, 4, 0, 24, 44],
+      [5, 0, 4, 10, 0, 2629, 5, 0, 24, 49],
+      [6, 0, 4, 12, 0, 3196, 6, 0, 24, 54],
+      [7, 0, 4, 14, 0, 3763, 7, 0, 24, 59],
+      [8, 0, 4, 16, 0, 4330, 8, 0, 24, 64],
+      [8, 0, 3, 16, 0, 4529, 8, 0, 18, 58],
+      [8, 0, 2, 16, 0, 4513, 8, 0, 12, 52],
+      [8, 0, 1, 16, 0, 4496, 8, 0, 6, 46],
+      [8, 0, 0, 16, 0, 4477, 8, 0, 0, 40]
+    ],
+    "sha256": ["1a08251a27d2391dea080fe8642c0e551040954ea4ad0500af97804c32e261a3", "049e19e47ebbae8fbba9c7f47813ce2c624258b0e1a0baa4c0124bf1d4e4b4e9"]
+  },
+  "history_development_boundary": {
+    "external_model_calls": 0,
+    "script_failed": true,
+    "accounted_in_failed_turn": [23],
+    "surface_revisions": [23, 24],
+    "tools_offered": [6, 0],
+    "outcome": "provider_transport",
+    "log": "139252609ebc687ef5e945e515f18d072c0817c1b711f5cfc7a600fc67290939",
+    "native_sha256": "d48e208ce8126379f135a14af25b6d5fd1de73b110a2e5e58a71921e934fd9a9",
+    "reason": "The local responder attempted a file call on the final text-only slot. The revised short-budget control ends with a limitation."
+  },
+  "cost": {
+    "small": {
+      "sha256": ["2f4c6c6fdfb51ed2f091282a70f7d5bbb7df4cf7499593c47d397fe3300738a1", "99029f43cb921293ef4a61c23774923c15445f34221c9896c2fbe14c76a76292"],
+      "decoys": 0,
+      "post_switch_source_sha256": "376a90216b42ef60d16afe668b53feeec5398768ae128d413172141c15e16bd0",
+      "answers": {
+        "origin": ["zones/amber/policy.py", "zones/amber/dispatch.py"],
+        "before-0": {"normal": "marble", "delay": 43},
+        "before-1": {"urgent": "spruce", "normal": "marble"},
+        "before-2": {"delay": 43, "urgent": "spruce"},
+        "switch": {"normal": "cedar", "delay": 29},
+        "after-0": {"normal": "cedar", "delay": 29},
+        "after-1": {"urgent": "scarlet", "normal": "cedar"},
+        "after-2": {"delay": 29, "urgent": "scarlet"},
+        "refresh": ["zones/jade/policy.py", "zones/jade/dispatch.py"]
+      },
+      "count": 42,
+      "columns": [
+        "requests",
+        "reads",
+        "lines",
+        "body_bytes",
+        "review_bytes",
+        "search_hits",
+        "search_files",
+        "lookups",
+        "writes",
+        "guide_cards",
+        "publish_approvals",
+        "total_approvals",
+        "adjacent_pairs",
+        "tools_changed",
+        "prefix_bytes_lower_bound"
+      ],
+      "platform_specific": ["body_bytes", "review_bytes", "prefix_bytes_lower_bound"],
+      "arms": {
+        "search": {
+          "origin": [4, 3, 62, [74339, 74347], [21030, 21032], 8, 5, 0, 0, 0, 0, 0, 3, 1, [7168, 7168]],
+          "before-0": [4, 3, 8, [71190, 71198], [19415, 19417], 8, 5, 0, 0, 0, 0, 0, 3, 1, [7168, 7168]],
+          "before-1": [4, 3, 8, [71297, 71305], [19450, 19452], 8, 5, 0, 0, 0, 0, 0, 3, 1, [7168, 7168]],
+          "before-2": [4, 3, 8, [71287, 71295], [19440, 19442], 8, 5, 0, 0, 0, 0, 0, 3, 1, [7168, 7168]],
+          "switch": [4, 3, 8, [71133, 71141], [19389, 19391], 8, 5, 0, 0, 0, 0, 0, 3, 1, [7168, 7168]],
+          "after-0": [4, 3, 8, [71152, 71160], [19397, 19399], 8, 5, 0, 0, 0, 0, 0, 3, 1, [7168, 7168]],
+          "after-1": [4, 3, 8, [71254, 71262], [19430, 19432], 8, 5, 0, 0, 0, 0, 0, 3, 1, [7168, 7168]],
+          "after-2": [4, 3, 8, [71242, 71250], [19421, 19423], 8, 5, 0, 0, 0, 0, 0, 3, 1, [7168, 7168]],
+          "steady": [24, 18, 48, [427422, 427470], [116553, 116565], 48, 30, 0, 0, 0, 0, 0, 18, 6, [43008, 43008]],
+          "full": [32, 24, 118, [572894, 572958], [156972, 156988], 64, 40, 0, 0, 0, 0, 0, 24, 8, [57344, 57344]]
+        },
+        "entry": {
+          "origin": [4, 3, 62, [74339, 74347], [21030, 21032], 8, 5, 0, 0, 0, 0, 0, 3, 1, [7168, 7168]],
+          "before-0": [4, 3, 12, [68986, 68994], [18645, 18647], 0, 0, 0, 0, 0, 0, 0, 3, 1, [5120, 6144]],
+          "before-1": [4, 3, 12, [69093, 69101], [18680, 18682], 0, 0, 0, 0, 0, 0, 0, 3, 1, [6144, 6144]],
+          "before-2": [4, 3, 12, [69083, 69091], [18670, 18672], 0, 0, 0, 0, 0, 0, 0, 3, 1, [6144, 6144]],
+          "switch": [4, 3, 12, [68940, 68948], [18624, 18626], 0, 0, 0, 0, 0, 0, 0, 3, 1, [5120, 5120]],
+          "after-0": [4, 3, 12, [68954, 68962], [18630, 18632], 0, 0, 0, 0, 0, 0, 0, 3, 1, [5120, 5120]],
+          "after-1": [4, 3, 12, [69056, 69064], [18663, 18665], 0, 0, 0, 0, 0, 0, 0, 3, 1, [6144, 6144]],
+          "after-2": [4, 3, 12, [69044, 69052], [18654, 18656], 0, 0, 0, 0, 0, 0, 0, 3, 1, [6144, 6144]],
+          "steady": [24, 18, 72, [414216, 414264], [111942, 111954], 0, 0, 0, 0, 0, 0, 0, 18, 6, [34816, 35840]],
+          "full": [32, 24, 146, [557495, 557559], [151596, 151612], 8, 5, 0, 0, 0, 0, 0, 24, 8, [47104, 48128]]
+        },
+        "known": {
+          "origin": [4, 3, 62, [74339, 74347], [21030, 21032], 8, 5, 0, 0, 0, 0, 0, 3, 1, [7168, 7168]],
+          "before-0": [3, 3, 8, [52994, 53000], [18729, 18731], 0, 0, 0, 0, 0, 0, 0, 2, 1, [4096, 4096]],
+          "before-1": [3, 3, 8, [53072, 53078], [18761, 18763], 0, 0, 0, 0, 0, 0, 0, 2, 1, [4096, 4096]],
+          "before-2": [3, 3, 8, [53066, 53072], [18754, 18756], 0, 0, 0, 0, 0, 0, 0, 2, 1, [4096, 4096]],
+          "switch": [3, 3, 8, [52951, 52957], [18708, 18710], 0, 0, 0, 0, 0, 0, 0, 2, 1, [4096, 4096]],
+          "after-0": [3, 3, 8, [52963, 52969], [18714, 18716], 0, 0, 0, 0, 0, 0, 0, 2, 1, [4096, 4096]],
+          "after-1": [3, 3, 8, [53042, 53048], [18747, 18749], 0, 0, 0, 0, 0, 0, 0, 2, 1, [4096, 4096]],
+          "after-2": [3, 3, 8, [53031, 53037], [18738, 18740], 0, 0, 0, 0, 0, 0, 0, 2, 1, [4096, 4096]],
+          "steady": [18, 18, 48, [318168, 318204], [112443, 112455], 0, 0, 0, 0, 0, 0, 0, 12, 6, [24576, 24576]],
+          "full": [25, 24, 118, [445458, 445508], [152181, 152197], 8, 5, 0, 0, 0, 0, 0, 17, 8, [35840, 35840]]
+        },
+        "transfer": {
+          "origin": [6, 3, 62, [131717, 131729], [26348, 26350], 8, 5, 0, 1, 0, 1, 1, 5, 1, [26624, 26624]],
+          "before-0": [4, 3, 8, [73270, 73278], [20055, 20057], 0, 0, 1, 0, 2, 0, 0, 3, 1, [7168, 7168]],
+          "before-1": [4, 3, 8, [73380, 73388], [20090, 20092], 0, 0, 1, 0, 2, 0, 0, 3, 1, [7168, 7168]],
+          "before-2": [4, 3, 8, [73367, 73375], [20080, 20082], 0, 0, 1, 0, 2, 0, 0, 3, 1, [7168, 7168]],
+          "switch": [6, 3, 12, [121977, 121989], [23121, 23123], 8, 5, 1, 0, 0, 0, 0, 5, 3, [22528, 22528]],
+          "refresh": [5, 3, 62, [119702, 119712], [25799, 25801], 8, 5, 0, 1, 0, 1, 1, 4, 3, [16384, 16384]],
+          "after-0": [4, 3, 8, [73304, 73312], [20062, 20064], 0, 0, 1, 0, 2, 0, 0, 3, 1, [7168, 7168]],
+          "after-1": [4, 3, 8, [73406, 73414], [20095, 20097], 0, 0, 1, 0, 2, 0, 0, 3, 1, [7168, 7168]],
+          "after-2": [4, 3, 8, [73394, 73402], [20086, 20088], 0, 0, 1, 0, 2, 0, 0, 3, 1, [7168, 7168]],
+          "steady": [24, 18, 48, [440121, 440169], [120468, 120480], 0, 0, 6, 0, 12, 0, 0, 18, 6, [43008, 43008]],
+          "full": [41, 27, 184, [813517, 813599], [195736, 195754], 24, 15, 7, 2, 12, 2, 2, 32, 13, [108544, 108544]]
+        },
+        "adaptive": {
+          "origin": [6, 3, 62, [132122, 132134], [26143, 26145], 8, 5, 0, 1, 0, 1, 1, 5, 1, [25600, 25600]],
+          "before-0": [4, 3, 8, [72700, 72708], [20083, 20085], 0, 0, 1, 0, 1, 0, 0, 3, 1, [7168, 7168]],
+          "before-1": [4, 3, 8, [72810, 72818], [20118, 20120], 0, 0, 1, 0, 1, 0, 0, 3, 1, [7168, 7168]],
+          "before-2": [4, 3, 8, [72797, 72805], [20108, 20110], 0, 0, 1, 0, 1, 0, 0, 3, 1, [7168, 7168]],
+          "switch": [5, 3, 12, [101097, 101107], [22750, 22752], 8, 5, 1, 0, 0, 0, 0, 4, 1, [17408, 17408]],
+          "refresh": [5, 3, 62, [120213, 120223], [25902, 25904], 8, 5, 0, 1, 0, 1, 1, 4, 3, [16384, 16384]],
+          "after-0": [4, 3, 8, [72736, 72744], [20090, 20092], 0, 0, 1, 0, 1, 0, 0, 3, 1, [7168, 7168]],
+          "after-1": [4, 3, 8, [72838, 72846], [20123, 20125], 0, 0, 1, 0, 1, 0, 0, 3, 1, [7168, 7168]],
+          "after-2": [4, 3, 8, [72826, 72834], [20114, 20116], 0, 0, 1, 0, 1, 0, 0, 3, 1, [7168, 7168]],
+          "steady": [24, 18, 48, [436707, 436755], [120636, 120648], 0, 0, 6, 0, 6, 0, 0, 18, 6, [43008, 43008]],
+          "full": [40, 27, 184, [790139, 790219], [195431, 195449], 24, 15, 7, 2, 6, 2, 2, 31, 11, [102400, 102400]]
+        }
+      }
+    },
+    "busy": {
+      "sha256": ["6f6c18971f7ceb7e865e976123954b0e961a7fe1f3efc77ed74aea22c6ecf0b1", "dc55a26127377dfb4e77953502dc3d267417c60cc791b37fb0a524960a3d5aff"],
+      "decoys": 13,
+      "post_switch_source_sha256": "556dba18c2ef024528d248ec68b0c41165e8e19c3bed6b56b4400db2d02ea882",
+      "answers": {
+        "origin": ["zones/amber/policy.py", "zones/amber/dispatch.py"],
+        "before-0": {"normal": "marble", "delay": 43},
+        "before-1": {"urgent": "spruce", "normal": "marble"},
+        "before-2": {"delay": 43, "urgent": "spruce"},
+        "switch": {"normal": "cedar", "delay": 29},
+        "after-0": {"normal": "cedar", "delay": 29},
+        "after-1": {"urgent": "scarlet", "normal": "cedar"},
+        "after-2": {"delay": 29, "urgent": "scarlet"},
+        "refresh": ["zones/jade/policy.py", "zones/jade/dispatch.py"]
+      },
+      "count": 42,
+      "columns": [
+        "requests",
+        "reads",
+        "lines",
+        "body_bytes",
+        "review_bytes",
+        "search_hits",
+        "search_files",
+        "lookups",
+        "writes",
+        "guide_cards",
+        "publish_approvals",
+        "total_approvals",
+        "adjacent_pairs",
+        "tools_changed",
+        "prefix_bytes_lower_bound"
+      ],
+      "platform_specific": ["body_bytes", "review_bytes", "prefix_bytes_lower_bound"],
+      "arms": {
+        "search": {
+          "origin": [4, 3, 62, [81362, 81370], [23371, 23373], 47, 31, 0, 0, 0, 0, 0, 3, 1, [13312, 13312]],
+          "before-0": [4, 3, 8, [78213, 78221], [21756, 21758], 47, 31, 0, 0, 0, 0, 0, 3, 1, [11264, 11264]],
+          "before-1": [4, 3, 8, [78320, 78328], [21791, 21793], 47, 31, 0, 0, 0, 0, 0, 3, 1, [11264, 11264]],
+          "before-2": [4, 3, 8, [78310, 78318], [21781, 21783], 47, 31, 0, 0, 0, 0, 0, 3, 1, [11264, 11264]],
+          "switch": [4, 3, 8, [78156, 78164], [21730, 21732], 47, 31, 0, 0, 0, 0, 0, 3, 1, [11264, 11264]],
+          "after-0": [4, 3, 8, [78175, 78183], [21738, 21740], 47, 31, 0, 0, 0, 0, 0, 3, 1, [11264, 11264]],
+          "after-1": [4, 3, 8, [78277, 78285], [21771, 21773], 47, 31, 0, 0, 0, 0, 0, 3, 1, [11264, 11264]],
+          "after-2": [4, 3, 8, [78265, 78273], [21762, 21764], 47, 31, 0, 0, 0, 0, 0, 3, 1, [11264, 11264]],
+          "steady": [24, 18, 48, [469560, 469608], [130599, 130611], 282, 186, 0, 0, 0, 0, 0, 18, 6, [67584, 67584]],
+          "full": [32, 24, 118, [629078, 629142], [175700, 175716], 376, 248, 0, 0, 0, 0, 0, 24, 8, [92160, 92160]]
+        },
+        "entry": {
+          "origin": [4, 3, 62, [81362, 81370], [23371, 23373], 47, 31, 0, 0, 0, 0, 0, 3, 1, [13312, 13312]],
+          "before-0": [4, 3, 12, [68986, 68994], [18645, 18647], 0, 0, 0, 0, 0, 0, 0, 3, 1, [5120, 6144]],
+          "before-1": [4, 3, 12, [69093, 69101], [18680, 18682], 0, 0, 0, 0, 0, 0, 0, 3, 1, [6144, 6144]],
+          "before-2": [4, 3, 12, [69083, 69091], [18670, 18672], 0, 0, 0, 0, 0, 0, 0, 3, 1, [6144, 6144]],
+          "switch": [4, 3, 12, [68940, 68948], [18624, 18626], 0, 0, 0, 0, 0, 0, 0, 3, 1, [5120, 5120]],
+          "after-0": [4, 3, 12, [68954, 68962], [18630, 18632], 0, 0, 0, 0, 0, 0, 0, 3, 1, [5120, 5120]],
+          "after-1": [4, 3, 12, [69056, 69064], [18663, 18665], 0, 0, 0, 0, 0, 0, 0, 3, 1, [6144, 6144]],
+          "after-2": [4, 3, 12, [69044, 69052], [18654, 18656], 0, 0, 0, 0, 0, 0, 0, 3, 1, [6144, 6144]],
+          "steady": [24, 18, 72, [414216, 414264], [111942, 111954], 0, 0, 0, 0, 0, 0, 0, 18, 6, [34816, 35840]],
+          "full": [32, 24, 146, [564518, 564582], [153937, 153953], 47, 31, 0, 0, 0, 0, 0, 24, 8, [53248, 54272]]
+        },
+        "known": {
+          "origin": [4, 3, 62, [81362, 81370], [23371, 23373], 47, 31, 0, 0, 0, 0, 0, 3, 1, [13312, 13312]],
+          "before-0": [3, 3, 8, [52994, 53000], [18729, 18731], 0, 0, 0, 0, 0, 0, 0, 2, 1, [4096, 4096]],
+          "before-1": [3, 3, 8, [53072, 53078], [18761, 18763], 0, 0, 0, 0, 0, 0, 0, 2, 1, [4096, 4096]],
+          "before-2": [3, 3, 8, [53066, 53072], [18754, 18756], 0, 0, 0, 0, 0, 0, 0, 2, 1, [4096, 4096]],
+          "switch": [3, 3, 8, [52951, 52957], [18708, 18710], 0, 0, 0, 0, 0, 0, 0, 2, 1, [4096, 4096]],
+          "after-0": [3, 3, 8, [52963, 52969], [18714, 18716], 0, 0, 0, 0, 0, 0, 0, 2, 1, [4096, 4096]],
+          "after-1": [3, 3, 8, [53042, 53048], [18747, 18749], 0, 0, 0, 0, 0, 0, 0, 2, 1, [4096, 4096]],
+          "after-2": [3, 3, 8, [53031, 53037], [18738, 18740], 0, 0, 0, 0, 0, 0, 0, 2, 1, [4096, 4096]],
+          "steady": [18, 18, 48, [318168, 318204], [112443, 112455], 0, 0, 0, 0, 0, 0, 0, 12, 6, [24576, 24576]],
+          "full": [25, 24, 118, [452481, 452531], [154522, 154538], 47, 31, 0, 0, 0, 0, 0, 17, 8, [41984, 41984]]
+        },
+        "transfer": {
+          "origin": [6, 3, 62, [137558, 137570], [26578, 26580], 47, 31, 0, 1, 0, 1, 1, 5, 1, [37888, 37888]],
+          "before-0": [4, 3, 8, [73270, 73278], [20055, 20057], 0, 0, 1, 0, 2, 0, 0, 3, 1, [7168, 7168]],
+          "before-1": [4, 3, 8, [73380, 73388], [20090, 20092], 0, 0, 1, 0, 2, 0, 0, 3, 1, [7168, 7168]],
+          "before-2": [4, 3, 8, [73367, 73375], [20080, 20082], 0, 0, 1, 0, 2, 0, 0, 3, 1, [7168, 7168]],
+          "switch": [6, 3, 12, [129000, 129012], [25462, 25464], 47, 31, 1, 0, 0, 0, 0, 5, 3, [28672, 28672]],
+          "refresh": [5, 3, 62, [123686, 123696], [26784, 26786], 47, 31, 0, 1, 0, 1, 1, 4, 3, [7168, 7168]],
+          "after-0": [4, 3, 8, [73304, 73312], [20062, 20064], 0, 0, 1, 0, 2, 0, 0, 3, 1, [7168, 7168]],
+          "after-1": [4, 3, 8, [73406, 73414], [20095, 20097], 0, 0, 1, 0, 2, 0, 0, 3, 1, [7168, 7168]],
+          "after-2": [4, 3, 8, [73394, 73402], [20086, 20088], 0, 0, 1, 0, 2, 0, 0, 3, 1, [7168, 7168]],
+          "steady": [24, 18, 48, [440121, 440169], [120468, 120480], 0, 0, 6, 0, 12, 0, 0, 18, 6, [43008, 43008]],
+          "full": [41, 27, 184, [830365, 830447], [199292, 199310], 141, 93, 7, 2, 12, 2, 2, 32, 13, [116736, 116736]]
+        },
+        "adaptive": {
+          "origin": [6, 3, 62, [137963, 137975], [26373, 26375], 47, 31, 0, 1, 0, 1, 1, 5, 1, [36864, 36864]],
+          "before-0": [4, 3, 8, [72700, 72708], [20083, 20085], 0, 0, 1, 0, 1, 0, 0, 3, 1, [7168, 7168]],
+          "before-1": [4, 3, 8, [72810, 72818], [20118, 20120], 0, 0, 1, 0, 1, 0, 0, 3, 1, [7168, 7168]],
+          "before-2": [4, 3, 8, [72797, 72805], [20108, 20110], 0, 0, 1, 0, 1, 0, 0, 3, 1, [7168, 7168]],
+          "switch": [5, 3, 12, [108120, 108130], [25091, 25093], 47, 31, 1, 0, 0, 0, 0, 4, 1, [21504, 21504]],
+          "refresh": [5, 3, 62, [124197, 124207], [26887, 26889], 47, 31, 0, 1, 0, 1, 1, 4, 3, [7168, 7168]],
+          "after-0": [4, 3, 8, [72736, 72744], [20090, 20092], 0, 0, 1, 0, 1, 0, 0, 3, 1, [7168, 7168]],
+          "after-1": [4, 3, 8, [72838, 72846], [20123, 20125], 0, 0, 1, 0, 1, 0, 0, 3, 1, [7168, 7168]],
+          "after-2": [4, 3, 8, [72826, 72834], [20114, 20116], 0, 0, 1, 0, 1, 0, 0, 3, 1, [7168, 7168]],
+          "steady": [24, 18, 48, [436707, 436755], [120636, 120648], 0, 0, 6, 0, 6, 0, 0, 18, 6, [43008, 43008]],
+          "full": [40, 27, 184, [806987, 807067], [198987, 199005], 141, 93, 7, 2, 6, 2, 2, 31, 11, [108544, 108544]]
+        }
+      }
+    }
+  },
+  "prior_modes": {
+    "investigation": {
+      "cases": 10,
+      "groups": {"cases": 10},
+      "raw_sha256": ["23cce0269eabd1979d350183bae4bae0111cafe2c10c5e68c48acb9ad961115c", "2e6000d5610248a49003528ef49459ab3998e33950873d9449b521a6be0d70af"]
+    },
+    "inquiry": {
+      "cases": 27,
+      "groups": {"continuation": 6, "memory": 12, "interruption": 3, "limits": 6},
+      "raw_sha256": ["0679f1278344f3b21fd668b0c1a8eaf71312ab2da8603f9f443a3e66c9230c05", "c75152f018e5125d20d148031b06fbb9bb81259e7d9561e9dd64f9bb1f95fdd7"]
+    },
+    "learning": {
+      "cases": 54,
+      "groups": {"candidate": 10, "history": 6, "research": 8, "handoff": 6, "revision": 4, "repeat": 3, "eligibility": 6, "locations": 9, "cross_task": 2},
+      "raw_sha256": ["d625dccb895b2885a5bb0881bd6ad7938d64f0f14a27b00c6362e1624f6bc1a0", "8f470c5ce06d17d94abc48a8b9349078090271483fb235abdf6dfd2156ed35b9"]
+    },
+    "transfer": {
+      "cases": 62,
+      "groups": {"transfer": 18, "choices": 13, "versions": 7, "ambiguous": 5, "research": 10, "startup": 9},
+      "raw_sha256": ["efd89ee8a96d1fa7941036bffb1dcaf24f2a5d49430980e005390caa1f68ed7b", "451742d8b7fe36004154d71a77b6542be52cf2f00e1e74438299c53485156868"]
+    }
+  },
+  "additional_native": {
+    "long": {
+      "seed": "a65de974e91ac63b",
+      "external_model_calls": 0,
+      "arms": [
+        {
+          "changed": false,
+          "edit_during_answer": false,
+          "warm_requests": 14,
+          "cold_requests": 1,
+          "warm_final_noise_notes": 9,
+          "cold_reads": [],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        {
+          "changed": true,
+          "edit_during_answer": false,
+          "warm_requests": 14,
+          "cold_requests": 2,
+          "warm_final_noise_notes": 9,
+          "cold_reads": ["src/router.rs"],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        },
+        {
+          "changed": true,
+          "edit_during_answer": true,
+          "warm_requests": 14,
+          "cold_requests": 3,
+          "warm_final_noise_notes": 9,
+          "cold_reads": ["src/router.rs"],
+          "delivery": "delivered",
+          "archived_background_fetched": false,
+          "failures": []
+        }
+      ],
+      "sha256": ["b636ee7f1f4f8a6ec78b9875f11c2c96d5467feb301a3edb941115d46a6e4281", "1709f8be2b4d5c852315a012839478ebc546e5a6dc92d928ffec0e75104925f4"]
+    },
+    "reviews": {
+      "cases": 25,
+      "delivered": 8,
+      "expected_rejections": [
+        "recorded-recommendation",
+        "pronoun",
+        "pronoun-zh",
+        "today",
+        "today-zh",
+        "mixed-use",
+        "implicit-use",
+        "changed",
+        "parent-changed",
+        "both-changed",
+        "late",
+        "indirect",
+        "deleted",
+        "partial-reread",
+        "rolled",
+        "by-call-current",
+        "cold-late"
+      ],
+      "sha256": ["74c7f094a307150f3bf682e40ae157f2e34eaf48207ce46e7e30b5de1f07f39d", "74c7f094a307150f3bf682e40ae157f2e34eaf48207ce46e7e30b5de1f07f39d"]
+    },
+    "pressure": {
+      "long-id-read-first": {"delivery": "delivered", "requests": 4, "parent_last_original": true},
+      "long-id-verify-first": {"delivery": "delivered", "requests": 4, "parent_last_original": true},
+      "ordinary-late-edit": {"delivery": "not_delivered", "requests": 4, "parent_last_original": true},
+      "revalidated-negative": {"delivery": "delivered", "requests": 5, "parent_last_original": true},
+      "review-and-history": {"delivery": "delivered", "requests": 7, "parent_last_original": false},
+      "review-usage-2000": {"delivery": "delivered", "requests": 3, "parent_last_original": true},
+      "review-usage-2500": {"delivery": "delivered", "requests": 3, "parent_last_original": true},
+      "review-usage-3000": {"delivery": "delivered", "requests": 3, "parent_last_original": true},
+      "reviewed-late-edit": {"delivery": "not_delivered", "requests": 5, "parent_last_original": false}
+    },
+    "research": {
+      "outcome": {
+        "runs": {
+          "off": {"pattern": "PPP", "stops": [], "handoffs": 0, "complete": true},
+          "solo": {"pattern": "PPP", "stops": [], "handoffs": 0, "complete": true},
+          "delegate": {"pattern": "PCCPPP", "stops": [], "handoffs": 3, "complete": true},
+          "resume": {"pattern": "P", "stops": [], "handoffs": 1, "complete": true},
+          "changed": {"pattern": "PCCP", "stops": [], "handoffs": 1, "complete": true},
+          "new_scope": {"pattern": "P", "stops": [], "handoffs": 0, "complete": true}
+        },
+        "budget_runs": {
+          "24200": {"pattern": "PPPP", "stops": [{"kind": "shared_provider_budget"}], "handoffs": 0, "complete": true},
+          "30000": {"pattern": "PCCPPP", "stops": [], "handoffs": 3, "complete": true}
+        }
+      },
+      "sha256": ["3912da2a814a4ce1a6541f372ef972eb221afd5446c12f0dfb7f7c0c14169ea5", "38a8dce1f90ca2e69fdc9f3f9117438578c4f5f13688510d030e0cfa2dad2e27"]
+    },
+    "handoff": {
+      "outcome": {
+        "off": {"seed": [11, 2, true], "resume": [3, 0, true], "changed": [1, 0, true]},
+        "control": {"seed": [11, 2, true], "resume": [3, 0, true], "changed": [1, 0, true]},
+        "selected": {"seed": [11, 2, true], "resume": [3, 0, true], "changed": [1, 0, true]},
+        "invalid": {"requests": 5, "rejected_bad_selection": true, "rejected_answer_published": false, "anchor_changed": false},
+        "budget": {"53750": [12, false], "54200": [12, true]}
+      },
+      "sha256": ["8f72578449f733d176e21c89a7ff75035d74c69fb290cd34dc573e120fd7b075", "a8d240b6cbb2b642396f39886ae30d4041f059c934a10dedaa08a18659e9d1da"]
+    }
+  },
+  "before_startup_fix": {
+    "programs": ["85c3ee7988681d5f45bebfb5dd40a2a3927aac72790765816f6350834ed98f8c", "fa29a56463db98186d65ad67a1de9b6afe1800f42140c76639f702aa791bfcf7"],
+    "windows": {"passed": 2235, "failed": 0, "ignored": 14, "programs": 23, "doctests": 0},
+    "ubuntu": {"passed": 4801, "failed": 0, "ignored": 33, "programs": 149, "doctests": 18, "log": "c79c979512d45b7e5d6a0646e40aa4d91dbbf87e74c513eda2237ddc33aa6325"},
+    "checks": {"fmt": "pass", "workspace_clippy_sha256": "a42888289b76c37f790dffc553a665be766aac19efa6753ca1a0a88e6215381d"}
+  },
+  "validation": {
+    "local_only": true,
+    "windows_checks": {"fmt": "pass", "workspace_clippy_sha256": "2d42938b3f601ca3b85285afaaf604be1e0ffd39fc3f9e7b43d0db267495dcc2"},
+    "python_windows": {
+      "suites": {
+        "scripts/tests": {"passed": 653, "skipped": 22, "log": "d42192e50e578f958a03fda4da0b0375e168666258077c16b49d3ea802edde34"},
+        "scripts/package_endurance_v3/tests": {"passed": 40, "skipped": 0, "log": "4743ea66e76288618c81bf79d2c3ba72824c62bffd256ef26df7d441f23754d8"},
+        "scripts/package_endurance_v4/tests": {"passed": 31, "skipped": 0, "log": "8d5df739742b06910d4b634657cc39c168fb790b692a426c6f674193c17f8466"},
+        "scripts/billing_endurance": {"passed": 29, "skipped": 0, "log": "78daa2aaa8cdb5dd6a01fdcfb44d5f90996ebd0ee891e1b6b7a706506b91e313"}
+      },
+      "passed": 753,
+      "skipped": 22
+    },
+    "python_ubuntu": {
+      "suites": {
+        "scripts/tests": {"passed": 639, "skipped": 36, "log": "f42552b09176b16aca7fae6f263b2090af4e1f7e117240818421f6417060d089"},
+        "scripts/package_endurance_v3/tests": {"passed": 39, "skipped": 1, "log": "9d6a94effc70d1d0820e0200bc20963070189ebe61706a8aed6fcd23366157bd"},
+        "scripts/package_endurance_v4/tests": {"passed": 31, "skipped": 0, "log": "33b492508082420651cad7a0c1da4145f465094d1ea9318e2c54da8487e59977"},
+        "scripts/billing_endurance": {"passed": 29, "skipped": 0, "log": "f5031d88c3fbb6f060cd3bf592be29b9f3e22c34d2959d5c4fe1e6d07d43cfdd"}
+      },
+      "passed": 738,
+      "skipped": 37
+    },
+    "windows": {
+      "targets": {
+        "contracts": {"passed": 941, "failed": 0, "ignored": 7, "programs": 3, "doctests": 0, "log": "f9662d364bf7878a2b3f4722f953bae3e014b27fcc4b6568cf5f019c4d0f7f94"},
+        "runtime": {"passed": 979, "failed": 0, "ignored": 2, "programs": 1, "doctests": 0, "log": "755b3248bdf957c3defe49e26051ad0af9121b1fb96b6f79d9ad4f77afad6662"},
+        "compose": {"passed": 175, "failed": 0, "ignored": 5, "programs": 5, "doctests": 0, "log": "e86046277f23ae90393ff5958900cf4253ab91dad33d0670b4fe1fd779dfd246"},
+        "actor": {"passed": 108, "failed": 0, "ignored": 0, "programs": 10, "doctests": 0, "log": "69fc18d8a79e3c0de7ff003220221d54288d5639f128d81fb73dbba8e7efadbc"},
+        "standards": {"passed": 8, "failed": 0, "ignored": 0, "programs": 2, "doctests": 0, "log": "13355a84d3f8cedd146bd884186c1d5db1a29fe9efc9c090eecec5bdf3deceba"},
+        "cli": {"passed": 25, "failed": 0, "ignored": 0, "programs": 2, "doctests": 0, "log": "5889adcabb53c2e4e1efc5dfcd7d7f4b4d2c47f58d2c4d112caefa981bd58a34"}
+      },
+      "total": {"passed": 2236, "failed": 0, "ignored": 14, "programs": 23, "doctests": 0}
+    },
+    "ubuntu_workspace": {"passed": 4802, "failed": 0, "ignored": 33, "programs": 149, "doctests": 18, "log": "19a182b77f55b5635f326b70bd14d35149d08aef18398d3d8ba4c2b289a800fa"},
+    "ubuntu_checks": {
+      "r2-ubuntu-build": "65131880526317625165b3b70206770cd9f9940d04ff0cf519f8f7f1f2ef019a",
+      "r2-ubuntu-check": "8ccb84afedbba77dcbb9d91330a9b48ccdc651e2546026106a5220887f3c1cf3",
+      "r2-precompile": "181acbca9ede78690549d844735178d8dd086722254b63b9f898dc39a0a6e668"
+    }
+  }
+}

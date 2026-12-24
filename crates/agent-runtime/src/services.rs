@@ -183,6 +183,7 @@ pub struct RuntimeServices {
     inquiry: bool,
     learning: bool,
     transfer: bool,
+    adaptive: bool,
     pub(crate) investigation_views: bool,
     view_evidence: bool,
     question_context: bool,
@@ -446,6 +447,7 @@ impl RuntimeServices {
             inquiry: false,
             learning: false,
             transfer: false,
+            adaptive: false,
             investigation_views: false,
             view_evidence: false,
             question_context: false,
@@ -1118,6 +1120,7 @@ impl RuntimeServices {
         self.inquiry = false;
         self.learning = false;
         self.transfer = false;
+        self.adaptive = false;
         self.rule_candidates = false;
         self
     }
@@ -1129,6 +1132,7 @@ impl RuntimeServices {
         self.inquiry = false;
         self.learning = false;
         self.transfer = false;
+        self.adaptive = false;
         self
     }
 
@@ -1137,6 +1141,7 @@ impl RuntimeServices {
         self.inquiry = enabled;
         self.learning = false;
         self.transfer = false;
+        self.adaptive = false;
         self
     }
 
@@ -1145,6 +1150,7 @@ impl RuntimeServices {
     pub fn with_learning(mut self, enabled: bool) -> Self {
         self.learning = enabled;
         self.transfer = false;
+        self.adaptive = false;
         self
     }
 
@@ -1152,24 +1158,35 @@ impl RuntimeServices {
     /// comparisons of parent and delegated coverage. No implicit tools.
     pub fn with_transfer(mut self, enabled: bool) -> Self {
         self.transfer = enabled;
+        self.adaptive = false;
         self
     }
 
+    /// Measure consumed guide use and allow explicit lower-cost choices.
+    /// These require the same memory and version checks as transfer.
+    pub fn with_adaptive_guides(mut self, enabled: bool) -> Self {
+        self.adaptive = enabled;
+        self
+    }
+
+    pub(crate) fn adaptive_guides(&self) -> bool {
+        self.adaptive && self.transfer()
+    }
+
     pub(crate) fn transfer(&self) -> bool {
-        self.transfer && self.decision_notes()
+        (self.transfer || self.adaptive) && self.decision_notes()
     }
 
     pub(crate) fn learning(&self) -> bool {
-        (self.learning || self.transfer) && self.decision_notes()
+        self.transfer() || self.learning && self.decision_notes()
     }
 
     pub(crate) fn inquiry(&self) -> bool {
-        (self.inquiry || self.learning || self.transfer) && self.decision_notes()
+        self.learning() || self.inquiry && self.decision_notes()
     }
 
     pub(crate) fn investigation_lessons(&self) -> bool {
-        (self.investigation_lessons || self.inquiry || self.learning || self.transfer)
-            && self.decision_notes()
+        self.inquiry() || self.investigation_lessons && self.decision_notes()
     }
 
     pub fn with_rule_candidates(mut self, enabled: bool) -> Self {
@@ -1217,6 +1234,7 @@ impl RuntimeServices {
                 || self.inquiry
                 || self.learning
                 || self.transfer
+                || self.adaptive
                 || self.rule_candidates && self.derive_fields)
             && self.resource_version_oracle().is_some()
     }

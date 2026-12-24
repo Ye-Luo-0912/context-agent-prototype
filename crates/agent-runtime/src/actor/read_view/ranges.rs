@@ -129,6 +129,15 @@ pub(super) fn bind(
     ranges: Vec<LineRange>,
     own_read: Option<(&ToolOutput, &FileBodyWindow)>,
 ) -> Result<ReadView, &'static str> {
+    // A path-qualified selection may reach only the requesting read and
+    // older batches. It cannot claim another simultaneous read.
+    bind_resolved(ranges, |r| source_page(previous, execution, r, own_read))
+}
+
+pub(super) fn bind_resolved<'a>(
+    ranges: Vec<LineRange>,
+    mut resolve: impl FnMut(&LineRange) -> Result<(&'a ToolOutput, FileBodyWindow), &'static str>,
+) -> Result<ReadView, &'static str> {
     if ranges.len() > LIMIT {
         return Err("At most eight file ranges");
     }
@@ -148,9 +157,10 @@ pub(super) fn bind(
         if lines > MAX_LINES {
             return Err("Select at most 64 lines total");
         }
-        // A successful read may select its own result before the fact is
-        // installed. Every other path must predate the entire current batch.
-        let (output, source) = source_page(previous, execution, &r, own_read)?;
+        let (output, source) = resolve(&r)?;
+        if source.path != r.path {
+            return Err("Read range belongs to another source");
+        }
         let selected = FileBodyWindow {
             start_line: Some(r.start_line),
             end_line: Some(r.end_line),

@@ -856,6 +856,55 @@ JSONL 客户端发送 `start` 后，收到 `approval_requested` 会看到工具�
 
 可用的子决策上限同时考虑本回合和当前可确认的请求余量。父方至少留一次答复机会，自动执行仍有待用复核时再留一次。每次子调用仍独立检查输入和输出预算，未知用量不会自动释放。父模型可自行补查、给出带限制的结论或停止调查。详见[真实试验与重复任务成本](reviews/transfer-20261224/REPORT.md)。
 
+### 按缺口选择读取和委派
+
+在能核验源码版本的共享命名会话中，设置 `FOCUS_AGENT_MEMORY_AUTONOMY=1` 和 `FOCUS_AGENT_DECISION_NOTES=adaptive`。该实验选项包含 `transfer` 的能力，默认关闭。启用后仍可直接读文件、检索源码或跳过记忆。以下三个选择彼此独立。
+
+#### 决定是否值得查记忆
+
+用户点名一个反引号标识符时，第一次请求可同时提供源码搜索和项目记忆检索。只有一个相关公开导航且同一会话已有使用记录时，`project_memory_lead.past_use` 给出过去的查询、已经可见、补齐、扩大范围和放下次数。此时 `sources_checked_now=false`。这些数字只能辅助决定是否检索。多个候选不会展示某一个的历史。
+
+第一次单独查询没有唯一可用结果，或第一次单独的原生文件读取明确返回参数无效或路径不存在时，下一次请求可再次提供 `search.grep` 和 `source_lookup.find_source`。搜索词只来自用户明确点名的标识符。审批拒绝、批次中有其他调用、连续失败或搜索不可用时不会沿这条路径持续添加工具。旧导航报告 `source_changed` 时，先检查 `changed_resources`。判断当前行为时，需要按原证据范围重新读全相关的变更文件。例如，重新读取变更入口并沿新导入追踪，避免只读旧行号。
+
+单独检索到一条当前适用的完整导航后，`source_guide.not_in_request` 只列出当前请求中缺的连续行段。若导航记录第 3 至 5 行而本次只有第 4 行，就显示第 3 行和第 5 行两段。缺口未变化时不重复提醒，补齐后也不为导航额外请求一次复核。显式摘要查询不会展开导航。
+
+| 使用记录 | 计入条件 |
+| --- | --- |
+| `lookups`、`already_visible` | 父模型实际消费首张导航提示。后者只计初次展示时已看全的情况。 |
+| `all_gaps_read` | 初始存在缺口，之后直接读取的同版原文已覆盖所有初始缺行。可分次补齐。 |
+| `direct_reads`、`read_lines`、`outside_lines` | 只跟踪紧随查询的最多四次相关父方原生读取。按实际进入请求并获得消费回执的完整页计数。重复行重复计，范围外行按保存的区间计算。 |
+| `broader_visits`、`dismissed` | 曾读到与导航相交且更宽的页，或成功用空选区放下导航。两项与补齐情况分别计数。 |
+| `hint_bytes`、`other_tasks` | 实际展示的导航提示正文 UTF-8 字节数及贡献记录的其他任务数。未包含工具正文、协议封装或计费。 |
+
+`source_guide.prior` 只汇总之前的记录。每个任务的检查点最多保留最近八次使用。统计按公开记忆身份、修订号、发布任务、方案和来源版本绑定，最多再参考同一会话的 32 个保留任务。汇总不携带其他任务的 ID、问题、正文或答案。这里衡量阅读行为，无法证明模型采用了判断、答对了问题或节省了费用。若历史里常需扩大范围，模型可以检查周边代码、改用搜索，或通过已有的修订与审批流程更新导航。
+
+#### 一次批读同时选行
+
+另启用 `FOCUS_AGENT_CONTEXT_BLOCKS=1` 和 `FOCUS_AGENT_READ_TOGETHER=1`。例如，在一次纯读取批次中发出下面两个 `fs.read` 调用。数组仅展示各调用的参数。
+
+```json
+[
+  {"path":"harbor/policy.py","keep_lines":["3-5"]},
+  {"path":"harbor/dispatch.py","start_line":4,"end_line":5,"keep_lines":["this"]}
+]
+```
+
+`this` 指本次实际返回的完整页。也可写单个绝对行号，如 `["4"]`。每个调用只选自己的页，每个文件限一段。批次最多八个文件，合计不超过 64 行和 4,096 个渲染字节。先返回的 `pending_batch=true` 只表示等待，全部成功且通过范围和版本检查才会整体替换旧选区。混合非读取操作、漏标、重复路径、越界或读取失败时保持原选择。也可沿用一个调用写完整路径列表的方式，或单次读取传 `[]` 清空。选行不自动写笔记、发布或改变读权限，保存导航仍受上文的整页证据要求约束。
+
+#### 区分查缺和独立复核
+
+启用模型选择的只读子研究后，父模型可以单独调用 `research.request`。
+
+```json
+{"question":"核对默认值及告警分支，指出尚缺的依据。","paths":["harbor/policy.py","harbor/dispatch.py"],"max_decisions":3,"gaps_only":true}
+```
+
+先检查整个请求的授权范围。只有同一指令下父模型已消费、仍以完整原文出现在当前预览中且版本复核通过的文件才会跳过。局部、旧版和无法确认的页仍保留。全部满足时发出 `parent_pages_visible`，子决策数为零，没有子结论。省略 `gaps_only` 或传 `false` 可独立核对全部所选文件。子研究仍逐次审批，恢复时只复验实际委派范围。
+
+子模型引用了未完整读到的行时，`research_evidence.unverified_ranges` 可以列出经过版本检查、在文件范围内、父模型当前还没看到的短引用位置。它不带未读原文。父模型可以选择补读或说明限制。补读后相应提示退出，`unsupported_citations` 仍保留原计数。
+
+旧检查点缺少 `guide_history` 时按空记录恢复。写入新历史、委派字段或停止原因后，使用支持这些字段的版本恢复。Rust 调用方构造 `ResearchRequest` 时可将 `gaps_only` 设为 `None`，穷举 `ResearchStopReason` 时处理 `ParentPagesVisible`，直接构造 `ProjectMemoryMatch` 时补 `guide_revision`。详见[成本、缓存与失败记录](reviews/adaptive-20261224/REPORT.md)。
+
 ### 从核算中选择一条候选判断
 
 配合 `FOCUS_AGENT_ANSWER_REVIEW=derive` 和 `FOCUS_AGENT_MEMORY_AUTONOMY=1`，可把 `FOCUS_AGENT_DECISION_NOTES` 设为 `candidate`。独立核验模型可以提出一条经验，明确适用条件、排除的方案和引用的核验项。只有这些项通过算术检查且所引用的文件全部是本回合完整读过的原件，父模型才有机会看到 `decision_candidate`。它是未经证实的建议。

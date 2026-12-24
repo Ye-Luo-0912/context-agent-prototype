@@ -107,7 +107,7 @@ def verify_roles(request):
             "research_scope",
         }:
             check(m["role"] == "user", "promoted planning hint")
-    if any(t["function"]["name"] == "research_read" for t in request["tools"]):
+    if any(t["function"]["name"] == "research_read" for t in request.get("tools", [])):
         check(
             "GLADE_701" not in json.dumps(request) and "source_guide" not in json.dumps(request),
             "private parent data",
@@ -139,15 +139,16 @@ def current_answer(request):
 
 
 class Lab:
-    def __init__(self, binary, root):
+    def __init__(self, binary, root, seed_project=seed):
         self.binary = binary
         self.root = root
         self.project = root / "project"
         self.rows = {}
-        seed(self.project)
+        seed_project(self.project)
 
     async def run(self, name, actions, *, derive=False, **options):
         packets = []
+        self.packets = packets
 
         def observe(req):
             verify_roles(req)
@@ -179,11 +180,13 @@ class Lab:
         for n, req in enumerate(packets):
             stable = [
                 tool
-                for tool in req["tools"]
+                for tool in req.get("tools", [])
                 if tool["function"]["name"] in {"fs_read", "task_notes", "project_memory"}
             ]
             result["surface"][n]["core_schemas"] = hashlib.sha256(session.encode(stable)).hexdigest()
-            result["surface"][n]["grep"] = any(t["function"]["name"] == "search_grep" for t in req["tools"])
+            result["surface"][n]["grep"] = any(
+                t["function"]["name"] == "search_grep" for t in req.get("tools", [])
+            )
             for m in req["messages"]:
                 if m.get("name") == "research_scope":
                     scopes.append([n + 1, json.loads(m["content"])])

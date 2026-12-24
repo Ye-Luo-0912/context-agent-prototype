@@ -83,6 +83,25 @@ fn packed(turn: &ActiveTurn, input: &ModelInput) -> Vec<(usize, FileBodyWindow)>
 }
 
 impl ActiveTurn {
+    /// A gaps-only delegation can omit a page only when its original call
+    /// reached the parent and the same body remains in the new preview.
+    pub(in crate::actor) fn parent_whole_pages(&self, input: &ModelInput) -> Vec<FileBodyWindow> {
+        if self.project_recall.directive_revision != Some(self.execution.directive_revision)
+            || self.turn_frame.user_message != input.turn_frame.user_message
+        {
+            return Vec::new();
+        }
+        packed(self, input)
+            .into_iter()
+            .filter_map(|(index, w)| {
+                (w.covers_file
+                    && self.project_recall.guide_reads.whole.contains(&index)
+                    && self.view_usage.pressure.previous().contains(&w))
+                .then_some(w)
+            })
+            .collect()
+    }
+
     pub(in crate::actor) fn stage_guide_reads(
         &mut self,
         operation: OperationId,

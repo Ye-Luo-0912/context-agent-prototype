@@ -17,6 +17,9 @@ pub(super) struct ResearchState {
     choice: Option<ResearchChoice>,
     // Bind the admitted cap without rewriting the model's original call.
     admitted_limit: Option<usize>,
+    // Counts only, never part of an independent child's context or a
+    // substitute for reauthorizing its actual scope on cold restore.
+    parent_pages_skipped: usize,
     history: Option<Box<ResearchHistory>>,
     decisions: usize,
     operation_id: Option<OperationId>,
@@ -54,11 +57,15 @@ impl ResearchState {
         if !self.closed {
             return None;
         }
-        let mut note=ModelMessage::user(serde_json::json!({
+        let mut data = serde_json::json!({
             "findings_available":false,
             "reason": self.stop_reason.map_or_else(||serde_json::json!({"kind":"handoff_omitted"}),|reason|serde_json::json!(reason)),
             "guidance":"Use your own checked evidence or state the remaining gap."
-        }).to_string());
+        });
+        if self.parent_pages_skipped > 0 {
+            data["parent_pages_skipped"] = serde_json::json!(self.parent_pages_skipped);
+        }
+        let mut note = ModelMessage::user(data.to_string());
         note.name = Some("research_status".into());
         Some(note)
     }
@@ -108,7 +115,7 @@ impl RuntimeActor {
             .filter(|f| f.state == CumulativeBudgetState::Current)
             .and_then(|f| f.snapshot)
             .map(|s| s.remaining_forwards());
-        let mut note = ModelMessage::user(serde_json::json!({
+        let mut data = serde_json::json!({
             "child_decisions_this_turn":state.decisions,
             "child_analysis_included":analysis_included,
             "max_additional_decisions":room,
@@ -118,7 +125,11 @@ impl RuntimeActor {
             } else {
                 "Finish if supported. Check only gaps that could change the answer. Limits are ceilings, further calls may be unavailable."
             }
-        }).to_string());
+        });
+        if state.parent_pages_skipped > 0 {
+            data["parent_pages_skipped"] = serde_json::json!(state.parent_pages_skipped);
+        }
+        let mut note = ModelMessage::user(data.to_string());
         note.name = Some("research_effort".into());
         Some(note)
     }
@@ -204,10 +215,12 @@ impl RuntimeActor {
             let config = self.services.research().ok_or("research_unavailable")?;
             let turn = self.state.turn.as_mut().ok_or("turn_unavailable")?;
             let offered = turn.tool_surface.as_ref().is_some_and(|surface| {
-                surface
-                    .specs
-                    .iter()
-                    .any(|s| s.name == RESEARCH_REQUEST_TOOL)
+                surface.specs.iter().any(|s| {
+                    s.name == RESEARCH_REQUEST_TOOL
+                        && (request.gaps_only.is_none()
+                            || self.services.adaptive_guides()
+                                && s.input_schema["properties"].get("gaps_only").is_some())
+                })
             });
             let calls = turn
                 .turn_frame
@@ -266,6 +279,71 @@ impl RuntimeActor {
         let local = tokio::time::Instant::now() + LOCAL_WORK_TIMEOUT;
         self.active_execution_deadline()
             .map_or(local, |parent| local.min(parent))
+    }
+
+    /// Called after admission of the original question and every requested
+    /// path. Only narrow the actual child scope. Uncertain versions stay in.
+    async fn narrow_research_scope(&mut self, parent: &ModelInput) -> bool {
+        let Some(turn) = self.state.turn.as_ref() else {
+            return false;
+        };
+        let Some(choice) = turn.research.choice.as_ref() else {
+            return false;
+        };
+        if choice.request.gaps_only != Some(true)
+            || turn.research.history.is_some()
+            || !self.services.adaptive_guides()
+        {
+            return false;
+        }
+        let Some(oracle) = self.services.resource_version_oracle() else {
+            return false;
+        };
+        let pages: Vec<_> = turn
+            .parent_whole_pages(parent)
+            .into_iter()
+            .filter(|w| choice.request.paths.contains(&w.path))
+            .collect();
+        if pages.is_empty() {
+            return false;
+        }
+        let deadline = self
+            .research_local_deadline()
+            .min(tokio::time::Instant::now() + super::revalidation::REVALIDATION_TIMEOUT);
+        let checked = crate::execution::check_resource_revisions_until(
+            oracle,
+            pages.iter().map(|w| w.path.clone()).collect(),
+            deadline,
+        )
+        .await;
+        let retained: Vec<_> = choice
+            .request
+            .paths
+            .iter()
+            .filter(|path| {
+                let Some(Ok(Some(now))) = checked.get(*path) else {
+                    return true;
+                };
+                !pages
+                    .iter()
+                    .any(|w| w.path == **path && w.revision.as_ref() == Some(now))
+            })
+            .cloned()
+            .collect();
+        let skipped = choice.request.paths.len() - retained.len();
+        let Some(turn) = self.state.turn.as_mut() else {
+            return false;
+        };
+        turn.research.parent_pages_skipped = skipped;
+        if retained.is_empty() {
+            self.stop_research(ResearchStopReason::ParentPagesVisible)
+                .await;
+            return true;
+        }
+        if let Some(choice) = turn.research.choice.as_mut() {
+            choice.request.paths = retained;
+        }
+        false
     }
 
     fn check_research_budget(
@@ -365,6 +443,11 @@ impl RuntimeActor {
         // Automatic investigations precede the first parent. Model requests
         // wait for the exact, repacked parent preview on every child round.
         if config.model_dispatch != parent.is_some() {
+            return false;
+        }
+        if let Some((preview, _)) = parent
+            && self.narrow_research_scope(preview).await
+        {
             return false;
         }
         let turn = self.state.turn.as_ref().expect("research turn is active");

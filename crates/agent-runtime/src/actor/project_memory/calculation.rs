@@ -308,7 +308,14 @@ impl RuntimeActor {
             }
         }
         if let TaskNotePlan::Guide { ranges } = plan {
+            let released = super::guide::released(after);
+            if released && !self.services.adaptive_guides() {
+                return None;
+            }
             return Some(Lookup::Guide(super::guide::ActiveGuide {
+                key: super::learning::public_key(hit, dep)?,
+                lookup_step: index,
+                released,
                 ranges: ranges.clone(),
                 dependency: dep.clone(),
                 revision: hit.note_revision,

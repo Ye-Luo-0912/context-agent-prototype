@@ -70,12 +70,52 @@ impl Lesson {
 #[derive(Debug)]
 pub(crate) struct Findings {
     pub message: ModelMessage,
+    // Untrusted pointers only. Never evidence for coverage, a probe or a lesson.
+    unchecked: Vec<(agent_contracts::GuideRange, String)>,
     pub lesson: Option<Lesson>,
     pub probe: Option<Probe>,
     pub coverage_only: bool,
     pub fully_cited: bool,
     /// Complete pages only, held for this single packing pass.
     pub whole: BTreeMap<String, String>,
+}
+
+impl Findings {
+    /// Offer only short in-bounds citations on a revalidated child source.
+    /// Do not expose the contents of any unread lines. The parent chooses
+    /// whether to request them through its own normal tool boundary.
+    pub(crate) fn with_recheck(
+        &self,
+        visible: &[agent_contracts::FileBodyWindow],
+    ) -> Option<ModelMessage> {
+        let gaps: Vec<_> = self
+            .unchecked
+            .iter()
+            .filter_map(|(r, revision)| {
+                (!agent_contracts::visible_body_windows_cover(
+                    visible,
+                    &r.path,
+                    Some(revision),
+                    Some(r.start_line),
+                    Some(r.end_line),
+                ))
+                .then_some(r)
+            })
+            .collect();
+        if gaps.is_empty() {
+            return None;
+        }
+        let mut body: Value = serde_json::from_str(&self.message.content).ok()?;
+        body["unverified_ranges"] = json!(gaps);
+        body["guidance"] = json!(
+            "Check the inference against the quoted lines. The child did not cover the unverified ranges. Use fs.read on any that matter."
+        );
+        let content = body.to_string();
+        (content.len() <= 1792).then(|| ModelMessage {
+            content,
+            ..self.message.clone()
+        })
+    }
 }
 
 fn line(s: &str) -> bool {
@@ -232,6 +272,7 @@ impl ResearchCoverage {
         let mut paths = BTreeSet::new();
         let mut unresolved = Vec::new();
         let mut rejected = 0usize;
+        let mut unchecked = Vec::new();
         if let Some(reply) = parsed {
             if !(1..=4).contains(&reply.claims.len())
                 || reply.open.len() > 4
@@ -264,6 +305,28 @@ impl ResearchCoverage {
                     rows.push(json!([path, start, end, claim, quote]));
                 } else {
                     rejected += 1;
+                    if !self.source_changed
+                        && self.failed_reads == 0
+                        && self.allowed_paths.contains(&path)
+                        && line(&claim)
+                        && start > 0
+                        && end.checked_sub(start).is_some_and(|n| n <= 2)
+                        && let Some(body) = checked.get(&path)
+                        && end <= body.lines().count()
+                        && let Some(source) = self.sources.get(&path)
+                        && !source.covers(start, end)
+                        && let Ok(start_line) = u32::try_from(start)
+                        && let Ok(end_line) = u32::try_from(end)
+                    {
+                        let r = agent_contracts::GuideRange {
+                            path,
+                            start_line,
+                            end_line,
+                        };
+                        if r.valid() && !unchecked.iter().any(|(seen, _)| seen == &r) {
+                            unchecked.push((r, source.revision.to_string()));
+                        }
+                    }
                 }
             }
             unresolved = reply.open;
@@ -294,6 +357,7 @@ impl ResearchCoverage {
         message.name = Some("research_evidence".into());
         Some(Findings {
             message,
+            unchecked,
             lesson,
             probe,
             coverage_only: text.is_empty(),
@@ -428,6 +492,57 @@ mod tests {
         }]);
         let msg = c.checked_progress(&b).unwrap().message(&[]).unwrap();
         assert!(msg.content.contains("unconfirmed"));
+    }
+
+    #[test]
+    fn rejected_citations_offer_only_missing_positions_never_evidence() {
+        let (mut c, b) = sample();
+        c.sources.get_mut("r.py").unwrap().windows = BTreeSet::from([SourceWindow {
+            start: 1,
+            end: 1,
+            lines_requested: 1,
+            partial_line: false,
+        }]);
+        let text = json!({"claims":[["r.py",2,3,"claim"],["r.py",2,3,"also"],["q.py",1,1,"secret"],["r.py",3,4,"outside"]],"open":[]}).to_string();
+        let reply = c.collect_findings(&text, b.clone()).unwrap();
+        assert!(reply.lesson.is_none() && !reply.fully_cited && reply.whole.is_empty());
+        assert!(!reply.message.content.contains("unverified_ranges"));
+        let msg = reply.with_recheck(&[]).unwrap();
+        let data: Value = serde_json::from_str(&msg.content).unwrap();
+        assert_eq!(data["unsupported_citations"], 4);
+        assert_eq!(data["claims"], json!([]));
+        assert_eq!(
+            data["unverified_ranges"],
+            json!([{"path":"r.py","start_line":2,"end_line":3}])
+        );
+        assert!(!msg.content.contains("two") && !msg.content.contains("three"));
+        let mut parent = agent_contracts::FileBodyWindow {
+            path: "r.py".into(),
+            revision: Some(c.sources["r.py"].revision.to_string()),
+            start_line: Some(2),
+            end_line: Some(3),
+            complete: true,
+            covers_file: false,
+        };
+        assert!(reply.with_recheck(std::slice::from_ref(&parent)).is_none());
+        parent.complete = false;
+        assert!(reply.with_recheck(std::slice::from_ref(&parent)).is_some());
+        parent.complete = true;
+        parent.revision = Some("stale".into());
+        assert!(reply.with_recheck(&[parent]).is_some());
+        assert!(
+            c.collect_findings(&text, BTreeMap::new())
+                .unwrap()
+                .with_recheck(&[])
+                .is_none()
+        );
+        c.source_changed = true;
+        assert!(
+            c.collect_findings(&text, b)
+                .unwrap()
+                .with_recheck(&[])
+                .is_none()
+        );
     }
 
     #[test]

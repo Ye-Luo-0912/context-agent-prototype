@@ -21,6 +21,8 @@ pub const MAX_PINNED_CONTENT_CHARS: usize = 2_000;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ResearchStopReason {
+    /// The parent explicitly requested gaps only and no page was missing.
+    ParentPagesVisible,
     MissingWorkspace,
     UnsupportedModel,
     SharedDecisionBudget,

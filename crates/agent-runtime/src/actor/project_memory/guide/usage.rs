@@ -1,0 +1,337 @@
+//! One visit begins at a consumed guide. Repacking, restored text, earlier
+//! reads, a matching filename and a child's coverage never count as use.
+use super::*;
+use crate::actor::evidence_review::{admitted_file_window, unique_file_review_source};
+use crate::execution::task_notes::guide_history::{Summary, Visit};
+
+// GuideRange::valid limits each file to eight lines. Track just the
+// unobserved lines of this consultation, never previous or child bodies.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+struct Gaps([u8; MAX_TASK_NOTE_SOURCES]);
+
+impl Gaps {
+    fn files(self) -> u8 {
+        self.0.iter().filter(|&&mask| mask != 0).count() as u8
+    }
+
+    fn observe(&mut self, index: usize, range: &GuideRange, lo: u32, hi: u32) {
+        for line in lo.max(range.start_line)..=hi.min(range.end_line) {
+            self.0[index] &= !(1 << (line - range.start_line));
+        }
+    }
+
+    fn ranges(self, guides: &[GuideRange]) -> Vec<GuideRange> {
+        let mut out = Vec::new();
+        for (mut bits, r) in self.0.into_iter().zip(guides) {
+            while bits != 0 {
+                let start = bits.trailing_zeros();
+                let len = (bits >> start).trailing_ones();
+                let end = start + len - 1;
+                out.push(GuideRange {
+                    path: r.path.clone(),
+                    start_line: r.start_line + start,
+                    end_line: r.start_line + end,
+                });
+                bits &= u8::MAX.checked_shl(end + 1).unwrap_or(0);
+            }
+        }
+        out
+    }
+}
+
+pub(in crate::actor::project_memory) struct Cursor {
+    lookup: usize,
+    through: usize,
+    remaining: Gaps,
+    last_shown: Gaps,
+    visit: Visit,
+}
+
+pub(in crate::actor::project_memory) struct Step {
+    pub first: bool,
+    pub hint_bytes: u32,
+    owner: TaskId,
+    guide: ActiveGuide,
+    presented: Gaps,
+    reads: Vec<(usize, FileBodyWindow)>,
+}
+
+impl ActiveGuide {
+    fn missing(&self, windows: &[FileBodyWindow]) -> Gaps {
+        let mut missing = Gaps::default();
+        for (i, (r, f)) in self.ranges.iter().zip(&self.dependency.files).enumerate() {
+            for line in r.start_line..=r.end_line {
+                if !visible_body_windows_cover(
+                    windows,
+                    &r.path,
+                    f.revision.as_deref(),
+                    Some(line),
+                    Some(line),
+                ) {
+                    missing.0[i] |= 1 << (line - r.start_line);
+                }
+            }
+        }
+        missing
+    }
+
+    fn earlier<'a>(&self, turn: &'a ActiveTurn, owner: TaskId) -> Option<&'a Cursor> {
+        turn.project_recall.guide_visit.as_deref().filter(|c| {
+            c.lookup == self.lookup_step
+                && c.visit.owner == owner
+                && c.visit.key == self.key
+                && !c.visit.dismissed
+        })
+    }
+
+    fn note(&self, gaps: Gaps, prior: Option<&Summary>, inline: bool) -> Option<ModelMessage> {
+        let missing = gaps.files();
+        let intervals = gaps.ranges(&self.ranges);
+        let mut body = json!({
+            "id":self.dependency.note_id,"revision":self.revision,
+            "not_in_request":intervals,
+            "guidance":"Optional pointers. Read only useful gaps. Search directly if the guide is too narrow."
+        });
+        if missing == 0 {
+            body["guidance"] = json!(
+                "These locations are already visible. Verify the answer from the current evidence."
+            );
+        } else if inline && intervals.len() == usize::from(missing) {
+            body["keep_lines"] = json!(
+                "On each batch read, [\"this\"] marks its own page. [] on a single read dismisses the guide."
+            );
+        }
+        if let Some(s) = prior.filter(|s| s.lookups > 0) {
+            if missing > 0 && s.broader_visits > 0 && s.broader_visits * 2 >= s.lookups {
+                body["guidance"] = json!(
+                    "Earlier visits often needed wider reads. Consider inspecting the surrounding code or searching directly."
+                );
+            } else if missing > 0 && s.lookups - s.already_visible >= 2 && s.all_gaps_read == 0 {
+                body["guidance"] = json!(
+                    "No recent visit read all missing ranges. Check relevance before following this route."
+                );
+            }
+            body["prior"] = json!(s);
+        }
+        super::super::learning::message("source_guide", body)
+    }
+}
+
+impl RuntimeActor {
+    pub(in crate::actor::project_memory) fn guide_summary(
+        &self,
+        turn: &ActiveTurn,
+        owner: TaskId,
+        key: crate::execution::task_notes::observations::Key,
+    ) -> Summary {
+        turn.execution.task_notes.guide_history.summary(
+            owner,
+            key,
+            self.state
+                .tasks
+                .list_records()
+                .iter()
+                .rev()
+                .filter(|t| t.id != owner)
+                .map(|t| (t.id, &t.resume.task_notes.guide_history)),
+        )
+    }
+
+    pub(in crate::actor::project_memory) fn guide_advice(
+        &self,
+        owner: TaskId,
+        turn: &ActiveTurn,
+        guide: ActiveGuide,
+        input: &ModelInput,
+        visible: &[FileBodyWindow],
+    ) -> Option<super::super::learning::Advice> {
+        if guide.closing {
+            return None;
+        }
+        let first = turn.turn_frame.steps.len() == guide.lookup_step + 1;
+        let previous = guide.earlier(turn, owner);
+        // Do not start a late visit after an omitted hint or count a repack twice.
+        match (first, previous) {
+            (true, None) | (false, Some(_)) => {}
+            _ => return None,
+        }
+        let missing = guide.missing(visible);
+        let spec = input.tool_schemas.iter().find(|s| s.name == "fs.read");
+        let mut advice = super::super::learning::Advice::default();
+        if !guide.released
+            && let Some(spec) = spec
+            && (first || missing.files() > 0 && previous.is_some_and(|v| v.last_shown != missing))
+        {
+            let prior = first.then(|| self.guide_summary(turn, owner, guide.key));
+            let inline = spec.input_schema["properties"].get("keep_lines").is_some();
+            advice.review = guide
+                .note(missing, prior.as_ref(), inline)
+                .or_else(|| guide.note(missing, None, false));
+            advice.dependency = Some(guide.dependency.clone());
+        }
+
+        // Pair each candidate window with the exact direct result on the
+        // outgoing transcript. Count it only after the consumption ack.
+        let mut reads = Vec::new();
+        if let Some(cursor) = previous {
+            for step in turn.turn_frame.steps.get(cursor.through..)? {
+                let TurnFrameStep::ToolResult {
+                    output,
+                    facts: Some(facts),
+                    disposition: ToolResultDisposition::PersistObservation,
+                    ..
+                } = step
+                else {
+                    continue;
+                };
+                let Some(w) = admitted_file_window(output, facts) else {
+                    continue;
+                };
+                if output.artifact_ref.is_some()
+                    || !visible.contains(&w)
+                    || unique_file_review_source(&turn.turn_frame, &output.call_id).is_none()
+                    || !unique_file_review_source(&input.turn_frame, &output.call_id)
+                        .is_some_and(|(sent, _)| sent.model_content == output.model_content)
+                {
+                    continue;
+                }
+                let index = guide
+                    .dependency
+                    .files
+                    .iter()
+                    .position(|f| f.path == w.path && f.revision == w.revision)?;
+                reads.push((index, w));
+            }
+        }
+        advice.guide = Some(Box::new(Step {
+            owner,
+            guide,
+            presented: missing,
+            reads,
+            first,
+            hint_bytes: advice.review.as_ref().map_or(0, |m| m.content.len() as u32),
+        }));
+        Some(advice)
+    }
+}
+
+impl Step {
+    pub(in crate::actor::project_memory) fn consume(self, turn: &mut ActiveTurn) {
+        let ack = turn.view_usage.pressure.previous();
+        if self.guide.missing(ack) != self.presented {
+            return;
+        }
+        let through = turn.turn_frame.steps.len();
+        if self.first {
+            let visit = Visit {
+                owner: self.owner,
+                key: self.guide.key,
+                missing: self.presented.files(),
+                reached: 0,
+                reads: 0,
+                broader: 0,
+                lines: 0,
+                outside: 0,
+                dismissed: false,
+                hint_bytes: self.hint_bytes,
+            };
+            if self.hint_bytes > 0
+                && turn
+                    .execution
+                    .task_notes
+                    .guide_history
+                    .observe(None, &visit)
+            {
+                turn.project_recall.guide_visit = Some(Box::new(Cursor {
+                    lookup: self.guide.lookup_step,
+                    through,
+                    remaining: self.presented,
+                    last_shown: self.presented,
+                    visit,
+                }));
+            }
+            return;
+        }
+        let Some(previous) = self.guide.earlier(turn, self.owner) else {
+            return;
+        };
+        if through <= previous.through {
+            return;
+        }
+        let mut visit = previous.visit.clone();
+        let mut remaining = previous.remaining;
+        for (i, w) in self.reads {
+            if !ack.contains(&w) {
+                continue;
+            }
+            let (Some(lo), Some(hi)) = (w.start_line, w.end_line) else {
+                continue;
+            };
+            if lo == 0 || hi < lo {
+                continue;
+            }
+            let r = &self.guide.ranges[i];
+            let total = u64::from(hi - lo) + 1;
+            let inside = hi
+                .min(r.end_line)
+                .checked_sub(lo.max(r.start_line))
+                .map_or(0, |len| u64::from(len) + 1);
+            visit.reads += 1;
+            visit.lines += total;
+            visit.outside += total - inside;
+            visit.broader += u8::from(inside > 0 && total > inside);
+            remaining.observe(i, r, lo, hi);
+        }
+        visit.reached = visit.missing - remaining.files();
+        visit.dismissed = self.guide.released;
+        visit.hint_bytes += self.hint_bytes;
+        let Some(cursor) = turn.project_recall.guide_visit.as_mut() else {
+            return;
+        };
+        if turn
+            .execution
+            .task_notes
+            .guide_history
+            .observe(Some(&cursor.visit), &visit)
+        {
+            cursor.visit = visit;
+            cursor.through = through;
+            cursor.remaining = remaining;
+            if self.hint_bytes != 0 || self.presented.files() == 0 {
+                cursor.last_shown = self.presented;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn splitting_intervals_keeps_all_and_only_missing_lines() {
+        let r = GuideRange {
+            path: "p.rs".into(),
+            start_line: u32::MAX - 7,
+            end_line: u32::MAX,
+        };
+        for mask in 0..=u8::MAX {
+            let mut gaps = Gaps::default();
+            gaps.0[0] = mask;
+            let parts = gaps.ranges(std::slice::from_ref(&r));
+            assert!(parts.iter().all(|part| part.path == r.path && part.valid()));
+            let wanted = (r.start_line..=r.end_line)
+                .filter(|line| mask & (1 << (line - r.start_line)) != 0)
+                .collect::<Vec<_>>();
+            let shown = parts
+                .iter()
+                .flat_map(|p| p.start_line..=p.end_line)
+                .collect::<Vec<_>>();
+            assert_eq!(shown, wanted);
+            for p in parts.into_iter().rev() {
+                gaps.observe(0, &r, p.start_line, p.end_line);
+            }
+            assert_eq!(gaps.files(), 0);
+        }
+    }
+}
