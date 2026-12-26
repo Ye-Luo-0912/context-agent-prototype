@@ -4943,6 +4943,12 @@ impl RuntimeActor {
             && let Some(owner) = self.state.task_id
         {
             turn.stage_route(owner, operation_id, &input, lead_shown);
+            turn.research.stage_excerpts(
+                operation_id,
+                turn.execution.directive_revision,
+                research_included,
+                admitted_quotes.as_deref(),
+            );
         }
         if self.services.transfer()
             && (self.services.range_views() || self.services.adaptive_guides())

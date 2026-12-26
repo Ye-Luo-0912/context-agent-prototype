@@ -2415,7 +2415,13 @@ impl RuntimeActor {
             let mut feedback = transport
                 .cumulative_budget_feedback()
                 .map(|f| f.sanitized());
-            if report.is_some()
+            let plain_handoff_reply = report.is_none()
+                && !stale_report
+                && !material_gap
+                && suite.is_none()
+                && !content.trim().is_empty()
+                && self.received_read_only_handoff();
+            if (report.is_some() || plain_handoff_reply)
                 && feedback
                     .as_ref()
                     .is_some_and(|f| f.state != agent_contracts::CumulativeBudgetState::Current)
@@ -2431,6 +2437,10 @@ impl RuntimeActor {
                 }
                 cancel.cancel();
             }
+            // Do not turn a model-selected, nonempty reply into a new draft
+            // when no settled request remains for the discretionary review.
+            let no_review_slot =
+                plain_handoff_reply && feedback.clone().is_some_and(Self::no_handoff_review_slot);
             let tight_input = feedback.is_some_and(|f| {
                 // No current ledger capacity is a reason to avoid a discretionary
                 // extra call on an already authored, evidenced final, never to
@@ -2555,6 +2565,7 @@ impl RuntimeActor {
                 Some(b) if b.decisions_used >= self.decision_round_limit() => {
                     Some(AutonomousStopReason::DecisionBudget)
                 }
+                Some(_) if no_review_slot => Some(AutonomousStopReason::CumulativeBudget),
                 Some(_) if deliver_reviewed_reply || evidence_already_reviewed_under_budget => {
                     Some(AutonomousStopReason::ModelReadyForReview)
                 }

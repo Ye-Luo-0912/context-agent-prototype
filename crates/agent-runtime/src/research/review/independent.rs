@@ -38,16 +38,22 @@ impl Report {
             .and_then(|s| s.strip_suffix("\n```"))
             .unwrap_or(text);
         let r: Self = serde_json::from_value(parse_arguments_strict(raw).ok()?).ok()?;
-        if r.claims.len() > targets.len() || r.open.len() > 4 {
+        if r.claims.len() > 4 || r.open.len() > 4 {
             return None;
         }
-        // Reject ambiguous bindings as a unit. Once the binding is unique,
-        // an overlong statement can be omitted without losing its neighbors.
+        // Reject ambiguous full bindings and any scope expansion. A short
+        // sub-range is uncredited, even when repeated. It cannot replace
+        // or disqualify a separate, exact citation of the target.
         for (i, (path, start, end, _)) in r.claims.iter().enumerate() {
-            if !targets
-                .iter()
-                .any(|t| t.path == *path && t.start_line == *start && t.end_line == *end)
-                || r.claims[..i].iter().any(|q| q.0 == *path)
+            let target = targets.iter().find(|t| t.path == *path)?;
+            if start > end
+                || *start < target.start_line
+                || *end > target.end_line
+                || (*start == target.start_line
+                    && *end == target.end_line
+                    && r.claims[..i]
+                        .iter()
+                        .any(|q| q.0 == *path && q.1 == *start && q.2 == *end))
             {
                 return None;
             }
@@ -71,7 +77,11 @@ impl Targets<'_> {
             let claim = quote
                 .as_ref()
                 .and(parsed.as_ref())
-                .and_then(|v| v.claims.iter().find(|c| c.0 == r.path))
+                .and_then(|v| {
+                    v.claims
+                        .iter()
+                        .find(|c| c.0 == r.path && c.1 == r.start_line && c.2 == r.end_line)
+                })
                 .filter(|c| findings::line(&c.3))
                 .map(|c| c.3.as_str());
             costs.push(quote.as_ref().map(|s| json!(s).to_string().len()));
@@ -105,7 +115,11 @@ impl Targets<'_> {
             let cited = !claims.is_empty() && claims.iter().all(Option::is_some);
             data["all_targets_cited"] = json!(cited);
             data["report_complete"] = json!(
-                cited && no_failed_reads && parsed.as_ref().is_some_and(|r| r.open.is_empty())
+                cited
+                    && no_failed_reads
+                    && parsed
+                        .as_ref()
+                        .is_some_and(|r| r.open.is_empty() && r.claims.len() == claims.len())
             );
             if let Some(r) = &parsed {
                 let missing = r.claims.len() - claims.iter().flatten().count();

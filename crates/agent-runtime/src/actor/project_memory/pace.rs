@@ -173,7 +173,7 @@ impl RuntimeActor {
             data["tool"] = json!(transport.model_tool_name("fs.read"));
             if options.recovery {
                 data["guidance"] = json!(format!(
-                    "{}Call {} once per relevant item under choose, together. Each item is a complete arguments object. Answer now if supported.",
+                    "Those tool names were unavailable. {}Call {} once per relevant item under choose, together. Each item gives the complete arguments. Answer now if supported.",
                     if room.actions == 1 {
                         "Last tool round before the reply. "
                     } else {

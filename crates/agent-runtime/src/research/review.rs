@@ -582,6 +582,32 @@ mod tests {
     }
 
     #[test]
+    fn extra_narrow_claims_are_separate_from_complete_checked_findings() {
+        let (c, b) = sample();
+        let goal = request(ResearchIntent::Independent).review.unwrap();
+        let view = c.checked_targets(&goal, &b);
+        let full = json!(["state.py", 2, 3, "whole target"]);
+        let part = json!(["state.py", 3, 3, "unchecked subrange"]);
+        let valid = json!({"claims":[part,full,part],"open":[]}).to_string();
+        let result = view.independent(Some(&valid), true).unwrap();
+        let card: Value = serde_json::from_str(&result.message.content).unwrap();
+        assert_eq!(card["findings"], json!(["whole target"]));
+        assert_eq!(card["omitted_findings"], 2);
+        assert_eq!(card["all_targets_cited"], true);
+        assert_eq!(card["report_complete"], false);
+        assert!(!result.message.content.contains("unchecked subrange"));
+        for claims in [
+            json!([full, full]),
+            json!([full, ["state.py", 1, 3, "outside"]]),
+            json!([full, ["state.py", 3, 2, "reversed"]]),
+            json!([full, part, part, part, part]),
+        ] {
+            let text = json!({"claims":claims,"open":[]}).to_string();
+            assert!(!view.independent(Some(&text), true).unwrap().includes_claims);
+        }
+    }
+
+    #[test]
     fn independent_budget_drops_analysis_before_source_and_never_splits_a_quote() {
         let mut goal = request(ResearchIntent::Independent).review.unwrap();
         goal.targets = (0..4)

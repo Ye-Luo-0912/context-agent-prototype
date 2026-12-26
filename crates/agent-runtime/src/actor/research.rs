@@ -29,6 +29,34 @@ pub(super) struct ResearchState {
     closed: bool,
     stop_reason: Option<ResearchStopReason>,
     handoff: Option<ResearchHandoff>,
+    // Only the last parent packet, never a checkpoint or a child claim.
+    reply_basis: ReplyBasis,
+}
+
+#[derive(Default)]
+struct ReplyBasis {
+    pending: Option<(OperationId, u64, HandoffView)>,
+    consumed: Option<(u64, HandoffView)>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum HandoffView {
+    Coverage,
+    AllTargetExcerpts,
+}
+
+impl ReplyBasis {
+    fn stage(&mut self, op: OperationId, revision: u64, view: Option<HandoffView>) {
+        self.consumed = None;
+        self.pending = view.map(|v| (op, revision, v));
+    }
+
+    fn consume(&mut self, op: OperationId, revision: u64) {
+        self.consumed = self
+            .pending
+            .take()
+            .and_then(|(sent, rev, view)| (sent == op && rev == revision).then_some((rev, view)));
+    }
 }
 
 struct ResearchHandoff {
@@ -37,6 +65,55 @@ struct ResearchHandoff {
 }
 
 impl ResearchState {
+    pub(super) fn stage_excerpts(
+        &mut self,
+        op: OperationId,
+        revision: u64,
+        included: bool,
+        shown: Option<&[agent_contracts::GuideRange]>,
+    ) {
+        let view = if !included
+            || self.choice.is_none()
+            || !self.closed
+            || !self
+                .handoff
+                .as_ref()
+                .is_some_and(|h| h.coverage.can_suggest_targets())
+        {
+            None
+        } else if self.parent_targets().is_some_and(|(goal, _)| {
+            !goal.targets.is_empty() && shown == Some(goal.targets.as_slice())
+        }) {
+            Some(HandoffView::AllTargetExcerpts)
+        } else {
+            Some(HandoffView::Coverage)
+        };
+        self.reply_basis.stage(op, revision, view);
+    }
+
+    pub(super) fn consume_excerpts(&mut self, op: OperationId, revision: u64) {
+        self.reply_basis.consume(op, revision);
+    }
+
+    /// Reserving a reply cannot attest to a conclusion or replace final
+    /// source revalidation. Never infer receipt from a recovered handoff.
+    pub(super) fn excerpts_received(&self, revision: u64) -> bool {
+        self.reply_basis.consumed == Some((revision, HandoffView::AllTargetExcerpts))
+            && self.parent_targets().is_some()
+    }
+
+    pub(super) fn handoff_received(&self, revision: u64) -> bool {
+        self.reply_basis
+            .consumed
+            .is_some_and(|(rev, _)| rev == revision)
+            && self.closed
+            && self.choice.is_some()
+            && self
+                .handoff
+                .as_ref()
+                .is_some_and(|h| h.coverage.can_suggest_targets())
+    }
+
     /// A target-only collection is fully represented by its checked ranges
     /// only if all quotes survived pricing in this particular parent pack.
     pub(super) fn fully_quoted_collection(&self, quoted: &[agent_contracts::GuideRange]) -> bool {
@@ -112,6 +189,7 @@ impl ResearchState {
 
     fn close(&mut self) {
         self.closed = true;
+        self.reply_basis = ReplyBasis::default();
         self.operation_id = None;
         self.history = None;
         self.handoff = None;
@@ -1048,5 +1126,35 @@ impl RuntimeActor {
         };
         self.stop_research(reason).await;
         None
+    }
+}
+
+#[cfg(test)]
+mod receipt_tests {
+    use super::*;
+
+    #[test]
+    fn only_the_last_complete_parent_packet_and_its_own_ack_can_reserve_a_reply() {
+        let a = OperationId::new();
+        let b = OperationId::new();
+        let mut r = ReplyBasis::default();
+        let all = HandoffView::AllTargetExcerpts;
+        for (view, ack, revision) in [(None, a, 1), (Some(all), b, 1), (Some(all), a, 2)] {
+            r.stage(a, 1, view);
+            assert!(r.consumed.is_none());
+            r.consume(ack, revision);
+            assert!(r.consumed.is_none());
+        }
+        r.stage(a, 1, Some(all));
+        r.consume(a, 1);
+        assert_eq!(r.consumed, Some((1, all)));
+        r.stage(b, 1, Some(HandoffView::Coverage));
+        assert!(r.consumed.is_none());
+        r.consume(b, 1);
+        assert_eq!(r.consumed, Some((1, HandoffView::Coverage)));
+        r.stage(b, 1, None);
+        assert!(r.consumed.is_none());
+        r.consume(b, 1);
+        assert!(r.consumed.is_none());
     }
 }

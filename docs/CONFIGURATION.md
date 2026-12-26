@@ -397,6 +397,12 @@ mode extends `adaptive` and is off by default.
   per selected file, up to four files. `intent=collect` can use one batch
   and stop after complete reads. `intent=challenge` requires an independent
   review with a hypothesis. A cited verdict remains a model opinion.
+- `intent=independent` asks for findings against the same target ranges
+  without a hypothesis or `gaps_only=true`. Leave two or more child
+  decisions. A neutral question is the parent's responsibility. The
+  parent sees only opinions paired with checked excerpts. Oversized
+  findings and open questions are counted separately. Citation coverage,
+  report completeness and correctness are separate considerations.
 - A confirmed last provider request can be reserved for a text reply
   on eligible read-only tasks. This neither waives evidence requirements
   nor changes the task's completion policy.
@@ -415,6 +421,10 @@ mode extends `adaptive` and is off by default.
   missing tool name can still leave room for a reply. After a fully
   refused batch, at most two such failures can preserve read options
   from a still-visible directory listing or search.
+- For a mixed batch, `unread_matches` can subtract complete reads from
+  a verified search on the same versions. No rejected argument supplies
+  a path. `guide_choice` can bring back an earlier project lookup after
+  an ambiguous search or an empty, unfiltered task-local listing.
 - `evidence_pace.if_supported` may identify the available submission
   tool, current anchor revision and visible read IDs. The model can
   answer normally, submit a standalone supported answer for review,
@@ -425,6 +435,12 @@ mode extends `adaptive` and is off by default.
   ranges on the same versions can prompt comparison. Two explicit
   dismissals without a filled visit can prompt a local preference review.
   These options never update or revoke a publication.
+- Only a `renewed_guide` can take an edited `plan` with `op=retain`.
+  Keep the exact candidate ID and path order. The original bindings
+  and versions are checked again. Existing wire requests can omit
+  `plan`. Rust callers constructing `TaskNoteRequest::Retain` should
+  pass `plan: None` for plain retention and handle the new
+  `ResearchIntent::Independent` variant in exhaustive matches.
 - With `collect` and `gaps_only=true`, fully observed direct ranges can
   jointly satisfy a target at the same rechecked file revision. Ordinary
   research still requires whole pages to skip files. Only excerpts that
@@ -433,6 +449,12 @@ mode extends `adaptive` and is off by default.
   `research_effort.child_tokens` summarizes settled child requests in this
   turn. Unknown totals and missing cache counts remain null. A restored
   handoff carries no new usage estimate.
+- After a targeted handoff, reserving the last eligible parent request
+  for text requires acknowledged delivery of every target excerpt.
+  Partial handoffs leave the tools available. If the model replies and
+  the settled request allocation is now spent, an optional review can
+  be skipped. Stale sources and outstanding obligations still block an
+  unsupported submission.
 - Transport adapters that rename tools should implement
   `ModelTransport::model_tool_name` and forward the method in wrappers.
   The default preserves canonical names. The method only formats hints.
@@ -457,7 +479,7 @@ mode extends `adaptive` and is off by default.
 Older strict readers may reject new fields or stop reasons. See
 [examples and compatibility](AGENT_RUNTIME_SESSION.md#让模型评价导航和指定调查目标),
 [read options and route comparisons](AGENT_RUNTIME_SESSION.md#如何使用剩余的读取机会)
-and [measurements and limitations](reviews/judgment-20261225/REPORT.md).
+and [measurements and limitations](reviews/decision-paths-20261227/REPORT.md).
 
 ### Verification notes
 

@@ -225,6 +225,8 @@ impl ActiveTurn {
     }
 
     pub(in crate::actor) fn consume_learning(&mut self, op: OperationId) {
+        self.research
+            .consume_excerpts(op, self.execution.directive_revision);
         self.consume_guide_reads(op);
         self.consume_route(op);
         let recall = &mut self.project_recall;

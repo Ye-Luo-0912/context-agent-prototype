@@ -208,6 +208,21 @@ fn directory_retry(steps: &[TurnFrameStep], path: &str) -> bool {
 }
 
 impl RuntimeActor {
+    pub(in crate::actor) fn no_handoff_review_slot(
+        feedback: agent_contracts::CumulativeBudgetFeedback,
+    ) -> bool {
+        let current = feedback.sanitized();
+        current.state == agent_contracts::CumulativeBudgetState::Current
+            && current.snapshot.is_some_and(|s| {
+                s.requests_used > 0
+                    && s.remaining_forwards() == 0
+                    && s.unknown_requests == 0
+                    && s.input_reserved == 0
+                    && s.output_reserved == 0
+                    && !s.admission_closed
+            })
+    }
+
     pub(in crate::actor) fn last_investigation_request(&self) -> bool {
         self.inspection_context(false)
             && self
@@ -253,9 +268,29 @@ impl RuntimeActor {
                         allow_start && steps.is_empty()
                             || only_inspection(
                                 steps,
-                                allow_start && turn.research.parent_targets().is_some(),
+                                if allow_start {
+                                    turn.research.parent_targets().is_some()
+                                } else {
+                                    turn.research
+                                        .excerpts_received(turn.execution.directive_revision)
+                                },
                             )
                     })
+            })
+    }
+
+    /// A plain answer can still state limits after a partial handoff. This
+    /// does not remove any tools from the preceding decision.
+    pub(in crate::actor) fn received_read_only_handoff(&self) -> bool {
+        self.inspection_task()
+            && self.state.turn.as_ref().is_some_and(|turn| {
+                turn.research
+                    .handoff_received(turn.execution.directive_revision)
+                    && turn
+                        .turn_frame
+                        .steps
+                        .get(turn.project_recall.lesson_start..)
+                        .is_some_and(|steps| only_inspection(steps, true))
             })
     }
     fn startup_entry(&self) -> Option<Entry<'_>> {
@@ -347,6 +382,38 @@ mod tests {
             snapshot: Some(Box::new(serde_json::from_value(s).unwrap())),
         };
         assert!(last_settled_slot(current(basis.clone())));
+        assert!(!RuntimeActor::no_handoff_review_slot(current(
+            basis.clone()
+        )));
+        let mut spent = basis.clone();
+        spent["forward_ceiling"] = serde_json::json!(3);
+        assert!(RuntimeActor::no_handoff_review_slot(current(spent.clone())));
+        for field in [
+            "unknown_requests",
+            "input_reserved",
+            "output_reserved",
+            "admission_closed",
+            "scope",
+        ] {
+            let mut bad = spent.clone();
+            bad[field] = match field {
+                "admission_closed" => serde_json::json!(true),
+                "scope" => serde_json::json!("invalid"),
+                _ => serde_json::json!(1),
+            };
+            assert!(
+                !RuntimeActor::no_handoff_review_slot(current(bad)),
+                "{field}"
+            );
+        }
+        for state in [
+            CumulativeBudgetState::Unavailable,
+            CumulativeBudgetState::Awaiting,
+        ] {
+            let mut f = current(spent.clone());
+            f.state = state;
+            assert!(!RuntimeActor::no_handoff_review_slot(f));
+        }
         for (field, v) in [
             ("forward_ceiling", serde_json::json!(5)),
             ("forward_ceiling", serde_json::json!(3)),
